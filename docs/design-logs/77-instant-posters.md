@@ -1,7 +1,7 @@
 # 77: Instant posters
 
 > **Initiative:** `instant-posters`
-> **PRD:** `docs/PRDs/77-instant-posters.md` (to be written)
+> **PRD:** `docs/PRDs/77-instant-posters.md`, issue #729
 > **Handoff:** none amended; `COMPONENT-SPEC.md`'s **Poster card** draws the
 > same tile, and nothing drawn changes
 
