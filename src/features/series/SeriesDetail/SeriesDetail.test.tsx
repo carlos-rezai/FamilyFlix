@@ -1028,3 +1028,23 @@ describe('SeriesDetail: a poster that fails to load', () => {
     expect(backgrounds.some((bg) => bg.includes(MISSING_POSTER))).toBe(false);
   });
 });
+
+/**
+ * 77 — Instant posters, Phase 2 (issue #731): the detail poster frame is its
+ * page's first paint, so it is never a **Lazy poster**.
+ */
+describe('SeriesDetail — the poster frame is never lazy', () => {
+  it('asks for its poster at once, with no loading or decoding attribute', async () => {
+    serve(unstarted({ posterPath: 'harbor/poster.jpg', backdropPath: null }));
+
+    renderDetail();
+    await findTitle('Harbor & Vine');
+
+    const img = document.querySelector(
+      'img[src="/api/images/harbor/poster.jpg"]'
+    );
+    if (img === null) throw new Error('the poster frame draws no <img>');
+    expect(img.hasAttribute('loading')).toBe(false);
+    expect(img.hasAttribute('decoding')).toBe(false);
+  });
+});

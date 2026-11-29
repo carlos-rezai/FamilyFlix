@@ -204,6 +204,15 @@ describe('ContinueCard — the poster on the tile', () => {
     expect(art().querySelector(`img[src="${POSTER_URL}"]`)).not.toBeNull();
   });
 
+  it('is never a Lazy poster: its <img> carries no loading or decoding attribute', () => {
+    renderCard({ movie: { ...movie, posterUrl: POSTER_URL } });
+
+    const img = art().querySelector(`img[src="${POSTER_URL}"]`);
+    if (img === null) throw new Error('the art layer draws no poster <img>');
+    expect(img.hasAttribute('loading')).toBe(false);
+    expect(img.hasAttribute('decoding')).toBe(false);
+  });
+
   it('crops that poster to the key art, covering the tile at center 25%', () => {
     renderCard({ movie: { ...movie, posterUrl: POSTER_URL } });
 

@@ -197,6 +197,15 @@ describe('SeasonCard — the Season poster', () => {
     );
   });
 
+  it('is never a Lazy poster: its <img> carries no loading or decoding attribute', () => {
+    renderCard({ season: { posterUrl: POSTER } });
+
+    const img = posterImage();
+    if (img === null) throw new Error('the tile draws no poster <img>');
+    expect(img.hasAttribute('loading')).toBe(false);
+    expect(img.hasAttribute('decoding')).toBe(false);
+  });
+
   it('still draws the numeral and the caption over a poster', () => {
     renderCard({
       season: { posterUrl: POSTER, episodeCount: 8, watchedCount: 0 },

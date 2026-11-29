@@ -112,3 +112,73 @@ describe('Artwork — the Default poster', () => {
     expect(screen.queryByText('Family')).toBe(null);
   });
 });
+
+/**
+ * 77 — Instant posters, Phase 2 (issue #731): the **Lazy poster**. In `image`
+ * mode with `lazy`, the frame asks for its url only once it nears the viewport
+ * (`loading="lazy"`); unset, the `<img>` carries no `loading` attribute. A
+ * background layer ignores it, and no `decoding` hint is ever written.
+ */
+describe('Artwork — the Lazy poster', () => {
+  /** Draws one image-mode Artwork in a frame and hands back that frame. */
+  function drawImage({
+    url = POSTER_URL,
+    image = true,
+    lazy,
+  }: {
+    url?: string | null;
+    image?: boolean;
+    lazy?: boolean;
+  }) {
+    const { container } = render(
+      <ThemeProvider theme={theme}>
+        <div data-testid="frame">
+          <Artwork
+            url={url}
+            image={image}
+            lazy={lazy}
+            poster
+            g1={STOPS.g1}
+            g2={STOPS.g2}
+          />
+        </div>
+      </ThemeProvider>
+    );
+    return within(container).getByTestId('frame');
+  }
+
+  it('asks for the url lazily when it is lazy', () => {
+    const frame = drawImage({ lazy: true });
+
+    const img = frame.querySelector(`img[src="${POSTER_URL}"]`);
+    if (img === null) throw new Error('the frame draws no <img>');
+    expect(img.getAttribute('loading')).toBe('lazy');
+    expect(img.hasAttribute('decoding')).toBe(false);
+  });
+
+  it('writes no loading attribute when it is not lazy', () => {
+    const frame = drawImage({});
+
+    const img = frame.querySelector(`img[src="${POSTER_URL}"]`);
+    if (img === null) throw new Error('the frame draws no <img>');
+    expect(img.hasAttribute('loading')).toBe(false);
+    expect(img.hasAttribute('decoding')).toBe(false);
+  });
+
+  it('leaves the background layer unchanged when it is lazy but not an image', () => {
+    const eager = drawImage({ image: false });
+    const eagerHtml = eager.innerHTML;
+    const eagerBackground = window.getComputedStyle(
+      eager.firstElementChild as Element
+    ).backgroundImage;
+
+    const lazy = drawImage({ image: false, lazy: true });
+
+    expect(lazy.querySelector('img')).toBeNull();
+    expect(lazy.innerHTML).toBe(eagerHtml);
+    expect(
+      window.getComputedStyle(lazy.firstElementChild as Element).backgroundImage
+    ).toBe(eagerBackground);
+    expect(eagerBackground).toContain(POSTER_URL);
+  });
+});
