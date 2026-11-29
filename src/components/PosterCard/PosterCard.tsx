@@ -119,6 +119,7 @@ export function PosterCard({
           url={posterUrl}
           poster
           image
+          lazy
           g1={movie.g1}
           g2={movie.g2}
           onError={onError}

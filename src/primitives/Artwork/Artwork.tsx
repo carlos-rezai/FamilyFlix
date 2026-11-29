@@ -19,6 +19,12 @@ export interface ArtworkProps {
    * a background layer.
    */
   image?: boolean;
+  /**
+   * In `image` mode, ask for the url only once the frame nears the viewport
+   * (`loading="lazy"`). A card in a long grid or row sets it; a frame that is
+   * its page's first paint leaves it unset.
+   */
+  lazy?: boolean;
   /** The **Gradient fallback**'s two stops, as `gradientFromId` derives them. */
   g1: string;
   g2: string;
@@ -51,6 +57,7 @@ export function Artwork({
   url = null,
   poster = false,
   image = false,
+  lazy = false,
   g1,
   g2,
   onError,
@@ -58,7 +65,14 @@ export function Artwork({
 }: ArtworkProps) {
   return (
     <Root className={className} $url={image ? null : url} $g1={g1} $g2={g2}>
-      {image && url ? <Image src={url} alt="" onError={onError} /> : null}
+      {image && url ? (
+        <Image
+          src={url}
+          alt=""
+          loading={lazy ? 'lazy' : undefined}
+          onError={onError}
+        />
+      ) : null}
       {poster && !url ? (
         <PosterMark aria-hidden="true">
           <Wordmark />
