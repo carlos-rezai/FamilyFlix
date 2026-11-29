@@ -1299,6 +1299,19 @@ handoff is `docs/handoff/handoff-whole-add/README.md`.
 | **Copy-in** (updated)          | Since log 76, also an add's **Folder art**: `copyFoundArt` and `copyFoundEpisodes` copy each found image into the title's **Media folder**.                                                                                                                                                                                                   |                                        |
 | **Superseded file** (updated)  | Since #726, every **Stored path** a movie edit lets go, as the series edit already did: the old row's Stored video, Poster, Backdrop or track that the saved row no longer points at is unlinked after the commit, whether replaced, emptied or detached. A path the saved row still holds is never removed, and a **Linked video** never is. |
 
+## Instant posters
+
+Design log 77: step 59, initiative `instant-posters`. Every **Poster card**
+in view paints with its poster on the overview's first open and on Back: a
+portrait picture is kept at 600 wide through the one **Art fit** path, and a
+card asks for its poster only once it nears the viewport.
+
+| Term                      | Definition                                                                                                                                                                                                                            | Aliases to avoid                 |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| **Lazy poster** (new)     | A **Poster card**'s poster asked for only once the card nears the viewport, along the page or its row (`Artwork`'s `lazy`, `loading="lazy"`); the detail poster, the **Continue card** and the **Season card** are never lazy.        | deferred image, virtualized card |
+| **Art box** (updated)     | Since log 77, a portrait picture (a **Poster**, a **Season poster**) is kept at most 600px wide, the 300px detail poster frame at 2x; the **Art sweep** refits a held one over it once, offline. A landscape picture stays at 1920px. |                                  |
+| **Poster card** (updated) | Since log 77, its poster is a **Lazy poster**; nothing it draws changes.                                                                                                                                                              |                                  |
+
 ## Relationships
 
 - A **Delete** takes exactly one title out of FamilyFlix: its rows and its managed folder, and never an **Original**. For a title with a **Linked video** that is the link alone, and each video is recorded as a **Left-out video**; a copied title's Managed copy goes, and its original in its **Library folder** stays, as a Left-out video (updated, log 52).
@@ -1516,6 +1529,7 @@ handoff is `docs/handoff/handoff-whole-add/README.md`.
 - A **Season choice**'s card draws at most one **Poster refusal**, its own season's (new, log 75).
 - A form slot holds **Folder art** only while no file was picked into it by hand; a pick fills at most one Poster, one Backdrop, one Season poster per season and one Still per episode (new, log 76).
 - A series has at most one **Frame fill** waiting; it takes at most one **Frame still** per Episode with no Still, and a Still that lands meanwhile wins (new, log 76).
+- A **Poster** has exactly one stored picture, within its **Art box**, drawn by both its **Poster card** and its detail poster frame; there is no second, card-sized copy (new, log 77).
 
 ## Example dialogue
 
@@ -3411,3 +3425,7 @@ Hard` gets found and `Die Hard\extras` doesn't become a second film."
 - **"Frame fill" is not a Sync (new):** it takes only **Frame stills**,
   reads nothing online and writes no other field. A Sync still takes its own
   Frame stills where TMDB has none.
+- **"Card poster" is not a thing (new):** log 77 rejected a card-sized copy
+  beside each poster. A card draws the poster itself, kept within its **Art
+  box**; say "the poster", and "Lazy poster" only for when a card asks for
+  it.
