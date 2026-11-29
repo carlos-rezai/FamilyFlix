@@ -5,17 +5,17 @@
 // `artBox(size)` answers the width a picture is fitted to, or `null` when it
 // is within its **Art box**. By shape, not role, because the media domain
 // writes by filename: a picture at least as wide as it is tall is landscape
-// (`LANDSCAPE_BOX`, 1920), any other portrait (`PORTRAIT_BOX`, 780, the 300px
-// detail poster frame at 2.6x). Never enlarged; the height follows.
+// (`LANDSCAPE_BOX`, 1920), any other portrait (`PORTRAIT_BOX`, 600, the 300px
+// detail poster frame at 2x; 77, issue #730). Never enlarged; the height follows.
 
 import { describe, expect, it } from 'vitest';
 
 import { artBox, LANDSCAPE_BOX, PORTRAIT_BOX } from './artBox';
 
 describe('artBox: the boxes', () => {
-  it('is 1920 wide for a landscape picture and 780 for a portrait one', () => {
+  it('is 1920 wide for a landscape picture and 600 for a portrait one', () => {
     expect(LANDSCAPE_BOX).toBe(1920);
-    expect(PORTRAIT_BOX).toBe(780);
+    expect(PORTRAIT_BOX).toBe(600);
   });
 });
 
@@ -38,16 +38,20 @@ describe('artBox: a landscape picture', () => {
 });
 
 describe('artBox: a portrait picture', () => {
-  it('over its box is fitted to 780 wide', () => {
-    expect(artBox({ width: 2000, height: 3000 })).toBe(780);
+  it('over its box is fitted to 600 wide', () => {
+    expect(artBox({ width: 2000, height: 3000 })).toBe(600);
   });
 
   it('just over its box is fitted too', () => {
-    expect(artBox({ width: 781, height: 1170 })).toBe(780);
+    expect(artBox({ width: 601, height: 900 })).toBe(600);
   });
 
   it('at its box is kept', () => {
-    expect(artBox({ width: 780, height: 1170 })).toBeNull();
+    expect(artBox({ width: 600, height: 900 })).toBeNull();
+  });
+
+  it('a held 780-wide poster is over its box now, and fitted to 600', () => {
+    expect(artBox({ width: 780, height: 1170 })).toBe(600);
   });
 
   it('under its box is kept, never enlarged', () => {

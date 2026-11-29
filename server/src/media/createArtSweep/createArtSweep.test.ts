@@ -43,7 +43,7 @@ afterEach(() => {
 type FitOutcome = Awaited<ReturnType<Playback['fitArt']>>;
 
 /** A fitted portrait and a fitted landscape: each within its box. */
-const FITTED_PORTRAIT = jpegBytes(780, 1170);
+const FITTED_PORTRAIT = jpegBytes(600, 900);
 const FITTED_LANDSCAPE = jpegBytes(1920, 1080);
 
 /** What a working component answers: the picture at the width asked. */
@@ -53,7 +53,7 @@ const fitting = async (
   _format?: Parameters<Playback['fitArt']>[2]
 ): Promise<FitOutcome> => ({
   kind: 'fitted',
-  picture: width === 780 ? FITTED_PORTRAIT : FITTED_LANDSCAPE,
+  picture: width === 600 ? FITTED_PORTRAIT : FITTED_LANDSCAPE,
 });
 
 interface World {
@@ -119,7 +119,7 @@ describe('createArtSweep', () => {
     const here = world();
     const { storage, picture, read, asked } = here;
     const within = jpegBytes(1280, 720);
-    const smallPoster = jpegBytes(600, 900);
+    const smallPoster = jpegBytes(500, 750);
     storage.addMovie(
       newMovie({
         title: 'Die Hard',
@@ -148,14 +148,14 @@ describe('createArtSweep', () => {
       [
         {
           season: 1,
-          posterPath: picture('tidewater/S01-poster.jpg', jpegBytes(780, 1170)),
+          posterPath: picture('tidewater/S01-poster.jpg', jpegBytes(600, 900)),
         },
       ]
     );
 
     await here.sweep().start();
 
-    expect([...asked].sort()).toEqual([1920, 1920, 780].sort());
+    expect([...asked].sort()).toEqual([1920, 1920, 600].sort());
     expect(read('die-hard/poster.jpg')).toEqual(FITTED_PORTRAIT);
     expect(read('tidewater/backdrop.png')).toEqual(FITTED_LANDSCAPE);
     expect(read('tidewater/season-01/s01e01-still.jpg')).toEqual(
@@ -163,7 +163,53 @@ describe('createArtSweep', () => {
     );
     expect(read('die-hard/backdrop.jpg')).toEqual(within);
     expect(read('tidewater/poster.jpg')).toEqual(smallPoster);
-    expect(read('tidewater/S01-poster.jpg')).toEqual(jpegBytes(780, 1170));
+    expect(read('tidewater/S01-poster.jpg')).toEqual(jpegBytes(600, 900));
+  });
+
+  // 77 — Instant posters, Phase 1 (issue #730): a poster kept at 780 is over
+  // the 600 box now, and the next start refits it, once, under its own name.
+  it('refits a held 780 poster and a held Season poster to 600, once, under their names', async () => {
+    const here = world();
+    const { storage, picture, read, asked } = here;
+    const within = jpegBytes(600, 900);
+    storage.addMovie(
+      newMovie({
+        title: 'Amelie',
+        videoPath: 'amelie/amelie.mp4',
+        posterPath: picture('amelie/poster.jpg', jpegBytes(780, 1170)),
+      })
+    );
+    storage.addSeries(
+      {
+        title: 'Tidewater',
+        posterPath: picture('tidewater/poster.jpg', within),
+      },
+      [
+        {
+          season: 1,
+          number: 1,
+          videoPath: 'tidewater/season-01/s01e01.mkv',
+        },
+      ],
+      [
+        {
+          season: 1,
+          posterPath: picture('tidewater/S01-poster.jpg', jpegBytes(780, 1170)),
+        },
+      ]
+    );
+
+    await here.sweep().start();
+
+    expect(asked).toEqual([600, 600]);
+    expect(read('amelie/poster.jpg')).toEqual(FITTED_PORTRAIT);
+    expect(read('tidewater/S01-poster.jpg')).toEqual(FITTED_PORTRAIT);
+    expect(read('tidewater/poster.jpg')).toEqual(within);
+
+    asked.length = 0;
+    await here.sweep().start();
+
+    expect(asked).toEqual([]);
   });
 
   it('fits one picture at a time: a fit never starts while another is going', async () => {

@@ -88,13 +88,13 @@ describe('createMedia.storeNamed: a picture over its box', () => {
     expect(calls).toEqual([{ picture: backdrop, width: 1920, format: 'jpeg' }]);
   });
 
-  it('asks fitArt for a portrait poster at 780 wide', async () => {
+  it('asks fitArt for a portrait poster at 600 wide', async () => {
     const { media, reserved, folder, calls } = sandbox();
     const poster = jpegBytes(2000, 3000);
 
     await media.storeNamed(folder, 'poster.jpg', arriving(poster));
 
-    expect(calls).toEqual([{ picture: poster, width: 780, format: 'jpeg' }]);
+    expect(calls).toEqual([{ picture: poster, width: 600, format: 'jpeg' }]);
     expect(readFileSync(join(reserved, 'poster.jpg'))).toEqual(FITTED);
   });
 
@@ -110,7 +110,7 @@ describe('createMedia.storeNamed: a picture over its box', () => {
     );
 
     expect(stored).toBe('the-lantern-keeper-2019/season-02/S02-poster.png');
-    expect(calls).toEqual([{ picture: poster, width: 780, format: 'png' }]);
+    expect(calls).toEqual([{ picture: poster, width: 600, format: 'png' }]);
     expect(readFileSync(join(reserved, 'season-02', 'S02-poster.png'))).toEqual(
       FITTED
     );

@@ -100,13 +100,13 @@ describe('createMedia.storeUpload: an image over its box', () => {
     expect(readFileSync(join(folder, 'cover.jpg'))).toEqual(FITTED);
   });
 
-  it('asks fitArt for the whole poster at 780 wide, as a JPEG', async () => {
+  it('asks fitArt for the whole poster at 600 wide, as a JPEG', async () => {
     const { media, folder, calls } = sandbox();
     const poster = jpegBytes(4000, 6000);
 
     await media.storeUpload(folder, 'cover.jpg', arriving(poster));
 
-    expect(calls).toEqual([{ picture: poster, width: 780, format: 'jpeg' }]);
+    expect(calls).toEqual([{ picture: poster, width: 600, format: 'jpeg' }]);
   });
 
   it('fits a landscape PNG at 1920 wide, as a PNG', async () => {
@@ -125,14 +125,14 @@ describe('createMedia.storeUpload: an image over its box', () => {
 
     await media.storeUpload(folder, 'poster.webp', arriving(poster));
 
-    expect(calls).toEqual([{ picture: poster, width: 780, format: 'webp' }]);
+    expect(calls).toEqual([{ picture: poster, width: 600, format: 'webp' }]);
   });
 });
 
 describe('createMedia.storeUpload: an image stored byte for byte', () => {
   it('stores one within its box as given, never asking fitArt', async () => {
     const { media, folder, calls } = sandbox();
-    const poster = jpegBytes(780, 1170);
+    const poster = jpegBytes(600, 900);
 
     await media.storeUpload(folder, 'cover.jpg', arriving(poster));
 

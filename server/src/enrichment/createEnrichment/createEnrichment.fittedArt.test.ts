@@ -4,7 +4,7 @@
 //
 // TMDB stays at `original` and a Sync's art is fitted on arrival, in the media
 // domain: `storeNamed` is the funnel, so a 3840-wide backdrop lands 1920 wide
-// and its poster 780 wide, under the names they always had; with no component
+// and its poster 600 wide (77, issue #730), under the names they always had; with no component
 // both are stored as given. The Decision row's `w185` candidates are untouched:
 // a link to TMDB's own small poster, never downloaded, never fitted.
 //
@@ -99,7 +99,7 @@ function world(fitArt?: Playback['fitArt']) {
 }
 
 describe('createEnrichment: a Sync stores its art fitted', () => {
-  it('stores a 3840-wide backdrop at 1920 wide and its poster at 780, under the same names', async () => {
+  it('stores a 3840-wide backdrop at 1920 wide and its poster at 600, under the same names', async () => {
     const { storage, mediaRoot, addFilm, syncEverything } = world(fitting);
     const id = await addFilm('The Lantern Keeper', 2019);
 
@@ -112,7 +112,7 @@ describe('createEnrichment: a Sync stores its art fitted', () => {
       fittedTo(1920)
     );
     expect(readFileSync(join(mediaRoot, movie?.posterPath ?? ''))).toEqual(
-      fittedTo(780)
+      fittedTo(600)
     );
   });
 

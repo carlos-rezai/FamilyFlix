@@ -25,7 +25,10 @@ import {
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { jpegBytes } from '../../test-support/pictureBytes/pictureBytes';
+import {
+  jpegBytes,
+  pngBytes,
+} from '../../test-support/pictureBytes/pictureBytes';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
 import { unfittedArt } from '../../test-support/unfittedArt/unfittedArt';
 
@@ -86,8 +89,8 @@ beforeEach(() => {
   locked.on = false;
 });
 
-/** A fitted poster, within its 780 box: what the component answers. */
-const FITTED = jpegBytes(780, 1170);
+/** A fitted poster, within its 600 box: what the component answers. */
+const FITTED = jpegBytes(600, 900);
 
 /** A time well before any write a case makes. */
 const LONG_AGO = new Date('2020-01-01T00:00:00Z');
@@ -119,6 +122,36 @@ function held() {
 }
 
 describe('createMedia.fitStored', () => {
+  // 77 — Instant posters, Phase 1 (issue #730): a held portrait poster is
+  // asked at 600 wide, the 300px detail poster frame at 2x.
+  it.each([
+    ['poster.jpg', jpegBytes(780, 1170), 'jpeg'],
+    ['poster.png', pngBytes(780, 1170), 'png'],
+  ] as const)(
+    'asks fitArt for a held %s poster at 600 wide, and keeps the fitted bytes under its name',
+    async (name, original, format) => {
+      const dir = sandboxRoot('familyflix-media-fit-stored-');
+      const root = join(dir, 'media');
+      mkdirSync(root);
+      const calls: { width: number; format: string | undefined }[] = [];
+      const media = createMedia(
+        root,
+        unfittedArt(async (_picture, width, asked) => {
+          calls.push({ width, format: asked });
+          return { kind: 'fitted', picture: FITTED };
+        })
+      );
+      const folder = media.reserveFolder('The Lantern Keeper', 2019);
+      writeFileSync(join(folder, name), original);
+
+      await media.fitStored(`the-lantern-keeper-2019/${name}`);
+
+      expect(calls).toEqual([{ width: 600, format }]);
+      expect(readFileSync(join(folder, name))).toEqual(FITTED);
+      expect(readdirSync(folder)).toEqual([name]);
+    }
+  );
+
   it('replaces the held picture whole with the fitted one, under its own name', async () => {
     const { media, folder, storedPath, original, asked } = held();
 
@@ -131,7 +164,7 @@ describe('createMedia.fitStored', () => {
 
   it('leaves a picture within its box untouched: its bytes, its modification time, no .part', async () => {
     const { media, folder, storedPath } = held();
-    const within = jpegBytes(780, 1170);
+    const within = jpegBytes(600, 900);
     const file = join(folder, 'poster.jpg');
     writeFileSync(file, within);
     utimesSync(file, LONG_AGO, LONG_AGO);

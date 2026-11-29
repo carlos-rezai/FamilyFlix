@@ -6,7 +6,7 @@
 // over its **Art box**, so the **Layout fill** that follows an add or an edit
 // copies out the fitted picture the app shows, not the scan it was handed;
 // and, as ever, only into a **Title folder** whose slot is empty. The demo:
-// adding a movie through the form with a 4000-wide poster stores it at 780
+// adding a movie through the form with a 4000-wide poster stores it at 600
 // wide, and that is the poster that lands in `Images/`.
 //
 // Over a real listener composed the way `main.ts` does, a real `:memory:`
@@ -58,7 +58,7 @@ afterEach(async () => {
 });
 
 const HEAT_VIDEO = 'Heat (1995)/Heat.1995.mp4';
-const FITTED = Buffer.from('the poster at 780 wide');
+const FITTED = Buffer.from('the poster at 600 wide');
 const SCAN = jpegBytes(4000, 6000);
 
 function freshApi() {
