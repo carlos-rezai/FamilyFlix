@@ -45,6 +45,11 @@ export interface ArtworkProps {
  * thumbnail, the Up next card and the Enrichment candidates — draws the plain
  * gradient.
  *
+ * In `image` mode the url is a plain `<img>`, drawn at once, or with `lazy` a
+ * **Lazy poster**, asked for only as the frame nears the viewport: the Poster
+ * card's, in a long grid or row. A frame that is its page's first paint (a
+ * detail poster, the Continue card, the Season card) is never lazy.
+ *
  * One component for all of them because the glossary treats the gradient as
  * one thing, painted under every image. Before this, each surface drew it from
  * its own copy of the same `linear-gradient`, and the copies were free to

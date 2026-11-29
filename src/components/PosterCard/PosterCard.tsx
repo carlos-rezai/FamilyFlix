@@ -56,7 +56,8 @@ const FAVORITE_SIZE = 34;
  * **Video quality** tag at the Star row's end when there is one.
  * Presentational: it renders a `PosterCardMovie` and emits `onOpen` /
  * `onToggleFavorite`, and `onWarm` when the pointer enters it or it takes
- * focus.
+ * focus. Its poster is a **Lazy poster**: asked for only as the card nears
+ * the viewport, down the overview or along its row.
  *
  * Unlike `ContinueCard`, this one cannot simply become a `<button>`: the
  * favorite heart inside it is already a button, and a button inside a button is

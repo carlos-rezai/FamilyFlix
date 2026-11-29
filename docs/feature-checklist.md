@@ -154,24 +154,27 @@ Step 59 came out of testing v0.18.0 with a library of over 400 titles on
 2026-11-29. A detail page opens instantly, but Back to the Movies or Series
 overview shows some Poster cards as their bare **Gradient fallback** for
 about a second before the art lands. Every card on the overview should
-paint with its poster, on first open and on every return. Confirmed
-against the code on 2026-11-29:
+paint with its poster, on first open and on every return.
 
-- **Posters are stored full size.** A Sync downloads TMDB's `original`
-  (`tmdbClient.ts`, often 2000×3000 and around 1 MB), and a Poster card
-  draws that file as a plain `<img>` (`Artwork`'s `image` mode) for a
-  frame a few hundred pixels tall. Hundreds of large decodes on every
-  remount are the likely second of gradient.
-- **Art is never cached.** `GET /api/images` is `express.static` with its
-  defaults (`routes/index.ts`), so `max-age=0`: every remount revalidates
-  every poster before it may paint.
-- **Every card mounts at once.** The overview draws all its cards and their
-  `<img>`s together, with no `loading` or `decoding` hint, so the cards on
-  screen queue behind the ones far below.
-- **The Warm start covers only backdrops.** `warmArt` keeps eight decoded
-  pictures for the detail page (log 72); nothing keeps the overview's.
-
-Lazy loading alone would help the first open but not Back, where the cards
-in view still decode full-size files. The likely shape: a card-sized poster
-kept beside the original for the cards, art served cacheable, and lazy
-loading for cards out of view. The grill-me settles it.
+59. 🔜 **Instant posters**: every card's art there on Back.
+    - **A poster at 600 wide**: the **Art box** of a portrait picture is
+      600, the 300px detail poster frame at 2x (was 780). Every image
+      write fits to it, and the **Art sweep** refits each held poster and
+      **Season poster** once, offline, under its own name. Backdrops and
+      **Stills** stay at 1920.
+    - **The Lazy poster**: `Artwork` takes `lazy`, and `PosterCard` sets
+      it, so a card on the Movies and Series overviews asks for its poster
+      only as it nears the screen, down the page or along its row. The
+      detail poster frames, the **Continue card** and the **Season card**
+      are never lazy. No `decoding` hint; the image route is unchanged.
+    - **Settled** in log 77: the cards were not stored full size (log 72
+      already fits every write); the cache keeps revalidating (log 72,
+      Q13); and the rows and grids stay as they are.
+      Built in issues 730 and 731; the walk (issue 732) ran the shell on a
+      scratch library of 420 movies and 30 series, every poster and Season
+      poster 780 wide. One start left all 510 at 600 and the 570 backdrops
+      and Stills at 1920; a second start rewrote none. The Movies overview
+      asked for 29 posters on first paint, not 420; its all-titles grid
+      asked about 20 more per 1500px scrolled. Back from a title, at the
+      top or 12000px down, drew every card in view within 38 to 123 ms,
+      scroll restored, with no image request.

@@ -373,7 +373,9 @@ focus-visible (offset outline on the card root), watched (badge), in-progress (b
 favorite (filled heart; the heart button has its own scale hover/press), no poster (the
 **Default poster** with the title overlay; a poster url draws neither). The Star row is a
 flex row (`space-between`, centred): the stars left, a `MetaTag` with the `quality` right,
-none when it is `null`. The art and the accessible name are unchanged.
+none when it is `null`. The art and the accessible name are unchanged. Its poster is a
+**Lazy poster**: the card passes `Artwork` `lazy`, so the `<img>` carries `loading="lazy"`
+and is asked for only as it nears the screen, down a grid or along a row (log 77).
 
 ### Default poster
 
@@ -395,6 +397,11 @@ draws. Drawn in CSS, never stored, exported or written back.
 - **The layered url:** a poster or backdrop url is a background layer **over** the gradient,
   never in place of it, so an image that fails to load shows the gradient with no script.
   The Continue card anchors its layer at `center 25%`.
+- **`lazy`:** `Artwork`'s `image` mode draws its `<img>` with `loading="lazy"` when the
+  caller passes `lazy`, and with no `loading` attribute otherwise; with no url there is no
+  `<img>` and the layers are unchanged. The Poster card sets it; the detail poster frames,
+  the Continue card and the Season card, each its page's first paint, never do. No
+  `decoding` hint (log 77).
 
 ### ContinueCard — `mol.ContinueCard.dc.html`
 
