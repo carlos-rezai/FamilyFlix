@@ -5,9 +5,9 @@ export const LANDSCAPE_BOX = 1920;
 
 /**
  * The **Art box** of a portrait picture: the 300px detail poster frame at
- * 2.6x.
+ * 2x.
  */
-export const PORTRAIT_BOX = 780;
+export const PORTRAIT_BOX = 600;
 
 /**
  * The width a picture is fitted to, or `null` for one within its **Art box**.
