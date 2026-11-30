@@ -88,7 +88,7 @@ Every feature FamilyFlix has shipped or plans, in build order. The [README](../R
 | Sheet in sight: `_meta/` on top, and said aloud     | ✅ Done    |
 | Poster pick: a chosen season poster always lands    | ✅ Done    |
 | Whole add: a title by hand, with all its art        | ✅ Done    |
-| Instant posters: every card's art there on Back     | ⬜ Planned |
+| Instant posters: every card's art there on Back     | ✅ Done    |
 
 Steps 1 to 9 are the first build order, ending with Software update, which
 shipped as v0.2.0. From step 10 on, each step came out of using FamilyFlix
@@ -149,32 +149,4 @@ grilled; once it ships, it is one line and a link.
 56. ✅ **Sheet in sight**: `_meta/` heads the folder, and the sheet is said aloud ([log 74](design-logs/74-sheet-in-sight.md)).
 57. ✅ **Poster pick**: a synced title's art always lands, and a refused season poster says so ([log 75](design-logs/75-poster-pick.md)).
 58. ✅ **Whole add**: a title added by hand fills every place of the Folder layout, movie and series, with or without TMDB ([log 76](design-logs/76-whole-add.md)).
-
-Step 59 came out of testing v0.18.0 with a library of over 400 titles on
-2026-11-29. A detail page opens instantly, but Back to the Movies or Series
-overview shows some Poster cards as their bare **Gradient fallback** for
-about a second before the art lands. Every card on the overview should
-paint with its poster, on first open and on every return.
-
-59. 🔜 **Instant posters**: every card's art there on Back.
-    - **A poster at 600 wide**: the **Art box** of a portrait picture is
-      600, the 300px detail poster frame at 2x (was 780). Every image
-      write fits to it, and the **Art sweep** refits each held poster and
-      **Season poster** once, offline, under its own name. Backdrops and
-      **Stills** stay at 1920.
-    - **The Lazy poster**: `Artwork` takes `lazy`, and `PosterCard` sets
-      it, so a card on the Movies and Series overviews asks for its poster
-      only as it nears the screen, down the page or along its row. The
-      detail poster frames, the **Continue card** and the **Season card**
-      are never lazy. No `decoding` hint; the image route is unchanged.
-    - **Settled** in log 77: the cards were not stored full size (log 72
-      already fits every write); the cache keeps revalidating (log 72,
-      Q13); and the rows and grids stay as they are.
-      Built in issues 730 and 731; the walk (issue 732) ran the shell on a
-      scratch library of 420 movies and 30 series, every poster and Season
-      poster 780 wide. One start left all 510 at 600 and the 570 backdrops
-      and Stills at 1920; a second start rewrote none. The Movies overview
-      asked for 29 posters on first paint, not 420; its all-titles grid
-      asked about 20 more per 1500px scrolled. Back from a title, at the
-      top or 12000px down, drew every card in view within 38 to 123 ms,
-      scroll restored, with no image request.
+59. ✅ **Instant posters**: every Poster card in view paints with its poster, on the overview's first open and on Back ([log 77](design-logs/77-instant-posters.md)).

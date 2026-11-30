@@ -11,6 +11,64 @@ Newest entry first.
 
 ---
 
+## 2026-11-30: Instant posters, the refactor (issue 734)
+
+Seven commits against `docs/refactor-plans/77-instant-posters-refactor.md`,
+one per plan commit. This is the initiative's closing round: step 59 is ✅
+and issue 729 is done. **13467 tests pass across 961 files** (one
+skipped), the same as at `c57d20ae`: no test was added, weakened or
+changed its claim. `tsc -b --force` is clean, and `eslint` over every code
+file the round touched reports 0 errors and 3 warnings, the same three
+older non-null assertions in `SeriesDetail.test.tsx`.
+
+### What each group changed
+
+- **Group 1, the suites' spelling** (`98754036`, `1f6ce587`).
+  `createArtSweep.test.ts` and `createMedia.fitStored.test.ts` are UTF-8
+  again, their stray `0x97` replaced by the house's header
+  `77, Instant posters, Phase 1 (issue #730):`, one line each; the four
+  Phase 2 headers and the four new `describe` titles read with a comma or
+  a colon, not an em dash.
+- **Group 2, the docblocks** (`edddcc8f`, `56d3bc87`). The
+  `createEnrichment.fittedArt` and `artBox` suite headers are rewrapped to
+  80 columns, no word changed; `PosterCard`'s Lazy poster is asked for
+  _down a grid or along a row_, the spec's words.
+- **Group 3, the documents** (`ad07cdda`, `8d7c758b` and this entry). The
+  release checklist has an _Instant posters_ step after _Whole add_; the
+  build has its journal entry; step 59 is one line and a link, its row ✅
+  Done.
+
+### Where this round left the plan
+
+- **Commit 1 was not written by the Edit tool.** The tool refuses a file
+  that is not valid UTF-8, so the one byte was replaced by a byte-level
+  rewrite; `git diff --stat` shows one line per file and `file` reads both
+  as UTF-8 text, so no line ending or other byte moved.
+- **The full suite met the backdrop `.warm` flakes twice**: once
+  `SeasonEpisodes.warm` after group 1, once `MovieDetail.warm` and
+  `SeasonEpisodes.warm` after commit 6, which touched only a document.
+  Each passed alone, and the full suite then passed whole.
+
+### Deliberately not changed
+
+Everything in the plan's Out of Scope: issue 733, the repo's older em
+dashes (log 72's Seamless art headers, `Artwork`'s Default poster title,
+`PosterCard.quality`'s header), a shared "no loading or decoding
+attribute" helper, the 3 older lint warnings, and everything log 77 put
+out of scope. No route, wire, schema or drawn pixel changed.
+
+### Follow-ups
+
+- **Issue 733.** The Genre page throws in the built app (_useGenreTitles
+  must be used within a GenreTitlesProvider_); a `fix:` with its own RED
+  test.
+- **A guard against non-UTF-8 sources** (a lint-staged check or an
+  `.editorconfig` charset), to weigh as a tooling change of its own.
+- **The next release runs the checklist's new Instant posters step** on
+  the installed app.
+
+---
+
 ## 2026-11-29: Instant posters, the build (issues 730 to 732)
 
 Two code slices (730, 731), each a RED and a GREEN commit, and the walk and
