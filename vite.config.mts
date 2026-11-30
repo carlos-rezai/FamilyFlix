@@ -1,6 +1,6 @@
 /// <reference types='vitest' />
 import { readFileSync } from 'node:fs';
-import { defineConfig } from 'vite';
+import { defineConfig, normalizePath, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { nxViteTsPaths } from '@nx/vite/plugins/nx-tsconfig-paths.plugin';
 import { nxCopyAssetsPlugin } from '@nx/vite/plugins/nx-copy-assets.plugin';
@@ -14,6 +14,26 @@ import { nxCopyAssetsPlugin } from '@nx/vite/plugins/nx-copy-assets.plugin';
 const { version } = JSON.parse(
   readFileSync(new URL('./package.json', import.meta.url), 'utf8')
 ) as { version: string };
+
+/**
+ * The `@/` alias, its resolved ids forward-slashed (issue #733). On Windows
+ * `nxViteTsPaths` hands back `D:\...\GenreTitles.tsx` while a relative import
+ * of the same file resolves to `D:/.../GenreTitles.tsx`: two module ids, so the
+ * build bundled the file twice and a context provider filled one copy while its
+ * hooks read the other. Normalised, every import of a file is one module.
+ */
+function forwardSlashedTsPaths(): Plugin {
+  const plugin = nxViteTsPaths();
+  const { resolveId } = plugin;
+  if (typeof resolveId !== 'function') return plugin;
+  return {
+    ...plugin,
+    async resolveId(...args) {
+      const resolved = await resolveId.apply(this, args);
+      return typeof resolved === 'string' ? normalizePath(resolved) : resolved;
+    },
+  };
+}
 
 export default defineConfig(() => ({
   root: import.meta.dirname,
@@ -38,7 +58,7 @@ export default defineConfig(() => ({
     port: 4300,
     host: 'localhost',
   },
-  plugins: [react(), nxViteTsPaths(), nxCopyAssetsPlugin(['*.md'])],
+  plugins: [react(), forwardSlashedTsPaths(), nxCopyAssetsPlugin(['*.md'])],
   // Uncomment this if you are using workers.
   // worker: {
   //   plugins: () => [ nxViteTsPaths() ],
