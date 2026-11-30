@@ -4,9 +4,10 @@
 //
 // TMDB stays at `original` and a Sync's art is fitted on arrival, in the media
 // domain: `storeNamed` is the funnel, so a 3840-wide backdrop lands 1920 wide
-// and its poster 600 wide (77, issue #730), under the names they always had; with no component
-// both are stored as given. The Decision row's `w185` candidates are untouched:
-// a link to TMDB's own small poster, never downloaded, never fitted.
+// and its poster 600 wide (77, issue #730), under the names they always had;
+// with no component both are stored as given. The Decision row's `w185`
+// candidates are untouched: a link to TMDB's own small poster, never
+// downloaded, never fitted.
 //
 // Over a real in-memory library, a real `Media` whose `fitArt` is scripted,
 // and a fake TMDB client whose images are real picture headers.

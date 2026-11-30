@@ -6,7 +6,8 @@
 // is within its **Art box**. By shape, not role, because the media domain
 // writes by filename: a picture at least as wide as it is tall is landscape
 // (`LANDSCAPE_BOX`, 1920), any other portrait (`PORTRAIT_BOX`, 600, the 300px
-// detail poster frame at 2x; 77, issue #730). Never enlarged; the height follows.
+// detail poster frame at 2x; 77, issue #730). Never enlarged; the height
+// follows.
 
 import { describe, expect, it } from 'vitest';
 
