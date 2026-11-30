@@ -166,7 +166,7 @@ describe('createArtSweep', () => {
     expect(read('tidewater/S01-poster.jpg')).toEqual(jpegBytes(600, 900));
   });
 
-  // 77 — Instant posters, Phase 1 (issue #730): a poster kept at 780 is over
+  // 77, Instant posters, Phase 1 (issue #730): a poster kept at 780 is over
   // the 600 box now, and the next start refits it, once, under its own name.
   it('refits a held 780 poster and a held Season poster to 600, once, under their names', async () => {
     const here = world();

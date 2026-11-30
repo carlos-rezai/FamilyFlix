@@ -122,7 +122,7 @@ function held() {
 }
 
 describe('createMedia.fitStored', () => {
-  // 77 — Instant posters, Phase 1 (issue #730): a held portrait poster is
+  // 77, Instant posters, Phase 1 (issue #730): a held portrait poster is
   // asked at 600 wide, the 300px detail poster frame at 2x.
   it.each([
     ['poster.jpg', jpegBytes(780, 1170), 'jpeg'],
