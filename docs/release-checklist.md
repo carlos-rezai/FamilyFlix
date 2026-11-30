@@ -141,6 +141,14 @@ electron/.ffmpeg/ffmpeg.exe -i release/smoke.mp4 -c:v libx265 -c:a copy release/
       of them written into the Title folder. Then pick
       `Heat (1995)\Heat.mkv` on a movie add: its Poster, Backdrop and tracks
       fill, and ✕ on the video takes them back.
+- [ ] Instant posters: on a machine upgraded from v0.18.0 whose library was
+      synced there, start the app once and wait a minute: every `poster.*`
+      and `S<nn>-poster.*` under `%APPDATA%\FamilyFlix\media\` is 600 wide
+      (its Properties → Details), every backdrop still 1920; a second start
+      rewrites none (their modified times hold). Then open the Movies
+      overview, open a title, press Back: every card in view draws its
+      poster at once, with no gradient flash, at the top and well down the
+      all-titles grid.
 - [ ] Loading states, over the sandbox Library folder: Add a large film by hand under **Copy**:
       the button reads _Adding…_ after a moment, and the form leaves once the
       copy is done. Delete a long linked series from Manage library: the
