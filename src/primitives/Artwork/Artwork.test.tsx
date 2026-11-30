@@ -114,12 +114,12 @@ describe('Artwork — the Default poster', () => {
 });
 
 /**
- * 77 — Instant posters, Phase 2 (issue #731): the **Lazy poster**. In `image`
+ * 77, Instant posters, Phase 2 (issue #731): the **Lazy poster**. In `image`
  * mode with `lazy`, the frame asks for its url only once it nears the viewport
  * (`loading="lazy"`); unset, the `<img>` carries no `loading` attribute. A
  * background layer ignores it, and no `decoding` hint is ever written.
  */
-describe('Artwork — the Lazy poster', () => {
+describe('Artwork: the Lazy poster', () => {
   /** Draws one image-mode Artwork in a frame and hands back that frame. */
   function drawImage({
     url = POSTER_URL,

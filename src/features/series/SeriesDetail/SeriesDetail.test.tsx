@@ -1030,10 +1030,10 @@ describe('SeriesDetail: a poster that fails to load', () => {
 });
 
 /**
- * 77 — Instant posters, Phase 2 (issue #731): the detail poster frame is its
+ * 77, Instant posters, Phase 2 (issue #731): the detail poster frame is its
  * page's first paint, so it is never a **Lazy poster**.
  */
-describe('SeriesDetail — the poster frame is never lazy', () => {
+describe('SeriesDetail: the poster frame is never lazy', () => {
   it('asks for its poster at once, with no loading or decoding attribute', async () => {
     serve(unstarted({ posterPath: 'harbor/poster.jpg', backdropPath: null }));
 

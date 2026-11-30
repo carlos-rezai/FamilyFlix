@@ -1,4 +1,4 @@
-// 77 — Instant posters, Phase 2: "the lazy card" (issue #731).
+// 77, Instant posters, Phase 2 (issue #731): "the lazy card".
 //
 // Every **Poster card** asks for its poster only once it nears the viewport,
 // down a grid or along a row: its `<img>` carries `loading="lazy"` and no
@@ -35,7 +35,7 @@ function posterImage(): HTMLImageElement {
   return img;
 }
 
-describe('PosterCard — the Lazy poster', () => {
+describe('PosterCard: the Lazy poster', () => {
   it('asks for its poster only once it nears the viewport', () => {
     renderCard();
 
