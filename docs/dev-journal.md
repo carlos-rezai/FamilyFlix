@@ -11,6 +11,74 @@ Newest entry first.
 
 ---
 
+## 2026-11-29: Instant posters, the build (issues 730 to 732)
+
+Two code slices (730, 731), each a RED and a GREEN commit, and the walk and
+documents slice (732). **13467 tests pass across 961 files** (one skipped)
+at `c57d20ae`, against 13450 across 959 at the Whole add refactor.
+`tsc -b --force` is clean; `eslint` over every code file the initiative
+touched reports 0 errors and 3 warnings, all three non-null assertions in
+`SeriesDetail.test.tsx`, older than this initiative. Step 59 stays 🔜 until
+the refactor.
+
+### What shipped
+
+- **A portrait poster fitted to 600** (730). `PORTRAIT_BOX` is 600, the
+  300px detail poster frame at 2x (was 780), so every image write
+  (`storeNamed`, `storeUpload`, `copyIn`) fits a poster to it, and the
+  **Art sweep** refits each held poster and **Season poster** once on the
+  next start, offline, under its own name. Backdrops and **Stills** stay at 1920.
+- **A poster card asks lazily** (731). `Artwork` takes `lazy`, read only in
+  `image` mode, and `PosterCard` passes it, so a card asks for its poster
+  only as it nears the viewport, down a grid or along a row. The detail
+  poster frames, the **Continue card** and the **Season card** stay eager.
+- **The walk and the documents** (732), below.
+
+### The walk
+
+The shell ran in its start shape (`FAMILYFLIX_SHELL_PROD=1`) with the
+database, media and component slot in a scratch folder, driven over the
+DevTools protocol, on a seeded library of 420 movies and 30 series in two
+seasons, every poster and Season poster 780 wide. As 732's commit records:
+
+1. One start left all 510 posters and Season posters at 600x900 under
+   their own names, JPEG and PNG, and the 570 backdrops and Stills at 1920. A second start rewrote none of the 1080 files.
+2. The Movies overview's first paint asked for 29 posters, not 420, and
+   the cards in view painted with their posters.
+3. Back from a title restored the scroll and drew every card in view 38 ms
+   after `history.back()`, with no image request; 12000px down the
+   all-titles grid, 123 ms.
+4. The all-titles grid asked about 20 posters per 1500px scrolled; a row
+   asked 7 more scrolled along, and its arrows still paged it.
+5. The Series overview the same (20 posters on first paint, Back in 25 ms,
+   no request). At 1.25x and 1.5x the movie, series and Season posters
+   drew at once, at most 447 device px from 600.
+
+The 419px card was not drawn: **the Genre page throws in the built app**
+(_useGenreTitles must be used within a GenreTitlesProvider_), older than
+this initiative and the walk's one finding outside it, filed as issue 733.
+
+### Where the build met the plan
+
+- **Posters were already fitted.** Log 72 fits every image write, so the
+  box changed and not the path: the existing Art fit and Art sweep carry
+  the new 600.
+- **The cache keeps revalidating.** The plan left reopening it to a
+  grill-me if Back still waited on it; the walk measured Back with no image
+  request at all, so it was not needed.
+
+### Judgement calls
+
+- **`lazy` is opt-in**, defaulting to eager, so a first paint (a detail
+  poster, a Continue or Season card) is never deferred by a unit that
+  forgot to say so.
+- **No `decoding` hint.** The walk's Back needed none, and every frame
+  keeps the browser's default.
+- **A held 780 poster is re-encoded once**, at 600, with no way back short
+  of a new Sync or a new pick.
+
+---
+
 ## 2026-11-25: Whole add, the refactor (issue 728)
 
 Eighteen commits against `docs/refactor-plans/76-whole-add-refactor.md`,
