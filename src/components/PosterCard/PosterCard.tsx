@@ -57,7 +57,7 @@ const FAVORITE_SIZE = 34;
  * Presentational: it renders a `PosterCardMovie` and emits `onOpen` /
  * `onToggleFavorite`, and `onWarm` when the pointer enters it or it takes
  * focus. Its poster is a **Lazy poster**: asked for only as the card nears
- * the viewport, down the overview or along its row.
+ * the viewport, down a grid or along a row.
  *
  * Unlike `ContinueCard`, this one cannot simply become a `<button>`: the
  * favorite heart inside it is already a button, and a button inside a button is
