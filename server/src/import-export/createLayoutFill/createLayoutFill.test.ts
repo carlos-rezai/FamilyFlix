@@ -29,6 +29,11 @@ import { unfittedArt } from '../../test-support/unfittedArt/unfittedArt';
 import { freshStorage } from '../../test-support/freshStorage/freshStorage';
 import { newMovie } from '../../test-support/newMovie/newMovie';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
+import {
+  createLibrarySheet,
+  LIBRARY_SHEET,
+} from '../createLibrarySheet/createLibrarySheet';
+import { readSheet } from '../readSheet/readSheet';
 import { createLayoutFill, LAYOUT_FILL_DELAY_MS } from './createLayoutFill';
 
 /** Each stored file and the bytes it holds. */
@@ -44,7 +49,11 @@ const STORED: Record<string, string> = {
 /** A Library folder holding Heat's and Harbor's empty Title folders, listed. */
 function world({
   seam = (real) => real,
-}: { seam?: (real: Media) => Media } = {}) {
+  librarySheet = { touch: vi.fn<(folderIds: readonly string[]) => void>() },
+}: {
+  seam?: (real: Media) => Media;
+  librarySheet?: { touch: (folderIds: readonly string[]) => void };
+} = {}) {
   const sandbox = sandboxRoot('familyflix-create-layout-fill-');
   const library = join(sandbox, 'Library');
   const mediaRoot = join(sandbox, 'media');
@@ -62,8 +71,8 @@ function world({
   const storage = freshStorage();
   const folder = storage.addLibraryFolder(library);
   const media = seam(createMedia(mediaRoot, unfittedArt()));
-  const fill = createLayoutFill({ storage, media });
-  return { library, storage, folder, fill, media };
+  const fill = createLayoutFill({ storage, media, librarySheet });
+  return { library, storage, folder, fill, media, librarySheet };
 }
 
 /** Heat, linked in its Title folder, with a stored poster and a Dutch track. */
@@ -373,6 +382,7 @@ describe('createLayoutFill: the Touched fill', () => {
     const fill = createLayoutFill({
       storage: { ...storage, titleSource },
       media,
+      librarySheet: { touch: () => undefined },
     });
 
     fill.touch([heat.id]);
@@ -472,5 +482,109 @@ describe('createLayoutFill: the Touched fill', () => {
 
     expect(filesUnder(join(library, 'Heat (1995)'))).toEqual(['Heat.mkv']);
     expect(existsSync(join(library, 'Ronin (1998)'))).toBe(false);
+  });
+});
+
+// 78, Reset round trip, Phase 2 (issue #737): the sheet sees it.
+//
+// A fill that writes, explicit or touched, touches its folder's **Library
+// sheet** once, so the sheet reads the filled folder and its **Path cells**
+// are never left blank by timing. A fill that writes nothing touches no
+// sheet, so the fill and the sheet never trigger each other. A sheet a run's
+// review holds stays held: the touch only notes the folder.
+describe('createLayoutFill: a fill that writes touches its sheet', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** Heat with its Source folder on record. */
+  function addScannedHeat(
+    storage: ReturnType<typeof world>['storage'],
+    folderId: string
+  ) {
+    const heat = addHeat(storage, folderId);
+    storage.setSourceFolder(heat.id, folderId, 'Heat (1995)');
+    return heat;
+  }
+
+  it('an explicit fill that writes touches its folder’s sheet once', async () => {
+    const touch = vi.fn<(folderIds: readonly string[]) => void>();
+    const { storage, folder, fill } = world({ librarySheet: { touch } });
+    const heat = addScannedHeat(storage, folder.id);
+
+    const outcome = await fill.fill(heat.id);
+
+    expect(outcome.written).not.toHaveLength(0);
+    expect(touch).toHaveBeenCalledTimes(1);
+    expect(touch).toHaveBeenCalledWith([folder.id]);
+  });
+
+  it('a touched fill that writes touches its folder’s sheet once', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const touch = vi.fn<(folderIds: readonly string[]) => void>();
+    const { library, storage, folder, fill } = world({
+      librarySheet: { touch },
+    });
+    const heat = addScannedHeat(storage, folder.id);
+
+    fill.touch([heat.id]);
+    await fill.flush();
+
+    expect(
+      existsSync(join(library, 'Heat (1995)', 'Images', 'poster.jpg'))
+    ).toBe(true);
+    expect(touch).toHaveBeenCalledTimes(1);
+    expect(touch).toHaveBeenCalledWith([folder.id]);
+  });
+
+  it('a fill that writes nothing touches no sheet', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const touch = vi.fn<(folderIds: readonly string[]) => void>();
+    const { storage, folder, fill } = world({ librarySheet: { touch } });
+    const heat = addScannedHeat(storage, folder.id);
+    const unscanned = addHeat(storage, folder.id);
+    await fill.fill(heat.id);
+    touch.mockClear();
+
+    const again = await fill.fill(heat.id);
+    const none = await fill.fill(unscanned.id);
+    fill.touch([heat.id, unscanned.id]);
+    await fill.flush();
+
+    expect(again.written).toHaveLength(0);
+    expect(none.written).toHaveLength(0);
+    expect(touch).not.toHaveBeenCalled();
+  });
+
+  it('a sheet held by a run’s review is not rewritten by the fill’s touch until released', async () => {
+    let sheet: ReturnType<typeof createLibrarySheet> | null = null;
+    const touch = vi.fn((folderIds: readonly string[]) => {
+      sheet?.touch(folderIds);
+    });
+    const { library, storage, folder, fill } = world({
+      librarySheet: { touch },
+    });
+    sheet = createLibrarySheet({ storage });
+    storage.markScanned([folder.id], '2026-12-01T00:00:00.000Z');
+    const heat = addScannedHeat(storage, folder.id);
+    const sheetFile = join(library, ...LIBRARY_SHEET.split('/'));
+    sheet.hold(folder.id);
+
+    await fill.fill(heat.id);
+    await sheet.flush();
+
+    expect(touch).toHaveBeenCalledWith([folder.id]);
+    expect(existsSync(sheetFile)).toBe(false);
+
+    sheet.release(folder.id);
+    await sheet.flush();
+
+    const rows = await readSheet(
+      readFileSync(sheetFile),
+      'familyflix-library.csv'
+    );
+    expect(rows.find((row) => row.title === 'Heat')).toMatchObject({
+      poster: 'Heat (1995)/Images/poster.jpg',
+    });
   });
 });

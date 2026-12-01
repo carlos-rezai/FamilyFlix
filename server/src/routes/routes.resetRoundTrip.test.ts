@@ -36,7 +36,11 @@ import { createApiRouter } from '.';
 import { createEnrichment } from '../enrichment/createEnrichment/createEnrichment';
 import { createImporter } from '../import-export/createImporter/createImporter';
 import { createLayoutFill } from '../import-export/createLayoutFill/createLayoutFill';
-import { createLibrarySheet } from '../import-export/createLibrarySheet/createLibrarySheet';
+import {
+  createLibrarySheet,
+  LIBRARY_SHEET,
+} from '../import-export/createLibrarySheet/createLibrarySheet';
+import { readSheet } from '../import-export/readSheet/readSheet';
 import { createSqliteStorage, type LibraryStorage } from '../library';
 import { createMedia } from '../media/createMedia/createMedia';
 import { createPlayback } from '../playback/createPlayback/createPlayback';
@@ -130,6 +134,10 @@ interface Api {
   root: string;
   /** Every pending Touched fill, then the sheet, written now. */
   flush: () => Promise<void>;
+  /** Every pending Touched fill filled now, the sheet left to its own. */
+  flushFill: () => Promise<void>;
+  /** Every pending sheet written now, the fill left to its own. */
+  flushSheet: () => Promise<void>;
 }
 
 /**
@@ -164,7 +172,11 @@ function freshApi(): Api {
   );
   // As `main.ts` wires them: the sheet, the fill, one listener for both.
   const librarySheet = createLibrarySheet({ storage });
-  const layoutFill = createLayoutFill({ storage, media: mediaDomain });
+  const layoutFill = createLayoutFill({
+    storage,
+    media: mediaDomain,
+    librarySheet,
+  });
   storage.onChange((folderIds, titleIds) => {
     librarySheet.touch(folderIds);
     // Optional only so the code before this step fails on what it leaves
@@ -214,6 +226,10 @@ function freshApi(): Api {
       await layoutFill.flush?.();
       await librarySheet.flush();
     },
+    flushFill: async () => {
+      await layoutFill.flush?.();
+    },
+    flushSheet: () => librarySheet.flush(),
   };
 }
 
@@ -278,7 +294,10 @@ async function linkAndScan(api: Api): Promise<void> {
  * picked, the Sync closed and everything pending written. Answers the Sync's
  * review as it stood before the pick.
  */
-async function originalLibrary(api: Api): Promise<EnrichmentRun> {
+async function originalLibrary(
+  api: Api,
+  settle: (api: Api) => Promise<void> = (each) => each.flush()
+): Promise<EnrichmentRun> {
   await linkAndScan(api);
   api.storage.setTmdbKey(TMDB_KEY);
 
@@ -305,7 +324,7 @@ async function originalLibrary(api: Api): Promise<EnrichmentRun> {
     (await post(`${api.baseUrl}/api/enrichment/current/cancel`)).status
   ).toBe(204);
 
-  await api.flush();
+  await settle(api);
   return review;
 }
 
@@ -458,5 +477,32 @@ describe('POST /api/reset, then link and scan: the Reset round trip', () => {
       'backdrop.jpg',
       'poster.jpg',
     ]);
+  });
+});
+
+// 78, Reset round trip, Phase 2 (issue #737): the sheet sees it.
+//
+// A fill that writes touches its folder's **Library sheet**, so the sheet's
+// **Path cells** are never left blank by timing. The pick touches the sheet
+// and the fill at once; the sheet's own delay ends first, reading Tidewater's
+// Title folder before the fill writes into it. With no other edit, the
+// fill's own touch rewrites the sheet.
+describe('POST /api/reset round trip: the sheet sees the pick’s fill', () => {
+  it('names Tidewater’s filled poster in its Poster cell', async () => {
+    const api = freshApi();
+
+    await originalLibrary(api, async (each) => {
+      await each.flushSheet();
+      await each.flushFill();
+      await each.flushSheet();
+    });
+
+    const rows = await readSheet(
+      readFileSync(join(api.root, ...LIBRARY_SHEET.split('/'))),
+      'familyflix-library.csv'
+    );
+    expect(
+      rows.find((row) => row.type === 'Series' && row.title === 'Tidewater')
+    ).toMatchObject({ poster: 'Tidewater (2018)/Images/poster.jpg' });
   });
 });
