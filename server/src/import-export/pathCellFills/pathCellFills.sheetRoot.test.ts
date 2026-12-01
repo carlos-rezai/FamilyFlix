@@ -43,6 +43,7 @@ const row = (cells: Partial<SheetRow>): SheetRow => ({
   synopsis: null,
   rating: null,
   watched: false,
+  inProgress: false,
   airDate: null,
   runtime: null,
   tmdbScore: null,

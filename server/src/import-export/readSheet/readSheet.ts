@@ -64,6 +64,11 @@ export interface SheetRow {
   synopsis: string | null;
   rating: number | null;
   watched: boolean;
+  /**
+   * A Status cell of `In progress`, case folded: the importer carries it as
+   * the **Sheet resume point**. `watched` stays false beside it.
+   */
+  inProgress: boolean;
   /** An Episode row's air date, `YYYY-MM-DD`. */
   airDate: string | null;
   /** Minutes. */
@@ -207,6 +212,9 @@ const WATCHED = new Set(['yes', 'true', '1', '✓', 'watched']);
  * list reads as not watched too, and is an **Unread cell**.
  */
 const UNWATCHED = new Set(['no', 'false', '0', 'unwatched', 'in progress']);
+
+/** The **Sheet writer**'s Status for a title begun, case folded. */
+const IN_PROGRESS = 'in progress';
 
 /** The cell values that say a title is a favourite, case folded. */
 const FAVORITE = new Set(['yes', 'true', '1', '✓', 'favorite']);
@@ -675,6 +683,7 @@ export async function readSheet(
         UNWATCHED,
         report
       ),
+      inProgress: read(row, 'watched').toLowerCase() === IN_PROGRESS,
       airDate: parsedCell(read(row, 'airDate'), 'Air date', cellDate, report),
       runtime: parsedCell(read(row, 'runtime'), 'Runtime', cellWhole, report),
       tmdbScore: parsedCell(

@@ -63,6 +63,7 @@ const BLANK_ROW: SheetRow = {
   synopsis: null,
   rating: null,
   watched: false,
+  inProgress: false,
 };
 
 const film = (current: Partial<HeldValues>, row: Partial<SheetRow>) =>

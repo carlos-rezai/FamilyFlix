@@ -357,7 +357,7 @@ describe('createImporter.start: Import from spreadsheet of a Library sheet', () 
 });
 
 describe('createImporter.scan: an In progress title', () => {
-  it('comes back with no resume position', async () => {
+  it('comes back at the Sheet resume point, unstamped', async () => {
     const box = sandbox({
       kind: 'csv',
       text: fixtureWith(',7,,,Unwatched,', ',7,,,In progress,'),
@@ -366,8 +366,10 @@ describe('createImporter.scan: an In progress title', () => {
     await scanned(box.importer, box.folder);
 
     expect(movieTitled(box.storage, 'Amélie')).toMatchObject({
-      resumePositionSeconds: 0,
+      resumePositionSeconds: 1,
       watched: false,
+      status: 'in-progress',
+      lastWatchedAt: null,
     });
   });
 });

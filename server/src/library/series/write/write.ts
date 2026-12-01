@@ -151,12 +151,13 @@ export function createSeriesWrite(
   const insertEpisode = db.prepare(`
     INSERT INTO episodes (
       id, series_id, season_number, episode_number, title, air_date,
-      runtime_minutes, video_quality, watched, video_path, source_file,
-      video_folder_id, still_path, still_source, created_at, updated_at
+      runtime_minutes, video_quality, watched, resume_position_seconds,
+      video_path, source_file, video_folder_id, still_path, still_source,
+      created_at, updated_at
     ) VALUES (
       @id, @series_id, @season_number, @episode_number, @title, @air_date,
-      @runtime_minutes, @video_quality, @watched, @video_path, @source_file,
-      @video_folder_id, @still_path, @still_source, @created_at, @updated_at
+      @runtime_minutes, @video_quality, @watched, @resume_position_seconds,
+      @video_path, @source_file, @video_folder_id, @still_path, @still_source, @created_at, @updated_at
     )
   `);
   const fillSeriesFolder = db.prepare(
@@ -216,6 +217,7 @@ export function createSeriesWrite(
         runtime_minutes: input.runtimeMinutes ?? null,
         video_quality: input.videoQuality ?? null,
         watched: input.watched ? 1 : 0,
+        resume_position_seconds: input.resumePositionSeconds ?? 0,
         video_path: input.videoPath,
         source_file: input.sourceFile ?? null,
         video_folder_id: input.videoFolderId ?? null,

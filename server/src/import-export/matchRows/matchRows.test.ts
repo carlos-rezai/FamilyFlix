@@ -42,6 +42,7 @@ function row(title: string, year: number): SheetRow {
     tmdbScore: null,
     tmdbId: null,
     watched: false,
+    inProgress: false,
     favorite: false,
     videoQuality: null,
     video: null,

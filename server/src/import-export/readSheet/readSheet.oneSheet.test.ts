@@ -155,6 +155,7 @@ const BLANK = {
   tmdbScore: null,
   tmdbId: null,
   watched: false,
+  inProgress: false,
   favorite: false,
   videoQuality: null,
   video: null,

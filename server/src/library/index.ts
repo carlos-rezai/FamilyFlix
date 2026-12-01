@@ -283,6 +283,11 @@ export interface LibraryStorage {
   /** `setResumePosition` over an **Episode**: the position, stamped. */
   setEpisodeResumePosition(id: string, seconds: number): void;
   /**
+   * The **Sheet resume point** over one **Episode**: the position, with no
+   * stamp, since no date is invented.
+   */
+  setEpisodeResumePoint(id: string, seconds: number): void;
+  /**
    * The movie's watched toggle over one **Episode** — watched zeroes the resume
    * position, unwatched keeps it. Answers whether the library holds it.
    */
@@ -653,6 +658,7 @@ export function createSqliteStorage(dbPath: string): LibraryStorage {
       'episode',
       seriesWatch.setEpisodeResumePosition
     ),
+    setEpisodeResumePoint: onEpisode(seriesWatch.setEpisodeResumePoint),
     setEpisodeWatched: onEpisode(seriesWatch.setEpisodeWatched),
     setSeasonWatched: onTitle(seriesWatch.setSeasonWatched),
     setSeriesWatched: onTitle(seriesWatch.setSeriesWatched),

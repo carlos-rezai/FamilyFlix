@@ -184,6 +184,8 @@ export interface NewEpisode {
   videoQuality?: VideoQuality;
   /** Whether it has been watched, at zero; not by default. */
   watched?: boolean;
+  /** Its resume position, unstamped: the **Sheet resume point**; 0 by default. */
+  resumePositionSeconds?: number;
   /** Its subtitle tracks, in order, already stored under the Series folder. */
   subtitles?: NewSubtitle[];
   /** Its **Source file**, relative to the series' Source folder; omitted or

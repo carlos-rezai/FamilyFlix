@@ -19,6 +19,8 @@ export interface SheetFill {
   cast?: string[];
   rating?: number;
   watched?: true;
+  /** The **Sheet resume point**, only ever on an unwatched film with none. */
+  inProgress?: true;
   tmdbId?: number;
   tmdbScore?: number;
   runtime?: number;
@@ -96,6 +98,25 @@ export function marksWatched(
   row: Pick<SheetRow, 'watched'>
 ): boolean {
   return row.watched && status === 'unwatched';
+}
+
+/**
+ * The **Sheet resume point**: the resume position, in seconds, a row's
+ * `In progress` imports as, so the title derives In progress; no
+ * `last_watched_at` is invented with it.
+ */
+export const SHEET_RESUME_POINT_SECONDS = 1;
+
+/**
+ * A row's In progress takes a title only when the title is Unwatched, so has
+ * no resume position: the fill only adds, so a Watched title or one already
+ * part watched keeps what it has.
+ */
+export function marksResumePoint(
+  status: WatchStatus,
+  row: Pick<SheetRow, 'inProgress'>
+): boolean {
+  return row.inProgress && status === 'unwatched';
 }
 
 /**
@@ -201,6 +222,9 @@ export function planSheetFields(
 
   if (kind === 'movie' && marksWatched(current.status, row)) {
     fill.watched = true;
+  }
+  if (kind === 'movie' && marksResumePoint(current.status, row)) {
+    fill.inProgress = true;
   }
 
   if (row.tmdbId !== null && current.tmdbId === null) {

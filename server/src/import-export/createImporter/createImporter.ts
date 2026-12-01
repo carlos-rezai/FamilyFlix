@@ -63,7 +63,9 @@ import {
 } from '../plannedSheetFill/plannedSheetFill';
 import {
   FILL_ONLY_FIELDS,
+  marksResumePoint,
   marksWatched,
+  SHEET_RESUME_POINT_SECONDS,
   planSheetFields,
   type SheetFill,
 } from '../planSheetFields/planSheetFields';
@@ -806,6 +808,7 @@ const filledNames = (fill: SheetFill): string[] => [
   ...SHEET_FIELDS.filter((field) => fill[field] !== undefined),
   ...FILL_ONLY_FIELDS.filter((field) => fill[field] !== undefined),
   ...(fill.watched === true ? ['watched'] : []),
+  ...(fill.inProgress === true ? ['in progress'] : []),
   ...(fill.favorite === true ? ['favorite'] : []),
 ];
 
@@ -894,6 +897,7 @@ const guessedRow = (name: string): SheetRow => {
     synopsis: null,
     rating: null,
     watched: false,
+    inProgress: false,
     airDate: null,
     runtime: null,
     tmdbScore: null,
@@ -1266,6 +1270,11 @@ export function createImporter({
       if (fill.watched === true) {
         storage.markWatched(id);
       }
+      if (fill.inProgress === true) {
+        storage.updateMovie(id, {
+          resumePositionSeconds: SHEET_RESUME_POINT_SECONDS,
+        });
+      }
       if (fill.favorite === true) {
         storage.setFavorite(id, true);
       }
@@ -1286,7 +1295,8 @@ export function createImporter({
   /**
    * A held series' Episode rows' **Sheet fills**: each row's Watched marking
    * the held episode it names by season and number, when that one is
-   * unwatched. Answers the `SxxEyy` of each episode marked.
+   * unwatched, and its In progress giving that one the **Sheet resume
+   * point** on the same terms. Answers the `SxxEyy` of each episode marked.
    */
   const fillHeldEpisodes = (seriesId: string, rows: SheetRow[]): string[] => {
     const detail = storage.getSeriesDetail(seriesId);
@@ -1307,6 +1317,12 @@ export function createImporter({
         storage.setEpisodeWatched(episode.id, true);
         marked.push(
           `${spellEpisodeTag(episode.season, episode.number)} watched`
+        );
+      }
+      if (marksResumePoint(episode.status, row)) {
+        storage.setEpisodeResumePoint(episode.id, SHEET_RESUME_POINT_SECONDS);
+        marked.push(
+          `${spellEpisodeTag(episode.season, episode.number)} in progress`
         );
       }
     }
@@ -1470,6 +1486,9 @@ export function createImporter({
         title: row.title,
         ...video,
         watched: row.watched,
+        ...(row.inProgress
+          ? { resumePositionSeconds: SHEET_RESUME_POINT_SECONDS }
+          : {}),
         ...(row.favorite ? { isFavorite: true } : {}),
         ...(row.year === null ? {} : { year: row.year }),
         ...(row.tmdbId === null ? {} : { tmdbId: row.tmdbId }),
@@ -1923,6 +1942,9 @@ export function createImporter({
           ...(runtime === null ? {} : { runtimeMinutes: runtime }),
           ...(videoQuality === null ? {} : { videoQuality }),
           ...(sheetEpisode?.watched === true ? { watched: true } : {}),
+          ...(sheetEpisode?.inProgress === true
+            ? { resumePositionSeconds: SHEET_RESUME_POINT_SECONDS }
+            : {}),
           ...(subtitles.length === 0 ? {} : { subtitles }),
           ...(stillPath === undefined ? {} : { stillPath }),
         });
@@ -3689,6 +3711,9 @@ export function createImporter({
           ...video,
           mediaFolder: basename(folder),
           ...(source.row === null ? {} : { watched: source.row.watched }),
+          ...(source.row?.inProgress === true
+            ? { resumePositionSeconds: SHEET_RESUME_POINT_SECONDS }
+            : {}),
           ...(form.year === null ? {} : { year: form.year }),
           ...(runtimeMinutes === null ? {} : { runtimeMinutes }),
           ...(videoQuality === null ? {} : { videoQuality }),

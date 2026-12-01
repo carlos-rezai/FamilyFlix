@@ -350,7 +350,7 @@ describe('createImporter: a held title’s empty fields are filled from its row'
     });
   });
 
-  it('marks a held unwatched episode on an Episode row’s Watched, and only on Watched', async () => {
+  it('marks a held unwatched episode on an Episode row’s Watched, an In progress one at the Sheet resume point', async () => {
     const box = sandbox();
 
     await rerun(box, 'Yes');
@@ -359,7 +359,8 @@ describe('createImporter: a held title’s empty fields are filled from its row'
     expect(episodes.S01E01).toMatchObject({ watched: true, status: 'watched' });
     expect(episodes.S01E02).toMatchObject({
       watched: false,
-      status: 'unwatched',
+      resumePositionSeconds: 1,
+      status: 'in-progress',
     });
   });
 });

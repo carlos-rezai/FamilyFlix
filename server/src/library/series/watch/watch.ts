@@ -10,6 +10,11 @@ export interface SeriesWatch {
   /** `setResumePosition` over an **Episode**: the position, stamped. */
   setEpisodeResumePosition(id: string, seconds: number): void;
   /**
+   * The **Sheet resume point** over one **Episode**: the position, with no
+   * stamp, since no date is invented.
+   */
+  setEpisodeResumePoint(id: string, seconds: number): void;
+  /**
    * The movie's watched toggle over one **Episode** — watched zeroes the resume
    * position and stamps, unwatched keeps both. Answers whether the library
    * holds it; a movie's id is not one.
@@ -33,6 +38,9 @@ export interface SeriesWatch {
 export function createSeriesWatch(db: SqliteDatabase): SeriesWatch {
   const updateResumePosition = db.prepare(
     'UPDATE episodes SET resume_position_seconds = ?, last_watched_at = ? WHERE id = ?'
+  );
+  const updateResumePoint = db.prepare(
+    'UPDATE episodes SET resume_position_seconds = ? WHERE id = ?'
   );
   const updateMarkWatched = db.prepare(
     'UPDATE episodes SET watched = 1, resume_position_seconds = 0, last_watched_at = ? WHERE id = ?'
@@ -62,6 +70,10 @@ export function createSeriesWatch(db: SqliteDatabase): SeriesWatch {
   return {
     setEpisodeResumePosition: (id, seconds) => {
       updateResumePosition.run(seconds, watchedNow(), id);
+    },
+
+    setEpisodeResumePoint: (id, seconds) => {
+      updateResumePoint.run(seconds, id);
     },
 
     // Watched forgets the resume position; unwatched keeps it and the stamp,
