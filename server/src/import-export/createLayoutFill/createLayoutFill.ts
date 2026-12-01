@@ -102,14 +102,15 @@ export function createLayoutFill({
   }
 
   /** The last fill queued: each fill runs in turn behind it. */
-  let tail: Promise<unknown> = Promise.resolve();
+  let filling: Promise<unknown> = Promise.resolve();
   function inTurn<T>(task: () => Promise<T>): Promise<T> {
-    const run = tail.then(task, task);
-    tail = run.catch(() => undefined);
+    const run = filling.then(task, task);
+    filling = run.catch(() => undefined);
     return run;
   }
 
-  async function fillNow(titleId: string): Promise<LayoutFillOutcome> {
+  /** Fill one title's Title folder, touching its sheet when it writes. */
+  async function fillOne(titleId: string): Promise<LayoutFillOutcome> {
     const source = storage.titleSource(titleId);
     if (source === null) {
       return NOTHING;
@@ -135,8 +136,8 @@ export function createLayoutFill({
   const pending = new Set<string>();
   let timer: ReturnType<typeof setTimeout> | null = null;
 
-  /** Fill every pending title in turn, its lines dropped, no failure thrown. */
-  function drain(): Promise<void> {
+  /** Take every pending title and queue its fill behind any in flight. */
+  function fillPending(): Promise<void> {
     if (timer !== null) {
       clearTimeout(timer);
       timer = null;
@@ -146,7 +147,7 @@ export function createLayoutFill({
     return inTurn(async () => {
       for (const titleId of titles) {
         try {
-          await fillNow(titleId);
+          await fillOne(titleId);
         } catch {
           // A title the fill cannot reach fills nothing and fails no write.
         }
@@ -155,7 +156,7 @@ export function createLayoutFill({
   }
 
   return {
-    fill: (titleId) => inTurn(() => fillNow(titleId)),
+    fill: (titleId) => inTurn(() => fillOne(titleId)),
     touch(titleIds) {
       if (titleIds.length === 0) {
         return;
@@ -167,9 +168,9 @@ export function createLayoutFill({
         clearTimeout(timer);
       }
       timer = setTimeout(() => {
-        void drain();
+        void fillPending();
       }, LAYOUT_FILL_DELAY_MS);
     },
-    flush: drain,
+    flush: fillPending,
   };
 }
