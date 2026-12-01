@@ -165,16 +165,20 @@ grilled; once it ships, it is one line and a link.
       **Title folder**.
     - **Fix:** the Layout fill follows `LibraryStorage.onChange`, the
       signal that already rewrites the **Library sheet**: the listener is
-      told the titles a write touched, and `LayoutFill.touch` fills them
-      3 seconds after the last, so no write path can skip it again; `pick`
-      and `chooseSeasonPoster` are only the first found. A fill that
-      writes a file touches its folder's sheet, and the **Ordered
+      told the titles a write touched (the **Library change**), and
+      `LayoutFill.touch` fills them 3 seconds after the last, each fill in
+      turn behind the one in flight, so no write path can skip it again;
+      `pick` and `chooseSeasonPoster` are only the first found. A fill
+      that writes a file touches its folder's sheet, and the **Ordered
       shutdown** flushes the fill before the sheet
       ([log 78](design-logs/78-reset-round-trip.md)).
     - **Test:** `routes.resetRoundTrip.test.ts`, through the real router
       on a temp copy of the fixture library with `fakeTmdb`: link, scan,
       Sync with a picked Decision, Factory reset, link and scan again, and
-      the library equals what it was before the reset, art included.
+      the library equals what it was before the reset, art included, the
+      picked show's Poster cell naming its filled poster. Beside it,
+      `changes`, `createLayoutFill` (fake timers) and `orderedShutdown`
+      (a quit right after a touch still fills and writes the sheet).
     - **Grilled:** the fill still only adds, so a re-chosen **Season
       poster** is step 62's; what comes back is what the sheet carries (no
       resume point, no settings; **Frame stills** are taken again by the

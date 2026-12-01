@@ -402,6 +402,13 @@ carries both Platform builds again, and the Deck catches up.
 
 Kept here from the README, for the hands that build a release.
 
+- **The reset repair** (log 78): the first release with the **Touched fill**
+  says in its notes that a library synced before it may lack art in its
+  **Title folders**, for any title settled by a pick in a Sync's review. One
+  Sync of every title repairs it: the loop fills every title in its scope,
+  and a pick in that Sync's review fills too. The app offers no repair of
+  its own.
+
 - **The App mark**: when the mark in `docs/handoff/brand/` changes, run
   `npm run electron:icon` by hand. It renders `electron/assets/icon.ico` and
   the favicon.

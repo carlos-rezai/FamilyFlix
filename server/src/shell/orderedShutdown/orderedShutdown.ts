@@ -25,8 +25,9 @@ export interface ShutdownWorld {
  * sync, stop the Quality sweep and the Art sweep (each awaited), drop every
  * connection before closing the listener (so an open streaming response
  * cannot hold the exit), flush the Layout fill, then the Library sheet (so it
- * names the files the fill just wrote) while the library is still open, close the database, exit `0`. The one function both main's `shutdown`
- * command and the standalone server's signals run.
+ * names the files the fill just wrote) while the library is still open, close
+ * the database, exit `0`. The one function both main's `shutdown` command and
+ * the standalone server's signals run.
  */
 export async function orderedShutdown(world: ShutdownWorld): Promise<void> {
   await world.importer.cancel();

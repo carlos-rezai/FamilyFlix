@@ -47,7 +47,12 @@ const NOTHING: LayoutFillOutcome = { written: [], lines: [] };
  * library and its held files written into its **Title folder** through
  * {@link fillLayout}. Only for a title with a **Source folder** in a listed,
  * reachable **Library folder**: any other gets none, nothing written and no
- * line.
+ * line. Run explicitly by a save, or as the **Touched fill** after a
+ * **Library change**, every fill waits its turn behind the one in flight. A
+ * touched fill drops its lines and swallows its failure, so it fails no
+ * write. A fill that writes touches its folder's **Library sheet**; one that
+ * writes nothing touches nothing, so the fill and the sheet never trigger
+ * each other.
  */
 export function createLayoutFill({
   storage,

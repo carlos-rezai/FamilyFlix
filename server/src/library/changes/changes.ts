@@ -16,8 +16,9 @@ export type WatchedKind = 'movie' | 'episode';
 
 /**
  * Who hears of a write that changes a **Library sheet** cell, and which write
- * touches which sheet: a Movie's or Series' recorded Library folder, an
- * Episode's through its series. A title with no folder lies in no sheet.
+ * touches which sheet and title: a Movie's or Series' recorded Library folder
+ * and the title itself, an Episode's through its series. A title with no
+ * folder lies in no sheet, and its write tells no one.
  */
 export interface Changes {
   /** Subscribe a listener, answering its unsubscribe. */
@@ -32,21 +33,24 @@ export interface Changes {
   ): void;
   /** A Movie's or Series' Library folder, `null` for none. */
   folderOfTitle(id: string): string | null;
-  /** A write over one Movie or Series, then its folder touched. */
+  /** A write over one Movie or Series, then its folder and the title touched. */
   onTitle<A extends unknown[], R>(write: IdWrite<A, R>): IdWrite<A, R>;
-  /** A delete or a clear: the folder read first, while the title is held. */
+  /**
+   * A delete or a clear: the folder read first, while the title is held, then
+   * it and the title touched.
+   */
   beforeTitle<A extends unknown[], R>(write: IdWrite<A, R>): IdWrite<A, R>;
-  /** A write over one Episode, then its series' folder touched. */
+  /** A write over one Episode, then its series' folder and the series touched. */
   onEpisode<A extends unknown[], R>(write: IdWrite<A, R>): IdWrite<A, R>;
   /**
    * A **Watch tick** over a film or an episode: its folder touched only when
-   * it crosses a Status.
+   * it crosses a Status, with the film or the episode's series.
    */
   onCrossing(
     kind: WatchedKind,
     write: (id: string, seconds: number) => void
   ): (id: string, seconds: number) => void;
-  /** A write answering the title it made, then that title's folder touched. */
+  /** A write answering the title it made, then its folder and it touched. */
   onCreated<A extends unknown[], R extends { id: string }>(
     write: (...args: A) => R
   ): (...args: A) => R;

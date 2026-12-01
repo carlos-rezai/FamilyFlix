@@ -557,8 +557,10 @@ export interface LibraryStorage {
    * Subscribe to every write that changes a cell of a **Library sheet**: an
    * add, an edit, a delete, Clear details, a Sync, an import or a scan, a
    * rating, a heart, a Status crossing. The listener is handed the **Library
-   * folders** the write touched; a **Watch tick** that crosses no Status
-   * calls nothing. Answers the unsubscribe.
+   * change**: the **Library folders** the write touched, then the titles it
+   * touched (an episode's write names its series; a scan stamp names none).
+   * A write under no folder, and a **Watch tick** that crosses no Status,
+   * call nothing. Answers the unsubscribe.
    */
   onChange(listener: ChangeListener): () => void;
   /**
