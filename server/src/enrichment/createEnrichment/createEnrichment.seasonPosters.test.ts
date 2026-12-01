@@ -43,6 +43,7 @@ import {
 import type { TmdbSeason } from '../tmdbClient/tmdbClient';
 import { createEnrichment } from './createEnrichment';
 import { createLayoutFill } from '../../import-export/createLayoutFill/createLayoutFill';
+import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrarySheet';
 import { framelessPlayback } from '../../test-support/framelessPlayback/framelessPlayback';
 
 const ALL_FIELDS: EnrichField[] = [...ENRICH_FIELDS];
@@ -112,7 +113,11 @@ function world({
     client,
     media,
     playback: framelessPlayback(),
-    layoutFill: createLayoutFill({ storage, media }),
+    layoutFill: createLayoutFill({
+      storage,
+      media,
+      librarySheet: idleLibrarySheet(),
+    }),
   });
 
   /** The show in the library, each video really in its season folder. */

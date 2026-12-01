@@ -49,6 +49,7 @@ import {
 } from '../../test-support/fakeTmdb/fakeTmdb';
 import { createEnrichment } from './createEnrichment';
 import { createLayoutFill } from '../../import-export/createLayoutFill/createLayoutFill';
+import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrarySheet';
 import { framelessPlayback } from '../../test-support/framelessPlayback/framelessPlayback';
 
 const ALL_FIELDS: EnrichField[] = [...ENRICH_FIELDS];
@@ -132,7 +133,11 @@ function world({
     client,
     media: domainMedia,
     playback,
-    layoutFill: createLayoutFill({ storage, media: domainMedia }),
+    layoutFill: createLayoutFill({
+      storage,
+      media: domainMedia,
+      librarySheet: idleLibrarySheet(),
+    }),
   });
 
   /** The show, each episode's video really in its season folder. */

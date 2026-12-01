@@ -73,7 +73,11 @@ async function freshApi(tmdbFetch: Fetch = answeringTmdb()) {
     client: createTmdbClient(tmdbFetch),
     media: mediaDomain,
     playback,
-    layoutFill: createLayoutFill({ storage, media: mediaDomain }),
+    layoutFill: createLayoutFill({
+      storage,
+      media: mediaDomain,
+      librarySheet: idleLibrarySheet(),
+    }),
   });
 
   const app = express();
@@ -93,7 +97,11 @@ async function freshApi(tmdbFetch: Fetch = answeringTmdb()) {
         frameFill: idleFrameFill(),
       }),
       enrichment,
-      createLayoutFill({ storage, media: mediaDomain }),
+      createLayoutFill({
+        storage,
+        media: mediaDomain,
+        librarySheet: idleLibrarySheet(),
+      }),
       idleFrameFill()
     )
   );

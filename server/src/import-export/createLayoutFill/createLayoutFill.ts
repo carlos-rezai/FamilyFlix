@@ -1,5 +1,6 @@
 import type { LibraryStorage } from '../../library';
 import type { Media } from '../../media/createMedia/createMedia';
+import type { LibrarySheet } from '../createLibrarySheet/createLibrarySheet';
 import { readableFolder } from '../../media/readableFolder/readableFolder';
 import {
   fillLayout,
@@ -19,6 +20,8 @@ export interface LayoutFillDeps {
     | 'stillSourcesOf'
   >;
   media: Media;
+  /** The **Library sheet** a fill that writes touches. */
+  librarySheet: Pick<LibrarySheet, 'touch'>;
 }
 
 /** The **Layout fill** a save runs. */
@@ -49,6 +52,7 @@ const NOTHING: LayoutFillOutcome = { written: [], lines: [] };
 export function createLayoutFill({
   storage,
   media,
+  librarySheet,
 }: LayoutFillDeps): LayoutFill {
   /** Every file the library holds of a title, under its Source folder. */
   function heldFiles(titleId: string, folder: string): HeldTitleFiles | null {
@@ -112,7 +116,14 @@ export function createLayoutFill({
       return NOTHING;
     }
     const held = heldFiles(titleId, source.sourceFolder);
-    return held === null ? NOTHING : fillLayout(media, root, held);
+    if (held === null) {
+      return NOTHING;
+    }
+    const outcome = await fillLayout(media, root, held);
+    if (outcome.written.length > 0) {
+      librarySheet.touch([source.folderId]);
+    }
+    return outcome;
   }
 
   /** The titles touched and not yet filled. */

@@ -35,6 +35,7 @@ import {
 import { framelessPlayback } from '../../test-support/framelessPlayback/framelessPlayback';
 import { createEnrichment } from './createEnrichment';
 import { createLayoutFill } from '../../import-export/createLayoutFill/createLayoutFill';
+import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrarySheet';
 
 const ALL_FIELDS: EnrichField[] = [...ENRICH_FIELDS];
 const FRAME_BYTES = 'a frame off the video';
@@ -105,7 +106,11 @@ async function world() {
     client,
     media,
     playback: framelessPlayback(frame),
-    layoutFill: createLayoutFill({ storage, media }),
+    layoutFill: createLayoutFill({
+      storage,
+      media,
+      librarySheet: idleLibrarySheet(),
+    }),
   });
 
   async function addShow(

@@ -49,6 +49,7 @@ import {
 } from '../../test-support/fakeTmdb/fakeTmdb';
 import { framelessPlayback } from '../../test-support/framelessPlayback/framelessPlayback';
 import { createLayoutFill } from '../../import-export/createLayoutFill/createLayoutFill';
+import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrarySheet';
 import { createEnrichment } from './createEnrichment';
 
 const ALL_FIELDS: EnrichField[] = [...ENRICH_FIELDS];
@@ -137,7 +138,11 @@ function world({ media }: Options = {}) {
     client: knowsTheShow(),
     media: domainMedia,
     playback: framelessPlayback(pictured),
-    layoutFill: createLayoutFill({ storage, media: domainMedia }),
+    layoutFill: createLayoutFill({
+      storage,
+      media: domainMedia,
+      librarySheet: idleLibrarySheet(),
+    }),
   });
 
   const libraryFolder = join(

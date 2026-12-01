@@ -273,7 +273,11 @@ describe.each(['copy', 'link'] as const)(
       await scanOnce(box, mode);
       const film = dieHard(box.storage);
       rmSync(join(box.title, DIE_HARD_ENGLISH));
-      const fill = createLayoutFill({ storage: box.storage, media: box.media });
+      const fill = createLayoutFill({
+        storage: box.storage,
+        media: box.media,
+        librarySheet: idleLibrarySheet(),
+      });
       const outcome = await fill.fill(film.id);
       expect(outcome.written).toContain(
         join(box.title, 'Subtitles', 'English.srt')
@@ -294,7 +298,11 @@ describe.each(['copy', 'link'] as const)(
       await scanOnce(box, mode);
       const before = episode(box.storage, 1).subtitles;
       rmSync(join(box.title, E01_ENGLISH));
-      const fill = createLayoutFill({ storage: box.storage, media: box.media });
+      const fill = createLayoutFill({
+        storage: box.storage,
+        media: box.media,
+        librarySheet: idleLibrarySheet(),
+      });
       const outcome = await fill.fill(tidewaterId(box.storage));
       expect(outcome.written).toContain(
         join(box.title, E01_TRACKS, 'English.srt')

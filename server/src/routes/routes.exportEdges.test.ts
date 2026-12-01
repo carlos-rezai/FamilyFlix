@@ -139,9 +139,13 @@ function freshApi(options: { breakReads?: boolean } = {}): {
         client: offlineTmdb(),
         media,
         playback,
-        layoutFill: createLayoutFill({ storage, media }),
+        layoutFill: createLayoutFill({
+          storage,
+          media,
+          librarySheet: idleLibrarySheet(),
+        }),
       }),
-      createLayoutFill({ storage, media }),
+      createLayoutFill({ storage, media, librarySheet: idleLibrarySheet() }),
       idleFrameFill()
     )
   );

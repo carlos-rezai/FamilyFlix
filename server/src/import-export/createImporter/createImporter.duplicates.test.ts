@@ -66,7 +66,11 @@ function sandbox(lines: string[]): Sandbox {
     media: mediaRoot,
     playback: createPlayback(media, fixedSlot(null), () => null),
     librarySheet: idleLibrarySheet(),
-    layoutFill: createLayoutFill({ storage, media: mediaRoot }),
+    layoutFill: createLayoutFill({
+      storage,
+      media: mediaRoot,
+      librarySheet: idleLibrarySheet(),
+    }),
     frameFill: idleFrameFill(),
   });
   const folder = storage.addLibraryFolder(root);

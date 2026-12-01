@@ -45,6 +45,7 @@ import {
 import { framelessPlayback } from '../../test-support/framelessPlayback/framelessPlayback';
 import { createEnrichment } from './createEnrichment';
 import { createLayoutFill } from '../../import-export/createLayoutFill/createLayoutFill';
+import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrarySheet';
 
 // Registered after the helpers' own hooks, so it runs first: Windows will not
 // remove a sandbox holding an open database file.
@@ -106,7 +107,11 @@ async function world() {
     }),
     media,
     playback: framelessPlayback(),
-    layoutFill: createLayoutFill({ storage, media }),
+    layoutFill: createLayoutFill({
+      storage,
+      media,
+      librarySheet: idleLibrarySheet(),
+    }),
   });
 
   return { enrichment, root, titleFolder, images: join(titleFolder, 'Images') };

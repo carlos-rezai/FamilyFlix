@@ -120,7 +120,11 @@ async function freshApi(client: FakeTmdb = knowsTheShow()) {
     client,
     media,
     playback,
-    layoutFill: createLayoutFill({ storage, media }),
+    layoutFill: createLayoutFill({
+      storage,
+      media,
+      librarySheet: idleLibrarySheet(),
+    }),
   });
 
   const reserved = media.reserveFolder(TITLE, 2018);
@@ -153,7 +157,7 @@ async function freshApi(client: FakeTmdb = knowsTheShow()) {
         frameFill: idleFrameFill(),
       }),
       enrichment,
-      createLayoutFill({ storage, media }),
+      createLayoutFill({ storage, media, librarySheet: idleLibrarySheet() }),
       idleFrameFill()
     )
   );

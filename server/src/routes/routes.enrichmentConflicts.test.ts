@@ -120,7 +120,11 @@ async function freshApi() {
     client: createTmdbClient(fakeTmdb()),
     media: mediaDomain,
     playback,
-    layoutFill: createLayoutFill({ storage, media: mediaDomain }),
+    layoutFill: createLayoutFill({
+      storage,
+      media: mediaDomain,
+      librarySheet: idleLibrarySheet(),
+    }),
   });
 
   const folder = mediaDomain.reserveFolder('The Lantern Keeper', 2019);
@@ -155,7 +159,11 @@ async function freshApi() {
         frameFill: idleFrameFill(),
       }),
       enrichment,
-      createLayoutFill({ storage, media: mediaDomain }),
+      createLayoutFill({
+        storage,
+        media: mediaDomain,
+        librarySheet: idleLibrarySheet(),
+      }),
       idleFrameFill()
     )
   );

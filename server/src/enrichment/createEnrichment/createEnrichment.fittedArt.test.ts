@@ -19,6 +19,7 @@ import { describe, expect, it } from 'vitest';
 
 import { ENRICH_FIELDS, type EnrichmentRun } from '@/types';
 import { createLayoutFill } from '../../import-export/createLayoutFill/createLayoutFill';
+import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrarySheet';
 import { createMedia } from '../../media/createMedia/createMedia';
 import type { Playback } from '../../playback/createPlayback/createPlayback';
 import {
@@ -78,7 +79,11 @@ function world(fitArt?: Playback['fitArt']) {
     client,
     media,
     playback: framelessPlayback(),
-    layoutFill: createLayoutFill({ storage, media }),
+    layoutFill: createLayoutFill({
+      storage,
+      media,
+      librarySheet: idleLibrarySheet(),
+    }),
   });
 
   async function addFilm(title: string, year: number) {

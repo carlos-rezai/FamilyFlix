@@ -82,7 +82,11 @@ function freshApi() {
     fixedSlot(null),
     (id) => storage.libraryFolders().find((f) => f.id === id)?.path ?? null
   );
-  const layoutFill = createLayoutFill({ storage, media: mediaDomain });
+  const layoutFill = createLayoutFill({
+    storage,
+    media: mediaDomain,
+    librarySheet: idleLibrarySheet(),
+  });
 
   const app = express();
   app.use(

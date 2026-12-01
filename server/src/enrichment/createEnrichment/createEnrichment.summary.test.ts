@@ -27,6 +27,7 @@ import { newMovie } from '../../test-support/newMovie/newMovie';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
 import { createEnrichment } from './createEnrichment';
 import { createLayoutFill } from '../../import-export/createLayoutFill/createLayoutFill';
+import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrarySheet';
 import { framelessPlayback } from '../../test-support/framelessPlayback/framelessPlayback';
 
 function world({ reachable = true } = {}) {
@@ -41,7 +42,11 @@ function world({ reachable = true } = {}) {
     client,
     media,
     playback: framelessPlayback(),
-    layoutFill: createLayoutFill({ storage, media }),
+    layoutFill: createLayoutFill({
+      storage,
+      media,
+      librarySheet: idleLibrarySheet(),
+    }),
   });
   return { storage, client, enrichment };
 }

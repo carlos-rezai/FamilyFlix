@@ -91,7 +91,11 @@ function sandbox(): Sandbox {
     media,
     playback: createPlayback(mediaDir, fixedSlot(null), () => null),
     librarySheet: idleLibrarySheet(),
-    layoutFill: createLayoutFill({ storage, media }),
+    layoutFill: createLayoutFill({
+      storage,
+      media,
+      librarySheet: idleLibrarySheet(),
+    }),
     frameFill: idleFrameFill(),
   });
   const folder = storage.addLibraryFolder(root);

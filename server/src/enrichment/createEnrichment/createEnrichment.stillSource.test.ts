@@ -32,6 +32,7 @@ import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
 import { createEnrichment } from './createEnrichment';
 import { framelessPlayback } from '../../test-support/framelessPlayback/framelessPlayback';
 import { createLayoutFill } from '../../import-export/createLayoutFill/createLayoutFill';
+import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrarySheet';
 
 // Close the databases before the sandbox holding them is swept: a file's own
 // `afterEach` runs before the helpers'.
@@ -90,7 +91,11 @@ describe('a Sync writes the Still source', () => {
       client,
       media,
       playback: framelessPlayback(),
-      layoutFill: createLayoutFill({ storage, media }),
+      layoutFill: createLayoutFill({
+        storage,
+        media,
+        librarySheet: idleLibrarySheet(),
+      }),
     });
 
     const folder = media.reserveFolder(TITLE, 2018);

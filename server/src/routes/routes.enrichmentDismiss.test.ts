@@ -100,7 +100,11 @@ async function freshApi() {
     client: createTmdbClient(fakeTmdb()),
     media: mediaDomain,
     playback,
-    layoutFill: createLayoutFill({ storage, media: mediaDomain }),
+    layoutFill: createLayoutFill({
+      storage,
+      media: mediaDomain,
+      librarySheet: idleLibrarySheet(),
+    }),
   });
 
   for (const [title, year] of [
@@ -133,7 +137,11 @@ async function freshApi() {
         frameFill: idleFrameFill(),
       }),
       enrichment,
-      createLayoutFill({ storage, media: mediaDomain }),
+      createLayoutFill({
+        storage,
+        media: mediaDomain,
+        librarySheet: idleLibrarySheet(),
+      }),
       idleFrameFill()
     )
   );

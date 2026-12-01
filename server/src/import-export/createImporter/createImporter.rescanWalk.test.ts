@@ -32,6 +32,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { createImporter, type Importer } from './createImporter';
 import { createLayoutFill } from '../createLayoutFill/createLayoutFill';
+import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrarySheet';
 import {
   createLibrarySheet,
   type LibrarySheet,
@@ -144,7 +145,11 @@ function sandbox(): Sandbox {
   const writer = createLibrarySheet({ storage });
   storage.onChange((folderIds) => writer.touch(folderIds));
   const media = createMedia(mediaDir, unfittedArt());
-  const layoutFill = createLayoutFill({ storage, media });
+  const layoutFill = createLayoutFill({
+    storage,
+    media,
+    librarySheet: idleLibrarySheet(),
+  });
   const importer = createImporter({
     storage,
     media,

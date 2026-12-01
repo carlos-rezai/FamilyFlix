@@ -77,7 +77,7 @@ async function start(): Promise<Started> {
   // Every picture stored is fitted through the same component.
   const media = createMedia(MEDIA_PATH, playback);
   // The one **Layout fill**, run after an add, an edit and a Sync.
-  const layoutFill = createLayoutFill({ storage, media });
+  const layoutFill = createLayoutFill({ storage, media, librarySheet });
   // One listener for every **Library change**: the sheet hears the folders,
   // the **Touched fill** the titles.
   storage.onChange((folderIds, titleIds) => {

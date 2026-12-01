@@ -50,7 +50,11 @@ function launch(dbPath: string, media: string): Launch {
   const storage: LibraryStorage = createSqliteStorage(dbPath);
   const mediaDomain = createMedia(media, unfittedArt());
   const playback = createPlayback(media, fixedSlot(null), () => null);
-  const layoutFill = createLayoutFill({ storage, media: mediaDomain });
+  const layoutFill = createLayoutFill({
+    storage,
+    media: mediaDomain,
+    librarySheet: idleLibrarySheet(),
+  });
   const app = express();
   app.use(
     '/api',

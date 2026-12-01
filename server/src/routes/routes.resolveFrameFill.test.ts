@@ -150,9 +150,17 @@ function freshApi(episodes: string[]) {
         client: offlineTmdb(),
         media: mediaDomain,
         playback,
-        layoutFill: createLayoutFill({ storage, media: mediaDomain }),
+        layoutFill: createLayoutFill({
+          storage,
+          media: mediaDomain,
+          librarySheet: idleLibrarySheet(),
+        }),
       }),
-      createLayoutFill({ storage, media: mediaDomain }),
+      createLayoutFill({
+        storage,
+        media: mediaDomain,
+        librarySheet: idleLibrarySheet(),
+      }),
       frameFill
     )
   );

@@ -127,7 +127,11 @@ function sandbox(fixture: string, csv: string | null): Sandbox {
 
   const storage = freshStorage();
   const media = createMedia(mediaDir, unfittedArt());
-  const real = createLayoutFill({ storage, media });
+  const real = createLayoutFill({
+    storage,
+    media,
+    librarySheet: idleLibrarySheet(),
+  });
   const filled: string[] = [];
   const importer = createImporter({
     storage,
