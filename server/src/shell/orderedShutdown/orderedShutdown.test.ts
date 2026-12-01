@@ -13,8 +13,11 @@
 //      fitted after the shutdown has begun;
 //   3. `closeAllConnections()`, **before** `close()`, so a playing film's
 //      streaming response cannot hold the exit past the shell's 5 s;
+//   3b. flush the **Layout fill** (issue #738), awaited, so a pending
+//      Touched fill writes its Title folder and touches its sheet;
 //   4. flush the **Library sheet writer** (issue #540), awaited, while the
-//      library it rewrites from is still open;
+//      library it rewrites from is still open, after the fill so the sheet
+//      names the files the fill just wrote;
 //   5. close the database (the WAL checkpoint);
 //   6. exit `0`.
 //
@@ -25,9 +28,23 @@
 // on a real socket — and everything else is recorded.
 
 import { EventEmitter } from 'node:events';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer, get, type Server } from 'node:http';
 import { type AddressInfo } from 'node:net';
+import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { createLayoutFill } from '../../import-export/createLayoutFill/createLayoutFill';
+import {
+  createLibrarySheet,
+  LIBRARY_SHEET,
+} from '../../import-export/createLibrarySheet/createLibrarySheet';
+import { readSheet } from '../../import-export/readSheet/readSheet';
+import { createMedia } from '../../media/createMedia/createMedia';
+import { freshStorage } from '../../test-support/freshStorage/freshStorage';
+import { newMovie } from '../../test-support/newMovie/newMovie';
+import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
+import { unfittedArt } from '../../test-support/unfittedArt/unfittedArt';
 
 import {
   orderedShutdown,
@@ -38,6 +55,7 @@ import {
 const open: Server[] = [];
 
 afterEach(() => {
+  vi.useRealTimers();
   for (const server of open.splice(0)) {
     server.closeAllConnections();
     server.close();
@@ -109,6 +127,11 @@ function worldOver(server: Server, log: string[]): ShutdownWorld {
         log.push('stop art sweep');
       }),
     },
+    layoutFill: {
+      flush: vi.fn(async () => {
+        log.push('flush layout fill');
+      }),
+    },
     librarySheet: {
       flush: vi.fn(async () => {
         log.push('flush library sheet');
@@ -125,7 +148,7 @@ function worldOver(server: Server, log: string[]): ShutdownWorld {
 }
 
 describe('orderedShutdown', () => {
-  it('cancels the import and the sync, stops both sweeps, drops connections before closing, flushes the Library sheet, closes the database, and exits 0, in that order', async () => {
+  it('cancels the import and the sync, stops both sweeps, drops connections before closing, flushes the Layout fill then the Library sheet, closes the database, and exits 0, in that order', async () => {
     const log: string[] = [];
     const server = await listening();
 
@@ -138,10 +161,42 @@ describe('orderedShutdown', () => {
       'stop art sweep',
       'closeAllConnections',
       'close',
+      'flush layout fill',
       'flush library sheet',
       'close database',
       'exit 0',
     ]);
+  });
+
+  it('waits for the Layout fill’s flush before flushing the Library sheet', async () => {
+    const log: string[] = [];
+    const server = await listening();
+    const world = worldOver(server, log);
+    let filled!: () => void;
+    world.layoutFill.flush = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          filled = () => {
+            log.push('layout fill written');
+            resolve();
+          };
+        })
+    );
+
+    const done = orderedShutdown(world);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(world.layoutFill.flush).toHaveBeenCalledTimes(1);
+    expect(log).toContain('close');
+    expect(world.librarySheet.flush).not.toHaveBeenCalled();
+    expect(world.closeDatabase).not.toHaveBeenCalled();
+
+    filled();
+    await done;
+
+    expect(log.indexOf('layout fill written')).toBeLessThan(
+      log.indexOf('flush library sheet')
+    );
+    expect(world.exit).toHaveBeenCalledWith(0);
   });
 
   it('waits for the import’s rollback before closing the database', async () => {
@@ -282,6 +337,63 @@ describe('orderedShutdown', () => {
 
     expect(Date.now() - started).toBeLessThan(1_000);
     expect(world.closeDatabase).toHaveBeenCalledTimes(1);
+    expect(world.exit).toHaveBeenCalledWith(0);
+  });
+});
+
+// Issue #738: quitting within the fill's delay of a pick. A real Touched
+// fill and a real Library sheet writer over a real Library folder; only
+// `setTimeout` and `clearTimeout` are faked and never advanced, so neither
+// debounce fires: whatever is written, the shutdown wrote.
+describe('orderedShutdown: a quit right after a touch', () => {
+  it('fills the touched title and writes its sheet with the filled Path cells, with no timer advanced', async () => {
+    const sandbox = sandboxRoot('familyflix-ordered-shutdown-');
+    const library = join(sandbox, 'Library');
+    const mediaRoot = join(sandbox, 'media');
+    const storedPoster = join(mediaRoot, 'heat-1995', 'poster.jpg');
+    mkdirSync(dirname(storedPoster), { recursive: true });
+    writeFileSync(storedPoster, 'heat poster');
+    mkdirSync(join(library, 'Heat (1995)'), { recursive: true });
+    writeFileSync(join(library, 'Heat (1995)', 'Heat.mkv'), 'a film');
+
+    const storage = freshStorage();
+    const folder = storage.addLibraryFolder(library);
+    storage.markScanned([folder.id], '2026-12-01T00:00:00.000Z');
+    const heat = storage.addMovie(
+      newMovie({
+        title: 'Heat',
+        year: 1995,
+        videoPath: 'Heat (1995)/Heat.mkv',
+        videoFolderId: folder.id,
+        posterPath: 'heat-1995/poster.jpg',
+      })
+    );
+    storage.setSourceFolder(heat.id, folder.id, 'Heat (1995)');
+    const librarySheet = createLibrarySheet({ storage });
+    const layoutFill = createLayoutFill({
+      storage,
+      media: createMedia(mediaRoot, unfittedArt()),
+      librarySheet,
+    });
+    const server = await listening();
+    const world = worldOver(server, []);
+
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    layoutFill.touch([heat.id]);
+    await orderedShutdown({ ...world, layoutFill, librarySheet });
+
+    expect(
+      existsSync(join(library, 'Heat (1995)', 'Images', 'poster.jpg'))
+    ).toBe(true);
+    const sheetFile = join(library, ...LIBRARY_SHEET.split('/'));
+    expect(existsSync(sheetFile)).toBe(true);
+    const rows = await readSheet(
+      readFileSync(sheetFile),
+      'familyflix-library.csv'
+    );
+    expect(rows.find((row) => row.title === 'Heat')).toMatchObject({
+      poster: 'Heat (1995)/Images/poster.jpg',
+    });
     expect(world.exit).toHaveBeenCalledWith(0);
   });
 });
