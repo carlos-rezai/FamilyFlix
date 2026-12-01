@@ -27,7 +27,10 @@ export interface LayoutFillDeps {
   librarySheet: Pick<LibrarySheet, 'touch'>;
 }
 
-/** The **Layout fill** a save runs. */
+/**
+ * The **Layout fill**: run after a save, and as the **Touched fill** after a
+ * **Library change**.
+ */
 export interface LayoutFill {
   /** Fill one title's **Title folder** from what the library holds of it. */
   fill(titleId: string): Promise<LayoutFillOutcome>;
@@ -53,8 +56,8 @@ const NOTHING: LayoutFillOutcome = { written: [], lines: [] };
  * library and its held files written into its **Title folder** through
  * {@link fillLayout}. Only for a title with a **Source folder** in a listed,
  * reachable **Library folder**: any other gets none, nothing written and no
- * line. Run explicitly by a save, or as the **Touched fill** after a
- * **Library change**, every fill waits its turn behind the one in flight. A
+ * line. It runs explicitly by a save, or as the **Touched fill** after a
+ * **Library change**. Every fill waits its turn behind the one in flight. A
  * touched fill drops its lines and swallows its failure, so it fails no
  * write. A fill that writes touches its folder's **Library sheet**; one that
  * writes nothing touches nothing, so the fill and the sheet never trigger

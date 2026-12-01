@@ -33,14 +33,19 @@ export interface Changes {
   ): void;
   /** A Movie's or Series' Library folder, `null` for none. */
   folderOfTitle(id: string): string | null;
-  /** A write over one Movie or Series, then its folder and the title touched. */
+  /**
+   * A write over one Movie or Series, then its folder and the title touched.
+   */
   onTitle<A extends unknown[], R>(write: IdWrite<A, R>): IdWrite<A, R>;
   /**
    * A delete or a clear: the folder read first, while the title is held, then
    * it and the title touched.
    */
   beforeTitle<A extends unknown[], R>(write: IdWrite<A, R>): IdWrite<A, R>;
-  /** A write over one Episode, then its series' folder and the series touched. */
+  /**
+   * A write over one Episode, then its series' folder and the series
+   * touched.
+   */
   onEpisode<A extends unknown[], R>(write: IdWrite<A, R>): IdWrite<A, R>;
   /**
    * A **Watch tick** over a film or an episode: its folder touched only when

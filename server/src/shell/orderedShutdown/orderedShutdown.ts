@@ -10,7 +10,9 @@ export interface ShutdownWorld {
   qualitySweep: { stop(): Promise<void> };
   /** The **Art sweep**; its `stop()` resolves once it fits no more. */
   artSweep: { stop(): Promise<void> };
-  /** The **Layout fill**; its `flush()` fills every pending **Touched fill**. */
+  /**
+   * The **Layout fill**; its `flush()` fills every pending **Touched fill**.
+   */
   layoutFill: { flush(): Promise<void> };
   /** The **Library sheet writer**; its `flush()` writes every pending sheet. */
   librarySheet: { flush(): Promise<void> };

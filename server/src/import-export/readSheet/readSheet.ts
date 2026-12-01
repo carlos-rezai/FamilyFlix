@@ -209,7 +209,8 @@ const WATCHED = new Set(['yes', 'true', '1', '✓', 'watched']);
 /**
  * The cell values that say a film has not been watched, case folded: the
  * spelled no-words and the **Sheet writer**'s other two. A value on neither
- * list reads as not watched too, and is an **Unread cell**.
+ * list reads as not watched too, and is an **Unread cell**. `in progress` is
+ * read again as `inProgress`, the **Sheet resume point**.
  */
 const UNWATCHED = new Set(['no', 'false', '0', 'unwatched', 'in progress']);
 
