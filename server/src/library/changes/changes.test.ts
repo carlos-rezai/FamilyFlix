@@ -335,7 +335,7 @@ function changesOverWorld() {
   const dir = sandboxRoot('familyflix-library-change-');
   const path = join(dir, 'familyflix.db');
   const storage = track(createSqliteStorage(path));
-  const folder = storage.addLibraryFolder('E:\Movies');
+  const folder = storage.addLibraryFolder('E:\\Movies');
   const film = storage.addMovie(
     newMovie({
       title: 'Heat',
