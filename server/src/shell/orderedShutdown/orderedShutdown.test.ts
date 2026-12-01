@@ -341,8 +341,9 @@ describe('orderedShutdown', () => {
   });
 });
 
-// Issue #738: quitting within the fill's delay of a pick. A real Touched
-// fill and a real Library sheet writer over a real Library folder; only
+// 78, Reset round trip, Phase 3 (issue #738): quitting within the fill's
+// delay of a pick. A real Touched fill and a real Library sheet writer over
+// a real Library folder; only
 // `setTimeout` and `clearTimeout` are faked and never advanced, so neither
 // debounce fires: whatever is written, the shutdown wrote.
 describe('orderedShutdown: a quit right after a touch', () => {

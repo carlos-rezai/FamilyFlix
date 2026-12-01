@@ -15,7 +15,7 @@ import { readSheet } from './readSheet';
 const oneRow = (header: string, row: string) =>
   readSheet(Buffer.from(`${header}\n${row}\n`, 'utf8'), 'library.csv');
 
-describe('readSheet — the Sheet resume point', () => {
+describe('readSheet: the Sheet resume point', () => {
   it.each(['In progress', 'in progress', 'IN PROGRESS'])(
     'reads “%s” as In progress and not watched',
     async (cell) => {

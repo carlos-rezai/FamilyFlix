@@ -8,7 +8,8 @@
 // Runtime; a series' TMDB id, TMDB rating and Favorite; an episode's Status
 // and Runtime. Runtime comes from the probe, the sheet's only when the probe
 // answers none; only `Watched` marks watched, `In progress` takes the
-// **Sheet resume point** (issue #740). A title imported with a TMDB id has the **Details state** `synced`.
+// **Sheet resume point** (issue #740). A title imported with a TMDB id has
+// the **Details state** `synced`.
 //
 // The runs are real: the film and series fixtures copied into one sandboxed
 // **Library folder**, a real `Media`, the absent Playback component with the

@@ -2,13 +2,14 @@
 //
 // 58, Folder layout, Phase 9 (issue #542): the Layout fill a save runs.
 //
-// `createLayoutFill({ storage, media })` answers the **Layout fill** a save
-// runs: `fill(titleId)` reads the title from the library (a film or a
+// `createLayoutFill({ storage, media, librarySheet })` answers the **Layout
+// fill** a save runs: `fill(titleId)` reads the title from the library (a film or a
 // series, its art, its tracks, its seasons' posters and its episodes' Stills
 // with their **Still source**) and runs `fillLayout` into its **Title
 // folder**, only for a title with a **Source folder** in a reachable
 // **Library folder**. A title with no Source folder, or in an
-// **Unreachable** folder, gets none: nothing written, no line.
+// **Unreachable** folder, gets none: nothing written, no line. The
+// **Touched fill**'s phase (issue #736) follows below.
 //
 // Real in-memory SQLite, a real `createMedia` over a sandboxed media root
 // whose stored files are written by hand, a real temporary Library folder.
@@ -281,7 +282,10 @@ describe('createLayoutFill: the Touched fill', () => {
   const fakeTimers = () =>
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 
-  /** Waits `ms` of real time, so a fill that should not run has had its chance. */
+  /**
+   * Waits `ms` of real time, so a fill that should not run has had its
+   * chance.
+   */
   async function realPause(ms = 100): Promise<void> {
     const until = Date.now() + ms;
     while (Date.now() < until) {
@@ -289,7 +293,10 @@ describe('createLayoutFill: the Touched fill', () => {
     }
   }
 
-  /** Ronin, linked in its Title folder with a stored poster, its Source folder on record. */
+  /**
+   * Ronin, linked in its Title folder with a stored poster, its Source folder
+   * on record.
+   */
   function addRonin(
     storage: ReturnType<typeof world>['storage'],
     folderId: string
