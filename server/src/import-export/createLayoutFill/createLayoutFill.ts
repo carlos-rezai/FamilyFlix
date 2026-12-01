@@ -1,6 +1,9 @@
 import type { LibraryStorage } from '../../library';
 import type { Media } from '../../media/createMedia/createMedia';
-import type { LibrarySheet } from '../createLibrarySheet/createLibrarySheet';
+import {
+  LIBRARY_SHEET_DELAY_MS,
+  type LibrarySheet,
+} from '../createLibrarySheet/createLibrarySheet';
 import { readableFolder } from '../../media/readableFolder/readableFolder';
 import {
   fillLayout,
@@ -37,8 +40,11 @@ export interface LayoutFill {
   flush(): Promise<void>;
 }
 
-/** How long the **Touched fill** waits after the last touch: the sheet's own. */
-export const LAYOUT_FILL_DELAY_MS = 3000;
+/**
+ * How long the **Touched fill** waits after the last touch: the **Library
+ * sheet**'s own delay, imported so the two cannot drift apart.
+ */
+export const LAYOUT_FILL_DELAY_MS = LIBRARY_SHEET_DELAY_MS;
 
 const NOTHING: LayoutFillOutcome = { written: [], lines: [] };
 
