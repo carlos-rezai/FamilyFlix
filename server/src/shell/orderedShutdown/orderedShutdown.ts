@@ -10,6 +10,8 @@ export interface ShutdownWorld {
   qualitySweep: { stop(): Promise<void> };
   /** The **Art sweep**; its `stop()` resolves once it fits no more. */
   artSweep: { stop(): Promise<void> };
+  /** The **Layout fill**; its `flush()` fills every pending **Touched fill**. */
+  layoutFill: { flush(): Promise<void> };
   /** The **Library sheet writer**; its `flush()` writes every pending sheet. */
   librarySheet: { flush(): Promise<void> };
   server: Pick<Server, 'closeAllConnections' | 'close'>;
@@ -22,8 +24,8 @@ export interface ShutdownWorld {
  * The **Ordered shutdown**: cancel the import (awaiting its rollback) and the
  * sync, stop the Quality sweep and the Art sweep (each awaited), drop every
  * connection before closing the listener (so an open streaming response
- * cannot hold the exit), flush the Library sheet while the library is still
- * open, close the database, exit `0`. The one function both main's `shutdown`
+ * cannot hold the exit), flush the Layout fill, then the Library sheet (so it
+ * names the files the fill just wrote) while the library is still open, close the database, exit `0`. The one function both main's `shutdown`
  * command and the standalone server's signals run.
  */
 export async function orderedShutdown(world: ShutdownWorld): Promise<void> {
@@ -35,6 +37,7 @@ export async function orderedShutdown(world: ShutdownWorld): Promise<void> {
   await new Promise<void>((resolve) => {
     world.server.close(() => resolve());
   });
+  await world.layoutFill.flush();
   await world.librarySheet.flush();
   world.closeDatabase();
   world.exit(0);

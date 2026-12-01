@@ -156,6 +156,7 @@ async function start(): Promise<Started> {
       enrichment,
       qualitySweep,
       artSweep,
+      layoutFill,
       librarySheet,
       server,
       closeDatabase: () => storage.close(),
