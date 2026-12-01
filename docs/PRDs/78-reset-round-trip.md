@@ -103,7 +103,7 @@ The rule "every write that changes a title's art must fill its Title folder" is 
 
 - **What the Library sheet carries, as it carries it:** titles, fields, ratings, TMDB ratings and ids, hearts, Status, Quality, subtitles, posters, backdrops, Season posters and `tmdb`/`picked` Stills. The **Sheet columns** stay 22.
 - **A Frame still is never written out.** The **Frame fill** takes it again from the video after the import.
-- **No resume point, no settings.** An In progress title comes back In progress; a Factory reset erases settings by design (log 37).
+- **No resume column, no settings.** An In progress title comes back In progress through the **Sheet resume point**: its `In progress` Status cell imports as a resume position of 1 second, not watched, with no `last_watched_at`, on every path that carries a row's Watched (a new film, a new episode, a film added from a folder pick with a row, and a held title's sheet fill, only when the held one is Unwatched with no resume position). The **Sheet reader** reads `in progress` as `inProgress: true` beside `watched`; the writer is untouched. A Factory reset erases settings by design (log 37). (Amended after the walk, issue 739.)
 - **The fill only adds** (CLAUDE.md's boundary on writers into a Library folder). A Season poster re-chosen after the loop's fill wrote TMDB's first never reaches the folder; step 62 handles that.
 
 ### Repair

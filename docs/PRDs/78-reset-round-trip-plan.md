@@ -206,3 +206,38 @@ step 60 entry rewritten to what shipped.
       untouched.
 - [ ] The checklist's step 60 entry describes the initiative and stays 🔜.
 - [ ] The full suite and the typecheck (`--force`) are green.
+
+## Phase 5: In progress comes back
+
+**User stories**: 29
+
+Added after the walk (issue 739): log 78 Q9, amended.
+
+### What to build
+
+The **Sheet resume point**. The RED first: the round-trip suite's original
+library holds an In progress film and an In progress episode (a resume
+position written before the snapshot); after the reset each comes back
+In progress with a resume position of 1 second and no `last_watched_at`,
+where today's code brings it back Unwatched. Then the fix: the **Sheet
+reader** reads a Status cell of `in progress` (case folded) as
+`inProgress: true` beside `watched`, which is unchanged; every import path
+that carries a row's Watched carries it as a resume position of 1 second,
+not watched: a new film, a new episode, a film added from a folder pick
+with a row, and a held title's sheet fill, there only when the held one is
+Unwatched with no resume position. The Sheet writer and its columns are
+untouched.
+
+### Acceptance criteria
+
+- [ ] The round-trip suite fails on today's code and passes after: an
+      In progress film and episode come back In progress, at 1 second, with
+      no `last_watched_at`.
+- [ ] `readSheet`'s suite: `In progress` reads as `inProgress: true` and
+      not watched; `Watched` and `Unwatched` read as before.
+- [ ] The importer's suites: each path that carries Watched carries the
+      Sheet resume point; a held title that is Watched or already has a
+      resume position keeps it.
+- [ ] The walk's step 3 run again on the sandbox (by the loop's driver,
+      after GREEN): Status comes back.
+- [ ] The full suite and the typecheck (`--force`) are green.

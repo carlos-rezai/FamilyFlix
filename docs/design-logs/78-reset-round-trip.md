@@ -170,6 +170,29 @@ writes that remember to call the fill.
    coming back In progress is the sheet's promise. ❌ Settings: a Factory
    reset erases them by design (log 37).
 
+   **Amended after the walk (issue 739).** The promise did not hold: the
+   **Sheet reader** put `In progress` on its no-list and the importer started
+   such a row unwatched, since a Status is derived from a resume position the
+   sheet has no column for. The round-trip snapshot held no In progress
+   title, so it never saw this. Settled in a short grill:
+   - ✅ **The Sheet resume point**: a Status cell reading `In progress`
+     imports as a resume position of 1 second, not watched, so the title
+     derives In progress, sits in Continue watching and plays from the
+     start. ❌ Unwatched (the household loses its place in a half-seen
+     show); ❌ a resume column (as above).
+   - ✅ **No invented date**: `last_watched_at` stays `null`, so the title
+     sits at the end of Continue watching, which sorts `null` last.
+   - ✅ **Every path that carries Watched from a row** carries it: a new
+     film, a new episode, a film added from a folder pick with a row, and a
+     held title's sheet fill, there only when the held one is Unwatched with
+     no resume position (the fill only adds).
+   - ✅ **The Sheet reader** reads `in progress` (case folded) as
+     `inProgress: true` beside `watched`, which is unchanged; the Sheet
+     writer and its columns are untouched.
+   - ✅ **The proof**: the round-trip snapshot holds an In progress film and
+     episode, each with the Sheet resume point after the reset; the walk's
+     step 3 run again.
+
 10. **How is a library already hit repaired?** ✅ **One Sync of every
     title**: the loop runs `fillTitle` for every title in its scope,
     settled or not, and each holds its art; once Q2 ships, a Decision
@@ -218,6 +241,7 @@ writes that remember to call the fill.
 - ✅ The Ordered shutdown flushes the fill before the sheet.
 - ✅ Add only, a re-chosen Season poster left to step 62; ❌ replacing now.
 - ✅ The sheet's columns as they are; ❌ a resume column, ❌ settings.
+- ✅ In progress imports as the Sheet resume point (1 second); ❌ Unwatched.
 - ✅ Repair by one Sync of every title; ❌ an app repair, ❌ a start sweep.
 
 ### The units
@@ -264,7 +288,11 @@ sequenceDiagram
    RED before phase 1 and GREEN after.
 5. **Walk it live.** The maintainer's library: one Sync of every title (the
    repair, Q10), the three titles' `Images/` folders read, then the documents
-   of Q12.
+   of Q12. The walk ran on a sandbox copy of the fixture; the repair moved
+   to the release smoke on the installed app, since the dev database's
+   Source folders predate the library's move into `Movies\` and `Series\`.
+6. **In progress comes back.** The **Sheet resume point** (Q9's
+   amendment), RED first through the round-trip snapshot.
 
 ## Trade-offs
 
