@@ -1312,6 +1312,23 @@ card asks for its poster only once it nears the viewport.
 | **Art box** (updated)     | Since log 77, a portrait picture (a **Poster**, a **Season poster**) is kept at most 600px wide, the 300px detail poster frame at 2x; the **Art sweep** refits a held one over it once, offline. A landscape picture stays at 1920px. |                                  |
 | **Poster card** (updated) | Since log 77, its poster is a **Lazy poster**; nothing it draws changes.                                                                                                                                                              |                                  |
 
+## Reset round trip
+
+Design log 78: step 60, initiative `reset-round-trip`. After a **Factory
+reset**, linking the Library folders again and importing their sheets gives
+back the library as it was, art included: the **Layout fill** follows every
+storage change, so no write path, a Decision's pick first among them, can
+leave a **Title folder** without the art FamilyFlix holds for it.
+
+| Term                            | Definition                                                                                                                                                                                                                                                                                                                             | Aliases to avoid                     |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| **Reset round trip** (new)      | A library Synced, a Decision settled in review, Factory reset, its Library folders linked and scanned again: the same titles, fields and art come back. Proved by `routes.resetRoundTrip.test.ts` through the real router; the **Round trip** (log 59) is its sheet-and-folder half.                                                   | restore test, recovery, reimport     |
+| **Touched fill** (new)          | A **Layout fill** run for a title a storage write touched: `LayoutFill.touch(titleIds)` from `LibraryStorage.onChange`, each title filled `LAYOUT_FILL_DELAY_MS` (3000) after the last touch, logging nowhere. The Sync's, scan's and save's own fills still run and log their `↓` lines; a touched fill then finds every slot filled. | auto fill, art sync, background fill |
+| **Layout fill** (updated)       | Since log 78, also run as a **Touched fill** after any write that touches a title, not only after an add, an edit, a scan and each title's Sync; a fill that writes a file touches its folder's **Library sheet**. It still only ever adds.                                                                                            |                                      |
+| **Library change** (new)        | What `LibraryStorage.onChange` tells its listeners about one write: the **Library folders** it touched and, since log 78, the titles (`(folderIds, titleIds)`); an episode's write names its series. The Library sheet writer takes the folders, the Layout fill the titles.                                                           | change event, dirty set              |
+| **Ordered shutdown** (updated)  | Since log 78, flushes the **Layout fill** before the **Library sheet**, so a pending Touched fill and the sheet touch it makes are both written.                                                                                                                                                                                       |                                      |
+| **Replaced art** (new, planned) | Step 62: art chosen again after the Layout fill wrote the first, a **Season poster** re-chosen in a Sync's review, reaching its slot in the Title folder. Not built: the fill only adds, so today the first one stays and a reset brings it back.                                                                                      | overwrite, art refresh               |
+
 ## Relationships
 
 - A **Delete** takes exactly one title out of FamilyFlix: its rows and its managed folder, and never an **Original**. For a title with a **Linked video** that is the link alone, and each video is recorded as a **Left-out video**; a copied title's Managed copy goes, and its original in its **Library folder** stays, as a Left-out video (updated, log 52).
@@ -3429,3 +3446,8 @@ Hard` gets found and `Die Hard\extras` doesn't become a second film."
   beside each poster. A card draws the poster itself, kept within its **Art
   box**; say "the poster", and "Lazy poster" only for when a card asks for
   it.
+- **"Round trip" names three proofs (new):** the **Round trip** (log 59)
+  is a library rebuilt from its sheet and folders; the **Export round trip**
+  (log 61) the same from an Export; the **Reset round trip** (log 78) the
+  whole way from a Sync's review through a Factory reset. Name which one;
+  a bare "round trip" means log 59's.
