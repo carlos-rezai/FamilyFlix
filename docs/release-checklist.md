@@ -149,6 +149,13 @@ electron/.ffmpeg/ffmpeg.exe -i release/smoke.mp4 -c:v libx265 -c:a copy release/
       overview, open a title, press Back: every card in view draws its
       poster at once, with no gradient flash, at the top and well down the
       all-titles grid.
+- [ ] Reset round trip, on the family's library: run one Sync of every
+      title. Every title settled by a pick in its review now has `Images\`
+      in its Title folder (Guardians of the Galaxy, Mr. Robot and The Boys
+      first among them), and its sheet's Poster cell names it. Heart a film
+      and mark one In progress. Factory reset, link the Library folders
+      again and import: every title comes back with its art, ratings and
+      hearts, the In progress one in Continue watching at its start.
 - [ ] Loading states, over the sandbox Library folder: Add a large film by hand under **Copy**:
       the button reads _Adding…_ after a moment, and the form leaves once the
       copy is done. Delete a long linked series from Manage library: the
@@ -407,8 +414,7 @@ Kept here from the README, for the hands that build a release.
   **Title folders**, for any title settled by a pick in a Sync's review. One
   Sync of every title repairs it: the loop fills every title in its scope,
   and a pick in that Sync's review fills too. The app offers no repair of
-  its own.
-
+  its own; _Reset round trip_ in Play walks it.
 - **The App mark**: when the mark in `docs/handoff/brand/` changes, run
   `npm run electron:icon` by hand. It renders `electron/assets/icon.ico` and
   the favicon.
