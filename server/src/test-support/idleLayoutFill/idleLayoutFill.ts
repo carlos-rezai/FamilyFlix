@@ -9,5 +9,7 @@ import type { LayoutFill } from '../../import-export/createLayoutFill/createLayo
 export function idleLayoutFill(): LayoutFill {
   return {
     fill: () => Promise.resolve({ written: [], lines: [] }),
+    touch: () => undefined,
+    flush: () => Promise.resolve(),
   };
 }

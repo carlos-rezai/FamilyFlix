@@ -2,8 +2,11 @@ import type { SqliteDatabase } from '../../db';
 import type { WatchStatus } from '@/types';
 import { deriveStatus } from '../read/read';
 
-/** Told the **Library folders** a write touched. */
-export type ChangeListener = (folderIds: string[]) => void;
+/**
+ * Told the **Library folders** a write touched, and the titles it touched:
+ * the **Library change**.
+ */
+export type ChangeListener = (folderIds: string[], titleIds: string[]) => void;
 
 /** A write over one title or episode by its id. */
 type IdWrite<A extends unknown[], R> = (id: string, ...rest: A) => R;
@@ -19,8 +22,14 @@ export type WatchedKind = 'movie' | 'episode';
 export interface Changes {
   /** Subscribe a listener, answering its unsubscribe. */
   onChange(listener: ChangeListener): () => void;
-  /** Tell every listener of the folders given, the absent ones dropped. */
-  touch(folderIds: ReadonlyArray<string | null>): void;
+  /**
+   * Tell every listener of the folders given, the absent ones dropped, and of
+   * the titles touched; with no folder left, no one is told.
+   */
+  touch(
+    folderIds: ReadonlyArray<string | null>,
+    titleIds?: readonly string[]
+  ): void;
   /** A Movie's or Series' Library folder, `null` for none. */
   folderOfTitle(id: string): string | null;
   /** A write over one Movie or Series, then its folder touched. */
@@ -62,6 +71,9 @@ export function createChanges(db: SqliteDatabase): Changes {
     `SELECT series.library_folder_id FROM episodes
        JOIN series ON series.id = episodes.series_id WHERE episodes.id = ?`
   );
+  const selectEpisodeSeries = db.prepare<[string], { series_id: string }>(
+    'SELECT series_id FROM episodes WHERE id = ?'
+  );
   const selectMovieWatch = db.prepare<[string], WatchRow>(
     'SELECT watched, resume_position_seconds FROM movies WHERE id = ?'
   );
@@ -72,36 +84,47 @@ export function createChanges(db: SqliteDatabase): Changes {
   const statusOf = (row: WatchRow | undefined): WatchStatus | null =>
     row ? deriveStatus(row.watched !== 0, row.resume_position_seconds) : null;
 
-  const touch = (folderIds: ReadonlyArray<string | null>): void => {
+  const touch = (
+    folderIds: ReadonlyArray<string | null>,
+    titleIds: readonly string[] = []
+  ): void => {
     const touched = [
       ...new Set(folderIds.filter((id): id is string => id !== null)),
     ];
     if (touched.length === 0) {
       return;
     }
+    const titles = [...new Set(titleIds)];
     for (const listener of [...listeners]) {
-      listener(touched);
+      listener(touched, titles);
     }
   };
   const folderOfTitle = (id: string): string | null =>
     selectTitleFolder.get(id, id)?.library_folder_id ?? null;
   const folderOfEpisode = (id: string): string | null =>
     selectEpisodeFolder.get(id)?.library_folder_id ?? null;
+  const seriesOfEpisode = (id: string): string[] => {
+    const row = selectEpisodeSeries.get(id);
+    return row ? [row.series_id] : [];
+  };
   /** Each watched kind's Status and folder reads. */
   const watched: Record<
     WatchedKind,
     {
       statusOf: (id: string) => WatchStatus | null;
       folderOf: (id: string) => string | null;
+      titlesOf: (id: string) => string[];
     }
   > = {
     movie: {
       statusOf: (id) => statusOf(selectMovieWatch.get(id)),
       folderOf: folderOfTitle,
+      titlesOf: (id) => [id],
     },
     episode: {
       statusOf: (id) => statusOf(selectEpisodeWatch.get(id)),
       folderOf: folderOfEpisode,
+      titlesOf: seriesOfEpisode,
     },
   };
 
@@ -118,7 +141,7 @@ export function createChanges(db: SqliteDatabase): Changes {
       (write) =>
       (id, ...rest) => {
         const result = write(id, ...rest);
-        touch([folderOfTitle(id)]);
+        touch([folderOfTitle(id)], [id]);
         return result;
       },
     beforeTitle:
@@ -126,29 +149,29 @@ export function createChanges(db: SqliteDatabase): Changes {
       (id, ...rest) => {
         const folder = folderOfTitle(id);
         const result = write(id, ...rest);
-        touch([folder]);
+        touch([folder], [id]);
         return result;
       },
     onEpisode:
       (write) =>
       (id, ...rest) => {
         const result = write(id, ...rest);
-        touch([folderOfEpisode(id)]);
+        touch([folderOfEpisode(id)], seriesOfEpisode(id));
         return result;
       },
     onCrossing: (kind, write) => (id, seconds) => {
-      const { statusOf: statusNow, folderOf } = watched[kind];
+      const { statusOf: statusNow, folderOf, titlesOf } = watched[kind];
       const before = statusNow(id);
       write(id, seconds);
       if (statusNow(id) !== before) {
-        touch([folderOf(id)]);
+        touch([folderOf(id)], titlesOf(id));
       }
     },
     onCreated:
       (write) =>
       (...args) => {
         const created = write(...args);
-        touch([folderOfTitle(created.id)]);
+        touch([folderOfTitle(created.id)], [created.id]);
         return created;
       },
   };

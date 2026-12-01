@@ -25,7 +25,17 @@ export interface LayoutFillDeps {
 export interface LayoutFill {
   /** Fill one title's **Title folder** from what the library holds of it. */
   fill(titleId: string): Promise<LayoutFillOutcome>;
+  /**
+   * The **Touched fill**: note the titles a write touched, each filled once,
+   * {@link LAYOUT_FILL_DELAY_MS} after the last touch.
+   */
+  touch(titleIds: readonly string[]): void;
+  /** Fill every noted title now, settling once they are filled. */
+  flush(): Promise<void>;
 }
+
+/** How long the **Touched fill** waits after the last touch: the sheet's own. */
+export const LAYOUT_FILL_DELAY_MS = 3000;
 
 const NOTHING: LayoutFillOutcome = { written: [], lines: [] };
 
@@ -82,20 +92,68 @@ export function createLayoutFill({
     };
   }
 
+  /** The last fill queued: each fill runs in turn behind it. */
+  let tail: Promise<unknown> = Promise.resolve();
+  function inTurn<T>(task: () => Promise<T>): Promise<T> {
+    const run = tail.then(task, task);
+    tail = run.catch(() => undefined);
+    return run;
+  }
+
+  async function fillNow(titleId: string): Promise<LayoutFillOutcome> {
+    const source = storage.titleSource(titleId);
+    if (source === null) {
+      return NOTHING;
+    }
+    const root = storage
+      .libraryFolders()
+      .find((listed) => listed.id === source.folderId)?.path;
+    if (root === undefined || (await readableFolder(root)) !== 'readable') {
+      return NOTHING;
+    }
+    const held = heldFiles(titleId, source.sourceFolder);
+    return held === null ? NOTHING : fillLayout(media, root, held);
+  }
+
+  /** The titles touched and not yet filled. */
+  const pending = new Set<string>();
+  let timer: ReturnType<typeof setTimeout> | null = null;
+
+  /** Fill every pending title in turn, its lines dropped, no failure thrown. */
+  function drain(): Promise<void> {
+    if (timer !== null) {
+      clearTimeout(timer);
+      timer = null;
+    }
+    const titles = [...pending];
+    pending.clear();
+    return inTurn(async () => {
+      for (const titleId of titles) {
+        try {
+          await fillNow(titleId);
+        } catch {
+          // A title the fill cannot reach fills nothing and fails no write.
+        }
+      }
+    });
+  }
+
   return {
-    async fill(titleId) {
-      const source = storage.titleSource(titleId);
-      if (source === null) {
-        return NOTHING;
+    fill: (titleId) => inTurn(() => fillNow(titleId)),
+    touch(titleIds) {
+      if (titleIds.length === 0) {
+        return;
       }
-      const root = storage
-        .libraryFolders()
-        .find((listed) => listed.id === source.folderId)?.path;
-      if (root === undefined || (await readableFolder(root)) !== 'readable') {
-        return NOTHING;
+      for (const titleId of titleIds) {
+        pending.add(titleId);
       }
-      const held = heldFiles(titleId, source.sourceFolder);
-      return held === null ? NOTHING : fillLayout(media, root, held);
+      if (timer !== null) {
+        clearTimeout(timer);
+      }
+      timer = setTimeout(() => {
+        void drain();
+      }, LAYOUT_FILL_DELAY_MS);
     },
+    flush: drain,
   };
 }

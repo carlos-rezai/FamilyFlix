@@ -677,7 +677,7 @@ export function createSqliteStorage(dbPath: string): LibraryStorage {
         sourceFolder,
         sourceFile
       );
-      touch([before, folderOfTitle(id)]);
+      touch([before, folderOfTitle(id)], [id]);
       return held;
     },
     titleSource: enrich.titleSource,

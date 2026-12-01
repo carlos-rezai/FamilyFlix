@@ -135,6 +135,7 @@ function sandbox(fixture: string, csv: string | null): Sandbox {
     playback: createPlayback(mediaDir, fixedSlot(null), () => null),
     librarySheet: idleLibrarySheet(),
     layoutFill: {
+      ...real,
       fill(titleId: string) {
         filled.push(titleId);
         return real.fill(titleId);

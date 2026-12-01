@@ -52,7 +52,6 @@ async function start(): Promise<Started> {
   // The **Library sheet writer**, told of every write that changes a sheet
   // cell, and flushed by the **Ordered shutdown**.
   const librarySheet = createLibrarySheet({ storage });
-  storage.onChange((folderIds) => librarySheet.touch(folderIds));
 
   /**
    * The **Component slot**: the writable directory an **Uploaded component**
@@ -79,6 +78,12 @@ async function start(): Promise<Started> {
   const media = createMedia(MEDIA_PATH, playback);
   // The one **Layout fill**, run after an add, an edit and a Sync.
   const layoutFill = createLayoutFill({ storage, media });
+  // One listener for every **Library change**: the sheet hears the folders,
+  // the **Touched fill** the titles.
+  storage.onChange((folderIds, titleIds) => {
+    librarySheet.touch(folderIds);
+    layoutFill.touch(titleIds);
+  });
   // The one **Frame fill**, started after a series add and edit, a Folder
   // scan's shows and a Series Resolve.
   const frameFill = createFrameFill({ storage, media, playback });
