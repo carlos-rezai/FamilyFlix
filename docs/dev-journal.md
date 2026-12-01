@@ -11,6 +11,73 @@ Newest entry first.
 
 ---
 
+## 2026-12-01: Reset round trip, the refactor (issue 741)
+
+Ten commits against `docs/refactor-plans/78-reset-round-trip-refactor.md`,
+one per plan commit. This is the initiative's closing round: step 60 is ✅
+and issue 735 is done. **13518 tests pass across 965 files** (one
+skipped), the same as at `b3aa52fc`: no test was added, weakened or
+changed its claim. `tsc -b --force` is clean, and `eslint` over every code
+file the initiative touched reports 0 errors and 19 warnings, down from
+20: the one new warning, in `changes.test.ts`, is gone, and the 19 older
+ones remain.
+
+### What each group changed
+
+- **Group 1, the Touched fill spelled like the sheet writer**
+  (`40e18f23`, `7cacd547`, `20f0a6af`). Inside `createLayoutFill`,
+  `fillNow`, `drain` and `tail` are `fillOne`, `fillPending` and
+  `filling`, the writer's `writeOne`, `writePending` and `writing`. The
+  timer is `| undefined`, cleared unconditionally and unset when it fires;
+  a touched title's failure is swallowed by `.catch(() => undefined)`; the
+  guard against a touch naming no title says why it is there.
+  `LAYOUT_FILL_DELAY_MS` is `LIBRARY_SHEET_DELAY_MS`, by import.
+- **Group 2, the docblocks and the suites' spelling** (`dc2f565c`,
+  `df0330e2`, `61be034b`, `50679974`). `LayoutFill`, `createLayoutFill`,
+  `idleLayoutFill` and the Sheet reader's no-list say what is built; four
+  over-wide docblocks are rewrapped; `insertEpisode`'s `VALUES` list has
+  its columns' shape; `changes.test.ts` lists `'E:\\Movies'`; the new
+  suites carry the house's header and `describe` spelling, their
+  over-wide comments rewrapped.
+- **Group 3, the documents** (`b8a1e832`, `af25597b` and this entry). The
+  release checklist has a _Reset round trip_ step after _Instant posters_,
+  and the repair note points at it; the build has its journal entry; step
+  60 is one line and a link, its row ✅ Done.
+
+### Where this round left the plan
+
+- **`fillOne` gained a one-line docblock** as well, since the plan has
+  each renamed part keep one and `fillNow` had none.
+- **`idleLayoutFill`'s whole docblock was rewrapped**, since the added
+  clause pushed its line past 80 columns.
+- **Commit 6 was written by the Edit tool.** A heredoc into Python dropped
+  the backslash it was meant to add, leaving the file unchanged; the lint
+  caught it before the commit.
+- **Each commit ran the suites of the units it touched**; the full suite
+  and `tsc -b --force` closed groups 1 and 2, and passed whole both times.
+
+### Deliberately not changed
+
+Everything in the plan's Out of Scope: one Layout fill per composed router
+in the route suites, the 19 older lint warnings, a dedicated film mutator
+for the Sheet resume point, a helper for the importer's three
+`resumePositionSeconds` spreads, the older em dashes and headers around
+this initiative's lines, and everything log 78 put out of scope. No route,
+wire, schema or drawn pixel changed.
+
+### Follow-ups
+
+- **One Layout fill per composed router in the route suites.** 74 route
+  suites build two `createLayoutFill`s where `main.ts` builds one; a shared
+  composition helper is a sweep of its own.
+- **The next release runs the checklist's new Reset round trip step** on
+  the installed app: the repair on the family's library, then the round
+  trip itself.
+- **Step 62, Replaced art**, still planned: the fill only adds, so a
+  re-chosen poster does not yet reach the Title folder.
+
+---
+
 ## 2026-12-01: Reset round trip, the build (issues 736 to 740)
 
 Four code slices (736, 737, 738 and 740), each a RED and a GREEN commit,

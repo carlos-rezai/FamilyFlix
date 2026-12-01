@@ -89,7 +89,7 @@ Every feature FamilyFlix has shipped or plans, in build order. The [README](../R
 | Poster pick: a chosen season poster always lands    | ✅ Done    |
 | Whole add: a title by hand, with all its art        | ✅ Done    |
 | Instant posters: every card's art there on Back     | ✅ Done    |
-| Reset round trip: link and import, all comes back   | ⏳ Planned |
+| Reset round trip: link and import, all comes back   | ✅ Done    |
 | End-to-end tests: Playwright over the real app      | ⏳ Planned |
 | Replaced art: a re-chosen poster reaches the folder | ⏳ Planned |
 
@@ -153,37 +153,7 @@ grilled; once it ships, it is one line and a link.
 57. ✅ **Poster pick**: a synced title's art always lands, and a refused season poster says so ([log 75](design-logs/75-poster-pick.md)).
 58. ✅ **Whole add**: a title added by hand fills every place of the Folder layout, movie and series, with or without TMDB ([log 76](design-logs/76-whole-add.md)).
 59. ✅ **Instant posters**: every Poster card in view paints with its poster, on the overview's first open and on Back ([log 77](design-logs/77-instant-posters.md)).
-60. ⏳ **Reset round trip**: after a **Factory reset**, linking the Library
-    folders again and importing their `_meta/familyflix-library.csv` gives
-    back the library as it was, art included. Found testing v0.2.x on
-    2026-11-29: a Sync stored TMDB art in managed storage, but
-    Guardians of the Galaxy, Mr. Robot and The Boys never got an `Images/`
-    folder, so the reset erased their art for good.
-    - **Cause:** the run's loop runs the **Layout fill** after every title,
-      but `pick` (settling a "several possible matches" or "no result"
-      Decision in the review) writes the title's art and never fills its
-      **Title folder**.
-    - **Fix:** the Layout fill follows `LibraryStorage.onChange`, the
-      signal that already rewrites the **Library sheet**: the listener is
-      told the titles a write touched (the **Library change**), and
-      `LayoutFill.touch` fills them 3 seconds after the last, each fill in
-      turn behind the one in flight, so no write path can skip it again;
-      `pick` and `chooseSeasonPoster` are only the first found. A fill
-      that writes a file touches its folder's sheet, and the **Ordered
-      shutdown** flushes the fill before the sheet
-      ([log 78](design-logs/78-reset-round-trip.md)).
-    - **Test:** `routes.resetRoundTrip.test.ts`, through the real router
-      on a temp copy of the fixture library with `fakeTmdb`: link, scan,
-      Sync with a picked Decision, Factory reset, link and scan again, and
-      the library equals what it was before the reset, art included, the
-      picked show's Poster cell naming its filled poster. Beside it,
-      `changes`, `createLayoutFill` (fake timers) and `orderedShutdown`
-      (a quit right after a touch still fills and writes the sheet).
-    - **Grilled:** the fill still only adds, so a re-chosen **Season
-      poster** is step 62's; what comes back is what the sheet carries (no
-      resume point, no settings; **Frame stills** are taken again by the
-      **Frame fill**); a library already hit is repaired by one Sync of
-      every title, said in the release notes, with no repair in the app.
+60. ✅ **Reset round trip**: after a Factory reset, linking the Library folders again and importing their sheets gives back the library as it was, art and In progress included ([log 78](design-logs/78-reset-round-trip.md)).
 61. ⏳ **End-to-end tests**: Playwright drives the built Electron app
     (`_electron.launch`) the way the family uses it, beside the Vitest
     suites, which stop at the server and the components.
