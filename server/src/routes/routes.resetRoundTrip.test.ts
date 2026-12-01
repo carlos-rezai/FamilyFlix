@@ -1,0 +1,462 @@
+// @vitest-environment node
+//
+// 78, Reset round trip, Phase 1 (issue #736): the pick fills.
+//
+// The **Reset round trip**: a library linked, scanned and Synced, its
+// **Decision** picked, then Factory reset, linked and scanned again, comes
+// back the same library, art included. A pick's art reaches the Title folder
+// through the **Touched fill**: every storage write names the titles it
+// touched (the **Library change**), and the **Layout fill** fills each one
+// `LAYOUT_FILL_DELAY_MS` after the last touch. On the code before this step
+// a picked show's art never reached its folder, and it came back bare.
+//
+// Through the real router as `main.ts` composes it: Die Hard and Tidewater
+// from the importer's fixtures copied into a sandboxed Library folder, a real
+// `Media`, the absent Playback component, the real **Library sheet writer**
+// and the real Layout fill, both wired to `LibraryStorage.onChange` as
+// `main.ts` wires them. `fakeTmdb` answers Die Hard Confident and Tidewater
+// with two possible matches.
+
+import express from 'express';
+import { createHash } from 'node:crypto';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+} from 'node:fs';
+import type { Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { isAbsolute, join } from 'node:path';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { createApiRouter } from '.';
+import { createEnrichment } from '../enrichment/createEnrichment/createEnrichment';
+import { createImporter } from '../import-export/createImporter/createImporter';
+import { createLayoutFill } from '../import-export/createLayoutFill/createLayoutFill';
+import { createLibrarySheet } from '../import-export/createLibrarySheet/createLibrarySheet';
+import { createSqliteStorage, type LibraryStorage } from '../library';
+import { createMedia } from '../media/createMedia/createMedia';
+import { createPlayback } from '../playback/createPlayback/createPlayback';
+import {
+  fakeTmdb,
+  TMDB_KEY,
+  tmdbMovieDetail,
+  tmdbMovieResult,
+  tmdbSeason,
+  tmdbTvDetail,
+  tmdbTvResult,
+} from '../test-support/fakeTmdb/fakeTmdb';
+import { fixedSlot } from '../test-support/fixedSlot/fixedSlot';
+import { closeTracked, track } from '../test-support/freshStorage/freshStorage';
+import { idleFrameFill } from '../test-support/idleFrameFill/idleFrameFill';
+import { LIBRARY_FIXTURE } from '../test-support/libraryFixture/libraryFixture';
+import { sandboxRoot } from '../test-support/sandboxRoot/sandboxRoot';
+import { SERIES_FIXTURE } from '../test-support/seriesFixture/seriesFixture';
+import { unfittedArt } from '../test-support/unfittedArt/unfittedArt';
+import {
+  ENRICH_FIELDS,
+  type EnrichmentRun,
+  type ImportRun,
+  type Subtitle,
+} from '@/types';
+
+const servers: Server[] = [];
+
+afterEach(async () => {
+  for (const server of servers.splice(0)) {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
+// Registered after the helpers' own hooks, so it runs first: Windows will not
+// remove a sandbox holding an open database file.
+afterEach(closeTracked);
+
+const DIE_HARD_ID = 562;
+/** Tidewater's two possible matches; the maintainer picks the first. */
+const TIDEWATER_ID = 71912;
+const TIDEWATER_OTHER_ID = 71913;
+
+const episodeOf = (number: number, name: string) => ({
+  episode_number: number,
+  name,
+  air_date: `2018-03-0${number}`,
+  runtime: 50,
+  still_path: `/tidewater-s01e0${number}.jpg`,
+});
+
+/** Die Hard Confident, Tidewater two shows of the same name and year. */
+function knowsTheLibrary() {
+  return fakeTmdb({
+    searches: {
+      'Die Hard': [tmdbMovieResult(DIE_HARD_ID, 'Die Hard', 1988)],
+    },
+    movies: [tmdbMovieDetail(DIE_HARD_ID, 'Die Hard', 1988)],
+    tvSearches: {
+      Tidewater: [
+        tmdbTvResult(TIDEWATER_ID, 'Tidewater', 2018),
+        tmdbTvResult(TIDEWATER_OTHER_ID, 'Tidewater', 2018),
+      ],
+    },
+    shows: [
+      tmdbTvDetail(TIDEWATER_ID, 'Tidewater', 2018),
+      tmdbTvDetail(TIDEWATER_OTHER_ID, 'Tidewater', 2018),
+    ],
+    seasons: {
+      [TIDEWATER_ID]: {
+        1: tmdbSeason(
+          1,
+          [episodeOf(1, 'Low Water'), episodeOf(2, 'The Crossing')],
+          { poster_path: '/tidewater-s01.jpg' }
+        ),
+      },
+    },
+    seasonImages: {
+      [TIDEWATER_ID]: {
+        1: [{ file_path: '/tidewater-s01.jpg', vote_average: 5 }],
+      },
+    },
+  });
+}
+
+interface Api {
+  storage: LibraryStorage;
+  baseUrl: string;
+  /** The managed media directory, where held art and tracks land. */
+  media: string;
+  /** The Library folder's path on disk. */
+  root: string;
+  /** Every pending Touched fill, then the sheet, written now. */
+  flush: () => Promise<void>;
+}
+
+/**
+ * Die Hard and Tidewater in a Library folder: Die Hard with its poster and
+ * tracks but no backdrop, so the Sync's own fill has one to write; Tidewater
+ * with its videos and track and no art at all, so all of its art is the
+ * pick's. Behind a listening API composed as `main.ts` composes it.
+ */
+function freshApi(): Api {
+  const dir = sandboxRoot('familyflix-reset-round-trip-');
+  const media = join(dir, 'media');
+  mkdirSync(media);
+  const root = join(dir, 'Movies');
+  mkdirSync(root);
+  const dieHard = join(root, 'Die Hard (1988)');
+  const tidewater = join(root, 'Tidewater (2018)');
+  cpSync(join(LIBRARY_FIXTURE, 'root', 'Die Hard (1988)'), dieHard, {
+    recursive: true,
+  });
+  rmSync(join(dieHard, 'Images', 'backdrop.jpg'));
+  cpSync(join(SERIES_FIXTURE, 'root', 'Tidewater (2018)'), tidewater, {
+    recursive: true,
+  });
+  rmSync(join(tidewater, 'Season 01', 'Images'), { recursive: true });
+
+  const storage = track(createSqliteStorage(join(dir, 'familyflix.db')));
+  const mediaDomain = createMedia(media, unfittedArt());
+  const playback = createPlayback(
+    media,
+    { ...fixedSlot(null), remove: () => ({ ok: true }) },
+    (id) => storage.libraryFolders().find((f) => f.id === id)?.path ?? null
+  );
+  // As `main.ts` wires them: the sheet, the fill, one listener for both.
+  const librarySheet = createLibrarySheet({ storage });
+  const layoutFill = createLayoutFill({ storage, media: mediaDomain });
+  storage.onChange((folderIds, titleIds) => {
+    librarySheet.touch(folderIds);
+    // Optional only so the code before this step fails on what it leaves
+    // in the folder, not on a missing method.
+    layoutFill.touch?.(titleIds);
+  });
+  const frameFill = idleFrameFill();
+  const importer = createImporter({
+    storage,
+    media: mediaDomain,
+    playback,
+    librarySheet,
+    layoutFill,
+    frameFill,
+  });
+  const enrichment = createEnrichment({
+    storage,
+    client: knowsTheLibrary(),
+    media: mediaDomain,
+    playback,
+    layoutFill,
+  });
+
+  const app = express();
+  app.use(
+    '/api',
+    createApiRouter(
+      storage,
+      media,
+      playback,
+      mediaDomain,
+      importer,
+      enrichment,
+      layoutFill,
+      frameFill
+    )
+  );
+  const server = app.listen(0);
+  servers.push(server);
+  const { port } = server.address() as AddressInfo;
+  return {
+    storage,
+    baseUrl: `http://127.0.0.1:${port}`,
+    media,
+    root,
+    flush: async () => {
+      await layoutFill.flush?.();
+      await librarySheet.flush();
+    },
+  };
+}
+
+const post = (url: string, body?: unknown) =>
+  fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+
+/** The Current import run once it reaches review. */
+async function importReview(api: Api): Promise<ImportRun> {
+  return vi.waitFor(
+    async () => {
+      const response = await fetch(`${api.baseUrl}/api/import/current`);
+      expect(response.status).toBe(200);
+      const run = (await response.json()) as ImportRun;
+      expect(run.phase).toBe('review');
+      return run;
+    },
+    { timeout: 10_000, interval: 20 }
+  );
+}
+
+/** The Current Sync once it reaches review. */
+async function syncReview(api: Api): Promise<EnrichmentRun> {
+  return vi.waitFor(
+    async () => {
+      const response = await fetch(`${api.baseUrl}/api/enrichment/current`);
+      expect(response.status).toBe(200);
+      const run = (await response.json()) as EnrichmentRun;
+      expect(run.phase).toBe('review');
+      return run;
+    },
+    { timeout: 10_000, interval: 20 }
+  );
+}
+
+/** The Library folder listed, scanned whole, and the scan closed. */
+async function linkAndScan(api: Api): Promise<void> {
+  expect(
+    (await post(`${api.baseUrl}/api/library-folders`, { path: api.root }))
+      .status
+  ).toBe(201);
+  expect(
+    (
+      await post(`${api.baseUrl}/api/library-folders/scan`, {
+        enrich: false,
+        mode: 'link',
+        scope: 'all',
+      })
+    ).status
+  ).toBe(201);
+  await importReview(api);
+  expect((await post(`${api.baseUrl}/api/import/current/cancel`)).status).toBe(
+    204
+  );
+}
+
+/**
+ * The original library: linked and scanned, Synced, Tidewater's Decision
+ * picked, the Sync closed and everything pending written. Answers the Sync's
+ * review as it stood before the pick.
+ */
+async function originalLibrary(api: Api): Promise<EnrichmentRun> {
+  await linkAndScan(api);
+  api.storage.setTmdbKey(TMDB_KEY);
+
+  expect(
+    (
+      await post(`${api.baseUrl}/api/enrichment`, {
+        scope: 'all',
+        fields: [...ENRICH_FIELDS],
+      })
+    ).status
+  ).toBe(201);
+  const review = await syncReview(api);
+  const decision = review.decisions.find((each) => each.title === 'Tidewater');
+  expect(decision?.kind).toBe('ambiguous');
+  if (decision === undefined) {
+    throw new Error('Tidewater left no Decision');
+  }
+  const picked = await post(
+    `${api.baseUrl}/api/enrichment/current/decisions/${encodeURIComponent(decision.id)}/pick`,
+    { tmdbId: TIDEWATER_ID }
+  );
+  expect(picked.status).toBe(204);
+  expect(
+    (await post(`${api.baseUrl}/api/enrichment/current/cancel`)).status
+  ).toBe(204);
+
+  await api.flush();
+  return review;
+}
+
+/** A Factory reset, then the Library folder linked and scanned again. */
+async function resetAndRebuild(api: Api): Promise<void> {
+  expect((await post(`${api.baseUrl}/api/reset`)).status).toBe(204);
+  await linkAndScan(api);
+  await api.flush();
+}
+
+/** A file's content by its stored path, so a copy under a new name compares equal. */
+function contentOf(api: Api, stored: string | null): string | null {
+  if (stored === null) {
+    return null;
+  }
+  const path = isAbsolute(stored) ? stored : join(api.media, stored);
+  return createHash('sha256').update(readFileSync(path)).digest('hex');
+}
+
+const tracksOf = (api: Api, subtitles: readonly Subtitle[]) =>
+  subtitles.map((track) => ({
+    language: track.language,
+    content: contentOf(api, track.path),
+  }));
+
+/**
+ * The library as a maintainer would compare it: every title with its fields,
+ * heart, Status, TMDB id and rating, and the content of each piece of art and
+ * each track; never an id, a timestamp or a stored file's name.
+ */
+function libraryOf(api: Api) {
+  const { storage } = api;
+  const movies = storage.listMovies({ sort: 'a-z' }).map((listed) => {
+    const movie = storage.getMovie(listed.id);
+    if (movie === null) {
+      throw new Error(`the library lost ${listed.title}`);
+    }
+    return {
+      title: movie.title,
+      year: movie.year,
+      runtimeMinutes: movie.runtimeMinutes,
+      genres: movie.genres.map((genre) => genre.name).sort(),
+      director: movie.director,
+      cast: movie.cast,
+      synopsis: movie.synopsis,
+      rating: movie.rating,
+      tmdbScore: movie.tmdbScore,
+      tmdbId: movie.tmdbId,
+      status: movie.status,
+      isFavorite: movie.isFavorite,
+      subtitles: tracksOf(api, movie.subtitles),
+      poster: contentOf(api, movie.posterPath),
+      backdrop: contentOf(api, movie.backdropPath),
+    };
+  });
+  const series = storage
+    .getSeriesHome()
+    .series.map((each) => storage.getSeriesDetail(each.id))
+    .map((detail) => {
+      if (detail === null) {
+        throw new Error('the library lost a series');
+      }
+      const { series: show, seasons } = detail;
+      return {
+        title: show.title,
+        year: show.year,
+        genres: show.genres.map((genre) => genre.name).sort(),
+        creator: show.creator,
+        cast: show.cast,
+        synopsis: show.synopsis,
+        rating: show.rating,
+        tmdbScore: show.tmdbScore,
+        tmdbId: show.tmdbId,
+        isFavorite: show.isFavorite,
+        poster: contentOf(api, show.posterPath),
+        backdrop: contentOf(api, show.backdropPath),
+        seasons: seasons.map((season) => ({
+          number: season.number,
+          poster: contentOf(api, season.posterPath),
+          episodes: season.episodes.map((episode) => ({
+            season: episode.season,
+            number: episode.number,
+            title: episode.title,
+            airDate: episode.airDate,
+            runtimeMinutes: episode.runtimeMinutes,
+            status: episode.status,
+            subtitles: tracksOf(api, episode.subtitles),
+            still: contentOf(api, episode.stillPath),
+          })),
+        })),
+      };
+    })
+    .sort((a, b) => a.title.localeCompare(b.title));
+  return { movies, series };
+}
+
+/** Every file under a directory, relative to it with forward slashes. */
+function filesUnder(dir: string): string[] {
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) =>
+      join(entry.parentPath, entry.name)
+        .slice(dir.length + 1)
+        .split(/[\\/]/)
+        .join('/')
+    )
+    .sort();
+}
+
+describe('POST /api/reset, then link and scan: the Reset round trip', () => {
+  it('gives back the library as it stood, art included', async () => {
+    const api = freshApi();
+    await originalLibrary(api);
+    const original = libraryOf(api);
+    expect(original.series[0]?.poster).not.toBeNull();
+
+    await resetAndRebuild(api);
+
+    expect(libraryOf(api)).toEqual(original);
+  });
+
+  it('leaves the picked show’s poster, Season poster and Stills in its Title folder', async () => {
+    const api = freshApi();
+    await originalLibrary(api);
+
+    await resetAndRebuild(api);
+
+    expect(filesUnder(join(api.root, 'Tidewater (2018)'))).toEqual(
+      expect.arrayContaining([
+        'Images/poster.jpg',
+        'Season 01/Images/poster.jpg',
+        'Season 01/Images/Stills/S01E01.jpg',
+        'Season 01/Images/Stills/S01E02.jpg',
+      ])
+    );
+  });
+
+  it('still logs the Sync’s own fill as its ↓ lines', async () => {
+    const api = freshApi();
+
+    const review = await originalLibrary(api);
+
+    expect(
+      review.log.some(
+        (line) => line.text.startsWith('↓') && line.text.includes('backdrop')
+      )
+    ).toBe(true);
+    expect(filesUnder(join(api.root, 'Die Hard (1988)', 'Images'))).toEqual([
+      'backdrop.jpg',
+      'poster.jpg',
+    ]);
+  });
+});
