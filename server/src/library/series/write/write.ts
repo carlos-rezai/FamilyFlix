@@ -157,7 +157,8 @@ export function createSeriesWrite(
     ) VALUES (
       @id, @series_id, @season_number, @episode_number, @title, @air_date,
       @runtime_minutes, @video_quality, @watched, @resume_position_seconds,
-      @video_path, @source_file, @video_folder_id, @still_path, @still_source, @created_at, @updated_at
+      @video_path, @source_file, @video_folder_id, @still_path, @still_source,
+      @created_at, @updated_at
     )
   `);
   const fillSeriesFolder = db.prepare(
