@@ -11,6 +11,77 @@ Newest entry first.
 
 ---
 
+## 2026-12-01: Reset round trip, the build (issues 736 to 740)
+
+Four code slices (736, 737, 738 and 740), each a RED and a GREEN commit,
+and the walk and documents slice (739). **13518 tests pass across 965
+files** (one skipped) at `b3aa52fc`, against 13467 across 961 at the
+Instant posters refactor. `tsc -b --force` is clean; `eslint` over every
+code file the initiative touched reports 0 errors and 20 warnings, 19 of
+them older than this initiative (`routes.import`, `routes.clearDetails`,
+`routes.exportSeries`) and one new, in `changes.test.ts`. Step 60 stays
+🔜 until the refactor.
+
+### What shipped
+
+- **A write's titles get a Touched fill** (736). Every storage write names
+  the titles it touched in its **Library change**, and `LayoutFill.touch`
+  fills each one `LAYOUT_FILL_DELAY_MS` after the last touch, in turn
+  behind any fill in flight, its lines dropped and its failure swallowed.
+  A title settled by a pick in a Sync's review now gets its art in its
+  **Title folder**, which the explicit fills alone never gave it.
+- **A fill that writes touches its sheet** (737). `createLayoutFill` takes
+  the **Library sheet**, and a fill that writes touches its folder's
+  sheet, so the Path cells name what landed; a fill that writes nothing
+  touches nothing, so the fill and the sheet never trigger each other.
+- **The shutdown flushes the fill first** (738). The **Ordered shutdown**
+  flushes the Layout fill before the sheet, so a quit within the delay of
+  a pick still leaves the art and the cells that name it.
+- **In progress comes back** (740). The **Sheet reader** reads a Status of
+  `In progress` a second time as `inProgress`, and every import path that
+  carries `watched` carries it as the **Sheet resume point**: 1 second,
+  with no `last_watched_at`.
+- **The walk, the docblocks and the repair note** (739), below.
+
+### The walk
+
+Run against the server as `main.ts` composes it, over a sandbox copy of
+the fixture's Die Hard, Amelie and Tidewater with its own database and
+media, against real TMDB. As 739's and 740's comments record:
+
+1. **Pass.** Tidewater's Decision picked: 4.5 s later its Title folder
+   held its poster, backdrop, Season poster and both Stills, and the
+   sheet's cells named them.
+2. **Pass.** Die Hard picked and quit 11 ms later: exit 0 within a
+   second, its backdrop in its folder and its Backdrop cell written.
+3. **Failed, then passed.** After a Factory reset, a link and a scan the
+   Title folders came back byte for byte, with hearts and ratings, but an
+   In progress film and episode came back Unwatched: the sheet had no
+   resume column and the reader put `in progress` on its no-list. Log 78
+   Q9 was amended (the Sheet resume point) and the fix became 740; run
+   again, Amelie and S01E01 came back In progress at 1 second, Amelie in
+   Continue watching.
+4. **Pass.** Heart, unheart and rating saves answer in 1 to 12 ms; the
+   Touched fill runs after.
+5. **Not reachable on the dev database.** Its Source folders predate the
+   library's move into `Movies\` and `Series\`, so the fill found Mr.
+   Robot, The Boys and others outside their recorded folders. The repair
+   moved to the release smoke on the installed app.
+
+### Judgement calls
+
+- **The explicit fills stay**, with their `↓` lines, beside the Touched
+  fill: a save still reports what it wrote.
+- **The fill only adds.** A re-chosen Season poster does not replace the
+  one in the Title folder; that is step 62, **Replaced art**.
+- **`originalTitle` comes back null** after a reset: it is no Sheet
+  column, so the sheet cannot carry it.
+- **A film takes its resume point through `updateMovie`**, its general
+  write path; an episode, having none, takes it through its own
+  `setEpisodeResumePoint`.
+
+---
+
 ## 2026-11-30: Instant posters, the refactor (issue 734)
 
 Seven commits against `docs/refactor-plans/77-instant-posters-refactor.md`,
