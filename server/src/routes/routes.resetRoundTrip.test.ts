@@ -506,3 +506,91 @@ describe('POST /api/reset round trip: the sheet sees the pick’s fill', () => {
     ).toMatchObject({ poster: 'Tidewater (2018)/Images/poster.jpg' });
   });
 });
+
+// 78, Reset round trip, Phase 5 (issue #740): In progress comes back.
+//
+// The **Library sheet** has no resume column: a title's Status cell is all it
+// keeps of a watch. The **Sheet resume point** reads an `In progress` cell
+// back as a resume position of 1 second, not watched, with no
+// `last_watched_at` invented, so an In progress film and episode come back
+// In progress. On the code before this step the **Sheet reader** put
+// `in progress` on its no-list and both came back Unwatched.
+describe('POST /api/reset round trip: In progress comes back', () => {
+  /** The original library with Die Hard and Tidewater S01E01 half watched. */
+  async function halfWatched(api: Api): Promise<void> {
+    await originalLibrary(api);
+    const dieHard = api.storage
+      .listMovies({ sort: 'a-z' })
+      .find((movie) => movie.title === 'Die Hard');
+    const tidewater = api.storage.getSeriesHome().series[0];
+    const detail =
+      tidewater === undefined
+        ? null
+        : api.storage.getSeriesDetail(tidewater.id);
+    const pilot = detail?.seasons[0]?.episodes.find(
+      (episode) => episode.number === 1
+    );
+    if (dieHard === undefined || pilot === undefined) {
+      throw new Error('the original library lost Die Hard or S01E01');
+    }
+    api.storage.setResumePosition(dieHard.id, 1234);
+    api.storage.setEpisodeResumePosition(pilot.id, 987);
+    await api.flush();
+  }
+
+  it('brings an In progress film back In progress at 1 second, never stamped', async () => {
+    const api = freshApi();
+    await halfWatched(api);
+
+    await resetAndRebuild(api);
+
+    const listed = api.storage
+      .listMovies({ sort: 'a-z' })
+      .find((movie) => movie.title === 'Die Hard');
+    const movie = listed === undefined ? null : api.storage.getMovie(listed.id);
+    expect(movie).toMatchObject({
+      status: 'in-progress',
+      watched: false,
+      resumePositionSeconds: 1,
+      lastWatchedAt: null,
+    });
+  });
+
+  it('brings an In progress episode back In progress at 1 second, never stamped', async () => {
+    const api = freshApi();
+    await halfWatched(api);
+
+    await resetAndRebuild(api);
+
+    const tidewater = api.storage.getSeriesHome().series[0];
+    const detail =
+      tidewater === undefined
+        ? null
+        : api.storage.getSeriesDetail(tidewater.id);
+    const episodes = detail?.seasons[0]?.episodes ?? [];
+    expect(
+      episodes.map((episode) => ({
+        number: episode.number,
+        status: episode.status,
+        watched: episode.watched,
+        resumePositionSeconds: episode.resumePositionSeconds,
+        lastWatchedAt: episode.lastWatchedAt,
+      }))
+    ).toEqual([
+      {
+        number: 1,
+        status: 'in-progress',
+        watched: false,
+        resumePositionSeconds: 1,
+        lastWatchedAt: null,
+      },
+      {
+        number: 2,
+        status: 'unwatched',
+        watched: false,
+        resumePositionSeconds: 0,
+        lastWatchedAt: null,
+      },
+    ]);
+  });
+});
