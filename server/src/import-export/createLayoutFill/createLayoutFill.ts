@@ -134,23 +134,18 @@ export function createLayoutFill({
 
   /** The titles touched and not yet filled. */
   const pending = new Set<string>();
-  let timer: ReturnType<typeof setTimeout> | null = null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
 
   /** Take every pending title and queue its fill behind any in flight. */
   function fillPending(): Promise<void> {
-    if (timer !== null) {
-      clearTimeout(timer);
-      timer = null;
-    }
+    clearTimeout(timer);
+    timer = undefined;
     const titles = [...pending];
     pending.clear();
     return inTurn(async () => {
+      // A title the fill cannot reach fills nothing and fails no write.
       for (const titleId of titles) {
-        try {
-          await fillOne(titleId);
-        } catch {
-          // A title the fill cannot reach fills nothing and fails no write.
-        }
+        await fillOne(titleId).catch(() => undefined);
       }
     });
   }
@@ -158,16 +153,16 @@ export function createLayoutFill({
   return {
     fill: (titleId) => inTurn(() => fillOne(titleId)),
     touch(titleIds) {
+      // A write that names no title (a scan stamp) never restarts the delay.
       if (titleIds.length === 0) {
         return;
       }
       for (const titleId of titleIds) {
         pending.add(titleId);
       }
-      if (timer !== null) {
-        clearTimeout(timer);
-      }
+      clearTimeout(timer);
       timer = setTimeout(() => {
+        timer = undefined;
         void fillPending();
       }, LAYOUT_FILL_DELAY_MS);
     },
