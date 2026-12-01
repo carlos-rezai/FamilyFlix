@@ -90,8 +90,8 @@ Every feature FamilyFlix has shipped or plans, in build order. The [README](../R
 | Whole add: a title by hand, with all its art        | ✅ Done    |
 | Instant posters: every card's art there on Back     | ✅ Done    |
 | Reset round trip: link and import, all comes back   | ✅ Done    |
-| End-to-end tests: Playwright over the real app      | ⏳ Planned |
 | Replaced art: a re-chosen poster reaches the folder | ⏳ Planned |
+| End-to-end tests: Playwright over the real app      | ⏳ Planned |
 
 Steps 1 to 9 are the first build order, ending with Software update, which
 shipped as v0.2.0. From step 10 on, each step came out of using FamilyFlix
@@ -154,7 +154,8 @@ grilled; once it ships, it is one line and a link.
 58. ✅ **Whole add**: a title added by hand fills every place of the Folder layout, movie and series, with or without TMDB ([log 76](design-logs/76-whole-add.md)).
 59. ✅ **Instant posters**: every Poster card in view paints with its poster, on the overview's first open and on Back ([log 77](design-logs/77-instant-posters.md)).
 60. ✅ **Reset round trip**: after a Factory reset, linking the Library folders again and importing their sheets gives back the library as it was, art and In progress included ([log 78](design-logs/78-reset-round-trip.md)).
-61. ⏳ **End-to-end tests**: Playwright drives the built Electron app
+61. ⏳ **Replaced art**: a poster, backdrop, Season poster or Still chosen again reaches its slot in the **Title folder** when a **Fill record** shows the Layout fill wrote the file there and nobody has changed it since ([log 79](design-logs/79-replaced-art.md)).
+62. ⏳ **End-to-end tests**: Playwright drives the built Electron app
     (`_electron.launch`) the way the family uses it, beside the Vitest
     suites, which stop at the server and the components.
     - **Shape:** each spec gets its own `userData` and a temp copy of the
@@ -172,11 +173,3 @@ grilled; once it ships, it is one line and a link.
     - **To grill:** how the fake TMDB is injected (an env var on the
       server's base URL?), whether specs run against `electron:start` or
       the packaged build, Linux AppImage coverage, and CI.
-62. ⏳ **Replaced art**: a **Season poster** (or any art) chosen again after
-    the **Layout fill** wrote the first reaches its **Title folder**, so a
-    Factory reset brings back the chosen one. Out of step 60's scope
-    because the fill only ever adds ([log 78](design-logs/78-reset-round-trip.md) Q8).
-    - **To grill:** how FamilyFlix knows a file in a slot is one it wrote
-      and nobody has changed since (a record of what each fill wrote, its
-      size and time?), so it never replaces a household's own file; and the
-      CLAUDE.md boundary on writers into a Library folder, amended.
