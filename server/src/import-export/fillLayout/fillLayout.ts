@@ -72,14 +72,14 @@ export interface RecordedLayoutFill extends LayoutFillOutcome {
 
 /**
  * One file to write: the Stored path it is copied from, its name, whether it
- * is art (and so recorded), and for an occupied slot that may be **Replaced
- * art**, the names of the images already in it.
+ * is art (and so recorded), and the names of the images already in its slot,
+ * none for an empty slot, for the fill to weigh as **Replaced art**.
  */
 interface Write {
   stored: string;
   name: string;
   art: boolean;
-  occupied?: string[];
+  occupied: string[];
 }
 
 /** One folder of the Title folder, its path in segments under it. */
@@ -92,9 +92,8 @@ interface FolderPlan {
 const WRITTEN_STILLS: ReadonlySet<StillSource> = new Set(['tmdb', 'picked']);
 
 /**
- * The Images folder's art by role: none when an image already ends in it,
- * unless the slot is `replaceable`, when the images there are named for the
- * fill to weigh against their **Fill records**.
+ * The Images folder's art by role, and for an occupied role, the images
+ * there, for the fill to weigh against their **Fill records**.
  */
 function artWrites(
   roles: readonly [role: string, stored: string | null][],
@@ -107,9 +106,7 @@ function artWrites(
     }
     const name = `${role}${extname(stored)}`;
     const occupied = images.filter((image) => endsInRole(image, role));
-    return occupied.length === 0
-      ? [{ stored, name, art: true }]
-      : [{ stored, name, art: true, occupied }];
+    return [{ stored, name, art: true, occupied }];
   });
 }
 
@@ -138,9 +135,7 @@ function stillWrites(
     const tag = spellEpisodeTag(season.number, episode.number);
     const name = `${tag}${extname(episode.still)}`;
     const occupied = images.filter((image) => tagOf(image) === tag);
-    return occupied.length === 0
-      ? [{ stored: episode.still, name, art: true }]
-      : [{ stored: episode.still, name, art: true, occupied }];
+    return [{ stored: episode.still, name, art: true, occupied }];
   });
 }
 
@@ -170,6 +165,7 @@ function trackWrites(
         stored: track.path,
         name: `${name}${extname(track.path)}`,
         art: false,
+        occupied: [],
       },
     ];
   });
@@ -481,7 +477,7 @@ export async function fillLayout(
       for (const { stored, name, art, occupied } of writes) {
         const target = join(dir, name);
         const source = art ? await media.storedStamp(stored) : null;
-        const replace = occupied !== undefined;
+        const replace = occupied.length > 0;
         if (
           replace &&
           (source === null ||
