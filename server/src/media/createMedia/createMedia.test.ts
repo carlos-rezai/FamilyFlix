@@ -1252,7 +1252,7 @@ describe('createMedia — removeTitleFolder', () => {
 // and `mtimeMs`: the change test the **Layout fill** reads its source by. A
 // Stored path that names no file answers `null`.
 
-describe('createMedia — storedStamp', () => {
+describe('createMedia: storedStamp', () => {
   it('answers a stored file’s size and mtimeMs', async () => {
     const { media, root } = sandbox();
     const folder = media.reserveFolder('The Lantern Keeper', 2019);

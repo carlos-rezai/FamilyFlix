@@ -22,6 +22,9 @@
 // costs one Warning line and never throws. It answers `{ written, lines }`:
 // the absolute paths it wrote and a `↓ <name>  →  <path>` line for each.
 //
+// Since log 79 a recorded art slot may be replaced, and the fill answers
+// `recorded` too: see the Replaced art phases below.
+//
 // Over a sandboxed Library folder and a real `createMedia` whose stored files
 // are written by hand; asserted as the files and bytes on disk and the
 // outcome's value.
@@ -505,7 +508,10 @@ function stampOf(path: string): FileStamp {
   return { size, mtimeMs };
 }
 
-/** A file rewritten with new bytes and a different mtime, so its stamp differs. */
+/**
+ * A file rewritten with new bytes and a different mtime, so its stamp
+ * differs.
+ */
 function rewrite(path: string, bytes: string): void {
   writeFileSync(path, bytes);
   const later = new Date(Date.now() + 60_000);

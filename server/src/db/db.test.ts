@@ -44,8 +44,8 @@ const EXPECTED_GENRES = [
 ];
 
 // The version a fresh database migrates to: migration 18, the
-// `fill_records` table (issue #743). Every "at the latest version" assertion reads
-// it, so the next migration moves one number rather than ten.
+// `fill_records` table (issue #743). Every "at the latest version" assertion
+// reads it, so the next migration moves one number rather than ten.
 const LATEST_VERSION = 18;
 
 // What migration #5 adds, by table: the three columns a Sync writes on a movie
