@@ -444,7 +444,11 @@ export interface LibraryStorage {
   bringBack(folderId: string): number;
   /**
    * The **Fill records** of one Library folder at these paths, each relative
-   * to it and `/`-joined; a path with no record is absent.
+   * to it and `/`-joined; a path with no record is absent. What the **Layout
+   * fill** reads before it writes: a file it wrote, still as it left it, is
+   * **Replaced art** when the held art changes. Only files written since the
+   * table, or since a **Factory reset** erased it, have one; nothing adopts
+   * the files already in a folder.
    */
   fillRecordsIn(folderId: string, paths: readonly string[]): FillRecord[];
   /**

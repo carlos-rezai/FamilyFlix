@@ -154,7 +154,33 @@ grilled; once it ships, it is one line and a link.
 58. ✅ **Whole add**: a title added by hand fills every place of the Folder layout, movie and series, with or without TMDB ([log 76](design-logs/76-whole-add.md)).
 59. ✅ **Instant posters**: every Poster card in view paints with its poster, on the overview's first open and on Back ([log 77](design-logs/77-instant-posters.md)).
 60. ✅ **Reset round trip**: after a Factory reset, linking the Library folders again and importing their sheets gives back the library as it was, art and In progress included ([log 78](design-logs/78-reset-round-trip.md)).
-61. ⏳ **Replaced art**: a poster, backdrop, Season poster or Still chosen again reaches its slot in the **Title folder** when a **Fill record** shows the Layout fill wrote the file there and nobody has changed it since ([log 79](design-logs/79-replaced-art.md)).
+61. 🔜 **Replaced art**: a re-chosen poster reaches the folder ([log 79](design-logs/79-replaced-art.md)).
+    - **The Fill record**: every art file the **Layout fill** writes into
+      a **Title folder** is recorded in `fill_records` (migration 18), by
+      its path in its Library folder, with the **Stored path** it came
+      from and the **File stamp** of both. A **Factory reset** erases the
+      table; an unlisted folder drops its records.
+    - **Replaced art**: the title's poster and backdrop, each **Season
+      poster** and each `tmdb` or `picked` **Still** are written over when
+      the file has a record its stamp still matches and the held art has
+      changed. A new extension lands under its own name and the old file
+      goes, the sheet's Path cell following. A file the household placed
+      or changed is never touched; tracks are only added, and a **Frame
+      still** is never written.
+    - **A safe replace**: written to `.<name>.familyflix-part`, the slot
+      checked once more, then renamed over the old file. A race or a
+      failure leaves the old file and its record, and the next fill tries
+      again.
+    - **No adoption**: files already in a folder before the table, or after
+      a reset, are the household's. The repair is to delete the slot's
+      file; any change to the title or a Sync fills it again.
+      Built in issues 743 to 745; the walk (issue 746) ran the shell on a
+      sandbox copy of the fixture against real TMDB. A re-chosen Season
+      poster reached the folder 3.1 s later; a hand-placed one was left; a
+      `.png` poster landed as `poster.png`, `poster.jpg` gone and the
+      Poster cell following; a Factory reset and import gave back the last
+      chosen art byte for byte; a heart and a rating still answered in
+      about 1 ms.
 62. ⏳ **End-to-end tests**: Playwright drives the built Electron app
     (`_electron.launch`) the way the family uses it, beside the Vitest
     suites, which stop at the server and the components.

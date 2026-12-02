@@ -436,7 +436,16 @@ async function writeOne(
  * record its **File stamp** still matches, and the held source (its Stored
  * path, or that path's stamp) does not; a source with a new extension lands
  * under its own name and the old file goes. Any other occupied slot, and
- * every track, is passed over, a file already there never replaced.
+ * every track, is passed over, a file already there never replaced: a slot
+ * with one image of its role unrecorded is the household's, and a cleared
+ * art writes and removes nothing.
+ *
+ * A replacement is written exclusively to `.<name>.familyflix-part` beside
+ * the slot, the slot's stamp checked once more, and only then renamed over
+ * it; a slot the household changed meanwhile is left whole, its record kept.
+ * It logs the same `↓` line and counts in `written`, as any write does; a
+ * failed one removes the temporary file, keeps the old file and its record,
+ * and answers no new record, so the next fill tries again.
  *
  * A folder it can't write costs one Warning line and never a throw; a Title
  * folder that is not there is one Warning line and nothing written.

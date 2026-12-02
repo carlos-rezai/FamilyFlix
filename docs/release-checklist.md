@@ -415,6 +415,12 @@ Kept here from the README, for the hands that build a release.
   Sync of every title repairs it: the loop fills every title in its scope,
   and a pick in that Sync's review fills too. The app offers no repair of
   its own; _Reset round trip_ in Play walks it.
+- **The replaced-art repair** (log 79): the first release with **Replaced
+  art** replaces only what its own **Layout fill** writes from then on, so a
+  Title folder filled before it keeps its old art when a new one is chosen.
+  To repair a slot, delete its file from the Title folder; any change to
+  the title, or a Sync, fills it again with the art the library holds, and
+  from then on a new choice replaces it.
 - **The App mark**: when the mark in `docs/handoff/brand/` changes, run
   `npm run electron:icon` by hand. It renders `electron/assets/icon.ico` and
   the favicon.

@@ -58,14 +58,16 @@ const NOTHING: LayoutFillOutcome = { written: [], lines: [] };
  * The **Layout fill** a save runs: a title, film or series, read from the
  * library and its held files written into its **Title folder** through
  * {@link fillLayout}, given the title's **Fill records** read before it and
- * saving the records it answers after. Only for a title with a **Source
- * folder** in a listed, reachable **Library folder**: any other gets none,
- * nothing written and no line. It runs explicitly by a save, or as the **Touched fill** after a
- * **Library change**. Every fill waits its turn behind the one in flight. A
- * touched fill drops its lines and swallows its failure, so it fails no
- * write. A fill that writes touches its folder's **Library sheet**; one that
- * writes nothing touches nothing, so the fill and the sheet never trigger
- * each other.
+ * saving the records it answers after, so art it wrote and the household
+ * left alone can be **Replaced art** when a new one is chosen. Only for a
+ * title with a **Source folder** in a listed, reachable **Library folder**:
+ * any other gets none, nothing written and no line. It runs explicitly by a
+ * save, or as the **Touched fill** after a **Library change**. Every fill
+ * waits its turn behind the one in flight. A touched fill drops its lines
+ * and swallows its failure, so it fails no write. A fill that writes, a
+ * replacement included, touches its folder's **Library sheet**, so a Path
+ * cell names the file that landed; one that writes nothing touches nothing,
+ * so the fill and the sheet never trigger each other.
  */
 export function createLayoutFill({
   storage,
