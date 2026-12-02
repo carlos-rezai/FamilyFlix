@@ -48,7 +48,7 @@ const byPath = (records: readonly FillRecord[]): FillRecord[] =>
 describe('library: the Fill records', () => {
   it('reads back the records recordFills saved, only for the paths asked', () => {
     const storage = freshStorage();
-    const folder = storage.addLibraryFolder('E:\Movies');
+    const folder = storage.addLibraryFolder('E:\\Movies');
     const season = record(
       SEASON_POSTER,
       'tidewater-2018/S01-poster.jpg',
@@ -75,7 +75,7 @@ describe('library: the Fill records', () => {
 
   it('upserts by path: a second record of a path replaces the first', () => {
     const storage = freshStorage();
-    const folder = storage.addLibraryFolder('E:\Movies');
+    const folder = storage.addLibraryFolder('E:\\Movies');
     storage.recordFills(folder.id, [
       record(
         SEASON_POSTER,
@@ -98,8 +98,8 @@ describe('library: the Fill records', () => {
 
   it('keeps one folder’s records apart from another’s at the same path', () => {
     const storage = freshStorage();
-    const films = storage.addLibraryFolder('E:\Movies');
-    const other = storage.addLibraryFolder('F:\More movies');
+    const films = storage.addLibraryFolder('E:\\Movies');
+    const other = storage.addLibraryFolder('F:\\More movies');
     const season = record(
       SEASON_POSTER,
       'tidewater-2018/S01-poster.jpg',
@@ -114,7 +114,7 @@ describe('library: the Fill records', () => {
 
   it('tells no Library change', () => {
     const storage = freshStorage();
-    const folder = storage.addLibraryFolder('E:\Movies');
+    const folder = storage.addLibraryFolder('E:\\Movies');
     const listener = vi.fn();
     storage.onChange(listener);
 
@@ -132,7 +132,7 @@ describe('library: the Fill records', () => {
 
   it('drops a Library folder’s records when the folder is unlisted', () => {
     const storage = freshStorage();
-    const folder = storage.addLibraryFolder('E:\Movies');
+    const folder = storage.addLibraryFolder('E:\\Movies');
     storage.recordFills(folder.id, [
       record(
         SEASON_POSTER,
@@ -146,13 +146,13 @@ describe('library: the Fill records', () => {
 
     expect(storage.fillRecordsIn(folder.id, [SEASON_POSTER])).toEqual([]);
     // Listed again at the same path: a new folder, holding no records.
-    const again = storage.addLibraryFolder('E:\Movies');
+    const again = storage.addLibraryFolder('E:\\Movies');
     expect(storage.fillRecordsIn(again.id, [SEASON_POSTER])).toEqual([]);
   });
 
   it('keeps the records when a title in the folder is deleted', () => {
     const storage = freshStorage();
-    const folder = storage.addLibraryFolder('E:\Movies');
+    const folder = storage.addLibraryFolder('E:\\Movies');
     const heat = storage.addMovie(
       newMovie({
         title: 'Heat',
