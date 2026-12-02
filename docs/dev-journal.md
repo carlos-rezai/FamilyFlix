@@ -11,6 +11,78 @@ Newest entry first.
 
 ---
 
+## 2026-12-02: Replaced art, the build (issues 743 to 746)
+
+Three code slices (743, 744 and 745), each a RED and a GREEN commit, and
+the walk and documents slice (746). **13563 tests pass across 966 files**
+(one skipped) at `b124dede`, against 13518 across 965 at the Reset round
+trip refactor. `tsc -b --force` is clean; `eslint` over every code file
+the initiative touched reports 0 errors and 13 warnings, 3 of them older
+than this initiative (`db.test.ts`'s escaped paths) and 10 new: 8
+`no-useless-escape` in `fillRecords.test.ts` and 2 `no-redeclare` on
+`fillLayout`'s overloads. Step 61 stays 🔜 until the refactor.
+
+### What shipped
+
+- **A re-chosen Season poster reaches the folder** (743). Every art file
+  the **Layout fill** writes gets a **Fill record** in `fill_records`
+  (migration 18, in `ERASED_TABLES`): its path in its Library folder, the
+  **Stored path** it came from and the **File stamp** of both, read through
+  `Media.storedStamp`. `createLayoutFill` reads a title's records before
+  the fill and saves the new ones after. An occupied Season poster slot is
+  **Replaced art** when its file has a record its stamp still matches and
+  the held source does not. CLAUDE.md's boundary and Media rule were
+  amended here, the behaviour's own commit.
+- **Every art slot replaced** (744). The title's poster and backdrop, each
+  Season poster and each `tmdb` or `picked` **Still** follow the same rule;
+  a source with a new extension lands under its own name and the old file
+  goes. Tracks are only ever added, and a **Frame still** is never written.
+- **A raced or failed replace keeps the old** (745). A replace is written
+  exclusively to `.<name>.familyflix-part`, the slot checked once more and
+  only then renamed over it. A slot the household changed meanwhile is
+  left whole; a failure removes the part file, keeps the old file and its
+  record, and answers no new record, so the next fill tries again.
+- **The walk, the docblocks and the repair note** (746), below.
+
+### The walk
+
+Run in the shell's start shape (`FAMILYFLIX_SHELL_PROD=1`), its database,
+media and component slot in a scratch folder, driven over the DevTools
+protocol, on a sandbox copy of the fixture's Die Hard and of Tidewater's
+videos renamed Breaking Bad (2008), against real TMDB. As 746's commit
+records:
+
+1. **Pass.** A single-series Sync with Season 1's poster chosen again: the
+   folder's Season poster changed 3.1 s later, byte for byte the held one,
+   its Fill record moved and no part file left.
+2. **Pass.** That poster replaced by hand and another chosen: the app held
+   the new one, and the hand-placed file was untouched 30 s later.
+3. **Pass.** A movie edit gave Die Hard a `.png` poster: `poster.png`
+   landed, `poster.jpg` went, and the sheet's Poster cell named
+   `poster.png`.
+4. **Pass.** Factory reset, link and import: the held `poster.png` and
+   Season poster were the last chosen, byte for byte.
+5. **Pass.** Heart, unheart and rating saves answered in about 1 ms; the
+   fill rewrote no art after them.
+
+The repair note was walked too: the hand-placed Season poster deleted, a
+Sync wrote the held one back.
+
+### Judgement calls
+
+- **A slot with any unrecorded image of its role is the household's**: the
+  PRD's conservative reading of log 79 Q8. One file the fill did not write
+  is enough to leave the whole slot alone.
+- **`replaceablePaths` asks for every image extension of each slot**, not
+  only the held source's, so a source with a new extension still finds the
+  record of the file it replaces.
+- **A replace removes the slot's other images after the rename**, so a
+  slot never holds two, and a failed rename leaves the old one.
+- **CLAUDE.md was amended in 743**, the commit that first replaces a file,
+  rather than in the documents slice.
+
+---
+
 ## 2026-12-01: Reset round trip, the refactor (issue 741)
 
 Ten commits against `docs/refactor-plans/78-reset-round-trip-refactor.md`,
