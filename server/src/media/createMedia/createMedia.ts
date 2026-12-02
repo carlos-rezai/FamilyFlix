@@ -10,7 +10,7 @@ import {
   statSync,
   unlinkSync,
 } from 'node:fs';
-import { readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import type { Readable } from 'node:stream';
@@ -20,6 +20,7 @@ import type { Playback } from '../../playback/createPlayback/createPlayback';
 import { mediaFilePath } from '../../playback/mediaFilePath/mediaFilePath';
 import { artBox } from '../artBox/artBox';
 import { isImageFilename } from '../fileKinds/fileKinds';
+import { fileStamp } from '../fileStamp/fileStamp';
 import { movieFolder } from '../movieFolder/movieFolder';
 import { pictureFormat, pictureSize } from '../pictureSize/pictureSize';
 import { safeFilename } from '../safeFilename/safeFilename';
@@ -434,15 +435,7 @@ export function createMedia(
 
     storedStamp: async (storedPath) => {
       const file = mediaFilePath(mediaPath, storedPath);
-      if (file === null) {
-        return null;
-      }
-      try {
-        const { size, mtimeMs } = await stat(file);
-        return { size, mtimeMs };
-      } catch {
-        return null;
-      }
+      return file === null ? null : fileStamp(file);
     },
 
     fitStored: async (storedPath) => {

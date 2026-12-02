@@ -12,6 +12,7 @@ import {
   isImageFilename,
   isSubtitleFilename,
 } from '../../media/fileKinds/fileKinds';
+import { fileStamp, sameStamp } from '../../media/fileStamp/fileStamp';
 import {
   endsInRole,
   IMAGES_FOLDER,
@@ -294,19 +295,6 @@ export function replaceablePaths(title: HeldTitleFiles): string[] {
   return paths;
 }
 
-/** A file's File stamp, or `null` when it is not there. */
-async function stampOf(path: string): Promise<FileStamp | null> {
-  try {
-    const { size, mtimeMs } = await stat(path);
-    return { size, mtimeMs };
-  } catch {
-    return null;
-  }
-}
-
-const sameStamp = (a: FileStamp, b: FileStamp): boolean =>
-  a.size === b.size && a.mtimeMs === b.mtimeMs;
-
 /**
  * Each occupied image's **Fill record**, when every one has a record whose
  * written stamp its file still matches; `null` when any image is unrecorded
@@ -323,7 +311,7 @@ async function unchangedRecords(
     if (record === undefined) {
       return null;
     }
-    const now = await stampOf(join(dir, name));
+    const now = await fileStamp(join(dir, name));
     if (now === null || !sameStamp(now, record.written)) {
       return null;
     }
@@ -500,7 +488,7 @@ export async function fillLayout(
         if (wrote === 'written') {
           outcome.written.push(target);
           outcome.lines.push({ text: `↓ ${name}  →  ${target}`, kind: 'scan' });
-          const written = source === null ? null : await stampOf(target);
+          const written = source === null ? null : await fileStamp(target);
           if (source !== null && written !== null) {
             outcome.recorded.push({
               path: pathOf(name),
