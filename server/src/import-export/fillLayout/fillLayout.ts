@@ -337,25 +337,51 @@ async function isReplaced(
   return changed;
 }
 
+/** Whether every image in a slot still matches its Fill record's written stamp. */
+async function isUnchanged(
+  dir: string,
+  occupied: readonly string[],
+  recordOf: (name: string) => FillRecord | undefined
+): Promise<boolean> {
+  for (const name of occupied) {
+    const record = recordOf(name);
+    const now = await stampOf(join(dir, name));
+    if (
+      record === undefined ||
+      now === null ||
+      !sameStamp(now, record.written)
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
 /**
  * **Replaced art**: copy one stored file exclusively to a temporary
- * `.<name>.familyflix-part` beside `name`, rename it over the slot's file,
- * then remove the slot's other files (the old one when the extension
- * changed), so a slot never holds two. A failure removes the temporary file
- * and keeps the old one.
+ * `.<name>.familyflix-part` beside `name`, check the slot once more
+ * (`unchanged`), rename it over the slot's file, then remove the slot's
+ * other files (the old one when the extension changed), so a slot never
+ * holds two. A slot the household changed meanwhile is left alone
+ * (`'passed'`); a failure removes the temporary file and keeps the old one.
  */
 async function replaceOne(
   media: Media,
   stored: string,
   dir: string,
   name: string,
-  occupied: readonly string[]
-): Promise<void> {
+  occupied: readonly string[],
+  unchanged: () => Promise<boolean>
+): Promise<'written' | 'passed'> {
   const part = join(dir, `.${name}.familyflix-part`);
   if ((await writeOne(media, stored, part)) === 'exists') {
     throw new Error(`${part} is already there`);
   }
   try {
+    if (!(await unchanged())) {
+      await unlink(part);
+      return 'passed';
+    }
     await rename(part, join(dir, name));
   } catch (error) {
     await unlink(part).catch(() => undefined);
@@ -366,6 +392,7 @@ async function replaceOne(
       await unlink(join(dir, old));
     }
   }
+  return 'written';
 }
 
 /** Copy one stored file to `target`, creating it exclusively. */
@@ -475,8 +502,8 @@ export async function fillLayout(
           continue;
         }
         const wrote = replace
-          ? await replaceOne(media, stored, dir, name, occupied).then(
-              () => 'written' as const
+          ? await replaceOne(media, stored, dir, name, occupied, () =>
+              isUnchanged(dir, occupied, (image) => byPath.get(pathOf(image)))
             )
           : await writeOne(media, stored, target);
         if (wrote === 'written') {
