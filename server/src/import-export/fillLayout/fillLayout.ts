@@ -92,6 +92,17 @@ interface FolderPlan {
 const WRITTEN_STILLS: ReadonlySet<StillSource> = new Set(['tmdb', 'picked']);
 
 /**
+ * Whether an episode's **Still** is one the fill writes: held, with a `tmdb`
+ * or `picked` **Still source**.
+ */
+const writesStill = (
+  episode: HeldEpisodeFiles
+): episode is HeldEpisodeFiles & { still: string } =>
+  episode.still !== null &&
+  episode.stillSource !== null &&
+  WRITTEN_STILLS.has(episode.stillSource);
+
+/**
  * The Images folder's art by role, and for an occupied role, the images
  * there, for the fill to weigh against their **Fill records**.
  */
@@ -125,11 +136,7 @@ function stillWrites(
     return tag === null ? null : spellEpisodeTag(tag.season, tag.episode);
   };
   return season.episodes.flatMap((episode): Write[] => {
-    if (
-      episode.still === null ||
-      episode.stillSource === null ||
-      !WRITTEN_STILLS.has(episode.stillSource)
-    ) {
+    if (!writesStill(episode)) {
       return [];
     }
     const tag = spellEpisodeTag(season.number, episode.number);
@@ -273,11 +280,7 @@ export function replaceablePaths(title: HeldTitleFiles): string[] {
       );
     }
     for (const episode of season.episodes) {
-      if (
-        episode.still !== null &&
-        episode.stillSource !== null &&
-        WRITTEN_STILLS.has(episode.stillSource)
-      ) {
+      if (writesStill(episode)) {
         paths.push(
           ...slot(
             [season.folder, IMAGES_FOLDER, STILLS_FOLDER],
