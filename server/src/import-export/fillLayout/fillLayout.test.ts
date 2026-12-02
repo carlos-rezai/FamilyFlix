@@ -36,6 +36,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { Readable } from 'node:stream';
 import { describe, expect, it } from 'vitest';
 
 import type { FileStamp, FillRecord } from '../../library';
@@ -959,5 +960,138 @@ describe('fillLayout: what is never replaced', () => {
       'S01E01.jpg',
     ]);
     expect(outcome).toEqual({ written: [], lines: [], recorded: [] });
+  });
+});
+
+// 79, Replaced art, Phase 3 (issue #745): a safe replace.
+//
+// The new picture is written exclusively to `.<name>.familyflix-part` in the
+// slot's folder and the slot's **File stamp** is checked once more before the
+// temporary file is renamed into place. A file the household changes between
+// the two checks is left alone. Any failure removes the temporary file, keeps
+// the old file and its record (so the next fill tries again), answers no new
+// record for that slot and logs one Warning line.
+//
+// The household's change lands while the new picture is being read out of
+// managed storage (a `Media` whose `readStored` rewrites the slot, its mtime
+// moved with `utimes`), so no test leans on the order of filesystem calls.
+
+/** `media`, its `readStored` running `during` before it answers the stream. */
+function readingWith(media: Media, during: () => void): Media {
+  return {
+    ...media,
+    readStored: async (storedPath) => {
+      during();
+      return media.readStored(storedPath);
+    },
+  };
+}
+
+/** `media`, its `readStored` answering a stream that fails part way. */
+function failingRead(media: Media): Media {
+  return {
+    ...media,
+    readStored: async () =>
+      Readable.from(
+        (async function* () {
+          yield 'half a picture';
+          throw new Error('the stored file went away');
+        })()
+      ),
+  };
+}
+
+/** The names in a folder that are a temporary `.familyflix-part` file. */
+const partsIn = (dir: string): string[] =>
+  namesIn(dir).filter((name) => name.endsWith('.familyflix-part'));
+
+describe('fillLayout: a slot the household changes during the replace', () => {
+  it('leaves their file whole and answers no new record', async () => {
+    const [poster] = ART_SLOTS;
+    const { root, media, title, slot, records } = await slotFilledOnce(poster);
+    const racing = readingWith(media, () => rewrite(slot, 'their poster'));
+
+    const outcome = await fillLayout(
+      racing,
+      root,
+      poster.held(poster.again),
+      records
+    );
+
+    expect(namesIn(join(title, 'Images'))).toEqual(['poster.jpg']);
+    expect(bytesOf(slot)).toBe('their poster');
+    expect(outcome.written).toEqual([]);
+    expect(outcome.recorded).toEqual([]);
+  });
+
+  it('leaves their file whole when the new source has another extension', async () => {
+    const [poster] = ART_SLOTS;
+    const { root, media, title, slot, records } = await slotFilledOnce(poster);
+    const racing = readingWith(media, () => rewrite(slot, 'their poster'));
+
+    const outcome = await fillLayout(
+      racing,
+      root,
+      poster.held('heat-1995/poster-2.png'),
+      records
+    );
+
+    expect(namesIn(join(title, 'Images'))).toEqual(['poster.jpg']);
+    expect(bytesOf(slot)).toBe('their poster');
+    expect(outcome.written).toEqual([]);
+    expect(outcome.recorded).toEqual([]);
+  });
+});
+
+describe('fillLayout: a replace whose temporary file fails to write', () => {
+  it('keeps the old file byte for byte, leaves no part file, records nothing and warns once', async () => {
+    const [poster] = ART_SLOTS;
+    const { root, media, title, slot, records } = await slotFilledOnce(poster);
+
+    const outcome = await fillLayout(
+      failingRead(media),
+      root,
+      poster.held(poster.again),
+      records
+    );
+
+    expect(bytesOf(slot)).toBe(poster.firstBytes);
+    expect(partsIn(join(title, 'Images'))).toEqual([]);
+    expect(namesIn(join(title, 'Images'))).toEqual(['poster.jpg']);
+    expect(outcome.written).toEqual([]);
+    expect(outcome.recorded).toEqual([]);
+    expect(
+      outcome.lines.filter((line) => line.kind === 'warning')
+    ).toHaveLength(1);
+  });
+
+  it('is replaced by the next fill, from the record it kept', async () => {
+    const [poster] = ART_SLOTS;
+    const { root, media, mediaRoot, title, slot, records } =
+      await slotFilledOnce(poster);
+    await fillLayout(
+      failingRead(media),
+      root,
+      poster.held(poster.again),
+      records
+    );
+
+    const outcome = await fillLayout(
+      media,
+      root,
+      poster.held(poster.again),
+      records
+    );
+
+    expect(bytesOf(slot)).toBe(poster.againBytes);
+    expect(partsIn(join(title, 'Images'))).toEqual([]);
+    expect(outcome.recorded).toEqual([
+      {
+        path: `${FILM}/Images/poster.jpg`,
+        stored: poster.again,
+        source: stampOf(join(mediaRoot, ...poster.again.split('/'))),
+        written: stampOf(slot),
+      },
+    ]);
   });
 });
