@@ -42,7 +42,11 @@ import type { FileStamp, FillRecord } from '../../library';
 import { createMedia, type Media } from '../../media/createMedia/createMedia';
 import { unfittedArt } from '../../test-support/unfittedArt/unfittedArt';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
-import { fillLayout, type HeldTitleFiles } from './fillLayout';
+import {
+  fillLayout,
+  type HeldEpisodeFiles,
+  type HeldTitleFiles,
+} from './fillLayout';
 
 const FILM = 'Heat (1995)';
 const SHOW = 'Severance (2022)';
@@ -51,6 +55,10 @@ const SHOW = 'Severance (2022)';
 const STORED: Record<string, string> = {
   'heat-1995/poster.jpg': 'heat poster',
   'heat-1995/fanart.png': 'heat backdrop',
+  'heat-1995/poster-2.jpg': 'heat poster, chosen again',
+  'heat-1995/poster-2.png': 'heat poster, chosen again as png',
+  'heat-1995/fanart-2.png': 'heat backdrop, chosen again',
+  'severance-2022/stills/s1e1-2.jpg': 'picked still 1, chosen again',
   'heat-1995/heat.en.srt': 'heat english',
   'heat-1995/heat.en.sdh.srt': 'heat english sdh',
   'heat-1995/heat.nl.srt': 'heat dutch',
@@ -663,6 +671,293 @@ describe('fillLayout: a Season poster that is left', () => {
 
     expect(bytesOf(slot)).toBe('season 1 poster');
     expect(stampOf(slot)).toEqual(before);
+    expect(outcome).toEqual({ written: [], lines: [], recorded: [] });
+  });
+});
+
+// 79, Replaced art, Phase 2 (issue #744): every art slot.
+//
+// The title's poster and backdrop in `Images/` and each `tmdb` or `picked`
+// **Still** in `Images/Stills/`, by **Episode tag**, follow the Season
+// poster's rule: replaced when the slot's file has a **Fill record**, its
+// **File stamp** matches it, and the held art's source does not. A source
+// with a new extension lands under its own name and the old file goes, so a
+// slot never holds two. Several images ending in one role, any unrecorded,
+// are the household's. A cleared art writes and removes nothing, a track is
+// only ever added, and a **Frame still** is never written.
+
+/** One art slot: the held title around one art's Stored path, and its file. */
+interface ArtSlot {
+  slot: string;
+  folder: string;
+  held: (stored: string) => HeldTitleFiles;
+  file: string[];
+  first: string;
+  again: string;
+  firstBytes: string;
+  againBytes: string;
+}
+
+/** The series holding only episode 1's Still, from `still` with `source`. */
+function stillOnly(
+  still: string | null,
+  stillSource: HeldEpisodeFiles['stillSource']
+): HeldTitleFiles {
+  const held = heldSeries({ poster: null });
+  return {
+    ...held,
+    seasons: held.seasons.map((season) => ({
+      ...season,
+      poster: null,
+      episodes: [{ number: 1, still, stillSource, subtitles: [] }],
+    })),
+  };
+}
+
+const ART_SLOTS: ArtSlot[] = [
+  {
+    slot: 'poster',
+    folder: FILM,
+    held: (stored) => heldFilm({ poster: stored, backdrop: null }),
+    file: ['Images', 'poster.jpg'],
+    first: 'heat-1995/poster.jpg',
+    again: 'heat-1995/poster-2.jpg',
+    firstBytes: 'heat poster',
+    againBytes: 'heat poster, chosen again',
+  },
+  {
+    slot: 'backdrop',
+    folder: FILM,
+    held: (stored) => heldFilm({ poster: null, backdrop: stored }),
+    file: ['Images', 'backdrop.png'],
+    first: 'heat-1995/fanart.png',
+    again: 'heat-1995/fanart-2.png',
+    firstBytes: 'heat backdrop',
+    againBytes: 'heat backdrop, chosen again',
+  },
+  {
+    slot: 'Still',
+    folder: SHOW,
+    held: (stored) =>
+      stillOnly(stored, stored.endsWith('-2.jpg') ? 'picked' : 'tmdb'),
+    file: ['Season 01', 'Images', 'Stills', 'S01E01.jpg'],
+    first: 'severance-2022/stills/s1e1.jpg',
+    again: 'severance-2022/stills/s1e1-2.jpg',
+    firstBytes: 'tmdb still 1',
+    againBytes: 'picked still 1, chosen again',
+  },
+];
+
+/** The slot's art filled once into its empty slot, its records answered. */
+async function slotFilledOnce(art: ArtSlot) {
+  const box = world(art.folder);
+  const first = await fillLayout(box.media, box.root, art.held(art.first), []);
+  const slot = join(box.title, ...art.file);
+  const path = [art.folder, ...art.file].join('/');
+  return { ...box, slot, path, records: first.recorded };
+}
+
+describe.each(ART_SLOTS)(
+  'fillLayout: a recorded, unchanged $slot whose source changed is replaced',
+  (art) => {
+    it('replaces it with a new Stored path and records it anew', async () => {
+      const { root, media, mediaRoot, slot, path, records } =
+        await slotFilledOnce(art);
+
+      const outcome = await fillLayout(
+        media,
+        root,
+        art.held(art.again),
+        records
+      );
+
+      expect(bytesOf(slot)).toBe(art.againBytes);
+      expect(outcome.written).toEqual([slot]);
+      expect(outcome.recorded).toEqual([
+        {
+          path,
+          stored: art.again,
+          source: stampOf(join(mediaRoot, ...art.again.split('/'))),
+          written: stampOf(slot),
+        },
+      ]);
+    });
+
+    it('replaces it when the same Stored path holds a new stamp', async () => {
+      const { root, media, mediaRoot, slot, path, records } =
+        await slotFilledOnce(art);
+      const stored = join(mediaRoot, ...art.first.split('/'));
+      rewrite(stored, `${art.firstBytes}, stored again`);
+
+      const outcome = await fillLayout(
+        media,
+        root,
+        art.held(art.first),
+        records
+      );
+
+      expect(bytesOf(slot)).toBe(`${art.firstBytes}, stored again`);
+      expect(outcome.recorded).toEqual([
+        {
+          path,
+          stored: art.first,
+          source: stampOf(stored),
+          written: stampOf(slot),
+        },
+      ]);
+    });
+  }
+);
+
+describe.each(ART_SLOTS)('fillLayout: a $slot that is left', (art) => {
+  it('leaves it when its stamp differs from the record', async () => {
+    const { root, media, slot, records } = await slotFilledOnce(art);
+    rewrite(slot, 'theirs');
+
+    const outcome = await fillLayout(media, root, art.held(art.again), records);
+
+    expect(bytesOf(slot)).toBe('theirs');
+    expect(outcome).toEqual({ written: [], lines: [], recorded: [] });
+  });
+
+  it('leaves it when it has no record', async () => {
+    const { root, media, slot } = await slotFilledOnce(art);
+
+    const outcome = await fillLayout(media, root, art.held(art.again), []);
+
+    expect(bytesOf(slot)).toBe(art.firstBytes);
+    expect(outcome).toEqual({ written: [], lines: [], recorded: [] });
+  });
+
+  it('leaves it when the source matches the record', async () => {
+    const { root, media, slot, records } = await slotFilledOnce(art);
+    const before = stampOf(slot);
+
+    const outcome = await fillLayout(media, root, art.held(art.first), records);
+
+    expect(bytesOf(slot)).toBe(art.firstBytes);
+    expect(stampOf(slot)).toEqual(before);
+    expect(outcome).toEqual({ written: [], lines: [], recorded: [] });
+  });
+});
+
+describe('fillLayout: a source with a new extension', () => {
+  it('writes poster.png, removes poster.jpg and records the new path', async () => {
+    const [poster] = ART_SLOTS;
+    const { root, media, mediaRoot, title, records } =
+      await slotFilledOnce(poster);
+
+    const outcome = await fillLayout(
+      media,
+      root,
+      poster.held('heat-1995/poster-2.png'),
+      records
+    );
+
+    const png = join(title, 'Images', 'poster.png');
+    expect(namesIn(join(title, 'Images'))).toEqual(['poster.png']);
+    expect(bytesOf(png)).toBe('heat poster, chosen again as png');
+    expect(outcome.written).toEqual([png]);
+    expect(outcome.recorded).toEqual([
+      {
+        path: `${FILM}/Images/poster.png`,
+        stored: 'heat-1995/poster-2.png',
+        source: stampOf(join(mediaRoot, 'heat-1995', 'poster-2.png')),
+        written: stampOf(png),
+      },
+    ]);
+  });
+});
+
+describe('fillLayout: several images ending in one role', () => {
+  it('writes nothing when one of them has no record', async () => {
+    const [poster] = ART_SLOTS;
+    const { root, media, title, slot, records } = await slotFilledOnce(poster);
+    const theirs = join(title, 'Images', 'Heat poster.png');
+    writeFileSync(theirs, 'their poster');
+
+    const outcome = await fillLayout(
+      media,
+      root,
+      poster.held(poster.again),
+      records
+    );
+
+    expect(namesIn(join(title, 'Images'))).toEqual([
+      'Heat poster.png',
+      'poster.jpg',
+    ]);
+    expect(bytesOf(slot)).toBe('heat poster');
+    expect(bytesOf(theirs)).toBe('their poster');
+    expect(outcome).toEqual({ written: [], lines: [], recorded: [] });
+  });
+});
+
+describe('fillLayout: what is never replaced', () => {
+  it('a cleared art writes and removes nothing', async () => {
+    const box = world(FILM);
+    const first = await fillLayout(box.media, box.root, heldFilm(), []);
+
+    const outcome = await fillLayout(
+      box.media,
+      box.root,
+      heldFilm({ poster: null, backdrop: null }),
+      first.recorded
+    );
+
+    expect(namesIn(join(box.title, 'Images'))).toEqual([
+      'backdrop.png',
+      'poster.jpg',
+    ]);
+    expect(outcome).toEqual({ written: [], lines: [], recorded: [] });
+  });
+
+  it('a track already there is never replaced, even with a record', async () => {
+    const { root, title, media, mediaRoot } = world(FILM);
+    const english = (path: string) =>
+      heldFilm({
+        poster: null,
+        backdrop: null,
+        subtitles: [{ language: 'English', path }],
+      });
+    await fillLayout(media, root, english('heat-1995/heat.en.srt'), []);
+    const track = join(title, 'Subtitles', 'English.srt');
+    const records: FillRecord[] = [
+      {
+        path: `${FILM}/Subtitles/English.srt`,
+        stored: 'heat-1995/heat.en.srt',
+        source: stampOf(join(mediaRoot, 'heat-1995', 'heat.en.srt')),
+        written: stampOf(track),
+      },
+    ];
+
+    const outcome = await fillLayout(
+      media,
+      root,
+      english('heat-1995/heat.en.sdh.srt'),
+      records
+    );
+
+    expect(bytesOf(track)).toBe('heat english');
+    expect(namesIn(join(title, 'Subtitles'))).toEqual(['English.srt']);
+    expect(outcome).toEqual({ written: [], lines: [], recorded: [] });
+  });
+
+  it('a Frame still is never written over a recorded Still', async () => {
+    const still = ART_SLOTS[2];
+    const { root, media, title, slot, records } = await slotFilledOnce(still);
+
+    const outcome = await fillLayout(
+      media,
+      root,
+      stillOnly('severance-2022/season-01/e3.frame.jpg', 'frame'),
+      records
+    );
+
+    expect(bytesOf(slot)).toBe('tmdb still 1');
+    expect(namesIn(join(title, 'Season 01', 'Images', 'Stills'))).toEqual([
+      'S01E01.jpg',
+    ]);
     expect(outcome).toEqual({ written: [], lines: [], recorded: [] });
   });
 });

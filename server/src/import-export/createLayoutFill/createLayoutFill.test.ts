@@ -40,6 +40,7 @@ import { createLayoutFill, LAYOUT_FILL_DELAY_MS } from './createLayoutFill';
 /** Each stored file and the bytes it holds. */
 const STORED: Record<string, string> = {
   'heat-1995/poster.jpg': 'heat poster',
+  'heat-1995/poster-2.png': 'heat poster, chosen again as png',
   'heat-1995/heat.nl.srt': 'heat dutch',
   'harbor-2020/season-01/poster.jpg': 'harbor season poster',
   'harbor-2020/season-01/poster-2.jpg': 'harbor season poster, chosen again',
@@ -670,5 +671,43 @@ describe('createLayoutFill: the Fill records', () => {
     expect(outcome.written).toHaveLength(1);
     expect(touch).toHaveBeenCalledTimes(1);
     expect(touch).toHaveBeenCalledWith([folder.id]);
+  });
+});
+
+// 79, Replaced art, Phase 2 (issue #744): every art slot.
+//
+// A poster chosen again with a new extension replaces the one the fill wrote
+// under its own name, and the replacement touches the **Library sheet**, so
+// the sheet's Poster cell names the new file.
+describe('createLayoutFill: a replaced poster with a new extension', () => {
+  it('the sheet’s Poster cell names the new file', async () => {
+    let sheet: ReturnType<typeof createLibrarySheet> | null = null;
+    const touch = vi.fn((folderIds: readonly string[]) => {
+      sheet?.touch(folderIds);
+    });
+    const { library, storage, folder, fill } = world({
+      librarySheet: { touch },
+    });
+    sheet = createLibrarySheet({ storage });
+    storage.markScanned([folder.id], '2026-12-01T00:00:00.000Z');
+    const heat = addHeat(storage, folder.id);
+    storage.setSourceFolder(heat.id, folder.id, 'Heat (1995)');
+    await fill.fill(heat.id);
+    await sheet.flush();
+    storage.updateMovie(heat.id, { posterPath: 'heat-1995/poster-2.png' });
+
+    await fill.fill(heat.id);
+    await sheet.flush();
+
+    expect(filesUnder(join(library, 'Heat (1995)', 'Images'))).toEqual([
+      'poster.png',
+    ]);
+    const rows = await readSheet(
+      readFileSync(join(library, ...LIBRARY_SHEET.split('/'))),
+      'familyflix-library.csv'
+    );
+    expect(rows.find((row) => row.title === 'Heat')).toMatchObject({
+      poster: 'Heat (1995)/Images/poster.png',
+    });
   });
 });
