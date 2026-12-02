@@ -11,6 +11,81 @@ Newest entry first.
 
 ---
 
+## 2026-12-02: Replaced art, the refactor (issue 747)
+
+Eleven commits against `docs/refactor-plans/79-replaced-art-refactor.md`,
+one per plan commit. This is the initiative's closing round: step 61 is ✅
+and issue 742 is done. **13568 tests pass across 967 files** (one
+skipped), against 13563 across 966 at `b124dede`: the 5 new tests are
+`fileStamp.test.ts`, the one suite commit 5's new unit needs, and no test
+was weakened or changed its claim. `tsc -b --force` is clean, and `eslint`
+over every code file the initiative touched reports 0 errors and 3
+warnings, down from 13: the 10 new ones are gone and `db.test.ts`'s 3
+older ones remain.
+
+### What each group changed
+
+- **Group 1, one face for the fill, one File stamp reader** (`516bfe40`,
+  `801ad498`, `d9e59d9c`, `f8f0a958`, `0a8cd192`). `fillLayout` has one
+  signature, its records defaulting to none, and always answers a
+  `RecordedLayoutFill`; the log 58 suite's whole-outcome check reads
+  `recorded: []`. Every planned write names its occupied images, an empty
+  list for an empty slot, so the builders lose their ternaries.
+  `unchangedRecords` is the one test of an unchanged slot, read by
+  `isReplaced` and by the replace's second check, with `recordOf` built
+  once per folder. `writesStill` is the one predicate for a written
+  **Still**, read by the planner and by `replaceablePaths`. `media/`
+  gains `fileStamp/` (`fileStamp` and `sameStamp`, with its own suite),
+  which `Media.storedStamp` and `fillLayout` both read.
+- **Group 2, the docblocks and the suites' spelling** (`45e3cb58`,
+  `00c66c50`, `5dcaa5ab`). Three over-wide docblocks rewrapped and the
+  upsert's column list wrapped as its `VALUES` and `SET` lists are;
+  `fillRecords.test.ts` lists `'E:\\Movies'` and `'F:\\More movies'`;
+  `createMedia: storedStamp` loses its em dash, and the log 58 header
+  gains one sentence pointing at the Replaced art phases.
+- **Group 3, the documents** (`86b553c0`, `d8769614` and this entry). The
+  release checklist has a _Replaced art_ step after _Reset round trip_,
+  pointing at the repair note; the build has its journal entry; step 61
+  is one line and a link, its row ✅ Done. Its bullets' substance is in
+  the build's entry: the Fill record, the replace rule, the safe replace,
+  and no adoption of a file written before the table or a reset.
+
+### Where this round left the plan
+
+- **`writesStill` is a type guard**, so `stillWrites` reads
+  `episode.still` as a `string` without a second null check.
+- **`RecordedLayoutFill` is built whole from the start** of `fillLayout`,
+  so the early return for a missing Title folder answers it as the end
+  does, with no `answer()` helper.
+- **The full suite ran after every commit**, with `tsc -b --force`. Three
+  of those runs, and the baseline, failed one frontend backdrop test
+  under load (`SeriesDetail.warm`, `MovieDetail.warm`, `SeasonEpisodes`);
+  each passed on its own rerun, and none touches the server.
+
+### Deliberately not changed
+
+Everything in the plan's Out of Scope: `fillRecordsIn`'s one read per
+path, the 3 older lint warnings, one Layout fill per composed router in
+the route suites, and everything log 79 put out of scope. No route, wire,
+schema or drawn pixel changed, and nothing written, replaced, recorded or
+logged changed.
+
+### Follow-ups
+
+- **A stale part file blocks its slot, and a failed old-file removal
+  loses its record**: one `fix:` issue. A `.<name>.familyflix-part` left
+  by a crash makes every later replace of that slot fail with a Warning
+  until it is deleted by hand; a replace whose removal of the old image
+  fails after the rename keeps the new file with no record, so the next
+  choice treats it as the household's.
+- **One Layout fill per composed router in the route suites**, still a
+  sweep of its own.
+- **The next release runs the checklist's new Replaced art step** on the
+  installed app, over the family's library.
+- **Step 62, End-to-end tests**, next.
+
+---
+
 ## 2026-12-02: Replaced art, the build (issues 743 to 746)
 
 Three code slices (743, 744 and 745), each a RED and a GREEN commit, and
