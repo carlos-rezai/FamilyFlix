@@ -32,7 +32,12 @@ import { extname } from 'node:path';
  */
 
 /** What an **image** — a **Poster** or **Backdrop** — may be called, lowercased. */
-const IMAGE_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp'];
+export const IMAGE_EXTENSIONS: readonly string[] = [
+  '.jpg',
+  '.jpeg',
+  '.png',
+  '.webp',
+];
 
 /**
  * What a **subtitle** may be called — the same four `parseSubtitle/` dispatches
@@ -55,7 +60,10 @@ const VIDEO_EXTENSIONS = ['.mp4', '.mkv', '.avi', '.mov', '.webm'];
  * to be anything. The extension is the last one — `poster.png.html` is called
  * `.html`, whatever the name before it reads as.
  */
-function hasExtension(filename: string, extensions: string[]): boolean {
+function hasExtension(
+  filename: string,
+  extensions: readonly string[]
+): boolean {
   return extensions.includes(extname(filename).toLowerCase());
 }
 

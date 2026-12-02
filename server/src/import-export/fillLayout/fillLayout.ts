@@ -1,5 +1,5 @@
 import { createWriteStream } from 'node:fs';
-import { mkdir, readdir, stat, unlink } from 'node:fs/promises';
+import { mkdir, readdir, rename, stat, unlink } from 'node:fs/promises';
 import { extname, join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 
@@ -8,6 +8,7 @@ import type { FileStamp, FillRecord, StillSource } from '../../library';
 import type { Media } from '../../media/createMedia/createMedia';
 import { episodeTag, spellEpisodeTag } from '../../media/episodeTag/episodeTag';
 import {
+  IMAGE_EXTENSIONS,
   isImageFilename,
   isSubtitleFilename,
 } from '../../media/fileKinds/fileKinds';
@@ -97,8 +98,7 @@ const WRITTEN_STILLS: ReadonlySet<StillSource> = new Set(['tmdb', 'picked']);
  */
 function artWrites(
   roles: readonly [role: string, stored: string | null][],
-  existing: readonly string[],
-  replaceable = false
+  existing: readonly string[]
 ): Write[] {
   const images = existing.filter(isImageFilename);
   return roles.flatMap(([role, stored]): Write[] => {
@@ -107,10 +107,40 @@ function artWrites(
     }
     const name = `${role}${extname(stored)}`;
     const occupied = images.filter((image) => endsInRole(image, role));
-    if (occupied.length === 0) {
-      return [{ stored, name, art: true }];
+    return occupied.length === 0
+      ? [{ stored, name, art: true }]
+      : [{ stored, name, art: true, occupied }];
+  });
+}
+
+/**
+ * The Stills folder's Stills by **Episode tag**: only from `tmdb` or
+ * `picked`, and for a tag already there, the images of that tag named for
+ * the fill to weigh against their **Fill records**.
+ */
+function stillWrites(
+  season: HeldSeasonFiles,
+  existing: readonly string[]
+): Write[] {
+  const images = existing.filter(isImageFilename);
+  const tagOf = (name: string): string | null => {
+    const tag = episodeTag(name);
+    return tag === null ? null : spellEpisodeTag(tag.season, tag.episode);
+  };
+  return season.episodes.flatMap((episode): Write[] => {
+    if (
+      episode.still === null ||
+      episode.stillSource === null ||
+      !WRITTEN_STILLS.has(episode.stillSource)
+    ) {
+      return [];
     }
-    return replaceable ? [{ stored, name, art: true, occupied }] : [];
+    const tag = spellEpisodeTag(season.number, episode.number);
+    const name = `${tag}${extname(episode.still)}`;
+    const occupied = images.filter((image) => tagOf(image) === tag);
+    return occupied.length === 0
+      ? [{ stored: episode.still, name, art: true }]
+      : [{ stored: episode.still, name, art: true, occupied }];
   });
 }
 
@@ -169,36 +199,11 @@ function folderPlans(title: HeldTitleFiles): FolderPlan[] {
     plans.push(
       {
         at: [folder, IMAGES_FOLDER],
-        writes: (existing) =>
-          artWrites([['poster', season.poster]], existing, true),
+        writes: (existing) => artWrites([['poster', season.poster]], existing),
       },
       {
         at: [folder, IMAGES_FOLDER, STILLS_FOLDER],
-        writes: (existing) => {
-          const tags = new Set(
-            existing.filter(isImageFilename).flatMap((name) => {
-              const tag = episodeTag(name);
-              return tag === null
-                ? []
-                : [spellEpisodeTag(tag.season, tag.episode)];
-            })
-          );
-          return season.episodes.flatMap((episode) => {
-            const tag = spellEpisodeTag(season.number, episode.number);
-            return episode.still === null ||
-              episode.stillSource === null ||
-              !WRITTEN_STILLS.has(episode.stillSource) ||
-              tags.has(tag)
-              ? []
-              : [
-                  {
-                    stored: episode.still,
-                    name: `${tag}${extname(episode.still)}`,
-                    art: true,
-                  },
-                ];
-          });
-        },
+        writes: (existing) => stillWrites(season, existing),
       }
     );
     for (const episode of season.episodes) {
@@ -244,22 +249,50 @@ const segmentsOf = (folder: string): string[] =>
 
 /**
  * The paths, relative to the Library folder and `/`-joined, of the files in
- * the slots that may be **Replaced art**: each Season poster as the fill
- * would name it. What a fill reads the title's **Fill records** for.
+ * the slots that may be **Replaced art**: the title's poster and backdrop,
+ * each Season poster and each written **Still**, under every image extension
+ * the fill may have named it with, so a source with a new extension still
+ * finds the file it replaces. What a fill reads the title's **Fill records**
+ * for.
  */
 export function replaceablePaths(title: HeldTitleFiles): string[] {
-  return title.seasons.flatMap((season) =>
-    season.poster === null
-      ? []
-      : [
-          [
-            ...segmentsOf(title.folder),
-            season.folder,
-            IMAGES_FOLDER,
-            `poster${extname(season.poster)}`,
-          ].join('/'),
-        ]
-  );
+  const folder = segmentsOf(title.folder);
+  const slot = (at: readonly string[], base: string, stored: string) =>
+    [...new Set([extname(stored), ...IMAGE_EXTENSIONS])].map((ext) =>
+      [...folder, ...at, `${base}${ext}`].join('/')
+    );
+  const paths: string[] = [];
+  for (const [role, stored] of [
+    ['poster', title.poster],
+    ['backdrop', title.backdrop],
+  ] as const) {
+    if (stored !== null) {
+      paths.push(...slot([IMAGES_FOLDER], role, stored));
+    }
+  }
+  for (const season of title.seasons) {
+    if (season.poster !== null) {
+      paths.push(
+        ...slot([season.folder, IMAGES_FOLDER], 'poster', season.poster)
+      );
+    }
+    for (const episode of season.episodes) {
+      if (
+        episode.still !== null &&
+        episode.stillSource !== null &&
+        WRITTEN_STILLS.has(episode.stillSource)
+      ) {
+        paths.push(
+          ...slot(
+            [season.folder, IMAGES_FOLDER, STILLS_FOLDER],
+            spellEpisodeTag(season.number, episode.number),
+            episode.still
+          )
+        );
+      }
+    }
+  }
+  return paths;
 }
 
 /** A file's File stamp, or `null` when it is not there. */
@@ -305,21 +338,46 @@ async function isReplaced(
 }
 
 /**
- * Copy one stored file to `target`: creating exclusively, or, for **Replaced
- * art**, over the file the fill wrote there.
+ * **Replaced art**: copy one stored file exclusively to a temporary
+ * `.<name>.familyflix-part` beside `name`, rename it over the slot's file,
+ * then remove the slot's other files (the old one when the extension
+ * changed), so a slot never holds two. A failure removes the temporary file
+ * and keeps the old one.
  */
+async function replaceOne(
+  media: Media,
+  stored: string,
+  dir: string,
+  name: string,
+  occupied: readonly string[]
+): Promise<void> {
+  const part = join(dir, `.${name}.familyflix-part`);
+  if ((await writeOne(media, stored, part)) === 'exists') {
+    throw new Error(`${part} is already there`);
+  }
+  try {
+    await rename(part, join(dir, name));
+  } catch (error) {
+    await unlink(part).catch(() => undefined);
+    throw error;
+  }
+  for (const old of occupied) {
+    if (old !== name) {
+      await unlink(join(dir, old));
+    }
+  }
+}
+
+/** Copy one stored file to `target`, creating it exclusively. */
 async function writeOne(
   media: Media,
   stored: string,
-  target: string,
-  replace = false
+  target: string
 ): Promise<'written' | 'exists'> {
   const source = await media.readStored(stored);
   try {
-    // `wx` creates or fails: a file already there is never opened for
-    // writing, unless it is Replaced art.
-    const flags = replace ? 'w' : 'wx';
-    await pipeline(source, createWriteStream(target, { flags }));
+    // `wx` creates or fails: a file already there is never opened for writing.
+    await pipeline(source, createWriteStream(target, { flags: 'wx' }));
     return 'written';
   } catch (error) {
     source.destroy();
@@ -346,10 +404,12 @@ async function writeOne(
  *
  * Given the Title folder's **Fill records** (each path relative to `root`,
  * `/`-joined), it answers `recorded`: a Fill record of every art file it
- * writes. An occupied Season poster slot is **Replaced art**, written over,
- * when its file has a record, its **File stamp** still matches it, and the
- * held source (its Stored path, or that path's stamp) does not; any other
- * occupied slot is passed over, a file already there never replaced.
+ * writes. An occupied art slot (the poster, the backdrop, a Season poster, a
+ * Still) is **Replaced art**, written over, when every image in it has a
+ * record its **File stamp** still matches, and the held source (its Stored
+ * path, or that path's stamp) does not; a source with a new extension lands
+ * under its own name and the old file goes. Any other occupied slot, and
+ * every track, is passed over, a file already there never replaced.
  *
  * A folder it can't write costs one Warning line and never a throw; a Title
  * folder that is not there is one Warning line and nothing written.
@@ -414,7 +474,12 @@ export async function fillLayout(
         ) {
           continue;
         }
-        if ((await writeOne(media, stored, target, replace)) === 'written') {
+        const wrote = replace
+          ? await replaceOne(media, stored, dir, name, occupied).then(
+              () => 'written' as const
+            )
+          : await writeOne(media, stored, target);
+        if (wrote === 'written') {
           outcome.written.push(target);
           outcome.lines.push({ text: `↓ ${name}  →  ${target}`, kind: 'scan' });
           const written = source === null ? null : await stampOf(target);
