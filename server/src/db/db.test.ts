@@ -43,10 +43,10 @@ const EXPECTED_GENRES = [
   'Crime',
 ];
 
-// The version a fresh database migrates to: migration 17, a video's
-// `video_quality` (issue #664). Every "at the latest version" assertion reads
+// The version a fresh database migrates to: migration 18, the
+// `fill_records` table (issue #743). Every "at the latest version" assertion reads
 // it, so the next migration moves one number rather than ten.
-const LATEST_VERSION = 17;
+const LATEST_VERSION = 18;
 
 // What migration #5 adds, by table: the three columns a Sync writes on a movie
 // and a series, and the episode's still. Additive, nullable, nothing seeded.
@@ -314,6 +314,8 @@ function dropMigration16(db: TestDb): void {
  * written as after.
  */
 function dropMigration17(db: TestDb): void {
+  // Every wind-back to before #17 is also one to before #18.
+  dropMigration18(db);
   for (const table of ['movies', 'episodes']) {
     if (
       tableNames(db).includes(table) &&
@@ -322,6 +324,14 @@ function dropMigration17(db: TestDb): void {
       db.prepare(`ALTER TABLE ${table} DROP COLUMN video_quality`).run();
     }
   }
+}
+
+/**
+ * What migration #18 added, dropped: the `fill_records` table, only where it
+ * exists, so every wind-back reads the same before #18 is written as after.
+ */
+function dropMigration18(db: TestDb): void {
+  db.prepare('DROP TABLE IF EXISTS fill_records').run();
 }
 
 /**

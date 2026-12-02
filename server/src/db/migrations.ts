@@ -434,4 +434,25 @@ export const migrations: readonly Migration[] = [
       `);
     },
   },
+  {
+    // The Fill record: an art file the Layout fill wrote, by its path
+    // relative to its Library folder, `/`-joined, with the Stored path it
+    // was copied from and two File stamps, the source's at the write and the
+    // written file's right after it. Listing the folder again starts afresh.
+    version: 18,
+    up(db) {
+      db.exec(`
+        CREATE TABLE fill_records (
+          library_folder_id TEXT NOT NULL REFERENCES library_folders(id) ON DELETE CASCADE,
+          path TEXT NOT NULL,
+          stored_path TEXT NOT NULL,
+          stored_size INTEGER NOT NULL,
+          stored_mtime_ms REAL NOT NULL,
+          size INTEGER NOT NULL,
+          mtime_ms REAL NOT NULL,
+          PRIMARY KEY (library_folder_id, path)
+        );
+      `);
+    },
+  },
 ];

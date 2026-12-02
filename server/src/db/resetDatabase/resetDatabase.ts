@@ -4,7 +4,8 @@ import type { SqliteDatabase } from '..';
  * Every table **Factory reset** erases, child-first so no foreign key is left
  * pointing at a row already gone: the joins, subtitles and Season posters
  * before the titles they hang off, the episodes before their series, and the
- * titles before the **Library folders** they were found in.
+ * titles and the **Fill records** before the **Library folders** they were found
+ * in.
  */
 export const ERASED_TABLES = [
   'movie_genres',
@@ -16,6 +17,7 @@ export const ERASED_TABLES = [
   'movies',
   'series',
   'left_out_videos',
+  'fill_records',
   'library_folders',
   'settings',
 ] as const;

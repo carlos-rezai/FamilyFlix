@@ -68,7 +68,8 @@ it only when a top-level folder or one of its rules changes.
 - **`src/` never touches SQLite or the filesystem**: all file access goes
   through `server/src/media/`, the only code that touches managed storage.
 - **The only writers into a Library folder** are the **Layout fill**, which
-  only ever adds what isn't there, and the **Library sheet** writer, which
+  only ever adds what isn't there, or replaces a file it wrote whose **Fill
+  record** shows it unchanged, and the **Library sheet** writer, which
   only ever rewrites `_meta/familyflix-library.csv` and makes the one **Meta
   move** (an old `Meta/` renamed `_meta/`, whole). An Export only ever adds
   its own new folder.
@@ -85,7 +86,8 @@ it only when a top-level folder or one of its rules changes.
 - **Media:** an import links a video where it lies by default (the **Import
   mode**) or copies it; art and subtitles are always copied. A linked video is
   played read-only and never deleted: FamilyFlix deletes nothing outside the
-  **Managed media directory**.
+  **Managed media directory** but a file the **Layout fill** wrote and
+  replaces.
 - **Movie form** (`/add`): file fields are manual pickers. In the shell an
   add links by default (a picked video's path read through the **Path
   bridge**, its film's art and tracks read from its folder; a show taken

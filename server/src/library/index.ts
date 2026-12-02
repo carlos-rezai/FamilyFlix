@@ -74,11 +74,13 @@ import {
   type UnmeasuredVideo,
 } from './unmeasuredVideos/unmeasuredVideos';
 import { createHeldArt } from './heldArt/heldArt';
+import { createFillRecords, type FillRecord } from './fillRecords/fillRecords';
 
 export type { MovieEnrichment, TitleSource } from './enrich/enrich';
 export type { FolderRemoval, StoredLibraryFolder } from './folders/folders';
 export type { HeldTitle } from './holding/holding';
 export type { LeftOutVideo } from './leftOut/leftOut';
+export type { FileStamp, FillRecord } from './fillRecords/fillRecords';
 export type { ChangeListener } from './changes/changes';
 export type {
   MeasuredKind,
@@ -441,6 +443,17 @@ export interface LibraryStorage {
   /** Forget every **Left-out video** of one folder, answering how many went. */
   bringBack(folderId: string): number;
   /**
+   * The **Fill records** of one Library folder at these paths, each relative
+   * to it and `/`-joined; a path with no record is absent.
+   */
+  fillRecordsIn(folderId: string, paths: readonly string[]): FillRecord[];
+  /**
+   * Save **Fill records** of one Library folder, upserted by path. Tells no
+   * **Library change**: what the **Layout fill** wrote is not a library edit.
+   * An unlisted folder drops its records; a deleted title keeps them.
+   */
+  recordFills(folderId: string, records: readonly FillRecord[]): void;
+  /**
    * Insert a **Series** and its genres (ordered) in one transaction, and
    * return the assembled model. It carries no watch state: that lives on its
    * episodes. Given episodes, they are written in the same transaction, so a
@@ -623,6 +636,7 @@ export function createSqliteStorage(dbPath: string): LibraryStorage {
   const changes = createChanges(db);
   const unmeasured = createUnmeasuredVideos(db);
   const held = createHeldArt(db);
+  const fills = createFillRecords(db);
   const { touch, folderOfTitle, onTitle, beforeTitle, onEpisode } = changes;
 
   return {
@@ -698,6 +712,8 @@ export function createSqliteStorage(dbPath: string): LibraryStorage {
     leftOut: leftOut.leftOut,
     clearLeftOut: leftOut.clearLeftOut,
     bringBack: leftOut.bringBack,
+    fillRecordsIn: fills.fillRecordsIn,
+    recordFills: fills.recordFills,
     addSeries: changes.onCreated(seriesWrite.addSeries),
     addEpisode: onTitle(seriesWrite.addEpisode),
     deleteSeries: beforeTitle(seriesWrite.deleteSeries),

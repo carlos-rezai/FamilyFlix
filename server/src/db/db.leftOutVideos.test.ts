@@ -41,6 +41,8 @@ function atVersion14(dbPath: string): void {
     // And migration 17's.
     db.prepare('ALTER TABLE movies DROP COLUMN video_quality').run();
     db.prepare('ALTER TABLE episodes DROP COLUMN video_quality').run();
+    // And migration 18's.
+    db.prepare('DROP TABLE IF EXISTS fill_records').run();
     db.pragma('user_version = 14');
   } finally {
     db.close();

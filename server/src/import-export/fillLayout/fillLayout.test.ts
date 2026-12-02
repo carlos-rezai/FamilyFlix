@@ -544,9 +544,9 @@ describe('fillLayout: an empty slot is written and recorded', () => {
     );
     expect(recorded.map((record) => record.path)).toEqual([
       `${SHOW}/Images/poster.jpg`,
+      SEASON_POSTER,
       `${SHOW}/Season 01/Images/Stills/S01E01.jpg`,
       `${SHOW}/Season 01/Images/Stills/S01E02.png`,
-      SEASON_POSTER,
     ]);
     const season = recorded.find((record) => record.path === SEASON_POSTER);
     expect(season).toEqual({

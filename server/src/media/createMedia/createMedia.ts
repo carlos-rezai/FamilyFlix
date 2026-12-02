@@ -10,11 +10,12 @@ import {
   statSync,
   unlinkSync,
 } from 'node:fs';
-import { readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import type { Readable } from 'node:stream';
 
+import type { FileStamp } from '../../library';
 import type { Playback } from '../../playback/createPlayback/createPlayback';
 import { mediaFilePath } from '../../playback/mediaFilePath/mediaFilePath';
 import { artBox } from '../artBox/artBox';
@@ -158,6 +159,13 @@ export interface Media {
    * file, `mediaFilePath`'s check.
    */
   fitStored(storedPath: string): Promise<void>;
+
+  /**
+   * The **File stamp** of the file a **Stored path** names, its size and
+   * `mtimeMs`: the change test the **Layout fill** reads its source by.
+   * `null` for a path that escapes the media directory or names no file.
+   */
+  storedStamp(storedPath: string): Promise<FileStamp | null>;
 
   /**
    * **Copy-in**: {@link storeUpload}'s **Bulk import** counterpart — the same
@@ -422,6 +430,19 @@ export function createMedia(
         throw new Error(`No stored file at ${storedPath}`);
       }
       return createReadStream(file);
+    },
+
+    storedStamp: async (storedPath) => {
+      const file = mediaFilePath(mediaPath, storedPath);
+      if (file === null) {
+        return null;
+      }
+      try {
+        const { size, mtimeMs } = await stat(file);
+        return { size, mtimeMs };
+      } catch {
+        return null;
+      }
     },
 
     fitStored: async (storedPath) => {

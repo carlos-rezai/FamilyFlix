@@ -49,6 +49,8 @@ function atVersion16(dbPath: string): void {
         db.prepare(`ALTER TABLE ${table} DROP COLUMN video_quality`).run();
       }
     }
+    // Migration 18's table too, so the wind-back reads as a version-16 one.
+    db.prepare('DROP TABLE IF EXISTS fill_records').run();
     db.pragma('user_version = 16');
   } finally {
     db.close();
@@ -57,10 +59,10 @@ function atVersion16(dbPath: string): void {
 }
 
 describe('db: migration 17, a video’s quality', () => {
-  it('lands a fresh database at version 17 with a nullable TEXT video_quality on movies and episodes', () => {
+  it('lands a fresh database at version 18 with a nullable TEXT video_quality on movies and episodes', () => {
     const db = track(openDatabase(':memory:'));
 
-    expect(Number(db.pragma('user_version', { simple: true }))).toBe(17);
+    expect(Number(db.pragma('user_version', { simple: true }))).toBe(18);
     for (const table of ['movies', 'episodes']) {
       expect(columnsOf(db, table)).toContainEqual(
         expect.objectContaining({
@@ -78,7 +80,7 @@ describe('db: migration 17, a video’s quality', () => {
 
     const db = track(openDatabase(dbPath));
 
-    expect(Number(db.pragma('user_version', { simple: true }))).toBe(17);
+    expect(Number(db.pragma('user_version', { simple: true }))).toBe(18);
     expect(db.prepare('SELECT video_quality FROM movies').all()).toEqual([
       { video_quality: null },
     ]);

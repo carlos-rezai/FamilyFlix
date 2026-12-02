@@ -7,6 +7,7 @@ import {
 import { readableFolder } from '../../media/readableFolder/readableFolder';
 import {
   fillLayout,
+  replaceablePaths,
   type HeldTitleFiles,
   type LayoutFillOutcome,
 } from '../fillLayout/fillLayout';
@@ -21,6 +22,8 @@ export interface LayoutFillDeps {
     | 'getMovie'
     | 'getSeriesDetail'
     | 'stillSourcesOf'
+    | 'fillRecordsIn'
+    | 'recordFills'
   >;
   media: Media;
   /** The **Library sheet** a fill that writes touches. */
@@ -54,9 +57,10 @@ const NOTHING: LayoutFillOutcome = { written: [], lines: [] };
 /**
  * The **Layout fill** a save runs: a title, film or series, read from the
  * library and its held files written into its **Title folder** through
- * {@link fillLayout}. Only for a title with a **Source folder** in a listed,
- * reachable **Library folder**: any other gets none, nothing written and no
- * line. It runs explicitly by a save, or as the **Touched fill** after a
+ * {@link fillLayout}, given the title's **Fill records** read before it and
+ * saving the records it answers after. Only for a title with a **Source
+ * folder** in a listed, reachable **Library folder**: any other gets none,
+ * nothing written and no line. It runs explicitly by a save, or as the **Touched fill** after a
  * **Library change**. Every fill waits its turn behind the one in flight. A
  * touched fill drops its lines and swallows its failure, so it fails no
  * write. A fill that writes touches its folder's **Library sheet**; one that
@@ -134,7 +138,19 @@ export function createLayoutFill({
     if (held === null) {
       return NOTHING;
     }
-    const outcome = await fillLayout(media, root, held);
+    const records = storage.fillRecordsIn(
+      source.folderId,
+      replaceablePaths(held)
+    );
+    const { recorded, ...outcome } = await fillLayout(
+      media,
+      root,
+      held,
+      records
+    );
+    if (recorded.length > 0) {
+      storage.recordFills(source.folderId, recorded);
+    }
     if (outcome.written.length > 0) {
       librarySheet.touch([source.folderId]);
     }

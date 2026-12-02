@@ -64,6 +64,8 @@ function atVersion15(dbPath: string): void {
     // Migration 17's columns too, so the wind-back reads as a version-15 one.
     db.prepare('ALTER TABLE movies DROP COLUMN video_quality').run();
     db.prepare('ALTER TABLE episodes DROP COLUMN video_quality').run();
+    // And migration 18's.
+    db.prepare('DROP TABLE IF EXISTS fill_records').run();
     db.pragma('user_version = 15');
   } finally {
     db.close();
@@ -79,10 +81,10 @@ function scannedAt(db: SqliteDatabase): Record<string, string | null> {
 }
 
 describe('db: migration 16, a folder’s scanned_at', () => {
-  it('lands a fresh database at version 17 with a nullable TEXT scanned_at', () => {
+  it('lands a fresh database at version 18 with a nullable TEXT scanned_at', () => {
     const db = track(openDatabase(':memory:'));
 
-    expect(Number(db.pragma('user_version', { simple: true }))).toBe(17);
+    expect(Number(db.pragma('user_version', { simple: true }))).toBe(18);
     expect(columnsOf(db)).toContainEqual(
       expect.objectContaining({ name: 'scanned_at', type: 'TEXT', notnull: 0 })
     );
@@ -94,7 +96,7 @@ describe('db: migration 16, a folder’s scanned_at', () => {
 
     const db = track(openDatabase(dbPath));
 
-    expect(Number(db.pragma('user_version', { simple: true }))).toBe(17);
+    expect(Number(db.pragma('user_version', { simple: true }))).toBe(18);
     expect(scannedAt(db)).toEqual({
       films: FILMS_ADDED,
       shows: SHOWS_ADDED,
