@@ -28,6 +28,7 @@ import {
   openSync,
   readFileSync,
   readdirSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
@@ -1242,5 +1243,36 @@ describe('createMedia — removeTitleFolder', () => {
     } finally {
       release();
     }
+  });
+});
+
+// --- 79, Replaced art, Phase 1 (issue #743): the File stamp ----------------
+//
+// `storedStamp(storedPath)` answers a stored file's **File stamp**, its size
+// and `mtimeMs`: the change test the **Layout fill** reads its source by. A
+// Stored path that names no file answers `null`.
+
+describe('createMedia — storedStamp', () => {
+  it('answers a stored file’s size and mtimeMs', async () => {
+    const { media, root } = sandbox();
+    const folder = media.reserveFolder('The Lantern Keeper', 2019);
+    const stored = await media.storeUpload(
+      folder,
+      'poster.jpg',
+      part('poster bytes')
+    );
+    const { size, mtimeMs } = statSync(join(root, stored));
+
+    expect(await media.storedStamp(stored)).toEqual({ size, mtimeMs });
+    expect(size).toBe('poster bytes'.length);
+  });
+
+  it('answers null for a Stored path that names no file', async () => {
+    const { media } = sandbox();
+    media.reserveFolder('The Lantern Keeper', 2019);
+
+    expect(
+      await media.storedStamp('the-lantern-keeper-2019/poster.jpg')
+    ).toBeNull();
   });
 });

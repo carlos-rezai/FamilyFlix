@@ -47,6 +47,7 @@ import { createPlayback } from '../playback/createPlayback/createPlayback';
 import {
   fakeTmdb,
   TMDB_KEY,
+  tmdbImageBytes,
   tmdbMovieDetail,
   tmdbMovieResult,
   tmdbSeason,
@@ -82,6 +83,8 @@ const DIE_HARD_ID = 562;
 /** Tidewater's two possible matches; the maintainer picks the first. */
 const TIDEWATER_ID = 71912;
 const TIDEWATER_OTHER_ID = 71913;
+/** The Season poster the maintainer chooses again after the pick. */
+const RECHOSEN_SEASON_POSTER = '/tidewater-s01-b.jpg';
 
 const episodeOf = (number: number, name: string) => ({
   episode_number: number,
@@ -119,7 +122,10 @@ function knowsTheLibrary() {
     },
     seasonImages: {
       [TIDEWATER_ID]: {
-        1: [{ file_path: '/tidewater-s01.jpg', vote_average: 5 }],
+        1: [
+          { file_path: '/tidewater-s01.jpg', vote_average: 5 },
+          { file_path: RECHOSEN_SEASON_POSTER, vote_average: 4 },
+        ],
       },
     },
   });
@@ -592,5 +598,72 @@ describe('POST /api/reset round trip: In progress comes back', () => {
         lastWatchedAt: null,
       },
     ]);
+  });
+});
+
+// 79, Replaced art, Phase 1 (issue #743): a re-chosen Season poster reaches
+// the folder.
+//
+// The pick's fill wrote TMDB's first Season poster into Tidewater's Title
+// folder. The maintainer then chooses another in a single-series Sync. The
+// **Layout fill** wrote the first, its **Fill record** shows it unchanged
+// and its source has changed, so it is **Replaced art**: the folder holds the
+// re-chosen poster, and a Factory reset brings that one back. On the code
+// before this step the slot was occupied and passed over, and TMDB's first
+// came back.
+describe('POST /api/reset round trip: a re-chosen Season poster comes back', () => {
+  /** The original library, then Tidewater's Season 1 poster chosen again. */
+  async function rechosen(api: Api): Promise<void> {
+    await originalLibrary(api);
+    const tidewater = api.storage.getSeriesHome().series[0];
+    if (tidewater === undefined) {
+      throw new Error('the original library lost Tidewater');
+    }
+    expect(
+      (
+        await post(`${api.baseUrl}/api/enrichment`, {
+          scope: 'single',
+          seriesId: tidewater.id,
+          fields: [...ENRICH_FIELDS],
+        })
+      ).status
+    ).toBe(201);
+    await syncReview(api);
+    const chosen = await post(
+      `${api.baseUrl}/api/enrichment/current/seasons/1/poster`,
+      { path: RECHOSEN_SEASON_POSTER }
+    );
+    expect(chosen.status).toBe(200);
+    expect(
+      (await post(`${api.baseUrl}/api/enrichment/current/cancel`)).status
+    ).toBe(204);
+    await api.flush();
+  }
+
+  /** The bytes of Tidewater's held Season 1 poster. */
+  function heldSeasonPoster(api: Api): string | null {
+    const tidewater = api.storage.getSeriesHome().series[0];
+    const detail =
+      tidewater === undefined
+        ? null
+        : api.storage.getSeriesDetail(tidewater.id);
+    const stored = detail?.seasons.find(
+      (season) => season.number === 1
+    )?.posterPath;
+    if (stored === undefined || stored === null) {
+      return null;
+    }
+    const path = isAbsolute(stored) ? stored : join(api.media, stored);
+    return readFileSync(path, 'utf8');
+  }
+
+  it('holds the re-chosen Season poster after the reset, not TMDB’s first', async () => {
+    const api = freshApi();
+    await rechosen(api);
+    expect(heldSeasonPoster(api)).toBe(tmdbImageBytes(RECHOSEN_SEASON_POSTER));
+
+    await resetAndRebuild(api);
+
+    expect(heldSeasonPoster(api)).toBe(tmdbImageBytes(RECHOSEN_SEASON_POSTER));
   });
 });

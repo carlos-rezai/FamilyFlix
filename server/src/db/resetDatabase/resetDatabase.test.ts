@@ -11,6 +11,11 @@
 //
 // 39 — Season posters (issue #322): migration #10's `season_posters` joins the
 // erased list, a child of `series`, and `fill` writes a row of it.
+//
+// 79, Replaced art, Phase 1 (issue #743): migration 18's `fill_records`
+// joins the erased list, a child of `library_folders`: a Factory reset
+// forgets every **Fill record**, so what the folder holds after it is the
+// household's.
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -96,6 +101,10 @@ function fill(db: SqliteDatabase, n = 1): void {
     db.prepare(
       'INSERT INTO left_out_videos (library_folder_id, video_path) VALUES (?, ?)'
     ).run(folder, `film-${i}/film.mp4`);
+    db.prepare(
+      `INSERT INTO fill_records (library_folder_id, path, stored_path, stored_size, stored_mtime_ms, size, mtime_ms)
+       VALUES (?, ?, ?, 12, 1700000000000, 12, 1700000000001)`
+    ).run(folder, `Film ${i} (2000)/Images/poster.jpg`, `film-${i}/poster.jpg`);
     db.prepare('INSERT INTO settings (key, value) VALUES (?, ?)').run(
       `key-${i}`,
       'value'
@@ -125,6 +134,7 @@ describe('resetDatabase', () => {
       'movies',
       'series',
       'left_out_videos',
+      'fill_records',
       'library_folders',
       'settings',
     ]);
@@ -257,5 +267,22 @@ describe('LibraryStorage.reset', () => {
     expect(storage.libraryFolders()).toEqual([]);
     expect(storage.tmdbKey()).toBeNull();
     expect(storage.listGenrePool()).toEqual(pool);
+  });
+
+  it('forgets every Fill record', () => {
+    const folder = storage.addLibraryFolder('D:\\Films');
+    const path = 'Heat (1995)/Images/poster.jpg';
+    storage.recordFills(folder.id, [
+      {
+        path,
+        stored: 'heat-1995/poster.jpg',
+        source: { size: 12, mtimeMs: 1_700_000_000_000 },
+        written: { size: 12, mtimeMs: 1_700_000_000_001 },
+      },
+    ]);
+
+    storage.reset();
+
+    expect(storage.fillRecordsIn(folder.id, [path])).toEqual([]);
   });
 });

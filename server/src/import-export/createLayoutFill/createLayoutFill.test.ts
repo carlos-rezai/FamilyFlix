@@ -42,6 +42,7 @@ const STORED: Record<string, string> = {
   'heat-1995/poster.jpg': 'heat poster',
   'heat-1995/heat.nl.srt': 'heat dutch',
   'harbor-2020/season-01/poster.jpg': 'harbor season poster',
+  'harbor-2020/season-01/poster-2.jpg': 'harbor season poster, chosen again',
   'harbor-2020/stills/s1e1.jpg': 'tmdb still',
   'harbor-2020/season-01/e2.frame.jpg': 'frame still',
   'ronin-1998/poster.jpg': 'ronin poster',
@@ -593,5 +594,81 @@ describe('createLayoutFill: a fill that writes touches its sheet', () => {
     expect(rows.find((row) => row.title === 'Heat')).toMatchObject({
       poster: 'Heat (1995)/Images/poster.jpg',
     });
+  });
+});
+
+// 79, Replaced art, Phase 1 (issue #743): a re-chosen Season poster reaches
+// the folder.
+//
+// The fill reads the title's **Fill records** through
+// `storage.fillRecordsIn` before it runs `fillLayout`, and saves its
+// `recorded` through `storage.recordFills` after. A **Season poster** the
+// fill wrote, unchanged since, is **Replaced art** once the library holds
+// another; the replacement counts as a write, so it touches the sheet.
+describe('createLayoutFill: the Fill records', () => {
+  const SEASON_POSTER = 'Harbor (2020)/Season 01/Images/poster.jpg';
+
+  /** Harbor with season 1's poster stored, filled once into its empty slot. */
+  async function filledHarbor() {
+    const touch = vi.fn<(folderIds: readonly string[]) => void>();
+    const box = world({ librarySheet: { touch } });
+    const harbor = box.storage.addSeries({ title: 'Harbor', year: 2020 }, [
+      {
+        season: 1,
+        number: 1,
+        videoPath: 'Harbor (2020)/Season 01/Harbor S01E01.mkv',
+        videoFolderId: box.folder.id,
+        sourceFile: 'Season 01/Harbor S01E01.mkv',
+      },
+    ]);
+    box.storage.setSourceFolder(harbor.id, box.folder.id, 'Harbor (2020)');
+    box.storage.setSeasonPoster(
+      harbor.id,
+      1,
+      'harbor-2020/season-01/poster.jpg'
+    );
+    await box.fill.fill(harbor.id);
+    touch.mockClear();
+    return { ...box, harbor, touch };
+  }
+
+  it('saves a record of what it wrote through storage', async () => {
+    const { storage, folder } = await filledHarbor();
+
+    const records = storage.fillRecordsIn(folder.id, [SEASON_POSTER]);
+
+    expect(records).toHaveLength(1);
+    expect(records[0]).toMatchObject({
+      path: SEASON_POSTER,
+      stored: 'harbor-2020/season-01/poster.jpg',
+    });
+  });
+
+  it('reads the records before the fill, so a re-chosen Season poster replaces its own', async () => {
+    const { library, storage, folder, fill, harbor } = await filledHarbor();
+    storage.setSeasonPoster(harbor.id, 1, 'harbor-2020/season-01/poster-2.jpg');
+
+    await fill.fill(harbor.id);
+
+    expect(
+      readFileSync(join(library, ...SEASON_POSTER.split('/')), 'utf8')
+    ).toBe('harbor season poster, chosen again');
+    expect(storage.fillRecordsIn(folder.id, [SEASON_POSTER])).toEqual([
+      expect.objectContaining({
+        path: SEASON_POSTER,
+        stored: 'harbor-2020/season-01/poster-2.jpg',
+      }),
+    ]);
+  });
+
+  it('a replacement touches its folder’s sheet', async () => {
+    const { storage, folder, fill, harbor, touch } = await filledHarbor();
+    storage.setSeasonPoster(harbor.id, 1, 'harbor-2020/season-01/poster-2.jpg');
+
+    const outcome = await fill.fill(harbor.id);
+
+    expect(outcome.written).toHaveLength(1);
+    expect(touch).toHaveBeenCalledTimes(1);
+    expect(touch).toHaveBeenCalledWith([folder.id]);
   });
 });

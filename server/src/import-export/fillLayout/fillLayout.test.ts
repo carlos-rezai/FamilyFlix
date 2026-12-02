@@ -31,11 +31,14 @@ import {
   mkdirSync,
   readFileSync,
   readdirSync,
+  statSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
+import type { FileStamp, FillRecord } from '../../library';
 import { createMedia, type Media } from '../../media/createMedia/createMedia';
 import { unfittedArt } from '../../test-support/unfittedArt/unfittedArt';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
@@ -53,6 +56,7 @@ const STORED: Record<string, string> = {
   'heat-1995/heat.nl.srt': 'heat dutch',
   'severance-2022/poster.jpg': 'severance poster',
   'severance-2022/season-01/poster.jpg': 'season 1 poster',
+  'severance-2022/season-01/poster-2.jpg': 'season 1 poster, chosen again',
   'severance-2022/stills/s1e1.jpg': 'tmdb still 1',
   'severance-2022/stills/s1e2.png': 'picked still 2',
   'severance-2022/season-01/e3.frame.jpg': 'frame still 3',
@@ -61,7 +65,12 @@ const STORED: Record<string, string> = {
 };
 
 /** A Library folder holding an empty Title folder, and a media root holding {@link STORED}. */
-function world(folder: string): { root: string; title: string; media: Media } {
+function world(folder: string): {
+  root: string;
+  title: string;
+  media: Media;
+  mediaRoot: string;
+} {
   const sandbox = sandboxRoot('familyflix-layout-fill-');
   const root = join(sandbox, 'Library');
   const mediaRoot = join(sandbox, 'media');
@@ -72,7 +81,12 @@ function world(folder: string): { root: string; title: string; media: Media } {
   }
   const title = join(root, folder);
   mkdirSync(title, { recursive: true });
-  return { root, title, media: createMedia(mediaRoot, unfittedArt()) };
+  return {
+    root,
+    title,
+    media: createMedia(mediaRoot, unfittedArt()),
+    mediaRoot,
+  };
 }
 
 /** A film's held files: a poster, a backdrop, its tracks. */
@@ -462,5 +476,193 @@ describe('fillLayout: a season’s files under its own folder', () => {
     await fillLayout(media, root, inSeasonOne());
 
     expect(namesIn(title)).toEqual(['Images', 'Season 1']);
+  });
+});
+
+// 79, Replaced art, Phase 1 (issue #743): a re-chosen Season poster reaches
+// the folder.
+//
+// `fillLayout(media, root, title, records)` takes the **Title folder**'s
+// **Fill records** (each path relative to the Library folder, `/`-joined)
+// and answers `recorded`: a Fill record for every art file it writes, its
+// Stored path, its source's **File stamp** and the written file's. A **Season
+// poster** slot whose file has a record, whose stamp matches that record and
+// whose source (a new Stored path, or the same one with another stamp) does
+// not, is **Replaced art**. Any other occupied slot is passed over.
+
+/** A file's File stamp as `stat` reads it. */
+function stampOf(path: string): FileStamp {
+  const { size, mtimeMs } = statSync(path);
+  return { size, mtimeMs };
+}
+
+/** A file rewritten with new bytes and a different mtime, so its stamp differs. */
+function rewrite(path: string, bytes: string): void {
+  writeFileSync(path, bytes);
+  const later = new Date(Date.now() + 60_000);
+  utimesSync(path, later, later);
+}
+
+const SEASON_POSTER = `${SHOW}/Season 01/Images/poster.jpg`;
+const FIRST_POSTER = 'severance-2022/season-01/poster.jpg';
+const CHOSEN_AGAIN = 'severance-2022/season-01/poster-2.jpg';
+
+/** The series with season 1's poster from `poster`, nothing else held. */
+function seasonPosterOnly(poster: string): HeldTitleFiles {
+  const held = heldSeries({ poster: null });
+  return {
+    ...held,
+    seasons: held.seasons.map((season) => ({
+      ...season,
+      poster,
+      episodes: [],
+    })),
+  };
+}
+
+/** The Season poster filled once into its empty slot, its records answered. */
+async function filledOnce() {
+  const box = world(SHOW);
+  const first = await fillLayout(
+    box.media,
+    box.root,
+    seasonPosterOnly(FIRST_POSTER),
+    []
+  );
+  const slot = join(box.title, 'Season 01', 'Images', 'poster.jpg');
+  return { ...box, slot, records: first.recorded };
+}
+
+describe('fillLayout: an empty slot is written and recorded', () => {
+  it('records each art file it writes, by its path under the Library folder', async () => {
+    const { root, title, media, mediaRoot } = world(SHOW);
+
+    const outcome = await fillLayout(media, root, heldSeries(), []);
+
+    const recorded = [...outcome.recorded].sort((a, b) =>
+      a.path.localeCompare(b.path)
+    );
+    expect(recorded.map((record) => record.path)).toEqual([
+      `${SHOW}/Images/poster.jpg`,
+      `${SHOW}/Season 01/Images/Stills/S01E01.jpg`,
+      `${SHOW}/Season 01/Images/Stills/S01E02.png`,
+      SEASON_POSTER,
+    ]);
+    const season = recorded.find((record) => record.path === SEASON_POSTER);
+    expect(season).toEqual({
+      path: SEASON_POSTER,
+      stored: FIRST_POSTER,
+      source: stampOf(join(mediaRoot, ...FIRST_POSTER.split('/'))),
+      written: stampOf(join(title, 'Season 01', 'Images', 'poster.jpg')),
+    } satisfies FillRecord);
+  });
+});
+
+describe('fillLayout: a recorded, unchanged Season poster whose source changed is replaced', () => {
+  it('replaces it with a new Stored path and records it anew', async () => {
+    const { root, media, mediaRoot, slot, records } = await filledOnce();
+
+    const outcome = await fillLayout(
+      media,
+      root,
+      seasonPosterOnly(CHOSEN_AGAIN),
+      records
+    );
+
+    expect(bytesOf(slot)).toBe('season 1 poster, chosen again');
+    expect(outcome.recorded).toEqual([
+      {
+        path: SEASON_POSTER,
+        stored: CHOSEN_AGAIN,
+        source: stampOf(join(mediaRoot, ...CHOSEN_AGAIN.split('/'))),
+        written: stampOf(slot),
+      },
+    ]);
+  });
+
+  it('replaces it when the same Stored path holds a new stamp', async () => {
+    const { root, media, mediaRoot, slot, records } = await filledOnce();
+    const stored = join(mediaRoot, ...FIRST_POSTER.split('/'));
+    rewrite(stored, 'season 1 poster, stored again');
+
+    const outcome = await fillLayout(
+      media,
+      root,
+      seasonPosterOnly(FIRST_POSTER),
+      records
+    );
+
+    expect(bytesOf(slot)).toBe('season 1 poster, stored again');
+    expect(outcome.recorded).toEqual([
+      {
+        path: SEASON_POSTER,
+        stored: FIRST_POSTER,
+        source: stampOf(stored),
+        written: stampOf(slot),
+      },
+    ]);
+  });
+
+  it('logs the replacement as a ↓ line and counts it as written', async () => {
+    const { root, media, slot, records } = await filledOnce();
+
+    const outcome = await fillLayout(
+      media,
+      root,
+      seasonPosterOnly(CHOSEN_AGAIN),
+      records
+    );
+
+    expect(outcome.written).toEqual([slot]);
+    expect(outcome.lines.map((line) => line.text)).toEqual([
+      `↓ poster.jpg  →  ${slot}`,
+    ]);
+  });
+});
+
+describe('fillLayout: a Season poster that is left', () => {
+  it('leaves it when its stamp differs from the record', async () => {
+    const { root, media, slot, records } = await filledOnce();
+    rewrite(slot, 'their season poster');
+
+    const outcome = await fillLayout(
+      media,
+      root,
+      seasonPosterOnly(CHOSEN_AGAIN),
+      records
+    );
+
+    expect(bytesOf(slot)).toBe('their season poster');
+    expect(outcome).toEqual({ written: [], lines: [], recorded: [] });
+  });
+
+  it('leaves it when it has no record', async () => {
+    const { root, media, slot } = await filledOnce();
+
+    const outcome = await fillLayout(
+      media,
+      root,
+      seasonPosterOnly(CHOSEN_AGAIN),
+      []
+    );
+
+    expect(bytesOf(slot)).toBe('season 1 poster');
+    expect(outcome).toEqual({ written: [], lines: [], recorded: [] });
+  });
+
+  it('leaves it when the source matches the record', async () => {
+    const { root, media, slot, records } = await filledOnce();
+    const before = stampOf(slot);
+
+    const outcome = await fillLayout(
+      media,
+      root,
+      seasonPosterOnly(FIRST_POSTER),
+      records
+    );
+
+    expect(bytesOf(slot)).toBe('season 1 poster');
+    expect(stampOf(slot)).toEqual(before);
+    expect(outcome).toEqual({ written: [], lines: [], recorded: [] });
   });
 });
