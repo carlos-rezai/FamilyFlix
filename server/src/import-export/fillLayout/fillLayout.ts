@@ -305,9 +305,34 @@ const sameStamp = (a: FileStamp, b: FileStamp): boolean =>
   a.size === b.size && a.mtimeMs === b.mtimeMs;
 
 /**
- * Whether an occupied slot is **Replaced art**: every image in it has a
- * **Fill record** whose written stamp it still matches, and the source
- * (its Stored path, or that path's stamp) no longer matches a record.
+ * Each occupied image's **Fill record**, when every one has a record whose
+ * written stamp its file still matches; `null` when any image is unrecorded
+ * or changed since the fill wrote it.
+ */
+async function unchangedRecords(
+  dir: string,
+  occupied: readonly string[],
+  recordOf: (name: string) => FillRecord | undefined
+): Promise<FillRecord[] | null> {
+  const records: FillRecord[] = [];
+  for (const name of occupied) {
+    const record = recordOf(name);
+    if (record === undefined) {
+      return null;
+    }
+    const now = await stampOf(join(dir, name));
+    if (now === null || !sameStamp(now, record.written)) {
+      return null;
+    }
+    records.push(record);
+  }
+  return records;
+}
+
+/**
+ * Whether an occupied slot is **Replaced art**: its images are unchanged
+ * since the fill wrote them, and the source (its Stored path, or that path's
+ * stamp) no longer matches some record.
  */
 async function isReplaced(
   dir: string,
@@ -316,41 +341,13 @@ async function isReplaced(
   stored: string,
   source: FileStamp
 ): Promise<boolean> {
-  let changed = false;
-  for (const name of occupied) {
-    const record = recordOf(name);
-    if (record === undefined) {
-      return false;
-    }
-    const now = await stampOf(join(dir, name));
-    if (now === null || !sameStamp(now, record.written)) {
-      return false;
-    }
-    if (record.stored !== stored || !sameStamp(record.source, source)) {
-      changed = true;
-    }
-  }
-  return changed;
-}
-
-/** Whether every image in a slot still matches its Fill record's written stamp. */
-async function isUnchanged(
-  dir: string,
-  occupied: readonly string[],
-  recordOf: (name: string) => FillRecord | undefined
-): Promise<boolean> {
-  for (const name of occupied) {
-    const record = recordOf(name);
-    const now = await stampOf(join(dir, name));
-    if (
-      record === undefined ||
-      now === null ||
-      !sameStamp(now, record.written)
-    ) {
-      return false;
-    }
-  }
-  return true;
+  const records = await unchangedRecords(dir, occupied, recordOf);
+  return (
+    records !== null &&
+    records.some(
+      (record) => record.stored !== stored || !sameStamp(record.source, source)
+    )
+  );
 }
 
 /**
@@ -468,6 +465,7 @@ export async function fillLayout(
     const dir = join(titleDir, ...plan.at);
     const pathOf = (name: string) =>
       [...folderSegments, ...plan.at, name].join('/');
+    const recordOf = (name: string) => byPath.get(pathOf(name));
     const writes = plan.writes(await namesIn(dir));
     if (writes.length === 0) {
       continue;
@@ -481,19 +479,19 @@ export async function fillLayout(
         if (
           replace &&
           (source === null ||
-            !(await isReplaced(
-              dir,
-              occupied,
-              (image) => byPath.get(pathOf(image)),
-              stored,
-              source
-            )))
+            !(await isReplaced(dir, occupied, recordOf, stored, source)))
         ) {
           continue;
         }
         const wrote = replace
-          ? await replaceOne(media, stored, dir, name, occupied, () =>
-              isUnchanged(dir, occupied, (image) => byPath.get(pathOf(image)))
+          ? await replaceOne(
+              media,
+              stored,
+              dir,
+              name,
+              occupied,
+              async () =>
+                (await unchangedRecords(dir, occupied, recordOf)) !== null
             )
           : await writeOne(media, stored, target);
         if (wrote === 'written') {
