@@ -156,6 +156,15 @@ electron/.ffmpeg/ffmpeg.exe -i release/smoke.mp4 -c:v libx265 -c:a copy release/
       and mark one In progress. Factory reset, link the Library folders
       again and import: every title comes back with its art, ratings and
       hearts, the In progress one in Continue watching at its start.
+- [ ] Replaced art, on the family's library: Sync one series and choose a
+      Season poster again in its review; within a few seconds that season's
+      `Images\poster.*` is the one chosen. Edit a film and pick a poster of
+      another extension (a `.png` over a `.jpg`): the new name lands in its
+      `Images\`, the old one goes, and its sheet's Poster cell follows. Drop
+      a poster by hand into another film's `Images\` and choose a new one
+      for it: the hand-placed file is left. A Title folder filled before
+      this release keeps its old art until repaired (_The replaced-art
+      repair_ in the maintainer notes).
 - [ ] Loading states, over the sandbox Library folder: Add a large film by hand under **Copy**:
       the button reads _Adding…_ after a moment, and the form leaves once the
       copy is done. Delete a long linked series from Manage library: the
