@@ -396,7 +396,7 @@ describe('fillLayout: an existing file is never replaced', () => {
 
     const again = await fillLayout(media, root, heldSeries());
 
-    expect(again).toEqual({ written: [], lines: [] });
+    expect(again).toEqual({ written: [], lines: [], recorded: [] });
   });
 });
 

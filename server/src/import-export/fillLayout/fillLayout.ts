@@ -431,7 +431,8 @@ async function writeOne(
  *
  * Given the Title folder's **Fill records** (each path relative to `root`,
  * `/`-joined), it answers `recorded`: a Fill record of every art file it
- * writes. An occupied art slot (the poster, the backdrop, a Season poster, a
+ * writes. Given no records, every occupied slot is passed over, as before
+ * log 79. An occupied art slot (the poster, the backdrop, a Season poster, a
  * Still) is **Replaced art**, written over, when every image in it has a
  * record its **File stamp** still matches, and the held source (its Stored
  * path, or that path's stamp) does not; a source with a new extension lands
@@ -453,35 +454,19 @@ async function writeOne(
 export async function fillLayout(
   media: Media,
   root: string,
-  title: HeldTitleFiles
-): Promise<LayoutFillOutcome>;
-export async function fillLayout(
-  media: Media,
-  root: string,
   title: HeldTitleFiles,
-  records: readonly FillRecord[]
-): Promise<RecordedLayoutFill>;
-export async function fillLayout(
-  media: Media,
-  root: string,
-  title: HeldTitleFiles,
-  records?: readonly FillRecord[]
-): Promise<LayoutFillOutcome | RecordedLayoutFill> {
-  const outcome: LayoutFillOutcome = { written: [], lines: [] };
-  const recorded: FillRecord[] = [];
-  const answer = () =>
-    records === undefined ? outcome : { ...outcome, recorded };
+  records: readonly FillRecord[] = []
+): Promise<RecordedLayoutFill> {
+  const outcome: RecordedLayoutFill = { written: [], lines: [], recorded: [] };
   const titleDir = join(root, title.folder);
   if (!(await isDirectory(titleDir))) {
     outcome.lines.push({
       text: `⚠ ${title.folder} is not in ${root}, nothing written`,
       kind: 'warning',
     });
-    return answer();
+    return outcome;
   }
-  const byPath = new Map(
-    (records ?? []).map((record) => [record.path, record])
-  );
+  const byPath = new Map(records.map((record) => [record.path, record]));
   const folderSegments = segmentsOf(title.folder);
   for (const plan of folderPlans(title)) {
     const dir = join(titleDir, ...plan.at);
@@ -520,7 +505,12 @@ export async function fillLayout(
           outcome.lines.push({ text: `↓ ${name}  →  ${target}`, kind: 'scan' });
           const written = source === null ? null : await stampOf(target);
           if (source !== null && written !== null) {
-            recorded.push({ path: pathOf(name), stored, source, written });
+            outcome.recorded.push({
+              path: pathOf(name),
+              stored,
+              source,
+              written,
+            });
           }
         }
       }
@@ -531,5 +521,5 @@ export async function fillLayout(
       });
     }
   }
-  return answer();
+  return outcome;
 }
