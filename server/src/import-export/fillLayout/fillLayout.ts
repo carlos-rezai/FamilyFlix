@@ -66,7 +66,10 @@ export interface LayoutFillOutcome {
   lines: LogLine[];
 }
 
-/** A Layout fill given its **Fill records**: also a record of each art file written. */
+/**
+ * A Layout fill given its **Fill records**: also a record of each art file
+ * written.
+ */
 export interface RecordedLayoutFill extends LayoutFillOutcome {
   recorded: FillRecord[];
 }

@@ -19,7 +19,10 @@ export interface FillRecord {
   written: FileStamp;
 }
 
-/** The fill-record slice: what the Layout fill wrote into each Library folder. */
+/**
+ * The fill-record slice: what the Layout fill wrote into each Library
+ * folder.
+ */
 export interface FillRecordsRepository {
   fillRecordsIn(folderId: string, paths: readonly string[]): FillRecord[];
   recordFills(folderId: string, records: readonly FillRecord[]): void;
@@ -37,7 +40,8 @@ interface FillRecordRow {
 export function createFillRecords(db: SqliteDatabase): FillRecordsRepository {
   const upsert = db.prepare(
     `INSERT INTO fill_records
-       (library_folder_id, path, stored_path, stored_size, stored_mtime_ms, size, mtime_ms)
+       (library_folder_id, path, stored_path, stored_size, stored_mtime_ms,
+        size, mtime_ms)
      VALUES (?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT (library_folder_id, path) DO UPDATE SET
        stored_path = excluded.stored_path,
