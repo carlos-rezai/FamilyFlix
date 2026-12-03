@@ -63,7 +63,7 @@ function routerAt(url: string) {
 }
 
 function mount(genre: string, url = `/genre/${genre}`) {
-  return renderHook(({ name }: { name: string }) => useNextGenres(name), {
+  return renderHook(({ name }: { name: string }) => useNextGenres([name]), {
     initialProps: { name: genre },
     wrapper: routerAt(url),
   });

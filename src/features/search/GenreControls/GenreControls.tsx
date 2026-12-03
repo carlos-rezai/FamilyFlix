@@ -52,15 +52,18 @@ export function GenreControls() {
   const genre = name ?? '';
 
   const [text, setText] = useSettledText(query.search ?? '', setSearch);
-  const next = useNextGenres(genre);
+  // The Other page has no Genre to read after, so it asks nothing.
+  const next = useNextGenres(genre === '' ? null : [genre]);
   // A failed read still draws the pill when its pick is in the URL, showing
   // the pick with Any alone, so the pick can always be taken off.
   const showThen =
     next.landed &&
     (next.list.genres.length > 0 ||
       (next.failed && query.second !== undefined));
-  // A blank second asks nothing, so without a pick the third is never read.
-  const third = useNextGenres(genre, query.second ?? '');
+  // Without a second picked the third is never read.
+  const third = useNextGenres(
+    genre === '' || query.second === undefined ? null : [genre, query.second]
+  );
   const showThird =
     showThen &&
     third.landed &&
