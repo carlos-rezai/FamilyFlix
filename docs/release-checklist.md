@@ -165,6 +165,13 @@ electron/.ffmpeg/ffmpeg.exe -i release/smoke.mp4 -c:v libx265 -c:a copy release/
       for it: the hand-placed file is left. A Title folder filled before
       this release keeps its old art until repaired (_The replaced-art
       repair_ in the maintainer notes).
+- [ ] Second genre, on the family's library: open a Genre with titles
+      filed in more than one genre and pick on its _Then_ pill: only the
+      titles that begin with that chain stay, and the count line reads
+      _N of M_, M still the whole Genre's count. Where a second _Then_ pill is offered,
+      pick a third: the grid narrows again. Open a title and press Back:
+      both picks hold. Under the Series tab, the pill offers the series'
+      own Next genres.
 - [ ] Loading states, over the sandbox Library folder: Add a large film by hand under **Copy**:
       the button reads _Adding…_ after a moment, and the form leaves once the
       copy is done. Delete a long linked series from Manage library: the
