@@ -40,7 +40,8 @@ import { useSettledText } from '../useSettledText/useSettledText';
  * read of the **Next genres** lands and only with something to offer: _Any_,
  * then the genres the Genre's titles carry next. A pick writes `?second=`.
  * After it, the second **Then pill**, drawn only with a second picked and the
- * third rank's genres to offer; its pick writes `?third=`.
+ * third rank's genres to offer; its pick writes `?third=`. A read that
+ * failed draws its pill only with its pick in the URL, offering _Any_ alone.
  */
 export function GenreControls() {
   const { name } = useParams<{ name: string }>();
@@ -52,10 +53,19 @@ export function GenreControls() {
 
   const [text, setText] = useSettledText(query.search ?? '', setSearch);
   const next = useNextGenres(genre);
-  const showThen = next.landed && next.list.genres.length > 0;
+  // A failed read still draws the pill when its pick is in the URL, showing
+  // the pick with Any alone, so the pick can always be taken off.
+  const showThen =
+    next.landed &&
+    (next.list.genres.length > 0 ||
+      (next.failed && query.second !== undefined));
   // A blank second asks nothing, so without a pick the third is never read.
   const third = useNextGenres(genre, query.second ?? '');
-  const showThird = showThen && third.landed && third.list.genres.length > 0;
+  const showThird =
+    showThen &&
+    third.landed &&
+    (third.list.genres.length > 0 ||
+      (third.failed && query.third !== undefined));
 
   return (
     <>

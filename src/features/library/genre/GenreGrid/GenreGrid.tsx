@@ -4,6 +4,7 @@ import { LoadMessage } from '@/components';
 import { moviePath, seriesPath } from '@/utils';
 import { LibraryGrid } from '../../LibraryGrid/LibraryGrid';
 import { useGenreTitles } from '../GenreTitles/GenreTitles';
+import { genreChainLabel } from '../genreChainLabel/genreChainLabel';
 import { RetryableFailure } from '../../RetryableFailure/RetryableFailure';
 import { SkeletonGrid } from '../../SkeletonGrid/SkeletonGrid';
 
@@ -52,7 +53,25 @@ export function GenreGrid() {
   if (titles.length === 0) {
     // A settled query holds a search or holds nothing; there is no empty one to
     // tell apart, because the parser already dropped it.
-    const { search } = query;
+    const { search, second, third } = query;
+
+    // A **Genre chain** that kept nothing names the chain. The total stays
+    // the whole Genre's, so it never decides between these two.
+    if (second !== undefined) {
+      const chain = genreChainLabel(
+        third === undefined ? [genre, second] : [genre, second, third]
+      );
+      return (
+        <LoadMessage
+          title="No matches"
+          body={
+            search !== undefined
+              ? `Nothing in ${chain} matches “${search}”.`
+              : `No ${kind} are filed as ${chain}.`
+          }
+        />
+      );
+    }
 
     if (total > 0 && search !== undefined) {
       return (

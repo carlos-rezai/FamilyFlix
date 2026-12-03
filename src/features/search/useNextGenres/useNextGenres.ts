@@ -12,6 +12,8 @@ export interface UseNextGenresResult {
   list: GenreListPayload;
   /** Whether the read for this chain has answered, well or not. */
   landed: boolean;
+  /** Whether that answer was a failure rather than a list. */
+  failed: boolean;
 }
 
 /**
@@ -23,8 +25,9 @@ export interface UseNextGenresResult {
  * read. Each tab reads its own: films, or series under the Series tab, read
  * again when the tab switches. A blank link in the chain (the Other page, or
  * no second picked) asks nothing and never lands, so no pill is drawn there. A failure lands on an
- * empty list rather than throwing: the pill then has nothing to offer and is
- * not drawn, and the rest of the header is untouched.
+ * empty list, marked `failed`, rather than throwing: the pill then has nothing
+ * to offer and is not drawn unless its pick is in the URL, and the rest of the
+ * header is untouched.
  */
 export function useNextGenres(
   genre: string,
@@ -36,6 +39,7 @@ export function useNextGenres(
     second: string | undefined;
     series: boolean;
     list: GenreListPayload;
+    failed: boolean;
   } | null>(null);
 
   useEffect(() => {
@@ -47,12 +51,12 @@ export function useNextGenres(
     fetchNextGenres(genre, series, second)
       .then((list) => {
         if (current) {
-          setRead({ genre, second, series, list });
+          setRead({ genre, second, series, list, failed: false });
         }
       })
       .catch(() => {
         if (current) {
-          setRead({ genre, second, series, list: NO_GENRES });
+          setRead({ genre, second, series, list: NO_GENRES, failed: true });
         }
       });
 
@@ -66,5 +70,9 @@ export function useNextGenres(
     read.genre === genre &&
     read.second === second &&
     read.series === series;
-  return { list: landed && read ? read.list : NO_GENRES, landed };
+  return {
+    list: landed && read ? read.list : NO_GENRES,
+    landed,
+    failed: landed && read !== null && read.failed,
+  };
 }
