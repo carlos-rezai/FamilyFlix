@@ -1,5 +1,5 @@
 import { createWriteStream } from 'node:fs';
-import { mkdir, readdir, rename, stat, unlink } from 'node:fs/promises';
+import { mkdir, readdir, rename, rm, stat, unlink } from 'node:fs/promises';
 import { extname, join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 
@@ -346,7 +346,9 @@ async function isReplaced(
 
 /**
  * **Replaced art**: copy one stored file exclusively to a temporary
- * `.<name>.familyflix-part` beside `name`, check the slot once more
+ * `.<name>.familyflix-part` beside `name`, first silently removing one
+ * already there (fills run one at a time, so it is stale: left by an
+ * earlier, interrupted replace, and the fill's own), check the slot once more
  * (`unchanged`), rename it over the slot's file, then remove the slot's
  * other files (the old one when the extension changed), so a slot never
  * holds two. A slot the household changed meanwhile is left alone
@@ -361,6 +363,7 @@ async function replaceOne(
   unchanged: () => Promise<boolean>
 ): Promise<'written' | 'passed'> {
   const part = join(dir, `.${name}.familyflix-part`);
+  await rm(part, { force: true });
   if ((await writeOne(media, stored, part)) === 'exists') {
     throw new Error(`${part} is already there`);
   }
@@ -429,7 +432,9 @@ async function writeOne(
  * art writes and removes nothing.
  *
  * A replacement is written exclusively to `.<name>.familyflix-part` beside
- * the slot, the slot's stamp checked once more, and only then renamed over
+ * the slot, a stale one left there by an interrupted replace removed first
+ * without a line (fills run one at a time, so a part file already there is
+ * the fill's own), the slot's stamp checked once more, and only then renamed over
  * it; a slot the household changed meanwhile is left whole, its record kept.
  * It logs the same `↓` line and counts in `written`, as any write does; a
  * failed one removes the temporary file, keeps the old file and its record,
