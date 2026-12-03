@@ -146,7 +146,7 @@ describe('parseGenreQuery — a hostile or stale URL', () => {
   });
 });
 
-describe('parseGenreQuery — the Second genre (issue #752)', () => {
+describe('parseGenreQuery: the Second genre (issue #752)', () => {
   it('reads ?second= as the Second genre picked, and an empty one as none', () => {
     expect(parseGenreQuery(params('?second=Comedy'))).toEqual({
       sort: 'recently-added',
@@ -165,7 +165,7 @@ describe('parseGenreQuery — the Second genre (issue #752)', () => {
   });
 });
 
-describe('parseGenreQuery — the Third genre (issue #754)', () => {
+describe('parseGenreQuery: the Third genre (issue #754)', () => {
   it('reads ?third= after a second, and drops a third without one', () => {
     expect(
       parseGenreQuery(params('?sort=a-z&second=Comedy&third=Drama'))

@@ -336,7 +336,7 @@ function renderSwitchable(url: string) {
   );
 }
 
-describe('GenrePage — the Then pill on series', () => {
+describe('GenrePage: the Then pill on series', () => {
   it('reads the series next route under the Series tab and draws the pill', async () => {
     renderPage('/genre/Drama?tab=series');
 

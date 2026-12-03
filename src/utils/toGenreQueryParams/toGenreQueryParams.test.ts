@@ -91,7 +91,7 @@ describe('toGenreQueryParams — the round trip', () => {
   );
 });
 
-describe('toGenreQueryParams — the Second genre (issue #752)', () => {
+describe('toGenreQueryParams: the Second genre (issue #752)', () => {
   it('writes the Second genre as ?second=', () => {
     expect(written({ sort: DEFAULT_MOVIE_SORT, second: 'Comedy' })).toBe(
       'second=Comedy'

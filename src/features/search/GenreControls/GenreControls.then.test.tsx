@@ -89,7 +89,7 @@ function written(): URLSearchParams {
   return new URLSearchParams(String(url()).split('?')[1] ?? '');
 }
 
-describe('GenreControls — the first Then pill', () => {
+describe('GenreControls: the first Then pill', () => {
   it('is hidden before its read lands, then drawn between the search and the sort', async () => {
     let answer: (response: Response) => void = () => undefined;
     fetchMock.mockImplementation(
@@ -201,7 +201,7 @@ function serveChain(first: GenreListPayload, second: GenreListPayload) {
 
 const thenPills = () => screen.queryAllByRole('button', { name: /^Then:/ });
 
-describe('GenreControls — the second Then pill', () => {
+describe('GenreControls: the second Then pill', () => {
   it('is drawn after the first, before the sort, only once a second is picked', async () => {
     serveChain(NEXT, THIRDS);
     renderControls('/genre/Horror');
@@ -293,7 +293,7 @@ function rowsUnder(trigger: HTMLElement): string[] {
     .map((row) => (row.textContent ?? '').replace(/[\s\d]+/g, ''));
 }
 
-describe('GenreControls — the Then pills with nothing to go on', () => {
+describe('GenreControls: the Then pills with nothing to go on', () => {
   it('draws no pill in the other mode, even with a pick in the URL', async () => {
     serve(NEXT);
     render(

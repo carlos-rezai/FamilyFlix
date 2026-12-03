@@ -232,7 +232,8 @@ describe('series genre reads: getSeriesGenre with a Second genre', () => {
 });
 
 // 80, Second genre, Phase 4 (issue #754): a **Third genre** extends the series
-// chain to `[name, second, third]`; the **Genre total** stays the whole Genre's.
+// chain to `[name, second, third]`; the **Genre total** stays the whole
+// Genre's.
 describe('series genre reads: getSeriesGenre with a Third genre', () => {
   it('a third narrows further and keeps the Genre total', () => {
     const storage = freshStorage();

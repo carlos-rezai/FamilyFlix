@@ -226,7 +226,7 @@ describe('useGenreQuery — what the writes do to history', () => {
   });
 });
 
-describe('useGenreQuery — the Second genre (issue #752)', () => {
+describe('useGenreQuery: the Second genre (issue #752)', () => {
   it('reads the Second genre the URL is carrying', () => {
     const { result } = mountOn(['/genre/Horror?second=Comedy']);
 
@@ -265,7 +265,7 @@ describe('useGenreQuery — the Second genre (issue #752)', () => {
   });
 });
 
-describe('useGenreQuery — the Third genre (issue #754)', () => {
+describe('useGenreQuery: the Third genre (issue #754)', () => {
   it('setThird writes “third” into the URL, leaving the rest alone', () => {
     const { result } = mountOn(['/genre/Horror?sort=a-z&second=Comedy']);
 

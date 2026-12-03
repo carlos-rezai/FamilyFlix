@@ -481,7 +481,7 @@ const CHAIN_EMPTY: GenrePayload = { genre: 'Horror', total: 9, movies: [] };
 /** The series payload as the wire carries it, for the Series tab. */
 const SERIES_CHAIN_EMPTY = { genre: 'Horror', total: 4, series: [] };
 
-describe('GenreGrid — a Genre chain that kept nothing', () => {
+describe('GenreGrid: a Genre chain that kept nothing', () => {
   it('names the two-step chain no movie is filed as', async () => {
     serve(CHAIN_EMPTY);
 

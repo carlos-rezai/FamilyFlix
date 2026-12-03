@@ -1,7 +1,7 @@
 // @vitest-environment node
 //
-// 80 — Second genre, Phase 2: "Horror then Comedy, for movies, end to end"
-// (issue #752).
+// 80, Second genre, Phase 2 (issue #752): "Horror then Comedy, for movies,
+// end to end".
 //
 // A **Genre chain** keeps a film whose **Genre order** begins with the chain's
 // names, in order: `genreChain` on `listMovies`, beside `genre` and never in

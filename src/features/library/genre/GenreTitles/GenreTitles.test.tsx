@@ -743,7 +743,7 @@ describe('GenreTitles — TMDB ratings on the cards', () => {
   });
 });
 
-describe('GenreTitles — the Second genre (issue #752)', () => {
+describe('GenreTitles: the Second genre (issue #752)', () => {
   it('forwards ?second= to the existing Genre read', async () => {
     serve(NARROWED);
 

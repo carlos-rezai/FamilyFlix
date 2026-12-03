@@ -71,7 +71,7 @@ function titleQueries(): URLSearchParams[] {
     .map((requested) => new URLSearchParams(requested.split('?')[1] ?? ''));
 }
 
-describe('GenrePage — a stale ?second=', () => {
+describe('GenrePage: a stale ?second=', () => {
   it('opens with its pill showing it over the No movies are filed as state', async () => {
     renderPage('/genre/Horror?second=Western');
 
