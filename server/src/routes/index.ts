@@ -406,10 +406,11 @@ function videoFileOrRefusal(
 }
 
 /**
- * The **genre query** a genre screen's request carries, `?q=`, `?sort=` and
- * `?second=`: `q` translated to the domain's `search`, an empty one no filter
- * at all, as an empty `second` is no pick. A sort this API does not know
- * answers the 400 here and yields `null`.
+ * The **genre query** a genre screen's request carries, `?q=`, `?sort=`,
+ * `?second=` and `?third=`: `q` translated to the domain's `search`, an empty
+ * one no filter at all, as an empty `second` or `third` is no pick, and a
+ * third without a second is dropped. A sort this API does not know answers
+ * the 400 here and yields `null`.
  */
 function genreQueryOr400(
   params: Request['query'],
@@ -431,8 +432,22 @@ function genreQueryOr400(
   const second = queryString(params.second);
   if (second !== undefined && second !== '') {
     query.second = second;
+    const third = queryString(params.third);
+    if (third !== undefined && third !== '') {
+      query.third = third;
+    }
   }
   return query;
+}
+
+/**
+ * The **Genre chain** a `next` route reads after: the Genre, then its
+ * `?second=` when one is picked, so the second **Then pill** is offered the
+ * third rank's genres.
+ */
+function nextChain(name: string, params: Request['query']): string[] {
+  const second = queryString(params.second);
+  return second === undefined || second === '' ? [name] : [name, second];
 }
 
 /**
@@ -1024,9 +1039,9 @@ export function createApiRouter(
   router.get(
     '/series/genre/:name/next',
     (req: Request<{ name: string }>, res: Response) => {
-      const payload: GenreListPayload = storage.listNextSeriesGenres([
-        req.params.name,
-      ]);
+      const payload: GenreListPayload = storage.listNextSeriesGenres(
+        nextChain(req.params.name, req.query)
+      );
       res.json(payload);
     }
   );
@@ -1641,9 +1656,9 @@ export function createApiRouter(
   router.get(
     '/genre/:name/next',
     (req: Request<{ name: string }>, res: Response) => {
-      const payload: GenreListPayload = storage.listNextGenres([
-        req.params.name,
-      ]);
+      const payload: GenreListPayload = storage.listNextGenres(
+        nextChain(req.params.name, req.query)
+      );
       res.json(payload);
     }
   );

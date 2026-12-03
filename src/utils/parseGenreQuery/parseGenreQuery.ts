@@ -45,6 +45,13 @@ export function parseGenreQuery(params: URLSearchParams): GenreQuery {
   const second = params.get('second');
   if (second !== null && second !== '') {
     query.second = second;
+
+    // The **Third genre**, read only after a second: the chain cannot skip a
+    // rank, so a lone third is dropped.
+    const third = params.get('third');
+    if (third !== null && third !== '') {
+      query.third = third;
+    }
   }
 
   // `genre` and `rating` are read by neither branch above, on purpose. The

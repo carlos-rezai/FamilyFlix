@@ -36,6 +36,11 @@ export function toGenreQueryParams(query: GenreQuery): URLSearchParams {
   // The **Second genre**, omitted when none is picked.
   if (query.second !== undefined && query.second !== '') {
     params.set('second', query.second);
+
+    // The **Third genre**, only ever after a second.
+    if (query.third !== undefined && query.third !== '') {
+      params.set('third', query.third);
+    }
   }
 
   return params;

@@ -325,7 +325,14 @@ export function createSeriesBrowse(
             genre: name,
           },
           tmdbRatings(),
-          query.second === undefined ? {} : { genreChain: [name, query.second] }
+          query.second === undefined
+            ? {}
+            : {
+                genreChain:
+                  query.third === undefined
+                    ? [name, query.second]
+                    : [name, query.second, query.third],
+              }
         ),
       };
     },

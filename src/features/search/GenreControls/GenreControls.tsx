@@ -39,10 +39,12 @@ import { useSettledText } from '../useSettledText/useSettledText';
  * Between the two sits the first **Then pill** (design log 80), drawn once its
  * read of the **Next genres** lands and only with something to offer: _Any_,
  * then the genres the Genre's titles carry next. A pick writes `?second=`.
+ * After it, the second **Then pill**, drawn only with a second picked and the
+ * third rank's genres to offer; its pick writes `?third=`.
  */
 export function GenreControls() {
   const { name } = useParams<{ name: string }>();
-  const { query, setSearch, setSort, setSecond } = useGenreQuery();
+  const { query, setSearch, setSort, setSecond, setThird } = useGenreQuery();
 
   // Decoded by the router, which is what lets a genre with a space in it
   // ("Science Fiction") be named in the caption the way it is written.
@@ -51,6 +53,9 @@ export function GenreControls() {
   const [text, setText] = useSettledText(query.search ?? '', setSearch);
   const next = useNextGenres(genre);
   const showThen = next.landed && next.list.genres.length > 0;
+  // A blank second asks nothing, so without a pick the third is never read.
+  const third = useNextGenres(genre, query.second ?? '');
+  const showThird = showThen && third.landed && third.list.genres.length > 0;
 
   return (
     <>
@@ -65,6 +70,14 @@ export function GenreControls() {
           label="Then"
           value={query.second ?? ANY_GENRE}
           options={nextGenreOptions(next.list, query.second, setSecond)}
+          menuWidth={220}
+        />
+      )}
+      {showThird && (
+        <FilterDropdown
+          label="Then"
+          value={query.third ?? ANY_GENRE}
+          options={nextGenreOptions(third.list, query.third, setThird)}
           menuWidth={220}
         />
       )}

@@ -13,8 +13,13 @@ export interface UseGenreQueryResult {
   setSearch: (value: string) => void;
   /** Write the sort order; the default order takes `sort` back off the URL. */
   setSort: (value: MovieSort) => void;
-  /** Write the **Second genre**; _Any_, the empty pick, takes `second` off. */
+  /**
+   * Write the **Second genre**; _Any_, the empty pick, takes `second` off.
+   * Either way the **Third genre** comes off with it.
+   */
   setSecond: (value: string) => void;
+  /** Write the **Third genre**; _Any_, the empty pick, takes `third` off. */
+  setThird: (value: string) => void;
 }
 
 /**
@@ -53,9 +58,14 @@ export function useGenreQuery(): UseGenreQueryResult {
   );
 
   const setSecond = useCallback(
-    (value: string) => setParam('second', value, ''),
+    (value: string) => setParam('second', value, '', ['third']),
     [setParam]
   );
 
-  return { query, setSearch, setSort, setSecond };
+  const setThird = useCallback(
+    (value: string) => setParam('third', value, ''),
+    [setParam]
+  );
+
+  return { query, setSearch, setSort, setSecond, setThird };
 }

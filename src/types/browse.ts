@@ -266,6 +266,11 @@ export interface GenreQuery {
    * narrows the titles to the chain of the page's genre and this one.
    */
   second?: string;
+  /**
+   * The **Third genre**: the genre picked on the second **Then pill**, which
+   * narrows the chain one rank further. Never without a `second`.
+   */
+  third?: string;
 }
 
 /**
