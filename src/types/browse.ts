@@ -107,8 +107,9 @@ export interface MovieQuery {
   genre?: string;
   /**
    * The **Genre chain**: keep a film whose **Genre order** begins with these
-   * names, in order, by rank rather than stored position. Beside `genre`,
-   * never in its place.
+   * names, in order, by rank rather than stored position, so a gap in
+   * `position` keeps it. ANDed with the search and sorted as asked, like every
+   * filter here. Beside `genre`, never in its place.
    */
   genreChain?: string[];
   /** Keep only movies with `rating >= minRating`; unrated movies are excluded. */
@@ -251,11 +252,16 @@ export interface GenrePoolPayload {
 }
 
 /**
- * The **genre query**: what one {@link GenrePayload} was asked for. Two parts
- * where a {@link LibraryQuery} has four — the genre travels in the path
- * (`/genre/:name`), because it is which screen this is rather than a filter
- * within it, and there is no minimum rating because that screen has no control
- * for one. A filter with no control on screen is a filter the URL could contradict.
+ * The **genre query**: what one {@link GenrePayload} was asked for. A sort, a
+ * search and the **Genre chain**'s two picks, where a {@link LibraryQuery} has a
+ * genre and a minimum rating: the genre travels in the path (`/genre/:name`),
+ * because it is which screen this is rather than a filter within it, and there
+ * is no minimum rating because that screen has no control for one. A filter
+ * with no control on screen is a filter the URL could contradict.
+ *
+ * `second` and `third` are the **Then pills**' picks (design log 80): the
+ * page's genre, then `second`, then `third` is the chain a kept title's
+ * **Genre order** begins with. They narrow the titles, never the Genre total.
  */
 export interface GenreQuery {
   sort: MovieSort;

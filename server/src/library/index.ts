@@ -210,7 +210,9 @@ export interface LibraryStorage {
   /**
    * The **Next genres** after a **Genre chain**: the genre at the next rank of
    * each film the chain keeps, counted busiest first then A to Z, with how
-   * many films the chain keeps.
+   * many films the chain keeps (the **Then pill**'s _Any_). Blind to any
+   * search, so the pill's counts stay put while the parent types. A chain no
+   * film begins with answers an empty list and `0`, not an error.
    */
   listNextGenres(chain: string[]): GenreListPayload;
   /**

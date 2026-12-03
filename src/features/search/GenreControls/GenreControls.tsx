@@ -11,9 +11,9 @@ import {
 import { useSettledText } from '../useSettledText/useSettledText';
 
 /**
- * The genre header's two controls — the trailing slot of `GenreLayout`, holding
- * the search box and the Sort pill in the prototype's order and at its widths
- * (`page.GenrePage.dc.html:101`).
+ * The genre header's controls — the trailing slot of `GenreLayout`, holding
+ * the search box, up to two **Then pills** and the Sort pill in the
+ * prototype's order and at its widths (`page.GenrePage.dc.html`).
  *
  * One feature component rather than two because the prototype renders them as
  * siblings of the header's flex row, so this returns a fragment and adds no

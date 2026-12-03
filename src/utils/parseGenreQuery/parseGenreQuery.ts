@@ -3,12 +3,14 @@ import { isMovieSort } from '@/utils';
 
 /**
  * Turns the URL's query string into the **settled query** one genre page is
- * looking at. Two parameters where `parseLibraryQuery` reads four, under the
- * same wire names the app URL and `GET /api/genre/:name` share, and with the
- * same rules for a stale, hand-edited or hostile URL: a parameter that is
- * absent falls back to its default, an empty value means the same as absent,
+ * looking at: `q`, `sort` and the **Genre chain**'s `second` and `third`,
+ * under the same wire names the app URL and `GET /api/genre/:name` share, and
+ * with the same rules for a stale, hand-edited or hostile URL: a parameter that
+ * is absent falls back to its default, an empty value means the same as absent,
  * and anything this screen doesn't read is ignored rather than rejected — an
- * old bookmark still opens.
+ * old bookmark still opens. A `third` without a `second` is dropped, because
+ * the chain cannot skip a rank; a stale pick is kept as written, so its pill
+ * can show it and offer the way out.
  *
  * Pure, so the same URL always yields the same query.
  *

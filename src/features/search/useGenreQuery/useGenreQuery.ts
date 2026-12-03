@@ -24,17 +24,21 @@ export interface UseGenreQueryResult {
 
 /**
  * One genre page's query, read from and written to the URL — the only place it
- * lives. `useLibraryQuery` with two setters instead of four: the genre is the
- * path this page is routed by rather than a filter within it, and there is no
- * rating control on the screen to write a cut-off from.
+ * lives. A setter for the search, the sort and each **Then pill**'s pick, where
+ * `useLibraryQuery` has a genre and a rating: the genre is the path this page
+ * is routed by rather than a filter within it, and there is no rating control
+ * on the screen to write a cut-off from.
  *
  * Reading it from the router rather than from component state is what lets
  * `GenrePage` stay pure composition, and what makes Back from a movie land on
  * the *narrowed* grid: the query was never in a component to lose.
  *
- * Each setter owns exactly one parameter, so the two controls can't clobber
- * each other, and omits its parameter at its default value — a plain genre page
- * is a clean `/genre/Drama` with no query string to explain.
+ * Each setter owns exactly one parameter, so the controls can't clobber each
+ * other, and omits its parameter at its default value: a plain genre page is a
+ * clean `/genre/Drama` with no query string to explain. The one exception is
+ * the chain: a new **Second genre**, or _Any_, takes the **Third genre** off
+ * with it, because a third only means something after the second it was
+ * picked under.
  *
  * Every write is a `replace`. A search settles many times on its way to the
  * term the parent meant, and none of those may cost a press of Back on the way
