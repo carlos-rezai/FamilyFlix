@@ -91,6 +91,7 @@ Every feature FamilyFlix has shipped or plans, in build order. The [README](../R
 | Instant posters: every card's art there on Back     | ✅ Done    |
 | Reset round trip: link and import, all comes back   | ✅ Done    |
 | Replaced art: a re-chosen poster reaches the folder | ✅ Done    |
+| Second genre: Horror, then Comedy, on a Genre page  | ⏳ Planned |
 | End-to-end tests: Playwright over the real app      | ⏳ Planned |
 
 Steps 1 to 9 are the first build order, ending with Software update, which
@@ -155,7 +156,25 @@ grilled; once it ships, it is one line and a link.
 59. ✅ **Instant posters**: every Poster card in view paints with its poster, on the overview's first open and on Back ([log 77](design-logs/77-instant-posters.md)).
 60. ✅ **Reset round trip**: after a Factory reset, linking the Library folders again and importing their sheets gives back the library as it was, art and In progress included ([log 78](design-logs/78-reset-round-trip.md)).
 61. ✅ **Replaced art**: art chosen again in FamilyFlix replaces the file the Layout fill wrote in its Title folder, and a file the household placed or changed is never touched ([log 79](design-logs/79-replaced-art.md)).
-62. ⏳ **End-to-end tests**: Playwright drives the built Electron app
+62. ⏳ **Second genre**: on a Genre page, a second pick narrows the grid
+    to the titles whose second genre it is, so Horror then Comedy finds a
+    horror film with some comedy and leaves out a comedy with some horror.
+    Movies and Series alike.
+    - **Shape:** the Genre page already lists every title whose genres
+      hold its Genre. A new control in the Genre header picks a second
+      Genre; the grid then keeps only titles whose genre list has the
+      page's Genre first and the pick second. Unset, the page is as today.
+    - **Data:** no new field. `movie_genres` and `series_genres` already
+      keep each genre's `position`, so "first" and "second" are read from
+      the order the sheet or TMDB gave them.
+    - **To grill:** whether the page Genre must be first, or only come
+      before the pick (Horror at 1 and Comedy at 2 of three); what the
+      second pick offers (every Genre, or only those that follow this one
+      somewhere, with counts); whether it lives in the URL beside `?q=&sort=`
+      in the Genre query; the empty state; whether TMDB's genre order is
+      trustworthy enough as "how much", or the family reorders by hand in
+      the title editor; and what the Browse home's Genre filter does.
+63. ⏳ **End-to-end tests**: Playwright drives the built Electron app
     (`_electron.launch`) the way the family uses it, beside the Vitest
     suites, which stop at the server and the components.
     - **Shape:** each spec gets its own `userData` and a temp copy of the
