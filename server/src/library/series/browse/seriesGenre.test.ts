@@ -230,3 +230,37 @@ describe('series genre reads: getSeriesGenre with a Second genre', () => {
     ]);
   });
 });
+
+// 80, Second genre, Phase 4 (issue #754): a **Third genre** extends the series
+// chain to `[name, second, third]`; the **Genre total** stays the whole Genre's.
+describe('series genre reads: getSeriesGenre with a Third genre', () => {
+  it('a third narrows further and keeps the Genre total', () => {
+    const storage = freshStorage();
+    addSeriesAt(storage, '2026-01-01T00:00:00.000Z', {
+      title: 'Fright Hall',
+      genres: ['Horror', 'Comedy', 'Drama'],
+    });
+    addSeriesAt(storage, '2026-01-02T00:00:00.000Z', {
+      title: 'Pub Ghosts',
+      genres: ['Horror', 'Comedy'],
+    });
+    addSeriesAt(storage, '2026-01-03T00:00:00.000Z', {
+      title: 'Dead Shift',
+      genres: ['Horror', 'Comedy', 'Action'],
+    });
+    addSeriesAt(storage, '2026-01-04T00:00:00.000Z', {
+      title: 'The Others Inn',
+      genres: ['Drama', 'Horror', 'Comedy'],
+    });
+
+    const payload = storage.getSeriesGenre('Horror', {
+      sort: 'a-z',
+      second: 'Comedy',
+      third: 'Drama',
+    });
+
+    expect(payload.genre).toBe('Horror');
+    expect(payload.total).toBe(4);
+    expect(titles(payload)).toEqual(['Fright Hall']);
+  });
+});

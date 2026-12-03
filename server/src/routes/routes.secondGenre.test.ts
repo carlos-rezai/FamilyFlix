@@ -293,3 +293,137 @@ describe('GET /api/series/genre/:name/next', () => {
     expect(body).toEqual({ total: 0, genres: [] });
   });
 });
+
+// 80, Second genre, Phase 4 (issue #754): the **Third genre**. `?third=`
+// narrows further through both Genre routes, a third without a second is
+// dropped, and both `next` routes with `?second=` answer the third's options
+// with that chain's total.
+
+/** The chain Horror, Comedy, with three different thirds, one film each. */
+function seedThirds(storage: LibraryStorage): void {
+  seedHorrorComedy(storage);
+  storage.addMovie({
+    title: 'Shaun of the Dead',
+    videoPath: 'Shaun/shaun.mkv',
+    genres: ['Horror', 'Comedy'],
+  });
+  storage.addMovie({
+    title: 'Evil Dead II',
+    videoPath: 'Evil Dead II/evil-dead-ii.mkv',
+    genres: ['Horror', 'Comedy', 'Action'],
+  });
+  storage.addMovie({
+    title: 'Army of Darkness',
+    videoPath: 'Army of Darkness/army.mkv',
+    genres: ['Horror', 'Comedy', 'Action'],
+  });
+}
+
+/** The series alike, and a film in the chain no series read may count. */
+function seedSeriesThirds(storage: LibraryStorage): void {
+  seedHorrorComedySeries(storage);
+  storage.addSeries({ title: 'Pub Ghosts', genres: ['Horror', 'Comedy'] });
+  storage.addSeries({
+    title: 'Dead Shift',
+    genres: ['Horror', 'Comedy', 'Action'],
+  });
+  storage.addSeries({
+    title: 'Night Crew',
+    genres: ['Horror', 'Comedy', 'Action'],
+  });
+  storage.addMovie({
+    title: 'Fright Night Part 2',
+    videoPath: 'Fright Night Part 2/fn2.mkv',
+    genres: ['Horror', 'Comedy', 'Drama'],
+  });
+}
+
+describe('GET /api/genre/:name with ?third=', () => {
+  it('narrows the titles further, keeps the Genre total, and drops a lone third', async () => {
+    const { baseUrl, storage } = freshApi();
+    seedThirds(storage);
+
+    const body = await getJson<GenreBody>(
+      `${baseUrl}/api/genre/Horror?sort=a-z&second=Comedy&third=Action`
+    );
+
+    expect(body.total).toBe(6);
+    expect(body.movies.map((m) => m.title)).toEqual([
+      'Army of Darkness',
+      'Evil Dead II',
+    ]);
+
+    // A third without a second is dropped: the whole Genre, as with none.
+    const lone = await getJson<GenreBody>(
+      `${baseUrl}/api/genre/Horror?sort=a-z&third=Action`
+    );
+    const whole = await getJson<GenreBody>(
+      `${baseUrl}/api/genre/Horror?sort=a-z`
+    );
+
+    expect(lone).toEqual(whole);
+    expect(lone.movies).toHaveLength(6);
+  });
+});
+
+describe('GET /api/genre/:name/next with ?second=', () => {
+  it("answers the third's options and that chain's total", async () => {
+    const { baseUrl, storage } = freshApi();
+    seedThirds(storage);
+
+    const body = await getJson<NextBody>(
+      `${baseUrl}/api/genre/Horror/next?second=Comedy`
+    );
+
+    expect(body.total).toBe(4);
+    expect(body.genres.map((g) => [g.name, g.count])).toEqual([
+      ['Action', 2],
+      ['Drama', 1],
+    ]);
+  });
+});
+
+describe('GET /api/series/genre/:name with ?third=', () => {
+  it('narrows the series further, keeps the Genre total, and drops a lone third', async () => {
+    const { baseUrl, storage } = freshApi();
+    seedSeriesThirds(storage);
+
+    const body = await getJson<SeriesGenreBody>(
+      `${baseUrl}/api/series/genre/Horror?sort=a-z&second=Comedy&third=Action`
+    );
+
+    expect(body.total).toBe(6);
+    expect(body.series.map((s) => s.title)).toEqual([
+      'Dead Shift',
+      'Night Crew',
+    ]);
+
+    // A third without a second is dropped: the whole Genre, as with none.
+    const lone = await getJson<SeriesGenreBody>(
+      `${baseUrl}/api/series/genre/Horror?sort=a-z&third=Action`
+    );
+    const whole = await getJson<SeriesGenreBody>(
+      `${baseUrl}/api/series/genre/Horror?sort=a-z`
+    );
+
+    expect(lone).toEqual(whole);
+    expect(lone.series).toHaveLength(6);
+  });
+});
+
+describe('GET /api/series/genre/:name/next with ?second=', () => {
+  it("answers the third's options and that chain's total, in series only", async () => {
+    const { baseUrl, storage } = freshApi();
+    seedSeriesThirds(storage);
+
+    const body = await getJson<NextBody>(
+      `${baseUrl}/api/series/genre/Horror/next?second=Comedy`
+    );
+
+    expect(body.total).toBe(4);
+    expect(body.genres.map((g) => [g.name, g.count])).toEqual([
+      ['Action', 2],
+      ['Drama', 1],
+    ]);
+  });
+});

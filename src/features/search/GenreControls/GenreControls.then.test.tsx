@@ -174,3 +174,101 @@ describe('GenreControls — the first Then pill', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 });
+
+// 80, Second genre, Phase 4 (issue #754): the second **Then pill**. Drawn after
+// the first only when a second is picked and its read of the third's options,
+// `next?second=`, has something to offer; a pick writes `?third=`, and a new
+// second or _Any_ on the first pill takes the third off.
+
+const THIRDS: GenreListPayload = {
+  total: 2,
+  genres: [{ id: 'g4', name: 'Action', count: 1 }],
+};
+
+/** Answer the first pill's read with `first` and the second's with `second`. */
+function serveChain(first: GenreListPayload, second: GenreListPayload) {
+  fetchMock.mockImplementation((input) => {
+    const requested = String(input);
+    if (requested.includes('/next?second=')) {
+      return Promise.resolve(okResponse(second));
+    }
+    if (requested.includes('/next')) {
+      return Promise.resolve(okResponse(first));
+    }
+    return Promise.reject(new Error(`Unexpected request: ${requested}`));
+  });
+}
+
+const thenPills = () => screen.queryAllByRole('button', { name: /^Then:/ });
+
+describe('GenreControls — the second Then pill', () => {
+  it('is drawn after the first, before the sort, only once a second is picked', async () => {
+    serveChain(NEXT, THIRDS);
+    renderControls('/genre/Horror');
+
+    // No second: one pill, and the third's options are never asked.
+    await thenPill('Any');
+    await act(async () => undefined);
+    expect(thenPills()).toHaveLength(1);
+    expect(nextRequests()).toEqual(['/api/genre/Horror/next']);
+
+    await choose('Any', 'Comedy');
+
+    const second = await thenPill('Any');
+    const first = await thenPill('Comedy');
+    expect(nextRequests()).toContain('/api/genre/Horror/next?second=Comedy');
+    const sort = screen.getByRole('button', { name: /^Sort:/ });
+    expect(
+      first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    expect(
+      second.compareDocumentPosition(sort) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+  });
+
+  it('is not drawn when the chain has nothing to offer at the third rank', async () => {
+    serveChain(NEXT, { total: 1, genres: [] });
+    renderControls('/genre/Horror?second=Comedy');
+
+    await thenPill('Comedy');
+    await waitFor(() =>
+      expect(nextRequests()).toContain('/api/genre/Horror/next?second=Comedy')
+    );
+    await act(async () => undefined);
+
+    expect(thenPills()).toHaveLength(1);
+  });
+
+  it('writes ?third= for a pick and shows it as its value', async () => {
+    serveChain(NEXT, THIRDS);
+    renderControls('/genre/Horror?sort=a-z&second=Comedy');
+
+    await choose('Any', 'Action');
+
+    expect(written().get('third')).toBe('Action');
+    expect(written().get('second')).toBe('Comedy');
+    expect(written().get('sort')).toBe('a-z');
+    expect(await thenPill('Action')).toBeTruthy();
+  });
+
+  it('a new second on the first pill takes the third off the URL', async () => {
+    serveChain(NEXT, THIRDS);
+    renderControls('/genre/Horror?second=Comedy&third=Action');
+
+    await thenPill('Action');
+    await choose('Comedy', 'Drama');
+
+    expect(written().get('second')).toBe('Drama');
+    expect(written().has('third')).toBe(false);
+  });
+
+  it('Any on the first pill takes the third off the URL', async () => {
+    serveChain(NEXT, THIRDS);
+    renderControls('/genre/Horror?second=Comedy&third=Action');
+
+    await thenPill('Action');
+    await choose('Comedy', 'Any');
+
+    expect(url()).toBe('/genre/Horror');
+  });
+});

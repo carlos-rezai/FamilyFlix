@@ -243,3 +243,31 @@ describe('library: getGenre with a Second genre', () => {
     ]);
   });
 });
+
+// 80, Second genre, Phase 4 (issue #754): a **Third genre** extends the chain
+// to `[name, second, third]`; the **Genre total** stays the whole Genre's.
+describe('library: getGenre with a Third genre', () => {
+  it('a third narrows further and keeps the Genre total', () => {
+    const storage = freshStorage();
+    seedHorrorComedy(storage);
+    storage.addMovie(
+      newMovie({ title: 'Shaun of the Dead', genres: ['Horror', 'Comedy'] })
+    );
+    storage.addMovie(
+      newMovie({
+        title: 'Evil Dead II',
+        genres: ['Horror', 'Comedy', 'Action'],
+      })
+    );
+
+    const payload = storage.getGenre('Horror', {
+      sort: 'a-z',
+      second: 'Comedy',
+      third: 'Drama',
+    });
+
+    expect(payload.genre).toBe('Horror');
+    expect(payload.total).toBe(5);
+    expect(titlesOf(payload.movies)).toEqual(['Fright Night']);
+  });
+});

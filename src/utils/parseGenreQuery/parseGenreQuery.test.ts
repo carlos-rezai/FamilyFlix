@@ -164,3 +164,16 @@ describe('parseGenreQuery — the Second genre (issue #752)', () => {
     ).toEqual({ sort: 'a-z', search: 'vampire', second: 'Comedy' });
   });
 });
+
+describe('parseGenreQuery — the Third genre (issue #754)', () => {
+  it('reads ?third= after a second, and drops a third without one', () => {
+    expect(
+      parseGenreQuery(params('?sort=a-z&second=Comedy&third=Drama'))
+    ).toEqual({ sort: 'a-z', second: 'Comedy', third: 'Drama' });
+
+    // A lone third is no pick: the chain cannot skip a rank.
+    const lone = parseGenreQuery(params('?third=Drama'));
+    expect(lone).toEqual({ sort: 'recently-added' });
+    expect('third' in lone).toBe(false);
+  });
+});

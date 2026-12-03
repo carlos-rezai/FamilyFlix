@@ -264,3 +264,47 @@ describe('useGenreQuery — the Second genre (issue #752)', () => {
     expect(url()).toBe('/');
   });
 });
+
+describe('useGenreQuery — the Third genre (issue #754)', () => {
+  it('setThird writes “third” into the URL, leaving the rest alone', () => {
+    const { result } = mountOn(['/genre/Horror?sort=a-z&second=Comedy']);
+
+    act(() => result.current.setThird('Drama'));
+
+    expect(writtenParams().get('third')).toBe('Drama');
+    expect(writtenParams().get('second')).toBe('Comedy');
+    expect(writtenParams().get('sort')).toBe('a-z');
+    expect(result.current.query.third).toBe('Drama');
+  });
+
+  it('setSecond to a new genre takes “third” off', () => {
+    const { result } = mountOn([
+      '/genre/Horror?sort=a-z&second=Comedy&third=Drama',
+    ]);
+
+    act(() => result.current.setSecond('Action'));
+
+    expect(writtenParams().get('second')).toBe('Action');
+    expect(writtenParams().has('third')).toBe(false);
+    expect(result.current.query.third).toBeUndefined();
+  });
+
+  it('setSecond to Any takes both off', () => {
+    const { result } = mountOn(['/genre/Horror?second=Comedy&third=Drama']);
+
+    act(() => result.current.setSecond(''));
+
+    expect(url()).toBe('/genre/Horror');
+  });
+
+  it('setThird and setSecond replace rather than stack, so one Back leaves the page', () => {
+    const { result } = mountOn(['/', '/genre/Horror?second=Comedy']);
+
+    act(() => result.current.setThird('Drama'));
+    act(() => result.current.setSecond('Action'));
+
+    goBack();
+
+    expect(url()).toBe('/');
+  });
+});
