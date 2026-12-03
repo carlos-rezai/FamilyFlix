@@ -92,6 +92,7 @@ Every feature FamilyFlix has shipped or plans, in build order. The [README](../R
 | Reset round trip: link and import, all comes back   | ✅ Done    |
 | Replaced art: a re-chosen poster reaches the folder | ✅ Done    |
 | Second genre: Horror, then Comedy, on a Genre page  | ✅ Done    |
+| Main genre only: a title under its first genre      | ⏳ Planned |
 | End-to-end tests: Playwright over the real app      | ⏳ Planned |
 
 Steps 1 to 9 are the first build order, ending with Software update, which
@@ -157,7 +158,37 @@ grilled; once it ships, it is one line and a link.
 60. ✅ **Reset round trip**: after a Factory reset, linking the Library folders again and importing their sheets gives back the library as it was, art and In progress included ([log 78](design-logs/78-reset-round-trip.md)).
 61. ✅ **Replaced art**: art chosen again in FamilyFlix replaces the file the Layout fill wrote in its Title folder, and a file the household placed or changed is never touched ([log 79](design-logs/79-replaced-art.md)).
 62. ✅ **Second genre**: on a Genre page, a _Then_ pill keeps the titles whose genres begin with the page's Genre and the pick, and a second picks a third the same way ([log 80](design-logs/80-second-genre.md)).
-63. ⏳ **End-to-end tests**: Playwright drives the built Electron app
+63. ⏳ **Main genre only**: a household switch in Settings → Display under
+    which a title belongs to its first genre alone. Asked for by the
+    household after Genre pick (issue 758) and Genre with (issue 760).
+    - **Today, and the default:** a title is in every genre it carries. A
+      film filed Comedy, Action, Horror is on the Horror page and in the
+      Horror row; `Horror with` then narrows by **Genre order**.
+    - **With the switch on:** the same film is only under Comedy: on the
+      Comedy page and in the Comedy row, and under `Comedy with: Action`
+      and `Comedy with: Action · and: Horror`. Never under Action or
+      Horror. In effect, the **Genre chain** rule (log 80) applies before
+      any pick: membership is the **Lead genre**.
+    - **Off by default:** the maintainer turns it on for the household.
+      The maintainer has doubts about the idea and adds it anyway, as an
+      option; today's behaviour stays the default.
+    - **Likely reach:** everywhere "in a genre" is decided, or the counts
+      disagree with what opens: the home's Genre rows (Movies and Series:
+      each title in one row only), the Genre pill's counts, View all's
+      count, the Genre page and its **Genre count label**, and the
+      **Next genres** counts. Unchanged: the Other row, the search's genre
+      arm (a search still matches any genre), the Then pills' rule.
+    - **Known weakness:** it trusts the **Genre order**. TMDB's order and a
+      sheet's column order are good; a title added by hand takes the order
+      its chips were pressed in, so it can land under an unexpected genre.
+    - **To grill:** the setting's name and copy (_Main genre only_?) and
+      its place in Display; one switch for Movies and Series or one each;
+      where the flag is read (the server asking the settings per query, as
+      the **TMDB ratings** preference does, or the client passing it); what
+      every count and the **Genre list** show under it; whether the Movie
+      form should let the maintainer reorder genres; the prototype
+      amendment; and the slices.
+64. ⏳ **End-to-end tests**: Playwright drives the built Electron app
     (`_electron.launch`) the way the family uses it, beside the Vitest
     suites, which stop at the server and the components.
     - **Shape:** each spec gets its own `userData` and a temp copy of the
