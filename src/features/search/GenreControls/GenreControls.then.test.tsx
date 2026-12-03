@@ -272,3 +272,99 @@ describe('GenreControls — the second Then pill', () => {
     expect(url()).toBe('/genre/Horror');
   });
 });
+
+// 80, Second genre, Phase 5 (issue #755): what the pills draw when the read
+// gives them nothing to go on. The `other` mode draws none; a failed read
+// draws none unless its pick is in the URL, and then draws the pill showing
+// the pick with _Any_ alone, which takes it off.
+
+/** Refuse every next-genres read, as a server that is down would. */
+function failNext() {
+  fetchMock.mockImplementation((input) =>
+    Promise.reject(new Error(`network down: ${String(input)}`))
+  );
+}
+
+/** The open menu's rows under `trigger`, by the label each starts with. */
+function rowsUnder(trigger: HTMLElement): string[] {
+  act(() => trigger.click());
+  return within(trigger.parentElement as HTMLElement)
+    .getAllByRole('menuitem')
+    .map((row) => (row.textContent ?? '').replace(/[\s\d]+/g, ''));
+}
+
+describe('GenreControls — the Then pills with nothing to go on', () => {
+  it('draws no pill in the other mode, even with a pick in the URL', async () => {
+    serve(NEXT);
+    render(
+      <MemoryRouter initialEntries={['/genre-less?second=Comedy']}>
+        <ThemeProvider theme={theme}>
+          <SnackbarProvider>
+            <Routes>
+              <Route path="/genre-less" element={<GenreControls />} />
+            </Routes>
+          </SnackbarProvider>
+        </ThemeProvider>
+      </MemoryRouter>
+    );
+
+    await screen.findByRole('button', { name: /^Sort:/ });
+    await act(async () => undefined);
+
+    expect(queryThenPill()).toBeNull();
+  });
+
+  it('draws no pill after a failed read with no pick in the URL', async () => {
+    failNext();
+    renderControls('/genre/Horror');
+
+    await waitFor(() => expect(nextRequests()).toHaveLength(1));
+    await act(async () => undefined);
+
+    expect(queryThenPill()).toBeNull();
+  });
+
+  it('draws the pill showing the pick after a failed read, with Any alone', async () => {
+    failNext();
+    renderControls('/genre/Horror?second=Comedy');
+
+    const pill = await thenPill('Comedy');
+
+    expect(rowsUnder(pill)).toEqual(['Any']);
+  });
+
+  it('takes the pick off with that Any', async () => {
+    failNext();
+    renderControls('/genre/Horror?second=Comedy&sort=a-z');
+
+    await choose('Comedy', 'Any');
+
+    expect(written().has('second')).toBe(false);
+    expect(written().get('sort')).toBe('a-z');
+  });
+
+  it('draws the second pill showing the third after its read fails, with Any alone', async () => {
+    fetchMock.mockImplementation((input) => {
+      const requested = String(input);
+      if (requested.includes('/next?second=')) {
+        return Promise.reject(new Error('network down'));
+      }
+      if (requested.includes('/next')) {
+        return Promise.resolve(okResponse(NEXT));
+      }
+      return Promise.reject(new Error(`Unexpected request: ${requested}`));
+    });
+    renderControls('/genre/Horror?second=Comedy&third=Action');
+
+    const pill = await thenPill('Action');
+
+    expect(rowsUnder(pill)).toEqual(['Any']);
+    act(() =>
+      within(pill.parentElement as HTMLElement)
+        .getByRole('menuitem', { name: /^Any/ })
+        .click()
+    );
+    expect(written().has('third')).toBe(false);
+    expect(written().get('second')).toBe('Comedy');
+  });
+});

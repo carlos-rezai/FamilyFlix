@@ -469,3 +469,74 @@ describe('GenreGrid — the favorite heart', () => {
     expect(pathname()).toBe('/genre/Action');
   });
 });
+
+// 80, Second genre, Phase 5 (issue #755): the two empty states of a **Genre
+// chain**. A pick that leaves nothing reads _No matches_, naming the chain; a
+// search over it quotes the term back. The Genre total stays the whole
+// Genre's, so it never decides between them.
+
+/** Horror, whole at nine titles, with a chain that keeps none of them. */
+const CHAIN_EMPTY: GenrePayload = { genre: 'Horror', total: 9, movies: [] };
+
+/** The series payload as the wire carries it, for the Series tab. */
+const SERIES_CHAIN_EMPTY = { genre: 'Horror', total: 4, series: [] };
+
+describe('GenreGrid — a Genre chain that kept nothing', () => {
+  it('names the two-step chain no movie is filed as', async () => {
+    serve(CHAIN_EMPTY);
+
+    renderGrid('/genre/Horror?second=Comedy');
+
+    expect(await screen.findByText('No matches')).toBeDefined();
+    expect(
+      screen.getByText('No movies are filed as Horror, then Comedy.')
+    ).toBeDefined();
+    expect(screen.queryByText('Nothing here')).toBeNull();
+  });
+
+  it('names the three-step chain', async () => {
+    serve(CHAIN_EMPTY);
+
+    renderGrid('/genre/Horror?second=Comedy&third=Drama');
+
+    expect(
+      await screen.findByText(
+        'No movies are filed as Horror, then Comedy, then Drama.'
+      )
+    ).toBeDefined();
+  });
+
+  it('says series on the Series tab', async () => {
+    fetchMock.mockResolvedValue(okResponse(SERIES_CHAIN_EMPTY));
+
+    renderGrid('/genre/Horror?tab=series&second=Comedy');
+
+    expect(await screen.findByText('No matches')).toBeDefined();
+    expect(
+      screen.getByText('No series are filed as Horror, then Comedy.')
+    ).toBeDefined();
+  });
+
+  it('quotes the search back over the chain it ran in', async () => {
+    serve(CHAIN_EMPTY);
+
+    renderGrid('/genre/Horror?second=Comedy&q=lighthouse');
+
+    expect(await screen.findByText('No matches')).toBeDefined();
+    expect(
+      screen.getByText('Nothing in Horror, then Comedy matches “lighthouse”.')
+    ).toBeDefined();
+  });
+
+  it('quotes the search back over the chain on the Series tab too', async () => {
+    fetchMock.mockResolvedValue(okResponse(SERIES_CHAIN_EMPTY));
+
+    renderGrid('/genre/Horror?tab=series&second=Comedy&third=Drama&q=tide');
+
+    expect(
+      await screen.findByText(
+        'Nothing in Horror, then Comedy, then Drama matches “tide”.'
+      )
+    ).toBeDefined();
+  });
+});
