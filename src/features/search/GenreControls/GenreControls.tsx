@@ -38,7 +38,9 @@ import { useSettledText } from '../useSettledText/useSettledText';
  * then the genres the Genre's titles carry next. A pick writes `?second=`.
  * After it, the second **Then pill**, drawn only with a second picked and the
  * third rank's genres to offer; its pick writes `?third=`. Each is a
- * `ThenPill`, which owns when it is drawn, a failed read included.
+ * `ThenPill`, which owns when it is drawn, a failed read included. The first
+ * is captioned with the Genre and _with_ (`Horror with`), the second _and_, so
+ * the header reads as one phrase (issue #760).
  */
 export function GenreControls() {
   const { name } = useParams<{ name: string }>();
@@ -64,10 +66,20 @@ export function GenreControls() {
         maxWidth={250}
         onChange={setText}
       />
-      <ThenPill read={next} picked={query.second} onPick={setSecond} />
+      <ThenPill
+        caption={`${genre} with`}
+        read={next}
+        picked={query.second}
+        onPick={setSecond}
+      />
       {/* The second follows the first: never drawn while the first is not. */}
       {thenPillDrawn(next, query.second) && (
-        <ThenPill read={third} picked={query.third} onPick={setThird} />
+        <ThenPill
+          caption="and"
+          read={third}
+          picked={query.third}
+          onPick={setThird}
+        />
       )}
       <FilterDropdown
         label="Sort"

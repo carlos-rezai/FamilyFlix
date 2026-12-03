@@ -6,6 +6,8 @@ import {
 import type { UseNextGenresResult } from '../useNextGenres/useNextGenres';
 
 export interface ThenPillProps {
+  /** The pill's caption and accessible name: `Horror with` or `and`. */
+  caption: string;
   /** The pill's read of the **Next genres** after the chain before it. */
   read: UseNextGenresResult;
   /** The genre picked on this pill, from the URL; none while _Any_. */
@@ -30,17 +32,18 @@ export function thenPillDrawn(
 }
 
 /**
- * A **Then pill** (design log 80): _Then_, valued at its pick or _Any_,
+ * A **Then pill** (design log 80): captioned by its caller (_Horror with_ on
+ * the first, _and_ on the second, issue #760), valued at its pick or _Any_,
  * offering _Any_ and the **Next genres** of the chain before it. Drawn by
  * {@link thenPillDrawn}'s rule; after a failed read it offers _Any_ alone.
  */
-export function ThenPill({ read, picked, onPick }: ThenPillProps) {
+export function ThenPill({ caption, read, picked, onPick }: ThenPillProps) {
   if (!thenPillDrawn(read, picked)) {
     return null;
   }
   return (
     <FilterDropdown
-      label="Then"
+      label={caption}
       value={picked ?? ANY_GENRE}
       options={nextGenreOptions(read.list, picked, onPick)}
       menuWidth={220}
