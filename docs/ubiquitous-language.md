@@ -1363,7 +1363,19 @@ and series alike.
 | **Then pill** (new)        | A **Genre header** `FilterDropdown` captioned _Then_, valued _Any_ or a genre, offering _Any_ then the **Next genres**. Drawn only once its read lands and with something to offer; none in the `other` mode.                                                                | second genre filter, sub-filter         |
 | **Next genres** (new)      | The genres found at the next rank among the titles in a **Genre chain**, with counts, busiest first: what a **Then pill** offers, from `GET /api/genre/:name/next` (series: `/series/genre/:name/next`). Unfiltered by the search.                                           | follow-up genres, child genres          |
 | **Genre query** (updated)  | Since log 80, also the **Second genre** and **Third genre** picked: `?q=&sort=&second=&third=`, each omitted when unset.                                                                                                                                                     |                                         |
-| **Genre header** (updated) | Since log 80, up to two **Then pills** between the **Search bar** and the Sort pill.                                                                                                                                                                                         |                                         |
+| **Genre header** (updated) | Since log 80, up to two **Then pills** between the **Search bar** and the Sort pill.                                                                                                                                                                                         |
+
+## Genre pick
+
+Issue 758, initiative `genre-pick`, decided in a grill-me held without a
+design log. A genre picked in the **Browse home**'s Genre pill opens its
+**Genre page**, as its row's **View all** does; the pill is the easy way
+there.
+
+| Term                       | Definition                                                                                                                                                                                                           |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- | --- |
+| **Genre pick** (new)       | A genre chosen in the Genre **Filter dropdown** on the **Browse home**: it opens that genre's **Genre page** (`genrePath`, `?tab=series` on the Series tab) with the **Carried sort** alone, in either **Row view**. |
+| **Genre filter** (updated) | Since issue 758 nothing writes it: a **Genre pick** opens the **Genre page** instead. A `?genre=` already in a home URL still narrows the home; its removal is issue 759.                                            |     |     |
 
 ## Relationships
 

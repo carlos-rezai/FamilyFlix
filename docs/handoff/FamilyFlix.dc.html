@@ -546,8 +546,9 @@
         // A View row in the Genre dropdown clears the genre and sets the current tab's Row view. No
         // snackbar; the search, rating and sort stay as they are (the app writes no URL for the view).
         setRowView(v){ this.setState(s=>({genre:'All Genres',rowViews:{...s.rowViews,[s.tab]:v},openDrop:null})); }
-        // A genre narrows to that genre alone; how the tab is browsed stays as it was.
-        setGenre(g){ this.setState({genre:g,openDrop:null}); }
+        // A genre opens its Genre page, as its row's View all does (issue 758), on the tab's kind;
+        // the sort rides along and the home is left as it was, so Back finds it unchanged.
+        setGenre(g){ this.state.tab==='series'?this.openSeriesGenre(g):this.openGenre(g); }
         // The tab's All row, and the heading its grid draws: All movies, All series.
         allTitlesLabel(tab){ return tab==='series'?'All series':'All movies'; }
 
