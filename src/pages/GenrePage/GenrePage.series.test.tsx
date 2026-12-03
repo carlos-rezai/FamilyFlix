@@ -14,6 +14,7 @@ import { theme } from '@/styles/theme';
 import type { GenreListPayload, GenrePayload, Series } from '@/types';
 import { makeMovie } from '@/test-support/makeMovie/makeMovie';
 import { okResponse } from '@/test-support/fakeResponse/fakeResponse';
+import { comesBefore } from '@/test-support/comesBefore/comesBefore';
 import {
   LocationProbe,
   pathname,
@@ -360,5 +361,76 @@ describe('GenrePage: the Then pill on series', () => {
 
     await waitFor(() => expect(nextRequests()).toHaveLength(3));
     expect(nextRequests()[2]).toBe('/api/genre/Drama/next');
+  });
+});
+
+// Issue #761, Genre header fit: the search in `GenreLayout`'s `headerStart`,
+// on the first line beside the heading; the Then pills and Sort in its
+// `headerEnd`, the **Genre header end**, one box that wraps whole.
+
+/** The header's own child that holds the Sort pill: the Genre header end. */
+function genreHeaderEnd(): HTMLElement {
+  const sort = screen.getByRole('button', { name: /^Sort:/ });
+  const end = Array.from(screen.getByRole('banner').children).find((child) =>
+    child.contains(sort)
+  );
+  if (!(end instanceof HTMLElement)) {
+    throw new Error('The header holds no box with the Sort pill.');
+  }
+  return end;
+}
+
+/** The search in the start, the end one unbreakable box after it. */
+function expectSearchStartAndEnd() {
+  const header = screen.getByRole('banner');
+  const heading = screen.getByRole('heading', { level: 1 });
+  const searchBox = screen.getByRole('textbox');
+  const end = genreHeaderEnd();
+
+  expect(header.contains(searchBox)).toBe(true);
+  expect(end.contains(searchBox)).toBe(false);
+  expect(comesBefore(heading, searchBox)).toBe(true);
+  expect(comesBefore(searchBox, end)).toBe(true);
+
+  const style = getComputedStyle(end);
+  expect(style.flexWrap).toBe('nowrap');
+  expect(style.marginLeft).toBe('auto');
+  return end;
+}
+
+describe('GenrePage: the search in the start, the pills and Sort in the end', () => {
+  it('draws a genre of movies so', async () => {
+    renderPage('/genre/Action');
+
+    await screen.findByRole('heading', { level: 1, name: 'Action' });
+    const pill = await screen.findByRole('button', {
+      name: 'Action with: Any',
+    });
+
+    const end = expectSearchStartAndEnd();
+    expect(end.contains(pill)).toBe(true);
+  });
+
+  it('draws a genre of series so', async () => {
+    renderPage('/genre/Drama?tab=series');
+
+    await screen.findByRole('heading', { level: 1, name: 'Drama' });
+    const pill = await screen.findByRole('button', { name: 'Drama with: Any' });
+
+    const end = expectSearchStartAndEnd();
+    expect(end.contains(pill)).toBe(true);
+  });
+
+  it('draws the other mode so, its end Sort alone', async () => {
+    renderPage('/genre-less?tab=series');
+
+    await screen.findByRole('heading', { level: 1, name: 'Other series' });
+    await screen.findByRole('button', { name: 'Loose Tape' });
+
+    const end = expectSearchStartAndEnd();
+    expect(end.contains(screen.getByRole('button', { name: /^Sort:/ }))).toBe(
+      true
+    );
+    expect(screen.queryByRole('button', { name: / with: / })).toBeNull();
   });
 });

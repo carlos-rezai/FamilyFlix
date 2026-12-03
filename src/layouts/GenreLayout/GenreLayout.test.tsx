@@ -7,7 +7,6 @@ import { GenreLayout, type GenreLayoutProps } from './GenreLayout';
 import { BackButton } from '@/components';
 import { theme } from '@/styles/theme';
 import { comesBefore } from '@/test-support/comesBefore/comesBefore';
-import { headerSpacer } from '@/test-support/headerSpacer/headerSpacer';
 import { stubScrollMetrics } from '@/test-support/stubScrollMetrics/stubScrollMetrics';
 
 stubScrollMetrics(9400);
@@ -50,32 +49,50 @@ describe('GenreLayout', () => {
     expect(comesBefore(header, body)).toBe(true);
   });
 
-  it('renders both slots in the header, not in the body', () => {
+  it('renders every slot in the header, not in the body', () => {
     renderLayout(<p>the genre grid goes here</p>, {
       heading: <p>Action, 214 titles</p>,
-      headerEnd: <p>the search box and the sort pill</p>,
+      headerStart: <p>the search box</p>,
+      headerEnd: <p>the pills and the sort</p>,
     });
 
     const header = screen.getByRole('banner');
     expect(header.contains(screen.getByText('Action, 214 titles'))).toBe(true);
-    expect(
-      header.contains(screen.getByText('the search box and the sort pill'))
-    ).toBe(true);
-  });
-
-  it('puts the heading before the spacer and headerEnd after it', () => {
-    renderLayout(<p>the genre grid goes here</p>, {
-      heading: <p>Action, 214 titles</p>,
-      headerEnd: <p>the search box and the sort pill</p>,
-    });
-
-    const spacer = headerSpacer();
-    expect(comesBefore(screen.getByText('Action, 214 titles'), spacer)).toBe(
+    expect(header.contains(screen.getByText('the search box'))).toBe(true);
+    expect(header.contains(screen.getByText('the pills and the sort'))).toBe(
       true
     );
-    expect(
-      comesBefore(spacer, screen.getByText('the search box and the sort pill'))
-    ).toBe(true);
+  });
+
+  it('draws the heading, then headerStart, then the Genre header end holding headerEnd', () => {
+    renderLayout(<p>the genre grid goes here</p>, {
+      heading: <p>Action, 214 titles</p>,
+      headerStart: <p>the search box</p>,
+      headerEnd: <p>the pills and the sort</p>,
+    });
+
+    const heading = screen.getByText('Action, 214 titles');
+    const search = screen.getByText('the search box');
+    const end = headerEnd();
+    expect(comesBefore(heading, search)).toBe(true);
+    expect(comesBefore(search, end)).toBe(true);
+    expect(end.contains(search)).toBe(false);
+    expect(end.contains(heading)).toBe(false);
+  });
+
+  it('holds no spacer: nothing in the header grows to split it', () => {
+    // A spacer would cost the first line a gap of its own and wrap the Genre
+    // header end early, as log 73 found on the home.
+    renderLayout(<p>the genre grid goes here</p>, {
+      heading: <p>Action, 214 titles</p>,
+      headerStart: <p>the search box</p>,
+      headerEnd: <p>the pills and the sort</p>,
+    });
+
+    const growers = Array.from(screen.getByRole('banner').children).filter(
+      (child) => getComputedStyle(child).flexGrow === '1'
+    );
+    expect(growers).toEqual([]);
   });
 
   it('leaves Back first, before whatever the heading is', () => {
@@ -90,21 +107,29 @@ describe('GenreLayout', () => {
 
   it('renders either slot alone', () => {
     renderLayout(<p>the genre grid goes here</p>, {
-      headerEnd: <p>the search box and the sort pill</p>,
+      headerEnd: <p>the pills and the sort</p>,
     });
 
-    const spacer = headerSpacer();
     expect(
-      comesBefore(spacer, screen.getByText('the search box and the sort pill'))
+      headerEnd().contains(screen.getByText('the pills and the sort'))
     ).toBe(true);
     expect(screen.getByText('the genre grid goes here')).toBeDefined();
+  });
+
+  it('renders the start alone, outside any end box', () => {
+    renderLayout(<p>the genre grid goes here</p>, {
+      headerStart: <p>the search box</p>,
+    });
+
+    expect(screen.getByText('the search box').parentElement).toBe(
+      screen.getByRole('banner')
+    );
   });
 
   it('renders its body unchanged when neither slot is given', () => {
     renderLayout(<p>the genre grid goes here</p>);
 
     expect(screen.getByText('the genre grid goes here')).toBeDefined();
-    expect(headerSpacer()).toBeDefined();
   });
 
   it('offers Back and nothing else, because this chrome has no logo and no gear', () => {
@@ -114,7 +139,8 @@ describe('GenreLayout', () => {
     // corner beside the strip rather than in it.
     renderLayout(<p>the genre grid goes here</p>, {
       heading: <p>Action, 214 titles</p>,
-      headerEnd: <p>the search box and the sort pill</p>,
+      headerStart: <p>the search box</p>,
+      headerEnd: <p>the pills and the sort</p>,
     });
 
     expect(screen.getAllByRole('button')).toEqual([back()]);
@@ -150,6 +176,64 @@ describe('GenreLayout — Back', () => {
     renderLayout(<p>the genre grid goes here</p>, { back: undefined });
 
     expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
+  });
+});
+
+/**
+ * Issue #761, the **Genre header end**: the Then pills and Sort as one unit,
+ * never split and never shrunk, at the right of the first line while it fits,
+ * else moved whole to a second line 12px below. jsdom does no layout, so the
+ * wrap itself is checked in the dev app; these tests hold the structure and
+ * the fit rule's own declarations, as MainLayout's suite does.
+ */
+
+/** The box that holds the `headerEnd` slot: the **Genre header end**. */
+function headerEnd(): HTMLElement {
+  const slot = screen.getByText('the pills and the sort');
+  return slot.parentElement as HTMLElement;
+}
+
+describe('GenreLayout: the Genre header end', () => {
+  it('draws headerEnd in one box of the header, apart from the start', () => {
+    renderLayout(<p>the genre grid goes here</p>, {
+      heading: <p>Action, 214 titles</p>,
+      headerStart: <p>the search box</p>,
+      headerEnd: <p>the pills and the sort</p>,
+    });
+
+    const banner = screen.getByRole('banner');
+    const end = headerEnd();
+    expect(end).not.toBe(banner);
+    expect(end.parentElement).toBe(banner);
+    expect(end.contains(screen.getByText('the search box'))).toBe(false);
+  });
+
+  it('holds the Genre header end whole: never shrunk, never wrapped inside, pushed right', () => {
+    renderLayout(<p>the genre grid goes here</p>, {
+      headerEnd: <p>the pills and the sort</p>,
+    });
+
+    const style = getComputedStyle(headerEnd());
+    expect(style.display).toBe('flex');
+    expect(style.flexShrink).toBe('0');
+    expect(style.flexWrap).toBe('nowrap');
+    expect(style.marginLeft).toBe('auto');
+    expect(style.gap).toBe('18px');
+  });
+
+  it('wraps the header by content alone, 12px under the first line, with no media or container query', () => {
+    renderLayout(<p>the genre grid goes here</p>, {
+      headerEnd: <p>the pills and the sort</p>,
+    });
+
+    const style = getComputedStyle(screen.getByRole('banner'));
+    expect(style.flexWrap).toBe('wrap');
+    expect(style.rowGap).toBe(theme.space.s3);
+
+    const css = Array.from(document.querySelectorAll('style'))
+      .map((tag) => tag.textContent ?? '')
+      .join('\n');
+    expect(css).not.toMatch(/@media|@container/);
   });
 });
 

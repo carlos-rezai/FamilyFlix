@@ -94,7 +94,7 @@ function written(): URLSearchParams {
 }
 
 describe('GenreControls: the first Then pill', () => {
-  it('is hidden before its read lands, then drawn between the search and the sort', async () => {
+  it('is hidden before its read lands, then drawn before the sort', async () => {
     let answer: (response: Response) => void = () => undefined;
     fetchMock.mockImplementation(
       () =>
@@ -113,11 +113,7 @@ describe('GenreControls: the first Then pill', () => {
     const pill = await thenPill('Any');
     expect(nextRequests()).toEqual(['/api/genre/Horror/next']);
 
-    const search = screen.getByRole('textbox', { name: 'Search in Horror' });
     const sort = screen.getByRole('button', { name: /^Sort:/ });
-    expect(
-      search.compareDocumentPosition(pill) & Node.DOCUMENT_POSITION_FOLLOWING
-    ).toBeTruthy();
     expect(
       pill.compareDocumentPosition(sort) & Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();

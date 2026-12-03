@@ -1,4 +1,3 @@
-import { useEffect } from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, act, within } from '@testing-library/react';
 import { ThemeProvider } from 'styled-components';
@@ -14,9 +13,6 @@ import { GenreControls } from './GenreControls';
 import { theme } from '@/styles/theme';
 import { okResponse } from '@/test-support/fakeResponse/fakeResponse';
 
-/** How long the typing has to stop for before the URL is written. */
-const DEBOUNCE_MS = 250;
-
 /**
  * The prototype's option list, in the prototype's order — deliberately not the
  * declaration order of `MovieSort` — paired with the slug each one writes. The
@@ -31,20 +27,9 @@ const SORT_OPTIONS = [
   ['Highest Rated', 'highest-rated'],
 ] as const;
 
-/**
- * Every URL the router has been at since the test began, in order. It is the
- * only way to see how *many* times the query was written — a replaced entry
- * leaves no trace in history, and “written once” is the claim being made.
- */
-let urlLog: string[] = [];
-
 function UrlProbe() {
   const location = useLocation();
   const navigate = useNavigate();
-
-  useEffect(() => {
-    urlLog.push(`${location.pathname}${location.search}`);
-  }, [location.pathname, location.search]);
 
   return (
     <>
@@ -63,10 +48,9 @@ function UrlProbe() {
 }
 
 beforeEach(() => {
-  urlLog = [];
   vi.useFakeTimers();
   // The Next genres answer an empty list, so no Then pill is drawn and the
-  // claims below stand on the search box and the Sort pill alone.
+  // claims below stand on the Sort pill alone.
   vi.stubGlobal(
     'fetch',
     vi.fn(() => Promise.resolve(okResponse({ total: 0, genres: [] })))
@@ -103,23 +87,6 @@ async function renderControls(entries: string[] = ['/genre/Action']) {
   );
   await act(async () => undefined);
   return view;
-}
-
-/** The search box, found the way a parent finds it — by the name it announces. */
-function box(genre = 'Action') {
-  return screen.getByRole('textbox', {
-    name: `Search in ${genre}`,
-  }) as HTMLInputElement;
-}
-
-function type(value: string) {
-  fireEvent.change(box(), { target: { value } });
-}
-
-function wait(ms: number) {
-  act(() => {
-    vi.advanceTimersByTime(ms);
-  });
 }
 
 function currentUrl() {
@@ -161,145 +128,14 @@ function chooseSort(label: string, from?: string) {
   });
 }
 
-describe('GenreControls — the search box', () => {
-  it('is labelled with the genre it searches inside', async () => {
-    // “Search in Action”, not “Search your movies”: this box narrows one shelf,
-    // and the caption is the only thing on screen that says so.
-    await renderControls(['/genre/Action']);
-
-    expect(box()).toBeTruthy();
-  });
-
-  it('names a genre whose name has a space in it, decoded', async () => {
-    await renderControls(['/genre/Science%20Fiction']);
-
-    expect(box('Science Fiction')).toBeTruthy();
-  });
-
-  it('starts empty on a plain genre page', async () => {
-    await renderControls(['/genre/Action']);
-
-    expect(box().value).toBe('');
-  });
-
-  it('starts empty even when the home was carrying a search', async () => {
-    // A fresh, narrower search: the home's term does not follow the parent into
-    // the genre, so the shelf they asked to see whole opens whole.
-    await renderControls(['/?q=lighthouse']);
-
-    press('Open genre');
-    // Arriving remounts the controls, whose read lands here.
-    await act(async () => undefined);
-
-    expect(box().value).toBe('');
-    expect(currentUrl()).toBe('/genre/Action');
-  });
-
-  it('opens filled from the URL, so a shared or bookmarked search reads back', async () => {
+describe('GenreControls: no search', () => {
+  it('draws the Then pills and Sort, and leaves the search to GenreSearch', async () => {
+    // Issue #761: the search sits on the Genre header's first line, apart
+    // from the Genre header end these controls fill.
     await renderControls(['/genre/Action?q=north']);
 
-    expect(box().value).toBe('north');
-  });
-
-  it('keeps up with the typing, showing each keystroke before anything is written', async () => {
-    await renderControls(['/genre/Action']);
-
-    type('n');
-    expect(box().value).toBe('n');
-
-    type('no');
-    expect(box().value).toBe('no');
-
-    type('nor');
-    expect(box().value).toBe('nor');
-
-    expect(currentUrl()).toBe('/genre/Action');
-  });
-});
-
-describe('GenreControls — when the query is written', () => {
-  it('writes nothing while the typing is still going', async () => {
-    await renderControls(['/genre/Action']);
-
-    type('northwind');
-    wait(DEBOUNCE_MS - 1);
-
-    expect(currentUrl()).toBe('/genre/Action');
-  });
-
-  it('writes the term once the typing has stopped', async () => {
-    await renderControls(['/genre/Action']);
-
-    type('northwind');
-    wait(DEBOUNCE_MS);
-
-    expect(currentUrl()).toBe('/genre/Action?q=northwind');
-  });
-
-  it('writes once for a burst of typing, not once per keystroke', async () => {
-    // Nine keystrokes, one settled query — the grid follows the typing shortly
-    // after it stops rather than thrashing through it.
-    await renderControls(['/genre/Action']);
-
-    'northwind'.split('').forEach((_, index) => {
-      type('northwind'.slice(0, index + 1));
-      wait(50);
-    });
-    wait(DEBOUNCE_MS);
-
-    expect(urlLog).toEqual(['/genre/Action', '/genre/Action?q=northwind']);
-  });
-
-  it('takes the query back off the URL when the box is cleared', async () => {
-    // An unnarrowed genre is a clean “/genre/Action” — never “/genre/Action?q=”.
-    await renderControls(['/genre/Action?q=north']);
-
-    type('');
-    wait(DEBOUNCE_MS);
-
-    expect(currentUrl()).toBe('/genre/Action');
-  });
-
-  it('writes a term with a space in it so the URL carries it back intact', async () => {
-    await renderControls(['/genre/Action']);
-
-    type('comet season');
-    wait(DEBOUNCE_MS);
-
-    const written = new URLSearchParams(String(currentUrl()).split('?')[1]);
-    expect(written.get('q')).toBe('comet season');
-  });
-
-  it('resets the box when the settled query changes underneath it', async () => {
-    await renderControls(['/genre/Action?q=north']);
-
-    type('northwind');
-    press('Open movie');
-    press('Back');
-    // Arriving remounts the controls, whose read lands here.
-    await act(async () => undefined);
-
-    expect(currentUrl()).toBe('/genre/Action?q=north');
-    expect(box().value).toBe('north');
-  });
-
-  it('costs no history, so one press of Back escapes a search of any length', async () => {
-    await renderControls(['/genre/Action']);
-
-    ['n', 'nor', 'north', 'northwind'].forEach((term) => {
-      type(term);
-      wait(DEBOUNCE_MS);
-    });
-
-    press('Open movie');
-    press('Back');
-    // Arriving remounts the controls, whose read lands here.
-    await act(async () => undefined);
-    expect(currentUrl()).toBe('/genre/Action?q=northwind');
-
-    // Nothing of the abandoned terms is left behind to walk back through.
-    press('Back');
-    expect(currentUrl()).toBe('/genre/Action?q=northwind');
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(pill()).toBeTruthy();
   });
 });
 
@@ -357,7 +193,7 @@ describe('GenreControls — the sort pill', () => {
   });
 });
 
-describe('GenreControls — the two controls together', () => {
+describe('GenreControls: the order beside a search', () => {
   it('leaves the search alone when a new order is chosen', async () => {
     await renderControls(['/genre/Action?q=north']);
 
@@ -366,18 +202,6 @@ describe('GenreControls — the two controls together', () => {
     const written = new URLSearchParams(String(currentUrl()).split('?')[1]);
     expect(written.get('q')).toBe('north');
     expect(written.get('sort')).toBe('year');
-  });
-
-  it('leaves the order alone when the search settles', async () => {
-    await renderControls(['/genre/Action?sort=a-z']);
-
-    type('northwind');
-    wait(DEBOUNCE_MS);
-
-    const written = new URLSearchParams(String(currentUrl()).split('?')[1]);
-    expect(written.get('sort')).toBe('a-z');
-    expect(written.get('q')).toBe('northwind');
-    expect(pill('Title (A–Z)')).toBeTruthy();
   });
 
   it('costs no history when the order is changed either', async () => {
