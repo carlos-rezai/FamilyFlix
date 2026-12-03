@@ -1373,9 +1373,20 @@ design log. A genre picked in the **Browse home**'s Genre pill opens its
 there.
 
 | Term                       | Definition                                                                                                                                                                                                           |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- | --- |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Genre pick** (new)       | A genre chosen in the Genre **Filter dropdown** on the **Browse home**: it opens that genre's **Genre page** (`genrePath`, `?tab=series` on the Series tab) with the **Carried sort** alone, in either **Row view**. |
-| **Genre filter** (updated) | Since issue 758 nothing writes it: a **Genre pick** opens the **Genre page** instead. A `?genre=` already in a home URL still narrows the home; its removal is issue 759.                                            |     |     |
+| **Genre filter** (updated) | Since issue 758 nothing writes it: a **Genre pick** opens the **Genre page** instead. A `?genre=` already in a home URL still narrows the home; its removal is issue 759.                                            |
+
+## Genre with
+
+Issue 760, initiative `genre-with`, amending design log 80 Q5. The **Then
+pills** are captioned in words a parent reads as one phrase:
+`Horror with: Comedy` then `and: Mystery`.
+
+| Term                      | Definition                                                                                                                                                                                                                                  |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Then pill** (updated)   | Since issue 760 captioned not _Then_ but, on the first, the page's **Genre** then _with_ (`Horror with`, `Science Fiction with`), and on the second _and_. The caption is its accessible name. The control keeps its name in code and docs. |
+| **Genre chain** (updated) | Since issue 760 worded as the pills read it, `Horror with Comedy and Drama` (`genreChainLabel`), in the grid's empty states.                                                                                                                |
 
 ## Relationships
 
@@ -3501,6 +3512,10 @@ Hard` gets found and `Die Hard\extras` doesn't become a second film."
   beside each poster. A card draws the poster itself, kept within its **Art
   box**; say "the poster", and "Lazy poster" only for when a card asks for
   it.
+- **"Then pill" is not "Sub genre" (new):** a sub-genre is a kind of a
+  genre (slasher, ghost story); a **Then pill** keeps titles filed under the
+  page's **Genre** first and the pick next. Never caption or call it a
+  sub-genre.
 - **"Round trip" names three proofs (new):** the **Round trip** (log 59)
   is a library rebuilt from its sheet and folders; the **Export round trip**
   (log 61) the same from an Export; the **Reset round trip** (log 78) the
