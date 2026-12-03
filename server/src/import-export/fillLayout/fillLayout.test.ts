@@ -38,7 +38,7 @@ import {
   utimesSync,
   writeFileSync,
 } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { Readable } from 'node:stream';
 import { describe, expect, it } from 'vitest';
 
@@ -1098,6 +1098,67 @@ describe('fillLayout: a replace whose temporary file fails to write', () => {
         source: stampOf(join(mediaRoot, ...poster.again.split('/'))),
         written: stampOf(slot),
       },
+    ]);
+  });
+});
+
+// Issue #748: a stale part file. A `.<name>.familyflix-part` already beside a
+// slot when a replace starts was left by an earlier, interrupted replace
+// (fills run one at a time), so it is the fill's own and stale. The replace
+// clears it, silently, and writes the new art as it would into a clean slot.
+
+/** A part file left beside the slot's file by an interrupted replace. */
+function leaveStalePart(slot: string): string {
+  const part = join(dirname(slot), `.${basename(slot)}.familyflix-part`);
+  writeFileSync(part, 'half a picture, from a fill that never finished');
+  return part;
+}
+
+describe.each(ART_SLOTS)(
+  'fillLayout: a recorded, unchanged $slot with a stale part file beside it',
+  (art) => {
+    it('writes the new art, records it and leaves no part file', async () => {
+      const { root, media, mediaRoot, slot, path, records } =
+        await slotFilledOnce(art);
+      leaveStalePart(slot);
+
+      const outcome = await fillLayout(
+        media,
+        root,
+        art.held(art.again),
+        records
+      );
+
+      expect(bytesOf(slot)).toBe(art.againBytes);
+      expect(partsIn(dirname(slot))).toEqual([]);
+      expect(outcome.written).toEqual([slot]);
+      expect(outcome.recorded).toEqual([
+        {
+          path,
+          stored: art.again,
+          source: stampOf(join(mediaRoot, ...art.again.split('/'))),
+          written: stampOf(slot),
+        },
+      ]);
+    });
+  }
+);
+
+describe('fillLayout: clearing a stale part file', () => {
+  it('logs only the ↓ line, no Warning and nothing for the part file', async () => {
+    const [poster] = ART_SLOTS;
+    const { root, media, slot, records } = await slotFilledOnce(poster);
+    leaveStalePart(slot);
+
+    const outcome = await fillLayout(
+      media,
+      root,
+      poster.held(poster.again),
+      records
+    );
+
+    expect(outcome.lines).toEqual([
+      { text: `↓ poster.jpg  →  ${slot}`, kind: 'scan' },
     ]);
   });
 });
