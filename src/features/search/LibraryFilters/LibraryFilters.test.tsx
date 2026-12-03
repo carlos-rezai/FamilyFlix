@@ -487,13 +487,15 @@ describe('LibraryFilters — the genre list', () => {
 });
 
 describe('LibraryFilters — choosing a genre', () => {
-  it('writes the chosen genre into the URL', async () => {
+  // What a Genre pick carries and how Back returns is
+  // `LibraryFilters.genrePick.test.tsx`'s (issue #758).
+  it('opens the chosen genre’s Genre page', async () => {
     await renderFilters('/');
 
     await openGenre();
     fireEvent.click(optionRow('Drama'));
 
-    expect(currentUrl()).toBe('/?genre=Drama');
+    expect(currentUrl()).toBe('/genre/Drama');
   });
 
   it('takes the parameter back off the URL for “All Genres”', async () => {
@@ -514,43 +516,13 @@ describe('LibraryFilters — choosing a genre', () => {
     expect(noOptionRow('Action')).toBeNull();
   });
 
-  it('shows the new genre on the pill', async () => {
-    await renderFilters('/');
-
-    await openGenre();
-    fireEvent.click(optionRow('Drama'));
-
-    expect(genrePill('Drama')).toBeTruthy();
-  });
-
-  it('replaces the genre rather than stacking a second one', async () => {
+  it('opens the Genre page rather than replacing a leftover genre', async () => {
     await renderFilters('/?genre=Drama');
 
     await openGenre('Drama');
     fireEvent.click(optionRow('Action'));
 
-    expect(currentUrl()).toBe('/?genre=Action');
-  });
-
-  it('leaves the search text and the order alone', async () => {
-    await renderFilters('/?q=lighthouse&sort=a-z');
-
-    await openGenre();
-    fireEvent.click(optionRow('Drama'));
-
-    const written = new URLSearchParams(String(currentUrl()).split('?')[1]);
-    expect(written.get('q')).toBe('lighthouse');
-    expect(written.get('sort')).toBe('a-z');
-    expect(written.get('genre')).toBe('Drama');
-  });
-
-  it('hands focus back to the pill, so the keyboard is never dropped', async () => {
-    await renderFilters('/');
-
-    await openGenre();
-    fireEvent.click(optionRow('Drama'));
-
-    expect(document.activeElement).toBe(genrePill('Drama'));
+    expect(currentUrl()).toBe('/genre/Action');
   });
 
   it('leaves the genre alone when the panel is dismissed rather than used', async () => {

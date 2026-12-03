@@ -25,7 +25,7 @@ import { LocationProbe, url } from '@/test-support/LocationProbe/LocationProbe';
  * Genre dropdown's **View rows**. The pill's value is the URL's genre, else
  * the tab's view: _All Genres_ (**By genre**) or the tab's _All_ row (**All**).
  * A View row takes `?genre=` off and saves the tab's view, shown at once, with
- * no snackbar; a genre writes `?genre=` alone and leaves the view. Mounted
+ * no snackbar; a genre opens its Genre page (issue #758) and leaves the view. Mounted
  * under the real `DisplayPreferenceProvider` over a stubbed `fetch`, the
  * household storing Movies By genre and Series All.
  */
@@ -259,26 +259,23 @@ describe('LibraryFilters: choosing a View row', () => {
 });
 
 describe('LibraryFilters: choosing a genre', () => {
-  it('writes ?genre= and leaves the view as it was', async () => {
+  it('opens the Genre page and leaves the view as it was', async () => {
     await renderFilters('/?tab=series&q=harbor&rating=6&sort=year');
 
     await choose('All series', 'Family');
 
-    expect(await genrePill('Family')).toBeDefined();
-    expect(params().get('genre')).toBe('Family');
+    await waitFor(() =>
+      expect((url() ?? '').startsWith('/genre/Family')).toBe(true)
+    );
+    expect(params().has('genre')).toBe(false);
     expect(params().get('tab')).toBe('series');
-    expect(params().get('q')).toBe('harbor');
-    expect(params().get('rating')).toBe('6');
-    expect(params().get('sort')).toBe('year');
     expect(writesTo(SERIES_ROW_VIEW_ROUTE)).toEqual([]);
     expect(writesTo(MOVIE_ROW_VIEW_ROUTE)).toEqual([]);
   });
 
-  it('still checks the view’s row once the genre is taken off again', async () => {
-    // The genre narrowed the grid the household chose; it never changed it.
-    await renderFilters('/?tab=series');
-    await choose('All series', 'Drama');
-    await genrePill('Drama');
+  it('still checks the view’s row once a leftover genre is taken off', async () => {
+    // A leftover ?genre= narrowed the grid the household chose; it never changed it.
+    await renderFilters('/?tab=series&genre=Drama');
 
     await choose('Drama', 'All series');
 
