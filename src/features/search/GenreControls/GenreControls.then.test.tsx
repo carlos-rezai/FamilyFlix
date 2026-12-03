@@ -69,14 +69,18 @@ function renderControls(entry = '/genre/Horror') {
   );
 }
 
-/** The Then pill, found by the name it announces. */
-const thenPill = (value: string) =>
-  screen.findByRole('button', { name: `Then: ${value}` });
+/**
+ * A Then pill on `/genre/Horror`, found by the name it announces: the first is
+ * captioned `Horror with`, the second `and` (issue #760).
+ */
+const thenPill = (value: string, caption = 'Horror with') =>
+  screen.findByRole('button', { name: `${caption}: ${value}` });
 
-const queryThenPill = () => screen.queryByRole('button', { name: /^Then:/ });
+const queryThenPill = () =>
+  screen.queryByRole('button', { name: /^(Horror with|and):/ });
 
-async function choose(from: string, label: string) {
-  const trigger = await thenPill(from);
+async function choose(from: string, label: string, caption = 'Horror with') {
+  const trigger = await thenPill(from, caption);
   act(() => trigger.click());
   act(() => {
     within(trigger.parentElement as HTMLElement)
@@ -199,7 +203,8 @@ function serveChain(first: GenreListPayload, second: GenreListPayload) {
   });
 }
 
-const thenPills = () => screen.queryAllByRole('button', { name: /^Then:/ });
+const thenPills = () =>
+  screen.queryAllByRole('button', { name: /^(Horror with|and):/ });
 
 describe('GenreControls: the second Then pill', () => {
   it('is drawn after the first, before the sort, only once a second is picked', async () => {
@@ -214,7 +219,7 @@ describe('GenreControls: the second Then pill', () => {
 
     await choose('Any', 'Comedy');
 
-    const second = await thenPill('Any');
+    const second = await thenPill('Any', 'and');
     const first = await thenPill('Comedy');
     expect(nextRequests()).toContain('/api/genre/Horror/next?second=Comedy');
     const sort = screen.getByRole('button', { name: /^Sort:/ });
@@ -243,19 +248,19 @@ describe('GenreControls: the second Then pill', () => {
     serveChain(NEXT, THIRDS);
     renderControls('/genre/Horror?sort=a-z&second=Comedy');
 
-    await choose('Any', 'Action');
+    await choose('Any', 'Action', 'and');
 
     expect(written().get('third')).toBe('Action');
     expect(written().get('second')).toBe('Comedy');
     expect(written().get('sort')).toBe('a-z');
-    expect(await thenPill('Action')).toBeTruthy();
+    expect(await thenPill('Action', 'and')).toBeTruthy();
   });
 
   it('a new second on the first pill takes the third off the URL', async () => {
     serveChain(NEXT, THIRDS);
     renderControls('/genre/Horror?second=Comedy&third=Action');
 
-    await thenPill('Action');
+    await thenPill('Action', 'and');
     await choose('Comedy', 'Drama');
 
     expect(written().get('second')).toBe('Drama');
@@ -266,7 +271,7 @@ describe('GenreControls: the second Then pill', () => {
     serveChain(NEXT, THIRDS);
     renderControls('/genre/Horror?second=Comedy&third=Action');
 
-    await thenPill('Action');
+    await thenPill('Action', 'and');
     await choose('Comedy', 'Any');
 
     expect(url()).toBe('/genre/Horror');
@@ -356,7 +361,7 @@ describe('GenreControls: the Then pills with nothing to go on', () => {
     });
     renderControls('/genre/Horror?second=Comedy&third=Action');
 
-    const pill = await thenPill('Action');
+    const pill = await thenPill('Action', 'and');
 
     expect(rowsUnder(pill)).toEqual(['Any']);
     act(() =>
@@ -366,5 +371,73 @@ describe('GenreControls: the Then pills with nothing to go on', () => {
     );
     expect(written().has('third')).toBe(false);
     expect(written().get('second')).toBe('Comedy');
+  });
+});
+
+// Genre with (issue #760): the Then pills' captions. The first reads the
+// page's Genre, as written, then _with_; the second reads _and_. The caption
+// is the pill's accessible name; no pill reads _Then_.
+
+describe('GenreControls: the Then pills read Genre with, and', () => {
+  it('captions the first pill Horror with over Any, its accessible name', async () => {
+    serve(NEXT);
+    renderControls('/genre/Horror');
+
+    const pill = await screen.findByRole('button', {
+      name: 'Horror with: Any',
+    });
+
+    expect(within(pill).getByText('Horror with')).toBeTruthy();
+    expect(pill.textContent).toMatch(/^Horror with\s*Any/);
+  });
+
+  it('decodes Science%20Fiction to Science Fiction with', async () => {
+    serve(NEXT);
+    renderControls('/genre/Science%20Fiction');
+
+    expect(
+      await screen.findByRole('button', { name: 'Science Fiction with: Any' })
+    ).toBeTruthy();
+  });
+
+  it('captions the second pill and, once a second is picked', async () => {
+    serveChain(NEXT, THIRDS);
+    renderControls('/genre/Horror?second=Comedy');
+
+    await screen.findByRole('button', { name: 'Horror with: Comedy' });
+    const second = await screen.findByRole('button', { name: 'and: Any' });
+
+    expect(within(second).getByText('and')).toBeTruthy();
+  });
+
+  it('captions the series Genre page the same', async () => {
+    serveChain(NEXT, THIRDS);
+    renderControls('/genre/Horror?tab=series&second=Comedy');
+
+    expect(
+      await screen.findByRole('button', { name: 'Horror with: Comedy' })
+    ).toBeTruthy();
+    expect(
+      await screen.findByRole('button', { name: 'and: Any' })
+    ).toBeTruthy();
+    expect(nextRequests()).toContain(
+      '/api/series/genre/Horror/next?second=Comedy'
+    );
+  });
+
+  it('draws no pill reading Then', async () => {
+    serveChain(NEXT, THIRDS);
+    renderControls('/genre/Horror?second=Comedy');
+
+    await waitFor(() =>
+      expect(nextRequests()).toContain('/api/genre/Horror/next?second=Comedy')
+    );
+    await act(async () => undefined);
+
+    expect(screen.getAllByRole('button')).not.toHaveLength(0);
+    expect(screen.queryAllByRole('button', { name: /^Then\b/ })).toHaveLength(
+      0
+    );
+    expect(screen.queryByText('Then')).toBeNull();
   });
 });

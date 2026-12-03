@@ -489,7 +489,7 @@ describe('GenreGrid: a Genre chain that kept nothing', () => {
 
     expect(await screen.findByText('No matches')).toBeDefined();
     expect(
-      screen.getByText('No movies are filed as Horror, then Comedy.')
+      screen.getByText('No movies are filed as Horror with Comedy.')
     ).toBeDefined();
     expect(screen.queryByText('Nothing here')).toBeNull();
   });
@@ -501,7 +501,7 @@ describe('GenreGrid: a Genre chain that kept nothing', () => {
 
     expect(
       await screen.findByText(
-        'No movies are filed as Horror, then Comedy, then Drama.'
+        'No movies are filed as Horror with Comedy and Drama.'
       )
     ).toBeDefined();
   });
@@ -513,7 +513,7 @@ describe('GenreGrid: a Genre chain that kept nothing', () => {
 
     expect(await screen.findByText('No matches')).toBeDefined();
     expect(
-      screen.getByText('No series are filed as Horror, then Comedy.')
+      screen.getByText('No series are filed as Horror with Comedy.')
     ).toBeDefined();
   });
 
@@ -524,7 +524,7 @@ describe('GenreGrid: a Genre chain that kept nothing', () => {
 
     expect(await screen.findByText('No matches')).toBeDefined();
     expect(
-      screen.getByText('Nothing in Horror, then Comedy matches “lighthouse”.')
+      screen.getByText('Nothing in Horror with Comedy matches “lighthouse”.')
     ).toBeDefined();
   });
 
@@ -535,7 +535,7 @@ describe('GenreGrid: a Genre chain that kept nothing', () => {
 
     expect(
       await screen.findByText(
-        'Nothing in Horror, then Comedy, then Drama matches “tide”.'
+        'Nothing in Horror with Comedy and Drama matches “tide”.'
       )
     ).toBeDefined();
   });

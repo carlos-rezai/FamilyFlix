@@ -76,10 +76,10 @@ describe('GenrePage: a stale ?second=', () => {
     renderPage('/genre/Horror?second=Western');
 
     expect(
-      await screen.findByRole('button', { name: 'Then: Western' })
+      await screen.findByRole('button', { name: 'Horror with: Western' })
     ).toBeDefined();
     expect(
-      await screen.findByText('No movies are filed as Horror, then Western.')
+      await screen.findByText('No movies are filed as Horror with Western.')
     ).toBeDefined();
     expect(screen.getByText('No matches')).toBeDefined();
     expect(screen.queryByText('Nothing here')).toBeNull();

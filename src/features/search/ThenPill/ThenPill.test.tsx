@@ -40,12 +40,17 @@ function renderPill(
 ) {
   return render(
     <ThemeProvider theme={theme}>
-      <ThenPill read={read} picked={picked} onPick={onPick} />
+      <ThenPill
+        caption="Horror with"
+        read={read}
+        picked={picked}
+        onPick={onPick}
+      />
     </ThemeProvider>
   );
 }
 
-const queryPill = () => screen.queryByRole('button', { name: /^Then:/ });
+const queryPill = () => screen.queryByRole('button', { name: /^Horror with:/ });
 
 /** The open menu's rows, each its label and count run together. */
 function rowsOf(pill: HTMLElement): string[] {
@@ -77,14 +82,14 @@ describe('ThenPill: when it is drawn', () => {
   it('shows the pick with Any alone after a failed read', () => {
     renderPill(FAILED, 'Comedy');
 
-    const pill = screen.getByRole('button', { name: 'Then: Comedy' });
+    const pill = screen.getByRole('button', { name: 'Horror with: Comedy' });
     expect(rowsOf(pill)).toEqual(['Any0']);
   });
 
   it('is drawn at Any, offering the Next genres busiest first', () => {
     renderPill(landed(NEXT));
 
-    const pill = screen.getByRole('button', { name: 'Then: Any' });
+    const pill = screen.getByRole('button', { name: 'Horror with: Any' });
     expect(rowsOf(pill)).toEqual(['Any3', 'Comedy2', 'Drama1']);
   });
 });
@@ -94,7 +99,7 @@ describe('ThenPill: a pick', () => {
     const onPick = vi.fn<(genre: string) => void>();
     renderPill(landed(NEXT), undefined, onPick);
 
-    const pill = screen.getByRole('button', { name: 'Then: Any' });
+    const pill = screen.getByRole('button', { name: 'Horror with: Any' });
     act(() => pill.click());
     act(() =>
       within(pill.parentElement as HTMLElement)
@@ -109,7 +114,7 @@ describe('ThenPill: a pick', () => {
     const onPick = vi.fn<(genre: string) => void>();
     renderPill(landed(NEXT), 'Comedy', onPick);
 
-    const pill = screen.getByRole('button', { name: 'Then: Comedy' });
+    const pill = screen.getByRole('button', { name: 'Horror with: Comedy' });
     act(() => pill.click());
     act(() =>
       within(pill.parentElement as HTMLElement)
@@ -118,5 +123,27 @@ describe('ThenPill: a pick', () => {
     );
 
     expect(onPick).toHaveBeenCalledWith('');
+  });
+});
+
+// Genre with (issue #760): the caption is the caller's, not a fixed _Then_,
+// and it is the pill's accessible name.
+
+describe('ThenPill: its caption', () => {
+  it('reads the caption it is handed over its value, as its accessible name', () => {
+    render(
+      <ThemeProvider theme={theme}>
+        <ThenPill
+          caption="and"
+          read={landed(NEXT)}
+          picked="Comedy"
+          onPick={() => undefined}
+        />
+      </ThemeProvider>
+    );
+
+    const pill = screen.getByRole('button', { name: 'and: Comedy' });
+    expect(within(pill).getByText('and')).toBeTruthy();
+    expect(screen.queryByText('Then')).toBeNull();
   });
 });

@@ -341,14 +341,14 @@ describe('GenrePage: the Then pill on series', () => {
     renderPage('/genre/Drama?tab=series');
 
     expect(
-      await screen.findByRole('button', { name: 'Then: Any' })
+      await screen.findByRole('button', { name: 'Drama with: Any' })
     ).toBeDefined();
     expect(nextRequests()).toEqual(['/api/series/genre/Drama/next']);
   });
 
   it('reads the Next genres again when the tab switches', async () => {
     renderSwitchable('/genre/Drama');
-    await screen.findByRole('button', { name: 'Then: Any' });
+    await screen.findByRole('button', { name: 'Drama with: Any' });
     expect(nextRequests()).toEqual(['/api/genre/Drama/next']);
 
     act(() => goTo('/genre/Drama?tab=series'));
