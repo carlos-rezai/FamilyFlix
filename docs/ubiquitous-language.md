@@ -1345,8 +1345,29 @@ never replaced.
 | **File stamp** (new)       | A file's size and `mtimeMs`, what says it is unchanged since it was recorded (`FileStamp`); a stored file's is read through `Media.storedStamp`. Never a content hash.                                                                                                                                                                                                                         | hash, checksum, fingerprint           |
 | **Layout fill** (updated)  | Since log 79, also replaces an art file it wrote whose **Fill record** shows it unchanged when the held art has changed; it records every art file it writes. It still never removes a file for a cleared art, and still only adds tracks.                                                                                                                                                     |                                       |
 
+## Second genre
+
+Design log 80: step 62, initiative `second-genre`. On a **Genre page**, a
+_Then_ pill keeps the titles whose genres begin with the page's **Genre**
+and the pick, so Horror then Comedy finds a horror film with some comedy and
+leaves out a comedy with some horror; a second _Then_ picks a third. Movies
+and series alike.
+
+| Term                       | Definition                                                                                                                                                                                                                                                                   | Aliases to avoid                        |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| **Genre order** (new)      | The order a title's **Genres** are held in (`position` in `movie_genres` and `series_genres`): TMDB's after a Sync, the Genres cell's after a sheet import, press order in the **Movie form**. Read by rank, never by the literal `position`. The sheet is the hand reorder. | genre weight, genre priority, ranking   |
+| **Lead genre** (new)       | A title's first **Genre** in its **Genre order**: what the title is, for a **Genre chain**.                                                                                                                                                                                  | main genre, primary genre               |
+| **Second genre** (new)     | A title's **Genre** at rank 1 in its **Genre order**; on a **Genre page**, the genre the first **Then pill** picks (`GenreQuery.second`, `?second=`).                                                                                                                        | sub-genre, secondary genre, other genre |
+| **Third genre** (new)      | A title's **Genre** at rank 2; the second **Then pill**'s pick (`GenreQuery.third`, `?third=`), never without a **Second genre**, and cleared when it changes.                                                                                                               | tertiary genre                          |
+| **Genre chain** (new)      | The page's **Genre** and its picks, in order (`Horror, then Comedy`): a title is in it when its **Genre order** begins with them. `genreChain` on the browse queries; `genreChainLabel` words it.                                                                            | genre path, genre combo, genre AND      |
+| **Then pill** (new)        | A **Genre header** `FilterDropdown` captioned _Then_, valued _Any_ or a genre, offering _Any_ then the **Next genres**. Drawn only once its read lands and with something to offer; none in the `other` mode.                                                                | second genre filter, sub-filter         |
+| **Next genres** (new)      | The genres found at the next rank among the titles in a **Genre chain**, with counts, busiest first: what a **Then pill** offers, from `GET /api/genre/:name/next` (series: `/series/genre/:name/next`). Unfiltered by the search.                                           | follow-up genres, child genres          |
+| **Genre query** (updated)  | Since log 80, also the **Second genre** and **Third genre** picked: `?q=&sort=&second=&third=`, each omitted when unset.                                                                                                                                                     |                                         |
+| **Genre header** (updated) | Since log 80, up to two **Then pills** between the **Search bar** and the Sort pill.                                                                                                                                                                                         |                                         |
+
 ## Relationships
 
+- A **Genre chain** starts at the **Genre page**'s own **Genre**, then the **Second genre** and the **Third genre** as far as they are picked; each **Then pill** offers only the **Next genres** of the chain before it (new, log 80).
 - A **Delete** takes exactly one title out of FamilyFlix: its rows and its managed folder, and never an **Original**. For a title with a **Linked video** that is the link alone, and each video is recorded as a **Left-out video**; a copied title's Managed copy goes, and its original in its **Library folder** stays, as a Left-out video (updated, log 52).
 - A **Left-out video** belongs to exactly one **Library folder**; a **Folder scan** or sheet import skips it, and a hand add or **Bring back** forgets it (new).
 - An **Other row** holds every **Movie** with no **Genre**; a Movie is in at least one **Genre row** or in the Other row, never in neither (new).
@@ -2413,6 +2434,12 @@ Hard` gets found and `Die Hard\extras` doesn't become a second film."
 > **Domain expert:** "The save answers at once, and the **Frame fill** takes a **Frame still** for each episode behind it."
 
 ## Flagged ambiguities
+
+- **"Second genre" is a place, not another genre (new):** it is the genre
+  at rank 1 of a title's **Genre order**, not any genre a title holds
+  besides the one being browsed. A comedy with some horror holds Horror but
+  has no Second genre of Horror. The **Genre filter** on the **Browse home**
+  still matches a genre at any place.
 
 - **"Menu entry" is FamilyFlix's file only (new):** the AppImage also embeds
   a `familyflix.desktop`, and AppImageLauncher writes `appimagekit_<hash>-FamilyFlix.desktop`;
