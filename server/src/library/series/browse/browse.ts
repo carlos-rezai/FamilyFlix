@@ -67,11 +67,13 @@ function seriesOrderBy(sort: MovieSort, tmdbRatings: boolean): string {
 
 /**
  * A {@link LibraryQuery}'s filters as a `WHERE` over `series s` and its bound
- * parameters — search by title, one genre, a minimum rating. `''` for none.
+ * parameters — search by title, one genre, a minimum rating, and the **Genre
+ * chain** a kept series' **Genre order** begins with. `''` for none.
  */
 function seriesWhere(
   query: LibraryQuery,
-  tmdbRatings: boolean
+  tmdbRatings: boolean,
+  genreChain: readonly string[] = []
 ): { sql: string; params: unknown[] } {
   const where: string[] = [];
   const params: unknown[] = [];
@@ -85,6 +87,11 @@ function seriesWhere(
         'JOIN genres g ON g.id = sg.genre_id WHERE g.name = ?)'
     );
     params.push(query.genre);
+  }
+  if (genreChain.length > 0) {
+    const chain = genreChainSql('series', genreChain);
+    where.push(chain.clause);
+    params.push(...chain.params);
   }
   if (query.minRating !== undefined) {
     where.push(`${shownRatingSql('s', tmdbRatings)} >= ?`);
@@ -203,21 +210,20 @@ export function createSeriesBrowse(
     on: boolean,
     { where: extra, limit, genreChain = [] }: ListSeriesOptions = {}
   ) {
-    const where = seriesWhere(query, on);
-    const chain = genreChainSql('series', genreChain);
-    const clauses = [
-      ...(where.sql === '' ? [] : [where.sql.slice('WHERE '.length)]),
-      ...(extra === undefined ? [] : [extra]),
-      ...(chain.clause === '' ? [] : [chain.clause]),
-    ];
-    const filter = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
+    const where = seriesWhere(query, on, genreChain);
+    const filter =
+      extra === undefined
+        ? where.sql
+        : where.sql === ''
+          ? `WHERE ${extra}`
+          : `${where.sql} AND ${extra}`;
     const cap = limit === undefined ? '' : ` LIMIT ${limit}`;
     const rows = db
       .prepare(
         `SELECT s.* FROM series s ${filter}
          ORDER BY ${seriesOrderBy(query.sort, on)}${cap}`
       )
-      .all(...where.params, ...chain.params) as SeriesRow[];
+      .all(...where.params) as SeriesRow[];
     return reader.assembleMany(rows);
   }
 
