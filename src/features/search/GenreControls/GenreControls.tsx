@@ -4,10 +4,7 @@ import { FilterDropdown, SearchBar } from '@/components';
 import { sortLabel, sortOptions } from '../sortOptions/sortOptions';
 import { useGenreQuery } from '../useGenreQuery/useGenreQuery';
 import { useNextGenres } from '../useNextGenres/useNextGenres';
-import {
-  ANY_GENRE,
-  nextGenreOptions,
-} from '../nextGenreOptions/nextGenreOptions';
+import { ThenPill, thenPillDrawn } from '../ThenPill/ThenPill';
 import { useSettledText } from '../useSettledText/useSettledText';
 
 /**
@@ -40,8 +37,8 @@ import { useSettledText } from '../useSettledText/useSettledText';
  * read of the **Next genres** lands and only with something to offer: _Any_,
  * then the genres the Genre's titles carry next. A pick writes `?second=`.
  * After it, the second **Then pill**, drawn only with a second picked and the
- * third rank's genres to offer; its pick writes `?third=`. A read that
- * failed draws its pill only with its pick in the URL, offering _Any_ alone.
+ * third rank's genres to offer; its pick writes `?third=`. Each is a
+ * `ThenPill`, which owns when it is drawn, a failed read included.
  */
 export function GenreControls() {
   const { name } = useParams<{ name: string }>();
@@ -54,21 +51,10 @@ export function GenreControls() {
   const [text, setText] = useSettledText(query.search ?? '', setSearch);
   // The Other page has no Genre to read after, so it asks nothing.
   const next = useNextGenres(genre === '' ? null : [genre]);
-  // A failed read still draws the pill when its pick is in the URL, showing
-  // the pick with Any alone, so the pick can always be taken off.
-  const showThen =
-    next.landed &&
-    (next.list.genres.length > 0 ||
-      (next.failed && query.second !== undefined));
   // Without a second picked the third is never read.
   const third = useNextGenres(
     genre === '' || query.second === undefined ? null : [genre, query.second]
   );
-  const showThird =
-    showThen &&
-    third.landed &&
-    (third.list.genres.length > 0 ||
-      (third.failed && query.third !== undefined));
 
   return (
     <>
@@ -78,21 +64,10 @@ export function GenreControls() {
         maxWidth={250}
         onChange={setText}
       />
-      {showThen && (
-        <FilterDropdown
-          label="Then"
-          value={query.second ?? ANY_GENRE}
-          options={nextGenreOptions(next.list, query.second, setSecond)}
-          menuWidth={220}
-        />
-      )}
-      {showThird && (
-        <FilterDropdown
-          label="Then"
-          value={query.third ?? ANY_GENRE}
-          options={nextGenreOptions(third.list, query.third, setThird)}
-          menuWidth={220}
-        />
+      <ThenPill read={next} picked={query.second} onPick={setSecond} />
+      {/* The second follows the first: never drawn while the first is not. */}
+      {thenPillDrawn(next, query.second) && (
+        <ThenPill read={third} picked={query.third} onPick={setThird} />
       )}
       <FilterDropdown
         label="Sort"
