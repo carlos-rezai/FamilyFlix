@@ -73,6 +73,7 @@ import type {
 } from '../playback/componentSlot/componentSlot';
 import type { Playback } from '../playback/createPlayback/createPlayback';
 import { derivedVideoFacts } from '../playback/derivedVideoFacts/derivedVideoFacts';
+import { genreChain } from '@/utils/genreChain/genreChain';
 import { exportBody } from './exportBody/exportBody';
 import { isRatingValue, MAX_RATING } from './isRatingValue/isRatingValue';
 import {
@@ -429,25 +430,24 @@ function genreQueryOr400(
   if (search !== undefined) {
     query.search = search;
   }
-  const second = queryString(params.second);
-  if (second !== undefined && second !== '') {
-    query.second = second;
-    const third = queryString(params.third);
-    if (third !== undefined && third !== '') {
-      query.third = third;
-    }
-  }
-  return query;
+  return { ...query, ...genrePicksOf(params) };
 }
 
 /**
- * The **Genre chain** a `next` route reads after: the Genre, then its
- * `?second=` when one is picked, so the second **Then pill** is offered the
- * third rank's genres.
+ * The **Then pills**' picks a request carries, `?second=` and `?third=`: an
+ * empty one is no pick, and a third without a second is dropped, because the
+ * chain cannot skip a rank. The genre query and the `next` routes both read
+ * them here.
  */
-function nextChain(name: string, params: Request['query']): string[] {
+function genrePicksOf(
+  params: Request['query']
+): Pick<GenreQuery, 'second' | 'third'> {
   const second = queryString(params.second);
-  return second === undefined || second === '' ? [name] : [name, second];
+  if (second === undefined || second === '') {
+    return {};
+  }
+  const third = queryString(params.third);
+  return third === undefined || third === '' ? { second } : { second, third };
 }
 
 /**
@@ -1034,13 +1034,16 @@ export function createApiRouter(
     }
   );
 
-  // The series Genre page's first **Then pill**: `/genre/:name/next` counted
-  // in series. A genre no series begins with is an empty payload, never a 404.
+  // The series Genre page's **Then pills**: `/genre/:name/next` counted in
+  // series, for the first pill, and with `?second=` the second. A genre no
+  // series begins with is an empty payload, never a 404.
   router.get(
     '/series/genre/:name/next',
     (req: Request<{ name: string }>, res: Response) => {
       const payload: GenreListPayload = storage.listNextSeriesGenres(
-        nextChain(req.params.name, req.query)
+        genreChain(req.params.name, {
+          second: genrePicksOf(req.query).second,
+        })
       );
       res.json(payload);
     }
@@ -1650,14 +1653,17 @@ export function createApiRouter(
     }
   );
 
-  // The movie Genre page's first **Then pill**: the **Next genres** after the
-  // genre, counted, with how many films begin with it. `/genres`' shape; a
-  // genre no title begins with is an empty payload, never a 404.
+  // The movie Genre page's **Then pills**: the **Next genres** after the
+  // genre, for the first pill, and with `?second=` the second; counted, with
+  // how many films begin with the chain. `/genres`' shape; a genre no title
+  // begins with is an empty payload, never a 404.
   router.get(
     '/genre/:name/next',
     (req: Request<{ name: string }>, res: Response) => {
       const payload: GenreListPayload = storage.listNextGenres(
-        nextChain(req.params.name, req.query)
+        genreChain(req.params.name, {
+          second: genrePicksOf(req.query).second,
+        })
       );
       res.json(payload);
     }
