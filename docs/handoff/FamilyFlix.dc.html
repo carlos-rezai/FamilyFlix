@@ -304,7 +304,7 @@
           search:'', genre:'All Genres', sort:'recent', ratingFilter:'0',
           fRating:0, fRatingHover:null,
           openDrop:null, gearOpen:false, editMenuOpen:false, overrides:{}, favorites:[4,12,16],
-          genreView:null, genreOther:false, genreKind:'movies', genreSearch:'', detailReturn:'browse',
+          genreView:null, genreOther:false, genreKind:'movies', genreSearch:'', genreSecond:null, genreThird:null, detailReturn:'browse',
           rowViews:{movies:'genre',series:'all'},
           playing:true, currentTime:0, subsOn:false, subTrack:0, subtitleMenuOpen:false, subtitleChoice:undefined, muted:false, volume:0.8, controlsVisible:true, playNotice:null, audioTrack:0, audioMenuOpen:false,
           addMode:'folder', folderPath:'', scanned:false,
@@ -508,14 +508,33 @@
         runReset(){ this.setState({resetting:true}); setTimeout(()=>{ this.setState({resetting:false,resetOpen:false}); this.goBrowse(); },900); }
         chooseCsv(){ this.setExportFormat('csv'); }
         chooseXlsx(){ this.setExportFormat('xlsx'); }
-        openGenre(name){ this.setState({screen:'genre',genreView:name,genreOther:false,genreKind:'movies',genreSearch:'',gearOpen:false,openDrop:null}); }
+        openGenre(name){ this.setState({screen:'genre',genreView:name,genreOther:false,genreKind:'movies',genreSearch:'',genreSecond:null,genreThird:null,gearOpen:false,openDrop:null}); }
         // The Genre page's other mode (/genre-less in the app): headed "Other movies", every film with no genre.
-        openOther(){ this.setState({screen:'genre',genreView:'Other movies',genreOther:true,genreKind:'movies',genreSearch:'',gearOpen:false,openDrop:null}); }
+        openOther(){ this.setState({screen:'genre',genreView:'Other movies',genreOther:true,genreKind:'movies',genreSearch:'',genreSecond:null,genreThird:null,gearOpen:false,openDrop:null}); }
         // The Genre page for series (/genre/:name?tab=series in the app), drawn as the movie one, its cards
         // opening the series page; its other mode (/genre-less?tab=series) is headed "Other series".
-        openSeriesGenre(name){ this.setState({screen:'genre',genreView:name,genreOther:false,genreKind:'series',genreSearch:'',gearOpen:false,openDrop:null}); }
-        openSeriesOther(){ this.setState({screen:'genre',genreView:'Other series',genreOther:true,genreKind:'series',genreSearch:'',gearOpen:false,openDrop:null}); }
+        openSeriesGenre(name){ this.setState({screen:'genre',genreView:name,genreOther:false,genreKind:'series',genreSearch:'',genreSecond:null,genreThird:null,gearOpen:false,openDrop:null}); }
+        openSeriesOther(){ this.setState({screen:'genre',genreView:'Other series',genreOther:true,genreKind:'series',genreSearch:'',genreSecond:null,genreThird:null,gearOpen:false,openDrop:null}); }
         genrePageAll(){ const g=this.state.genreView; if(!g) return []; const pool=this.state.genreKind==='series'?this.rawSeries:this.rawMovies; return pool.filter(m=> this.state.genreOther ? m.genres.length===0 : m.genres.includes(g)); }
+        // The Second genre (design log 80, handoff-second-genre/): the chain is the page's Genre, then the
+        // first Then pick, then the second. A title is in it when its genres begin with the chain, in
+        // order (genres[i] is rank i+1); the Other pages have no chain.
+        genreChain(){ const s=this.state; if(!s.genreView||s.genreOther) return []; return [s.genreView,s.genreSecond,s.genreThird].filter(Boolean); }
+        genreChainTitles(chain){ const pool=this.state.genreKind==='series'?this.rawSeries:this.rawMovies; return pool.filter(m=>chain.every((g,i)=>m.genres[i]===g)); }
+        // The Next genres: what comes right after the chain, busiest first, A to Z on a tie. The counts
+        // follow the tab and the chain, never the search (in the app, one read per tab and chain).
+        nextGenres(chain){ const counts={}; this.genreChainTitles(chain).forEach(m=>{ const g=m.genres[chain.length]; if(g) counts[g]=(counts[g]||0)+1; }); return Object.keys(counts).sort((a,b)=>counts[b]-counts[a]||a.localeCompare(b)).map(g=>({name:g,count:counts[g]})); }
+        toggleThen(which){ this.setState(s=>({openDrop:s.openDrop===which?null:which,gearOpen:false})); }
+        // The first pill: a genre replaces the second and drops the third (its chain changed); Any takes both off.
+        setGenreSecond(g){ this.setState({genreSecond:g,genreThird:null,openDrop:null}); }
+        setGenreThird(g){ this.setState({genreThird:g,openDrop:null}); }
+        // A Then pill's model, or null when it is not drawn: nothing to offer at the chain so far. In the
+        // app it is also not drawn until its read lands, and a failed read draws none unless its genre is
+        // already in the URL, then drawn with Any alone.
+        thenPill(chain,picked,which,onPick){ const next=this.nextGenres(chain); if(!next.length) return null;
+          return { value:picked||'Any', open:this.state.openDrop===which, onToggle:()=>this.toggleThen(which),
+            options:[{label:'Any',count:this.genreChainTitles(chain).length,selected:!picked,onSelect:()=>onPick(null)},
+              ...next.map(n=>({label:n.name,count:n.count,selected:n.name===picked,onSelect:()=>onPick(n.name)}))] }; }
         onGenreSearch(e){ this.setState({genreSearch:e.target.value}); }
 
         // ---- browse ----
@@ -535,7 +554,7 @@
         sortList(list){ const rank=m=>{const e=this.eff(m);return e==='unwatched'?0:e==='progress'?1:2;}; const s=this.state.sort; return [...list].sort((a,b)=> s==='az'?a.title.localeCompare(b.title): s==='year'?b.year-a.year: s==='rating'?(this.ratingOf(b)-this.ratingOf(a)||b.added-a.added): s==='unwatched'?(rank(a)-rank(b)||b.added-a.added): b.added-a.added); }
         passRating(m){ return this.ratingOf(m) >= Number(this.state.ratingFilter||0); }
         filteredSorted(){ const q=this.state.search.trim().toLowerCase(); const list=this.rawMovies.filter(m=> this.passRating(m) &&(!q || m.title.toLowerCase().includes(q) || m.syn.toLowerCase().includes(q) || m.genres.join(' ').toLowerCase().includes(q))); return this.sortList(list); }
-        genrePageMovies(){ const q=this.state.genreSearch.trim().toLowerCase(); const series=this.state.genreKind==='series'; let list=this.genrePageAll().filter(m=>series?this.passSeriesRating(m):this.passRating(m)); if(q) list=list.filter(m=>m.title.toLowerCase().includes(q)||m.syn.toLowerCase().includes(q)); return series?this.sortSeriesList(list):this.sortList(list); }
+        genrePageMovies(){ const q=this.state.genreSearch.trim().toLowerCase(); const series=this.state.genreKind==='series'; const chain=this.genreChain(); let list=(chain.length>1?this.genreChainTitles(chain):this.genrePageAll()).filter(m=>series?this.passSeriesRating(m):this.passRating(m)); if(q) list=list.filter(m=>m.title.toLowerCase().includes(q)||m.syn.toLowerCase().includes(q)); return series?this.sortSeriesList(list):this.sortList(list); }
         genrePageViews(){ return this.genrePageMovies().map(m=> this.state.genreKind==='series' ? this.seriesView(m) : this.view(m)); }
         // Movies under All: every film the query keeps, uncapped, genre-less ones included; a genre
         // filter narrows it to that genre.
@@ -1090,6 +1109,17 @@
               search:s.genreSearch, onSearch:(e)=>this.onGenreSearch(e), searchPlaceholder:'Search in '+(s.genreView||''),
               sortValue:sortLabel, sortOpen:s.openDrop==='sort', onToggleSort:()=>this.toggleSort(), sortOptions,
               movies:this.genrePageViews(), noResults:this.genrePageMovies().length===0,
+              // The two Then pills (design log 80), each drawn only with something to offer.
+              ...(function(self){ const g=s.genreView, other=s.genreOther;
+                const first=other?null:self.thenPill([g],s.genreSecond,'then1',v=>self.setGenreSecond(v));
+                const second=other||!s.genreSecond?null:self.thenPill([g,s.genreSecond],s.genreThird,'then2',v=>self.setGenreThird(v));
+                const chain=self.genreChain(), picked=chain.length>1, q=s.genreSearch.trim();
+                return { showThen1:!!first, then1:first||{}, showThen2:!!second, then2:second||{},
+                  // The empty grid: a pick's two wordings, else today's search one.
+                  noResultsBody: picked
+                    ? (q ? 'Nothing in '+chain.join(', then ')+' matches “'+s.genreSearch+'”.'
+                         : 'No '+(s.genreKind==='series'?'series':'movies')+' are filed as '+chain.join(', then ')+'.')
+                    : 'Nothing in '+(g||'')+' matches “'+s.genreSearch+'”.' }; })(this),
             },
             // header
             search:s.search, onSearch:(e)=>this.onSearch(e),

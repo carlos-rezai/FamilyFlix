@@ -108,6 +108,41 @@
             max-width="250"
             hint-size="250px,46px"
           ></dc-import>
+          <!-- The first Then pill (design log 80): drawn once its read lands and some title
+               in the Genre has a second genre; never on the Other pages. Any, then the
+               Next genres busiest first. -->
+          <sc-if
+            value="{{ genre.showThen1 }}"
+            hint-placeholder-val="{{ false }}"
+          >
+            <dc-import
+              name="mol.FilterDropdown"
+              label="Then"
+              value="{{ genre.then1.value }}"
+              options="{{ genre.then1.options }}"
+              open="{{ genre.then1.open }}"
+              on-toggle="{{ genre.then1.onToggle }}"
+              menu-width="220"
+              hint-size="150px,46px"
+            ></dc-import>
+          </sc-if>
+          <!-- The second Then pill: drawn when a second is picked and some title in
+               that chain has a third genre. -->
+          <sc-if
+            value="{{ genre.showThen2 }}"
+            hint-placeholder-val="{{ false }}"
+          >
+            <dc-import
+              name="mol.FilterDropdown"
+              label="Then"
+              value="{{ genre.then2.value }}"
+              options="{{ genre.then2.options }}"
+              open="{{ genre.then2.open }}"
+              on-toggle="{{ genre.then2.onToggle }}"
+              menu-width="220"
+              hint-size="150px,46px"
+            ></dc-import>
+          </sc-if>
           <dc-import
             name="mol.FilterDropdown"
             label="Sort"
@@ -147,9 +182,7 @@
               >
                 No matches
               </div>
-              <div style="font-size: 16px">
-                Nothing in {{ genre.name }} matches “{{ genre.search }}”.
-              </div>
+              <div style="font-size: 16px">{{ genre.noResultsBody }}</div>
             </div>
           </sc-if>
         </div>
