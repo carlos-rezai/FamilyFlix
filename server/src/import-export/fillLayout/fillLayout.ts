@@ -345,6 +345,12 @@ async function isReplaced(
 }
 
 /**
+ * What a replace came to: `'passed'`, or `'written'` with the absolute paths
+ * of the slot's old images it could not remove.
+ */
+type Replaced = { wrote: 'passed' } | { wrote: 'written'; unremoved: string[] };
+
+/**
  * **Replaced art**: copy one stored file exclusively to a temporary
  * `.<name>.familyflix-part` beside `name`, first silently removing one
  * already there (fills run one at a time, so it is stale: left by an
@@ -352,7 +358,10 @@ async function isReplaced(
  * (`unchanged`), rename it over the slot's file, then remove the slot's
  * other files (the old one when the extension changed), so a slot never
  * holds two. A slot the household changed meanwhile is left alone
- * (`'passed'`); a failure removes the temporary file and keeps the old one.
+ * (`'passed'`); a failure before the rename removes the temporary file and
+ * keeps the old one. Once renamed, the write stands: an old file whose
+ * removal fails stays where it is and is answered in `unremoved`, never
+ * thrown.
  */
 async function replaceOne(
   media: Media,
@@ -361,7 +370,7 @@ async function replaceOne(
   name: string,
   occupied: readonly string[],
   unchanged: () => Promise<boolean>
-): Promise<'written' | 'passed'> {
+): Promise<Replaced> {
   const part = join(dir, `.${name}.familyflix-part`);
   await rm(part, { force: true });
   if ((await writeOne(media, stored, part)) === 'exists') {
@@ -370,19 +379,21 @@ async function replaceOne(
   try {
     if (!(await unchanged())) {
       await unlink(part);
-      return 'passed';
+      return { wrote: 'passed' };
     }
     await rename(part, join(dir, name));
   } catch (error) {
     await unlink(part).catch(() => undefined);
     throw error;
   }
+  const unremoved: string[] = [];
   for (const old of occupied) {
     if (old !== name) {
-      await unlink(join(dir, old));
+      const path = join(dir, old);
+      await unlink(path).catch(() => unremoved.push(path));
     }
   }
-  return 'written';
+  return { wrote: 'written', unremoved };
 }
 
 /** Copy one stored file to `target`, creating it exclusively. */
@@ -438,7 +449,11 @@ async function writeOne(
  * it; a slot the household changed meanwhile is left whole, its record kept.
  * It logs the same `↓` line and counts in `written`, as any write does; a
  * failed one removes the temporary file, keeps the old file and its record,
- * and answers no new record, so the next fill tries again.
+ * and answers no new record, so the next fill tries again. Once renamed into
+ * place the write stands: an old image of the slot whose removal fails stays
+ * on disk and keeps its record, so the next fill removes it, and costs one
+ * Warning line naming the file, `⚠ Could not remove <path>`, and no folder
+ * Warning.
  *
  * A folder it can't write costs one Warning line and never a throw; a Title
  * folder that is not there is one Warning line and nothing written.
@@ -482,7 +497,7 @@ export async function fillLayout(
         ) {
           continue;
         }
-        const wrote = replace
+        const replaced: Replaced = replace
           ? await replaceOne(
               media,
               stored,
@@ -492,8 +507,10 @@ export async function fillLayout(
               async () =>
                 (await unchangedRecords(dir, occupied, recordOf)) !== null
             )
-          : await writeOne(media, stored, target);
-        if (wrote === 'written') {
+          : (await writeOne(media, stored, target)) === 'written'
+            ? { wrote: 'written', unremoved: [] }
+            : { wrote: 'passed' };
+        if (replaced.wrote === 'written') {
           outcome.written.push(target);
           outcome.lines.push({ text: `↓ ${name}  →  ${target}`, kind: 'scan' });
           const written = source === null ? null : await fileStamp(target);
@@ -503,6 +520,12 @@ export async function fillLayout(
               stored,
               source,
               written,
+            });
+          }
+          for (const path of replaced.unremoved) {
+            outcome.lines.push({
+              text: `⚠ Could not remove ${path}`,
+              kind: 'warning',
             });
           }
         }
