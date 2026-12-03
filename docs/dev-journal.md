@@ -11,6 +11,82 @@ Newest entry first.
 
 ---
 
+## 2026-12-03: Second genre, the build (issues 751 to 756)
+
+The prototype amended (751), four code slices (752 to 755), each a RED
+and a GREEN commit, and the walk and documents slice (756). **13662 tests
+pass across 977 files** (one skipped) at `141f48f8`, against 13568 across
+967 at the Replaced art refactor. `tsc -b --force` is clean; `eslint` over
+every code file the initiative touched reports 0 errors and 0 warnings.
+Step 62 stays ⏳ until the refactor.
+
+### What shipped
+
+- **The prototype amended** (751). The handoff's _Then_ pills were
+  written into `FamilyFlix.dc.html`, `page.GenrePage.dc.html` and
+  `COMPONENT-SPEC.md` by hand, so the build had a 1:1 spec to translate.
+- **Horror then Comedy, for movies, end to end** (752). `MovieQuery`
+  gains `genreChain`, a clause beside `genre` (log 80 Q18) keeping a film
+  whose **Genre order** begins with the chain, by rank. `listNextGenres`
+  and `GET /api/genre/:name/next` answer the **Next genres**;
+  `GenreQuery` gains `second`, read and written as `?second=` by
+  `parseGenreQuery`, `toGenreQueryParams` and `useGenreQuery`. The first
+  **Then pill** sits between the **Search bar** and Sort.
+- **Series alike** (753). The series browse gains the same clause, and
+  `listNextSeriesGenres` its own read and route,
+  `/series/genre/:name/next`, one per kind (log 80 Q19). The pill reads
+  the tab's own Next genres.
+- **The third** (754). `GenreQuery` gains `third`, never without a
+  second; the routes read `?third=` and the `next` routes take
+  `?second=`, so a second **Then pill** offers the third rank's genres.
+  A new second, or _Any_ on the first pill, takes the third off.
+- **What the screen says** (755). A chain that kept nothing names it
+  (_No movies are filed as Horror, then Comedy._, or _Nothing in Horror,
+  then Comedy matches “…”._ with a search) through `genreChainLabel`; a
+  failed read draws its pill only with its pick in the URL, offering
+  _Any_ alone.
+- **The walk and the documents** (756), below.
+
+### The walk
+
+`npm run dev` on a scratch library of 13 films seeded through `addMovie`
+and the series seed, driven over the DevTools protocol in Electron's
+Chromium. As 756's commit records, all six checks passed:
+
+1. Horror's Then offered _Any_ 8, Comedy 5, Thriller 2; Comedy kept the
+   five Horror-first comedies, _5 of 11 titles_.
+2. The second Then offered _Any_ 5, Drama 2, Action 1; changing the
+   second took the third off and hid the second pill.
+3. Browser Back and the movie page's Back both landed on both picks, and
+   a reload held them.
+4. Under the Series tab the pill offered series' own Next genres, read
+   again on switching back.
+5. A search left the counts alone; the emptied grid named the chain, the
+   stale pick shown on its pill.
+6. At 1024px both pills fit one row with no scroll, the Genre's name
+   truncating with an ellipsis as log 80 Q15 accepts.
+
+No console errors.
+
+### Judgement calls
+
+- **The chain is read by rank, never `position`**: `ROW_NUMBER()` over
+  `position`, so a gap in the stored positions never shifts a rank.
+- **The Next genres ignore the search and the rating**: the offer
+  describes the Genre, not what a search left of it, so it is read once
+  per tab and chain.
+- **`getGenre`'s total stays the whole Genre's**, so the count line reads
+  _5 of 11_ under a pick, as under a search.
+- **A stale pick is applied as written**, keeping nothing, and its pill
+  shows it with _Any_ alone so it can be taken off.
+- **Only the movie tab read `/next` until 753**, the series route landing
+  with its browse.
+- **The prototype was amended by hand** (751), and the walk ran in
+  Electron's Chromium over the DevTools protocol, there being no Chrome on
+  the dev machine.
+
+---
+
 ## 2026-12-02: Replaced art, the refactor (issue 747)
 
 Eleven commits against `docs/refactor-plans/79-replaced-art-refactor.md`,
