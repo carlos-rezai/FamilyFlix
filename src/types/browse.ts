@@ -253,11 +253,12 @@ export interface GenrePoolPayload {
 
 /**
  * The **genre query**: what one {@link GenrePayload} was asked for. A sort, a
- * search and the **Genre chain**'s two picks, where a {@link LibraryQuery} has a
- * genre and a minimum rating: the genre travels in the path (`/genre/:name`),
- * because it is which screen this is rather than a filter within it, and there
- * is no minimum rating because that screen has no control for one. A filter
- * with no control on screen is a filter the URL could contradict.
+ * search and the **Genre chain**'s two picks, where a {@link LibraryQuery} has
+ * a genre and a minimum rating: the genre travels in the path
+ * (`/genre/:name`), because it is which screen this is rather than a filter
+ * within it, and there is no minimum rating because that screen has no
+ * control for one. A filter with no control on screen is a filter the URL
+ * could contradict.
  *
  * `second` and `third` are the **Then pills**' picks (design log 80): the
  * page's genre, then `second`, then `third` is the chain a kept title's

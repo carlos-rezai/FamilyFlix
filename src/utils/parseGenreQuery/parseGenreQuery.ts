@@ -43,7 +43,8 @@ export function parseGenreQuery(params: URLSearchParams): GenreQuery {
     query.sort = sort;
   }
 
-  // The **Second genre**: an empty one is no pick, as an empty `q` is no search.
+  // The **Second genre**: an empty one is no pick, as an empty `q` is no
+  // search.
   const second = params.get('second');
   if (second !== null && second !== '') {
     query.second = second;
