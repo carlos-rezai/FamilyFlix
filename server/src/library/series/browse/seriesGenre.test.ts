@@ -192,3 +192,41 @@ describe('series genre reads: getSeriesGenreLess', () => {
     ]);
   });
 });
+
+// 80, Second genre, Phase 3 (issue #753): a **Second genre** narrows the
+// series to the **Genre chain** `[name, second]` and leaves the **Genre total**
+// the whole Genre's; with no pick the read is today's.
+describe('series genre reads: getSeriesGenre with a Second genre', () => {
+  it('a pick narrows the series and keeps the Genre total, and none reads as today', () => {
+    const storage = freshStorage();
+    addSeriesAt(storage, '2026-01-01T00:00:00.000Z', {
+      title: 'Fright Hall',
+      genres: ['Horror', 'Comedy', 'Drama'],
+    });
+    addSeriesAt(storage, '2026-01-02T00:00:00.000Z', {
+      title: 'Scary Street',
+      genres: ['Comedy', 'Horror'],
+    });
+    addSeriesAt(storage, '2026-01-03T00:00:00.000Z', {
+      title: 'The Others Inn',
+      genres: ['Drama', 'Horror', 'Comedy'],
+    });
+
+    const payload = storage.getSeriesGenre('Horror', {
+      sort: 'a-z',
+      second: 'Comedy',
+    });
+
+    expect(payload.genre).toBe('Horror');
+    expect(payload.total).toBe(3);
+    expect(titles(payload)).toEqual(['Fright Hall']);
+
+    const whole = storage.getSeriesGenre('Horror', { sort: 'a-z' });
+    expect(whole.total).toBe(3);
+    expect(titles(whole)).toEqual([
+      'Fright Hall',
+      'Scary Street',
+      'The Others Inn',
+    ]);
+  });
+});

@@ -207,3 +207,89 @@ describe('GET /api/genre/:name/next', () => {
     expect(body).toEqual({ total: 0, genres: [] });
   });
 });
+
+// 80, Second genre, Phase 3 (issue #753): the series routes alike.
+// `GET /api/series/genre/:name?second=` narrows the series, and
+// `GET /api/series/genre/:name/next` answers `GenreListPayload` counted in
+// series only.
+
+/** The three orders the issue names, one series each, and a film beside. */
+function seedHorrorComedySeries(storage: LibraryStorage): void {
+  storage.addSeries({
+    title: 'Fright Hall',
+    genres: ['Horror', 'Comedy', 'Drama'],
+  });
+  storage.addSeries({ title: 'Scary Street', genres: ['Comedy', 'Horror'] });
+  storage.addSeries({
+    title: 'The Others Inn',
+    genres: ['Drama', 'Horror', 'Comedy'],
+  });
+  // A film in the chain, which no series read may count.
+  storage.addMovie({
+    title: 'Fright Night',
+    videoPath: 'Fright Night/fright-night.mkv',
+    genres: ['Horror', 'Action'],
+  });
+}
+
+/** The series Genre payload's shape as the wire carries it. */
+interface SeriesGenreBody {
+  genre: string;
+  total: number;
+  series: { title: string }[];
+}
+
+describe('GET /api/series/genre/:name with ?second=', () => {
+  it('narrows the series to the chain and keeps the Genre total; an empty one is no pick', async () => {
+    const { baseUrl, storage } = freshApi();
+    seedHorrorComedySeries(storage);
+
+    const body = await getJson<SeriesGenreBody>(
+      `${baseUrl}/api/series/genre/Horror?sort=a-z&second=Comedy`
+    );
+
+    expect(body.genre).toBe('Horror');
+    expect(body.total).toBe(3);
+    expect(body.series.map((s) => s.title)).toEqual(['Fright Hall']);
+
+    const unpicked = await getJson<SeriesGenreBody>(
+      `${baseUrl}/api/series/genre/Horror?sort=a-z&second=`
+    );
+    expect(unpicked.series.map((s) => s.title)).toEqual([
+      'Fright Hall',
+      'Scary Street',
+      'The Others Inn',
+    ]);
+  });
+});
+
+describe('GET /api/series/genre/:name/next', () => {
+  it('answers GenreListPayload: the Next genres and the chain total, in series only', async () => {
+    const { baseUrl, storage } = freshApi();
+    seedHorrorComedySeries(storage);
+    storage.addSeries({ title: 'Pub Ghosts', genres: ['Horror', 'Comedy'] });
+    storage.addSeries({ title: 'Night Sea', genres: ['Horror', 'Drama'] });
+
+    const body = await getJson<NextBody>(
+      `${baseUrl}/api/series/genre/Horror/next`
+    );
+
+    expect(Object.keys(body).sort()).toEqual(['genres', 'total']);
+    expect(body.total).toBe(3);
+    expect(body.genres.map((g) => [g.name, g.count])).toEqual([
+      ['Comedy', 2],
+      ['Drama', 1],
+    ]);
+  });
+
+  it('answers a stale genre with an empty payload, never a 404', async () => {
+    const { baseUrl, storage } = freshApi();
+    seedHorrorComedySeries(storage);
+
+    const body = await getJson<NextBody>(
+      `${baseUrl}/api/series/genre/Western/next`
+    );
+
+    expect(body).toEqual({ total: 0, genres: [] });
+  });
+});

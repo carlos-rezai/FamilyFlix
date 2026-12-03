@@ -1,11 +1,17 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import {
+  act,
+  render,
+  screen,
+  waitFor,
+  fireEvent,
+} from '@testing-library/react';
 import { ThemeProvider } from 'styled-components';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 
 import GenrePage from './GenrePage';
 import { theme } from '@/styles/theme';
-import type { GenrePayload, Series } from '@/types';
+import type { GenreListPayload, GenrePayload, Series } from '@/types';
 import { makeMovie } from '@/test-support/makeMovie/makeMovie';
 import { okResponse } from '@/test-support/fakeResponse/fakeResponse';
 import {
@@ -88,6 +94,21 @@ const ACTION: GenrePayload = {
   ],
 };
 
+/** The movie Then pill's offer under Drama. */
+const MOVIE_NEXT: GenreListPayload = {
+  total: 4,
+  genres: [{ id: 'g7', name: 'Thriller', count: 4 }],
+};
+
+/** The series Then pill's offer under Drama, counted in series. */
+const SERIES_NEXT: GenreListPayload = {
+  total: 5,
+  genres: [
+    { id: 'g2', name: 'Comedy', count: 3 },
+    { id: 'g5', name: 'Crime', count: 1 },
+  ],
+};
+
 let fetchMock: ReturnType<
   typeof vi.fn<
     (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
@@ -102,15 +123,17 @@ beforeEach(() => {
   vi.stubGlobal('fetch', fetchMock);
   fetchMock.mockImplementation((input) => {
     const url = String(input);
+    if (url.endsWith('/next')) {
+      // A Then pill's read (issues #752, #753): each tab its own offer.
+      return Promise.resolve(
+        okResponse(url.startsWith('/api/series/') ? SERIES_NEXT : MOVIE_NEXT)
+      );
+    }
     if (url.startsWith('/api/series/genre-less')) {
       return Promise.resolve(okResponse(OTHER));
     }
     if (url.startsWith('/api/series/genre/')) {
       return Promise.resolve(okResponse(DRAMA));
-    }
-    if (url.endsWith('/next')) {
-      // The first Then pill's read (issue #752): nothing to offer.
-      return Promise.resolve(okResponse({ total: 0, genres: [] }));
     }
     if (url.startsWith('/api/genre/')) {
       return Promise.resolve(okResponse(ACTION));
@@ -277,5 +300,65 @@ describe('GenrePage — without a tab', () => {
 
     await waitFor(() => expect(pathname()).toBe('/'));
     expect(search()).toBe('');
+  });
+});
+
+// 80, Second genre, Phase 3 (issue #753): under the Series tab the **Then
+// pill** reads the series `next` route, and switching tabs reads that tab's
+// **Next genres** again.
+
+/** Every Then pill read the page has asked for, in order. */
+function nextRequests(): string[] {
+  return fetchMock.mock.calls
+    .map(([input]) => String(input))
+    .filter((url) => url.endsWith('/next'));
+}
+
+/** Lets a test move the URL on, the way the Library tab switch does. */
+let goTo: (url: string) => void;
+
+function Navigator() {
+  const navigate = useNavigate();
+  goTo = (url: string) => navigate(url, { replace: true });
+  return null;
+}
+
+function renderSwitchable(url: string) {
+  return render(
+    <MemoryRouter initialEntries={[url]}>
+      <ThemeProvider theme={theme}>
+        <Routes>
+          <Route path="/genre/:name" element={<GenrePage />} />
+        </Routes>
+        <Navigator />
+      </ThemeProvider>
+    </MemoryRouter>
+  );
+}
+
+describe('GenrePage — the Then pill on series', () => {
+  it('reads the series next route under the Series tab and draws the pill', async () => {
+    renderPage('/genre/Drama?tab=series');
+
+    expect(
+      await screen.findByRole('button', { name: 'Then: Any' })
+    ).toBeDefined();
+    expect(nextRequests()).toEqual(['/api/series/genre/Drama/next']);
+  });
+
+  it('reads the Next genres again when the tab switches', async () => {
+    renderSwitchable('/genre/Drama');
+    await screen.findByRole('button', { name: 'Then: Any' });
+    expect(nextRequests()).toEqual(['/api/genre/Drama/next']);
+
+    act(() => goTo('/genre/Drama?tab=series'));
+
+    await waitFor(() => expect(nextRequests()).toHaveLength(2));
+    expect(nextRequests()[1]).toBe('/api/series/genre/Drama/next');
+
+    act(() => goTo('/genre/Drama'));
+
+    await waitFor(() => expect(nextRequests()).toHaveLength(3));
+    expect(nextRequests()[2]).toBe('/api/genre/Drama/next');
   });
 });
