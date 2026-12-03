@@ -33,7 +33,9 @@
             flex: 0 0 auto;
             display: flex;
             align-items: center;
+            flex-wrap: wrap;
             gap: 18px;
+            row-gap: var(--space-3);
             padding: var(--space-4) var(--space-6);
             border-bottom: 1px solid var(--color-border-soft);
             background: rgba(20, 17, 13, 0.85);
@@ -98,61 +100,78 @@
               {{ genre.countLabel }}
             </div>
           </div>
-          <div style="flex: 1 1 auto"></div>
-          <dc-import
-            name="mol.SearchBar"
-            value="{{ genre.search }}"
-            on-input="{{ genre.onSearch }}"
-            placeholder="{{ genre.searchPlaceholder }}"
-            grow="{{ false }}"
-            max-width="250"
-            hint-size="250px,46px"
-          ></dc-import>
-          <!-- The first Then pill (design log 80), captioned "{Genre} with" (issue 760): drawn once its read lands and some title
+          <!-- The Header fit (log 73), on this header since issue 761: no spacer; the
+               search keeps the first line at its right, and the Genre header end (the
+               Then pills and Sort, one box, never split or shrunk) sits beside it while
+               the line holds it, else moves whole to a second line, right-aligned,
+               12px below. -->
+          <div style="margin-left: auto; flex: 0 1 250px; min-width: 0">
+            <dc-import
+              name="mol.SearchBar"
+              value="{{ genre.search }}"
+              on-input="{{ genre.onSearch }}"
+              placeholder="{{ genre.searchPlaceholder }}"
+              grow="{{ false }}"
+              max-width="250"
+              hint-size="250px,46px"
+            ></dc-import>
+          </div>
+          <div
+            style="
+              display: flex;
+              align-items: center;
+              gap: 18px;
+              flex: 0 0 auto;
+              flex-wrap: nowrap;
+              margin-left: auto;
+            "
+          >
+            <!-- The first Then pill (design log 80), captioned "{Genre} with" (issue 760): drawn once its read lands and some title
                in the Genre has a second genre; never on the Other pages. Any, then the
                Next genres busiest first. -->
-          <sc-if
-            value="{{ genre.showThen1 }}"
-            hint-placeholder-val="{{ false }}"
-          >
-            <dc-import
-              name="mol.FilterDropdown"
-              label="{{ genre.then1.caption }}"
-              value="{{ genre.then1.value }}"
-              options="{{ genre.then1.options }}"
-              open="{{ genre.then1.open }}"
-              on-toggle="{{ genre.then1.onToggle }}"
-              menu-width="220"
-              hint-size="210px,46px"
-            ></dc-import>
-          </sc-if>
-          <!-- The second Then pill, captioned "and": drawn when a second is picked and some title in
+            <sc-if
+              value="{{ genre.showThen1 }}"
+              hint-placeholder-val="{{ false }}"
+            >
+              <dc-import
+                name="mol.FilterDropdown"
+                label="{{ genre.then1.caption }}"
+                value="{{ genre.then1.value }}"
+                options="{{ genre.then1.options }}"
+                open="{{ genre.then1.open }}"
+                on-toggle="{{ genre.then1.onToggle }}"
+                menu-width="220"
+                hint-size="210px,46px"
+              ></dc-import>
+            </sc-if>
+            <!-- The second Then pill, captioned "and": drawn when a second is picked and some title in
                that chain has a third genre. -->
-          <sc-if
-            value="{{ genre.showThen2 }}"
-            hint-placeholder-val="{{ false }}"
-          >
+            <sc-if
+              value="{{ genre.showThen2 }}"
+              hint-placeholder-val="{{ false }}"
+            >
+              <dc-import
+                name="mol.FilterDropdown"
+                label="{{ genre.then2.caption }}"
+                value="{{ genre.then2.value }}"
+                options="{{ genre.then2.options }}"
+                open="{{ genre.then2.open }}"
+                on-toggle="{{ genre.then2.onToggle }}"
+                menu-width="220"
+                hint-size="150px,46px"
+              ></dc-import>
+            </sc-if>
             <dc-import
               name="mol.FilterDropdown"
-              label="{{ genre.then2.caption }}"
-              value="{{ genre.then2.value }}"
-              options="{{ genre.then2.options }}"
-              open="{{ genre.then2.open }}"
-              on-toggle="{{ genre.then2.onToggle }}"
+              label="Sort"
+              value="{{ genre.sortValue }}"
+              options="{{ genre.sortOptions }}"
+              open="{{ genre.sortOpen }}"
+              on-toggle="{{ genre.onToggleSort }}"
               menu-width="220"
-              hint-size="150px,46px"
+              hint-size="190px,46px"
             ></dc-import>
-          </sc-if>
-          <dc-import
-            name="mol.FilterDropdown"
-            label="Sort"
-            value="{{ genre.sortValue }}"
-            options="{{ genre.sortOptions }}"
-            open="{{ genre.sortOpen }}"
-            on-toggle="{{ genre.onToggleSort }}"
-            menu-width="220"
-            hint-size="190px,46px"
-          ></dc-import>
+          </div>
         </header>
         <div style="flex: 1 1 auto; overflow-y: auto">
           <dc-import

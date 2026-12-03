@@ -1388,6 +1388,16 @@ pills** are captioned in words a parent reads as one phrase:
 | **Then pill** (updated)   | Since issue 760 captioned not _Then_ but, on the first, the page's **Genre** then _with_ (`Horror with`, `Science Fiction with`), and on the second _and_. The caption is its accessible name. The control keeps its name in code and docs. |
 | **Genre chain** (updated) | Since issue 760 worded as the pills read it, `Horror with Comedy and Drama` (`genreChainLabel`), in the grid's empty states.                                                                                                                |
 
+## Genre header fit
+
+Issue 761, initiative `genre-header-fit`: log 73's **Header fit** brought to
+the **Genre header**, after the width check on issue 760.
+
+| Term                       | Definition                                                                                                                                                                                                                                                                                 |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Genre header end** (new) | The **Genre header**'s **Then pills** and Sort as one unit, never split and never shrunk: at the right of the first line while it fits, else moved whole to a second line, right-aligned, 12px below. The **Search bar** stays on the first line. `GenreLayout`'s `headerEnd` box in code. |
+| **Genre header** (updated) | Since issue 761 it wraps by content: Back, the heading and the **Search bar** on the first line, the **Genre header end** beside them or under them.                                                                                                                                       |
+
 ## Relationships
 
 - A **Genre chain** starts at the **Genre page**'s own **Genre**, then the **Second genre** and the **Third genre** as far as they are picked; each **Then pill** offers only the **Next genres** of the chain before it (new, log 80).
