@@ -108,7 +108,7 @@
             max-width="250"
             hint-size="250px,46px"
           ></dc-import>
-          <!-- The first Then pill (design log 80): drawn once its read lands and some title
+          <!-- The first Then pill (design log 80), captioned "{Genre} with" (issue 760): drawn once its read lands and some title
                in the Genre has a second genre; never on the Other pages. Any, then the
                Next genres busiest first. -->
           <sc-if
@@ -117,16 +117,16 @@
           >
             <dc-import
               name="mol.FilterDropdown"
-              label="Then"
+              label="{{ genre.then1.caption }}"
               value="{{ genre.then1.value }}"
               options="{{ genre.then1.options }}"
               open="{{ genre.then1.open }}"
               on-toggle="{{ genre.then1.onToggle }}"
               menu-width="220"
-              hint-size="150px,46px"
+              hint-size="210px,46px"
             ></dc-import>
           </sc-if>
-          <!-- The second Then pill: drawn when a second is picked and some title in
+          <!-- The second Then pill, captioned "and": drawn when a second is picked and some title in
                that chain has a third genre. -->
           <sc-if
             value="{{ genre.showThen2 }}"
@@ -134,7 +134,7 @@
           >
             <dc-import
               name="mol.FilterDropdown"
-              label="Then"
+              label="{{ genre.then2.caption }}"
               value="{{ genre.then2.value }}"
               options="{{ genre.then2.options }}"
               open="{{ genre.then2.open }}"

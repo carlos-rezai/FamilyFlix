@@ -531,8 +531,11 @@
         // A Then pill's model, or null when it is not drawn: nothing to offer at the chain so far. In the
         // app it is also not drawn until its read lands, and a failed read draws none unless its genre is
         // already in the URL, then drawn with Any alone.
-        thenPill(chain,picked,which,onPick){ const next=this.nextGenres(chain); if(!next.length) return null;
-          return { value:picked||'Any', open:this.state.openDrop===which, onToggle:()=>this.toggleThen(which),
+        // A chain in the pills' words: Horror with Comedy and Drama.
+        chainWords(chain){ return chain.length<2?chain.join(''):chain[0]+' with '+chain.slice(1).join(' and '); }
+        // caption: the first pill's is the Genre then "with", the second's "and" (issue 760).
+        thenPill(chain,picked,which,onPick,caption){ const next=this.nextGenres(chain); if(!next.length) return null;
+          return { caption, value:picked||'Any', open:this.state.openDrop===which, onToggle:()=>this.toggleThen(which),
             options:[{label:'Any',count:this.genreChainTitles(chain).length,selected:!picked,onSelect:()=>onPick(null)},
               ...next.map(n=>({label:n.name,count:n.count,selected:n.name===picked,onSelect:()=>onPick(n.name)}))] }; }
         onGenreSearch(e){ this.setState({genreSearch:e.target.value}); }
@@ -1112,14 +1115,14 @@
               movies:this.genrePageViews(), noResults:this.genrePageMovies().length===0,
               // The two Then pills (design log 80), each drawn only with something to offer.
               ...(function(self){ const g=s.genreView, other=s.genreOther;
-                const first=other?null:self.thenPill([g],s.genreSecond,'then1',v=>self.setGenreSecond(v));
-                const second=other||!s.genreSecond?null:self.thenPill([g,s.genreSecond],s.genreThird,'then2',v=>self.setGenreThird(v));
+                const first=other?null:self.thenPill([g],s.genreSecond,'then1',v=>self.setGenreSecond(v),g+' with');
+                const second=other||!s.genreSecond?null:self.thenPill([g,s.genreSecond],s.genreThird,'then2',v=>self.setGenreThird(v),'and');
                 const chain=self.genreChain(), picked=chain.length>1, q=s.genreSearch.trim();
                 return { showThen1:!!first, then1:first||{}, showThen2:!!second, then2:second||{},
                   // The empty grid: a pick's two wordings, else today's search one.
                   noResultsBody: picked
-                    ? (q ? 'Nothing in '+chain.join(', then ')+' matches “'+s.genreSearch+'”.'
-                         : 'No '+(s.genreKind==='series'?'series':'movies')+' are filed as '+chain.join(', then ')+'.')
+                    ? (q ? 'Nothing in '+self.chainWords(chain)+' matches “'+s.genreSearch+'”.'
+                         : 'No '+(s.genreKind==='series'?'series':'movies')+' are filed as '+self.chainWords(chain)+'.')
                     : 'Nothing in '+(g||'')+' matches “'+s.genreSearch+'”.' }; })(this),
             },
             // header
