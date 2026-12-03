@@ -90,3 +90,31 @@ describe('toGenreQueryParams — the round trip', () => {
     }
   );
 });
+
+describe('toGenreQueryParams — the Second genre (issue #752)', () => {
+  it('writes the Second genre as ?second=', () => {
+    expect(written({ sort: DEFAULT_MOVIE_SORT, second: 'Comedy' })).toBe(
+      'second=Comedy'
+    );
+  });
+
+  it('writes it beside the search and the sort, encoded', () => {
+    const params = toGenreQueryParams({
+      sort: 'a-z',
+      search: 'vampire',
+      second: 'Science Fiction',
+    });
+    expect(params.get('second')).toBe('Science Fiction');
+    expect(params.get('q')).toBe('vampire');
+    expect(params.get('sort')).toBe('a-z');
+  });
+
+  it('round-trips a query with a Second genre', () => {
+    const query: GenreQuery = {
+      sort: 'year',
+      search: 'night',
+      second: 'Comedy',
+    };
+    expect(parseGenreQuery(toGenreQueryParams(query))).toEqual(query);
+  });
+});

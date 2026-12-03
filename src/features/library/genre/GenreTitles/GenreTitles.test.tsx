@@ -742,3 +742,27 @@ describe('GenreTitles — TMDB ratings on the cards', () => {
     expect(genreRequests()).toHaveLength(reads);
   });
 });
+
+describe('GenreTitles — the Second genre (issue #752)', () => {
+  it('forwards ?second= to the existing Genre read', async () => {
+    serve(NARROWED);
+
+    await loadGenre('/genre/Action?sort=a-z&second=Comedy');
+
+    expect(genreRequests()).toHaveLength(1);
+    expect(requestedPath()).toBe('/api/genre/Action');
+    expect(requestedQuery().get('second')).toBe('Comedy');
+    expect(requestedQuery().get('sort')).toBe('a-z');
+  });
+
+  it('asks again when the Second genre is picked', async () => {
+    serveInTurn(ACTION, NARROWED);
+    const { result } = await loadGenre('/genre/Action');
+
+    act(() => goTo('/genre/Action?second=Comedy'));
+
+    await waitFor(() => expect(result.current.titles).toHaveLength(2));
+    expect(genreRequests()).toHaveLength(2);
+    expect(requestedQuery(1).get('second')).toBe('Comedy');
+  });
+});

@@ -145,3 +145,22 @@ describe('parseGenreQuery — a hostile or stale URL', () => {
     });
   });
 });
+
+describe('parseGenreQuery — the Second genre (issue #752)', () => {
+  it('reads ?second= as the Second genre picked, and an empty one as none', () => {
+    expect(parseGenreQuery(params('?second=Comedy'))).toEqual({
+      sort: 'recently-added',
+      second: 'Comedy',
+    });
+    // An empty one is no pick, omitted.
+    const unpicked = parseGenreQuery(params('?second=&sort=a-z'));
+    expect(unpicked).toEqual({ sort: 'a-z' });
+    expect('second' in unpicked).toBe(false);
+  });
+
+  it('reads it beside the search and the sort', () => {
+    expect(
+      parseGenreQuery(params('?q=vampire&sort=a-z&second=Comedy'))
+    ).toEqual({ sort: 'a-z', search: 'vampire', second: 'Comedy' });
+  });
+});
