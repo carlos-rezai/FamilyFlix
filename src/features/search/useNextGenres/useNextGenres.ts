@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 
 import { useLibraryTab } from '@/hooks/useLibraryTab/useLibraryTab';
 import type { GenreListPayload } from '@/types';
-import { fetchNextGenres } from '../api/api';
+import { fetchNextGenres, fetchNextSeriesGenres } from '../api/api';
 
 /** What a **Then pill** holds before, or instead of, a list: nothing to offer. */
 const NO_GENRES: GenreListPayload = { total: 0, genres: [] };
@@ -48,7 +48,9 @@ export function useNextGenres(
     }
     let current = true;
 
-    fetchNextGenres(genre, series, second)
+    (series ? fetchNextSeriesGenres : fetchNextGenres)(
+      second === undefined ? [genre] : [genre, second]
+    )
       .then((list) => {
         if (current) {
           setRead({ genre, second, series, list, failed: false });

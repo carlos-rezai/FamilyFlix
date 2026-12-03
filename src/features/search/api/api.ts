@@ -37,19 +37,40 @@ export async function fetchSeriesGenreList(): Promise<GenreListPayload> {
   return (await response.json()) as GenreListPayload;
 }
 
+/** The films' Genre pages, whose `next` reads the **Next genres**. */
+const GENRE_ENDPOINT = '/api/genre';
+
+/** The series' Genre pages: the same `next`, counted in series. */
+const SERIES_GENRE_ENDPOINT = '/api/series/genre';
+
 /**
- * Loads the **Next genres** after a Genre: the genres titles filed under it
- * first carry next, counted, with how many titles begin with it. What the
- * Genre page's first **Then pill** offers: films, or series under `series`.
- * With a `second`, the genres after that chain instead: what the second
- * **Then pill** offers. Rejects if the route answers with anything but a 2xx.
+ * Loads the **Next genres** after a **Genre chain**: the genres the films that
+ * begin with it carry next, counted, with how many films begin with it. The
+ * chain is the Genre for the first **Then pill**, and the Genre and the
+ * **Second genre** for the second. Rejects if the route answers with anything
+ * but a 2xx.
  */
-export async function fetchNextGenres(
-  genre: string,
-  series = false,
-  second?: string
+export function fetchNextGenres(
+  chain: readonly string[]
 ): Promise<GenreListPayload> {
-  const base = series ? '/api/series/genre' : '/api/genre';
+  return fetchNext(GENRE_ENDPOINT, chain);
+}
+
+/**
+ * Loads the series' **Next genres** after a **Genre chain**:
+ * `fetchNextGenres`' contract over the other shelf, counted in series.
+ */
+export function fetchNextSeriesGenres(
+  chain: readonly string[]
+): Promise<GenreListPayload> {
+  return fetchNext(SERIES_GENRE_ENDPOINT, chain);
+}
+
+/** `<base>/<first>/next`, with `?second=` when the chain has a second. */
+async function fetchNext(
+  base: string,
+  [genre, second]: readonly string[]
+): Promise<GenreListPayload> {
   const after =
     second === undefined ? '' : `?second=${encodeURIComponent(second)}`;
   const endpoint = `${base}/${encodeURIComponent(genre)}/next${after}`;

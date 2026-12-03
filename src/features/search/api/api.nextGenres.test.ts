@@ -40,7 +40,7 @@ describe('fetchNextGenres', () => {
   it('GETs the Genre’s next route and returns the payload it answers with', async () => {
     fetchMock.mockResolvedValue(okResponse(NEXT));
 
-    const list = await fetchNextGenres('Horror');
+    const list = await fetchNextGenres(['Horror']);
 
     expect(onlyRequestUrl()).toBe('/api/genre/Horror/next');
     expect(list).toEqual(NEXT);
@@ -49,7 +49,7 @@ describe('fetchNextGenres', () => {
   it('encodes a Genre with a space in it', async () => {
     fetchMock.mockResolvedValue(okResponse(NEXT));
 
-    await fetchNextGenres('Science Fiction');
+    await fetchNextGenres(['Science Fiction']);
 
     expect(onlyRequestUrl()).toBe('/api/genre/Science%20Fiction/next');
   });
@@ -57,6 +57,6 @@ describe('fetchNextGenres', () => {
   it('throws on a failed response', async () => {
     fetchMock.mockResolvedValue(serverErrorResponse());
 
-    await expect(fetchNextGenres('Horror')).rejects.toThrow();
+    await expect(fetchNextGenres(['Horror'])).rejects.toThrow();
   });
 });
