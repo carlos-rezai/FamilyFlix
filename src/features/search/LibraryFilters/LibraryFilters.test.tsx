@@ -473,12 +473,14 @@ describe('LibraryFilters — the genre list', () => {
     expect(ticked[0].textContent).toContain('Drama');
   });
 
-  it('asks for the list once, and not again as the query changes', async () => {
+  it('asks for the list once, and not again as the URL changes', async () => {
     await renderFilters('/');
     await openGenre();
 
+    // A pick opens the Genre page (issue #758), which writes no ?genre=, so
+    // the pill still reads All Genres on the next open.
     fireEvent.click(optionRow('Drama'));
-    await openGenre('Drama');
+    await openGenre();
     fireEvent.click(optionRow('Action'));
 
     // The counts must not reshuffle under a finger already reaching for them.

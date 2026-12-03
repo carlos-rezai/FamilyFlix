@@ -1,7 +1,9 @@
+import { useNavigate } from 'react-router-dom';
+
 import { FilterDropdown } from '@/components';
 import { useLibraryTab } from '@/hooks/useLibraryTab/useLibraryTab';
 import { useRowView } from '@/hooks/useRowView/useRowView';
-import { allTitlesLabel } from '@/utils';
+import { allTitlesLabel, genrePath } from '@/utils';
 
 import {
   genreLabel,
@@ -36,7 +38,10 @@ import { useLibraryQuery } from '../useLibraryQuery/useLibraryQuery';
  * The Genre pill also chooses how the tab is browsed (log 73): its value is
  * the URL's genre, else the tab's **Row view**, and it is not drawn while
  * neither is known. A **View row** takes `?genre=` off and saves the tab's
- * view, with no snackbar; a genre writes `?genre=` alone and leaves the view.
+ * view, with no snackbar; a genre opens its **Genre page** (issue #758), as
+ * its row's **View all** does, carrying only the **Carried sort** and the tab.
+ * It pushes rather than writing `?genre=`, so the home's URL is left as it was
+ * and Back returns to it; the view is left alone.
  *
  * The rating pill is the one that wears a ★ instead of a caption: `label` still
  * supplies its accessible name, so hiding the words on screen never leaves it
@@ -48,6 +53,7 @@ import { useLibraryQuery } from '../useLibraryQuery/useLibraryQuery';
  */
 export function LibraryFilters() {
   const { query, setSort, setGenre, setRating } = useLibraryQuery();
+  const navigate = useNavigate();
   const genres = useGenreList();
   const tab = useLibraryTab();
   const allTitles = allTitlesLabel(tab);
@@ -59,7 +65,7 @@ export function LibraryFilters() {
 
   const select = (chosen: GenreSelection) => {
     if ('genre' in chosen) {
-      setGenre(chosen.genre);
+      navigate(genrePath(chosen.genre, { sort: query.sort, tab }));
       return;
     }
     setGenre('');
