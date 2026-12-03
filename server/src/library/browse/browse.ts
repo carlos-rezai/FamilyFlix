@@ -8,6 +8,7 @@ import {
   type MovieQuery,
 } from '@/types';
 import type { MovieReader, MovieRow } from '../read/read';
+import { genreChainSql, rankedGenresSql } from '../genreChainSql/genreChainSql';
 
 /**
  * "Started but not finished" — the rule the Continue Watching row is defined by,
@@ -24,33 +25,6 @@ const IN_PROGRESS = 'm.watched = 0 AND m.resume_position_seconds > 0';
 
 /** A film filed under no genre: the **Other row**'s clause. */
 const GENRE_LESS = 'm.id NOT IN (SELECT mg.movie_id FROM movie_genres mg)';
-
-/**
- * Each film's genres with their **rank**: 0 for the first in its **Genre
- * order**, counted over `position` so a gap in the stored positions never
- * shifts a rank. The **Genre chain** and the **Next genres** both read it.
- */
-const RANKED_GENRES =
-  'SELECT mg.movie_id AS movie_id, g.id AS genre_id, g.name AS name, ' +
-  'ROW_NUMBER() OVER (PARTITION BY mg.movie_id ORDER BY mg.position) - 1 AS rank ' +
-  'FROM movie_genres mg JOIN genres g ON g.id = mg.genre_id';
-
-/**
- * The **Genre chain**'s clause: one term per name, each keeping the films
- * filed under it at its rank, so the films kept begin with the chain in order.
- * Its parameters come back beside it, a name then its rank per term.
- */
-function genreChainSql(chain: string[]): { clause: string; params: unknown[] } {
-  const terms = chain.map(
-    () =>
-      `m.id IN (SELECT r.movie_id FROM (${RANKED_GENRES}) r ` +
-      'WHERE r.name = ? AND r.rank = ?)'
-  );
-  return {
-    clause: terms.join(' AND '),
-    params: chain.flatMap((name, rank) => [name, rank]),
-  };
-}
 
 /** `recently-added`'s body, named because `last-watched` ends with it. */
 const RECENTLY_ADDED = 'm.created_at DESC, m.id';
@@ -148,7 +122,7 @@ function buildListQuery(
     whereParams.push(query.genre);
   }
   if (query.genreChain !== undefined && query.genreChain.length > 0) {
-    const chain = genreChainSql(query.genreChain);
+    const chain = genreChainSql('movie', query.genreChain);
     where.push(chain.clause);
     whereParams.push(...chain.params);
   }
@@ -267,7 +241,7 @@ export function createBrowse(
    * the next rank included. A chain no title begins with is `0` and `[]`.
    */
   function listNextGenres(chain: string[]): GenreListPayload {
-    const { clause, params } = genreChainSql(chain);
+    const { clause, params } = genreChainSql('movie', chain);
     const inChain = clause === '' ? '' : `WHERE ${clause}`;
     const { total } = db
       .prepare(`SELECT COUNT(*) AS total FROM movies m ${inChain}`)
@@ -275,8 +249,8 @@ export function createBrowse(
     const genres = db
       .prepare(
         `SELECT r.genre_id AS id, r.name AS name, COUNT(*) AS count ` +
-          `FROM (${RANKED_GENRES}) r ` +
-          `WHERE r.rank = ? AND r.movie_id IN (SELECT m.id FROM movies m ${inChain}) ` +
+          `FROM (${rankedGenresSql('movie')}) r WHERE r.rank = ? ` +
+          `AND r.title_id IN (SELECT m.id FROM movies m ${inChain}) ` +
           'GROUP BY r.genre_id, r.name ORDER BY COUNT(*) DESC, r.name'
       )
       .all(chain.length, ...params) as GenreCount[];
