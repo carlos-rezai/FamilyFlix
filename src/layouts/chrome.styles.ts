@@ -44,11 +44,6 @@ export const Header = styled.header`
   z-index: 40;
 `;
 
-/** Pushes the trailing header controls to the right edge. */
-export const Spacer = styled.div`
-  flex: 1 1 auto;
-`;
-
 /** The one thing that scrolls: everything the header is not. */
 export const Body = styled.div`
   flex: 1 1 auto;

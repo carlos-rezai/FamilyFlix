@@ -6,6 +6,7 @@ import { GenreBack } from '@/features/library/genre/GenreBack/GenreBack';
 import { GenreHeading } from '@/features/library/genre/GenreHeading/GenreHeading';
 import { GenreGrid } from '@/features/library/genre/GenreGrid/GenreGrid';
 import { GenreControls } from '@/features/search/GenreControls/GenreControls';
+import { GenreSearch } from '@/features/search/GenreSearch/GenreSearch';
 import { GenreLayout } from '@/layouts/GenreLayout/GenreLayout';
 
 /**
@@ -24,10 +25,11 @@ import { GenreLayout } from '@/layouts/GenreLayout/GenreLayout';
  * nothing, and reads neither the path nor the query. Both halves ask
  * `useGenreTitles()` for what they need.
  *
- * The controls sit inside that provider too, but they are not fed by it: they
- * read and write the URL, and the provider reloads because the URL changed. So
- * a search settling or an order being chosen refetches the genre once, and the
- * count line the header prints comes from the same answer the grid did.
+ * The search and the controls sit inside that provider too, in the layout's
+ * start and end slots, but they are not fed by it: they read and write the
+ * URL, and the provider reloads because the URL changed. So a search settling
+ * or an order being chosen refetches the genre once, and the count line the
+ * header prints comes from the same answer the grid did.
  */
 export interface GenrePageProps {
   /**
@@ -43,6 +45,7 @@ export default function GenrePage({ mode = 'genre' }: GenrePageProps) {
       <GenreLayout
         back={<GenreBack />}
         heading={<GenreHeading />}
+        headerStart={<GenreSearch />}
         headerEnd={<GenreControls />}
       >
         <GenreGrid />

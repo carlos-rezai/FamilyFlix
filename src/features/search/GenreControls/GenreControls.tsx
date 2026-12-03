@@ -1,56 +1,47 @@
 import { useParams } from 'react-router-dom';
 
-import { FilterDropdown, SearchBar } from '@/components';
+import { FilterDropdown } from '@/components';
 import { sortLabel, sortOptions } from '../sortOptions/sortOptions';
 import { useGenreQuery } from '../useGenreQuery/useGenreQuery';
 import { useNextGenres } from '../useNextGenres/useNextGenres';
 import { ThenPill, thenPillDrawn } from '../ThenPill/ThenPill';
-import { useSettledText } from '../useSettledText/useSettledText';
 
 /**
- * The genre header's controls — the trailing slot of `GenreLayout`, holding
- * the search box, up to two **Then pills** and the Sort pill in the
- * prototype's order and at its widths (`page.GenrePage.dc.html`).
+ * The genre header's trailing controls: the `headerEnd` slot of `GenreLayout`,
+ * the **Genre header end**, holding up to two **Then pills** and the Sort pill
+ * in the prototype's order and at its widths (`page.GenrePage.dc.html`). The
+ * search is `GenreSearch`'s, in the start slot (issue 761).
  *
- * One feature component rather than two because the prototype renders them as
- * siblings of the header's flex row, so this returns a fragment and adds no
- * wrapper that would take them out of it — the same shape as `LibraryFilters`.
+ * It returns a fragment and adds no wrapper: the layout's end box is what holds
+ * the controls together as one unit, the same shape as `LibraryFilters`.
  *
  * It takes no props and reads the URL itself, exactly as the home's controls
- * do. The genre is the path, so the box can name the shelf it narrows —
- * "Search in Action", not "Search your movies", because the caption is the only
- * thing on screen that says this search is the narrower one. Arriving is a
- * fresh search: the home's term is not in this URL, so the box opens empty and
- * the shelf the parent asked to see whole opens whole.
- *
- * The Sort pill offers the same five orders as the home. A genre is a different
- * shelf, not a different vocabulary, so nothing is renamed on the way in and
- * `sortOptions` is shared rather than copied. There is no Genre pill, because
- * the genre is the screen, and no rating pill, because this screen has no
- * rating filter to write a cut-off from.
+ * do. The Sort pill offers the same five orders as the home. A genre is a
+ * different shelf, not a different vocabulary, so nothing is renamed on the way
+ * in and `sortOptions` is shared rather than copied. There is no Genre pill,
+ * because the genre is the screen, and no rating pill, because this screen has
+ * no rating filter to write a cut-off from.
  *
  * Each control writes its own parameter through `useGenreQuery` and reads back
- * only what the URL is carrying, so choosing an order can't drop a search and a
- * settling search can't drop the order.
+ * only what the URL is carrying, so choosing an order can't drop a search or a
+ * pick.
  *
- * Between the two sits the first **Then pill** (design log 80), drawn once its
- * read of the **Next genres** lands and only with something to offer: _Any_,
- * then the genres the Genre's titles carry next. A pick writes `?second=`.
- * After it, the second **Then pill**, drawn only with a second picked and the
- * third rank's genres to offer; its pick writes `?third=`. Each is a
- * `ThenPill`, which owns when it is drawn, a failed read included. The first
- * is captioned with the Genre and _with_ (`Horror with`), the second _and_, so
- * the header reads as one phrase (issue #760).
+ * Before the Sort pill sits the first **Then pill** (design log 80), drawn once
+ * its read of the **Next genres** lands and only with something to offer:
+ * _Any_, then the genres the Genre's titles carry next. A pick writes
+ * `?second=`. After it, the second **Then pill**, drawn only with a second
+ * picked and the third rank's genres to offer; its pick writes `?third=`. Each
+ * is a `ThenPill`, which owns when it is drawn, a failed read included. The
+ * first is captioned with the Genre and _with_ (`Horror with`), the second
+ * _and_, so the header reads as one phrase (issue #760).
  */
 export function GenreControls() {
   const { name } = useParams<{ name: string }>();
-  const { query, setSearch, setSort, setSecond, setThird } = useGenreQuery();
+  const { query, setSort, setSecond, setThird } = useGenreQuery();
 
-  // Decoded by the router, which is what lets a genre with a space in it
-  // ("Science Fiction") be named in the caption the way it is written.
+  // Decoded by the router, so a genre with a space in it is captioned as written.
   const genre = name ?? '';
 
-  const [text, setText] = useSettledText(query.search ?? '', setSearch);
   // The Other page has no Genre to read after, so it asks nothing.
   const next = useNextGenres(genre === '' ? null : [genre]);
   // Without a second picked the third is never read.
@@ -60,12 +51,6 @@ export function GenreControls() {
 
   return (
     <>
-      <SearchBar
-        value={text}
-        placeholder={`Search in ${genre}`}
-        maxWidth={250}
-        onChange={setText}
-      />
       <ThenPill
         caption={`${genre} with`}
         read={next}
