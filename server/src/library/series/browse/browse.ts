@@ -11,6 +11,7 @@ import {
   type SeriesHomePayload,
   type SeriesRowsPayload,
 } from '@/types';
+import { genreChain } from '@/utils/genreChain/genreChain';
 import type { EpisodeRow, SeriesReader, SeriesRow } from '../read/read';
 import { highestRatedSql, shownRatingSql } from '../../browse/browse';
 import { HOME_ROW_LIMIT } from '../../home/home';
@@ -327,12 +328,7 @@ export function createSeriesBrowse(
           tmdbRatings(),
           query.second === undefined
             ? {}
-            : {
-                genreChain:
-                  query.third === undefined
-                    ? [name, query.second]
-                    : [name, query.second, query.third],
-              }
+            : { genreChain: genreChain(name, query) }
         ),
       };
     },

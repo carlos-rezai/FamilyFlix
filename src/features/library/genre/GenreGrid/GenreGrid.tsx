@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 
 import { LoadMessage } from '@/components';
-import { moviePath, seriesPath } from '@/utils';
+import { genreChain, moviePath, seriesPath } from '@/utils';
 import { LibraryGrid } from '../../LibraryGrid/LibraryGrid';
 import { useGenreTitles } from '../GenreTitles/GenreTitles';
 import { genreChainLabel } from '../genreChainLabel/genreChainLabel';
@@ -53,14 +53,12 @@ export function GenreGrid() {
   if (titles.length === 0) {
     // A settled query holds a search or holds nothing; there is no empty one to
     // tell apart, because the parser already dropped it.
-    const { search, second, third } = query;
+    const { search, second } = query;
 
     // A **Genre chain** that kept nothing names the chain. The total stays
     // the whole Genre's, so it never decides between these two.
     if (second !== undefined) {
-      const chain = genreChainLabel(
-        third === undefined ? [genre, second] : [genre, second, third]
-      );
+      const chain = genreChainLabel(genreChain(genre, query));
       return (
         <LoadMessage
           title="No matches"

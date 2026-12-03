@@ -3,6 +3,7 @@ import {
   type GenrePayload,
   type GenreQuery,
 } from '@/types';
+import { genreChain } from '@/utils/genreChain/genreChain';
 import type { Browse } from '../browse/browse';
 
 /** The genre-page aggregate: one genre in full, in one call. */
@@ -48,6 +49,8 @@ export function createGenre(browse: Browse): GenreAggregate {
   ): GenrePayload {
     const genre = browse.listGenres().find((entry) => entry.name === name);
     const { second, third, ...rest } = query;
+    // A chain of the Genre alone would mean _filed first under it_, so it is
+    // passed only once a second is picked.
 
     return {
       genre: name,
@@ -58,10 +61,7 @@ export function createGenre(browse: Browse): GenreAggregate {
         genre: name,
         ...(second === undefined
           ? {}
-          : {
-              genreChain:
-                third === undefined ? [name, second] : [name, second, third],
-            }),
+          : { genreChain: genreChain(name, { second, third }) }),
       }),
     };
   }
