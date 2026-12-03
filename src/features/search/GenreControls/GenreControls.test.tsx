@@ -12,6 +12,7 @@ import {
 
 import { GenreControls } from './GenreControls';
 import { theme } from '@/styles/theme';
+import { okResponse } from '@/test-support/fakeResponse/fakeResponse';
 
 /** How long the typing has to stop for before the URL is written. */
 const DEBOUNCE_MS = 250;
@@ -64,19 +65,31 @@ function UrlProbe() {
 beforeEach(() => {
   urlLog = [];
   vi.useFakeTimers();
+  // The Next genres answer an empty list, so no Then pill is drawn and the
+  // claims below stand on the search box and the Sort pill alone.
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() => Promise.resolve(okResponse({ total: 0, genres: [] })))
+  );
 });
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 /**
  * The controls mounted on the genre route, with the home and a movie routed
  * beside them, so arriving and leaving are real navigations rather than a
- * remount at a different address.
+ * remount at a different address; handed back once the Next genres land.
+ *
+ * `useNextGenres` fetches on mount, so its state update arrives after the
+ * synchronous render, outside `act`, which React is right to warn about. The
+ * settle belongs here rather than in the hook, which is behaving correctly: a
+ * header that renders before its Then pill's read arrives is the point.
  */
-function renderControls(entries: string[] = ['/genre/Action']) {
-  return render(
+async function renderControls(entries: string[] = ['/genre/Action']) {
+  const view = render(
     <MemoryRouter initialEntries={entries} initialIndex={entries.length - 1}>
       <ThemeProvider theme={theme}>
         <Routes>
@@ -88,6 +101,8 @@ function renderControls(entries: string[] = ['/genre/Action']) {
       <UrlProbe />
     </MemoryRouter>
   );
+  await act(async () => undefined);
+  return view;
 }
 
 /** The search box, found the way a parent finds it — by the name it announces. */
@@ -147,45 +162,47 @@ function chooseSort(label: string, from?: string) {
 }
 
 describe('GenreControls — the search box', () => {
-  it('is labelled with the genre it searches inside', () => {
+  it('is labelled with the genre it searches inside', async () => {
     // “Search in Action”, not “Search your movies”: this box narrows one shelf,
     // and the caption is the only thing on screen that says so.
-    renderControls(['/genre/Action']);
+    await renderControls(['/genre/Action']);
 
     expect(box()).toBeTruthy();
   });
 
-  it('names a genre whose name has a space in it, decoded', () => {
-    renderControls(['/genre/Science%20Fiction']);
+  it('names a genre whose name has a space in it, decoded', async () => {
+    await renderControls(['/genre/Science%20Fiction']);
 
     expect(box('Science Fiction')).toBeTruthy();
   });
 
-  it('starts empty on a plain genre page', () => {
-    renderControls(['/genre/Action']);
+  it('starts empty on a plain genre page', async () => {
+    await renderControls(['/genre/Action']);
 
     expect(box().value).toBe('');
   });
 
-  it('starts empty even when the home was carrying a search', () => {
+  it('starts empty even when the home was carrying a search', async () => {
     // A fresh, narrower search: the home's term does not follow the parent into
     // the genre, so the shelf they asked to see whole opens whole.
-    renderControls(['/?q=lighthouse']);
+    await renderControls(['/?q=lighthouse']);
 
     press('Open genre');
+    // Arriving remounts the controls, whose read lands here.
+    await act(async () => undefined);
 
     expect(box().value).toBe('');
     expect(currentUrl()).toBe('/genre/Action');
   });
 
-  it('opens filled from the URL, so a shared or bookmarked search reads back', () => {
-    renderControls(['/genre/Action?q=north']);
+  it('opens filled from the URL, so a shared or bookmarked search reads back', async () => {
+    await renderControls(['/genre/Action?q=north']);
 
     expect(box().value).toBe('north');
   });
 
-  it('keeps up with the typing, showing each keystroke before anything is written', () => {
-    renderControls(['/genre/Action']);
+  it('keeps up with the typing, showing each keystroke before anything is written', async () => {
+    await renderControls(['/genre/Action']);
 
     type('n');
     expect(box().value).toBe('n');
@@ -201,8 +218,8 @@ describe('GenreControls — the search box', () => {
 });
 
 describe('GenreControls — when the query is written', () => {
-  it('writes nothing while the typing is still going', () => {
-    renderControls(['/genre/Action']);
+  it('writes nothing while the typing is still going', async () => {
+    await renderControls(['/genre/Action']);
 
     type('northwind');
     wait(DEBOUNCE_MS - 1);
@@ -210,8 +227,8 @@ describe('GenreControls — when the query is written', () => {
     expect(currentUrl()).toBe('/genre/Action');
   });
 
-  it('writes the term once the typing has stopped', () => {
-    renderControls(['/genre/Action']);
+  it('writes the term once the typing has stopped', async () => {
+    await renderControls(['/genre/Action']);
 
     type('northwind');
     wait(DEBOUNCE_MS);
@@ -219,10 +236,10 @@ describe('GenreControls — when the query is written', () => {
     expect(currentUrl()).toBe('/genre/Action?q=northwind');
   });
 
-  it('writes once for a burst of typing, not once per keystroke', () => {
+  it('writes once for a burst of typing, not once per keystroke', async () => {
     // Nine keystrokes, one settled query — the grid follows the typing shortly
     // after it stops rather than thrashing through it.
-    renderControls(['/genre/Action']);
+    await renderControls(['/genre/Action']);
 
     'northwind'.split('').forEach((_, index) => {
       type('northwind'.slice(0, index + 1));
@@ -233,9 +250,9 @@ describe('GenreControls — when the query is written', () => {
     expect(urlLog).toEqual(['/genre/Action', '/genre/Action?q=northwind']);
   });
 
-  it('takes the query back off the URL when the box is cleared', () => {
+  it('takes the query back off the URL when the box is cleared', async () => {
     // An unnarrowed genre is a clean “/genre/Action” — never “/genre/Action?q=”.
-    renderControls(['/genre/Action?q=north']);
+    await renderControls(['/genre/Action?q=north']);
 
     type('');
     wait(DEBOUNCE_MS);
@@ -243,8 +260,8 @@ describe('GenreControls — when the query is written', () => {
     expect(currentUrl()).toBe('/genre/Action');
   });
 
-  it('writes a term with a space in it so the URL carries it back intact', () => {
-    renderControls(['/genre/Action']);
+  it('writes a term with a space in it so the URL carries it back intact', async () => {
+    await renderControls(['/genre/Action']);
 
     type('comet season');
     wait(DEBOUNCE_MS);
@@ -253,19 +270,21 @@ describe('GenreControls — when the query is written', () => {
     expect(written.get('q')).toBe('comet season');
   });
 
-  it('resets the box when the settled query changes underneath it', () => {
-    renderControls(['/genre/Action?q=north']);
+  it('resets the box when the settled query changes underneath it', async () => {
+    await renderControls(['/genre/Action?q=north']);
 
     type('northwind');
     press('Open movie');
     press('Back');
+    // Arriving remounts the controls, whose read lands here.
+    await act(async () => undefined);
 
     expect(currentUrl()).toBe('/genre/Action?q=north');
     expect(box().value).toBe('north');
   });
 
-  it('costs no history, so one press of Back escapes a search of any length', () => {
-    renderControls(['/genre/Action']);
+  it('costs no history, so one press of Back escapes a search of any length', async () => {
+    await renderControls(['/genre/Action']);
 
     ['n', 'nor', 'north', 'northwind'].forEach((term) => {
       type(term);
@@ -274,6 +293,8 @@ describe('GenreControls — when the query is written', () => {
 
     press('Open movie');
     press('Back');
+    // Arriving remounts the controls, whose read lands here.
+    await act(async () => undefined);
     expect(currentUrl()).toBe('/genre/Action?q=northwind');
 
     // Nothing of the abandoned terms is left behind to walk back through.
@@ -283,21 +304,21 @@ describe('GenreControls — when the query is written', () => {
 });
 
 describe('GenreControls — the sort pill', () => {
-  it('shows the order a plain genre page is already in', () => {
-    renderControls(['/genre/Action']);
+  it('shows the order a plain genre page is already in', async () => {
+    await renderControls(['/genre/Action']);
 
     expect(pill('Recently Added').textContent).toContain('Recently Added');
   });
 
-  it('shows the order the URL is carrying', () => {
-    renderControls(['/genre/Action?sort=highest-rated']);
+  it('shows the order the URL is carrying', async () => {
+    await renderControls(['/genre/Action?sort=highest-rated']);
 
     expect(pill('Highest Rated')).toBeTruthy();
   });
 
-  it('names every order the way the prototype writes it', () => {
+  it('names every order the way the prototype writes it', async () => {
     for (const [label, slug] of SORT_OPTIONS) {
-      const view = renderControls([`/genre/Action?sort=${slug}`]);
+      const view = await renderControls([`/genre/Action?sort=${slug}`]);
 
       expect(pill(label)).toBeTruthy();
 
@@ -305,30 +326,30 @@ describe('GenreControls — the sort pill', () => {
     }
   });
 
-  it('says “Sort”, so the pill is not a value with no subject', () => {
-    renderControls(['/genre/Action']);
+  it('says “Sort”, so the pill is not a value with no subject', async () => {
+    await renderControls(['/genre/Action']);
 
     expect(pill().textContent).toContain('Sort');
   });
 
-  it('lists the same five orders as the home, in the prototype’s order', () => {
-    renderControls(['/genre/Action']);
+  it('lists the same five orders as the home, in the prototype’s order', async () => {
+    await renderControls(['/genre/Action']);
 
     openSort();
 
     expect(openOptionLabels()).toEqual(SORT_OPTIONS.map(([label]) => label));
   });
 
-  it('writes the order the chosen row stands for', () => {
-    renderControls(['/genre/Action']);
+  it('writes the order the chosen row stands for', async () => {
+    await renderControls(['/genre/Action']);
 
     chooseSort('Title (A–Z)');
 
     expect(currentUrl()).toBe('/genre/Action?sort=a-z');
   });
 
-  it('takes the parameter back off when the default order is chosen again', () => {
-    renderControls(['/genre/Action?sort=a-z']);
+  it('takes the parameter back off when the default order is chosen again', async () => {
+    await renderControls(['/genre/Action?sort=a-z']);
 
     chooseSort('Recently Added', 'Title (A–Z)');
 
@@ -337,8 +358,8 @@ describe('GenreControls — the sort pill', () => {
 });
 
 describe('GenreControls — the two controls together', () => {
-  it('leaves the search alone when a new order is chosen', () => {
-    renderControls(['/genre/Action?q=north']);
+  it('leaves the search alone when a new order is chosen', async () => {
+    await renderControls(['/genre/Action?q=north']);
 
     chooseSort('Year');
 
@@ -347,8 +368,8 @@ describe('GenreControls — the two controls together', () => {
     expect(written.get('sort')).toBe('year');
   });
 
-  it('leaves the order alone when the search settles', () => {
-    renderControls(['/genre/Action?sort=a-z']);
+  it('leaves the order alone when the search settles', async () => {
+    await renderControls(['/genre/Action?sort=a-z']);
 
     type('northwind');
     wait(DEBOUNCE_MS);
@@ -359,14 +380,16 @@ describe('GenreControls — the two controls together', () => {
     expect(pill('Title (A–Z)')).toBeTruthy();
   });
 
-  it('costs no history when the order is changed either', () => {
-    renderControls(['/genre/Action']);
+  it('costs no history when the order is changed either', async () => {
+    await renderControls(['/genre/Action']);
 
     chooseSort('Year');
     chooseSort('Highest Rated', 'Year');
 
     press('Open movie');
     press('Back');
+    // Arriving remounts the controls, whose read lands here.
+    await act(async () => undefined);
     expect(currentUrl()).toBe('/genre/Action?sort=highest-rated');
 
     press('Back');
