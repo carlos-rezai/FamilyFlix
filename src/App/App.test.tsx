@@ -202,6 +202,10 @@ beforeEach(() => {
       };
       return Promise.resolve(okResponse(payload));
     }
+    if (url.endsWith('/next')) {
+      // The first Then pill's read (issue #752): nothing to offer.
+      return Promise.resolve(okResponse({ total: 0, genres: [] }));
+    }
     if (url.includes('/api/genre/')) {
       return Promise.resolve(genreResponse(url));
     }

@@ -151,7 +151,14 @@ const SERIES: SeriesGenrePayload = {
 function serve(body: GenrePayload | SeriesGenrePayload) {
   vi.stubGlobal(
     'fetch',
-    vi.fn(() => Promise.resolve(okResponse(body)))
+    vi.fn((input: RequestInfo | URL) =>
+      Promise.resolve(
+        // The first Then pill's read (issue #752): nothing to offer.
+        okResponse(
+          String(input).endsWith('/next') ? { total: 0, genres: [] } : body
+        )
+      )
+    )
   );
 }
 

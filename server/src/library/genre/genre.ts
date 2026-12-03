@@ -47,14 +47,16 @@ export function createGenre(browse: Browse): GenreAggregate {
     query: Partial<GenreQuery> = {}
   ): GenrePayload {
     const genre = browse.listGenres().find((entry) => entry.name === name);
+    const { second, ...rest } = query;
 
     return {
       genre: name,
       total: genre?.count ?? 0,
       movies: browse.listMovies({
-        ...query,
+        ...rest,
         sort: query.sort ?? DEFAULT_MOVIE_SORT,
         genre: name,
+        ...(second === undefined ? {} : { genreChain: [name, second] }),
       }),
     };
   }

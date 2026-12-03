@@ -208,6 +208,12 @@ export interface LibraryStorage {
   /** List only genres with at least one movie, each with its movie count. */
   listGenres(): GenreCount[];
   /**
+   * The **Next genres** after a **Genre chain**: the genre at the next rank of
+   * each film the chain keeps, counted busiest first then A to Z, with how
+   * many films the chain keeps.
+   */
+  listNextGenres(chain: string[]): GenreListPayload;
+  /**
    * Every genre a film may be filed under — the whole seeded pool, in migration
    * order, including the ones no movie carries. Deliberately a different answer
    * from {@link listGenres}: that one draws a filter over what is on the
@@ -662,6 +668,7 @@ export function createSqliteStorage(dbPath: string): LibraryStorage {
     listMovies: browse.listMovies,
     searchMovies: browse.searchMovies,
     listGenres: browse.listGenres,
+    listNextGenres: browse.listNextGenres,
     listGenrePool: browse.listGenrePool,
     countMovies: browse.countMovies,
     countGenreLess: browse.countGenreLess,

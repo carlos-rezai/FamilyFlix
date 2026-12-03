@@ -36,7 +36,13 @@ beforeEach(() => {
     vi.fn<
       (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
     >();
-  vi.stubGlobal('fetch', fetchMock);
+  // The first Then pill's read (issue #752) answers nothing to offer, and
+  // past `fetchMock`, which counts the genre reads alone.
+  vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) =>
+    String(input).endsWith('/next')
+      ? Promise.resolve(okResponse({ total: 0, genres: [] }))
+      : fetchMock(input, init)
+  );
 });
 
 afterEach(() => {

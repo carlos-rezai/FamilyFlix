@@ -406,9 +406,10 @@ function videoFileOrRefusal(
 }
 
 /**
- * The **genre query** a genre screen's request carries, `?q=` and `?sort=`:
- * `q` translated to the domain's `search`, an empty one no filter at all. A sort
- * this API does not know answers the 400 here and yields `null`.
+ * The **genre query** a genre screen's request carries, `?q=`, `?sort=` and
+ * `?second=`: `q` translated to the domain's `search`, an empty one no filter
+ * at all, as an empty `second` is no pick. A sort this API does not know
+ * answers the 400 here and yields `null`.
  */
 function genreQueryOr400(
   params: Request['query'],
@@ -426,6 +427,10 @@ function genreQueryOr400(
   const search = parseSearch(queryString(params.q));
   if (search !== undefined) {
     query.search = search;
+  }
+  const second = queryString(params.second);
+  if (second !== undefined && second !== '') {
+    query.second = second;
   }
   return query;
 }
@@ -1615,6 +1620,19 @@ export function createApiRouter(
       if (query) {
         res.json(storage.getGenre(req.params.name, query));
       }
+    }
+  );
+
+  // The movie Genre page's first **Then pill**: the **Next genres** after the
+  // genre, counted, with how many films begin with it. `/genres`' shape; a
+  // genre no title begins with is an empty payload, never a 404.
+  router.get(
+    '/genre/:name/next',
+    (req: Request<{ name: string }>, res: Response) => {
+      const payload: GenreListPayload = storage.listNextGenres([
+        req.params.name,
+      ]);
+      res.json(payload);
     }
   );
 

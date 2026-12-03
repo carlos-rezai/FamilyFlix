@@ -33,5 +33,10 @@ export function toGenreQueryParams(query: GenreQuery): URLSearchParams {
     params.set('sort', query.sort);
   }
 
+  // The **Second genre**, omitted when none is picked.
+  if (query.second !== undefined && query.second !== '') {
+    params.set('second', query.second);
+  }
+
   return params;
 }

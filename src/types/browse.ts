@@ -105,6 +105,12 @@ export interface MovieQuery {
   sort: ListSort;
   /** Restrict to movies tagged with this genre name (e.g. `'Action'`). */
   genre?: string;
+  /**
+   * The **Genre chain**: keep a film whose **Genre order** begins with these
+   * names, in order, by rank rather than stored position. Beside `genre`,
+   * never in its place.
+   */
+  genreChain?: string[];
   /** Keep only movies with `rating >= minRating`; unrated movies are excluded. */
   minRating?: number;
   /**
@@ -255,6 +261,11 @@ export interface GenreQuery {
   sort: MovieSort;
   /** @see MovieQuery.search */
   search?: string;
+  /**
+   * The **Second genre**: the genre picked on the first **Then pill**, which
+   * narrows the titles to the chain of the page's genre and this one.
+   */
+  second?: string;
 }
 
 /**

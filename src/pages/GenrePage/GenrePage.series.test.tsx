@@ -108,6 +108,10 @@ beforeEach(() => {
     if (url.startsWith('/api/series/genre/')) {
       return Promise.resolve(okResponse(DRAMA));
     }
+    if (url.endsWith('/next')) {
+      // The first Then pill's read (issue #752): nothing to offer.
+      return Promise.resolve(okResponse({ total: 0, genres: [] }));
+    }
     if (url.startsWith('/api/genre/')) {
       return Promise.resolve(okResponse(ACTION));
     }
@@ -119,9 +123,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-/** Every URL the page has asked for, in order. */
+/** Every titles read the page has asked for, in order. */
 function requests(): string[] {
-  return fetchMock.mock.calls.map(([input]) => String(input));
+  return fetchMock.mock.calls
+    .map(([input]) => String(input))
+    .filter((url) => !url.endsWith('/next'));
 }
 
 function renderPage(url: string) {

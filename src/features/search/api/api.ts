@@ -36,3 +36,20 @@ export async function fetchSeriesGenreList(): Promise<GenreListPayload> {
   }
   return (await response.json()) as GenreListPayload;
 }
+
+/**
+ * Loads the **Next genres** after a Genre: the genres films filed under it
+ * first carry next, counted, with how many films begin with it. What the
+ * movie Genre page's first **Then pill** offers. Rejects if the route answers
+ * with anything but a 2xx.
+ */
+export async function fetchNextGenres(
+  genre: string
+): Promise<GenreListPayload> {
+  const endpoint = `/api/genre/${encodeURIComponent(genre)}/next`;
+  const response = await fetch(endpoint);
+  if (!response.ok) {
+    throw new Error(`GET ${endpoint} failed: ${response.status}`);
+  }
+  return (await response.json()) as GenreListPayload;
+}

@@ -3,6 +3,11 @@ import { useParams } from 'react-router-dom';
 import { FilterDropdown, SearchBar } from '@/components';
 import { sortLabel, sortOptions } from '../sortOptions/sortOptions';
 import { useGenreQuery } from '../useGenreQuery/useGenreQuery';
+import { useNextGenres } from '../useNextGenres/useNextGenres';
+import {
+  ANY_GENRE,
+  nextGenreOptions,
+} from '../nextGenreOptions/nextGenreOptions';
 import { useSettledText } from '../useSettledText/useSettledText';
 
 /**
@@ -30,16 +35,22 @@ import { useSettledText } from '../useSettledText/useSettledText';
  * Each control writes its own parameter through `useGenreQuery` and reads back
  * only what the URL is carrying, so choosing an order can't drop a search and a
  * settling search can't drop the order.
+ *
+ * Between the two sits the first **Then pill** (design log 80), drawn once its
+ * read of the **Next genres** lands and only with something to offer: _Any_,
+ * then the genres the Genre's titles carry next. A pick writes `?second=`.
  */
 export function GenreControls() {
   const { name } = useParams<{ name: string }>();
-  const { query, setSearch, setSort } = useGenreQuery();
+  const { query, setSearch, setSort, setSecond } = useGenreQuery();
 
   // Decoded by the router, which is what lets a genre with a space in it
   // ("Science Fiction") be named in the caption the way it is written.
   const genre = name ?? '';
 
   const [text, setText] = useSettledText(query.search ?? '', setSearch);
+  const next = useNextGenres(genre);
+  const showThen = next.landed && next.list.genres.length > 0;
 
   return (
     <>
@@ -49,6 +60,14 @@ export function GenreControls() {
         maxWidth={250}
         onChange={setText}
       />
+      {showThen && (
+        <FilterDropdown
+          label="Then"
+          value={query.second ?? ANY_GENRE}
+          options={nextGenreOptions(next.list, query.second, setSecond)}
+          menuWidth={220}
+        />
+      )}
       <FilterDropdown
         label="Sort"
         value={sortLabel(query.sort)}
