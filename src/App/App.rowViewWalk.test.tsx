@@ -211,6 +211,10 @@ function answer(url: string, init?: RequestInit): Promise<Response> {
     };
     return Promise.resolve(okResponse(payload));
   }
+  if (path.startsWith('/api/series/genre/') && path.endsWith('/next')) {
+    // The series Then pill's read (issue #753): nothing to offer.
+    return Promise.resolve(okResponse({ total: 0, genres: [] }));
+  }
   if (
     path.startsWith('/api/series/genre/') ||
     path === '/api/series/genre-less'

@@ -19,8 +19,9 @@ export interface UseNextGenresResult {
  * chain**: never as the search settles or the sort changes, because the
  * offer describes the Genre rather than what the search left of it.
  *
- * A movie Genre is read; a blank one (the Other page) and the Series tab ask
- * nothing and never land, so no pill is drawn there. A failure lands on an
+ * Each tab reads its own: films, or series under the Series tab, read again
+ * when the tab switches. A blank Genre (the Other page) asks nothing and never
+ * lands, so no pill is drawn there. A failure lands on an
  * empty list rather than throwing: the pill then has nothing to offer and is
  * not drawn, and the rest of the header is untouched.
  */
@@ -28,24 +29,25 @@ export function useNextGenres(genre: string): UseNextGenresResult {
   const series = useLibraryTab() === 'series';
   const [read, setRead] = useState<{
     genre: string;
+    series: boolean;
     list: GenreListPayload;
   } | null>(null);
 
   useEffect(() => {
-    if (series || genre === '') {
+    if (genre === '') {
       return undefined;
     }
     let current = true;
 
-    fetchNextGenres(genre)
+    fetchNextGenres(genre, series)
       .then((list) => {
         if (current) {
-          setRead({ genre, list });
+          setRead({ genre, series, list });
         }
       })
       .catch(() => {
         if (current) {
-          setRead({ genre, list: NO_GENRES });
+          setRead({ genre, series, list: NO_GENRES });
         }
       });
 
@@ -54,6 +56,7 @@ export function useNextGenres(genre: string): UseNextGenresResult {
     };
   }, [genre, series]);
 
-  const landed = !series && read !== null && read.genre === genre;
+  const landed =
+    read !== null && read.genre === genre && read.series === series;
   return { list: landed && read ? read.list : NO_GENRES, landed };
 }

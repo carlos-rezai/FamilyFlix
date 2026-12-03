@@ -534,6 +534,8 @@ export interface LibraryStorage {
   getSeriesGenre(name: string, query?: Partial<GenreQuery>): SeriesGenrePayload;
   /** The genre-less series in full, `getGenreLess`'s rules over series. */
   getSeriesGenreLess(query?: Partial<GenreQuery>): SeriesGenrePayload;
+  /** `listNextGenres` over series: the **Next genres** counted in series. */
+  listNextSeriesGenres(chain: string[]): GenreListPayload;
   /** A series' episodes in season, then episode order; `[]` for none. */
   listEpisodes(seriesId: string): Episode[];
   /**
@@ -738,6 +740,7 @@ export function createSqliteStorage(dbPath: string): LibraryStorage {
     listSeriesGenres: seriesBrowse.listSeriesGenres,
     getSeriesGenre: seriesBrowse.getSeriesGenre,
     getSeriesGenreLess: seriesBrowse.getSeriesGenreLess,
+    listNextSeriesGenres: seriesBrowse.listNextSeriesGenres,
     listEpisodes: seriesReader.listEpisodes,
     getSeriesDetail: seriesReader.getSeriesDetail,
     libraryFolders: folders.libraryFolders,

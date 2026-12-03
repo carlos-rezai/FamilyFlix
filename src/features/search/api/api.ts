@@ -38,15 +38,17 @@ export async function fetchSeriesGenreList(): Promise<GenreListPayload> {
 }
 
 /**
- * Loads the **Next genres** after a Genre: the genres films filed under it
- * first carry next, counted, with how many films begin with it. What the
- * movie Genre page's first **Then pill** offers. Rejects if the route answers
- * with anything but a 2xx.
+ * Loads the **Next genres** after a Genre: the genres titles filed under it
+ * first carry next, counted, with how many titles begin with it. What the
+ * Genre page's first **Then pill** offers: films, or series under `series`.
+ * Rejects if the route answers with anything but a 2xx.
  */
 export async function fetchNextGenres(
-  genre: string
+  genre: string,
+  series = false
 ): Promise<GenreListPayload> {
-  const endpoint = `/api/genre/${encodeURIComponent(genre)}/next`;
+  const base = series ? '/api/series/genre' : '/api/genre';
+  const endpoint = `${base}/${encodeURIComponent(genre)}/next`;
   const response = await fetch(endpoint);
   if (!response.ok) {
     throw new Error(`GET ${endpoint} failed: ${response.status}`);

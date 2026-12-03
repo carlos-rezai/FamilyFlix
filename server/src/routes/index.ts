@@ -1019,6 +1019,18 @@ export function createApiRouter(
     }
   );
 
+  // The series Genre page's first **Then pill**: `/genre/:name/next` counted
+  // in series. A genre no series begins with is an empty payload, never a 404.
+  router.get(
+    '/series/genre/:name/next',
+    (req: Request<{ name: string }>, res: Response) => {
+      const payload: GenreListPayload = storage.listNextSeriesGenres([
+        req.params.name,
+      ]);
+      res.json(payload);
+    }
+  );
+
   // The genre-less series, the series Other row's _View all_; ahead of
   // `/series/:id`, which would otherwise read "genre-less" as an id.
   router.get('/series/genre-less', (req: Request, res: Response) => {

@@ -24,10 +24,42 @@ interface ListSeriesOptions {
   where?: string;
   /** At most this many; every match when omitted. */
   limit?: number;
+  /** The **Genre chain** a kept series' **Genre order** begins with. */
+  genreChain?: string[];
 }
 
 /** A series carrying no genre at all: the **Other row**'s clause. */
 const GENRE_LESS = 's.id NOT IN (SELECT series_id FROM series_genres)';
+
+/**
+ * Each series' genres with their **rank**: 0 for the first in its **Genre
+ * order**, counted over `position` so a gap in the stored positions never
+ * shifts a rank. The **Genre chain** and the **Next genres** both read it.
+ */
+const RANKED_SERIES_GENRES =
+  'SELECT sg.series_id AS series_id, g.id AS genre_id, g.name AS name, ' +
+  'ROW_NUMBER() OVER (PARTITION BY sg.series_id ORDER BY sg.position) - 1 AS rank ' +
+  'FROM series_genres sg JOIN genres g ON g.id = sg.genre_id';
+
+/**
+ * The **Genre chain**'s clause over `series s`: one term per name, each keeping
+ * the series filed under it at its rank. Its parameters come back beside it, a
+ * name then its rank per term; `''` for an empty chain.
+ */
+function seriesGenreChainSql(chain: string[]): {
+  clause: string;
+  params: unknown[];
+} {
+  const terms = chain.map(
+    () =>
+      `s.id IN (SELECT r.series_id FROM (${RANKED_SERIES_GENRES}) r ` +
+      'WHERE r.name = ? AND r.rank = ?)'
+  );
+  return {
+    clause: terms.join(' AND '),
+    params: chain.flatMap((name, rank) => [name, rank]),
+  };
+}
 
 /** A series is fully watched when it has episodes and none is unwatched. */
 const FULLY_WATCHED =
@@ -113,6 +145,12 @@ export interface SeriesBrowse {
   getSeriesGenre(name: string, query?: Partial<GenreQuery>): SeriesGenrePayload;
   /** The genre-less series in full: {@link getSeriesGenre}'s rules, blank genre. */
   getSeriesGenreLess(query?: Partial<GenreQuery>): SeriesGenrePayload;
+  /**
+   * The **Next genres** after a **Genre chain**, counted in series: the genre
+   * at the next rank of each series the chain keeps, busiest first then A to
+   * Z, with how many series the chain keeps.
+   */
+  listNextSeriesGenres(chain: string[]): GenreListPayload;
 }
 
 /**
@@ -188,22 +226,23 @@ export function createSeriesBrowse(
   function listSeries(
     query: LibraryQuery,
     on: boolean,
-    { where: extra, limit }: ListSeriesOptions = {}
+    { where: extra, limit, genreChain = [] }: ListSeriesOptions = {}
   ) {
     const where = seriesWhere(query, on);
-    const filter =
-      extra === undefined
-        ? where.sql
-        : where.sql === ''
-          ? `WHERE ${extra}`
-          : `${where.sql} AND ${extra}`;
+    const chain = seriesGenreChainSql(genreChain);
+    const clauses = [
+      ...(where.sql === '' ? [] : [where.sql.slice('WHERE '.length)]),
+      ...(extra === undefined ? [] : [extra]),
+      ...(chain.clause === '' ? [] : [chain.clause]),
+    ];
+    const filter = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
     const cap = limit === undefined ? '' : ` LIMIT ${limit}`;
     const rows = db
       .prepare(
         `SELECT s.* FROM series s ${filter}
          ORDER BY ${seriesOrderBy(query.sort, on)}${cap}`
       )
-      .all(...where.params) as SeriesRow[];
+      .all(...where.params, ...chain.params) as SeriesRow[];
     return reader.assembleMany(rows);
   }
 
@@ -285,7 +324,8 @@ export function createSeriesBrowse(
             sort: query.sort ?? DEFAULT_MOVIE_SORT,
             genre: name,
           },
-          tmdbRatings()
+          tmdbRatings(),
+          query.second === undefined ? {} : { genreChain: [name, query.second] }
         ),
       };
     },
@@ -299,5 +339,22 @@ export function createSeriesBrowse(
         { where: GENRE_LESS }
       ),
     }),
+
+    listNextSeriesGenres: (chain) => {
+      const { clause, params } = seriesGenreChainSql(chain);
+      const inChain = clause === '' ? '' : `WHERE ${clause}`;
+      const { total } = db
+        .prepare(`SELECT COUNT(*) AS total FROM series s ${inChain}`)
+        .get(...params) as { total: number };
+      const genres = db
+        .prepare(
+          `SELECT r.genre_id AS id, r.name AS name, COUNT(*) AS count ` +
+            `FROM (${RANKED_SERIES_GENRES}) r ` +
+            `WHERE r.rank = ? AND r.series_id IN (SELECT s.id FROM series s ${inChain}) ` +
+            'GROUP BY r.genre_id, r.name ORDER BY COUNT(*) DESC, r.name'
+        )
+        .all(chain.length, ...params) as GenreCount[];
+      return { total, genres };
+    },
   };
 }
