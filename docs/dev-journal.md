@@ -11,6 +11,85 @@ Newest entry first.
 
 ---
 
+## 2026-12-03: Second genre, the refactor (issue 757)
+
+Thirteen commits against `docs/refactor-plans/80-second-genre-refactor.md`,
+one per plan commit. This is the initiative's closing round: step 62 is ✅
+and issue 750 is done. **13678 tests pass across 980 files** (one
+skipped), against 13662 across 977 at `141f48f8`: the 16 new tests are the
+three suites the plan's new units need (`genreChain.test.ts`,
+`genreChainSql.test.ts` and `ThenPill.test.tsx`), and no test was weakened
+or changed its claim. `tsc -b --force` is clean, and `eslint` over every
+code file the initiative touched reports 0 errors and 0 warnings.
+
+### What each group changed
+
+- **Group 1, one chain, one spelling of its SQL** (`e2a14ed1`,
+  `d40b7ad9`, `15beb7d2`, `c4f66e83`). `src/utils/genreChain` is the one
+  builder of the **Genre chain**, read by both aggregates, the routes and
+  `GenreGrid`'s empty state. The router reads the picks once, in
+  `genrePicksOf`, which `genreQueryOr400` spreads and the two `next`
+  routes ask their chain of; `nextChain` is gone, and their comments name
+  both pills. `library/genreChainSql` exports `rankedGenresSql(kind)` and
+  `genreChainSql(kind, chain)`, read by both browses; the two pairs of
+  private twins are gone, and the two `next` reads stay one per kind. The
+  series chain clause joins `seriesWhere`'s lists, so `listSeries` builds
+  its filter as it did before log 80.
+- **Group 2, the client's read in the house's shape** (`a262ecb8`,
+  `1270eb6c`, `3c10140c`). `fetchNextGenres(chain)` and
+  `fetchNextSeriesGenres(chain)` each name their endpoint; the kind flag
+  is gone. `useNextGenres(chain)` takes a chain or `null`, which asks
+  nothing, and picks its call by tab as `useGenreList` does; the `''`
+  sentinel is gone. `ThenPill` in `features/search/` owns the **Then
+  pill**'s drawing rule and its one `FilterDropdown`; `GenreControls`
+  composes two.
+- **Group 3, the house's spelling** (`be597015`, `c9a5b9f7`, `cf0ffaf5`).
+  The new comments fit 80 columns; the twelve new `describe` titles read
+  `<unit>: <what>` and the movie browse chain suite's header reads as the
+  others do. `GenreControls.test.tsx` stubs `fetch` and settles its read
+  in its render helper, and its 22 `act(...)` warnings are gone.
+- **Group 4, the documents** (`08ecc31c`, `e14a4cd0` and this entry). The
+  release checklist has a _Second genre_ step after _Replaced art_; the
+  build has its journal entry; step 62 is one line and a link, its row ✅
+  Done.
+
+### Where this round left the plan
+
+- **The read is keyed by what the chain says.** A caller spells its chain
+  afresh each render, so `useNextGenres` keys its read by the chain's JSON
+  rather than by the array, and its effect reads the chain back from it.
+- **`ThenPill` exports its rule as `thenPillDrawn`.** `GenreControls`
+  draws the second pill only while the first is drawn, as the build's
+  `showThird` did, so the rule is read there too rather than spelled a
+  second time.
+- **The ranked fragment names its id column `title_id`** for both kinds,
+  so the `next` reads and the chain terms read one column whichever kind
+  they are over.
+- **Twelve `describe` titles, not eleven**: `toGenreQueryParams: the
+Second genre` was this initiative's too.
+- **`GenreControls.test.tsx` settles after navigation as well**: four
+  tests that press Back onto the Genre page, or open it from the home,
+  remount the controls, so they settle that read before their checks.
+- **`useNextGenres`' two field comments were rewrapped in commit 6**,
+  with its docblock, leaving commit 8 the type's and the parser's.
+
+### Deliberately not changed
+
+Everything in the plan's Out of Scope: the two `next` reads one per kind
+(log 80 Q19), the dashes on lines this initiative did not write (the
+older `GenreControls` suite's titles among them), the React Router
+future-flag warnings, and everything log 80 put out of scope. No route,
+wire shape, schema or drawn pixel changed.
+
+### Follow-ups
+
+- **The React Router future flags**: one `chore:` issue, if wanted.
+- **The next release runs the checklist's new Second genre step** on the
+  installed app, over the family's library.
+- **Step 63, End-to-end tests**, next.
+
+---
+
 ## 2026-12-03: Second genre, the build (issues 751 to 756)
 
 The prototype amended (751), four code slices (752 to 755), each a RED
