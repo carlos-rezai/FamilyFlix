@@ -13,8 +13,6 @@ export interface UseLibraryQueryResult {
   setSearch: (value: string) => void;
   /** Write the sort order; the default order takes `sort` back off the URL. */
   setSort: (value: MovieSort) => void;
-  /** Write the genre; the empty string ("All Genres") takes `genre` back off. */
-  setGenre: (value: string) => void;
   /** Write the minimum rating; nought ("All ratings") takes `rating` back off. */
   setRating: (value: number) => void;
 }
@@ -51,11 +49,6 @@ export function useLibraryQuery(): UseLibraryQueryResult {
     [setParam]
   );
 
-  const setGenre = useCallback(
-    (value: string) => setParam('genre', value, ''),
-    [setParam]
-  );
-
   // Nought is "All ratings", which is the absence of the filter rather than a
   // floor of zero — so it writes no parameter at all.
   const setRating = useCallback(
@@ -63,5 +56,5 @@ export function useLibraryQuery(): UseLibraryQueryResult {
     [setParam]
   );
 
-  return { query, setSearch, setSort, setGenre, setRating };
+  return { query, setSearch, setSort, setRating };
 }

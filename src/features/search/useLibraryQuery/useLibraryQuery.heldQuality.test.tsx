@@ -44,7 +44,6 @@ describe('useLibraryQuery — a held ?quality=', () => {
 
     expect(Object.keys(result.current).sort()).toEqual([
       'query',
-      'setGenre',
       'setRating',
       'setSearch',
       'setSort',
