@@ -11,6 +11,68 @@ Newest entry first.
 
 ---
 
+## 2026-12-04: Lead genre only, the build (issues 764 to 768)
+
+The prototype amended (764), three code slices (765 to 767), each a RED
+and a GREEN commit, and the walk and documents slice (768). **13732 tests
+pass across 991 files** (one skipped) at `4faeb351`, against 13678 across
+980 at the Second genre refactor. `tsc -b --force` is clean. Step 63 stays
+⏳ until the refactor.
+
+### What shipped
+
+- **The prototype amended** (764). _First genre only_ was drawn into
+  the Settings page's Display card between _Show video quality_ and
+  _Start on_, so the build had a 1:1 spec to translate.
+- **The switch, stored and drawn** (765). `lead-genre-only` in the
+  `settings` table, off by default, answered as `leadGenreOnly` by
+  `GET /api/settings` and written by `POST /api/settings/lead-genre-only`,
+  the `tmdb-ratings` route's twin. `saveLeadGenreOnly`, the provider and
+  `useDisplayPreference` carry it; `DisplaySection` draws the row.
+- **Movies follow the switch** (766). `genreMemberSql` and
+  `genreCountsSql` join the chain in `genreChainSql/`; the movie browse
+  reads a `leadGenreOnly` thunk per query beside `tmdbRatings`, so the
+  Genre rows, the pill's counts, _View all_ and the Genre page agree.
+- **Series alike** (767). The series browse takes the same thunk, and its
+  rows, counts and Genre page follow.
+- **The walk and the documents** (768), below.
+
+### The walk
+
+`npm run dev` on a scratch library (`FAMILYFLIX_DB_PATH` and
+`FAMILYFLIX_MEDIA_PATH` in the scratchpad, the dev DB untouched) holding
+Die Hard, Amélie, the walk film **Grin** and the walk series **Laugh
+Track**, both filed Comedy, Action, Horror, beside the seeded series. As
+768's issue records, all six checks passed:
+
+1. _First genre only_ drawn off between _Show video quality_ and _Start
+   on_; a press turned it on with no snackbar.
+2. The Movies home showed Grin in Comedy alone; the Genre pill's counts
+   matched each _View all_.
+3. `/genre/Comedy` read one title, its _Then_ pill's _Any_ 1;
+   `/genre/Horror` opened on the ordinary empty state.
+4. A search for "Horror" found Grin, in its Comedy row.
+5. The Series tab counted each series by its lead genre; the **Other
+   row** was unchanged.
+6. After a server restart the switch held; turned off, every genre came
+   back on both tabs.
+
+### Judgement calls
+
+- **Membership is read by rank, never `position`**, as the chain is, so
+  a gap in the stored positions never moves a title's lead.
+- **The switch is read per query on the server**, so no route, wire type
+  or browse feature knows it; only Settings draws it.
+- **The Other row, _All Genres_' total, the Then pills and the search's
+  genre arm are untouched by design** (log 81 Q4).
+- **A genre no title leads has no row**, and its Genre page opens on the
+  ordinary empty state.
+- **The known weakness stays**: a title added by hand takes its chips'
+  press order as its **Genre order**; the **Library sheet**'s Genres cell
+  is the reorder (log 81 Q12).
+
+---
+
 ## 2026-12-03: Second genre, the refactor (issue 757)
 
 Thirteen commits against `docs/refactor-plans/80-second-genre-refactor.md`,
