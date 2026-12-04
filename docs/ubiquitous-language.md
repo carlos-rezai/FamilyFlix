@@ -1411,7 +1411,22 @@ one.
 | **Other row** (updated)        | Since issue 759 drawn whenever a film lacks a **Genre** and the query leaves one; no filter leaves it out.                                                                                                                                                                     |
 | **Other series row** (updated) | Since issue 759 likewise for series.                                                                                                                                                                                                                                           |
 
+## Lead genre only
+
+Design log 81: step 63, initiative `lead-genre-only`, grilled from issue 762.
+A household switch, off by default, under which a title belongs to its
+**Lead genre** alone; off, a title is in every genre it carries, as before.
+
+| Term                       | Definition                                                                                                                                                                                                                                                                                                                            | Aliases to avoid                                  |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| **Lead genre only** (new)  | The household's Display preference worded _First genre only_ (`Settings.leadGenreOnly`, stored as `lead-genre-only`, `false` by default), one for Movies and Series: on, a title is in a **Genre** only when it is its **Lead genre**. Read by the server per query, as **TMDB ratings** is; no browse route or client unit knows it. | main genre only, primary genre mode, single genre |
+| **Genre membership** (new) | Whether a title is "in" a **Genre**, for the **Genre rows**, the Genre pill's counts, _View all_, the **Genre page** and the **Genre total**: any place in its **Genre order**, or under **Lead genre only** the first. `genreMemberSql` and `genreCountsSql` beside `genreChainSql`. Never the search's genre arm.                   | genre filter, genre match                         |
+| **Lead genre** (updated)   | Since log 81 also what a title's **Genre membership** is under **Lead genre only**.                                                                                                                                                                                                                                                   |                                                   |
+| **Genre total** (updated)  | Since log 81 counted by **Genre membership**, so under **Lead genre only** it equals the first **Then pill**'s _Any_.                                                                                                                                                                                                                 |                                                   |
+
 ## Relationships
+
+- Under **Lead genre only** a title with genres is in exactly one **Genre row** per tab, its **Lead genre**'s; a title with none is in the **Other row**, as before (new, log 81).
 
 - A **Genre chain** starts at the **Genre page**'s own **Genre**, then the **Second genre** and the **Third genre** as far as they are picked; each **Then pill** offers only the **Next genres** of the chain before it (new, log 80).
 - A **Delete** takes exactly one title out of FamilyFlix: its rows and its managed folder, and never an **Original**. For a title with a **Linked video** that is the link alone, and each video is recorded as a **Left-out video**; a copied title's Managed copy goes, and its original in its **Library folder** stays, as a Left-out video (updated, log 52).
