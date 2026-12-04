@@ -1,14 +1,14 @@
 import { describe, it, expect, vi } from 'vitest';
 
 import { genreLabel, genreOptions, type GenreSelection } from './genreOptions';
-import type { GenreListPayload } from '@/types';
+import type { GenreListPayload, RowView } from '@/types';
 
 /**
  * 73, Header fit, Phase 2 (issue #695): the Genre dropdown's rows. Two
  * **View rows** lead, _All Genres_ (**By genre**) and the tab's _All_ row
  * (**All**), both carrying the list total; then every genre, busiest first,
- * A to Z on a tie. Exactly one row is checked: the chosen genre's, else the
- * **View row** of the tab's **Row view**.
+ * A to Z on a tie. Exactly one row is checked: the **View row** of the tab's
+ * **Row view**; since issue #759 a genre never is.
  */
 
 /**
@@ -28,22 +28,21 @@ const GENRES: GenreListPayload = {
 
 const EMPTY: GenreListPayload = { total: 0, genres: [] };
 
-const BY_GENRE: GenreSelection = { rowView: 'genre' };
-const ALL: GenreSelection = { rowView: 'all' };
+const BY_GENRE: RowView = 'genre';
+const ALL: RowView = 'all';
 
 const noop = () => undefined;
 
 /** The rows as the panel draws them, top to bottom. */
 const labelsOf = (
   list: GenreListPayload,
-  selection: GenreSelection = BY_GENRE,
+  rowView: RowView = BY_GENRE,
   allTitles = 'All movies'
-) =>
-  genreOptions(list, selection, allTitles, noop).map((option) => option.label);
+) => genreOptions(list, rowView, allTitles, noop).map((option) => option.label);
 
 /** The labels of the checked rows. */
-const checkedOf = (selection: GenreSelection, allTitles = 'All movies') =>
-  genreOptions(GENRES, selection, allTitles, noop)
+const checkedOf = (rowView: RowView, allTitles = 'All movies') =>
+  genreOptions(GENRES, rowView, allTitles, noop)
     .filter((option) => option.selected)
     .map((option) => option.label);
 
@@ -67,10 +66,6 @@ describe('genreOptions: the order of the list', () => {
   });
 
   it('keeps the View rows first whichever row is checked', () => {
-    expect(labelsOf(GENRES, { genre: 'Comedy' }).slice(0, 2)).toEqual([
-      'All Genres',
-      'All movies',
-    ]);
     expect(labelsOf(GENRES, ALL).slice(0, 2)).toEqual([
       'All Genres',
       'All movies',
@@ -137,10 +132,6 @@ describe('genreOptions: the counts', () => {
 });
 
 describe('genreOptions: which row is checked', () => {
-  it('checks the chosen genre alone', () => {
-    expect(checkedOf({ genre: 'Action' })).toEqual(['Action']);
-  });
-
   it('checks “All Genres” alone under By genre', () => {
     expect(checkedOf(BY_GENRE)).toEqual(['All Genres']);
   });
@@ -149,6 +140,13 @@ describe('genreOptions: which row is checked', () => {
     expect(checkedOf(ALL)).toEqual(['All movies']);
     expect(checkedOf(ALL, 'All series')).toEqual(['All series']);
   });
+
+  it('never checks a genre, since a pick leaves the home', () => {
+    for (const rowView of [BY_GENRE, ALL]) {
+      expect(checkedOf(rowView)).not.toContain('Action');
+      expect(checkedOf(rowView)).toHaveLength(1);
+    }
+  });
 });
 
 describe('genreOptions: an empty list', () => {
@@ -156,10 +154,10 @@ describe('genreOptions: an empty list', () => {
     expect(labelsOf(EMPTY)).toEqual(['All Genres', 'All movies']);
   });
 
-  it('offers them whatever the URL is carrying', () => {
+  it('offers them under either view', () => {
     // The shape a failed genre list leaves behind: the genres are gone but
     // the View rows are still there to press.
-    expect(labelsOf(EMPTY, { genre: 'Action' }, 'All series')).toEqual([
+    expect(labelsOf(EMPTY, ALL, 'All series')).toEqual([
       'All Genres',
       'All series',
     ]);
@@ -167,16 +165,16 @@ describe('genreOptions: an empty list', () => {
 });
 
 describe('genreOptions: choosing a row', () => {
-  function chooseRow(label: string, selection: GenreSelection = BY_GENRE) {
+  function chooseRow(label: string, rowView: RowView = BY_GENRE) {
     const onSelect = vi.fn<(selection: GenreSelection) => void>();
-    genreOptions(GENRES, selection, 'All movies', onSelect)
+    genreOptions(GENRES, rowView, 'All movies', onSelect)
       .find((option) => option.label === label)
       ?.onSelect();
     return onSelect;
   }
 
   it('reports By genre for “All Genres”', () => {
-    expect(chooseRow('All Genres', { genre: 'Drama' })).toHaveBeenCalledWith({
+    expect(chooseRow('All Genres', ALL)).toHaveBeenCalledWith({
       rowView: 'genre',
     });
   });
@@ -213,10 +211,6 @@ describe('genreOptions: choosing a row', () => {
 });
 
 describe('genreLabel', () => {
-  it('answers the genre for a chosen genre', () => {
-    expect(genreLabel({ genre: 'Drama' }, 'All movies')).toBe('Drama');
-  });
-
   it('answers “All Genres” under By genre', () => {
     expect(genreLabel(BY_GENRE, 'All movies')).toBe('All Genres');
     expect(genreLabel(BY_GENRE, 'All series')).toBe('All Genres');

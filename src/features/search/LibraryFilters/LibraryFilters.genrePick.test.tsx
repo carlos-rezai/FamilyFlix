@@ -166,10 +166,10 @@ describe('LibraryFilters: a Genre pick opens the Genre page', () => {
     expect(url()).toBe('/genre/Drama?tab=series');
   });
 
-  it('opens the Genre page from a home a leftover ?genre= still narrows', async () => {
+  it('opens the Genre page from a home holding an old ?genre=', async () => {
     await renderFilters('/?genre=Drama');
 
-    await choose('Drama', 'Action');
+    await choose('All Genres', 'Action');
 
     expect(url()).toBe('/genre/Action');
   });
@@ -244,17 +244,16 @@ describe('LibraryFilters: a Genre pick leaves the home as it was', () => {
 });
 
 describe('LibraryFilters: the View rows still navigate nowhere', () => {
-  it('switches the Row view and takes ?genre= off, staying on the home', async () => {
-    await renderFilters('/?q=north&genre=Drama');
+  it('switches the Row view, staying on the home', async () => {
+    await renderFilters('/?q=north');
 
-    await choose('Drama', 'All movies');
+    await choose('All Genres', 'All movies');
 
     expect(await genrePill('All movies')).toBeDefined();
     await waitFor(() =>
       expect(writesTo(MOVIE_ROW_VIEW_ROUTE)).toEqual(['all'])
     );
     expect(pathname()).toBe('/');
-    expect(params().has('genre')).toBe(false);
     expect(params().get('q')).toBe('north');
   });
 });

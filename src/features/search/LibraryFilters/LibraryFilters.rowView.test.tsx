@@ -22,9 +22,9 @@ import { LocationProbe, url } from '@/test-support/LocationProbe/LocationProbe';
 
 /**
  * 73, Header fit, Phase 2 (issue #695): the **Row view** chosen from the
- * Genre dropdown's **View rows**. The pill's value is the URL's genre, else
- * the tab's view: _All Genres_ (**By genre**) or the tab's _All_ row (**All**).
- * A View row takes `?genre=` off and saves the tab's view, shown at once, with
+ * Genre dropdown's **View rows**. The pill's value is the tab's view: _All
+ * Genres_ (**By genre**) or the tab's _All_ row (**All**), a held `?genre=`
+ * read past (issue #759). A View row saves the tab's view, shown at once, with
  * no snackbar; a genre opens its Genre page (issue #758) and leaves the view. Mounted
  * under the real `DisplayPreferenceProvider` over a stubbed `fetch`, the
  * household storing Movies By genre and Series All.
@@ -156,10 +156,10 @@ describe('LibraryFilters: the Genre pill reads the Row view', () => {
     expect(await genrePill('All series')).toBeDefined();
   });
 
-  it('reads the URL’s genre over the tab’s view', async () => {
+  it('reads the tab’s view past a held ?genre=', async () => {
     await renderFilters('/?tab=series&genre=Drama');
 
-    expect(await genrePill('Drama')).toBeDefined();
+    expect(await genrePill('All series')).toBeDefined();
   });
 
   it('offers the Series tab’s View rows first, “All series” checked', async () => {
@@ -208,23 +208,22 @@ describe('LibraryFilters: the Genre pill reads the Row view', () => {
 });
 
 describe('LibraryFilters: choosing a View row', () => {
-  it('“All movies” takes the genre off and saves the Movies tab’s view', async () => {
-    await renderFilters('/?q=north&genre=Drama&rating=6&sort=year');
+  it('“All movies” saves the Movies tab’s view', async () => {
+    await renderFilters('/?q=north&rating=6&sort=year');
 
-    await choose('Drama', 'All movies');
+    await choose('All Genres', 'All movies');
 
     expect(await genrePill('All movies')).toBeDefined();
     await waitFor(() =>
       expect(writesTo(MOVIE_ROW_VIEW_ROUTE)).toEqual(['all'])
     );
     expect(writesTo(SERIES_ROW_VIEW_ROUTE)).toEqual([]);
-    expect(params().has('genre')).toBe(false);
   });
 
   it('keeps the search text, the rating and the order', async () => {
-    await renderFilters('/?q=north&genre=Drama&rating=6&sort=year');
+    await renderFilters('/?q=north&rating=6&sort=year');
 
-    await choose('Drama', 'All movies');
+    await choose('All Genres', 'All movies');
 
     await genrePill('All movies');
     expect(params().get('q')).toBe('north');
@@ -233,9 +232,9 @@ describe('LibraryFilters: choosing a View row', () => {
   });
 
   it('“All Genres” on Series saves the Series tab’s view and keeps the tab', async () => {
-    await renderFilters('/?tab=series&genre=Drama');
+    await renderFilters('/?tab=series');
 
-    await choose('Drama', 'All Genres');
+    await choose('All series', 'All Genres');
 
     expect(await genrePill('All Genres')).toBeDefined();
     await waitFor(() =>
@@ -243,7 +242,6 @@ describe('LibraryFilters: choosing a View row', () => {
     );
     expect(writesTo(MOVIE_ROW_VIEW_ROUTE)).toEqual([]);
     expect(params().get('tab')).toBe('series');
-    expect(params().has('genre')).toBe(false);
   });
 
   it('draws no snackbar', async () => {
@@ -271,15 +269,5 @@ describe('LibraryFilters: choosing a genre', () => {
     expect(params().get('tab')).toBe('series');
     expect(writesTo(SERIES_ROW_VIEW_ROUTE)).toEqual([]);
     expect(writesTo(MOVIE_ROW_VIEW_ROUTE)).toEqual([]);
-  });
-
-  it('still checks the view’s row once a leftover genre is taken off', async () => {
-    // A leftover ?genre= narrowed the grid the household chose; it never changed it.
-    await renderFilters('/?tab=series&genre=Drama');
-
-    await choose('Drama', 'All series');
-
-    expect(await genrePill('All series')).toBeDefined();
-    expect(params().has('genre')).toBe(false);
   });
 });

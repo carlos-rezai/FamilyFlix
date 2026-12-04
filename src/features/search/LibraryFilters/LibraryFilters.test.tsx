@@ -394,17 +394,13 @@ describe('LibraryFilters — the genre pill', () => {
     expect(genrePill().textContent).toContain('Genre');
   });
 
-  it('shows the genre the URL is carrying', async () => {
-    // A shared or bookmarked link opens with the pill already saying so.
+  it('reads past a ?genre= held from a build that filtered the home', async () => {
+    // Since issue #759 nothing narrows the home to a genre: an old bookmark
+    // shows the view the household chose, and keeps its parameter.
     await renderFilters('/?genre=Drama');
 
-    expect(genrePill('Drama')).toBeTruthy();
-  });
-
-  it('shows a genre name the URL had to encode', async () => {
-    await renderFilters('/?genre=Science%20Fiction');
-
-    expect(genrePill('Science Fiction')).toBeTruthy();
+    expect(genrePill('All Genres')).toBeTruthy();
+    expect(currentUrl()).toBe('/?genre=Drama');
   });
 
   it('lists nothing until it is opened', async () => {
@@ -461,16 +457,16 @@ describe('LibraryFilters — the genre list', () => {
     expect(optionRow('All Genres').getAttribute('aria-current')).toBe('true');
   });
 
-  it('ticks the genre the screen is filtered to, and only that one', async () => {
+  it('ticks “All Genres” alone under a held ?genre=, never the genre', async () => {
     await renderFilters('/?genre=Drama');
 
-    const control = await openGenre('Drama');
+    const control = await openGenre();
 
     const ticked = within(control.parentElement as HTMLElement)
       .getAllByRole('menuitem')
       .filter((row) => row.getAttribute('aria-current') === 'true');
     expect(ticked).toHaveLength(1);
-    expect(ticked[0].textContent).toContain('Drama');
+    expect(ticked[0].textContent).toContain('All Genres');
   });
 
   it('asks for the list once, and not again as the URL changes', async () => {
@@ -500,15 +496,6 @@ describe('LibraryFilters — choosing a genre', () => {
     expect(currentUrl()).toBe('/genre/Drama');
   });
 
-  it('takes the parameter back off the URL for “All Genres”', async () => {
-    await renderFilters('/?genre=Drama');
-
-    await openGenre('Drama');
-    fireEvent.click(optionRow('All Genres'));
-
-    expect(currentUrl()).toBe('/');
-  });
-
   it('shuts the panel once a genre is chosen', async () => {
     await renderFilters('/');
 
@@ -516,15 +503,6 @@ describe('LibraryFilters — choosing a genre', () => {
     fireEvent.click(optionRow('Drama'));
 
     expect(noOptionRow('Action')).toBeNull();
-  });
-
-  it('opens the Genre page rather than replacing a leftover genre', async () => {
-    await renderFilters('/?genre=Drama');
-
-    await openGenre('Drama');
-    fireEvent.click(optionRow('Action'));
-
-    expect(currentUrl()).toBe('/genre/Action');
   });
 
   it('leaves the genre alone when the panel is dismissed rather than used', async () => {
@@ -556,9 +534,9 @@ describe('LibraryFilters — two pills in one header', () => {
   });
 
   it('shows both pills with what the URL says, without either reading the other', async () => {
-    await renderFilters('/?genre=Drama&sort=year');
+    await renderFilters('/?sort=year');
 
-    expect(genrePill('Drama')).toBeTruthy();
+    expect(genrePill('All Genres')).toBeTruthy();
     expect(pill('Year')).toBeTruthy();
   });
 });
@@ -587,14 +565,6 @@ describe('LibraryFilters — when the genre list cannot be loaded', () => {
     fireEvent.click(optionRow('Year'));
 
     expect(currentUrl()).toBe('/?sort=year');
-  });
-
-  it('still shows a genre the URL is carrying on the pill', async () => {
-    fetchMock.mockRejectedValue(new Error('offline'));
-    await renderFilters('/?genre=Drama');
-
-    await waitFor(() => expect(genreRequests()).toHaveLength(1));
-    expect(genrePill('Drama')).toBeTruthy();
   });
 });
 
@@ -786,16 +756,15 @@ describe('LibraryFilters — choosing a minimum rating', () => {
     expect(currentUrl()).toBe('/?rating=4');
   });
 
-  it('leaves the search text, the genre and the order alone', async () => {
-    // "Highest rated comedies" is one question, not two.
-    await renderFilters('/?q=lighthouse&genre=Comedy&sort=highest-rated');
+  it('leaves the search text and the order alone', async () => {
+    // "Highest rated lighthouse films" is one question, not two.
+    await renderFilters('/?q=lighthouse&sort=highest-rated');
 
     openRating();
     fireEvent.click(optionRow('4+ stars'));
 
     const written = new URLSearchParams(String(currentUrl()).split('?')[1]);
     expect(written.get('q')).toBe('lighthouse');
-    expect(written.get('genre')).toBe('Comedy');
     expect(written.get('sort')).toBe('highest-rated');
     expect(written.get('rating')).toBe('8');
   });
@@ -860,9 +829,9 @@ describe('LibraryFilters — three pills in one header', () => {
   });
 
   it('shows all three pills with what the URL says, without any reading another', async () => {
-    await renderFilters('/?genre=Drama&sort=year&rating=6');
+    await renderFilters('/?sort=year&rating=6');
 
-    expect(genrePill('Drama')).toBeTruthy();
+    expect(genrePill('All Genres')).toBeTruthy();
     expect(ratingPill('3+ stars')).toBeTruthy();
     expect(pill('Year')).toBeTruthy();
   });

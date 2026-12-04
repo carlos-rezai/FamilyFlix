@@ -2,13 +2,13 @@ import type { FilterOption, GenreListPayload, RowView } from '@/types';
 
 /**
  * The **View row** for **By genre**, always the first row drawn. Its words
- * are also the pill's value while no genre is chosen under that view.
+ * are also the pill's value under that view.
  */
 export const ALL_GENRES = 'All Genres';
 
 /**
- * What the Genre pill holds: a chosen genre, else the tab's **Row view**.
- * A genre narrows the view the household chose; it never replaces it.
+ * What a pressed row hands back: a genre to open its **Genre page**, or a
+ * **Row view** to save. The pill itself only ever holds the Row view.
  */
 export type GenreSelection = { genre: string } | { rowView: RowView };
 
@@ -24,23 +24,21 @@ export type GenreSelection = { genre: string } | { rowView: RowView };
  * payload carries rather than a sum of the genre counts, which would
  * double-count every title tagged twice.
  *
- * Exactly one row is checked: the chosen genre's, else the View row of the
- * tab's view. `allTitles` is the tab's _All_ words, from `allTitlesLabel`.
+ * Exactly one row is checked: the View row of the tab's view. A genre is
+ * never checked, since picking one leaves the home for its **Genre page**
+ * (issue #758). `allTitles` is the tab's _All_ words, from `allTitlesLabel`.
  *
  * Pure: it sorts a copy and never touches the payload it was handed.
  */
 export function genreOptions(
   list: GenreListPayload,
-  selection: GenreSelection,
+  rowView: RowView,
   allTitles: string,
   onSelect: (selection: GenreSelection) => void
 ): FilterOption[] {
   const byCountThenName = [...list.genres].sort(
     (a, b) => b.count - a.count || a.name.localeCompare(b.name)
   );
-  const rowView = 'rowView' in selection ? selection.rowView : undefined;
-  const genre = 'genre' in selection ? selection.genre : undefined;
-
   return [
     {
       label: ALL_GENRES,
@@ -57,20 +55,13 @@ export function genreOptions(
     ...byCountThenName.map((entry) => ({
       label: entry.name,
       count: entry.count,
-      selected: entry.name === genre,
+      selected: false,
       onSelect: () => onSelect({ genre: entry.name }),
     })),
   ];
 }
 
-/**
- * The Genre pill's value: the chosen genre, else the View row's words for
- * the tab's view.
- */
-export function genreLabel(
-  selection: GenreSelection,
-  allTitles: string
-): string {
-  if ('genre' in selection) return selection.genre;
-  return selection.rowView === 'all' ? allTitles : ALL_GENRES;
+/** The Genre pill's value: the View row's words for the tab's view. */
+export function genreLabel(rowView: RowView, allTitles: string): string {
+  return rowView === 'all' ? allTitles : ALL_GENRES;
 }

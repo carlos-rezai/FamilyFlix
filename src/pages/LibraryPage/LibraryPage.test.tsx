@@ -301,14 +301,6 @@ describe('LibraryPage — the genre dropdown in the header', () => {
     });
   }
 
-  /** The home request the page issued, whichever order the two went out in. */
-  function homeQuery(): URLSearchParams {
-    const url = fetchMock.mock.calls
-      .map(([input]) => String(input))
-      .find((candidate) => candidate.includes('/api/home'));
-    return new URLSearchParams((url ?? '').split('?')[1] ?? '');
-  }
-
   it('mounts all three controls in the header, beside the gear', async () => {
     serveBoth();
 
@@ -321,15 +313,14 @@ describe('LibraryPage — the genre dropdown in the header', () => {
     await screen.findByRole('region', { name: 'Action' });
   });
 
-  it('opens showing the genre the URL carries, and asks the route for it too', async () => {
-    // Same URL, both subtrees: the pill and the request agree without the page
-    // holding anything.
+  it('opens on the household’s view under an old ?genre=, not the genre', async () => {
+    // Since issue #759 the pill reads only the Row view; a held ?genre= from
+    // a build that filtered the home is read past.
     serveBoth();
 
     await renderPage('/?genre=Action');
 
-    expect(genrePill('Action')).toBeDefined();
-    await waitFor(() => expect(homeQuery().get('genre')).toBe('Action'));
+    expect(genrePill('All Genres')).toBeDefined();
   });
 
   it('loads the rows even when the genre list fails', async () => {

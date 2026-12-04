@@ -36,12 +36,12 @@ import { useLibraryQuery } from '../useLibraryQuery/useLibraryQuery';
  * header, and the other pills are untouched by it.
  *
  * The Genre pill also chooses how the tab is browsed (log 73): its value is
- * the URL's genre, else the tab's **Row view**, and it is not drawn while
- * neither is known. A **View row** takes `?genre=` off and saves the tab's
- * view, with no snackbar; a genre opens its **Genre page** (issue #758), as
- * its row's **View all** does, carrying only the **Carried sort** and the tab.
- * It pushes rather than writing `?genre=`, so the home's URL is left as it was
- * and Back returns to it; the view is left alone.
+ * the tab's **Row view**, and it is not drawn while that is unknown. A **View
+ * row** saves the tab's view, with no snackbar; a genre opens its **Genre
+ * page** (issue #758), as its row's **View all** does, carrying only the
+ * **Carried sort** and the tab. It pushes, so the home's URL is left as it
+ * was and Back returns to it; the view is left alone. A `?genre=` held from
+ * a build that filtered the home is read past (issue #759).
  *
  * The rating pill is the one that wears a ★ instead of a caption: `label` still
  * supplies its accessible name, so hiding the words on screen never leaves it
@@ -52,33 +52,28 @@ import { useLibraryQuery } from '../useLibraryQuery/useLibraryQuery';
  * its own test, and this component is what puts them side by side.
  */
 export function LibraryFilters() {
-  const { query, setSort, setGenre, setRating } = useLibraryQuery();
+  const { query, setSort, setRating } = useLibraryQuery();
   const navigate = useNavigate();
   const genres = useGenreList();
   const tab = useLibraryTab();
   const allTitles = allTitlesLabel(tab);
   const { rowView, setRowView } = useRowView();
 
-  const selection: GenreSelection | null = query.genre
-    ? { genre: query.genre }
-    : rowView && { rowView };
-
   const select = (chosen: GenreSelection) => {
     if ('genre' in chosen) {
       navigate(genrePath(chosen.genre, { sort: query.sort, tab }));
       return;
     }
-    setGenre('');
     void setRowView(chosen.rowView);
   };
 
   return (
     <>
-      {selection && (
+      {rowView && (
         <FilterDropdown
           label="Genre"
-          value={genreLabel(selection, allTitles)}
-          options={genreOptions(genres, selection, allTitles, select)}
+          value={genreLabel(rowView, allTitles)}
+          options={genreOptions(genres, rowView, allTitles, select)}
         />
       )}
       <FilterDropdown
