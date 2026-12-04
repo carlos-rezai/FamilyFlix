@@ -48,11 +48,14 @@ export const DEFAULT_ULTRAWIDE_MARGINS = false;
 /** _Fill in ratings from TMDB_ until the household turns it off: on. */
 export const DEFAULT_TMDB_RATINGS = true;
 
-/** _First genre only_ (**Lead genre only**) until the household turns it on: off. */
-export const DEFAULT_LEAD_GENRE_ONLY = false;
-
 /** _Show video quality_ until the household turns it off: on. */
 export const DEFAULT_QUALITY_TAGS = true;
+
+/**
+ * _First genre only_ (**Lead genre only**) until the household turns it on:
+ * off.
+ */
+export const DEFAULT_LEAD_GENRE_ONLY = false;
 
 /** The **Start tab** until the household chooses another: Movies. */
 export const DEFAULT_START_TAB: LibraryTab = 'movies';

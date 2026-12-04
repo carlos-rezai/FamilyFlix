@@ -67,8 +67,9 @@ export const DisplayPreferenceContext =
 
 /**
  * `{ ultrawideMargins, setUltrawideMargins, tmdbRatings, setTmdbRatings,
- * qualityTags, setQualityTags, leadGenreOnly, setLeadGenreOnly, startTab, setStartTab, movieRowView,
- * setMovieRowView, seriesRowView, setSeriesRowView }` off the app-level
+ * qualityTags, setQualityTags, leadGenreOnly, setLeadGenreOnly, startTab,
+ * setStartTab, movieRowView, setMovieRowView, seriesRowView,
+ * setSeriesRowView }` off the app-level
  * `DisplayPreferenceProvider`. The provider is mounted in `App`, so a consumer
  * outside one is a wiring mistake, and a silent `null` would hide it: it
  * throws, naming itself.

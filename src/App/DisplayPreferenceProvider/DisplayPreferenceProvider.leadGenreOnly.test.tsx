@@ -53,7 +53,9 @@ const SETTINGS_ROUTE = '/api/settings';
 const LEAD_GENRE_ROUTE = '/api/settings/lead-genre-only';
 const TMDB_ROUTE = '/api/settings/tmdb-ratings';
 
-/** A household with Lead genre only on or off, and TMDB ratings the other way. */
+/**
+ * A household with Lead genre only on or off, and TMDB ratings the other way.
+ */
 const settingsWith = (leadGenreOnly: boolean): Settings =>
   makeSettings({
     tmdbRatings: !leadGenreOnly,

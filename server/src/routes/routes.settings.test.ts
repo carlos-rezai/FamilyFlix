@@ -1842,9 +1842,10 @@ describe.each([
 });
 
 // 81 — Lead genre only, Phase 2 (issue #765): `GET /api/settings` carries
-// `leadGenreOnly`, off when no row is stored; `POST /api/settings/lead-genre-only
-// { value: boolean }` is the `tmdb-ratings` route's twin, echoing `200 { value }`
-// and refusing anything but a boolean with a `400`, storing nothing.
+// `leadGenreOnly`, off when no row is stored;
+// `POST /api/settings/lead-genre-only { value: boolean }` is the
+// `tmdb-ratings` route's twin, echoing `200 { value }` and refusing anything
+// but a boolean with a `400`, storing nothing.
 
 /** The write, with whatever body the test wants on the wire. */
 const postLeadGenreOnly = (baseUrl: string, body: unknown) =>

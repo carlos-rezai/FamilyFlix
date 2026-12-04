@@ -55,8 +55,8 @@ export interface Home {
  * a row holds and can drop a row entirely, but never re-ranks the rows by how
  * much of each matched. A genre with no movies never reaches `listGenres`, so it
  * simply produces no row; a movie tagged with several genres appears in each of
- * their rows, or under **Lead genre only** in its **Lead genre**'s row alone, so
- * a genre no film leads has no row. The browse decides that **Genre
+ * their rows, or under **Lead genre only** in its **Lead genre**'s row alone,
+ * so a genre no film leads has no row. The browse decides that **Genre
  * membership**; nothing here knows the switch.
  *
  * `continueWatching` is the same browse query narrowed to in-progress movies —
