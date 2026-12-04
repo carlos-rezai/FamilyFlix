@@ -635,7 +635,8 @@ export function createSqliteStorage(dbPath: string): LibraryStorage {
   const settingsRepository = createSettings(db);
   const tmdbRatings = () => settingsRepository.settings().tmdbRatings;
   const reader = createMovieReader(db);
-  const browse = createBrowse(db, reader, tmdbRatings);
+  const leadGenreOnly = () => settingsRepository.settings().leadGenreOnly;
+  const browse = createBrowse(db, reader, tmdbRatings, leadGenreOnly);
   const home = createHome(browse);
   const genre = createGenre(browse);
   const write = createWrite(db, reader);

@@ -44,3 +44,40 @@ export function genreChainSql(
     params: chain.flatMap((name, rank) => [name, rank]),
   };
 }
+
+/**
+ * The genre filter's clause over the kind's alias: the titles filed under
+ * `name`. Off, at any place; with **Lead genre only** on, only where it is the
+ * **Lead genre**, rank 0. Its one parameter, the name, comes back beside it.
+ */
+export function genreMemberSql(
+  kind: TitleKind,
+  name: string,
+  leadGenreOnly: boolean
+): { clause: string; params: unknown[] } {
+  const { table, id, alias } = OVER[kind];
+  const clause = leadGenreOnly
+    ? `${alias}.id IN (SELECT r.title_id FROM (${rankedGenresSql(kind)}) r ` +
+      'WHERE r.name = ? AND r.rank = 0)'
+    : `${alias}.id IN (SELECT tg.${id} FROM ${table} tg ` +
+      'JOIN genres g ON g.id = tg.genre_id WHERE g.name = ?)';
+  return { clause, params: [name] };
+}
+
+/**
+ * Every populated genre with how many titles it holds, busiest first, ties A
+ * to Z; columns `id`, `name` and `count`. Off, a title counts under each genre
+ * it carries; with **Lead genre only** on, under its **Lead genre** alone, so a
+ * genre no title leads is absent.
+ */
+export function genreCountsSql(
+  kind: TitleKind,
+  leadGenreOnly: boolean
+): string {
+  const lead = leadGenreOnly ? 'WHERE r.rank = 0 ' : '';
+  return (
+    'SELECT r.genre_id AS id, r.name AS name, COUNT(*) AS count ' +
+    `FROM (${rankedGenresSql(kind)}) r ${lead}` +
+    'GROUP BY r.genre_id, r.name ORDER BY COUNT(*) DESC, r.name'
+  );
+}

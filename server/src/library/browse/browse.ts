@@ -8,7 +8,12 @@ import {
   type MovieQuery,
 } from '@/types';
 import type { MovieReader, MovieRow } from '../read/read';
-import { genreChainSql, rankedGenresSql } from '../genreChainSql/genreChainSql';
+import {
+  genreChainSql,
+  genreCountsSql,
+  genreMemberSql,
+  rankedGenresSql,
+} from '../genreChainSql/genreChainSql';
 
 /**
  * "Started but not finished" — the rule the Continue Watching row is defined by,
@@ -103,7 +108,8 @@ function orderBy(sort: ListSort, tmdbRatings: boolean): string {
  */
 function buildListQuery(
   query: MovieQuery,
-  tmdbRatings: boolean
+  tmdbRatings: boolean,
+  leadGenreOnly: boolean
 ): {
   sql: string;
   params: unknown[];
@@ -115,11 +121,9 @@ function buildListQuery(
   const shownRating = shownRatingSql('m', tmdbRatings);
 
   if (query.genre !== undefined) {
-    where.push(
-      'm.id IN (SELECT mg.movie_id FROM movie_genres mg ' +
-        'JOIN genres g ON g.id = mg.genre_id WHERE g.name = ?)'
-    );
-    whereParams.push(query.genre);
+    const member = genreMemberSql('movie', query.genre, leadGenreOnly);
+    where.push(member.clause);
+    whereParams.push(...member.params);
   }
   if (query.genreChain !== undefined && query.genreChain.length > 0) {
     const chain = genreChainSql('movie', query.genreChain);
@@ -178,19 +182,19 @@ export interface Browse {
 /**
  * @param tmdbRatings the **TMDB ratings** preference, asked on every query so a
  *   flip is read by the next request without a restart.
+ * @param leadGenreOnly the **Lead genre only** preference, asked the same way:
+ *   on, the genre filter and the genre counts read a film's first genre alone.
  */
 export function createBrowse(
   db: SqliteDatabase,
   reader: MovieReader,
-  tmdbRatings: () => boolean
+  tmdbRatings: () => boolean,
+  leadGenreOnly: () => boolean = () => false
 ): Browse {
-  const selectGenreCounts = db.prepare(`
-    SELECT g.id AS id, g.name AS name, COUNT(mg.movie_id) AS count
-    FROM genres g
-    JOIN movie_genres mg ON mg.genre_id = g.id
-    GROUP BY g.id, g.name
-    ORDER BY COUNT(mg.movie_id) DESC, g.name
-  `);
+  const selectGenreCounts = {
+    off: db.prepare(genreCountsSql('movie', false)),
+    on: db.prepare(genreCountsSql('movie', true)),
+  };
 
   const selectGenrePool = db.prepare(
     'SELECT g.id AS id, g.name AS name FROM genres g ORDER BY g.rowid'
@@ -205,7 +209,8 @@ export function createBrowse(
   function listMovies(query: MovieQuery): Movie[] {
     const { sql, params, whereClause, whereParams } = buildListQuery(
       query,
-      tmdbRatings()
+      tmdbRatings(),
+      leadGenreOnly()
     );
     const rows = db.prepare(sql).all(...params) as MovieRow[];
     return reader.assembleMany(rows, whereClause, whereParams);
@@ -231,7 +236,10 @@ export function createBrowse(
    * it. A genre with no movies never survives the join, so it never appears.
    */
   function listGenres(): GenreCount[] {
-    return selectGenreCounts.all() as GenreCount[];
+    const statement = leadGenreOnly()
+      ? selectGenreCounts.on
+      : selectGenreCounts.off;
+    return statement.all() as GenreCount[];
   }
 
   /**
