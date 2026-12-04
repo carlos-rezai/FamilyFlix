@@ -234,6 +234,11 @@ export function createBrowse(
    * Both surfaces read this one list rather than sorting their own copies, so
    * the header can never rank the genres differently from the body underneath
    * it. A genre with no movies never survives the join, so it never appears.
+   *
+   * Counted by **Genre membership**: under **Lead genre only** a film counts
+   * for its **Lead genre** alone, so a genre no film leads drops out and the
+   * counts sum to the films with a genre. Off, a film counts once per genre it
+   * carries.
    */
   function listGenres(): GenreCount[] {
     const statement = leadGenreOnly()

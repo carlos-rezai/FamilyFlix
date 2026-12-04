@@ -32,6 +32,11 @@ export interface GenreAggregate {
  * the count line can read "12 of 214 titles". It is also what tells an empty
  * genre apart from a search that found nothing in a full one.
  *
+ * Both the grid and the total follow **Genre membership**, decided in the
+ * browse: under **Lead genre only** the page holds the films the genre leads,
+ * so its total equals the first **Then pill**'s _Any_, and a genre no film
+ * leads is the ordinary empty answer.
+ *
  * The name is matched exactly as the library spells it, the way `?genre=`
  * already is, and echoed back verbatim — a genre the library does not hold is
  * an ordinary `{ total: 0, movies: [] }` rather than an error, because a stale

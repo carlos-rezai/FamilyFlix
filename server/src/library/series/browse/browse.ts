@@ -125,13 +125,18 @@ export interface SeriesBrowse {
    * populated genre busiest first, each capped with the genre's true count;
    * the genre-less series as `other`; the favorites capped in the caller's
    * sort; and the Continue row exactly as {@link getSeriesHome} builds it.
+   * Under **Lead genre only** a series sits in its **Lead genre**'s row alone.
    */
   getSeriesRows(query: LibraryQuery): SeriesRowsPayload;
-  /** Each genre series carry, counted in series, with the series total. */
+  /**
+   * Each genre series carry, counted in series by **Genre membership**, with
+   * the series total.
+   */
   listSeriesGenres(): GenreListPayload;
   /**
    * One genre's series in full, the Genre page under Series: uncapped, the
-   * search and sort applied, `total` the genre's unfiltered count.
+   * search and sort applied, `total` the genre's unfiltered count, both by
+   * **Genre membership**, so a genre no series leads answers empty.
    */
   getSeriesGenre(name: string, query?: Partial<GenreQuery>): SeriesGenrePayload;
   /** The genre-less series in full: {@link getSeriesGenre}'s rules, blank genre. */

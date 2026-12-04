@@ -205,7 +205,11 @@ export interface LibraryStorage {
    * `search` filter.
    */
   searchMovies(text: string): Movie[];
-  /** List only genres with at least one movie, each with its movie count. */
+  /**
+   * List only genres with at least one movie, each with its movie count, by
+   * **Genre membership**: under **Lead genre only** a film counts for its
+   * **Lead genre** alone.
+   */
   listGenres(): GenreCount[];
   /**
    * The **Next genres** after a **Genre chain**: the genre at the next rank of
@@ -529,14 +533,19 @@ export interface LibraryStorage {
    * Series under **By genre**, `getHome`'s rules over series: a row per
    * populated genre busiest first with its true count, the genre-less series
    * as `other`, the favorites in the caller's sort, and the Continue row as
-   * `getSeriesHome` builds it.
+   * `getSeriesHome` builds it. Under **Lead genre only** a series sits in its
+   * **Lead genre**'s row alone.
    */
   getSeriesRows(query: LibraryQuery): SeriesRowsPayload;
-  /** Each genre series carry, counted in series, with the series total. */
+  /**
+   * Each genre series carry, counted in series by **Genre membership**, with
+   * the series total.
+   */
   listSeriesGenres(): GenreListPayload;
   /**
    * One genre's series in full, `getGenre`'s rules over series: uncapped, the
-   * search and sort applied, `total` the genre's unfiltered count.
+   * search and sort applied, `total` the genre's unfiltered count, both by
+   * **Genre membership**.
    */
   getSeriesGenre(name: string, query?: Partial<GenreQuery>): SeriesGenrePayload;
   /** The genre-less series in full, `getGenreLess`'s rules over series. */
