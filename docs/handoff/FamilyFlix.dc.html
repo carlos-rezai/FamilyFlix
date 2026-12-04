@@ -574,7 +574,7 @@
           return genres.map(g=>({name:g, count:this.rawMovies.filter(m=>m.genres.includes(g)).length, openAll:()=>this.openGenre(g), movies:list.filter(m=>m.genres.includes(g)).slice(0,15).map(m=>this.view(m))})).filter(r=>r.movies.length>0);
         }
         // The Other row: every film with no genre, capped at 15 like a genre row. Search, rating and sort
-        // narrow it; a genre filter leaves it out, and it is not drawn when empty (null, as the home read answers).
+        // narrow it, and it is not drawn when empty (null, as the home read answers).
         buildOtherRow(){
           if(this.state.genre!=='All Genres') return null;
           const movies=this.filteredSorted().filter(m=>m.genres.length===0);
@@ -591,7 +591,7 @@
           return [...list].sort((a,b)=> s==='az'?a.title.localeCompare(b.title): s==='year'?b.ys-a.ys: s==='rating'?(b.rating-a.rating||held(b)-held(a)): s==='unwatched'?(unwatched(a)-unwatched(b)||held(b)-held(a)): held(b)-held(a)); }
         seriesFilteredSorted(){ const q=this.state.search.trim().toLowerCase(); return this.sortSeriesList(this.rawSeries.filter(x=> this.passSeriesRating(x) &&(!q||x.title.toLowerCase().includes(q)||x.syn.toLowerCase().includes(q)||x.genres.join(' ').toLowerCase().includes(q)))); }
         // A Genre row per populated series genre, busiest first, 15 cards, View all carrying the true count.
-        // A genre filter leaves that genre's row alone. View all opens the Genre page for series.
+        // View all opens the Genre page for series.
         buildSeriesRows(){
           const list=this.seriesFilteredSorted();
           const gf=this.state.genre;

@@ -1398,6 +1398,19 @@ the **Genre header**, after the width check on issue 760.
 | **Genre header end** (new) | The **Genre header**'s **Then pills** and Sort as one unit, never split and never shrunk: at the right of the first line while it fits, else moved whole to a second line, right-aligned, 12px below. The **Search bar** stays on the first line. `GenreLayout`'s `headerEnd` box in code. |
 | **Genre header** (updated) | Since issue 761 it wraps by content: Back, the heading and the **Search bar** on the first line, the **Genre header end** beside them or under them.                                                                                                                                       |
 
+## Genre filter removal
+
+Issue 759, the refactor round 758's decision 8 filed: with nothing writing
+a home **Genre filter** since the **Genre pick**, the home stops reading
+one.
+
+| Term                           | Definition                                                                                                                                                                                                                                                                     |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Genre filter** (retired)     | ~~The **Library query**'s restriction to a single **Genre**.~~ Since issue 759 the home narrows to no genre: a `?genre=` held in an old home URL is read past and stays on it, as a held `?quality=` does. A genre is the **Genre page**'s route, reached by a **Genre pick**. |
+| **Library query** (updated)    | Since issue 759 the **Search text** + **Minimum rating** + **Sort order**: three parts, where a **Genre query** has its own search and sort.                                                                                                                                   |
+| **Other row** (updated)        | Since issue 759 drawn whenever a film lacks a **Genre** and the query leaves one; no filter leaves it out.                                                                                                                                                                     |
+| **Other series row** (updated) | Since issue 759 likewise for series.                                                                                                                                                                                                                                           |
+
 ## Relationships
 
 - A **Genre chain** starts at the **Genre page**'s own **Genre**, then the **Second genre** and the **Third genre** as far as they are picked; each **Then pill** offers only the **Next genres** of the chain before it (new, log 80).
