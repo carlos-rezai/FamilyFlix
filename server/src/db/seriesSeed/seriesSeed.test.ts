@@ -35,7 +35,12 @@ describe('seedSeries', () => {
   });
 
   const home = () =>
-    createSeriesBrowse(db, createSeriesReader(db), () => false).getSeriesHome();
+    createSeriesBrowse(
+      db,
+      createSeriesReader(db),
+      () => false,
+      () => false
+    ).getSeriesHome();
 
   it('writes every mock series and episode, with a video behind each', () => {
     const report = seedSeries(db, mediaPath);
@@ -153,7 +158,12 @@ describe('seedSeries — the Series quality', () => {
   function seededShows() {
     seedSeries(db, mediaPath);
     const reader = createSeriesReader(db);
-    return createSeriesBrowse(db, reader, () => false)
+    return createSeriesBrowse(
+      db,
+      reader,
+      () => false,
+      () => false
+    )
       .getSeriesHome()
       .series.map((series) => {
         const counts = new Map<VideoQuality, number>();

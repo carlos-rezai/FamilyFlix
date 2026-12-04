@@ -163,7 +163,7 @@ export function createSeriesBrowse(
   db: SqliteDatabase,
   reader: SeriesReader,
   tmdbRatings: () => boolean,
-  leadGenreOnly: () => boolean = () => false
+  leadGenreOnly: () => boolean
 ): SeriesBrowse {
   // Continue Watching: per series, its earliest part-watched episode — not
   // watched, a resume position — most recently watched first, at most 15.

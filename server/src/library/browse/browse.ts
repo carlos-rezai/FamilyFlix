@@ -189,7 +189,7 @@ export function createBrowse(
   db: SqliteDatabase,
   reader: MovieReader,
   tmdbRatings: () => boolean,
-  leadGenreOnly: () => boolean = () => false
+  leadGenreOnly: () => boolean
 ): Browse {
   const selectGenreCounts = {
     off: db.prepare(genreCountsSql('movie', false)),

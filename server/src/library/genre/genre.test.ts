@@ -435,7 +435,12 @@ describe('library: getGenre on the LibraryStorage seam', () => {
 
     const db = track(openDatabase(dbPath));
     const aggregate = createGenre(
-      createBrowse(db, createMovieReader(db), () => false)
+      createBrowse(
+        db,
+        createMovieReader(db),
+        () => false,
+        () => false
+      )
     );
 
     const query: GenreQuery = { sort: 'a-z', search: 'Drama' };
