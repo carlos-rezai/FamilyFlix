@@ -646,7 +646,12 @@ export function createSqliteStorage(dbPath: string): LibraryStorage {
   const seriesReader = createSeriesReader(db);
   const enrich = createEnrich(db, reader);
   const seriesEnrich = createSeriesEnrich(db, seriesReader);
-  const seriesBrowse = createSeriesBrowse(db, seriesReader, tmdbRatings);
+  const seriesBrowse = createSeriesBrowse(
+    db,
+    seriesReader,
+    tmdbRatings,
+    leadGenreOnly
+  );
   const seriesWrite = createSeriesWrite(db, seriesReader);
   const seriesCuration = createSeriesCuration(db);
   const seriesWatch = createSeriesWatch(db);

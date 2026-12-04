@@ -17,6 +17,8 @@ import { highestRatedSql, shownRatingSql } from '../../browse/browse';
 import { HOME_ROW_LIMIT } from '../../home/home';
 import {
   genreChainSql,
+  genreCountsSql,
+  genreMemberSql,
   rankedGenresSql,
 } from '../../genreChainSql/genreChainSql';
 
@@ -75,12 +77,14 @@ function seriesOrderBy(sort: MovieSort, tmdbRatings: boolean): string {
  * A {@link LibraryQuery}'s filters as a `WHERE` over `series s` and its bound
  * parameters — search by title and a minimum rating — and the
  * {@link SeriesNarrowing}: one genre, and the **Genre chain** a kept series'
- * **Genre order** begins with. `''` for none.
+ * **Genre order** begins with. `''` for none. With **Lead genre only** on, the
+ * one genre keeps only the series it leads.
  */
 function seriesWhere(
   query: LibraryQuery,
   tmdbRatings: boolean,
-  { genre, genreChain = [] }: SeriesNarrowing = {}
+  { genre, genreChain = [] }: SeriesNarrowing = {},
+  leadGenreOnly = false
 ): { sql: string; params: unknown[] } {
   const where: string[] = [];
   const params: unknown[] = [];
@@ -89,11 +93,9 @@ function seriesWhere(
     params.push(`%${query.search}%`);
   }
   if (genre !== undefined) {
-    where.push(
-      's.id IN (SELECT sg.series_id FROM series_genres sg ' +
-        'JOIN genres g ON g.id = sg.genre_id WHERE g.name = ?)'
-    );
-    params.push(genre);
+    const member = genreMemberSql('series', genre, leadGenreOnly);
+    where.push(member.clause);
+    params.push(...member.params);
   }
   if (genreChain.length > 0) {
     const chain = genreChainSql('series', genreChain);
@@ -149,11 +151,14 @@ export interface SeriesBrowse {
  *
  * @param tmdbRatings the **TMDB ratings** preference, asked on every query so a
  *   flip is read by the next request without a restart.
+ * @param leadGenreOnly the **Lead genre only** preference, asked the same way:
+ *   on, the genre filter and the genre counts read a series' first genre alone.
  */
 export function createSeriesBrowse(
   db: SqliteDatabase,
   reader: SeriesReader,
-  tmdbRatings: () => boolean
+  tmdbRatings: () => boolean,
+  leadGenreOnly: () => boolean = () => false
 ): SeriesBrowse {
   // Continue Watching: per series, its earliest part-watched episode — not
   // watched, a resume position — most recently watched first, at most 15.
@@ -174,13 +179,16 @@ export function createSeriesBrowse(
     ORDER BY e.last_watched_at IS NULL, e.last_watched_at DESC, e.id
     LIMIT ${CONTINUE_LIMIT}
   `;
-  const selectSeriesGenreCounts = db.prepare(`
-    SELECT g.id AS id, g.name AS name, COUNT(sg.series_id) AS count
-    FROM genres g
-    JOIN series_genres sg ON sg.genre_id = g.id
-    GROUP BY g.id, g.name
-    ORDER BY COUNT(sg.series_id) DESC, g.name
-  `);
+  const selectSeriesGenreCountsBy = {
+    off: db.prepare(genreCountsSql('series', false)),
+    on: db.prepare(genreCountsSql('series', true)),
+  };
+  /** Each populated genre counted in series, under the switch as it stands. */
+  const seriesGenreCounts = (): GenreCount[] =>
+    (leadGenreOnly()
+      ? selectSeriesGenreCountsBy.on
+      : selectSeriesGenreCountsBy.off
+    ).all() as GenreCount[];
   const countSeries = db.prepare('SELECT COUNT(*) AS n FROM series');
   const countGenreLess = db.prepare(
     `SELECT COUNT(*) AS n FROM series s WHERE ${GENRE_LESS}`
@@ -217,7 +225,7 @@ export function createSeriesBrowse(
     on: boolean,
     { where: extra, limit, ...narrowing }: ListSeriesOptions = {}
   ) {
-    const where = seriesWhere(query, on, narrowing);
+    const where = seriesWhere(query, on, narrowing, leadGenreOnly());
     const filter =
       extra === undefined
         ? where.sql
@@ -255,7 +263,7 @@ export function createSeriesBrowse(
       const on = tmdbRatings();
       // Busiest first, as the Genre dropdown lists them; a row the query
       // empties is dropped.
-      const rows = (selectSeriesGenreCounts.all() as GenreCount[])
+      const rows = seriesGenreCounts()
         .map((genre) => ({
           genre: genre.name,
           count: genre.count,
@@ -294,13 +302,11 @@ export function createSeriesBrowse(
 
     listSeriesGenres: () => ({
       total: (countSeries.get() as { n: number }).n,
-      genres: selectSeriesGenreCounts.all() as GenreCount[],
+      genres: seriesGenreCounts(),
     }),
 
     getSeriesGenre: (name, query = {}) => {
-      const genre = (selectSeriesGenreCounts.all() as GenreCount[]).find(
-        (entry) => entry.name === name
-      );
+      const genre = seriesGenreCounts().find((entry) => entry.name === name);
       return {
         genre: name,
         total: genre?.count ?? 0,
