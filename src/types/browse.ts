@@ -150,8 +150,6 @@ export interface LibraryQuery {
   sort: MovieSort;
   /** @see MovieQuery.search */
   search?: string;
-  /** @see MovieQuery.genre */
-  genre?: string;
   /** @see MovieQuery.minRating */
   minRating?: number;
 }
@@ -199,8 +197,8 @@ export interface HomePayload {
   rows: HomeRow[];
   /**
    * The **Other row**: every film with no genre, under the same cap and the
-   * caller's filters and sort. `null` under a genre filter, and when no
-   * genre-less film is left. Its `genre` is blank; the screen draws the title.
+   * caller's filters and sort. `null` when no genre-less film is left. Its
+   * `genre` is blank; the screen draws the title.
    */
   other: HomeRow | null;
 }

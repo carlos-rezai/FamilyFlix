@@ -169,16 +169,6 @@ describe('series browse: the query', () => {
     ]);
   });
 
-  it('narrows the series to one genre', () => {
-    const storage = freshStorage();
-    seedShelf(storage);
-
-    expect(titles(storage, { sort: 'a-z', genre: 'Drama' })).toEqual([
-      'Harbor & Vine',
-      'Lighthouse Keepers',
-    ]);
-  });
-
   it('keeps only the series rated at or above the minimum', () => {
     const storage = freshStorage();
     seedShelf(storage);
@@ -257,7 +247,7 @@ describe('series browse: the query', () => {
     const storage = freshStorage();
     seedShelf(storage);
 
-    const home = storage.getSeriesHome({ sort: 'a-z', genre: 'Drama' });
+    const home = storage.getSeriesHome({ sort: 'a-z', minRating: 7 });
 
     // Harbor & Vine's 3 and Lighthouse Keepers' 4; Alder Street's 2 are out.
     expect(home.series).toHaveLength(2);
@@ -277,7 +267,7 @@ describe('series browse: the query', () => {
     ]);
   });
 
-  it('narrows the Continue row by the genre and the minimum rating', () => {
+  it('narrows the Continue row by the minimum rating', () => {
     const storage = freshStorage();
     const { alder, harbor, lighthouse } = seedShelf(storage);
     for (const series of [alder, harbor, lighthouse]) {
@@ -287,11 +277,7 @@ describe('series browse: the query', () => {
       );
     }
 
-    const home = storage.getSeriesHome({
-      sort: 'a-z',
-      genre: 'Drama',
-      minRating: 8,
-    });
+    const home = storage.getSeriesHome({ sort: 'a-z', minRating: 8 });
 
     expect(home.continueWatching.map((entry) => entry.series.title)).toEqual([
       'Harbor & Vine',

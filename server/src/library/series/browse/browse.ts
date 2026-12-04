@@ -24,13 +24,19 @@ import {
 const CONTINUE_LIMIT = 15;
 
 /** What `listSeries` narrows and caps by, beyond the query. */
-interface ListSeriesOptions {
+interface ListSeriesOptions extends SeriesNarrowing {
   /** One more SQL clause over `s`, ANDed onto the query's. */
   where?: string;
   /** At most this many; every match when omitted. */
   limit?: number;
+}
+
+/** What narrows a series read past its {@link LibraryQuery}. */
+interface SeriesNarrowing {
+  /** One genre a kept series is filed under: a row's, or the Genre page's. */
+  genre?: string;
   /** The **Genre chain** a kept series' **Genre order** begins with. */
-  genreChain?: string[];
+  genreChain?: readonly string[];
 }
 
 /** A series carrying no genre at all: the **Other row**'s clause. */
@@ -67,13 +73,14 @@ function seriesOrderBy(sort: MovieSort, tmdbRatings: boolean): string {
 
 /**
  * A {@link LibraryQuery}'s filters as a `WHERE` over `series s` and its bound
- * parameters — search by title, one genre, a minimum rating, and the **Genre
- * chain** a kept series' **Genre order** begins with. `''` for none.
+ * parameters — search by title and a minimum rating — and the
+ * {@link SeriesNarrowing}: one genre, and the **Genre chain** a kept series'
+ * **Genre order** begins with. `''` for none.
  */
 function seriesWhere(
   query: LibraryQuery,
   tmdbRatings: boolean,
-  genreChain: readonly string[] = []
+  { genre, genreChain = [] }: SeriesNarrowing = {}
 ): { sql: string; params: unknown[] } {
   const where: string[] = [];
   const params: unknown[] = [];
@@ -81,12 +88,12 @@ function seriesWhere(
     where.push('s.title LIKE ?');
     params.push(`%${query.search}%`);
   }
-  if (query.genre !== undefined) {
+  if (genre !== undefined) {
     where.push(
       's.id IN (SELECT sg.series_id FROM series_genres sg ' +
         'JOIN genres g ON g.id = sg.genre_id WHERE g.name = ?)'
     );
-    params.push(query.genre);
+    params.push(genre);
   }
   if (genreChain.length > 0) {
     const chain = genreChainSql('series', genreChain);
@@ -208,9 +215,9 @@ export function createSeriesBrowse(
   function listSeries(
     query: LibraryQuery,
     on: boolean,
-    { where: extra, limit, genreChain = [] }: ListSeriesOptions = {}
+    { where: extra, limit, ...narrowing }: ListSeriesOptions = {}
   ) {
-    const where = seriesWhere(query, on, genreChain);
+    const where = seriesWhere(query, on, narrowing);
     const filter =
       extra === undefined
         ? where.sql
@@ -246,27 +253,25 @@ export function createSeriesBrowse(
 
     getSeriesRows: (query) => {
       const on = tmdbRatings();
-      // Busiest first, as the Genre dropdown lists them; a genre filter keeps
-      // only its own row, and a row the query empties is dropped.
-      const genres = (selectSeriesGenreCounts.all() as GenreCount[]).filter(
-        (genre) => query.genre === undefined || genre.name === query.genre
-      );
-      const rows = genres
+      // Busiest first, as the Genre dropdown lists them; a row the query
+      // empties is dropped.
+      const rows = (selectSeriesGenreCounts.all() as GenreCount[])
         .map((genre) => ({
           genre: genre.name,
           count: genre.count,
-          series: listSeries({ ...query, genre: genre.name }, on, {
+          series: listSeries(query, on, {
+            genre: genre.name,
             limit: HOME_ROW_LIMIT,
           }),
         }))
         .filter((row) => row.series.length > 0);
 
-      // The genre-less series: none under a genre filter, `null` when empty,
-      // its count the unfiltered genre-less total and its genre blank.
-      const otherSeries =
-        query.genre === undefined
-          ? listSeries(query, on, { where: GENRE_LESS, limit: HOME_ROW_LIMIT })
-          : [];
+      // The genre-less series: `null` when empty, its count the unfiltered
+      // genre-less total and its genre blank.
+      const otherSeries = listSeries(query, on, {
+        where: GENRE_LESS,
+        limit: HOME_ROW_LIMIT,
+      });
       const other =
         otherSeries.length === 0
           ? null
@@ -300,15 +305,11 @@ export function createSeriesBrowse(
         genre: name,
         total: genre?.count ?? 0,
         series: listSeries(
-          {
-            search: query.search,
-            sort: query.sort ?? DEFAULT_MOVIE_SORT,
-            genre: name,
-          },
+          { search: query.search, sort: query.sort ?? DEFAULT_MOVIE_SORT },
           tmdbRatings(),
           query.second === undefined
-            ? {}
-            : { genreChain: genreChain(name, query) }
+            ? { genre: name }
+            : { genre: name, genreChain: genreChain(name, query) }
         ),
       };
     },

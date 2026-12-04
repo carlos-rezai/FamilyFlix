@@ -139,24 +139,6 @@ describe('series rows: getSeriesRows', () => {
     expect(storage.getSeriesRows({ sort: 'a-z' }).other).toBeNull();
   });
 
-  it('leaves one row and no Other under a genre filter', () => {
-    const storage = freshStorage();
-    seedSeries(storage, 2, () => ({ genres: ['Drama'] }));
-    seedSeries(storage, 1, () => ({ genres: ['Comedy'] }));
-    addSeriesAt(storage, '2026-02-01T00:00:00.000Z', {
-      title: 'Loose Tape',
-      genres: [],
-    });
-
-    const { rows, other } = storage.getSeriesRows({
-      sort: 'a-z',
-      genre: 'Comedy',
-    });
-
-    expect(rows.map((row) => row.genre)).toEqual(['Comedy']);
-    expect(other).toBeNull();
-  });
-
   it('narrows every row, and Other, by the search', () => {
     const storage = freshStorage();
     addSeriesAt(storage, '2026-01-01T00:00:00.000Z', {

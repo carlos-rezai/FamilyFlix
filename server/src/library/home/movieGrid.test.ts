@@ -65,20 +65,6 @@ describe('library: getMovieGrid', () => {
     expect(movies.map((m) => m.title)).toEqual(['Comic Caper']);
   });
 
-  it('is narrowed by the genre', () => {
-    const storage = freshStorage();
-    storage.addMovie(newMovie({ title: 'A Comedy', genres: ['Comedy'] }));
-    storage.addMovie(newMovie({ title: 'A Drama', genres: ['Drama'] }));
-    storage.addMovie(newMovie({ title: 'Untagged', genres: [] }));
-
-    const { movies } = storage.getMovieGrid({
-      sort: 'recently-added',
-      genre: 'Drama',
-    });
-
-    expect(movies.map((m) => m.title)).toEqual(['A Drama']);
-  });
-
   it('is narrowed by the rating minimum', () => {
     const storage = freshStorage();
     storage.addMovie(newMovie({ title: 'Adored', rating: 9 }));

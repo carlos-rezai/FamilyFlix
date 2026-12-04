@@ -57,12 +57,6 @@ export interface Home {
  * simply produces no row; a movie tagged with several genres appears in each of
  * their rows.
  *
- * A `genre` on the query is the one filter that does not merely narrow the
- * rows — it decides which rows exist at all. Choosing a genre is a narrowing of
- * the whole screen rather than a highlight within it, so exactly that genre's
- * row is built and every other one is left out. A genre the library does not
- * hold builds no row rather than an empty one.
- *
  * `continueWatching` is the same browse query narrowed to in-progress movies —
  * started but not finished, since `markWatched` zeroes the resume position —
  * under the same cap, but in its own {@link CONTINUE_SORT} order rather than
@@ -98,12 +92,8 @@ export interface Home {
  */
 export function createHome(browse: Browse): Home {
   function listRows(query: LibraryQuery): HomeRow[] {
-    const genres =
-      query.genre === undefined
-        ? browse.listGenres()
-        : browse.listGenres().filter((genre) => genre.name === query.genre);
-
-    return genres
+    return browse
+      .listGenres()
       .map((genre) => ({
         genre: genre.name,
         count: genre.count,
@@ -120,12 +110,10 @@ export function createHome(browse: Browse): Home {
    * The **Other row**: the genre-less films a genre row can never hold, so a
    * folder scanned with no Sync still shows on the home. It is narrowed by the
    * caller's query like a row, its `count` the unfiltered genre-less total
-   * like a row's. A genre filter names a genre these films lack, so it leaves
-   * the row out; a row with nothing left is `null`, never drawn blank. Its
+   * like a row's. A row with nothing left is `null`, never drawn blank. Its
    * `genre` stays blank: the title is the screen's to draw.
    */
   function listOther(query: LibraryQuery): HomeRow | null {
-    if (query.genre !== undefined) return null;
     const movies = browse.listMovies({
       ...query,
       genreLessOnly: true,
