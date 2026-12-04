@@ -290,6 +290,7 @@ describe('GET /api/settings — not widened', () => {
       'ultrawideMargins',
       'tmdbRatings',
       'qualityTags',
+      'leadGenreOnly',
       'startTab',
       'movieRowView',
       'seriesRowView',

@@ -14,6 +14,7 @@ import {
 import { saveUltrawideMargins } from '@/App/saveUltrawideMargins/saveUltrawideMargins';
 import { saveTmdbRatings } from '@/App/saveTmdbRatings/saveTmdbRatings';
 import { saveQualityTags } from '@/App/saveQualityTags/saveQualityTags';
+import { saveLeadGenreOnly } from '@/App/saveLeadGenreOnly/saveLeadGenreOnly';
 import { saveStartTab } from '@/App/saveStartTab/saveStartTab';
 import { saveMovieRowView } from '@/App/saveMovieRowView/saveMovieRowView';
 import { saveSeriesRowView } from '@/App/saveSeriesRowView/saveSeriesRowView';
@@ -62,7 +63,7 @@ function useHeldValue<T>(save: (next: T) => Promise<T>): HeldValue<T> {
 
 /**
  * The household's display preferences (**Ultrawide margins**, _Fill in
- * ratings from TMDB_, _Show video quality_, the **Start tab** and each tab's
+ * ratings from TMDB_, _Show video quality_, _First genre only_, the **Start tab** and each tab's
  * **Row view**), held app-wide so a change on the Settings page reaches the
  * **Content frame** and every star at once, and a choice on the **Row view
  * switch** redraws the browse home in **All** or **By genre**:
@@ -82,12 +83,14 @@ export function DisplayPreferenceProvider({
   const margins = useHeldValue<boolean>(saveUltrawideMargins);
   const ratings = useHeldValue<boolean>(saveTmdbRatings);
   const qualityTags = useHeldValue<boolean>(saveQualityTags);
+  const leadGenreOnly = useHeldValue<boolean>(saveLeadGenreOnly);
   const startTab = useHeldValue<LibraryTab>(saveStartTab);
   const movieRowView = useHeldValue<RowView>(saveMovieRowView);
   const seriesRowView = useHeldValue<RowView>(saveSeriesRowView);
   const { land: landMargins } = margins;
   const { land: landRatings } = ratings;
   const { land: landQualityTags } = qualityTags;
+  const { land: landLeadGenreOnly } = leadGenreOnly;
   const { land: landStartTab } = startTab;
   const { land: landMovieRowView } = movieRowView;
   const { land: landSeriesRowView } = seriesRowView;
@@ -101,6 +104,7 @@ export function DisplayPreferenceProvider({
           landMargins(landed.ultrawideMargins);
           landRatings(landed.tmdbRatings);
           landQualityTags(landed.qualityTags);
+          landLeadGenreOnly(landed.leadGenreOnly);
           landStartTab(landed.startTab);
           landMovieRowView(landed.movieRowView);
           landSeriesRowView(landed.seriesRowView);
@@ -123,6 +127,7 @@ export function DisplayPreferenceProvider({
     landMargins,
     landRatings,
     landQualityTags,
+    landLeadGenreOnly,
     landStartTab,
     landMovieRowView,
     landSeriesRowView,
@@ -136,6 +141,8 @@ export function DisplayPreferenceProvider({
       setTmdbRatings: ratings.set,
       qualityTags: qualityTags.value,
       setQualityTags: qualityTags.set,
+      leadGenreOnly: leadGenreOnly.value,
+      setLeadGenreOnly: leadGenreOnly.set,
       startTab: startTab.value,
       setStartTab: startTab.set,
       movieRowView: movieRowView.value,
@@ -150,6 +157,8 @@ export function DisplayPreferenceProvider({
       ratings.set,
       qualityTags.value,
       qualityTags.set,
+      leadGenreOnly.value,
+      leadGenreOnly.set,
       startTab.value,
       startTab.set,
       movieRowView.value,

@@ -2491,6 +2491,19 @@ export function createApiRouter(
     res.json({ value });
   });
 
+  // _First genre only_ (**Lead genre only**): the `tmdb-ratings` route's
+  // twin, the same Single-signal write and refusal of anything but a boolean.
+  router.post('/settings/lead-genre-only', (req: Request, res: Response) => {
+    const { value } = (req.body ?? {}) as { value?: unknown };
+    if (typeof value !== 'boolean') {
+      res.status(400).json({ error: 'Body must be { value: boolean }' });
+      return;
+    }
+
+    storage.setLeadGenreOnly(value);
+    res.json({ value });
+  });
+
   // The **Start tab**: the `tmdb-ratings` route's sibling, the same
   // Single-signal write. A valid body is exactly one of the **Library tabs**,
   // so a different case, an unknown name and a non-string are refused rather

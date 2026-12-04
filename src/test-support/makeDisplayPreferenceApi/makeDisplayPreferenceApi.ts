@@ -22,6 +22,8 @@ export function makeDisplayPreferenceApi(
     setTmdbRatings: () => Promise.resolve(),
     qualityTags: null,
     setQualityTags: () => Promise.resolve(),
+    leadGenreOnly: null,
+    setLeadGenreOnly: () => Promise.resolve(),
     startTab: null,
     setStartTab: () => Promise.resolve(),
     movieRowView: null,

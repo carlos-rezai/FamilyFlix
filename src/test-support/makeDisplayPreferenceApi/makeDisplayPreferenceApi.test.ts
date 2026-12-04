@@ -16,6 +16,8 @@ const API_KEYS: Array<keyof DisplayPreferenceApi> = [
   'setTmdbRatings',
   'qualityTags',
   'setQualityTags',
+  'leadGenreOnly',
+  'setLeadGenreOnly',
   'startTab',
   'setStartTab',
   'movieRowView',
@@ -37,6 +39,7 @@ describe('makeDisplayPreferenceApi: the blank state', () => {
     expect(api.ultrawideMargins).toBeNull();
     expect(api.tmdbRatings).toBeNull();
     expect(api.qualityTags).toBeNull();
+    expect(api.leadGenreOnly).toBeNull();
     expect(api.startTab).toBeNull();
     expect(api.movieRowView).toBeNull();
     expect(api.seriesRowView).toBeNull();

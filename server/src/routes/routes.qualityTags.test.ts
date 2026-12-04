@@ -144,6 +144,7 @@ describe('GET /api/settings: qualityTags', () => {
       ultrawideMargins: false,
       tmdbRatings: true,
       qualityTags: true,
+      leadGenreOnly: false,
       startTab: 'movies',
       movieRowView: 'genre',
       seriesRowView: 'all',

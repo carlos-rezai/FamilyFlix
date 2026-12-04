@@ -1,5 +1,6 @@
 import {
   DEFAULT_AUDIO_LANGUAGE,
+  DEFAULT_LEAD_GENRE_ONLY,
   DEFAULT_MOVIE_ROW_VIEW,
   DEFAULT_SERIES_ROW_VIEW,
   DEFAULT_START_TAB,
@@ -29,6 +30,7 @@ export function makeSettings(overrides: Partial<Settings> = {}): Settings {
     ultrawideMargins: DEFAULT_ULTRAWIDE_MARGINS,
     tmdbRatings: DEFAULT_TMDB_RATINGS,
     qualityTags: DEFAULT_QUALITY_TAGS,
+    leadGenreOnly: DEFAULT_LEAD_GENRE_ONLY,
     startTab: DEFAULT_START_TAB,
     movieRowView: DEFAULT_MOVIE_ROW_VIEW,
     seriesRowView: DEFAULT_SERIES_ROW_VIEW,

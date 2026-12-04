@@ -7,14 +7,14 @@ import { Card, GroupHeading, Row, RowDesc, RowTitle } from '../section.styles';
 
 /**
  * The Settings hub's Display **Settings group**: the `Display` **Group
- * heading** over one **Section card** holding four rows: _Ultrawide margins_,
- * _Fill in ratings from TMDB_, _Show video quality_ (each a title, its line
- * and the `Toggle` on the right) and _Start on_, whose **Pill tabs** choose
+ * heading** over one **Section card** holding five rows: _Ultrawide margins_,
+ * _Fill in ratings from TMDB_, _Show video quality_, _First genre only_ (each
+ * a title, its line and the `Toggle` on the right) and _Start on_, whose **Pill tabs** choose
  * the **Start tab** with no snackbar. _Show video quality_ turns the
  * **Quality tag** on the posters on or off. All read and write through
  * `useDisplayPreference`, so the **Content frame** follows a press at once.
  * Each control is not drawn while its value is `null`: **Blank until it
- * lands**.
+ * lands**; _First genre only_ leaves out its whole row until then.
  */
 export function DisplaySection() {
   const {
@@ -24,6 +24,8 @@ export function DisplaySection() {
     setTmdbRatings,
     qualityTags,
     setQualityTags,
+    leadGenreOnly,
+    setLeadGenreOnly,
     startTab,
     setStartTab,
   } = useDisplayPreference();
@@ -87,6 +89,25 @@ export function DisplaySection() {
             />
           )}
         </Row>
+        {leadGenreOnly === null ? null : (
+          <Row>
+            <div>
+              <RowTitle>First genre only</RowTitle>
+              <RowDesc>
+                Show each title only under its first genre, so it sits in one
+                row and on one genre page. Off, a title shows under every genre
+                it&apos;s filed in.
+              </RowDesc>
+            </div>
+            <Toggle
+              checked={leadGenreOnly}
+              label="First genre only"
+              onToggle={() => {
+                void setLeadGenreOnly(!leadGenreOnly);
+              }}
+            />
+          </Row>
+        )}
         <Row $last>
           <div>
             <RowTitle>Start on</RowTitle>

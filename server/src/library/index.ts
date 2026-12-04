@@ -360,6 +360,11 @@ export interface LibraryStorage {
    */
   setQualityTags(on: boolean): void;
   /**
+   * Store _First genre only_ (**Lead genre only**): an upsert; `settings()`
+   * reads it back with the default, off, applied.
+   */
+  setLeadGenreOnly(on: boolean): void;
+  /**
    * Store the **Start tab**: an upsert; `settings()` reads it back with the
    * default, Movies, applied to an absent or unknown value.
    */
@@ -699,6 +704,7 @@ export function createSqliteStorage(dbPath: string): LibraryStorage {
     setUltrawideMargins: settingsRepository.setUltrawideMargins,
     setTmdbRatings: settingsRepository.setTmdbRatings,
     setQualityTags: settingsRepository.setQualityTags,
+    setLeadGenreOnly: settingsRepository.setLeadGenreOnly,
     setStartTab: settingsRepository.setStartTab,
     setMovieRowView: settingsRepository.setMovieRowView,
     setSeriesRowView: settingsRepository.setSeriesRowView,
