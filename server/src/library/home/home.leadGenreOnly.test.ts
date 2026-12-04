@@ -38,7 +38,7 @@ function shelves(rows: HomeRow[]): Record<string, string[]> {
   );
 }
 
-describe('the movies home with Lead genre only on', () => {
+describe('library: getHome under Lead genre only, on', () => {
   it('draws each film in one Genre row, its first genre’s', () => {
     const storage = freshStorage();
     seed(storage);
@@ -106,7 +106,7 @@ describe('the movies home with Lead genre only on', () => {
   });
 });
 
-describe('the movies home with Lead genre only off', () => {
+describe('library: getHome under Lead genre only, off', () => {
   it('draws a film in every genre row it carries, as today', () => {
     const storage = freshStorage();
     seed(storage);

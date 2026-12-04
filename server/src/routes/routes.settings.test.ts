@@ -1841,7 +1841,7 @@ describe.each([
   });
 });
 
-// 81 — Lead genre only, Phase 2 (issue #765): `GET /api/settings` carries
+// 81, Lead genre only, Phase 2 (issue #765): `GET /api/settings` carries
 // `leadGenreOnly`, off when no row is stored;
 // `POST /api/settings/lead-genre-only { value: boolean }` is the
 // `tmdb-ratings` route's twin, echoing `200 { value }` and refusing anything
@@ -1855,7 +1855,7 @@ const postLeadGenreOnly = (baseUrl: string, body: unknown) =>
     body: JSON.stringify(body),
   });
 
-describe('GET /api/settings — leadGenreOnly', () => {
+describe('GET /api/settings: leadGenreOnly', () => {
   it('answers false when no row is stored', async () => {
     const { baseUrl } = freshApi();
 

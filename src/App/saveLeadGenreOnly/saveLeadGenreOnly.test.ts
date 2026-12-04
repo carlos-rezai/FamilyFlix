@@ -7,9 +7,9 @@ import {
 } from '@/test-support/fakeResponse/fakeResponse';
 
 /**
- * 81 — Lead genre only, Phase 2 (issue #765): `saveTmdbRatings`' twin. The
- * contract is `postValue`'s — POST the value, take the route's echo as the
- * truth, reject on anything but a 2xx — over the `lead-genre-only` route, whose
+ * 81, Lead genre only, Phase 2 (issue #765): `saveTmdbRatings`' twin. The
+ * contract is `postValue`'s (POST the value, take the route's echo as the
+ * truth, reject on anything but a 2xx) over the `lead-genre-only` route, whose
  * echo is a boolean and nothing looser.
  */
 

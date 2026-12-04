@@ -26,7 +26,7 @@ function titles(payload: SeriesGenrePayload): string[] {
   return payload.series.map((series) => series.title);
 }
 
-describe('the Series Genre page with Lead genre only on', () => {
+describe('series genre reads: getSeriesGenre under Lead genre only, on', () => {
   it('lists the series the Genre leads', () => {
     const storage = freshStorage();
     seed(storage);
@@ -66,7 +66,7 @@ describe('the Series Genre page with Lead genre only on', () => {
   });
 });
 
-describe('the Series Genre page with Lead genre only off', () => {
+describe('series genre reads: getSeriesGenre under Lead genre only, off', () => {
   it('lists every series filed under the Genre, as today', () => {
     const storage = freshStorage();
     seed(storage);

@@ -35,7 +35,7 @@ function genreCounts(
   return storage.listGenres().map(({ name, count }) => ({ name, count }));
 }
 
-describe('the movie browse with Lead genre only on', () => {
+describe('library: listMovies under Lead genre only, on', () => {
   it('lists the Comedy, Action, Horror film under Comedy alone', () => {
     const storage = freshStorage();
     seed(storage);
@@ -58,7 +58,7 @@ describe('the movie browse with Lead genre only on', () => {
   });
 });
 
-describe('the movie browse with Lead genre only off', () => {
+describe('library: listMovies under Lead genre only, off', () => {
   it('lists a film under every genre it carries, as today', () => {
     const storage = freshStorage();
     seed(storage);
@@ -74,7 +74,7 @@ describe('the movie browse with Lead genre only off', () => {
   });
 });
 
-describe('a flip of Lead genre only', () => {
+describe('library: listMovies under Lead genre only, a flip', () => {
   it('is seen by the next read, both ways', () => {
     const storage = freshStorage();
     seed(storage);
@@ -92,7 +92,7 @@ describe('a flip of Lead genre only', () => {
   });
 });
 
-describe('All Genres’ total', () => {
+describe('library: countMovies under Lead genre only, All Genres’ total', () => {
   it('is the number of films on the shelf, on or off', () => {
     const storage = freshStorage();
     seed(storage);

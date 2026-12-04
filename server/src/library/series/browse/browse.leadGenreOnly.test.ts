@@ -35,7 +35,7 @@ function genreCounts(
     .genres.map(({ name, count }) => ({ name, count }));
 }
 
-describe('the series browse with Lead genre only on', () => {
+describe('series browse: Lead genre only, on', () => {
   it('lists the Comedy, Action, Horror series under Comedy alone', () => {
     const storage = freshStorage();
     seed(storage);
@@ -58,7 +58,7 @@ describe('the series browse with Lead genre only on', () => {
   });
 });
 
-describe('the series browse with Lead genre only off', () => {
+describe('series browse: Lead genre only, off', () => {
   it('lists a series under every genre it carries, as today', () => {
     const storage = freshStorage();
     seed(storage);
@@ -74,7 +74,7 @@ describe('the series browse with Lead genre only off', () => {
   });
 });
 
-describe('a flip of Lead genre only over series', () => {
+describe('series browse: Lead genre only, a flip', () => {
   it('is seen by the next read, both ways', () => {
     const storage = freshStorage();
     seed(storage);
@@ -92,7 +92,7 @@ describe('a flip of Lead genre only over series', () => {
   });
 });
 
-describe('the series total', () => {
+describe('series browse: Lead genre only, the series total', () => {
   it('is the number of series on the shelf, on or off', () => {
     const storage = freshStorage();
     seed(storage);

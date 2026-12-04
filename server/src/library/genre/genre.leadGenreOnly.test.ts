@@ -33,7 +33,7 @@ function titles(payload: GenrePayload): string[] {
   return payload.movies.map((movie) => movie.title);
 }
 
-describe('the Genre page with Lead genre only on', () => {
+describe('library: getGenre under Lead genre only, on', () => {
   it('lists the films the Genre leads', () => {
     const storage = freshStorage();
     seed(storage);

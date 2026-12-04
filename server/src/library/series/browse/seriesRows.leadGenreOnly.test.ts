@@ -38,7 +38,7 @@ function otherOf(payload: SeriesRowsPayload) {
       };
 }
 
-describe('the series rows with Lead genre only on', () => {
+describe('series rows: getSeriesRows under Lead genre only, on', () => {
   it('draws one Genre row per series, under its lead genre', () => {
     const storage = freshStorage();
     seed(storage);
@@ -77,7 +77,7 @@ describe('the series rows with Lead genre only on', () => {
   });
 });
 
-describe('the series rows with Lead genre only off', () => {
+describe('series rows: getSeriesRows under Lead genre only, off', () => {
   it('draws a series in every genre it carries, as today', () => {
     const storage = freshStorage();
     seed(storage);

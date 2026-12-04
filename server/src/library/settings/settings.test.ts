@@ -968,13 +968,13 @@ describe('library: movieRowView / seriesRowView, the Row view per tab', () => {
   });
 });
 
-// 81 — Lead genre only, Phase 2 (issue #765): the household's **Lead genre
+// 81, Lead genre only, Phase 2 (issue #765): the household's **Lead genre
 // only** preference, `lead-genre-only` in the same `settings` table beside
 // `tmdb-ratings`, stored as `'1'` / `'0'`. `settings()` answers it as
 // `leadGenreOnly` with the default (off) applied when the row is absent;
 // `setLeadGenreOnly` is an upsert, `setTmdbRatings`' twin.
-describe('library: leadGenreOnly / setLeadGenreOnly — the Lead genre only preference', () => {
-  it('answers false on a fresh database — the shared default', () => {
+describe('library: leadGenreOnly / setLeadGenreOnly, the Lead genre only preference', () => {
+  it('answers false on a fresh database: the shared default', () => {
     const storage = freshStorage();
 
     expect(storage.settings().leadGenreOnly).toBe(false);
@@ -1024,7 +1024,7 @@ describe('library: leadGenreOnly / setLeadGenreOnly — the Lead genre only pref
     expect(storage.settings().tmdbRatings).toBe(false);
   });
 
-  it('survives closing and reopening the database — it is in the backup', () => {
+  it('survives closing and reopening the database: it is in the backup', () => {
     const path = tempDbPath();
     const first = track(createSqliteStorage(path));
     first.setLeadGenreOnly(true);
