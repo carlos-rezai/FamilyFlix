@@ -172,6 +172,15 @@ electron/.ffmpeg/ffmpeg.exe -i release/smoke.mp4 -c:v libx265 -c:a copy release/
       pick a third: the grid narrows again. Open a title and press Back:
       both picks hold. Under the Series tab, the pill offers the series'
       own Next genres.
+- [ ] Lead genre only, on the family's library: in Settings, Display,
+      _First genre only_ is off, between _Show video quality_ and _Start
+      on_. Turn it on: no snackbar. On the Movies home a title filed in
+      several genres sits in its first genre's row alone, and the Genre
+      pill's counts match each _View all_. A Genre page's total equals its
+      first _Then_ pill's _Any_. Search for one of a title's later genres:
+      it is still found, in its first genre's row. The Series tab follows.
+      Restart the app: the switch is still on. Turn it off: every genre is
+      back.
 - [ ] Loading states, over the sandbox Library folder: Add a large film by hand under **Copy**:
       the button reads _Adding…_ after a moment, and the form leaves once the
       copy is done. Delete a long linked series from Manage library: the
