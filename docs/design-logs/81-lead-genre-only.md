@@ -1,7 +1,7 @@
 # 81: Lead genre only
 
 > **Initiative:** `lead-genre-only`
-> **PRD:** none yet; step 63 of the build order
+> **PRD:** #763; step 63 of the build order
 > **Handoff:** none; phase 1 amends `page.SettingsPage.dc.html` and
 > `COMPONENT-SPEC.md`'s SettingsPage row first
 
