@@ -646,3 +646,165 @@ describe('DisplaySection: Show video quality, the Toggle', () => {
     }
   );
 });
+
+/**
+ * 81, Lead genre only, Phase 2 (issue #765).
+ *
+ * _First genre only_, the row after _Show video quality_ and before _Start
+ * on_, on the same `Row` furniture: its title, its line, and a `Toggle` named
+ * for the title, reading and writing `leadGenreOnly` through
+ * `useDisplayPreference`. The whole row is not drawn until the read lands; a
+ * press saves the flipped value, with no snackbar on either outcome.
+ */
+const LEAD_ROUTE = '/api/settings/lead-genre-only';
+const LEAD_TITLE = 'First genre only';
+const LEAD_LINE =
+  "Show each title only under its first genre, so it sits in one row and on one genre page. Off, a title shows under every genre it's filed in.";
+
+/** A household whose _First genre only_ reads `on`. */
+const withLeadGenreOnly = (on: boolean): Settings =>
+  ({ ...makeSettings(), leadGenreOnly: on }) as Settings;
+
+/**
+ * Wraps the shared stub so the lead-genre-only route keeps what it is sent
+ * (and the next read answers it), or refuses.
+ */
+function answerLeadGenreOnly(outcome: 'keep' | 'refuse') {
+  const base = fetchMock.getMockImplementation();
+  fetchMock.mockImplementation((input, init) => {
+    const url = String(input);
+    if (url === LEAD_ROUTE && init?.method === 'POST') {
+      if (outcome === 'refuse') {
+        return Promise.resolve(serverErrorResponse());
+      }
+      const { value } = JSON.parse(String(init.body)) as { value: boolean };
+      if (settingsRead !== 'held') {
+        settingsRead = { ...settingsRead, leadGenreOnly: value } as Settings;
+      }
+      return Promise.resolve(okResponse({ value }));
+    }
+    return base
+      ? base(input, init)
+      : Promise.reject(new Error(`Unexpected request: ${url}`));
+  });
+}
+
+/** The posts issued to the lead-genre-only route so far. */
+function postedLeadValues(): unknown[] {
+  return fetchMock.mock.calls
+    .filter(
+      ([input, init]) => String(input) === LEAD_ROUTE && init?.method === 'POST'
+    )
+    .map(
+      ([, init]) => (JSON.parse(String(init?.body)) as { value: unknown }).value
+    );
+}
+
+const leadToggle = () => screen.findByRole('switch', { name: LEAD_TITLE });
+
+describe('DisplaySection: First genre only, the row', () => {
+  it('is absent while the read is pending, and drawn once it lands', async () => {
+    let land: (response: Response) => void = () => undefined;
+    const read = new Promise<Response>((resolve) => {
+      land = resolve;
+    });
+    const base = fetchMock.getMockImplementation();
+    fetchMock.mockImplementation((input, init) =>
+      String(input) === SETTINGS_ROUTE
+        ? read
+        : base
+          ? base(input, init)
+          : Promise.reject(new Error(`Unexpected request: ${String(input)}`))
+    );
+    renderSection();
+
+    expect(screen.queryByText(LEAD_TITLE)).toBeNull();
+    expect(screen.queryByText(LEAD_LINE)).toBeNull();
+    expect(screen.queryByRole('switch', { name: LEAD_TITLE })).toBeNull();
+
+    land(okResponse(withLeadGenreOnly(false)));
+
+    expect(await leadToggle()).toBeDefined();
+    expect(screen.getByText(LEAD_TITLE)).toBeDefined();
+  });
+
+  it('draws its title and line, verbatim, after Show video quality and before Start on', async () => {
+    settingsRead = withLeadGenreOnly(false);
+    renderSection();
+
+    const title = await screen.findByText(LEAD_TITLE);
+    const line = screen.getByText(LEAD_LINE);
+    const quality = screen.getByText(QUALITY_LINE);
+    const start = screen.getByText(START_TITLE);
+
+    expect(comesBefore(quality, title)).toBe(true);
+    expect(comesBefore(title, line)).toBe(true);
+    expect(comesBefore(line, start)).toBe(true);
+  });
+
+  it('draws the title on the same row furniture as the other rows', async () => {
+    settingsRead = withLeadGenreOnly(false);
+    renderSection();
+
+    const title = await screen.findByText(LEAD_TITLE);
+    const quality = screen.getByText(QUALITY_TITLE);
+
+    expect(title.tagName).toBe(quality.tagName);
+    expect(title.className).toBe(quality.className);
+  });
+
+  it.each([true, false])('reflects the stored value, %s', async (on) => {
+    settingsRead = withLeadGenreOnly(on);
+    renderSection();
+
+    expect((await leadToggle()).getAttribute('aria-checked')).toBe(String(on));
+  });
+
+  it('saves true when pressed from off, and to no other route', async () => {
+    settingsRead = withLeadGenreOnly(false);
+    answerLeadGenreOnly('keep');
+    const user = userEvent.setup();
+    renderSection();
+
+    await user.click(await leadToggle());
+
+    expect((await leadToggle()).getAttribute('aria-checked')).toBe('true');
+    await waitFor(() => expect(postedLeadValues()).toEqual([true]));
+    expect(postedQualityValues()).toEqual([]);
+    expect(postedTmdbValues()).toEqual([]);
+    expect(postedValues()).toEqual([]);
+  });
+
+  it('saves false when pressed from on', async () => {
+    settingsRead = withLeadGenreOnly(true);
+    answerLeadGenreOnly('keep');
+    const user = userEvent.setup();
+    renderSection();
+
+    await user.click(await leadToggle());
+
+    expect((await leadToggle()).getAttribute('aria-checked')).toBe('false');
+    await waitFor(() => expect(postedLeadValues()).toEqual([false]));
+  });
+
+  it.each(['keep', 'refuse'] as const)(
+    'shows no snackbar when the save is answered %s',
+    async (outcome) => {
+      settingsRead = withLeadGenreOnly(false);
+      answerLeadGenreOnly(outcome);
+      const user = userEvent.setup();
+      renderSection();
+
+      await user.click(await leadToggle());
+      await waitFor(() => expect(postedLeadValues()).toEqual([true]));
+      await waitFor(async () =>
+        expect((await leadToggle()).getAttribute('aria-checked')).toBe(
+          outcome === 'keep' ? 'true' : 'false'
+        )
+      );
+
+      expect(screen.queryByRole('status')).toBeNull();
+      expect(screen.queryByRole('alert')).toBeNull();
+    }
+  );
+});

@@ -29,6 +29,7 @@ import {
 } from '@/test-support/shippingSources/shippingSources';
 import {
   DEFAULT_AUDIO_LANGUAGE,
+  DEFAULT_LEAD_GENRE_ONLY,
   DEFAULT_START_TAB,
   DEFAULT_SUBTITLE_LANGUAGE,
   DEFAULT_TMDB_RATINGS,
@@ -954,5 +955,73 @@ describe('library: movieRowView / seriesRowView, the Row view per tab', () => {
 
     expect(second.settings().movieRowView).toBe('all');
     expect(second.settings().seriesRowView).toBe('genre');
+  });
+});
+
+// 81 — Lead genre only, Phase 2 (issue #765): the household's **Lead genre
+// only** preference, `lead-genre-only` in the same `settings` table beside
+// `tmdb-ratings`, stored as `'1'` / `'0'`. `settings()` answers it as
+// `leadGenreOnly` with the default (off) applied when the row is absent;
+// `setLeadGenreOnly` is an upsert, `setTmdbRatings`' twin.
+describe('library: leadGenreOnly / setLeadGenreOnly — the Lead genre only preference', () => {
+  it('answers false on a fresh database — the shared default', () => {
+    const storage = freshStorage();
+
+    expect(storage.settings().leadGenreOnly).toBe(false);
+    expect(DEFAULT_LEAD_GENRE_ONLY).toBe(false);
+  });
+
+  it('stores true and reads it back', () => {
+    const storage = freshStorage();
+
+    storage.setLeadGenreOnly(true);
+
+    expect(storage.settings().leadGenreOnly).toBe(true);
+  });
+
+  it('round-trips true then false', () => {
+    const storage = freshStorage();
+    storage.setLeadGenreOnly(true);
+
+    storage.setLeadGenreOnly(false);
+
+    expect(storage.settings().leadGenreOnly).toBe(false);
+  });
+
+  it("stores the value under 'lead-genre-only' as '1' / '0'", () => {
+    const db = track(openDatabase(':memory:'));
+    const repository = createSettings(db);
+    const stored = () =>
+      (
+        db
+          .prepare('SELECT value FROM settings WHERE key = ?')
+          .get('lead-genre-only') as { value: string } | undefined
+      )?.value;
+
+    repository.setLeadGenreOnly(true);
+    expect(stored()).toBe('1');
+
+    repository.setLeadGenreOnly(false);
+    expect(stored()).toBe('0');
+  });
+
+  it('leaves the TMDB ratings preference untouched', () => {
+    const storage = freshStorage();
+    storage.setTmdbRatings(false);
+
+    storage.setLeadGenreOnly(true);
+
+    expect(storage.settings().tmdbRatings).toBe(false);
+  });
+
+  it('survives closing and reopening the database — it is in the backup', () => {
+    const path = tempDbPath();
+    const first = track(createSqliteStorage(path));
+    first.setLeadGenreOnly(true);
+    first.close();
+
+    const second = track(createSqliteStorage(path));
+
+    expect(second.settings().leadGenreOnly).toBe(true);
   });
 });

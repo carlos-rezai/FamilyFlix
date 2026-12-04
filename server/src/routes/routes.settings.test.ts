@@ -1827,3 +1827,92 @@ describe.each([
     expect((await readSettings(baseUrl))[field]).toBe('all');
   });
 });
+
+// 81 — Lead genre only, Phase 2 (issue #765): `GET /api/settings` carries
+// `leadGenreOnly`, off when no row is stored; `POST /api/settings/lead-genre-only
+// { value: boolean }` is the `tmdb-ratings` route's twin, echoing `200 { value }`
+// and refusing anything but a boolean with a `400`, storing nothing.
+
+/** The write, with whatever body the test wants on the wire. */
+const postLeadGenreOnly = (baseUrl: string, body: unknown) =>
+  fetch(`${baseUrl}/api/settings/lead-genre-only`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+
+describe('GET /api/settings — leadGenreOnly', () => {
+  it('answers false when no row is stored', async () => {
+    const { baseUrl } = freshApi();
+
+    expect((await readSettings(baseUrl)).leadGenreOnly).toBe(false);
+  });
+
+  it('answers the stored value when the row is there', async () => {
+    const { storage, baseUrl } = freshApi();
+    storage.setLeadGenreOnly(true);
+
+    expect((await readSettings(baseUrl)).leadGenreOnly).toBe(true);
+  });
+});
+
+describe('POST /api/settings/lead-genre-only', () => {
+  it.each([true, false])('echoes %s as JSON', async (value) => {
+    const { baseUrl } = freshApi();
+
+    const response = await postLeadGenreOnly(baseUrl, { value });
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toContain('application/json');
+    expect(await response.json()).toEqual({ value });
+  });
+
+  it('shows true on the next GET, and the repository holds it', async () => {
+    const { storage, baseUrl } = freshApi();
+
+    await postLeadGenreOnly(baseUrl, { value: true });
+
+    expect((await readSettings(baseUrl)).leadGenreOnly).toBe(true);
+    expect(storage.settings().leadGenreOnly).toBe(true);
+  });
+
+  it('answers 400 with an error for a missing body, storing nothing', async () => {
+    const { storage, baseUrl } = freshApi();
+    storage.setLeadGenreOnly(true);
+
+    const response = await fetch(`${baseUrl}/api/settings/lead-genre-only`, {
+      method: 'POST',
+    });
+
+    expect(response.status).toBe(400);
+    const payload = (await response.json()) as { error: unknown };
+    expect(typeof payload.error).toBe('string');
+    expect((payload.error as string).length).toBeGreaterThan(0);
+    expect(storage.settings().leadGenreOnly).toBe(true);
+  });
+
+  // Each seeded with the value a loose reading of the body would coerce it
+  // away from, so a write that slipped through cannot pass as "unchanged".
+  it.each([
+    ['a missing value', {}, true],
+    ['the string "true"', { value: 'true' }, false],
+    ['the string "false"', { value: 'false' }, true],
+    ['the number 1', { value: 1 }, false],
+    ['the number 0', { value: 0 }, true],
+    ['a null', { value: null }, true],
+  ])(
+    'answers 400 with an error for %s, storing nothing',
+    async (_, body, stored) => {
+      const { storage, baseUrl } = freshApi();
+      storage.setLeadGenreOnly(stored);
+
+      const response = await postLeadGenreOnly(baseUrl, body);
+
+      expect(response.status).toBe(400);
+      const payload = (await response.json()) as { error: unknown };
+      expect(typeof payload.error).toBe('string');
+      expect((payload.error as string).length).toBeGreaterThan(0);
+      expect(storage.settings().leadGenreOnly).toBe(stored);
+    }
+  );
+});
