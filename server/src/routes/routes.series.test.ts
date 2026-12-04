@@ -1042,13 +1042,18 @@ describe('GET /api/series — the query', () => {
     });
   });
 
-  it('narrows the series to one genre', async () => {
+  it('reads past a held ?genre=, answering every series (issue #759)', async () => {
     const { storage, baseUrl } = freshApi();
     seedShelf(storage);
 
-    const { body } = await getSeriesAt(baseUrl, '?genre=Drama&sort=a-z');
+    const held = await getSeriesAt(baseUrl, '?genre=Drama&sort=a-z');
+    const plain = await getSeriesAt(baseUrl, '?sort=a-z');
 
-    expect(titles(body)).toEqual(['Harbor & Vine', 'Lighthouse Keepers']);
+    expect(titles(held.body)).toEqual(titles(plain.body));
+    expect(titles(held.body)).not.toEqual([
+      'Harbor & Vine',
+      'Lighthouse Keepers',
+    ]);
   });
 
   it('keeps only the series rated at or above the minimum', async () => {

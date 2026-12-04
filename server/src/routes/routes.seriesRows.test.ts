@@ -138,6 +138,25 @@ describe('GET /api/series/rows', () => {
     expect(body.continueWatching).toEqual([]);
   });
 
+  it('reads past a held ?genre=, the Other series row included (issue #759)', async () => {
+    const { baseUrl, storage } = freshApi();
+    storage.addSeries({ title: 'Harbor Days', genres: ['Drama'] });
+    storage.addSeries({ title: 'Night Shift', genres: ['Comedy'] });
+    storage.addSeries({ title: 'Harbor Tapes', genres: [] });
+
+    const held = await fetch(`${baseUrl}/api/series/rows?genre=Drama`);
+    const plain = await fetch(`${baseUrl}/api/series/rows`);
+
+    expect(held.status).toBe(200);
+    const body = (await held.json()) as RowsBody;
+    expect(body).toEqual(await plain.json());
+    expect(body.rows.map((row) => row.genre).sort()).toEqual([
+      'Comedy',
+      'Drama',
+    ]);
+    expect(body.other?.series.map((s) => s.title)).toEqual(['Harbor Tapes']);
+  });
+
   it('answers 400 on a sort it does not recognise', async () => {
     const { baseUrl } = freshApi();
 

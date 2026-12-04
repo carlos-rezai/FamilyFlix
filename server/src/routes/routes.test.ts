@@ -419,17 +419,6 @@ describe('GET /api/home favorites', () => {
     expect(home.rows.map((row) => row.genre)).toEqual(['Comedy']);
   });
 
-  it('narrows the favorites section under ?genre=', async () => {
-    const { storage, baseUrl } = freshApi();
-    addFavoritedLibrary(storage);
-
-    const response = await homeResponse(baseUrl, { genre: 'Drama' });
-
-    expect(response.status).toBe(200);
-    const home = (await response.json()) as HomePayload;
-    expect(home.favorites.map((movie) => movie.title)).toEqual(['Weepie']);
-  });
-
   it('narrows the favorites section under ?rating=', async () => {
     const { storage, baseUrl } = freshApi();
     storage.addMovie({
@@ -1189,105 +1178,45 @@ describe('GET /api/genres/pool', () => {
   });
 });
 
-describe('GET /api/home?genre=', () => {
-  it('answers with exactly one row — the genre that was asked for', async () => {
+// Genre pick, issue #759: the home narrows to no genre any more. A `?genre=`
+// held from a build that did is read past, as a held `?quality=` is.
+describe('GET /api/home — a held ?genre=', () => {
+  it('answers the whole home, every row and the Other row', async () => {
     const { storage, baseUrl } = freshApi();
     addBrowsableLibrary(storage);
+    storage.addMovie({
+      title: 'Untagged',
+      videoPath: 'Untagged (2022)/untagged.mkv',
+    });
 
     const response = await homeResponse(baseUrl, { genre: 'Drama' });
 
     expect(response.status).toBe(200);
     const home = (await response.json()) as HomePayload;
-    expect(home.rows.map((row) => row.genre)).toEqual(['Drama']);
-    expect(home.rows[0].movies.map((movie) => movie.title)).toEqual(['Weepie']);
-  });
-
-  it('keeps the row’s count at the genre’s unfiltered total', async () => {
-    const { storage, baseUrl } = freshApi();
-    addGenreCountedLibrary(storage);
-
-    const response = await homeResponse(baseUrl, { genre: 'Drama' });
-    const home = (await response.json()) as HomePayload;
-
-    // One row on screen, still offering "View all 4" — the Drama total, which
-    // the filter narrows the row to but never rewrites.
-    expect(home.rows.map((row) => row.genre)).toEqual(['Drama']);
-    expect(home.rows[0].count).toBe(4);
-  });
-
-  it('narrows the continue section to that genre as well', async () => {
-    const { storage, baseUrl } = freshApi();
-    addBrowsableLibrary(storage);
-
-    const response = await homeResponse(baseUrl, { genre: 'Drama' });
-    const home = (await response.json()) as HomePayload;
-
-    expect(home.continueWatching.map((movie) => movie.title)).toEqual([
-      'Weepie',
+    expect(home).toEqual(await getHomePayload(baseUrl));
+    expect(home.rows.map((row) => row.genre)).toEqual([
+      'Comedy',
+      'Drama',
+      'Horror',
+    ]);
+    expect(home.other?.movies.map((movie) => movie.title)).toEqual([
+      'Untagged',
     ]);
   });
 
-  it('takes the genre, the term and the order in one request', async () => {
+  it('keeps the search beside it', async () => {
     const { storage, baseUrl } = freshApi();
-    addSortableLibrary(storage);
+    addBrowsableLibrary(storage);
 
     const response = await homeResponse(baseUrl, {
       genre: 'Drama',
-      q: 'e',
-      sort: 'a-z',
+      q: 'comic',
     });
 
     expect(response.status).toBe(200);
-    const home = (await response.json()) as HomePayload;
-    expect(home.rows.map((row) => row.genre)).toEqual(['Drama']);
-    expect(home.rows[0].movies.map((movie) => movie.title)).toEqual([
-      'apple Grove',
-      'Meridian',
-      'Zephyr',
-    ]);
-  });
-
-  it('answers with an empty payload for a genre the library does not hold', async () => {
-    const { storage, baseUrl } = freshApi();
-    addBrowsableLibrary(storage);
-
-    const response = await homeResponse(baseUrl, { genre: 'Westerns' });
-
-    // A stale bookmark for a genre that has since been emptied is a normal
-    // "nothing here", not a bad request.
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({
-      continueWatching: [],
-      favorites: [],
-      rows: [],
-      other: null,
-    });
-  });
-
-  it('treats an empty ?genre= as no genre at all', async () => {
-    const { storage, baseUrl } = freshApi();
-    addBrowsableLibrary(storage);
-
-    const response = await homeResponse(baseUrl, { genre: '' });
-
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual(await getHomePayload(baseUrl));
-  });
-
-  it('matches the genre name exactly as the library spells it', async () => {
-    const { storage, baseUrl } = freshApi();
-    storage.addMovie({
-      title: 'Star Cruiser',
-      videoPath: 'Star Cruiser/star-cruiser.mkv',
-      genres: ['Sci-Fi'],
-    });
-
-    const response = await homeResponse(baseUrl, { genre: 'Sci-Fi' });
-    const home = (await response.json()) as HomePayload;
-
-    // The name travels through the query string and back without being
-    // normalised on the way — the pool spells it 'Sci-Fi', so the URL must too.
-    expect(home.rows.map((row) => row.genre)).toEqual(['Sci-Fi']);
+    expect(await response.json()).toEqual(
+      await getHomePayload(baseUrl, 'comic')
+    );
   });
 });
 

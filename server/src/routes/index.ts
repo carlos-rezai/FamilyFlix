@@ -539,12 +539,12 @@ function parseMinRating(value: string): number | null {
 }
 
 /**
- * The **Library query** a request carries — `q`, `genre`, `rating`,
- * `sort` — read once for every screen that takes it, `/home` and
- * `/series` alike; or `null` once a 400 has been answered for an unknown sort
- * or an off-scale minimum. An empty value is no parameter at all, and a
- * minimum of `0` is no minimum. Anything else is left unread. A held
- * `?quality=`, from a build that filtered by quality, is read past and narrows
+ * The **Library query** a request carries — `q`, `rating`, `sort` — read
+ * once for every screen that takes it, `/home` and `/series` alike; or `null`
+ * once a 400 has been answered for an unknown sort or an off-scale minimum. An
+ * empty value is no parameter at all, and a minimum of `0` is no minimum.
+ * Anything else is left unread. A held `?quality=` or `?genre=`, from a build
+ * that filtered the home by quality or by genre, is read past and narrows
  * nothing.
  */
 function libraryQueryOr400(req: Request, res: Response): LibraryQuery | null {
@@ -560,11 +560,6 @@ function libraryQueryOr400(req: Request, res: Response): LibraryQuery | null {
   const search = parseSearch(queryString(req.query.q));
   if (search !== undefined) {
     query.search = search;
-  }
-
-  const genre = queryString(req.query.genre);
-  if (genre !== undefined && genre !== '') {
-    query.genre = genre;
   }
 
   const ratingParam = queryString(req.query.rating);
@@ -916,12 +911,6 @@ export function createApiRouter(
   // can never disagree with the rest of it. A sort this API does not know is a
   // 400, the way `/movies` answers one — an empty value is still no sort at
   // all, and simply leaves the default in place.
-  //
-  // `?genre=` narrows the screen to one row — the repository's precedence rule,
-  // not this layer's. The name travels through unnormalised, so it has to be
-  // spelled the way the library spells it; a genre the library does not hold is
-  // an empty payload rather than a 404, because a stale bookmark for an emptied
-  // genre is a normal "nothing here".
   //
   // `?rating=` keeps only movies rated at or above it, and drops the unrated
   // ones with it — nobody has said anything about those yet, which is not a
