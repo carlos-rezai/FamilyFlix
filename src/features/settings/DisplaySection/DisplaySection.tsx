@@ -16,7 +16,7 @@ import { Card, GroupHeading, Row, RowDesc, RowTitle } from '../section.styles';
  * but its own switch. All read and write through
  * `useDisplayPreference`, so the **Content frame** follows a press at once.
  * Each control is not drawn while its value is `null`: **Blank until it
- * lands**; _First genre only_ leaves out its whole row until then.
+ * lands**.
  */
 export function DisplaySection() {
   const {
@@ -91,16 +91,16 @@ export function DisplaySection() {
             />
           )}
         </Row>
-        {leadGenreOnly === null ? null : (
-          <Row>
-            <div>
-              <RowTitle>First genre only</RowTitle>
-              <RowDesc>
-                Show each title only under its first genre, so it sits in one
-                row and on one genre page. Off, a title shows under every genre
-                it&apos;s filed in.
-              </RowDesc>
-            </div>
+        <Row>
+          <div>
+            <RowTitle>First genre only</RowTitle>
+            <RowDesc>
+              Show each title only under its first genre, so it sits in one row
+              and on one genre page. Off, a title shows under every genre
+              it&apos;s filed in.
+            </RowDesc>
+          </div>
+          {leadGenreOnly === null ? null : (
             <Toggle
               checked={leadGenreOnly}
               label="First genre only"
@@ -108,8 +108,8 @@ export function DisplaySection() {
                 void setLeadGenreOnly(!leadGenreOnly);
               }}
             />
-          </Row>
-        )}
+          )}
+        </Row>
         <Row $last>
           <div>
             <RowTitle>Start on</RowTitle>

@@ -703,7 +703,7 @@ function postedLeadValues(): unknown[] {
 const leadToggle = () => screen.findByRole('switch', { name: LEAD_TITLE });
 
 describe('DisplaySection: First genre only, the row', () => {
-  it('is absent while the read is pending, and drawn once it lands', async () => {
+  it('draws its title and line while the read is pending, and the switch once it lands', async () => {
     let land: (response: Response) => void = () => undefined;
     const read = new Promise<Response>((resolve) => {
       land = resolve;
@@ -718,14 +718,13 @@ describe('DisplaySection: First genre only, the row', () => {
     );
     renderSection();
 
-    expect(screen.queryByText(LEAD_TITLE)).toBeNull();
-    expect(screen.queryByText(LEAD_LINE)).toBeNull();
+    expect(screen.getByText(LEAD_TITLE)).toBeDefined();
+    expect(screen.getByText(LEAD_LINE)).toBeDefined();
     expect(screen.queryByRole('switch', { name: LEAD_TITLE })).toBeNull();
 
     land(okResponse(withLeadGenreOnly(false)));
 
     expect(await leadToggle()).toBeDefined();
-    expect(screen.getByText(LEAD_TITLE)).toBeDefined();
   });
 
   it('draws its title and line, verbatim, after Show video quality and before Start on', async () => {
