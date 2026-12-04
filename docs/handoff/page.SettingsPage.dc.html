@@ -485,6 +485,59 @@
               "
             ></div>
 
+            <!-- First genre only (design log 81): off by default. On, each
+                 title shows only under its first genre, in one row and on one
+                 genre page. In the app it follows Show video quality and is
+                 not drawn until the settings read lands; no snackbar. -->
+            <div
+              style="
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 16px;
+                padding: 12px 0 2px;
+              "
+            >
+              <div>
+                <div
+                  style="
+                    font-family: var(--font-sans);
+                    font-size: 15px;
+                    font-weight: 500;
+                    color: var(--color-text);
+                  "
+                >
+                  First genre only
+                </div>
+                <div
+                  style="
+                    font-family: var(--font-sans);
+                    font-size: 13px;
+                    color: var(--color-text-faint);
+                    margin-top: 2px;
+                  "
+                >
+                  Show each title only under its first genre, so it sits in one
+                  row and on one genre page. Off, a title shows under every
+                  genre it's filed in.
+                </div>
+              </div>
+              <dc-import
+                name="prim.Toggle"
+                checked="{{ settings.leadGenreOnly }}"
+                on-toggle="{{ settings.onToggleLeadGenreOnly }}"
+                hint-size="46px,26px"
+              ></dc-import>
+            </div>
+
+            <div
+              style="
+                height: 1px;
+                background: var(--color-border-soft);
+                margin: 6px 0;
+              "
+            ></div>
+
             <!-- Start on: which Library tab FamilyFlix opens on (design log
                  49). Drawn whether or not the library holds a series; a
                  press presses the pill and shows no snackbar. -->

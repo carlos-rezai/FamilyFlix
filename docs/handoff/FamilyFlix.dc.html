@@ -315,7 +315,7 @@
           impPhase:'scan', impFound:0, impTotal:0, impDone:0, impCurrent:'', impLog:[], impStartTime:null,
           exportOpen:false, exportFormat:'csv', exportDone:false, resetOpen:false, resetting:false, resetRefusal:null,
           seriesMenuOpen:false, seriesDeleteOpen:false, seriesDeleting:false, enSingleKind:'movie', fFound:[], fFoundPick:0,
-          settingsSubLang:'English', settingsAudioLang:'English', settingsUltrawide:false, settingsShowQuality:true, settingsStartTab:this.launchStartTab,
+          settingsSubLang:'English', settingsAudioLang:'English', settingsUltrawide:false, settingsShowQuality:true, settingsLeadGenreOnly:false, settingsStartTab:this.launchStartTab,
           codecs:[
             {id:1,name:'H.264 / AVC',exts:['.mp4','.mov','.m4v'],kind:'built-in',size:'—'},
             {id:2,name:'AAC Audio',exts:['.mp4','.m4a'],kind:'built-in',size:'—'},
@@ -586,6 +586,7 @@
         passSeriesRating(x){ return x.rating >= Number(this.state.ratingFilter||0); }
         // Show video quality turns the Quality tag on the posters on or off, nothing else (design log 73).
         toggleShowQuality(){ this.setState(s=>({settingsShowQuality:!s.settingsShowQuality})); }
+        toggleLeadGenreOnly(){ this.setState(s=>({settingsLeadGenreOnly:!s.settingsLeadGenreOnly})); }
         qualityTagOf(x){ return this.state.settingsShowQuality ? (x.quality ?? null) : null; }
         sortSeriesList(list){ const held=x=>this.rawSeries.indexOf(x); const s=this.state.sort; const unwatched=x=>{ const p=this.seriesProgress(x.id); return p.watched===0?0:p.watched<p.total?1:2; };
           return [...list].sort((a,b)=> s==='az'?a.title.localeCompare(b.title): s==='year'?b.ys-a.ys: s==='rating'?(b.rating-a.rating||held(b)-held(a)): s==='unwatched'?(unwatched(a)-unwatched(b)||held(b)-held(a)): held(b)-held(a)); }
@@ -1205,6 +1206,7 @@
               codecRow:{ summary:s.codecs.length+' formats enabled · '+s.codecs.filter(c=>c.kind==='installed').length+' added by you', onOpen:()=>this.goCodecs() },
               ultrawideMargins:s.settingsUltrawide, onToggleUltrawide:()=>this.toggleUltrawide(),
               showVideoQuality:s.settingsShowQuality, onToggleShowQuality:()=>this.toggleShowQuality(),
+              leadGenreOnly:s.settingsLeadGenreOnly, onToggleLeadGenreOnly:()=>this.toggleLeadGenreOnly(),
               startTab:s.settingsStartTab, startTabOptions:[{value:'movies',label:'Movies'},{value:'series',label:'Series'}], onStartTab:(t)=>this.setStartTab(t),
               subLang:s.settingsSubLang, subLangOpen:s.openDrop==='subLang', onToggleSubLang:()=>this.setState(st=>({openDrop:st.openDrop==='subLang'?null:'subLang'})),
               subLangOptions:['English','Spanish','French','German'].map(l=>({label:l,selected:l===s.settingsSubLang,onSelect:()=>this.setSubLang(l)})),
