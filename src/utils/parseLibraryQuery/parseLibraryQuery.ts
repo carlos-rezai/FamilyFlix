@@ -8,8 +8,8 @@ import { isMovieSort, parseMinRating } from '@/utils';
  * parameter that is absent falls back to its default, an empty value means the
  * same as absent, and anything this slice doesn't read is left alone rather
  * than rejected — a bookmark from an older build still opens. A held
- * `?quality=`, from a build that filtered by quality, is read past and narrows
- * nothing; it stays on the URL.
+ * `?quality=` or `?genre=`, from a build that filtered the home by quality or
+ * by genre, is read past and narrows nothing; it stays on the URL.
  *
  * Pure, so the same URL always yields the same query.
  *
@@ -38,15 +38,6 @@ export function parseLibraryQuery(params: URLSearchParams): LibraryQuery {
   const sort = params.get('sort');
   if (sort !== null && isMovieSort(sort)) {
     query.sort = sort;
-  }
-
-  // Kept exactly as spelled, and matched by the server rather than here: a
-  // genre the library does not hold is a URL worth passing on, because the
-  // honest answer to it is simply no rows. An empty `?genre=` is "All Genres",
-  // which is the absence of the filter.
-  const genre = params.get('genre');
-  if (genre !== null && genre !== '') {
-    query.genre = genre;
   }
 
   // Only a cut-off the dropdown can produce reads as a minimum, so a

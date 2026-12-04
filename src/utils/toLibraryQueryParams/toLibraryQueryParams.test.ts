@@ -17,10 +17,6 @@ describe('toLibraryQueryParams — the unfiltered library', () => {
     expect(written({ sort: DEFAULT_MOVIE_SORT, search: '' })).toBe('');
   });
 
-  it('omits an empty genre, which is “All Genres”', () => {
-    expect(written({ sort: DEFAULT_MOVIE_SORT, genre: '' })).toBe('');
-  });
-
   it('omits a minimum of nought, which is “All ratings”', () => {
     // A literal floor of zero would exclude every unrated movie.
     expect(written({ sort: DEFAULT_MOVIE_SORT, minRating: 0 })).toBe('');
@@ -42,16 +38,10 @@ describe('toLibraryQueryParams — one part at a time', () => {
     }
   });
 
-  it('writes the genre as the library spells it', () => {
-    expect(written({ sort: DEFAULT_MOVIE_SORT, genre: 'Action' })).toBe(
-      'genre=Action'
+  it('encodes a search with a space in it', () => {
+    expect(written({ sort: DEFAULT_MOVIE_SORT, search: 'red comet' })).toBe(
+      'q=red+comet'
     );
-  });
-
-  it('encodes a genre with a space in it', () => {
-    expect(
-      written({ sort: DEFAULT_MOVIE_SORT, genre: 'Science Fiction' })
-    ).toBe('genre=Science+Fiction');
   });
 
   it('writes each cut-off the rating dropdown can ask for', () => {
@@ -64,15 +54,14 @@ describe('toLibraryQueryParams — one part at a time', () => {
 });
 
 describe('toLibraryQueryParams — a fully narrowed library', () => {
-  it('writes all four parts in the order the wire names them', () => {
+  it('writes all three parts in the order the wire names them', () => {
     expect(
       written({
         sort: 'a-z',
         search: 'comet',
-        genre: 'Science Fiction',
         minRating: 8,
       })
-    ).toBe('q=comet&sort=a-z&genre=Science+Fiction&rating=8');
+    ).toBe('q=comet&sort=a-z&rating=8');
   });
 });
 
@@ -85,10 +74,9 @@ describe('toLibraryQueryParams — a fully narrowed library', () => {
 const SETTLED_QUERIES: ReadonlyArray<readonly [string, LibraryQuery]> = [
   ['the unfiltered library', { sort: DEFAULT_MOVIE_SORT }],
   ['a search alone', { sort: DEFAULT_MOVIE_SORT, search: 'comet' }],
-  ['a genre alone', { sort: DEFAULT_MOVIE_SORT, genre: 'Action' }],
   [
-    'a genre with a space in it',
-    { sort: DEFAULT_MOVIE_SORT, genre: 'Science Fiction' },
+    'a search with a space in it',
+    { sort: DEFAULT_MOVIE_SORT, search: 'red comet' },
   ],
   ...MOVIE_SORTS.map((sort) => [`the ${sort} order alone`, { sort }] as const),
   ...RATING_CUTOFFS.map(
@@ -99,11 +87,10 @@ const SETTLED_QUERIES: ReadonlyArray<readonly [string, LibraryQuery]> = [
       ] as const
   ),
   [
-    'all four parts at once',
+    'all three parts at once',
     {
       sort: 'unwatched-first',
       search: 'comet',
-      genre: 'Science Fiction',
       minRating: 6,
     },
   ],

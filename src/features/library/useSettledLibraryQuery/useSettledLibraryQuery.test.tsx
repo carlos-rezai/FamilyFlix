@@ -25,21 +25,21 @@ function renderAt(url: string) {
 
 describe('useSettledLibraryQuery', () => {
   it('answers the settled query and its canonical string', () => {
-    const { result } = renderAt('/?q=die&sort=a-z&genre=Action');
+    const { result } = renderAt('/?q=die&sort=a-z&rating=8');
 
     expect(result.current.query).toEqual({
       search: 'die',
       sort: 'a-z',
-      genre: 'Action',
+      minRating: 8,
     });
     expect(
       Object.fromEntries(new URLSearchParams(result.current.settled))
-    ).toEqual({ q: 'die', sort: 'a-z', genre: 'Action' });
+    ).toEqual({ q: 'die', sort: 'a-z', rating: '8' });
   });
 
   it.each([
     ['a stale sort', '/?sort=nonsense'],
-    ['an empty genre', '/?genre='],
+    ['a held genre', '/?genre=Action'],
     ['an empty search', '/?q='],
     ['the default sort spelled out', '/?sort=recently-added'],
     ['a parameter no body reads', '/?scroll=400'],

@@ -111,45 +111,6 @@ describe('parseLibraryQuery — the sort order', () => {
   });
 });
 
-describe('parseLibraryQuery — the genre', () => {
-  it('reads “genre” as the query’s genre', () => {
-    expect(parseLibraryQuery(params('?genre=Drama'))).toEqual({
-      sort: 'recently-added',
-      genre: 'Drama',
-    });
-  });
-
-  it('holds no genre when “genre” is absent', () => {
-    expect(parseLibraryQuery(params('?q=lighthouse')).genre).toBeUndefined();
-  });
-
-  it('treats an empty “genre” as no genre at all', () => {
-    // "All Genres" is the absence of the filter; a stale `?genre=` means the
-    // same as not filtering.
-    expect(parseLibraryQuery(params('?genre=')).genre).toBeUndefined();
-  });
-
-  it('keeps a genre name the URL had to encode', () => {
-    expect(parseLibraryQuery(params('?genre=Science%20Fiction')).genre).toBe(
-      'Science Fiction'
-    );
-  });
-
-  it('keeps the genre exactly as spelled, and leaves matching to the server', () => {
-    // A genre the library does not hold is a URL worth passing on rather than
-    // rejecting: the answer is simply no rows.
-    expect(parseLibraryQuery(params('?genre=westerns')).genre).toBe('westerns');
-  });
-
-  it('reads the genre, the term and the order together, as one query', () => {
-    expect(parseLibraryQuery(params('?q=comet&genre=Drama&sort=a-z'))).toEqual({
-      sort: 'a-z',
-      search: 'comet',
-      genre: 'Drama',
-    });
-  });
-});
-
 // --- 05 — Search + filter, Phase 5: "the Rating dropdown" (issue #37) ---------
 
 describe('parseLibraryQuery — the minimum rating', () => {
@@ -217,14 +178,13 @@ describe('parseLibraryQuery — the minimum rating', () => {
     });
   });
 
-  it('takes the term, the genre, the order and the minimum as one query', () => {
-    // "Highest rated comedies with a lighthouse in them" is one question.
+  it('takes the term, the order and the minimum as one query', () => {
+    // "Highest rated films with a lighthouse in them" is one question.
     expect(
-      parseLibraryQuery(params('?q=lighthouse&genre=Comedy&sort=a-z&rating=8'))
+      parseLibraryQuery(params('?q=lighthouse&sort=a-z&rating=8'))
     ).toEqual({
       sort: 'a-z',
       search: 'lighthouse',
-      genre: 'Comedy',
       minRating: 8,
     });
   });

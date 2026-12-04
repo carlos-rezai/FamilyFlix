@@ -383,16 +383,15 @@ describe('LibraryPage — the rating dropdown in the header', () => {
     await waitFor(() => expect(requestedQuery().get('rating')).toBe('6'));
   });
 
-  it('asks one narrowed question of the route, not four', async () => {
-    // "Highest rated comedies with a lighthouse in them" is a single request.
+  it('asks one narrowed question of the route, not three', async () => {
+    // "Highest rated films with a lighthouse in them" is a single request.
     respondWithRows(HOME_PAYLOAD);
 
-    await renderPage('/?q=lighthouse&genre=Action&sort=a-z&rating=8');
+    await renderPage('/?q=lighthouse&sort=a-z&rating=8');
 
     await screen.findByRole('region', { name: 'Action' });
     const asked = requestedQuery();
     expect(asked.get('q')).toBe('lighthouse');
-    expect(asked.get('genre')).toBe('Action');
     expect(asked.get('sort')).toBe('a-z');
     expect(asked.get('rating')).toBe('8');
   });

@@ -54,7 +54,7 @@ function LoadingRows() {
  * with nothing on it; a search that matched nothing is a working library and a
  * term that missed, so it says so plainly and quotes the term back — the only
  * way to spot a typo in it. A filter that matched nothing with the box empty
- * has no term worth quoting — a genre and a rating cut-off alike — and the
+ * has no term worth quoting — a rating cut-off — and the
  * prototype's single string would render a pair of empty quotes there, so it
  * names the filters instead. The typed term wins whenever there is one: a typo
  * in it is the likeliest reason for the miss.
@@ -78,7 +78,7 @@ export function MovieRows() {
   const navigate = useNavigate();
   // A settled query holds a filter or holds nothing; there is no empty one to
   // tell apart, because the parser already dropped those.
-  const { search, genre, minRating } = query;
+  const { search, minRating } = query;
 
   if (status === 'loading') {
     return <LoadingRows />;
@@ -125,7 +125,7 @@ export function MovieRows() {
       );
     }
 
-    if (genre !== undefined || minRating !== undefined) {
+    if (minRating !== undefined) {
       return (
         <LoadMessage
           title="Nothing here"

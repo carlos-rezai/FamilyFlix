@@ -115,10 +115,7 @@ export function SeriesGrid() {
     );
   }
 
-  if (
-    data.series.length === 0 &&
-    (query.genre !== undefined || query.minRating !== undefined)
-  ) {
+  if (data.series.length === 0 && query.minRating !== undefined) {
     return (
       <LoadMessage
         title="Nothing here"

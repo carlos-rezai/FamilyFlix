@@ -29,13 +29,13 @@ function renderAt(entry: string) {
 
 describe('useSettledLibraryQuery — a held ?quality=', () => {
   it('leaves it out of the load with the toggle on, the URL untouched', () => {
-    const { result } = renderAt('/?genre=Comedy&quality=1080p');
+    const { result } = renderAt('/?q=comet&quality=1080p');
 
-    expect(result.current.settled).toBe('genre=Comedy');
+    expect(result.current.settled).toBe('q=comet');
     expect(result.current.query).toEqual({
       sort: 'recently-added',
-      genre: 'Comedy',
+      search: 'comet',
     });
-    expect(url()).toBe('/?genre=Comedy&quality=1080p');
+    expect(url()).toBe('/?q=comet&quality=1080p');
   });
 });

@@ -11,11 +11,11 @@ const parse = (search: string) =>
 
 describe('parseLibraryQuery — a held ?quality=', () => {
   it.each(['4k', '1080p', '720p', '480p'])(
-    'reads past ?quality=%s, keeping the genre and the rating',
+    'reads past ?quality=%s, keeping the search and the rating',
     (value) => {
-      expect(parse(`?genre=Comedy&rating=8&quality=${value}`)).toEqual({
+      expect(parse(`?q=comet&rating=8&quality=${value}`)).toEqual({
         sort: 'recently-added',
-        genre: 'Comedy',
+        search: 'comet',
         minRating: 8,
       });
     }

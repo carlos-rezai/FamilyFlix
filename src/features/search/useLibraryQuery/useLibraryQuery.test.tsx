@@ -205,17 +205,14 @@ describe('useLibraryQuery — writing the sort order', () => {
   });
 });
 
-describe('useLibraryQuery — reading the genre', () => {
-  it('reads the genre the URL is carrying', () => {
+describe('useLibraryQuery — a held ?genre=', () => {
+  // Since issue #759 the home narrows to no genre: an old ?genre= is read
+  // past, and stays on the URL.
+  it('reads past it, and leaves it on the URL', () => {
     const { result } = mountOn(['/?genre=Drama']);
 
-    expect(result.current.query.genre).toBe('Drama');
-  });
-
-  it('holds no genre on a clean “/”', () => {
-    const { result } = mountOn(['/']);
-
-    expect(result.current.query.genre).toBeUndefined();
+    expect(result.current.query).toEqual({ sort: 'recently-added' });
+    expect(url()).toBe('/?genre=Drama');
   });
 });
 
@@ -268,27 +265,26 @@ describe('useLibraryQuery — writing the minimum rating', () => {
     expect(url()).toBe('/');
   });
 
-  it('leaves the search text, the genre and the order exactly as it found them', () => {
-    const { result } = mountOn(['/?q=lighthouse&genre=Drama&sort=a-z']);
+  it('leaves the search text and the order exactly as it found them', () => {
+    const { result } = mountOn(['/?q=lighthouse&sort=a-z']);
 
     act(() => result.current.setRating(8));
 
     const written = new URLSearchParams(String(url()).split('?')[1]);
     expect(written.get('q')).toBe('lighthouse');
-    expect(written.get('genre')).toBe('Drama');
     expect(written.get('sort')).toBe('a-z');
     expect(written.get('rating')).toBe('8');
   });
 
   it('removes only its own parameter when the minimum is cleared', () => {
-    const { result } = mountOn(['/?q=lighthouse&genre=Drama&rating=8']);
+    const { result } = mountOn(['/?q=lighthouse&sort=a-z&rating=8']);
 
     act(() => result.current.setRating(0));
 
     const written = new URLSearchParams(String(url()).split('?')[1]);
     expect(written.has('rating')).toBe(false);
     expect(written.get('q')).toBe('lighthouse');
-    expect(written.get('genre')).toBe('Drama');
+    expect(written.get('sort')).toBe('a-z');
   });
 
   it('replaces the minimum rather than stacking a second one', () => {

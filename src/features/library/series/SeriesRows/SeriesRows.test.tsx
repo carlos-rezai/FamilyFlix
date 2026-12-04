@@ -263,7 +263,7 @@ describe('SeriesRows: View all', () => {
   it('carries the sort the rows are in beside the tab', async () => {
     serve(ROWS, OTHER);
 
-    renderRows('/?tab=series&q=harbor&genre=Drama&rating=8&sort=a-z');
+    renderRows('/?tab=series&q=harbor&rating=8&sort=a-z');
     await findHeading('Drama');
     await openAll('Drama');
 
@@ -358,7 +358,7 @@ describe('SeriesRows: the faces', () => {
   it('words a filter that matched nothing as today', async () => {
     servePayload(EMPTY);
 
-    renderRows('/?tab=series&genre=Western');
+    renderRows('/?tab=series&rating=8');
 
     expect(await screen.findByText('Nothing here')).toBeDefined();
     expect(
