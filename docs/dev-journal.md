@@ -11,6 +11,68 @@ Newest entry first.
 
 ---
 
+## 2026-12-04: Lead genre only, the refactor (issue 769)
+
+Ten commits against `docs/refactor-plans/81-lead-genre-only-refactor.md`,
+one per plan commit. This is the initiative's closing round: step 63 is ✅
+and issue 763 is done. **13732 tests pass across 991 files** (one
+skipped), the same count as at `4faeb351`: no test was added, removed or
+weakened, and only commit 5's changed its claim. `tsc -b --force` is
+clean.
+
+### What each group changed
+
+- **Group 1, one spelling, one shape on the server** (`7bb65e6c`,
+  `637a9f4d`, `966217ac`, `dce30a5b`). `genreMemberSql`'s on-branch is
+  `genreChainSql(kind, [name])`, so the rank term is spelled once (log 81
+  Q11). `createBrowse` and `createSeriesBrowse` take `leadGenreOnly` as a
+  required thunk, as `tmdbRatings` is; the three older test call sites
+  spell `() => false`. `seriesWhere` takes the query, the ratings flag,
+  the switch and then the optional narrowing, and all three callers pass
+  the switch. The series counts pair is `selectSeriesGenreCounts` again,
+  chosen as the movie pair is.
+- **Group 2, the row drawn as its siblings** (`bfa84954`). _First genre
+  only_ draws its title and line at once and only its `Toggle` waits on
+  the read, as _Show video quality_ does; its pending test says so.
+- **Group 3, the house's spelling** (`d8bb9af7`, `09d631aa`). The
+  initiative's long comment lines fit 80 columns, `DEFAULT_LEAD_GENRE_ONLY`
+  sits after `DEFAULT_QUALITY_TAGS`, the nine em dashes are gone, and the
+  server suites' `describe` titles read `<unit>: <what>`.
+- **Group 4, the documents** (`a5f5cc23`, `9d3eb927` and this entry).
+  The release checklist has a _Lead genre only_ step after _Second
+  genre_; the build has its journal entry; step 63 is one line and a
+  link, its row ✅ Done.
+
+### Where this round left the plan
+
+- **The provider's docblock was reflowed to its end**: rewrapping its
+  97-column line pushed the rest of the paragraph past 80 columns, so the
+  whole paragraph was refilled, its words unchanged.
+- **One `it` title is shared with an older suite**: the _answers false on
+  a fresh database_ title, dash and all, also titles an earlier settings
+  suite; only the Lead genre only one was changed, as the plan scopes the
+  round to this initiative's lines.
+- **`All Genres’ total` and `the series total`** became `library:
+countMovies under Lead genre only, …` and `series browse: Lead genre
+  only, the series total`, the units their cases read.
+
+### Deliberately not changed
+
+Everything in the plan's Out of Scope: the four identical boolean
+settings routes and their `save*` twins, a genre reorder in the Movie
+form, a switch per tab, the six suites' seeds, and the Library sheet,
+Export and Sync. No route, wire shape or schema changed.
+
+### Follow-ups
+
+- **One flag-route helper** for the four boolean settings routes: a
+  `refactor:` issue of its own, if wanted.
+- **The next release runs the checklist's new Lead genre only step** on
+  the installed app, over the family's library.
+- **Step 64, End-to-end tests**, next.
+
+---
+
 ## 2026-12-04: Lead genre only, the build (issues 764 to 768)
 
 The prototype amended (764), three code slices (765 to 767), each a RED

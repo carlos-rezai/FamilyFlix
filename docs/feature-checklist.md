@@ -92,7 +92,7 @@ Every feature FamilyFlix has shipped or plans, in build order. The [README](../R
 | Reset round trip: link and import, all comes back   | ✅ Done    |
 | Replaced art: a re-chosen poster reaches the folder | ✅ Done    |
 | Second genre: Horror, then Comedy, on a Genre page  | ✅ Done    |
-| Lead genre only: a title under its first genre      | ⏳ Planned |
+| Lead genre only: a title under its first genre      | ✅ Done    |
 | End-to-end tests: Playwright over the real app      | ⏳ Planned |
 
 Steps 1 to 9 are the first build order, ending with Software update, which
@@ -158,7 +158,7 @@ grilled; once it ships, it is one line and a link.
 60. ✅ **Reset round trip**: after a Factory reset, linking the Library folders again and importing their sheets gives back the library as it was, art and In progress included ([log 78](design-logs/78-reset-round-trip.md)).
 61. ✅ **Replaced art**: art chosen again in FamilyFlix replaces the file the Layout fill wrote in its Title folder, and a file the household placed or changed is never touched ([log 79](design-logs/79-replaced-art.md)).
 62. ✅ **Second genre**: on a Genre page, a _Then_ pill keeps the titles whose genres begin with the page's Genre and the pick, and a second picks a third the same way ([log 80](design-logs/80-second-genre.md)).
-63. ⏳ **Lead genre only**: a household switch in Settings → Display, _First genre only_, between _Show video quality_ and _Start on_, off by default and saved as `lead-genre-only`. On, a title's Genre membership is its Lead genre alone: one Genre row per title, the Genre pill's counts, View all and the Genre page counted the same way (a genre no title leads has no row and an empty page), Movies and Series alike; the search still finds a title by any genre it carries. The server reads it per query, so no browse route or client unit knows it. Off, every genre a title carries, as before ([log 81](design-logs/81-lead-genre-only.md)).
+63. ✅ **Lead genre only**: a household switch, _First genre only_, under which a title sits under its first genre alone, every genre count following it, Movies and Series alike ([log 81](design-logs/81-lead-genre-only.md)).
 64. ⏳ **End-to-end tests**: Playwright drives the built Electron app
     (`_electron.launch`) the way the family uses it, beside the Vitest
     suites, which stop at the server and the components.
