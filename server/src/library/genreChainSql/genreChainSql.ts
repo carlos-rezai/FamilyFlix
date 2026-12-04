@@ -48,20 +48,23 @@ export function genreChainSql(
 /**
  * The genre filter's clause over the kind's alias: the titles filed under
  * `name`. Off, at any place; with **Lead genre only** on, only where it is the
- * **Lead genre**, rank 0. Its one parameter, the name, comes back beside it.
+ * **Lead genre**: the **Genre chain** of one, `genreChainSql(kind, [name])`,
+ * so the rank term is spelled once (log 81 Q11). Its parameters come back
+ * beside it: the name off, the chain's name and rank 0 on.
  */
 export function genreMemberSql(
   kind: TitleKind,
   name: string,
   leadGenreOnly: boolean
 ): { clause: string; params: unknown[] } {
+  if (leadGenreOnly) return genreChainSql(kind, [name]);
   const { table, id, alias } = OVER[kind];
-  const clause = leadGenreOnly
-    ? `${alias}.id IN (SELECT r.title_id FROM (${rankedGenresSql(kind)}) r ` +
-      'WHERE r.name = ? AND r.rank = 0)'
-    : `${alias}.id IN (SELECT tg.${id} FROM ${table} tg ` +
-      'JOIN genres g ON g.id = tg.genre_id WHERE g.name = ?)';
-  return { clause, params: [name] };
+  return {
+    clause:
+      `${alias}.id IN (SELECT tg.${id} FROM ${table} tg ` +
+      'JOIN genres g ON g.id = tg.genre_id WHERE g.name = ?)',
+    params: [name],
+  };
 }
 
 /**
