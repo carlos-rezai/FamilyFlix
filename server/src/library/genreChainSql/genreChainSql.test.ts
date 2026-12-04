@@ -16,7 +16,12 @@ import {
 } from '../../test-support/freshStorage/freshStorage';
 import { newMovie } from '../../test-support/newMovie/newMovie';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
-import { genreChainSql, rankedGenresSql } from './genreChainSql';
+import {
+  genreChainSql,
+  genreCountsSql,
+  genreMemberSql,
+  rankedGenresSql,
+} from './genreChainSql';
 
 // Registered after the helpers' own hooks, so it runs first: Windows will not
 // remove a sandbox holding an open database file.
@@ -108,5 +113,111 @@ describe('rankedGenresSql', () => {
         .sort()
     ).toEqual(['Comedy', 'Horror']);
     expect(rows.map((row) => row.rank).sort()).toEqual([0, 0, 1, 1, 2]);
+  });
+});
+
+/**
+ * Three films for **Lead genre only**: one filed Comedy, Action, Horror, one
+ * led by Horror, one by Comedy. Action and Drama lead nothing.
+ */
+function leadLibrary(): SqliteDatabase {
+  const dbPath = join(sandboxRoot('familyflix-lead-sql-'), 'lib.db');
+  const storage = track(createSqliteStorage(dbPath));
+  storage.addMovie(
+    newMovie({ title: 'Grin', genres: ['Comedy', 'Action', 'Horror'] })
+  );
+  storage.addMovie(
+    newMovie({ title: 'Fright Night', genres: ['Horror', 'Comedy', 'Drama'] })
+  );
+  storage.addMovie(
+    newMovie({ title: 'Scary Movie', genres: ['Comedy', 'Horror'] })
+  );
+  return track(openDatabase(dbPath));
+}
+
+/** The films the membership clause keeps for one genre, A to Z. */
+function members(
+  db: SqliteDatabase,
+  name: string,
+  leadGenreOnly: boolean
+): string[] {
+  const { clause, params } = genreMemberSql('movie', name, leadGenreOnly);
+  const rows = db
+    .prepare(
+      `SELECT m.title AS title FROM movies m WHERE ${clause} ORDER BY m.title`
+    )
+    .all(...params) as { title: string }[];
+  return rows.map((row) => row.title);
+}
+
+/** The genre counts, as name and count, in the order the SQL answers them. */
+function counts(
+  db: SqliteDatabase,
+  leadGenreOnly: boolean
+): { name: string; count: number }[] {
+  const rows = db.prepare(genreCountsSql('movie', leadGenreOnly)).all() as {
+    id: string;
+    name: string;
+    count: number;
+  }[];
+  return rows.map(({ name, count }) => ({ name, count }));
+}
+
+describe('genreMemberSql', () => {
+  it('off, keeps a film filed under the genre at any place', () => {
+    const db = leadLibrary();
+
+    expect(members(db, 'Horror', false)).toEqual([
+      'Fright Night',
+      'Grin',
+      'Scary Movie',
+    ]);
+    expect(members(db, 'Action', false)).toEqual(['Grin']);
+  });
+
+  it('on, keeps a film only under its first genre', () => {
+    const db = leadLibrary();
+
+    expect(members(db, 'Comedy', true)).toEqual(['Grin', 'Scary Movie']);
+    expect(members(db, 'Horror', true)).toEqual(['Fright Night']);
+    expect(members(db, 'Action', true)).toEqual([]);
+  });
+
+  it('on, ranks a film whose positions have a gap by their order', () => {
+    const db = leadLibrary();
+    db.prepare('UPDATE movie_genres SET position = position * 5 + 3').run();
+
+    expect(members(db, 'Comedy', true)).toEqual(['Grin', 'Scary Movie']);
+    expect(members(db, 'Horror', true)).toEqual(['Fright Night']);
+  });
+});
+
+describe('genreCountsSql', () => {
+  it('off, counts a film under each genre it carries', () => {
+    const db = leadLibrary();
+
+    expect(counts(db, false)).toEqual([
+      { name: 'Comedy', count: 3 },
+      { name: 'Horror', count: 3 },
+      { name: 'Action', count: 1 },
+      { name: 'Drama', count: 1 },
+    ]);
+  });
+
+  it('on, counts a film under its first genre only', () => {
+    const db = leadLibrary();
+
+    expect(counts(db, true)).toEqual([
+      { name: 'Comedy', count: 2 },
+      { name: 'Horror', count: 1 },
+    ]);
+  });
+
+  it('on, leaves out a genre no film leads', () => {
+    const db = leadLibrary();
+
+    const names = counts(db, true).map((row) => row.name);
+    expect(names).not.toContain('Action');
+    expect(names).not.toContain('Drama');
   });
 });
