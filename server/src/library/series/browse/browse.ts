@@ -83,8 +83,8 @@ function seriesOrderBy(sort: MovieSort, tmdbRatings: boolean): string {
 function seriesWhere(
   query: LibraryQuery,
   tmdbRatings: boolean,
-  { genre, genreChain = [] }: SeriesNarrowing = {},
-  leadGenreOnly = false
+  leadGenreOnly: boolean,
+  { genre, genreChain = [] }: SeriesNarrowing = {}
 ): { sql: string; params: unknown[] } {
   const where: string[] = [];
   const params: unknown[] = [];
@@ -230,7 +230,7 @@ export function createSeriesBrowse(
     on: boolean,
     { where: extra, limit, ...narrowing }: ListSeriesOptions = {}
   ) {
-    const where = seriesWhere(query, on, narrowing, leadGenreOnly());
+    const where = seriesWhere(query, on, leadGenreOnly(), narrowing);
     const filter =
       extra === undefined
         ? where.sql
@@ -250,7 +250,7 @@ export function createSeriesBrowse(
   return {
     getSeriesHome: (query = { sort: DEFAULT_MOVIE_SORT }) => {
       const on = tmdbRatings();
-      const where = seriesWhere(query, on);
+      const where = seriesWhere(query, on, leadGenreOnly());
       const { n } = db
         .prepare(
           `SELECT COUNT(*) AS n FROM episodes
@@ -301,7 +301,9 @@ export function createSeriesBrowse(
           where: 's.is_favorite = 1',
           limit: HOME_ROW_LIMIT,
         }),
-        continueWatching: continueWatchingOf(seriesWhere(query, on)),
+        continueWatching: continueWatchingOf(
+          seriesWhere(query, on, leadGenreOnly())
+        ),
       };
     },
 
