@@ -184,16 +184,17 @@ export function createSeriesBrowse(
     ORDER BY e.last_watched_at IS NULL, e.last_watched_at DESC, e.id
     LIMIT ${CONTINUE_LIMIT}
   `;
-  const selectSeriesGenreCountsBy = {
+  const selectSeriesGenreCounts = {
     off: db.prepare(genreCountsSql('series', false)),
     on: db.prepare(genreCountsSql('series', true)),
   };
   /** Each populated genre counted in series, under the switch as it stands. */
-  const seriesGenreCounts = (): GenreCount[] =>
-    (leadGenreOnly()
-      ? selectSeriesGenreCountsBy.on
-      : selectSeriesGenreCountsBy.off
-    ).all() as GenreCount[];
+  const seriesGenreCounts = (): GenreCount[] => {
+    const statement = leadGenreOnly()
+      ? selectSeriesGenreCounts.on
+      : selectSeriesGenreCounts.off;
+    return statement.all() as GenreCount[];
+  };
   const countSeries = db.prepare('SELECT COUNT(*) AS n FROM series');
   const countGenreLess = db.prepare(
     `SELECT COUNT(*) AS n FROM series s WHERE ${GENRE_LESS}`
