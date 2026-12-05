@@ -1424,9 +1424,24 @@ A household switch, off by default, under which a title belongs to its
 | **Lead genre** (updated)   | Since log 81 also what a title's **Genre membership** is under **Lead genre only**.                                                                                                                                                                                                                                                   |                                                   |
 | **Genre total** (updated)  | Since log 81 counted by **Genre membership**, so under **Lead genre only** it equals the first **Then pill**'s _Any_.                                                                                                                                                                                                                 |                                                   |
 
+## Precise ratings
+
+Design log 82: step 64, initiative `precise-ratings`. Every star strip fills
+to the exact **Shown rating** and prints it out of ten; the **Minimum
+rating** and _Highest rated_ read it unrounded.
+
+| Term                            | Definition                                                                                                                                                                                     | Aliases to avoid                     |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| **Points** (new)                | A rating's place on the shared 0–10 scale, one star two points: a **Rating** in whole points (its half-star units, the same numbers), a **TMDB score** to one decimal. `ShownRating.points`.   | units (for TMDB's), stars out of ten |
+| **Score label** (new)           | The number beside a star strip: the **Shown rating** in **Points** to one decimal (`5.4`, a household 3½ ★ `7.0`), after `/ 10` on a **Rating picker**. `toScoreLabel`; none when **Unrated**. | star label, out-of-five value, score |
+| **TMDB rating** (updated)       | Since log 82 the **TMDB score** itself, unrounded: a 6.6 draws and prints 6.6. The `tmdbRating` rounding is retired.                                                                           |                                      |
+| **Minimum rating** (updated)    | Since log 82 a floor in **Points**, `8.5+` down to `5.0+` in half points (`RATING_CUTOFFS`), on the unrounded **Shown rating**; an old `?rating=` with no row reads as _All ratings_.          |                                      |
+| **Half-star segment** (updated) | Since log 82 one whole point: the picker still sets a **Rating** in half stars and prints it as a **Score label** out of ten.                                                                  |                                      |
+
 ## Relationships
 
 - Under **Lead genre only** a title with genres is in exactly one **Genre row** per tab, its **Lead genre**'s; a title with none is in the **Other row**, as before (new, log 81).
+- A star strip and its **Score label** read the same **Points**: each star fills `starFill` of itself and the label prints the same value, so a strip can never fill past the number beside it (new, log 82).
 
 - A **Genre chain** starts at the **Genre page**'s own **Genre**, then the **Second genre** and the **Third genre** as far as they are picked; each **Then pill** offers only the **Next genres** of the chain before it (new, log 80).
 - A **Delete** takes exactly one title out of FamilyFlix: its rows and its managed folder, and never an **Original**. For a title with a **Linked video** that is the link alone, and each video is recorded as a **Left-out video**; a copied title's Managed copy goes, and its original in its **Library folder** stays, as a Left-out video (updated, log 52).
@@ -3554,6 +3569,11 @@ Hard` gets found and `Die Hard\extras` doesn't become a second film."
   genre (slasher, ghost story); a **Then pill** keeps titles filed under the
   page's **Genre** first and the pick next. Never caption or call it a
   sub-genre.
+- **"Score" is TMDB's, "Rating" the family's (new):** since log 82 both
+  print out of ten, so a `7.0` beside the stars can be either. Say **TMDB
+  score** for TMDB's number, **Rating** for the household's, **Points** for
+  the scale they share and **Score label** for the printed number; the
+  `TMDB` tag, not the number, tells them apart.
 - **"Round trip" names three proofs (new):** the **Round trip** (log 59)
   is a library rebuilt from its sheet and folders; the **Export round trip**
   (log 61) the same from an Export; the **Reset round trip** (log 78) the
