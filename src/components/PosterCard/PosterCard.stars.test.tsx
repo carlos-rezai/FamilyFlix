@@ -35,7 +35,7 @@ function fills(container: HTMLElement): number[] {
  * strip: five boxed stars, each clipped to its own `starFill`, and a
  * household 3½ ★ a clean half of the fourth.
  */
-describe('PosterCard — the stars at the exact score', () => {
+describe('PosterCard: the stars at the exact score', () => {
   it('draws a household 3½ ★ as a clean half of the fourth star', () => {
     const { container } = renderCard(
       makePosterCardMovie({ rating: 70, ratingSource: 'household' })

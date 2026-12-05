@@ -46,7 +46,7 @@ function starBox(container: HTMLElement, nth: number): HTMLElement {
  * so a score is drawn at its exact value and a household 3½ ★ is a clean
  * half star.
  */
-describe('StarRating — five boxed stars', () => {
+describe('StarRating: five boxed stars', () => {
   it.each([[54], [70], [0], [100], [null]])(
     'draws five stars, each with its own overlay, at a rating of %s',
     (rating) => {

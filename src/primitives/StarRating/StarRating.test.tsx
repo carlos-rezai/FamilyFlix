@@ -99,7 +99,7 @@ describe('StarRating — the tag', () => {
  * the **Score label**, the Shown rating in points to one decimal, so a 6.6
  * and a 7.4 print apart where both once read `3.5`.
  */
-describe('StarRating — the Score label', () => {
+describe('StarRating: the Score label', () => {
   it('prints a precise score to one decimal: 54 reads 5.4', () => {
     const { container } = renderStars({ rating: 54, showValue: true });
 

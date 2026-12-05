@@ -895,7 +895,7 @@ describe('RatingPicker — the placeholder', () => {
  * placeholder is drawn at its exact value rather than rounded to a whole
  * percent of a star.
  */
-describe('RatingPicker — the fill through starFill', () => {
+describe('RatingPicker: the fill through starFill', () => {
   /** One star's fill as a number, so a fraction can be read to a tolerance. */
   const fillNumber = (nth: number) => parseFloat(fillOf(nth));
 
@@ -913,7 +913,7 @@ describe('RatingPicker — the fill through starFill', () => {
  * label** out of ten, and an unrated film's TMDB placeholder fills to the
  * exact score and reads it unrounded, so a 7.4 is no longer drawn as a 7.
  */
-describe('RatingPicker — the Score label out of ten', () => {
+describe('RatingPicker: the Score label out of ten', () => {
   /** Everything the label beside the stars reads. */
   const label = () => group().parentElement?.textContent ?? '';
 
