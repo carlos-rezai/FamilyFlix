@@ -7,9 +7,9 @@ const strip = (percent: number | null) =>
   [1, 2, 3, 4, 5].map((nth) => starFill(percent, nth));
 
 /**
- * 82 — Precise ratings (issue #772): how full star `nth` is drawn, as 0–100 of
- * itself, for a 0–100 percent. Both strips read it, so a score is drawn at the
- * exact value, never rounded to a half.
+ * 82, Precise ratings, Phase 2 (issue #772): how full star `nth` is drawn,
+ * as 0–100 of itself, for a 0–100 percent. Both strips read it, so a score
+ * is drawn at the exact value, never rounded to a half.
  */
 describe('starFill', () => {
   it('fills whole stars up to a whole-star rating and none past it', () => {

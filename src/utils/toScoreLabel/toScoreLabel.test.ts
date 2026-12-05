@@ -4,9 +4,10 @@ import * as utils from '@/utils';
 import { toScoreLabel } from './toScoreLabel';
 
 /**
- * 82 — Precise ratings (issue #773): the **Score label**, a 0–100 percent
- * printed as points out of ten to one decimal. It replaces `toStarLabel`, so a
- * 6.6 and a 7.4 print apart instead of both reading `3.5`.
+ * 82, Precise ratings, Phase 3 (issue #773): the **Score label**, a 0–100
+ * percent printed as points out of ten to one decimal. It replaces
+ * `toStarLabel`, so a 6.6 and a 7.4 print apart instead of both reading
+ * `3.5`.
  */
 describe('toScoreLabel', () => {
   it('prints a percent as points to one decimal', () => {

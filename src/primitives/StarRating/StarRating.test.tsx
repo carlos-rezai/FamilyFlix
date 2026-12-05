@@ -95,9 +95,9 @@ describe('StarRating — the tag', () => {
 });
 
 /**
- * 82 — Precise ratings (issue #773): the number beside the stars is the
- * **Score label**, the Shown rating in points to one decimal, so a 6.6 and a
- * 7.4 print apart where both once read `3.5`.
+ * 82, Precise ratings, Phase 3 (issue #773): the number beside the stars is
+ * the **Score label**, the Shown rating in points to one decimal, so a 6.6
+ * and a 7.4 print apart where both once read `3.5`.
  */
 describe('StarRating — the Score label', () => {
   it('prints a precise score to one decimal: 54 reads 5.4', () => {

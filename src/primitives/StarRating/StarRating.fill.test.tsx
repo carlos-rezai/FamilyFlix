@@ -41,9 +41,10 @@ function starBox(container: HTMLElement, nth: number): HTMLElement {
 }
 
 /**
- * 82 — Precise ratings (issue #772): the strip draws five boxed stars, each
- * with its own accent overlay clipped to `starFill(rating, n)`, so a score is
- * drawn at its exact value and a household 3½ ★ is a clean half star.
+ * 82, Precise ratings, Phase 2 (issue #772): the strip draws five boxed
+ * stars, each with its own accent overlay clipped to `starFill(rating, n)`,
+ * so a score is drawn at its exact value and a household 3½ ★ is a clean
+ * half star.
  */
 describe('StarRating — five boxed stars', () => {
   it.each([[54], [70], [0], [100], [null]])(

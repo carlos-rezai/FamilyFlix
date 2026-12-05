@@ -4,10 +4,11 @@ import * as utils from '@/utils';
 import { shownRating } from './shownRating';
 
 /**
- * 26 — TMDB ratings (issue #370), 82 — Precise ratings (issue #773): the one
- * client reading of the **Shown rating**, in **Points**. The household Rating
- * when one is stored, `0` included, else, while the preference is on and a
- * score is held, the TMDB score carried unrounded, else nothing.
+ * 26, TMDB ratings (issue #370), and 82, Precise ratings, Phase 3 (issue
+ * #773): the one client reading of the **Shown rating**, in **Points**. The
+ * household Rating when one is stored, `0` included, else, while the
+ * preference is on and a score is held, the TMDB score carried unrounded,
+ * else nothing.
  */
 describe('shownRating', () => {
   it('gives the household Rating over any score', () => {

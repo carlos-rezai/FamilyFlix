@@ -890,9 +890,10 @@ describe('RatingPicker — the placeholder', () => {
 });
 
 /**
- * 82 — Precise ratings (issue #772): the picker fills through `starFill`, the
- * one rule `StarRating` draws by, so an unrounded TMDB placeholder is drawn at
- * its exact value rather than rounded to a whole percent of a star.
+ * 82, Precise ratings, Phase 2 (issue #772): the picker fills through
+ * `starFill`, the one rule `StarRating` draws by, so an unrounded TMDB
+ * placeholder is drawn at its exact value rather than rounded to a whole
+ * percent of a star.
  */
 describe('RatingPicker — the fill through starFill', () => {
   /** One star's fill as a number, so a fraction can be read to a tolerance. */
@@ -908,9 +909,9 @@ describe('RatingPicker — the fill through starFill', () => {
 });
 
 /**
- * 82 — Precise ratings (issue #773): the picker prints the **Score label** out
- * of ten, and an unrated film's TMDB placeholder fills to the exact score and
- * reads it unrounded, so a 7.4 is no longer drawn as a 7.
+ * 82, Precise ratings, Phase 3 (issue #773): the picker prints the **Score
+ * label** out of ten, and an unrated film's TMDB placeholder fills to the
+ * exact score and reads it unrounded, so a 7.4 is no longer drawn as a 7.
  */
 describe('RatingPicker — the Score label out of ten', () => {
   /** Everything the label beside the stars reads. */

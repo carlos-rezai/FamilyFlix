@@ -1,9 +1,3 @@
-// 82 — Precise ratings, Phase 2: "the fill" (issue #772).
-//
-// The card draws its rating through `StarRating`, whose props are unchanged,
-// so the card follows the strip: five boxed stars, each clipped to its own
-// `starFill`, and a household 3½ ★ a clean half of the fourth.
-
 import { describe, it, expect } from 'vitest';
 import { render } from '@testing-library/react';
 import { ThemeProvider } from 'styled-components';
@@ -35,6 +29,12 @@ function fills(container: HTMLElement): number[] {
     .map((overlay) => parseFloat(getComputedStyle(overlay).width));
 }
 
+/**
+ * 82, Precise ratings, Phase 2 (issue #772): the card draws its rating
+ * through `StarRating`, whose props are unchanged, so the card follows the
+ * strip: five boxed stars, each clipped to its own `starFill`, and a
+ * household 3½ ★ a clean half of the fourth.
+ */
 describe('PosterCard — the stars at the exact score', () => {
   it('draws a household 3½ ★ as a clean half of the fourth star', () => {
     const { container } = renderCard(
