@@ -25,6 +25,7 @@ export const Star = styled.span<{ $size: number }>`
   height: ${({ $size }) => $size}px;
   font-size: ${({ $size }) => $size}px;
   line-height: ${({ $size }) => $size}px;
+  text-align: center;
   color: rgba(255, 255, 255, 0.2);
   cursor: pointer;
 `;
@@ -39,6 +40,17 @@ export const StarFill = styled.span<{ $fill: number }>`
   overflow: hidden;
   color: ${({ theme }) => theme.colors.accent};
   pointer-events: none;
+`;
+
+/**
+ * The accent glyph inside the overlay: a full star-wide box, its glyph centred
+ * like the dim one, so the two sit exactly on each other however little of it
+ * the overlay shows.
+ */
+export const StarGlyph = styled.span<{ $size: number }>`
+  display: block;
+  width: ${({ $size }) => $size}px;
+  text-align: center;
 `;
 
 /**

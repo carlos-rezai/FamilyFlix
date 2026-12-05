@@ -1,12 +1,13 @@
 import { useState, type FocusEvent } from 'react';
 
-import { toStarLabel } from '@/utils';
+import { starFill, toStarLabel } from '@/utils';
 
 import {
   Root,
   Stars,
   Star,
   StarFill,
+  StarGlyph,
   Segment,
   Value,
   Tag,
@@ -61,12 +62,6 @@ function percentOf(nth: number, half: (typeof HALVES)[number]): number {
     (nth - 1) * PERCENT_PER_STAR +
     (half === 'left' ? 1 : 2) * PERCENT_PER_SEGMENT
   );
-}
-
-/** How full the `nth` star is drawn, as a percent of its own width. */
-function fillOf(percent: number | null, nth: number): number {
-  const stars = (percent ?? 0) / PERCENT_PER_STAR;
-  return Math.round(Math.max(0, Math.min(1, stars - (nth - 1))) * 100);
 }
 
 /**
@@ -162,8 +157,8 @@ export function RatingPicker({
         {STARS.map((nth) => (
           <Star key={nth} $size={size}>
             {STAR}
-            <StarFill $fill={fillOf(shown, nth)} aria-hidden="true">
-              {STAR}
+            <StarFill $fill={starFill(shown, nth)} aria-hidden="true">
+              <StarGlyph $size={size}>{STAR}</StarGlyph>
             </StarFill>
             {HALVES.map((half) => {
               const percent = percentOf(nth, half);

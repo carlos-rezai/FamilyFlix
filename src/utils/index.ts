@@ -12,6 +12,7 @@ export {
 } from './shownRating/shownRating';
 export { tmdbMarks, TMDB_TAG, type TmdbMarks } from './tmdbMarks/tmdbMarks';
 export { toStarLabel } from './toStarLabel/toStarLabel';
+export { starFill } from './starFill/starFill';
 export {
   toProgressPercent,
   NOMINAL_SLIVER_PERCENT,

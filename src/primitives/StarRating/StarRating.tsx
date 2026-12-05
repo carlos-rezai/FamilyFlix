@@ -1,10 +1,11 @@
-import { toStarLabel } from '@/utils';
+import { starFill, toStarLabel } from '@/utils';
 
 import {
   Root,
-  StarWrap,
-  StarBase,
+  Stars,
+  Star,
   StarFill,
+  StarGlyph,
   Value,
   Tag,
 } from './StarRating.styles';
@@ -20,12 +21,16 @@ export interface StarRatingProps {
   tag?: string;
 }
 
-const STARS = '★★★★★';
+const STAR = '★';
+
+/** Five stars, drawn left to right. */
+const STARS = [1, 2, 3, 4, 5];
 
 /**
- * Display-only 5-star rating — a full row of stars clipped to `rating`%, with
- * an optional numeric value. Half-star granularity comes from the clip width;
- * this atom never captures input (see `RatingPicker` for the interactive one).
+ * Display-only 5-star rating: five boxed stars, each with its accent overlay
+ * clipped to `starFill`, so a score is drawn at its exact value, with an
+ * optional numeric value. This atom never captures input (see `RatingPicker`
+ * for the interactive one).
  *
  * An unrated movie (`null`) and one scored nought are different facts, so the
  * absence drops the *number* and keeps the *stars*: the row is fixed furniture
@@ -47,10 +52,16 @@ export function StarRating({
 
   return (
     <Root>
-      <StarWrap $size={size}>
-        <StarBase>{STARS}</StarBase>
-        <StarFill $rating={clamped}>{STARS}</StarFill>
-      </StarWrap>
+      <Stars $size={size}>
+        {STARS.map((nth) => (
+          <Star key={nth} $size={size}>
+            {STAR}
+            <StarFill $fill={starFill(rating, nth)}>
+              <StarGlyph $size={size}>{STAR}</StarGlyph>
+            </StarFill>
+          </Star>
+        ))}
+      </Stars>
       {showValue && rating !== null ? (
         <Value $size={size}>{value}</Value>
       ) : null}

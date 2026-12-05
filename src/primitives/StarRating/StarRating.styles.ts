@@ -6,28 +6,45 @@ export const Root = styled.span`
   gap: 6px;
 `;
 
-export const StarWrap = styled.span<{ $size: number }>`
-  position: relative;
-  display: inline-block;
-  font-size: ${({ $size }) => $size}px;
-  line-height: 1;
-  letter-spacing: ${({ $size }) => Math.round($size * 0.14)}px;
-  white-space: nowrap;
+/** The strip of five stars, spaced by the gap, never letter-spacing. */
+export const Stars = styled.span<{ $size: number }>`
+  display: inline-flex;
+  align-items: center;
+  gap: ${({ $size }) => Math.round($size * 0.14)}px;
 `;
 
-export const StarBase = styled.span`
+/** One star: a size-square box, its dim glyph centred. */
+export const Star = styled.span<{ $size: number }>`
+  position: relative;
+  display: inline-block;
+  flex: 0 0 auto;
+  width: ${({ $size }) => $size}px;
+  height: ${({ $size }) => $size}px;
+  font-size: ${({ $size }) => $size}px;
+  line-height: ${({ $size }) => $size}px;
+  text-align: center;
   color: rgba(255, 255, 255, 0.22);
 `;
 
-export const StarFill = styled.span<{ $rating: number }>`
+/** The accent overlay, clipped to this star's own fill. */
+export const StarFill = styled.span<{ $fill: number }>`
   position: absolute;
   left: 0;
   top: 0;
   height: 100%;
-  width: ${({ $rating }) => $rating}%;
+  width: ${({ $fill }) => $fill}%;
   overflow: hidden;
   color: ${({ theme }) => theme.colors.accent};
-  white-space: nowrap;
+`;
+
+/**
+ * The accent glyph inside the overlay: a full star-wide box, centred like the
+ * dim one, so the two glyphs sit exactly on each other.
+ */
+export const StarGlyph = styled.span<{ $size: number }>`
+  display: block;
+  width: ${({ $size }) => $size}px;
+  text-align: center;
 `;
 
 export const Value = styled.span<{ $size: number }>`
