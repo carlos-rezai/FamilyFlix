@@ -657,7 +657,7 @@ describe('MovieForm — the rating picker', () => {
   it('opens on Unrated rather than on nought stars', async () => {
     await renderForm();
 
-    // A form that opened on 0.0 / 5 would have every movie arrive scored
+    // A form that opened on 0.0 / 10 would have every movie arrive scored
     // nothing by a maintainer who never touched the stars.
     expect(ratingLabel()).toContain('Not rated');
   });
@@ -667,7 +667,7 @@ describe('MovieForm — the rating picker', () => {
 
     fireEvent.click(segment('Rate 4 stars'));
 
-    expect(ratingLabel()).toContain('4.0 / 5');
+    expect(ratingLabel()).toContain('8.0 / 10');
   });
 
   it('sets a half star', async () => {
@@ -677,7 +677,7 @@ describe('MovieForm — the rating picker', () => {
 
     // The reason the picker exists rather than five whole stars: three and a
     // half stops being something the maintainer has to round away from.
-    expect(ratingLabel()).toContain('3.5 / 5');
+    expect(ratingLabel()).toContain('7.0 / 10');
   });
 
   it('clears back to Unrated when the segment holding the value is pressed again', async () => {
@@ -698,7 +698,7 @@ describe('MovieForm — the rating picker', () => {
     fireEvent.click(segment('Rate 2 stars'));
     fireEvent.click(segment('Rate 4½ stars'));
 
-    expect(ratingLabel()).toContain('4.5 / 5');
+    expect(ratingLabel()).toContain('9.0 / 10');
   });
 });
 
@@ -1550,7 +1550,7 @@ describe('MovieForm — saving', () => {
       // The refused save leaves the form standing with everything in it — the
       // score included, since re-finding the same half star is work already done.
       await waitFor(() => expect(save().disabled).toBe(false));
-      expect(ratingLabel()).toContain('3.5 / 5');
+      expect(ratingLabel()).toContain('7.0 / 10');
     });
   });
 
@@ -1931,7 +1931,7 @@ describe('MovieForm — the Edit context', () => {
       // 7 units is 70%, which is three and a half stars: the column stores units
       // and the strip speaks percent, and the conversion happens once at each
       // end rather than being held twice in between.
-      expect(ratingLabel()).toContain('3.5 / 5');
+      expect(ratingLabel()).toContain('7.0 / 10');
     });
 
     it('opens an unrated movie on Unrated rather than on nought stars', async () => {
@@ -2517,7 +2517,7 @@ describe('MovieForm — the Import context', () => {
       await renderResolve();
 
       // 8 on the column's 0–10 scale is four stars.
-      expect(ratingLabel()).toContain('4.0 / 5');
+      expect(ratingLabel()).toContain('8.0 / 10');
     });
 
     it('opens a row with no rating on Unrated', async () => {
@@ -3182,7 +3182,7 @@ describe('MovieForm — the Import context', () => {
       expect(castField().value).toBe('Ada Lin');
       expect(descriptionField().value).toBe('A keeper and a storm.');
       expect(picked('Drama')).toBe('true');
-      expect(ratingLabel()).toContain('3.5 / 5');
+      expect(ratingLabel()).toContain('7.0 / 10');
     });
 
     it('opens with every slot empty, so the file can be picked from wherever it is', async () => {
@@ -3562,7 +3562,7 @@ describe('MovieForm — the Import context', () => {
         expect(descriptionField().value).toBe(
           'A keeper on a fading coast takes in a runaway girl.'
         );
-        expect(ratingLabel()).toContain('3.5 / 5');
+        expect(ratingLabel()).toContain('7.0 / 10');
         expect(
           chips().filter((c) => c.getAttribute('aria-pressed') === 'true')
         ).toEqual([]);
@@ -4311,7 +4311,7 @@ describe('MovieForm — the Kind tabs', () => {
         'A photographer watches his neighbours.'
       );
       expect(picked('Thriller')).toBe('true');
-      expect(ratingLabel()).toContain('4.0 / 5');
+      expect(ratingLabel()).toContain('8.0 / 10');
       expect(pickedPoster()).not.toBeNull();
     }
 

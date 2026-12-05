@@ -711,7 +711,7 @@ describe('GenreTitles — TMDB ratings on the cards', () => {
   it('gives an unrated, synced film the TMDB rating while on', async () => {
     const { result } = await loadWith(true);
 
-    expect(result.current.titles[0].rating).toBe(70);
+    expect(result.current.titles[0].rating).toBeCloseTo(74, 6);
     expect(result.current.titles[0].ratingSource).toBe('tmdb');
   });
 

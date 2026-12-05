@@ -263,7 +263,7 @@ describe('MovieDetail — the movie on screen', () => {
     expect(screen.getByText('1994')).toBeDefined();
     expect(screen.getByText('2h 8m')).toBeDefined();
     expect(starButtons()).toHaveLength(10);
-    expect(screen.getByText('4.0 / 5')).toBeDefined();
+    expect(screen.getByText('8.0 / 10')).toBeDefined();
   });
 
   it('renders one chip per genre', async () => {
@@ -358,7 +358,7 @@ describe('MovieDetail — the meta line', () => {
 
     expect(starButtons()).toHaveLength(10);
     expect(screen.getByText(/not rated/i)).toBeDefined();
-    expect(screen.queryByText('0.0 / 5')).toBeNull();
+    expect(screen.queryByText('0.0 / 10')).toBeNull();
     // Three segments survive whatever the rating is, so two separators do.
     expect(separators()).toHaveLength(2);
   });
@@ -395,7 +395,7 @@ describe('MovieDetail — the meta line', () => {
     await findTitle('Northwind');
 
     expect(starButtons()).toHaveLength(10);
-    expect(screen.getByText('0.0 / 5')).toBeDefined();
+    expect(screen.getByText('0.0 / 10')).toBeDefined();
     expect(separators()).toHaveLength(2);
   });
 
@@ -835,7 +835,7 @@ describe('MovieDetail — the rating picker', () => {
     await findTitle('Northwind');
     fireEvent.click(starSegment(7));
 
-    expect(screen.getByText('3.5 / 5')).toBeDefined();
+    expect(screen.getByText('7.0 / 10')).toBeDefined();
     await waitFor(() =>
       expect(writes()).toContainEqual({
         url: '/api/movies/m1/rating',
@@ -862,7 +862,7 @@ describe('MovieDetail — the rating picker', () => {
     // where they are, empty and still clickable, and the label reads
     // `Not rated`. What must never appear is a zero — that would be the
     // household claiming it scored the film nothing.
-    expect(screen.queryByText('0.0 / 5')).toBeNull();
+    expect(screen.queryByText('0.0 / 10')).toBeNull();
     expect(screen.getByText(/not rated/i)).toBeDefined();
     expect(starButtons()).toHaveLength(10);
     await waitFor(() =>
@@ -878,13 +878,13 @@ describe('MovieDetail — the rating picker', () => {
 
     renderDetail();
     await findTitle('Northwind');
-    expect(screen.getByText('4.0 / 5')).toBeDefined();
+    expect(screen.getByText('8.0 / 10')).toBeDefined();
 
     fireEvent.click(starSegment(4));
 
-    expect(screen.getByText('2.0 / 5')).toBeDefined();
+    expect(screen.getByText('4.0 / 10')).toBeDefined();
     await waitFor(() => expect(writes()).toHaveLength(1));
-    expect(screen.getByText('2.0 / 5')).toBeDefined();
+    expect(screen.getByText('4.0 / 10')).toBeDefined();
   });
 
   it('puts the previous rating back when the save is refused', async () => {
@@ -893,9 +893,9 @@ describe('MovieDetail — the rating picker', () => {
     renderDetail();
     await findTitle('Northwind');
     fireEvent.click(starSegment(2));
-    expect(screen.getByText('1.0 / 5')).toBeDefined();
+    expect(screen.getByText('2.0 / 10')).toBeDefined();
 
-    await waitFor(() => expect(screen.getByText('4.0 / 5')).toBeDefined());
+    await waitFor(() => expect(screen.getByText('8.0 / 10')).toBeDefined());
     // A failed save costs the rating and nothing else — no error screen, and
     // the movie is still on it.
     expect(
@@ -916,7 +916,7 @@ describe('MovieDetail — the rating picker', () => {
 
     fireEvent.click(starSegment(9));
 
-    expect(screen.getByText('4.5 / 5')).toBeDefined();
+    expect(screen.getByText('9.0 / 10')).toBeDefined();
     await waitFor(() =>
       expect(writes()).toContainEqual({
         url: '/api/movies/m1/rating',
@@ -934,10 +934,10 @@ describe('MovieDetail — the rating picker', () => {
     renderDetail();
     await findTitle('Northwind');
     fireEvent.click(starSegment(4));
-    expect(screen.getByText('2.0 / 5')).toBeDefined();
+    expect(screen.getByText('4.0 / 10')).toBeDefined();
 
     await waitFor(() => expect(screen.getByText(/not rated/i)).toBeDefined());
-    expect(screen.queryByText('0.0 / 5')).toBeNull();
+    expect(screen.queryByText('0.0 / 10')).toBeNull();
     expect(starButtons()).toHaveLength(10);
   });
 
@@ -1371,7 +1371,7 @@ describe('MovieDetail — TMDB’s rating as the picker’s placeholder', () => 
     renderWithPreference(true);
     await findTitle('Northwind');
 
-    expect(ratingLabel()).toContain('3.5 / 5');
+    expect(ratingLabel()).toContain('7.4 / 10');
     expect(screen.getByText('TMDB')).toBeDefined();
     expect(screen.queryByText(/not rated/i)).toBeNull();
   });
@@ -1417,7 +1417,7 @@ describe('MovieDetail — TMDB’s rating as the picker’s placeholder', () => 
 
     const { rerender } = renderWithPreference(true);
     await findTitle('Northwind');
-    expect(ratingLabel()).toContain('3.5 / 5');
+    expect(ratingLabel()).toContain('7.4 / 10');
 
     rerender(tree(false));
 
@@ -1426,7 +1426,7 @@ describe('MovieDetail — TMDB’s rating as the picker’s placeholder', () => 
 
     rerender(tree(true));
 
-    expect(ratingLabel()).toContain('3.5 / 5');
+    expect(ratingLabel()).toContain('7.4 / 10');
     expect(screen.getByText('TMDB')).toBeDefined();
     expect(movieReads()).toBe(1);
   });
@@ -1440,7 +1440,7 @@ describe('MovieDetail — TMDB’s rating as the picker’s placeholder', () => 
 
     rerender(tree(true));
 
-    expect(ratingLabel()).toContain('3.5 / 5');
+    expect(ratingLabel()).toContain('7.4 / 10');
     expect(screen.getByText('TMDB')).toBeDefined();
     expect(movieReads()).toBe(1);
   });
@@ -1454,7 +1454,7 @@ describe('MovieDetail — TMDB’s rating as the picker’s placeholder', () => 
 
     fireEvent.click(starSegment(8));
 
-    expect(ratingLabel()).toContain('3.5 / 5');
+    expect(ratingLabel()).toContain('7.4 / 10');
     expect(screen.getByText('TMDB')).toBeDefined();
     await waitFor(() =>
       expect(writes()).toContainEqual({

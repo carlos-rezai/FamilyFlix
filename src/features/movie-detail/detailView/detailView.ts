@@ -3,7 +3,6 @@ import {
   formatClock,
   gradientFromId,
   imageUrl,
-  tmdbRating,
   toRatingPercent,
 } from '@/utils';
 
@@ -75,12 +74,12 @@ function toTopTag(movie: Movie): string | null {
 
 /**
  * The **TMDB rating** as a percent while _Fill in ratings from TMDB_ is on and
- * a score is held, else `null` — `tmdbRating`, so the rounding is the cards'
- * own. It stays beside `ratingPercent`, never merged into it: the picker shows
+ * a score is held, else `null`, the score unrounded as the cards carry it.
+ * It stays beside `ratingPercent`, never merged into it: the picker shows
  * it only as a placeholder.
  */
 function toTmdbPercent(movie: Movie, tmdbRatings: boolean): number | null {
-  return tmdbRatings ? toRatingPercent(tmdbRating(movie.tmdbScore)) : null;
+  return tmdbRatings ? toRatingPercent(movie.tmdbScore) : null;
 }
 
 /**

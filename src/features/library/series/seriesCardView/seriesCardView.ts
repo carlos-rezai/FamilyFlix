@@ -26,7 +26,7 @@ export function seriesCardView(
     posterUrl: imageUrl(series.posterPath),
     g1,
     g2,
-    rating: toRatingPercent(shown?.units ?? null),
+    rating: toRatingPercent(shown?.points ?? null),
     ratingSource: shown?.source ?? null,
     watched: series.watched,
     progress: 0,

@@ -82,7 +82,7 @@ export function seriesView(
       episodes.length,
       'episode'
     )}`,
-    ratingPercent: toRatingPercent(shown?.units ?? null),
+    ratingPercent: toRatingPercent(shown?.points ?? null),
     ratingSource: shown?.source ?? null,
     genres: series.genres.map((genre) => genre.name),
     playLabel: toPlayLabel(next),

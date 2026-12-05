@@ -149,7 +149,7 @@ describe('seriesCardView — the Shown rating under the TMDB ratings preference'
       qualityTags: true,
     });
 
-    expect(vm.rating).toBe(90);
+    expect(vm.rating).toBeCloseTo(85, 6);
     expect(vm.ratingSource).toBe('tmdb');
   });
 

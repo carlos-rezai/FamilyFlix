@@ -256,14 +256,14 @@ describe('PosterCard — a TMDB-sourced rating', () => {
   it('draws the TMDB tag after the value on a tmdb-sourced card', () => {
     renderCard({ movie: { ...movie, rating: 70, ratingSource: 'tmdb' } });
 
-    expect(screen.getByText('3.5')).toBeTruthy();
+    expect(screen.getByText('7.0')).toBeTruthy();
     expect(screen.getByText('TMDB')).toBeTruthy();
   });
 
   it('draws no TMDB tag on a household-sourced card', () => {
     renderCard({ movie: { ...movie, rating: 70, ratingSource: 'household' } });
 
-    expect(screen.getByText('3.5')).toBeTruthy();
+    expect(screen.getByText('7.0')).toBeTruthy();
     expect(screen.queryByText('TMDB')).toBeNull();
   });
 

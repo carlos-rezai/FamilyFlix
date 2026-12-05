@@ -355,7 +355,7 @@ describe('SeriesDetail — the meta line', () => {
 
     expect(screen.getByText('2019–2023')).toBeDefined();
     expect(screen.getByText('2 seasons · 22 episodes')).toBeDefined();
-    expect(screen.getByText('4.0')).toBeDefined();
+    expect(screen.getByText('8.0')).toBeDefined();
     expect(separators()).toHaveLength(2);
   });
 });
@@ -856,7 +856,7 @@ describe('SeriesDetail — the Shown rating', () => {
     renderWithPreference(true);
     await findTitle('Harbor & Vine');
 
-    expect(screen.getByText('3.5')).toBeDefined();
+    expect(screen.getByText('7.4')).toBeDefined();
     expect(screen.getByText('TMDB')).toBeDefined();
     expect(screen.queryByRole('group', { name: 'Your rating' })).toBeNull();
     expect(screen.queryByRole('button', { name: /clear rating/i })).toBeNull();
@@ -873,11 +873,11 @@ describe('SeriesDetail — the Shown rating', () => {
     rerender(tree(false));
 
     expect(screen.queryByText('TMDB')).toBeNull();
-    expect(screen.queryByText('3.5')).toBeNull();
+    expect(screen.queryByText('7.4')).toBeNull();
 
     rerender(tree(true));
 
-    expect(screen.getByText('3.5')).toBeDefined();
+    expect(screen.getByText('7.4')).toBeDefined();
     expect(screen.getByText('TMDB')).toBeDefined();
     expect(fetchMock.mock.calls.length).toBe(reads);
   });
@@ -893,8 +893,8 @@ describe('SeriesDetail — the Shown rating', () => {
     renderWithPreference(true);
     await findTitle('Harbor & Vine');
 
-    expect(screen.getByText('4.0')).toBeDefined();
-    expect(screen.queryByText('1.5')).toBeNull();
+    expect(screen.getByText('8.0')).toBeDefined();
+    expect(screen.queryByText('3.0')).toBeNull();
     expect(screen.queryByText('TMDB')).toBeNull();
   });
 });

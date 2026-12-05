@@ -1,6 +1,6 @@
 import { useState, type FocusEvent } from 'react';
 
-import { starFill, toStarLabel } from '@/utils';
+import { starFill, toScoreLabel } from '@/utils';
 
 import {
   Root,
@@ -24,7 +24,7 @@ export interface RatingPickerProps {
    * the household's own value, and it is never offered as a clear.
    */
   placeholder?: number | null;
-  /** The word after the placeholder's `x / 5` — whose rating it is. */
+  /** The word after the placeholder's `x / 10` — whose rating it is. */
   placeholderTag?: string;
   /** The rating a click asks for, as a percent, or `null` to clear it. */
   onChange: (percent: number | null) => void;
@@ -65,7 +65,7 @@ function percentOf(nth: number, half: (typeof HALVES)[number]): number {
 }
 
 /**
- * The value beside the stars. "0.0 / 5" and "Not rated" are two different
+ * The value beside the stars. "0.0 / 10" and "Not rated" are two different
  * facts — a movie the household watched and scored nothing, and a movie nobody
  * has said anything about — so the label reads the `null` rather than testing
  * `value > 0`.
@@ -74,7 +74,7 @@ function valueLabel(percent: number | null): string {
   if (percent === null) {
     return UNRATED_LABEL;
   }
-  return `${toStarLabel(percent)} / 5`;
+  return `${toScoreLabel(percent)} / 10`;
 }
 
 /**

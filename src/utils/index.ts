@@ -5,13 +5,9 @@ export {
 } from './gradientFromId/gradientFromId';
 export { toRatingPercent } from './toRatingPercent/toRatingPercent';
 export { toRatingUnits } from './toRatingUnits/toRatingUnits';
-export {
-  shownRating,
-  tmdbRating,
-  type ShownRating,
-} from './shownRating/shownRating';
+export { shownRating, type ShownRating } from './shownRating/shownRating';
 export { tmdbMarks, TMDB_TAG, type TmdbMarks } from './tmdbMarks/tmdbMarks';
-export { toStarLabel } from './toStarLabel/toStarLabel';
+export { toScoreLabel } from './toScoreLabel/toScoreLabel';
 export { starFill } from './starFill/starFill';
 export {
   toProgressPercent,

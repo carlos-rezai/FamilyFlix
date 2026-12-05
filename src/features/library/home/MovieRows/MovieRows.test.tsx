@@ -1384,7 +1384,7 @@ describe('MovieRows — TMDB ratings on the cards', () => {
     const action = screen.getByRole('region', { name: 'Action' });
     const favorites = screen.getByRole('region', { name: 'Favorites' });
     expect(within(action).getByText('TMDB')).toBeTruthy();
-    expect(within(action).getByText('3.5')).toBeTruthy();
+    expect(within(action).getByText('7.4')).toBeTruthy();
     expect(within(favorites).getByText('TMDB')).toBeTruthy();
   });
 
@@ -1395,7 +1395,7 @@ describe('MovieRows — TMDB ratings on the cards', () => {
     await findGenreHeading('Action');
 
     expect(screen.queryByText('TMDB')).toBeNull();
-    expect(screen.queryByText('3.5')).toBeNull();
+    expect(screen.queryByText('7.4')).toBeNull();
   });
 
   it('draws every card as before until the preference lands', async () => {
@@ -1405,7 +1405,7 @@ describe('MovieRows — TMDB ratings on the cards', () => {
     await findGenreHeading('Action');
 
     expect(screen.queryByText('TMDB')).toBeNull();
-    expect(screen.queryByText('3.5')).toBeNull();
+    expect(screen.queryByText('7.4')).toBeNull();
   });
 
   it('redraws the loaded cards on a flip, without reading home again', async () => {

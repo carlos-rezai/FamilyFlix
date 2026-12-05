@@ -62,7 +62,7 @@ describe('seriesCardView: the Card preferences', () => {
     const series = makeSeries({ rating: null, tmdbScore: 7.4 });
     for (const qualityTags of [true, false]) {
       const on = seriesCardView(series, { tmdbRatings: true, qualityTags });
-      expect(on.rating).toBe(70);
+      expect(on.rating).toBeCloseTo(74, 6);
       expect(on.ratingSource).toBe('tmdb');
 
       const off = seriesCardView(series, { tmdbRatings: false, qualityTags });

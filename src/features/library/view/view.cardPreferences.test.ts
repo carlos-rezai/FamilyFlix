@@ -38,7 +38,7 @@ describe('view: the Card preferences', () => {
     const movie = makeMovie({ rating: null, tmdbScore: 7.4 });
     for (const qualityTags of [true, false]) {
       const on = view(movie, { tmdbRatings: true, qualityTags });
-      expect(on.rating).toBe(70);
+      expect(on.rating).toBeCloseTo(74, 6);
       expect(on.ratingSource).toBe('tmdb');
 
       const off = view(movie, { tmdbRatings: false, qualityTags });

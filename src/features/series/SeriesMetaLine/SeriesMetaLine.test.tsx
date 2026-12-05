@@ -34,7 +34,7 @@ describe('SeriesMetaLine', () => {
 
     expect(screen.getByText('2019–2023')).toBeDefined();
     expect(screen.getByText('2 seasons · 22 episodes')).toBeDefined();
-    expect(screen.getByText('4.0')).toBeDefined();
+    expect(screen.getByText('8.0')).toBeDefined();
     expect(separators()).toHaveLength(2);
   });
 
@@ -62,7 +62,7 @@ describe('SeriesMetaLine', () => {
     renderLine({ ratingPercent: null });
 
     expect(separators()).toHaveLength(2);
-    expect(screen.queryByText('4.0')).toBeNull();
+    expect(screen.queryByText('8.0')).toBeNull();
   });
 });
 
@@ -74,13 +74,13 @@ describe('SeriesMetaLine — the rating’s source', () => {
   it('draws the TMDB tag after the value for a tmdb source, and none for a household one', () => {
     const { unmount } = renderLine({ ratingPercent: 70, ratingSource: 'tmdb' });
 
-    expect(screen.getByText('3.5')).toBeDefined();
+    expect(screen.getByText('7.0')).toBeDefined();
     expect(screen.getByText('TMDB')).toBeDefined();
     unmount();
 
     renderLine({ ratingPercent: 80, ratingSource: 'household' });
 
-    expect(screen.getByText('4.0')).toBeDefined();
+    expect(screen.getByText('8.0')).toBeDefined();
     expect(screen.queryByText('TMDB')).toBeNull();
   });
 

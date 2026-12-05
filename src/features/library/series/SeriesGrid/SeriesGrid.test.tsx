@@ -793,7 +793,7 @@ describe('SeriesGrid — TMDB ratings on the cards', () => {
     await heading();
 
     expect(await screen.findByText('TMDB')).toBeTruthy();
-    expect(screen.getByText('3.5')).toBeTruthy();
+    expect(screen.getByText('7.4')).toBeTruthy();
   });
 
   it('draws the card as before while the preference is off', async () => {
@@ -804,7 +804,7 @@ describe('SeriesGrid — TMDB ratings on the cards', () => {
     await screen.findAllByText('Harbor & Vine');
 
     expect(screen.queryByText('TMDB')).toBeNull();
-    expect(screen.queryByText('3.5')).toBeNull();
+    expect(screen.queryByText('7.4')).toBeNull();
   });
 
   it('draws the card as before until the preference lands', async () => {
@@ -815,7 +815,7 @@ describe('SeriesGrid — TMDB ratings on the cards', () => {
     await screen.findAllByText('Harbor & Vine');
 
     expect(screen.queryByText('TMDB')).toBeNull();
-    expect(screen.queryByText('3.5')).toBeNull();
+    expect(screen.queryByText('7.4')).toBeNull();
   });
 
   it('redraws the loaded card on a flip, without reading the tab again', async () => {

@@ -36,7 +36,7 @@ export function view(
     posterUrl: imageUrl(movie.posterPath),
     g1,
     g2,
-    rating: toRatingPercent(shown?.units ?? null),
+    rating: toRatingPercent(shown?.points ?? null),
     ratingSource: shown?.source ?? null,
     watched: movie.watched,
     progress: toProgressPercent(

@@ -1,4 +1,4 @@
-import { starFill, toStarLabel } from '@/utils';
+import { starFill, toScoreLabel } from '@/utils';
 
 import {
   Root,
@@ -48,7 +48,7 @@ export function StarRating({
   tag,
 }: StarRatingProps) {
   const clamped = rating === null ? 0 : Math.max(0, Math.min(100, rating));
-  const value = toStarLabel(clamped);
+  const value = toScoreLabel(clamped);
 
   return (
     <Root>

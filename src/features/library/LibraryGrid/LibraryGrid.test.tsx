@@ -147,7 +147,7 @@ describe('LibraryGrid', () => {
       0
     );
     expect(within(watched).getByTitle('Favorite')).toBeDefined();
-    expect(within(watched).getByText('4.0')).toBeDefined();
+    expect(within(watched).getByText('8.0')).toBeDefined();
     expect(within(watched).getByRole('img', { name: 'Watched' })).toBeDefined();
   });
 

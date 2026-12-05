@@ -343,7 +343,7 @@ describe('seriesView — the rating', () => {
  * 26 — TMDB ratings (issue #372): the series page's read-only stars draw the
  * **Shown rating**, read through the same `shownRating` the cards read. The
  * household's Rating always wins, unmarked; an unrated series draws the
- * **TMDB rating** — the score rounded to whole half-star units — while _Fill
+ * **TMDB rating**, the score unrounded (issue #773), while _Fill
  * in ratings from TMDB_ is on, and nothing while it is off.
  */
 describe('seriesView — the Shown rating', () => {
@@ -371,15 +371,15 @@ describe('seriesView — the Shown rating', () => {
     expect(view.ratingSource).toBe('household');
   });
 
-  it('draws TMDB’s rating, rounded to half stars, on an unrated series while on', () => {
+  it('draws TMDB’s rating, unrounded, on an unrated series while on', () => {
     const view = seriesView(rated(null, 7.4), true);
 
-    expect(view.ratingPercent).toBe(70);
+    expect(view.ratingPercent).toBeCloseTo(74, 6);
     expect(view.ratingSource).toBe('tmdb');
   });
 
-  it('rounds a half up, as the order does', () => {
-    expect(seriesView(rated(null, 6.5), true).ratingPercent).toBe(70);
+  it('carries a score on the half unrounded, never rounding it up', () => {
+    expect(seriesView(rated(null, 6.5), true).ratingPercent).toBeCloseTo(65, 6);
   });
 
   it('draws an unrated series unrated while off, whatever TMDB says', () => {

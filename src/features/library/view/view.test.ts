@@ -132,7 +132,7 @@ describe('view — the Shown rating under the TMDB ratings preference', () => {
       qualityTags: true,
     });
 
-    expect(vm.rating).toBe(70);
+    expect(vm.rating).toBeCloseTo(74, 6);
     expect(vm.ratingSource).toBe('tmdb');
   });
 

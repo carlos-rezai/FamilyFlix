@@ -85,7 +85,7 @@ describe('MetaLine — the segments', () => {
 
     expect(segments()).toHaveLength(10);
     expect(screen.getByText(/not rated/i)).toBeTruthy();
-    expect(screen.queryByText('0.0 / 5')).toBeNull();
+    expect(screen.queryByText('0.0 / 10')).toBeNull();
   });
 
   it('keeps the segment for a zero-rated movie, reading 0.0', () => {
@@ -94,7 +94,7 @@ describe('MetaLine — the segments', () => {
     renderMetaLine({ ratingPercent: 0 });
 
     expect(segments()).toHaveLength(10);
-    expect(screen.getByText('0.0 / 5')).toBeTruthy();
+    expect(screen.getByText('0.0 / 10')).toBeTruthy();
     expect(screen.queryByText(/not rated/i)).toBeNull();
   });
 });
@@ -192,7 +192,7 @@ describe('MetaLine — the rating picker', () => {
   it('shows the stored rating beside the stars', () => {
     renderMetaLine({ ratingPercent: 80 });
 
-    expect(screen.getByText('4.0 / 5')).toBeTruthy();
+    expect(screen.getByText('8.0 / 10')).toBeTruthy();
   });
 
   it('draws its stars at 20px — the size the stars here have always been', () => {
@@ -301,7 +301,7 @@ describe('MetaLine — TMDB’s rating as the placeholder', () => {
   it('reads TMDB’s rating, tagged, on an unrated film', () => {
     renderMetaLine({ ratingPercent: null, tmdbPercent: 70 });
 
-    expect(ratingLabel()).toContain('3.5 / 5');
+    expect(ratingLabel()).toContain('7.0 / 10');
     expect(screen.getByText('TMDB')).toBeTruthy();
     expect(screen.queryByText(/not rated/i)).toBeNull();
   });
@@ -309,7 +309,7 @@ describe('MetaLine — TMDB’s rating as the placeholder', () => {
   it('reads the household’s rating alone once one is set', () => {
     renderMetaLine({ ratingPercent: 80, tmdbPercent: 70 });
 
-    expect(screen.getByText('4.0 / 5')).toBeTruthy();
+    expect(screen.getByText('8.0 / 10')).toBeTruthy();
     expect(screen.queryByText('TMDB')).toBeNull();
   });
 
