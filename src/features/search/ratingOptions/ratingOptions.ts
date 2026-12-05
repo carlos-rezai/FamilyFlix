@@ -7,16 +7,12 @@ import { RATING_CUTOFFS } from '@/utils';
  */
 export const ALL_RATINGS = 'All ratings';
 
-/**
- * One cut-off written the way the parent reads it. Ratings are stored in 0–10
- * half-star units, so the stored number is halved on its way to the screen and
- * nobody has to know that "3+ stars" is a 6 on the wire.
- */
-const starsFor = (cutoff: number) => `${cutoff / 2}+ stars`;
+/** One cut-off written the way the parent reads it: points to one decimal, then a plus. */
+const pointsFor = (cutoff: number) => `${cutoff.toFixed(1)}+`;
 
 /**
  * What the pill shows for the minimum the URL is carrying — the cut-off in
- * stars, or "All ratings" when there is no minimum.
+ * points, or "All ratings" when there is no minimum.
  *
  * A minimum with no row behind it reads as "All ratings" rather than as a
  * number: the parser drops such a value anyway, and the pill must never fall
@@ -24,7 +20,7 @@ const starsFor = (cutoff: number) => `${cutoff / 2}+ stars`;
  */
 export function ratingLabel(selected: number | undefined): string {
   return selected !== undefined && RATING_CUTOFFS.includes(selected)
-    ? starsFor(selected)
+    ? pointsFor(selected)
     : ALL_RATINGS;
 }
 
@@ -53,7 +49,7 @@ export function ratingOptions(
       onSelect: () => onSelect(0),
     },
     ...RATING_CUTOFFS.map((cutoff) => ({
-      label: starsFor(cutoff),
+      label: pointsFor(cutoff),
       selected: cutoff === selected,
       onSelect: () => onSelect(cutoff),
     })),

@@ -526,13 +526,14 @@ function parseSearch(value: string | undefined): string | undefined {
 }
 
 /**
- * Reject anything that is not a point on the stored 0–10 half-star scale. The
- * four cut-offs the dropdown offers are that control's vocabulary, not this
- * endpoint's: `/home` stays a general API over the whole scale.
+ * Reject anything that is not a finite number on the 0–10 scale: **Precise
+ * ratings** floors fall between whole points. The cut-offs the dropdown
+ * offers are that control's vocabulary, not this endpoint's: `/home` stays a
+ * general API over the whole scale.
  */
 function parseMinRating(value: string): number | null {
   const minimum = Number(value);
-  if (!Number.isInteger(minimum) || minimum < 0 || minimum > MAX_RATING) {
+  if (!Number.isFinite(minimum) || minimum < 0 || minimum > MAX_RATING) {
     return null;
   }
   return minimum;

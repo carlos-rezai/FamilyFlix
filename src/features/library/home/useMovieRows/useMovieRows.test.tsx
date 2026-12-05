@@ -1111,7 +1111,7 @@ describe('useMovieRows — the minimum rating', () => {
     // to agree with it, or the screen contradicts itself.
     serve(HOME_PAYLOAD);
 
-    await loadRows('/?rating=7');
+    await loadRows('/?rating=4');
 
     expect(homeQuery(0).has('rating')).toBe(false);
   });

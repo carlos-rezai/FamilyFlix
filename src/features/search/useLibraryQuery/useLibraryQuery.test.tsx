@@ -234,7 +234,7 @@ describe('useLibraryQuery — reading the minimum rating', () => {
   it('ignores a minimum the dropdown could not have written', () => {
     // A hand-edited URL must not narrow the library behind a pill that still
     // says "All ratings".
-    const { result } = mountOn(['/?rating=7']);
+    const { result } = mountOn(['/?rating=4']);
 
     expect(result.current.query.minRating).toBeUndefined();
   });

@@ -36,12 +36,12 @@ const RECENTLY_ADDED = 'm.created_at DESC, m.id';
 
 /**
  * The **Shown rating** over a table alias, spelled once: the household Rating,
- * else — while **TMDB ratings** is on — the TMDB score rounded to half-star
- * units. Off, the Rating alone. The movie and series browses both read it.
+ * else, while **TMDB ratings** is on, the TMDB score unrounded (**Precise
+ * ratings**). Off, the Rating alone. The movie and series browses both read it.
  */
 export function shownRatingSql(alias: string, tmdbRatings: boolean): string {
   return tmdbRatings
-    ? `COALESCE(${alias}.rating, CAST(ROUND(${alias}.tmdb_score) AS INTEGER))`
+    ? `COALESCE(${alias}.rating, ${alias}.tmdb_score)`
     : `${alias}.rating`;
 }
 

@@ -53,7 +53,7 @@ export function FilterDropdown({
           {...props}
           type="button"
           // The name carries the label whether or not the caption is drawn, so
-          // the rating pill announces "Minimum rating: 3+ stars" while showing
+          // the rating pill announces "Minimum rating: 6.0+" while showing
           // only a star and the value.
           aria-label={`${label}: ${value}`}
         >

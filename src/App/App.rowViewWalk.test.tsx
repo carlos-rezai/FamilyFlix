@@ -405,8 +405,8 @@ describe('App: a filter and a search under each view', () => {
     renderApp();
     await moviesByGenre();
 
-    // By genre: the 4+ stars filter.
-    choose('Minimum rating: All ratings', '4+ stars');
+    // By genre: the 8.0+ filter.
+    choose('Minimum rating: All ratings', '8.0+');
     await waitFor(() =>
       expect(screen.queryByRole('button', { name: 'Ironclad' })).toBeNull()
     );
@@ -449,7 +449,7 @@ describe('App: a filter and a search under each view', () => {
       ).value
     ).toBe('north');
     expect(
-      screen.getByRole('button', { name: 'Minimum rating: 4+ stars' })
+      screen.getByRole('button', { name: 'Minimum rating: 8.0+' })
     ).toBeDefined();
   });
 
@@ -457,8 +457,8 @@ describe('App: a filter and a search under each view', () => {
     renderApp('/?tab=series');
     await findLevel2('All series');
 
-    // All: the 4+ stars filter.
-    choose('Minimum rating: All ratings', '4+ stars');
+    // All: the 8.0+ filter.
+    choose('Minimum rating: All ratings', '8.0+');
     await waitFor(() =>
       expect(
         screen.queryByRole('button', { name: 'Lighthouse Keepers' })
@@ -509,7 +509,7 @@ describe('App: a filter and a search under each view', () => {
       ).value
     ).toBe('harbor');
     expect(
-      screen.getByRole('button', { name: 'Minimum rating: 4+ stars' })
+      screen.getByRole('button', { name: 'Minimum rating: 8.0+' })
     ).toBeDefined();
   });
 });

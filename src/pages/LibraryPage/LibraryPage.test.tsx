@@ -379,7 +379,7 @@ describe('LibraryPage — the rating dropdown in the header', () => {
 
     await renderPage('/?rating=6');
 
-    expect(ratingPill('3+ stars')).toBeDefined();
+    expect(ratingPill('6.0+')).toBeDefined();
     await waitFor(() => expect(requestedQuery().get('rating')).toBe('6'));
   });
 
@@ -406,7 +406,7 @@ describe('LibraryPage — the rating dropdown in the header', () => {
     await screen.findByRole('region', { name: 'Action' });
 
     fireEvent.click(ratingPill());
-    fireEvent.click(screen.getByRole('menuitem', { name: '4+ stars' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: '8.0+' }));
 
     await waitFor(() =>
       expect(
@@ -415,7 +415,7 @@ describe('LibraryPage — the rating dropdown in the header', () => {
           .filter((url) => url.includes('/api/home'))
       ).toHaveLength(2)
     );
-    expect(ratingPill('4+ stars')).toBeDefined();
+    expect(ratingPill('8.0+')).toBeDefined();
   });
 
   it('keeps the rating dropdown rendered while the library is still loading', async () => {

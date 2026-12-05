@@ -500,7 +500,7 @@ describe('MovieRows — the Favorites row', () => {
   it('hides the shelf when a filter excluded every favorite, leaving the rows it matched', async () => {
     respondWithRows(LIBRARY, [], []);
 
-    renderRows('/?rating=4');
+    renderRows('/?rating=5');
 
     await findGenreHeading('Action');
 
@@ -811,7 +811,7 @@ describe('MovieRows — a rating that matched nothing', () => {
     // really is empty.
     respondWithRows([], []);
 
-    renderRows('/?rating=7');
+    renderRows('/?rating=4');
 
     expect(await screen.findByText(/your library is empty/i)).toBeDefined();
     expect(screen.queryByText(FILTER_MISS)).toBeNull();
@@ -1191,7 +1191,7 @@ describe('MovieRows — the shelf that empties under the guard', () => {
 
   it('names the filters when a rating is what narrowed it', async () => {
     serveShelfOnly();
-    renderRows('/?rating=4');
+    renderRows('/?rating=5');
     await findShelfHeading();
 
     fireEvent.click(shelfHeart('Harbour Lights'));

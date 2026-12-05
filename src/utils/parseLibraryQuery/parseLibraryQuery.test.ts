@@ -126,7 +126,7 @@ describe('parseLibraryQuery — the minimum rating', () => {
   it('reads every cut-off the dropdown offers', () => {
     expect(parseLibraryQuery(params('?rating=8')).minRating).toBe(8);
     expect(parseLibraryQuery(params('?rating=6')).minRating).toBe(6);
-    expect(parseLibraryQuery(params('?rating=4')).minRating).toBe(4);
+    expect(parseLibraryQuery(params('?rating=7.5')).minRating).toBe(7.5);
   });
 
   it('holds no minimum when “rating” is absent', () => {
@@ -160,7 +160,7 @@ describe('parseLibraryQuery — the minimum rating', () => {
   it('drops a rating the dropdown has no row for', () => {
     // Honouring it would narrow the library behind a pill still saying "All
     // ratings" — the URL and the screen must agree.
-    expect(parseLibraryQuery(params('?rating=7')).minRating).toBeUndefined();
+    expect(parseLibraryQuery(params('?rating=4')).minRating).toBeUndefined();
   });
 
   it('opens the plain home rather than failing on a bad rating', () => {
