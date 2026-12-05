@@ -108,21 +108,21 @@ describe('FilterDropdown — naming itself', () => {
   it('keeps the label in the name when it is hidden from view', () => {
     renderDropdown({
       label: 'Minimum rating',
-      value: '3+ stars',
+      value: '6.0+',
       showLabel: false,
     });
 
-    expect(pill('Minimum rating: 3+ stars')).toBeTruthy();
+    expect(pill('Minimum rating: 6.0+')).toBeTruthy();
   });
 
   it('hides the caption itself when asked', () => {
     renderDropdown({
       label: 'Minimum rating',
-      value: '3+ stars',
+      value: '6.0+',
       showLabel: false,
     });
 
-    expect(pill('Minimum rating: 3+ stars').textContent).not.toContain(
+    expect(pill('Minimum rating: 6.0+').textContent).not.toContain(
       'Minimum rating'
     );
   });
@@ -132,12 +132,12 @@ describe('FilterDropdown — the leading star', () => {
   it('wears the star in the caption’s place when asked', () => {
     renderDropdown({
       label: 'Minimum rating',
-      value: '3+ stars',
+      value: '6.0+',
       showLabel: false,
       leadingStar: true,
     });
 
-    expect(pill('Minimum rating: 3+ stars').textContent).toContain('★');
+    expect(pill('Minimum rating: 6.0+').textContent).toContain('★');
   });
 
   it('wears none when it is not asked', () => {
