@@ -2,15 +2,33 @@ import { describe, it, expect, vi } from 'vitest';
 
 import { ALL_RATINGS, ratingLabel, ratingOptions } from './ratingOptions';
 
-/** The panel's rows in the prototype's order (`FamilyFlix.dc.html:162`). */
-const RATING_ROWS = ['All ratings', '4+ stars', '3+ stars', '2+ stars'];
+/**
+ * The panel's rows in the prototype's order: **Precise ratings** (issue #774)
+ * reads the scale in points, half a point apart.
+ */
+const RATING_ROWS = [
+  'All ratings',
+  '8.5+',
+  '8.0+',
+  '7.5+',
+  '7.0+',
+  '6.5+',
+  '6.0+',
+  '5.5+',
+  '5.0+',
+];
 
-/** The rows paired with the minimum each one reports, in stored half-star units. */
+/** The rows paired with the minimum each one reports, in points. */
 const ROW_MINIMUMS = [
   ['All ratings', 0],
-  ['4+ stars', 8],
-  ['3+ stars', 6],
-  ['2+ stars', 4],
+  ['8.5+', 8.5],
+  ['8.0+', 8],
+  ['7.5+', 7.5],
+  ['7.0+', 7],
+  ['6.5+', 6.5],
+  ['6.0+', 6],
+  ['5.5+', 5.5],
+  ['5.0+', 5],
 ] as const;
 
 /** The options built for a given minimum, with nothing listening. */
@@ -22,16 +40,14 @@ describe('ratingOptions — the rows', () => {
     expect(optionsFor().map((option) => option.label)).toEqual(RATING_ROWS);
   });
 
-  it('writes every cut-off in stars, so nobody has to know how a rating is stored', () => {
-    // The parent reads "3+ stars"; the 6 that goes on the wire never reaches
-    // the screen.
+  it('writes every cut-off in points to one decimal, then a plus', () => {
     const cutoffs = optionsFor().filter(
       (option) => option.label !== ALL_RATINGS
     );
 
-    expect(cutoffs).toHaveLength(3);
+    expect(cutoffs).toHaveLength(8);
     for (const option of cutoffs) {
-      expect(option.label).toMatch(/^\d\+ stars$/);
+      expect(option.label).toMatch(/^\d\.\d\+$/);
     }
   });
 
@@ -83,9 +99,9 @@ describe('ratingOptions — which row reads as chosen', () => {
   });
 
   it('marks the row for the minimum that is set', () => {
-    const selected = optionsFor(6).filter((option) => option.selected);
+    const selected = optionsFor(7.5).filter((option) => option.selected);
 
-    expect(selected.map((option) => option.label)).toEqual(['3+ stars']);
+    expect(selected.map((option) => option.label)).toEqual(['7.5+']);
   });
 
   it('marks exactly one row for every cut-off it offers', () => {
@@ -102,7 +118,7 @@ describe('ratingOptions — which row reads as chosen', () => {
   it('falls back to “All ratings” for a minimum it has no row for', () => {
     // A URL the parser would have dropped anyway — the panel must still show
     // exactly one chosen row rather than none.
-    const selected = optionsFor(7).filter((option) => option.selected);
+    const selected = optionsFor(4).filter((option) => option.selected);
 
     expect(selected.map((option) => option.label)).toEqual([ALL_RATINGS]);
   });
@@ -113,15 +129,16 @@ describe('ratingLabel — what the pill shows', () => {
     expect(ratingLabel(undefined)).toBe(ALL_RATINGS);
   });
 
-  it('names the cut-off that is set, in stars', () => {
-    expect(ratingLabel(8)).toBe('4+ stars');
-    expect(ratingLabel(6)).toBe('3+ stars');
-    expect(ratingLabel(4)).toBe('2+ stars');
+  it('names the cut-off that is set, in points', () => {
+    expect(ratingLabel(7.5)).toBe('7.5+');
+    expect(ratingLabel(8)).toBe('8.0+');
+    expect(ratingLabel(5)).toBe('5.0+');
   });
 
   it('says “All ratings” for a minimum it has no words for', () => {
     // The pill can never fall back to showing a number.
-    expect(ratingLabel(7)).toBe(ALL_RATINGS);
+    expect(ratingLabel(4)).toBe(ALL_RATINGS);
+    expect(ratingLabel(7.4)).toBe(ALL_RATINGS);
     expect(ratingLabel(0)).toBe(ALL_RATINGS);
   });
 

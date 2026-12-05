@@ -3,10 +3,10 @@ import { describe, it, expect } from 'vitest';
 import { parseMinRating, RATING_CUTOFFS } from './parseMinRating';
 
 describe('RATING_CUTOFFS', () => {
-  it('knows the three cut-offs the rating filter offers, strongest first', () => {
-    // Ratings are stored in 0–10 half-star units, so "4+ stars" is 8. The
-    // dropdown writes one of these three or nothing at all.
-    expect(RATING_CUTOFFS).toEqual([8, 6, 4]);
+  it('knows the half-point cut-offs the rating filter offers, strongest first', () => {
+    // **Precise ratings** (issue #774): the dropdown reads in points, 8.5+
+    // down to 5.0+, and writes one of these or nothing at all.
+    expect(RATING_CUTOFFS).toEqual([8.5, 8, 7.5, 7, 6.5, 6, 5.5, 5]);
   });
 });
 
@@ -15,6 +15,20 @@ describe('parseMinRating — a cut-off the control can produce', () => {
     for (const cutoff of RATING_CUTOFFS) {
       expect(parseMinRating(String(cutoff))).toBe(cutoff);
     }
+  });
+
+  it('reads each half-point cut-off, written as the URL carries it', () => {
+    expect(parseMinRating('8.5')).toBe(8.5);
+    expect(parseMinRating('7.5')).toBe(7.5);
+    expect(parseMinRating('6.5')).toBe(6.5);
+    expect(parseMinRating('5.5')).toBe(5.5);
+    expect(parseMinRating('7')).toBe(7);
+    expect(parseMinRating('5')).toBe(5);
+  });
+
+  it('still reads the 8 and the 6 a URL from before carries', () => {
+    expect(parseMinRating('8')).toBe(8);
+    expect(parseMinRating('6')).toBe(6);
   });
 });
 
@@ -52,11 +66,13 @@ describe('parseMinRating — a stale or hand-edited URL', () => {
   it('drops a number the dropdown has no row for', () => {
     // In range, but not a cut-off this control can produce — and the pill has
     // no words for it, so honouring it would filter the library behind a pill
-    // that said "All ratings".
-    expect(parseMinRating('7')).toBeUndefined();
+    // that said "All ratings". The old "2+ stars" 4 has no row any more.
+    expect(parseMinRating('4')).toBeUndefined();
+    expect(parseMinRating('9')).toBeUndefined();
+    expect(parseMinRating('7.4')).toBeUndefined();
   });
 
-  it('drops a fractional value, since a rating is a whole half-star unit', () => {
+  it('drops a half point below the lowest row', () => {
     expect(parseMinRating('4.5')).toBeUndefined();
   });
 

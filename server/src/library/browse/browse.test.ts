@@ -1213,7 +1213,77 @@ describe('library: listMovies over the Shown rating', () => {
     expect(titles(off, { sort: 'a-z', minRating: 1 })).toEqual(['Mid']);
   });
 
-  it('sorts a score of 6.5 with 3½ ★ while on', () => {
+  // --- Precise ratings (issue #774): the TMDB score unrounded ---------------
+
+  /** A household 7, TMDB-only 7.6, 7.4 and 6.6, and a title with neither. */
+  function seedPrecise(storage: Storage): void {
+    storage.addMovie(newMovie({ title: 'Household', rating: 7 }));
+    addScored(storage, 'High', 7.6);
+    addScored(storage, 'Near', 7.4);
+    addScored(storage, 'Under', 6.6);
+    storage.addMovie(newMovie({ title: 'Blank' }));
+  }
+
+  it('lets a 7.6 pass a 7.5 floor and not a 7.4 or a household 7 while on; off, the household alone', () => {
+    const storage = freshStorage();
+    storage.setTmdbRatings(true);
+    seedPrecise(storage);
+
+    expect(titles(storage, { sort: 'a-z', minRating: 7.5 })).toEqual(['High']);
+    expect(titles(storage, { sort: 'a-z', minRating: 8 })).toEqual([]);
+    // The unrated pass no floor, however low.
+    expect(titles(storage, { sort: 'a-z', minRating: 0.5 })).not.toContain(
+      'Blank'
+    );
+
+    // Off: the household's ratings alone, as before.
+    const off = freshStorage();
+    off.setTmdbRatings(false);
+    seedPrecise(off);
+    expect(titles(off, { sort: 'a-z', minRating: 7 })).toEqual(['Household']);
+    expect(titles(off, { sort: 'a-z', minRating: 6.5 })).toEqual(['Household']);
+  });
+
+  it('lets a household 7 and every score at or above 7 pass a 7 floor, and no 6.6, while on', () => {
+    const storage = freshStorage();
+    storage.setTmdbRatings(true);
+    seedPrecise(storage);
+
+    expect(titles(storage, { sort: 'a-z', minRating: 7 })).toEqual([
+      'High',
+      'Household',
+      'Near',
+    ]);
+  });
+
+  it('sorts a 7.4 above a household 7 and a 6.6, ties by title, the unrated last, while on; off as before', () => {
+    const storage = freshStorage();
+    storage.setTmdbRatings(true);
+    seedPrecise(storage);
+    storage.addMovie(newMovie({ title: 'Another', rating: 7 }));
+
+    expect(titles(storage, { sort: 'highest-rated' })).toEqual([
+      'High',
+      'Near',
+      'Another',
+      'Household',
+      'Under',
+      'Blank',
+    ]);
+
+    // Off: the household's ratings, then every unrated title by name.
+    storage.setTmdbRatings(false);
+    expect(titles(storage, { sort: 'highest-rated' })).toEqual([
+      'Another',
+      'Household',
+      'Blank',
+      'High',
+      'Near',
+      'Under',
+    ]);
+  });
+
+  it('sorts a score of 6.5 below a household 7 and above a 6, while on', () => {
     const storage = freshStorage();
     storage.setTmdbRatings(true);
     storage.addMovie(newMovie({ title: 'Eight', rating: 8 }));
@@ -1223,8 +1293,8 @@ describe('library: listMovies over the Shown rating', () => {
 
     expect(titles(storage, { sort: 'highest-rated' })).toEqual([
       'Eight',
-      'Halfway',
       'Seven',
+      'Halfway',
       'Six',
     ]);
   });

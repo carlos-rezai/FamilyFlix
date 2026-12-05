@@ -1367,6 +1367,21 @@ describe('GET /api/home?rating=', () => {
     ]);
   });
 
+  it('narrows by a fractional minimum, a point between two whole ones (issue #774)', async () => {
+    const { storage, baseUrl } = freshApi();
+    addRatedLibrary(storage);
+
+    // **Precise ratings**: a floor is any finite number on the 0–10 scale,
+    // so the dropdown's half-point cut-offs reach the browse as they are.
+    expect(await ratedDramaTitles(baseUrl, { rating: '7.5' })).toEqual([
+      'Masterpiece',
+    ]);
+    expect(await ratedDramaTitles(baseUrl, { rating: '6.5' })).toEqual([
+      'Masterpiece',
+      'Solid',
+    ]);
+  });
+
   it('answers with an empty payload when nothing is rated that highly', async () => {
     const { storage, baseUrl } = freshApi();
     addRatedLibrary(storage);
@@ -1427,13 +1442,6 @@ describe('GET /api/home?rating= — a rating the route cannot read', () => {
 
     // Ten is five stars; there is nothing beyond it to ask for.
     expect((await homeResponse(baseUrl, { rating: '11' })).status).toBe(400);
-  });
-
-  it('rejects a fractional rating, since a rating is a whole half-star unit', async () => {
-    const { storage, baseUrl } = freshApi();
-    addRatedLibrary(storage);
-
-    expect((await homeResponse(baseUrl, { rating: '4.5' })).status).toBe(400);
   });
 
   it('leaves the library alone when it refuses, rather than answering half a home', async () => {
