@@ -1,7 +1,7 @@
 # 82: Precise ratings
 
 > **Initiative:** `precise-ratings`
-> **PRD:** to be written; step 64 of the build order
+> **PRD:** #770; step 64 of the build order
 > **Handoff:** none; phase 1 amends `prim.StarRating.dc.html`,
 > `mol.RatingPicker.dc.html`, `FamilyFlix.dc.html` and `COMPONENT-SPEC.md`'s
 > StarRating and RatingPicker sections first
