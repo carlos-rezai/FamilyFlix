@@ -11,6 +11,75 @@ Newest entry first.
 
 ---
 
+## 2026-12-05: Precise ratings, the build (issues 771 to 775)
+
+The prototype amended (771), three code slices (772 to 774), each a RED
+and a GREEN commit, and the walk and documents slice (775). **13771 tests
+pass across 994 files** (one skipped) at `cccd04d3`, against 13732 across
+991 at the Lead genre only refactor; 775's issue records 13769, and the
+refactor round's own run of the same tree counts 13771. `tsc -b --force`
+is clean. Step 64 stays 🚧 until the refactor.
+
+### What shipped
+
+- **The prototype amended** (771). Both strips fill star by star and
+  print the score out of ten; the picker's label reads `7.0 / 10` and
+  `7.4 / 10 TMDB`; the Rating filter offers `8.5+` down to `5.0+`.
+- **The fill** (772). `starFill` in `src/utils/`, how full star `nth` is
+  drawn for a 0–100 percent, lifted from the picker; `StarRating` and
+  `RatingPicker` both draw five boxed stars, each with an accent overlay
+  clipped to it, so a 5.4 fills two stars and 70% of the third.
+- **Precise points and the Score label** (773). `ShownRating` carries
+  **Points**, TMDB's score unrounded; `toScoreLabel` replaces
+  `toStarLabel`, so every strip prints the score out of ten, and the
+  picker reads `/ 10`.
+- **Precise floors and _Highest rated_** (774). `shownRatingSql` is
+  `COALESCE(rating, tmdb_score)`, so the **Minimum rating** and the sort
+  read the score the cards print, Movies and Series alike; the route takes
+  any finite floor on the 0–10 scale, and the client's `ratingOptions`
+  offers eight half-point cut-offs.
+- **The walk and the documents** (775), below.
+
+### The walk
+
+`npm run dev` on the dev library with **TMDB ratings** on, in
+`cccd04d3`'s tree. As 775's issue records, all seven checks passed:
+
+1. The closest TMDB-scored pair the library holds, Guardians of the
+   Galaxy Vol. 2 (7.6) and Rear Window (8.3), drew different fills and
+   printed their scores with the `TMDB` tag.
+2. A household 3½ ★ filled the fourth star exactly half, on its card and
+   on its movie page.
+3. On Guardians Vol. 2 the picker read `7.6 / 10 TMDB` unrated,
+   `7.0 / 10` rated 3½ ★, and the TMDB score again once cleared.
+4. The Rating filter listed _All ratings_, then `8.5+` down to `5.0+`;
+   `7.5+` left 7.6 the lowest card, the pill reading `7.5+`; _Highest
+   rated_ followed the printed numbers.
+5. An old `?rating=4` opened on _All ratings_ with no error.
+6. The Series tab printed out of ten and filtered and sorted alike.
+7. With TMDB ratings off only the household's ratings were drawn and
+   filtered.
+
+### Judgement calls
+
+- **One fill rule**, `starFill`, lifted from the picker so the two strips
+  cannot disagree.
+- **The glyph is centred in its own box** in both strips, never an SVG
+  star (log 82 Q4).
+- **The picker keeps ten Half-star segments**, whole points; only its
+  label moved to `/ 10` (Q6).
+- **The route takes any finite floor 0–10** while the client offers
+  eight: the route is a general API, the dropdown its own vocabulary
+  (Q9).
+- **Every cut-off is a multiple of a half**, exact in binary, so the SQL
+  needs no tolerance.
+- **An old `?rating=4` reads as _All ratings_** by the existing rule, and
+  nothing is migrated (Q10).
+- **The walk's one note**, that the menu's 340px cap puts `5.0+` a short
+  scroll below the fold, is the prototype's own cap (`mol.FilterDropdown`).
+
+---
+
 ## 2026-12-04: Lead genre only, the refactor (issue 769)
 
 Ten commits against `docs/refactor-plans/81-lead-genre-only-refactor.md`,
