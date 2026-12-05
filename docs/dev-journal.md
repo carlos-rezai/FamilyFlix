@@ -11,6 +11,66 @@ Newest entry first.
 
 ---
 
+## 2026-12-05: Precise ratings, the refactor (issue 776)
+
+Nine commits against `docs/refactor-plans/82-precise-ratings-refactor.md`,
+one per plan commit. This is the initiative's closing round: step 64 is ✅
+and issue 770 is done. **13771 tests pass across 994 files** (one
+skipped), the same count as at `cccd04d3`: no test was added, removed or
+weakened, and none changed its claim. `tsc -b --force` is clean.
+
+### What each group changed
+
+- **Group 1, one value per strip** (`8552b4ab`). `StarRating` hands
+  `starFill` the `clamped` percent it prints the **Score label** from, so
+  the stars and the number read the same **Points** by the code's shape,
+  not by `starFill`'s own clamp. No pixel moved.
+- **Group 2, comments that fit and say what is true** (`73071186`,
+  `1c202f95`). The initiative's six long comment lines fit 80 columns,
+  its two em dashes in shipping code are gone, `RatingPickerProps.size`
+  describes the boxed star, and `MovieQuery.minRating` is a floor on the
+  **Shown rating** in Points, not only whole ones.
+- **Group 3, the house's spelling in the suites** (`4f7cceb5`,
+  `09f1924f`, `0517f424`). The eight suite headers read
+  `82, Precise ratings, Phase <n> (issue #<n>): <what>`, `PosterCard.stars`' line
+  comment now the docblock above its `describe`; the five new `describe`
+  titles read `<unit>: <what>`; the `FilterDropdown` suite drives its
+  rating pill with `6.0+`, a value the app draws.
+- **Group 4, the documents** (`42c11969`, `f424ef8e` and this entry).
+  The release checklist has a _Precise ratings_ step after _Lead genre
+  only_; the build has its journal entry; step 64's row is ✅ Done.
+
+### Where this round left the plan
+
+- **Three dropdown cases, not four**: `FilterDropdown.test.tsx` drives
+  the rating pill with `3+ stars` in three cases (two under the label,
+  one under the leading star); all three now pass `6.0+`.
+- **The build's count**: 775's issue records 13769 tests, where this
+  round's run of `cccd04d3`'s tree counts 13771 before and after. The
+  journal records the measured count.
+- **One lone `.warm` failure under load**: `SeriesDetail.warm` failed
+  once in group 2's full run and passed alone, 4/4, the known flake.
+
+### Deliberately not changed
+
+Everything in the plan's Out of Scope: one star shared by both strips
+(the prototype draws `prim.StarRating` and `mol.RatingPicker` with no
+`prim.Star` between them), the older em-dash `describe` titles and long
+`it` titles in the three suites, the filter menu's 340px cap, a finer
+household grain, two numbers per card, SVG stars, a `vote_count`
+threshold, and the Library sheet, Export and Sync. No behaviour, route,
+wire shape, schema or prototype changed.
+
+### Follow-ups
+
+- **One star shared by both strips**, if wanted: a grill-me that amends
+  the prototype first.
+- **The next release runs the checklist's new Precise ratings step** on
+  the installed app, over the family's library.
+- **Step 65, End-to-end tests**, next.
+
+---
+
 ## 2026-12-05: Precise ratings, the build (issues 771 to 775)
 
 The prototype amended (771), three code slices (772 to 774), each a RED
