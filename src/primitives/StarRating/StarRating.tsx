@@ -58,7 +58,7 @@ export function StarRating({
         {STARS.map((nth) => (
           <Star key={nth} $size={size}>
             {STAR}
-            <StarFill $fill={starFill(rating, nth)}>
+            <StarFill $fill={starFill(clamped, nth)}>
               <StarGlyph $size={size}>{STAR}</StarGlyph>
             </StarFill>
           </Star>
