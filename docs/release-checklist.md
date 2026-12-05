@@ -181,6 +181,17 @@ electron/.ffmpeg/ffmpeg.exe -i release/smoke.mp4 -c:v libx265 -c:a copy release/
       it is still found, in its first genre's row. The Series tab follows.
       Restart the app: the switch is still on. Turn it off: every genre is
       back.
+- [ ] Precise ratings, on the family's library with **TMDB ratings** on:
+      two TMDB-scored films a few tenths apart draw different stars and
+      print their scores out of ten, each with its `TMDB` tag. A household
+      3½ ★ draws a clean half of the fourth star and prints `7.0`; on its
+      movie page the picker reads `7.0 / 10`. Cleared, it fills to TMDB's
+      score and reads `{score} / 10 TMDB`; rated again, it holds. The
+      Rating filter lists _All ratings_, then `8.5+` down to `5.0+`; pick
+      `7.5+`: only cards reading 7.5 or more stay, and the pill reads
+      `7.5+`. _Highest rated_ follows the printed numbers. The Series tab
+      follows. Turn TMDB ratings off: only the household's ratings are
+      drawn and filtered.
 - [ ] Loading states, over the sandbox Library folder: Add a large film by hand under **Copy**:
       the button reads _Adding…_ after a moment, and the form leaves once the
       copy is done. Delete a long linked series from Manage library: the
