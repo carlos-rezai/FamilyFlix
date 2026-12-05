@@ -195,12 +195,21 @@ MovieForm/SettingsPage/ImportFlow.
 
 ### StarRating — `prim.StarRating.dc.html`
 
-Target: `primitives/StarRating/` · **display only** (0–100% → 5 stars, half-star steps).
+Target: `primitives/StarRating/` · **display only**: a 0–100 percent drawn as five stars at
+the exact score, never rounded (log 82). Each star is a `size`-square box with the dim glyph
+centred and an accent overlay, the same centred glyph, clipped to that star's own fill:
+star `n` fills `starFill(rating, n)`, `clamp(rating / 20 − (n − 1), 0, 1)` of itself. A 54
+fills two stars and 70% of the third; a household 3½ ★ (70) a clean half of the fourth. The
+stars are spaced by the flex gap (`size × 0.14`), never `letter-spacing`.
+`showValue` prints the **Score label**, the rating out of ten to one decimal
+(`toScoreLabel`): `5.4`, `7.0`, a stored `0` as `0.0`. **Unrated** (`null`) keeps the five
+dim stars and drops the number and the tag. `tag` (`TMDB`) follows the number.
 | Prop | Type | Default | Notes |
 | --- | --- | --- | --- |
-| `rating` | number (0–100) | 80 | percent |
-| `size` | number | 14 | star px |
-| `showValue` | boolean | false | append "4.0" |
+| `rating` | number (0–100) \| null | 54 | percent; `null` is Unrated |
+| `size` | number | 14 | star box px |
+| `showValue` | boolean | false | append the Score label, "5.4" |
+| `tag` | string | none | a word after the number, "TMDB" |
 
 ### ProgressBar — `prim.ProgressBar.dc.html`
 
@@ -558,7 +567,15 @@ The checkbox stops propagation — the row opens the episode, the box only marks
 ### RatingPicker — `mol.RatingPicker.dc.html`
 
 Target: `components/RatingPicker/` · **interactive** half-star input (local hover state).
-Props: `value` (0–100), `onChange(percent)`.
+Ten **Half-star segments**, each a whole point (10%); a click sets the household's **Rating**,
+a click on the held one clears it (`null`). Each glyph is centred in its 30px box with its
+overlay clipped to `starFill`, the one rule StarRating draws by. A segment's spoken name stays
+in stars: _Rate ½ a star_, _Rate 3½ stars_, _Rate 1 star_.
+The label prints the **Score label** out of ten: `7.0 / 10`, _Not rated_ when **Unrated**.
+Unrated with a `placeholder` (TMDB's score, unrounded), the stars fill to it exactly and the
+label reads `7.4 / 10 TMDB`; a hover previews the household's click instead.
+Props: `value` (0–100 \| null), `placeholder` (0–100 \| null), `placeholderTag` (`TMDB`),
+`onChange(percent | null)`.
 
 ### SubtitleRow — `mol.SubtitleRow.dc.html`
 

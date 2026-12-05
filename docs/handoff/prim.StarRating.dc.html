@@ -11,34 +11,58 @@
         <link rel="stylesheet" href="tokens.css" />
       </helmet>
       <span style="{{ rootStyle }}">
-        <span style="{{ starWrap }}"
-          ><span style="{{ starBase }}">★★★★★</span
-          ><span style="{{ starFill }}">★★★★★</span></span
+        <span style="{{ starsStyle }}"
+          ><sc-for list="{{ stars }}" as="st" hint-placeholder-count="5"
+            ><span style="{{ st.boxStyle }}"
+              >★<span style="{{ st.fillStyle }}">★</span></span
+            ></sc-for
+          ></span
         >
-        <sc-if value="{{ showValue }}" hint-placeholder-val="{{ false }}"
+        <sc-if value="{{ showValue }}" hint-placeholder-val="{{ true }}"
           ><span style="{{ valueStyle }}">{{ valueText }}</span></sc-if
+        >
+        <sc-if value="{{ showTag }}" hint-placeholder-val="{{ false }}"
+          ><span style="{{ tagStyle }}">{{ tag }}</span></sc-if
         >
       </span>
     </x-dc>
     <script
       type="text/x-dc"
       data-dc-script
-      data-props='{"$preview":{"width":170,"height":44},"rating":{"editor":"int","default":80,"min":0,"max":100,"tsType":"number"},"size":{"editor":"int","default":18,"min":10,"max":48,"tsType":"number"},"showValue":{"editor":"boolean","default":true,"tsType":"boolean"}}'
+      data-props='{"$preview":{"width":200,"height":44},"rating":{"editor":"int","default":54,"min":0,"max":100,"tsType":"number | null"},"size":{"editor":"int","default":18,"min":10,"max":48,"tsType":"number"},"showValue":{"editor":"boolean","default":true,"tsType":"boolean"},"tag":{"editor":"text","default":"","tsType":"string"}}'
     >
+      // Five stars, each a size-square box: the dim glyph centred, an accent
+      // overlay clipped to that star's own fill. Star n fills
+      // clamp(rating / 20 - (n - 1), 0, 1) of itself, unrounded, so a 5.4
+      // (54) fills two stars and 70% of the third. The gap spaces them, never
+      // letter-spacing, so 50% lands on a glyph's middle.
+      // The Score label is the rating out of ten to one decimal: 5.4, 7.0,
+      // a stored 0 as 0.0. Unrated (null) keeps the dim stars, drops the
+      // number and the tag. `tag` (TMDB) follows the number.
       class Component extends DCLogic {
         renderVals(){
-          const rating = Math.max(0, Math.min(100, this.props.rating ?? 0));
+          const raw = this.props.rating;
+          const unrated = raw == null;
+          const rating = unrated ? 0 : Math.max(0, Math.min(100, raw));
           const size = this.props.size ?? 14;
-          const showValue = this.props.showValue ?? false;
-          const ls = Math.round(size*0.14);
+          const tag = this.props.tag ?? '';
+          const fill = n => Math.max(0, Math.min(1, rating/20 - (n-1))) * 100;
+          const stars = [1,2,3,4,5].map(n => ({
+            boxStyle:{position:'relative',display:'inline-block',width:size+'px',height:size+'px',fontSize:size+'px',lineHeight:size+'px',textAlign:'center',color:'rgba(255,255,255,.22)',flex:'0 0 auto'},
+            // The overlay is the whole box, its glyph centred like the dim one,
+            // clipped from the right: the two glyphs sit exactly on each other.
+            fillStyle:{position:'absolute',inset:0,textAlign:'center',color:'var(--color-accent)',clipPath:'inset(0 '+(100-fill(n))+'% 0 0)'},
+          }));
           return {
             rootStyle:{display:'inline-flex',alignItems:'center',gap:'6px'},
-            starWrap:{position:'relative',display:'inline-block',fontSize:size+'px',lineHeight:1,letterSpacing:ls+'px',whiteSpace:'nowrap'},
-            starBase:{color:'rgba(255,255,255,.22)'},
-            starFill:{position:'absolute',left:0,top:0,height:'100%',width:rating+'%',overflow:'hidden',color:'var(--color-accent)',whiteSpace:'nowrap'},
-            showValue,
-            valueText:(Math.round(rating/20*2)/2).toFixed(1),
+            starsStyle:{display:'inline-flex',alignItems:'center',gap:Math.round(size*0.14)+'px'},
+            stars,
+            showValue:(this.props.showValue ?? false) && !unrated,
+            valueText:(rating/10).toFixed(1),
             valueStyle:{fontFamily:'var(--font-sans)',fontSize:Math.round(size*0.86)+'px',color:'var(--color-text-faint)'},
+            showTag:!unrated && tag !== '',
+            tag,
+            tagStyle:{fontFamily:'var(--font-sans)',fontSize:Math.round(size*0.62)+'px',fontWeight:'600',letterSpacing:'.04em',color:'var(--color-text-faint)'},
           };
         }
       }

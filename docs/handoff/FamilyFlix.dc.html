@@ -243,8 +243,9 @@
         genrePool = ['Action','Comedy','Drama','Horror','Thriller','Sci-Fi','Romance','Documentary','Animation','Family','Adventure','Crime'];
         langPool = ['English','Spanish','French','German','Portuguese','Italian','Dutch'];
         sortDefs = [['recent','Recently Added'],['az','Title (A\u2013Z)'],['year','Year'],['unwatched','Unwatched First'],['rating','Highest Rated']];
-        ratings = {1:90,2:80,3:70,4:60,5:80,6:90,7:50,8:70,9:60,10:80,11:70,12:90,13:50,14:40,15:80,16:70,17:60,18:50,19:70,20:60,21:60,22:70,23:50};
-        ratingDefs = [['0','All ratings'],['80','4+ stars'],['60','3+ stars'],['40','2+ stars']];
+        ratings = {1:90,2:66,3:70,4:74,5:80,6:90,7:54,8:70,9:60,10:80,11:70,12:90,13:50,14:40,15:80,16:70,17:60,18:50,19:70,20:60,21:60,22:70,23:50};
+        // The Minimum rating in half points, as percents here (85 is 8.5+); the wire carries points.
+        ratingDefs = [['0','All ratings'],['85','8.5+'],['80','8.0+'],['75','7.5+'],['70','7.0+'],['65','6.5+'],['60','6.0+'],['55','5.5+'],['50','5.0+']];
         // Simulated playability, so all four Player notices are reachable by pressing Play.
         // Every other title buffers briefly and then plays.
         //
@@ -415,11 +416,17 @@
         fmtClock(sec){ sec=Math.max(0,Math.floor(sec)); const h=Math.floor(sec/3600),mm=Math.floor(sec%3600/60),ss=sec%60; const p=n=>String(n).padStart(2,'0'); return h>0?`${h}:${p(mm)}:${p(ss)}`:`${mm}:${p(ss)}`; }
         posterStyleOf(m){ return {position:'absolute',inset:0,background:`linear-gradient(155deg, ${m.g1} 0%, ${m.g2} 100%)`}; }
         ratingOf(m){ return this.ratings[m.id]!=null ? this.ratings[m.id] : 0; }
-        starParts(pct,size){ return {
-          wrapStyle:{position:'relative',display:'inline-block',fontSize:size+'px',lineHeight:1,letterSpacing:Math.round(size*0.14)+'px',flex:'0 0 auto',whiteSpace:'nowrap'},
-          fillStyle:{position:'absolute',left:0,top:0,height:'100%',width:Math.max(0,Math.min(100,pct))+'%',overflow:'hidden',color:'var(--color-accent)',whiteSpace:'nowrap'},
+        // Five stars, each a size-square box: the dim glyph centred, an accent overlay
+        // clipped to that star's own fill, clamp(pct/20 - (n-1), 0, 1), unrounded.
+        starParts(pct,size){ const fill=n=>Math.max(0,Math.min(1,pct/20-(n-1)))*100; return {
+          wrapStyle:{display:'inline-flex',alignItems:'center',gap:Math.round(size*0.14)+'px',flex:'0 0 auto'},
+          stars:[1,2,3,4,5].map(n=>({
+            boxStyle:{position:'relative',display:'inline-block',width:size+'px',height:size+'px',fontSize:size+'px',lineHeight:size+'px',textAlign:'center',color:'rgba(255,255,255,.22)'},
+            fillStyle:{position:'absolute',inset:0,textAlign:'center',color:'var(--color-accent)',clipPath:'inset(0 '+(100-fill(n))+'% 0 0)'},
+          })),
         }; }
-        starText(pct){ return (Math.round(pct/20*2)/2).toFixed(1); }
+        // The Score label: the rating out of ten to one decimal (5.4, 7.0).
+        starText(pct){ return (pct/10).toFixed(1); }
         view(m){ const e=this.eff(m); return {
           id:m.id,title:m.title,year:m.year,genres:m.genres,topTag:(m.genres[0]?m.genres[0]+' · ':'')+m.year,
           posterStyle:this.posterStyleOf(m), barStyle:{height:'100%',width:m.prog+'%',background:'var(--color-accent)'},
@@ -427,7 +434,7 @@
           isFav:this.state.favorites.includes(m.id), notFav:!this.state.favorites.includes(m.id), toggleFav:(ev)=>{ if(ev&&ev.stopPropagation)ev.stopPropagation(); this.toggleFavById(m.id); },
           card:{title:m.title,g1:m.g1,g2:m.g2,rating:this.ratingOf(m),watched:e==='watched',progress:e==='progress'?m.prog:0,favorite:this.state.favorites.includes(m.id),quality:this.qualityTagOf(m)},
           continueCard:{title:m.title,g1:m.g1,g2:m.g2,progress:m.prog,resumeLabel:'Resume \u00b7 '+this.fmtClock(m.runtime*60*m.prog/100)+' of '+this.fmtClock(m.runtime*60)},
-          starWrap:this.starParts(this.ratingOf(m),13).wrapStyle, starFill:this.starParts(this.ratingOf(m),13).fillStyle, ratingText:this.starText(this.ratingOf(m)),
+          starWrap:this.starParts(this.ratingOf(m),13).wrapStyle, starBoxes:this.starParts(this.ratingOf(m),13).stars, ratingText:this.starText(this.ratingOf(m)),
           resumeLabel:'Resume \u00b7 '+this.fmtClock(m.runtime*60*m.prog/100)+' of '+this.fmtClock(m.runtime*60),
           open:()=>this.openDetail(m.id),
         }; }
@@ -974,7 +981,7 @@
             title:m.title,year:m.year,genres:m.genres,synopsis:m.syn,topTag:(m.genres[0]?m.genres[0]+' · ':'')+m.year,
             director:cr.dir, castText:cr.cast.join(', '),
             ratingPct:this.ratingOf(m), ratingText:this.starText(this.ratingOf(m)),
-            starWrap:this.starParts(this.ratingOf(m),22).wrapStyle, starFill:this.starParts(this.ratingOf(m),22).fillStyle,
+            starWrap:this.starParts(this.ratingOf(m),22).wrapStyle, starBoxes:this.starParts(this.ratingOf(m),22).stars,
             runtimeLabel:Math.floor(m.runtime/60)+'h '+(m.runtime%60)+'m',
             posterStyle:this.posterStyleOf(m), isWatched:e==='watched',
             playLabel: e==='progress' ? 'Resume \u00b7 '+this.fmtClock(m.runtime*60*m.prog/100) : 'Play',
@@ -1036,15 +1043,15 @@
           const dispStars = ratingDisp/20;
           const ratingStars = [0,1,2,3,4].map(i=>{ const frac=Math.max(0,Math.min(1,dispStars-i));
             return {
-              boxStyle:{position:'relative',width:'30px',height:'30px',fontSize:'30px',lineHeight:'30px',color:'rgba(255,255,255,.2)',cursor:'pointer',flex:'0 0 auto'},
-              fillStyle:{position:'absolute',left:0,top:0,height:'100%',width:(frac*100)+'%',overflow:'hidden',color:'var(--color-accent)',pointerEvents:'none'},
+              boxStyle:{position:'relative',width:'30px',height:'30px',fontSize:'30px',lineHeight:'30px',textAlign:'center',color:'rgba(255,255,255,.2)',cursor:'pointer',flex:'0 0 auto'},
+              fillStyle:{position:'absolute',inset:0,textAlign:'center',color:'var(--color-accent)',clipPath:'inset(0 '+(100-frac*100)+'% 0 0)',pointerEvents:'none'},
               leftStyle:{position:'absolute',left:0,top:0,width:'50%',height:'100%',zIndex:2,cursor:'pointer'},
               rightStyle:{position:'absolute',right:0,top:0,width:'50%',height:'100%',zIndex:2,cursor:'pointer'},
               leftClick:()=>this.setFRating((i+0.5)*20), rightClick:()=>this.setFRating((i+1)*20),
               leftHover:()=>this.hoverFRating((i+0.5)*20), rightHover:()=>this.hoverFRating((i+1)*20),
             };
           });
-          const ratingValueLabel = s.fRating>0 ? this.starText(s.fRating)+' / 5' : 'Not rated';
+          const ratingValueLabel = s.fRating>0 ? this.starText(s.fRating)+' / 10' : 'Not rated';
           // export modal styles
           const modeChoices=()=>[['link','Link','Play videos where they are. Nothing is copied.'],['copy','Copy','Keep FamilyFlix’s own copy, playable with the drive unplugged.']].map(([v,label,line])=>({key:v,label,line,checked:s.impMode===v,onSelect:()=>this.setImpMode(v),cardStyle:exCard(s.impMode===v),dotStyle:exDot(s.impMode===v)}));
           const exCard=sel=>({flex:1,textAlign:'left',padding:'14px 16px',background:sel?'var(--color-accent-soft)':'var(--color-surface)',border:'1px solid '+(sel?'var(--color-accent-line)':'var(--color-border)'),borderRadius:'12px',cursor:'pointer'});

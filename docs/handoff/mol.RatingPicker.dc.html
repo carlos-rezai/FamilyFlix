@@ -18,11 +18,13 @@
               <div
                 onClick="{{ st.leftClick }}"
                 onMouseEnter="{{ st.leftHover }}"
+                aria-label="{{ st.leftName }}"
                 style="{{ st.leftStyle }}"
               ></div>
               <div
                 onClick="{{ st.rightClick }}"
                 onMouseEnter="{{ st.rightHover }}"
+                aria-label="{{ st.rightName }}"
                 style="{{ st.rightStyle }}"
               ></div>
             </div>
@@ -34,25 +36,38 @@
     <script
       type="text/x-dc"
       data-dc-script
-      data-props='{"$preview":{"width":260,"height":56},"value":{"editor":"int","default":70,"min":0,"max":100,"tsType":"number"},"onChange":{"editor":null,"tsType":"(percent: number) =&gt; void"}}'
+      data-props='{"$preview":{"width":300,"height":56},"value":{"editor":"int","default":70,"min":0,"max":100,"tsType":"number | null"},"placeholder":{"editor":"int","default":74,"min":0,"max":100,"tsType":"number | null"},"placeholderTag":{"editor":"text","default":"TMDB","tsType":"string"},"onChange":{"editor":null,"tsType":"(percent: number | null) =&gt; void"}}'
     >
+      // Ten Half-star segments, each a whole point (10%): a click sets the
+      // household's Rating, a click on the held one clears it. Each glyph is
+      // centred in its 30px box and its overlay clipped to the star's own
+      // fill, the one rule StarRating draws by.
+      // The label is the Score label out of ten: 7.0 / 10, Not rated when
+      // unrated. Unrated with a placeholder (TMDB's score, unrounded), the
+      // stars fill to it exactly and the label reads 7.4 / 10 TMDB.
+      // A segment's spoken name stays in stars: Rate 3½ stars.
       class Component extends DCLogic {
         state={hover:null};
-        set(p){ if(this.props.onChange) this.props.onChange(p); }
+        set(p){ if(this.props.onChange) this.props.onChange(p===this.props.value?null:p); }
         renderVals(){
-          const val=this.props.value??0;
-          const disp=this.state.hover!=null?this.state.hover:val;
-          const ds=disp/20;
-          const stars=[0,1,2,3,4].map(i=>{const frac=Math.max(0,Math.min(1,ds-i));return{
-            boxStyle:{position:'relative',width:'30px',height:'30px',fontSize:'30px',lineHeight:'30px',color:'rgba(255,255,255,.2)',cursor:'pointer',flex:'0 0 auto'},
-            fillStyle:{position:'absolute',left:0,top:0,height:'100%',width:(frac*100)+'%',overflow:'hidden',color:'var(--color-accent)',pointerEvents:'none'},
+          const val=this.props.value ?? null;
+          const ph=this.props.placeholder ?? null;
+          const showPh=val==null && ph!=null && this.state.hover==null;
+          const disp=this.state.hover!=null?this.state.hover:val!=null?val:(ph ?? 0);
+          const fill=n=>Math.max(0,Math.min(1,disp/20-(n-1)))*100;
+          const name=p=>{const w=Math.floor(p/20);if(p%20) return w===0?'Rate ½ a star':'Rate '+w+'½ stars';return w===1?'Rate 1 star':'Rate '+w+' stars';};
+          const stars=[1,2,3,4,5].map(n=>({
+            boxStyle:{position:'relative',width:'30px',height:'30px',fontSize:'30px',lineHeight:'30px',textAlign:'center',color:'rgba(255,255,255,.2)',cursor:'pointer',flex:'0 0 auto'},
+            fillStyle:{position:'absolute',inset:0,textAlign:'center',color:'var(--color-accent)',clipPath:'inset(0 '+(100-fill(n))+'% 0 0)',pointerEvents:'none'},
             leftStyle:{position:'absolute',left:0,top:0,width:'50%',height:'100%',zIndex:2,cursor:'pointer'},
             rightStyle:{position:'absolute',right:0,top:0,width:'50%',height:'100%',zIndex:2,cursor:'pointer'},
-            leftClick:()=>this.set((i+0.5)*20), rightClick:()=>this.set((i+1)*20),
-            leftHover:()=>this.setState({hover:(i+0.5)*20}), rightHover:()=>this.setState({hover:(i+1)*20}),
-          };});
+            leftName:name((n-0.5)*20), rightName:name(n*20),
+            leftClick:()=>this.set((n-0.5)*20), rightClick:()=>this.set(n*20),
+            leftHover:()=>this.setState({hover:(n-0.5)*20}), rightHover:()=>this.setState({hover:n*20}),
+          }));
+          const score=p=>(p/10).toFixed(1)+' / 10';
           return {stars, clearHover:()=>this.setState({hover:null}),
-            valueLabel: val>0 ? (Math.round(val/20*2)/2).toFixed(1)+' / 5' : 'Not rated',
+            valueLabel: val!=null ? score(val) : showPh ? score(ph)+' '+(this.props.placeholderTag ?? 'TMDB') : 'Not rated',
             valueStyle:{fontFamily:'var(--font-sans)',fontSize:'14px',color:'var(--color-text-dim)'}};
         }
       }
