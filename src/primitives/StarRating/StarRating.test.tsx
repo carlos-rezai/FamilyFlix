@@ -20,9 +20,9 @@ describe('StarRating', () => {
     expect(container.textContent).toContain('★★★★★');
   });
 
-  it('shows the numeric out-of-5 value when showValue is set', () => {
+  it('shows the Score label, out of ten, when showValue is set', () => {
     const { getByText } = renderStars({ rating: 80, showValue: true });
-    expect(getByText('4.0')).toBeTruthy();
+    expect(getByText('8.0')).toBeTruthy();
   });
 });
 
@@ -76,7 +76,7 @@ describe('StarRating — the tag', () => {
     const { container } = renderStars({ rating: 80, showValue: true });
 
     expect(getComputedStyle(filledStars()).color).toBe(ACCENT);
-    expect(container.textContent).toBe('★★★★★★★★★★4.0');
+    expect(container.textContent).toBe('★★★★★★★★★★8.0');
   });
 
   it('keeps the filled stars in the accent when tagged', () => {
@@ -88,7 +88,40 @@ describe('StarRating — the tag', () => {
   it('draws the tag as readable text after the value', () => {
     renderStars({ rating: 70, showValue: true, tag: 'TMDB' });
 
-    const value = screen.getByText('3.5');
+    const value = screen.getByText('7.0');
+    const tag = screen.getByText('TMDB');
+    expect(comesBefore(value, tag)).toBe(true);
+  });
+});
+
+/**
+ * 82 — Precise ratings (issue #773): the number beside the stars is the
+ * **Score label**, the Shown rating in points to one decimal, so a 6.6 and a
+ * 7.4 print apart where both once read `3.5`.
+ */
+describe('StarRating — the Score label', () => {
+  it('prints a precise score to one decimal: 54 reads 5.4', () => {
+    const { container } = renderStars({ rating: 54, showValue: true });
+
+    expect(container.textContent).toBe('★★★★★★★★★★5.4');
+  });
+
+  it('prints no number for an unrated title', () => {
+    const { container } = renderStars({ rating: null, showValue: true });
+
+    expect(container.textContent).toBe('★★★★★★★★★★');
+  });
+
+  it('prints 0.0 for a stored 0', () => {
+    const { container } = renderStars({ rating: 0, showValue: true });
+
+    expect(container.textContent).toBe('★★★★★★★★★★0.0');
+  });
+
+  it('prints the TMDB tag after the number', () => {
+    renderStars({ rating: 74, showValue: true, tag: 'TMDB' });
+
+    const value = screen.getByText('7.4');
     const tag = screen.getByText('TMDB');
     expect(comesBefore(value, tag)).toBe(true);
   });

@@ -116,7 +116,7 @@ describe('detailView — the rating segment', () => {
  * 26 — TMDB ratings (issue #371): the mapper takes the household's
  * _Fill in ratings from TMDB_ and keeps the two ratings apart. `ratingPercent`
  * is the household's alone — what the picker holds and a click replaces — and
- * `tmdbPercent` is the **TMDB rating** (the score rounded to half-star units)
+ * `tmdbPercent` is the **TMDB rating** (the score unrounded, issue #773)
  * while the preference is on and a score is held, else `null`. Never merged.
  */
 describe('detailView — the TMDB rating beside the household’s', () => {
@@ -124,27 +124,27 @@ describe('detailView — the TMDB rating beside the household’s', () => {
     const vm = detailView(makeMovie({ rating: null, tmdbScore: 7.4 }), true);
 
     expect(vm.ratingPercent).toBeNull();
-    expect(vm.tmdbPercent).toBe(70);
+    expect(vm.tmdbPercent).toBeCloseTo(74, 6);
   });
 
-  it('rounds a half unit up, as the sort does', () => {
+  it('carries a score on the half unrounded, never rounding it up', () => {
     const vm = detailView(makeMovie({ rating: null, tmdbScore: 7.5 }), true);
 
-    expect(vm.tmdbPercent).toBe(80);
+    expect(vm.tmdbPercent).toBeCloseTo(75, 6);
   });
 
   it('never merges TMDB’s into the household’s rating', () => {
     const vm = detailView(makeMovie({ rating: 4, tmdbScore: 7.4 }), true);
 
     expect(vm.ratingPercent).toBe(40);
-    expect(vm.tmdbPercent).toBe(70);
+    expect(vm.tmdbPercent).toBeCloseTo(74, 6);
   });
 
   it('keeps a stored zero as the household’s, beside TMDB’s', () => {
     const vm = detailView(makeMovie({ rating: 0, tmdbScore: 7.4 }), true);
 
     expect(vm.ratingPercent).toBe(0);
-    expect(vm.tmdbPercent).toBe(70);
+    expect(vm.tmdbPercent).toBeCloseTo(74, 6);
   });
 
   it('answers null for tmdbPercent while the preference is off', () => {

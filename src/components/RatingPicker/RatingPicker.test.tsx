@@ -242,7 +242,7 @@ describe('RatingPicker — clicking a segment', () => {
     fireEvent.click(segment(10));
 
     expect(fillOf(5)).toBe('0%');
-    expect(screen.getByText('2.0 / 5')).toBeTruthy();
+    expect(screen.getByText('4.0 / 10')).toBeTruthy();
   });
 });
 
@@ -301,12 +301,12 @@ describe('RatingPicker — clearing', () => {
 
   it('reads Not rated the moment the cleared value comes back', () => {
     const { rerender } = renderPicker({ value: 70 });
-    expect(screen.getByText('3.5 / 5')).toBeTruthy();
+    expect(screen.getByText('7.0 / 10')).toBeTruthy();
 
     rerender(picker({ value: null }));
 
     expect(screen.getByText(/not rated/i)).toBeTruthy();
-    expect(screen.queryByText('3.5 / 5')).toBeNull();
+    expect(screen.queryByText('7.0 / 10')).toBeNull();
     expect(fillOf(4)).toBe('0%');
   });
 });
@@ -380,7 +380,7 @@ describe('RatingPicker — the Rating preview', () => {
     fireEvent.mouseEnter(segment(3));
 
     expect(fillOf(2)).toBe('50%');
-    expect(screen.getByText('4.0 / 5')).toBeTruthy();
+    expect(screen.getByText('8.0 / 10')).toBeTruthy();
   });
 
   it('says Not rated throughout a preview on an unrated movie', () => {
@@ -393,16 +393,16 @@ describe('RatingPicker — the Rating preview', () => {
 });
 
 describe('RatingPicker — the label', () => {
-  it('reads the stored value out of five', () => {
+  it('reads the stored value out of ten', () => {
     renderPicker({ value: 80 });
 
-    expect(screen.getByText('4.0 / 5')).toBeTruthy();
+    expect(screen.getByText('8.0 / 10')).toBeTruthy();
   });
 
-  it('reads a half-star value out of five', () => {
+  it('reads a half-star value as whole points out of ten', () => {
     renderPicker({ value: 70 });
 
-    expect(screen.getByText('3.5 / 5')).toBeTruthy();
+    expect(screen.getByText('7.0 / 10')).toBeTruthy();
   });
 
   it('reads "Not rated" for an unrated movie', () => {
@@ -411,19 +411,19 @@ describe('RatingPicker — the label', () => {
     expect(screen.getByText(/not rated/i)).toBeTruthy();
   });
 
-  it('reads 0.0 / 5 for a movie scored zero, which is not the same as unrated', () => {
+  it('reads 0.0 / 10 for a movie scored zero, which is not the same as unrated', () => {
     // The distinction the whole feature exists to keep: "we watched it and
     // scored it nothing" and "nobody has said anything yet" are two facts.
     renderPicker({ value: 0 });
 
-    expect(screen.getByText('0.0 / 5')).toBeTruthy();
+    expect(screen.getByText('0.0 / 10')).toBeTruthy();
     expect(screen.queryByText(/not rated/i)).toBeNull();
   });
 
   it('sits beside the stars at the prototype’s 14px, dimmed', () => {
     renderPicker({ value: 80 });
 
-    const label = getComputedStyle(screen.getByText('4.0 / 5'));
+    const label = getComputedStyle(screen.getByText('8.0 / 10'));
 
     expect(label.fontSize).toBe('14px');
     expect(label.color).toBe('rgb(182, 169, 148)');
@@ -523,7 +523,7 @@ describe('RatingPicker — the Rating preview under focus', () => {
     await user.tab();
 
     expect(fillOf(4)).toBe('0%');
-    expect(screen.getByText('4.0 / 5')).toBeTruthy();
+    expect(screen.getByText('8.0 / 10')).toBeTruthy();
   });
 });
 
@@ -755,7 +755,7 @@ describe('RatingPicker — the strip as a group', () => {
  * 26 — TMDB ratings (issue #371): while the household has not rated a film, the
  * picker can be handed a **placeholder** — TMDB's rating, as a percent — and a
  * `placeholderTag`. It draws accent stars at the placeholder and reads
- * `x / 5 <tag>` where `Not rated` would be. It is a placeholder and nothing
+ * `x / 10 <tag>` where `Not rated` would be. It is a placeholder and nothing
  * more: a click always sets the household's own value, and only a held `value` is ever offered as a clear.
  */
 describe('RatingPicker — the placeholder', () => {
@@ -778,10 +778,10 @@ describe('RatingPicker — the placeholder', () => {
     expect(inkOf(1)).toBe(ACCENT);
   });
 
-  it('reads the placeholder out of five with its tag, where Not rated was', () => {
+  it('reads the placeholder out of ten with its tag, where Not rated was', () => {
     renderPicker({ value: null, placeholder: 70, placeholderTag: 'TMDB' });
 
-    expect(label()).toContain('3.5 / 5');
+    expect(label()).toContain('7.0 / 10');
     expect(screen.getByText('TMDB')).toBeTruthy();
     expect(screen.queryByText(/not rated/i)).toBeNull();
   });
@@ -792,7 +792,7 @@ describe('RatingPicker — the placeholder', () => {
     expect(fillOf(4)).toBe('100%');
     expect(fillOf(5)).toBe('0%');
     expect(inkOf(1)).toBe(ACCENT);
-    expect(screen.getByText('4.0 / 5')).toBeTruthy();
+    expect(screen.getByText('8.0 / 10')).toBeTruthy();
     expect(screen.queryByText('TMDB')).toBeNull();
   });
 
@@ -875,7 +875,7 @@ describe('RatingPicker — the placeholder', () => {
 
     rerender(picker({ value: null, placeholder: 70, placeholderTag: 'TMDB' }));
 
-    expect(label()).toContain('3.5 / 5');
+    expect(label()).toContain('7.0 / 10');
     expect(screen.getByText('TMDB')).toBeTruthy();
     expect(fillOf(4)).toBe('50%');
   });
@@ -904,5 +904,39 @@ describe('RatingPicker — the fill through starFill', () => {
     expect(fillNumber(2)).toBe(100);
     expect(fillNumber(3)).toBeCloseTo(67.5, 6);
     expect(fillNumber(4)).toBe(0);
+  });
+});
+
+/**
+ * 82 — Precise ratings (issue #773): the picker prints the **Score label** out
+ * of ten, and an unrated film's TMDB placeholder fills to the exact score and
+ * reads it unrounded, so a 7.4 is no longer drawn as a 7.
+ */
+describe('RatingPicker — the Score label out of ten', () => {
+  /** Everything the label beside the stars reads. */
+  const label = () => group().parentElement?.textContent ?? '';
+
+  /** One star's fill as a number, so a fraction can be read to a tolerance. */
+  const fillNumber = (nth: number) => parseFloat(fillOf(nth));
+
+  it('reads a household 3½ stars as 7.0 / 10', () => {
+    renderPicker({ value: 70 });
+
+    expect(screen.getByText('7.0 / 10')).toBeTruthy();
+  });
+
+  it('reads Not rated for an unrated film with no placeholder', () => {
+    renderPicker({ value: null, placeholder: null, placeholderTag: 'TMDB' });
+
+    expect(screen.getByText('Not rated')).toBeTruthy();
+  });
+
+  it('fills an unrated film to the exact TMDB score and reads 7.4 / 10 TMDB', () => {
+    renderPicker({ value: null, placeholder: 74, placeholderTag: 'TMDB' });
+
+    expect(fillNumber(3)).toBe(100);
+    expect(fillNumber(4)).toBeCloseTo(70, 6);
+    expect(fillNumber(5)).toBe(0);
+    expect(label()).toContain('7.4 / 10 TMDB');
   });
 });
