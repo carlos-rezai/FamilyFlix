@@ -24,8 +24,8 @@ export const RATING_CUTOFFS: readonly number[] = [
  *
  * Only a cut-off the control can produce reads as a minimum, which is one rule
  * covering every way a URL can be wrong: absent, empty, nought, negative, off
- * the top of the scale, fractional, not a number, or simply a value with no row
- * behind it. `0` in particular is "All ratings" and not a floor of nought — a
+ * the top of the scale, between two half points, not a number, or simply a
+ * value with no row behind it (an old `?rating=4`). `0` in particular is "All ratings" and not a floor of nought — a
  * literal minimum of zero would exclude every unrated movie, the opposite of
  * what the row promises.
  */

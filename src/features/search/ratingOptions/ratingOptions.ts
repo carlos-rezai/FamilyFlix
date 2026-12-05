@@ -26,7 +26,8 @@ export function ratingLabel(selected: number | undefined): string {
 
 /**
  * The rating filter as the dropdown's rows: "All ratings", then every cut-off
- * strongest first, in the prototype's order (`FamilyFlix.dc.html:162`).
+ * strongest first, `8.5+` down to `5.0+`, in the prototype's order
+ * (`FamilyFlix.dc.html`'s `ratingDefs`).
  *
  * "All ratings" leads, because the way out of a filter belongs under the finger
  * before the filters do, and selecting it reports nought — that is what takes

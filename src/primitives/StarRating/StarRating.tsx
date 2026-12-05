@@ -13,9 +13,9 @@ import {
 export interface StarRatingProps {
   /** Fill amount as a 0–100 percent, or `null` when the movie is unrated. */
   rating: number | null;
-  /** Star glyph size in px. */
+  /** Each star's square box in px; the glyph is centred in it. */
   size?: number;
-  /** Append the numeric out-of-5 value (e.g. "4.0"). Ignored when unrated. */
+  /** Append the **Score label**, out of ten (e.g. "5.4"). Ignored when unrated. */
   showValue?: boolean;
   /** A small word after the value — whose rating it is. Read as text. */
   tag?: string;
@@ -28,9 +28,11 @@ const STARS = [1, 2, 3, 4, 5];
 
 /**
  * Display-only 5-star rating: five boxed stars, each with its accent overlay
- * clipped to `starFill`, so a score is drawn at its exact value, with an
- * optional numeric value. This atom never captures input (see `RatingPicker`
- * for the interactive one).
+ * clipped to `starFill`, so a score is drawn at its exact value (a 5.4 fills
+ * two stars and 70% of the third), spaced by the flex gap rather than
+ * letter-spacing. The optional number is the **Score label**, the rating out of
+ * ten to one decimal. This atom never captures input (see `RatingPicker` for
+ * the interactive one).
  *
  * An unrated movie (`null`) and one scored nought are different facts, so the
  * absence drops the *number* and keeps the *stars*: the row is fixed furniture

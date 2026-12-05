@@ -116,8 +116,9 @@ function segmentLabel(percent: number): string {
  * as a group called "Your rating" rather than as loose furniture.
  *
  * A **placeholder** — TMDB's rating, on the movie page — is drawn while `value`
- * is `null` and nothing is previewed: the stars at it, the label `x / 5` with
- * its tag after it. It is never the value. A click on its own segment adopts it
+ * is `null` and nothing is previewed: the stars filled to its exact score
+ * through `starFill`, the label its **Score label** out of ten (`7.4 / 10`)
+ * with its tag after it. It is never the value. A click on its own segment adopts it
  * as the household's rating, and no segment ever offers it as a clear.
  *
  * It speaks percent in both directions, exactly as `StarRating` does: a
