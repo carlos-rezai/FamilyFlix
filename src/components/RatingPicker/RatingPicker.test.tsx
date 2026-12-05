@@ -888,3 +888,21 @@ describe('RatingPicker — the placeholder', () => {
     expect(fillOf(1)).toBe('0%');
   });
 });
+
+/**
+ * 82 — Precise ratings (issue #772): the picker fills through `starFill`, the
+ * one rule `StarRating` draws by, so an unrounded TMDB placeholder is drawn at
+ * its exact value rather than rounded to a whole percent of a star.
+ */
+describe('RatingPicker — the fill through starFill', () => {
+  /** One star's fill as a number, so a fraction can be read to a tolerance. */
+  const fillNumber = (nth: number) => parseFloat(fillOf(nth));
+
+  it('draws an unrounded placeholder exactly: 53.5 fills 67.5% of the third star', () => {
+    renderPicker({ value: null, placeholder: 53.5, placeholderTag: 'TMDB' });
+
+    expect(fillNumber(2)).toBe(100);
+    expect(fillNumber(3)).toBeCloseTo(67.5, 6);
+    expect(fillNumber(4)).toBe(0);
+  });
+});

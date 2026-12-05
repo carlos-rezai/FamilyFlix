@@ -60,9 +60,16 @@ describe('StarRating — the tag', () => {
   /** `colors.accent`, as the browser resolves it. */
   const ACCENT = 'rgb(217, 122, 78)';
 
-  /** The clipped row on top — the filled stars — after the base row. */
+  /**
+   * The first star's accent overlay, the one clipped to a percentage of its
+   * box (log 82: each star carries its own).
+   */
   function filledStars(): HTMLElement {
-    return screen.getAllByText('★★★★★')[1];
+    const overlay = Array.from(
+      document.body.querySelectorAll<HTMLElement>('span')
+    ).find((candidate) => getComputedStyle(candidate).width.endsWith('%'));
+    if (overlay === undefined) throw new Error('no accent overlay drawn');
+    return overlay;
   }
 
   it('changes nothing without a tag: the accent fill, nothing after the value', () => {
