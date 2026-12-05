@@ -16,7 +16,10 @@ import {
 export interface RatingPickerProps {
   /** The stored rating as a 0–100 percent; `null` when the movie is unrated. */
   value: number | null;
-  /** Star glyph size in px — the strip's gap and hit areas scale off it. */
+  /**
+   * Each star's square box in px; the glyph is centred in it, and the
+   * strip's gap and hit areas scale off it.
+   */
   size?: number;
   /**
    * A rating to show while `value` is `null` — TMDB's, on the movie

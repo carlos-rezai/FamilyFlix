@@ -112,7 +112,11 @@ export interface MovieQuery {
    * filter here. Beside `genre`, never in its place.
    */
   genreChain?: string[];
-  /** Keep only movies with `rating >= minRating`; unrated movies are excluded. */
+  /**
+   * Keep only titles whose **Shown rating** is at least this floor, in
+   * **Points** on the 0–10 scale and not only whole ones; the **Unrated**
+   * never pass.
+   */
   minRating?: number;
   /**
    * Case-insensitive substring match on the title, the synopsis, **or** a genre
