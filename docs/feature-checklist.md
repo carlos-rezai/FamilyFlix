@@ -159,7 +159,30 @@ grilled; once it ships, it is one line and a link.
 61. ✅ **Replaced art**: art chosen again in FamilyFlix replaces the file the Layout fill wrote in its Title folder, and a file the household placed or changed is never touched ([log 79](design-logs/79-replaced-art.md)).
 62. ✅ **Second genre**: on a Genre page, a _Then_ pill keeps the titles whose genres begin with the page's Genre and the pick, and a second picks a third the same way ([log 80](design-logs/80-second-genre.md)).
 63. ✅ **Lead genre only**: a household switch, _First genre only_, under which a title sits under its first genre alone, every genre count following it, Movies and Series alike ([log 81](design-logs/81-lead-genre-only.md)).
-64. ⏳ **End-to-end tests**: Playwright drives the built Electron app
+64. ⏳ **Precise ratings**: the stars fill to the exact score and the score
+    out of ten sits beside them, so a 6.6 and a 7.4 no longer look alike.
+    - **Why:** a TMDB score becomes whole half-star units (`tmdbRating`), so
+      6.6 and 7.4 both draw three and a half stars, and the `3.5` beside
+      them is a number no parent can hold up against TMDB or IMDb.
+    - **Shape:** one star is two points out of ten and the row fills to the
+      score, unrounded: a 5.4 fills 54%, two stars and 70% of the third.
+      The number beside the stars is the score out of ten (`5.4`), not
+      stars out of five.
+    - **Filter and sort:** the Rating filter stays a minimum, in steps of
+      half a point from **8.5+** down to **5.0+**, and compares the
+      unrounded score: a 7.6 passes 7.5+, not 8.0+. _Highest rated_ sorts
+      by it too. Nothing filters or sorts on a rounding the screen doesn't
+      draw.
+    - **Fill bug:** a half star doesn't draw as a clean half. `StarRating`
+      clips one run of five `★` glyphs to `rating`% of the run's width, but
+      that width counts the `letter-spacing` after every star (the last one
+      too) and each glyph's side bearings, so the cut lands off the middle
+      of the star's visible shape. Each star should fill on its own (or be
+      an SVG), so any fraction lands on the glyph.
+    - **To grill:** the household's own Rating (does the `RatingPicker`
+      stay in half stars, and which number does it print), the detail
+      page's percent, and an old `rating=` URL whose cut-off is gone.
+65. ⏳ **End-to-end tests**: Playwright drives the built Electron app
     (`_electron.launch`) the way the family uses it, beside the Vitest
     suites, which stop at the server and the components.
     - **Shape:** each spec gets its own `userData` and a temp copy of the
