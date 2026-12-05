@@ -570,7 +570,9 @@ describe('LibraryFilters — when the genre list cannot be loaded', () => {
 
 // --- 05 — Search + filter, Phase 5: "the Rating dropdown" (issue #37) ---------
 
-/** The panel's rows in the prototype's order: **Precise ratings**, in points. */
+/**
+ * The panel's rows in the prototype's order: **Precise ratings**, in points.
+ */
 const RATING_ROWS = [
   'All ratings',
   '8.5+',

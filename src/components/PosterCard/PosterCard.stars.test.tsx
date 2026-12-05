@@ -25,7 +25,10 @@ function renderCard(movie: PosterCardMovie) {
   );
 }
 
-/** How full each star is drawn: every overlay measured as a percentage of its star. */
+/**
+ * How full each star is drawn: every overlay measured as a percentage of its
+ * star.
+ */
 function fills(container: HTMLElement): number[] {
   return Array.from(container.querySelectorAll<HTMLElement>('span'))
     .filter((candidate) => getComputedStyle(candidate).width.endsWith('%'))

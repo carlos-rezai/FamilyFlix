@@ -24,7 +24,7 @@ export interface RatingPickerProps {
    * the household's own value, and it is never offered as a clear.
    */
   placeholder?: number | null;
-  /** The word after the placeholder's `x / 10` — whose rating it is. */
+  /** The word after the placeholder's `x / 10`: whose rating it is. */
   placeholderTag?: string;
   /** The rating a click asks for, as a percent, or `null` to clear it. */
   onChange: (percent: number | null) => void;
@@ -118,8 +118,9 @@ function segmentLabel(percent: number): string {
  * A **placeholder** — TMDB's rating, on the movie page — is drawn while `value`
  * is `null` and nothing is previewed: the stars filled to its exact score
  * through `starFill`, the label its **Score label** out of ten (`7.4 / 10`)
- * with its tag after it. It is never the value. A click on its own segment adopts it
- * as the household's rating, and no segment ever offers it as a clear.
+ * with its tag after it. It is never the value. A click on its own segment
+ * adopts it as the household's rating, and no segment ever offers it as a
+ * clear.
  *
  * It speaks percent in both directions, exactly as `StarRating` does: a
  * molecule that is meant to know nothing about the domain must not start

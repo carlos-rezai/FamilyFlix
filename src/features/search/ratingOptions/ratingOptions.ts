@@ -7,7 +7,10 @@ import { RATING_CUTOFFS } from '@/utils';
  */
 export const ALL_RATINGS = 'All ratings';
 
-/** One cut-off written the way the parent reads it: points to one decimal, then a plus. */
+/**
+ * One cut-off written the way the parent reads it: points to one decimal,
+ * then a plus.
+ */
 const pointsFor = (cutoff: number) => `${cutoff.toFixed(1)}+`;
 
 /**

@@ -15,7 +15,10 @@ export interface StarRatingProps {
   rating: number | null;
   /** Each star's square box in px; the glyph is centred in it. */
   size?: number;
-  /** Append the **Score label**, out of ten (e.g. "5.4"). Ignored when unrated. */
+  /**
+   * Append the **Score label**, out of ten (e.g. "5.4"). Ignored when
+   * unrated.
+   */
   showValue?: boolean;
   /** A small word after the value — whose rating it is. Read as text. */
   tag?: string;
