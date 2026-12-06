@@ -1438,6 +1438,23 @@ rating** and _Highest rated_ read it unrounded.
 | **Minimum rating** (updated)    | Since log 82 a floor in **Points**, `8.5+` down to `5.0+` in half points (`RATING_CUTOFFS`), on the unrounded **Shown rating**; an old `?rating=` with no row reads as _All ratings_.          |                                      |
 | **Half-star segment** (updated) | Since log 82 one whole point: the picker still sets a **Rating** in half stars and prints it as a **Score label** out of ten.                                                                  |                                      |
 
+## Rating bands
+
+Design log 83: step 65, initiative `rating-bands`. The Rating filter asks
+for one star at a time, or half a star under a household switch, and every
+star is drawn by one SVG icon filled to the share you see.
+
+| Term                         | Definition                                                                                                                                                                                                                                                                                                                                                                                            | Aliases to avoid                                 |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| **Rating band** (new)        | What the Rating filter asks for: the **Shown ratings** from a floor up to just below the next band's, in **Points** (`RatingBand { from, below? }`), the top band `5` being `10` alone. The chips `5`, `4+` … `0+` by default (`3+` is 3.0 to 3.9 stars, `?rating=6-8`), or `5`, `4.5` … `0` under **Half-star bands**. **Unrated** titles are in none. `LibraryQuery.ratingBand`, `parseRatingBand`. | rating range, bucket, minimum, star filter       |
+| **Half-star bands** (new)    | The household's Display preference worded _Half-star rating filter_ (`Settings.halfStarBands`, stored as `half-star-bands`, `false` by default), one for Movies and Series: on, each **Rating band** is half a star wide. Read by the Rating pill alone (`useHalfStarBands`); the band it picks travels explicit on the URL, so no route knows it.                                                    | half-star filter, half-star mode, precise filter |
+| **Minimum rating** (retired) | **Retired** by log 83 for the **Rating band**. Was: the **Library query**'s floor on the **Shown rating** (`RATING_CUTOFFS`, `8.5+` to `5.0+`); an old `?rating=7.5` reads as _All ratings_.                                                                                                                                                                                                          |                                                  |
+| **Library query** (updated)  | Since log 83 the **Search text** + **Rating band** + **Sort order**.                                                                                                                                                                                                                                                                                                                                  |                                                  |
+| **Score label** (updated)    | Since log 83 unchanged in both modes: a card still prints `5.4` beside its stars, whichever band it sits in.                                                                                                                                                                                                                                                                                          |                                                  |
+
+- A rated title is in exactly one **Rating band** of each mode; an **Unrated** one is in none, found under _All ratings_ alone (new, log 83).
+- Every drawn star is one `StarIcon` (`src/primitives/Icon/`), its `filled` share the left part of the star you see: a strip's stars by `starFill`, the rating pill's and the Enrichment note's full (new, log 83).
+
 ## Relationships
 
 - Under **Lead genre only** a title with genres is in exactly one **Genre row** per tab, its **Lead genre**'s; a title with none is in the **Other row**, as before (new, log 81).
@@ -3579,3 +3596,7 @@ Hard` gets found and `Die Hard\extras` doesn't become a second film."
   (log 61) the same from an Export; the **Reset round trip** (log 78) the
   whole way from a Sync's review through a Factory reset. Name which one;
   a bare "round trip" means log 59's.
+- **"2+" is a band, not a floor (new):** since log 83 the default chip
+  `2+` shows 2.0 to 2.9 stars, not "2 and up"; the `+` means "the whole
+  star". Say **Rating band** for what a chip asks, and never "minimum" for
+  it: the **Minimum rating** is retired.
