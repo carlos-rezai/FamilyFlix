@@ -25,6 +25,16 @@ export const HALF_STAR_BANDS: readonly RatingBand[] = [
   })),
 ];
 
+/**
+ * Every band either mode's dropdown offers, the two lists together: the one
+ * statement of which bands are chips, read by `parseRatingBand` and by the
+ * pill's label, so a band held across a flip of the switch still names itself.
+ */
+export const RATING_CHIPS: readonly RatingBand[] = [
+  ...WHOLE_STAR_BANDS,
+  ...HALF_STAR_BANDS,
+];
+
 /** A band as the URL carries it: `from-below`, the top band `from` alone. */
 export function ratingBandParam(band: RatingBand): string {
   return band.below === undefined
@@ -51,8 +61,6 @@ export function parseRatingBand(value: string | null): RatingBand | undefined {
     return undefined;
   }
   const written = value.trim();
-  const band = [...WHOLE_STAR_BANDS, ...HALF_STAR_BANDS].find(
-    (chip) => ratingBandParam(chip) === written
-  );
+  const band = RATING_CHIPS.find((chip) => ratingBandParam(chip) === written);
   return band === undefined ? undefined : { ...band };
 }

@@ -1,5 +1,5 @@
 import type { FilterOption, RatingBand } from '@/types';
-import { HALF_STAR_BANDS, WHOLE_STAR_BANDS } from '@/utils';
+import { HALF_STAR_BANDS, RATING_CHIPS, WHOLE_STAR_BANDS } from '@/utils';
 
 /**
  * The row that is the absence of the filter, and always the first one drawn.
@@ -25,9 +25,7 @@ function chipLabel(band: RatingBand): string {
 
 /** Whether a band is one either mode's dropdown offers. */
 const isChip = (band: RatingBand) =>
-  [...WHOLE_STAR_BANDS, ...HALF_STAR_BANDS].some((chip) =>
-    sameBand(chip, band)
-  );
+  RATING_CHIPS.some((chip) => sameBand(chip, band));
 
 /**
  * What the pill shows after its `StarIcon` for the **Rating band** the URL is

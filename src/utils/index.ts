@@ -34,6 +34,7 @@ export { inTrackOrder } from './inTrackOrder/inTrackOrder';
 export {
   HALF_STAR_BANDS,
   parseRatingBand,
+  RATING_CHIPS,
   ratingBandParam,
   WHOLE_STAR_BANDS,
 } from './parseRatingBand/parseRatingBand';
