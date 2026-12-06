@@ -186,12 +186,22 @@ electron/.ffmpeg/ffmpeg.exe -i release/smoke.mp4 -c:v libx265 -c:a copy release/
       print their scores out of ten, each with its `TMDB` tag. A household
       3½ ★ draws a clean half of the fourth star and prints `7.0`; on its
       movie page the picker reads `7.0 / 10`. Cleared, it fills to TMDB's
-      score and reads `{score} / 10 TMDB`; rated again, it holds. The
-      Rating filter lists _All ratings_, then `8.5+` down to `5.0+`; pick
-      `7.5+`: only cards reading 7.5 or more stay, and the pill reads
-      `7.5+`. _Highest rated_ follows the printed numbers. The Series tab
-      follows. Turn TMDB ratings off: only the household's ratings are
-      drawn and filtered.
+      score and reads `{score} / 10 TMDB`; rated again, it holds. _Highest
+      rated_ follows the printed numbers. The Series tab follows. Turn TMDB
+      ratings off: only the household's ratings are drawn and filtered.
+- [ ] Rating bands, on the family's library with **TMDB ratings** on: the
+      Rating pill draws its star and _All ratings_; the dropdown lists _All
+      ratings_, `5`, `4+` down to `0+`. Pick `3+`: only cards rated 3.0 to
+      3.9 stars stay, the pill reads `3+`, and the Series tab keeps it. A
+      band with no titles shows the empty message. A saved `?rating=7.5`
+      opens on _All ratings_. Turn on _Half-star rating filter_: the
+      dropdown lists `5`, `4.5` down to `0`; `3.5` leaves only 3.5 to 3.9
+      stars, and cards print percents (`70%` for a household 3½ ★) with
+      their `TMDB` tag. A 3½ fills exactly half the fourth star on a card,
+      on its movie page and in the picker; the pill's and the Enrichment
+      note's stars are drawn like the strips'. Restart the app: the switch
+      is still on. Turn it off: whole-star chips and scores out of ten are
+      back.
 - [ ] Loading states, over the sandbox Library folder: Add a large film by hand under **Copy**:
       the button reads _Adding…_ after a moment, and the form leaves once the
       copy is done. Delete a long linked series from Manage library: the
