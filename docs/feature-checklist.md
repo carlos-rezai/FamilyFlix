@@ -94,6 +94,7 @@ Every feature FamilyFlix has shipped or plans, in build order. The [README](../R
 | Second genre: Horror, then Comedy, on a Genre page  | ✅ Done    |
 | Lead genre only: a title under its first genre      | ✅ Done    |
 | Precise ratings: stars filled to the exact score    | ✅ Done    |
+| Rating bands: one star each, half stars on a switch | ⏳ Planned |
 | End-to-end tests: Playwright over the real app      | ⏳ Planned |
 
 Steps 1 to 9 are the first build order, ending with Software update, which
@@ -161,7 +162,37 @@ grilled; once it ships, it is one line and a link.
 62. ✅ **Second genre**: on a Genre page, a _Then_ pill keeps the titles whose genres begin with the page's Genre and the pick, and a second picks a third the same way ([log 80](design-logs/80-second-genre.md)).
 63. ✅ **Lead genre only**: a household switch, _First genre only_, under which a title sits under its first genre alone, every genre count following it, Movies and Series alike ([log 81](design-logs/81-lead-genre-only.md)).
 64. ✅ **Precise ratings**: every star strip, cards, pages and the _Your rating_ picker, fills star by star to the exact Shown rating, TMDB's score unrounded, and prints it out of ten (`5.4`, `7.0 / 10`, `7.4 / 10 TMDB`); the Rating filter asks for `8.5+` down to `5.0+` in half points and _Highest rated_ sorts on that same unrounded score, Movies and Series alike ([log 82](design-logs/82-precise-ratings.md)).
-65. ⏳ **End-to-end tests**: Playwright drives the built Electron app
+65. ⏳ **Rating bands**: the Rating filter goes back to whole stars, and
+    each chip shows only its own band, not everything above it. Precise
+    ratings (step 64) stays as the half-star option behind a switch.
+    - **Chips (default):** _All ratings_, `0+`, `1+`, `2+`, `3+`, `4+`, `5`.
+      A chip shows the titles from its star up to just below the next one:
+      `0+` is 0.0 to 0.9 stars (0.0 to 1.9 points), `1+` 1.0 to 1.9, `2+`
+      2.0 to 2.9 (4.0 to 5.9 points), `3+` 3.0 to 3.9, `4+` 4.0 to 4.9, and
+      `5` exactly 5.0 (10.0). No title falls in two bands.
+    - **The switch:** a Display preference in Settings, a `Toggle` row like
+      _First genre only_ (step 63), turns the filter to half-star steps: `0`,
+      `0.5`, `1.0` ... `4.5`, `5`, each band half a star wide. `2.5` shows
+      2.5 to 2.9 stars (5.0 to 5.9 points); `5` is still exactly 5.0.
+    - **The number:** every card keeps the TMDB/IMDb score out of ten beside
+      its stars (the Score label, `5.4`), in both modes.
+    - **The fill:** stars fill by percentage, left to right, to the exact
+      score. Today's fill is off: the `★` text glyph is narrower than its
+      box, so a 70% clip of the box is not 70% of the visible star. Approved
+      fix: a reusable `StarIcon` in `primitives/Icon/`, an SVG path traced
+      from the `★` glyph with its points on the box edges and a `fill`
+      (0 to 100) prop drawn as a hard left-to-right split (`useId` for the
+      gradient). The empty part stays solid dim white as today, the filled
+      part solid accent (not a hollow outline). It replaces every `★`:
+      `StarRating`, `RatingPicker`, the rating pill's leading star and the
+      Enrichment note.
+    - **To grill:** the switch's name, wording and default (off = chips);
+      the Unrated titles under `0+`/`0`; the pill's labels in each mode and
+      whether points or stars; the URL value and what an old `?rating=`
+      (log 82's `7.5`) reads as; Series alike; _Highest rated_ untouched;
+      the prototype amendments (`prim.StarRating`, `mol.RatingPicker`,
+      `FamilyFlix.dc.html`'s `ratingDefs`, `page.SettingsPage`).
+66. ⏳ **End-to-end tests**: Playwright drives the built Electron app
     (`_electron.launch`) the way the family uses it, beside the Vitest
     suites, which stop at the server and the components.
     - **Shape:** each spec gets its own `userData` and a temp copy of the
