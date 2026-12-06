@@ -1457,6 +1457,64 @@ describe('GET /api/home?rating= — a rating the route cannot read', () => {
   });
 });
 
+// --- Rating bands, phase 2 (issue #779): `?rating=from` or `from-below` -----
+
+describe('GET /api/home?rating= — a Rating band', () => {
+  /** The rated library, and a household 10 to sit in the top band alone. */
+  function addBandedLibrary(storage: LibraryStorage): void {
+    addRatedLibrary(storage);
+    storage.addMovie({
+      title: 'Perfect',
+      videoPath: 'Perfect/perfect.mkv',
+      rating: 10,
+      genres: ['Drama'],
+    });
+  }
+
+  it('narrows to a band, from its floor up to just below the next, by rating=4-6', async () => {
+    const { storage, baseUrl } = freshApi();
+    addBandedLibrary(storage);
+
+    // 4-6 is 2.0 to 2.9 stars: the 5 alone, not the 7, 9 or 10 above it.
+    expect(await ratedDramaTitles(baseUrl, { rating: '4-6' })).toEqual([
+      'Passable',
+    ]);
+  });
+
+  it('reads rating=10 as the top band, a 10 alone, beside a band below it', async () => {
+    const { storage, baseUrl } = freshApi();
+    addBandedLibrary(storage);
+
+    expect(await ratedDramaTitles(baseUrl, { rating: '10' })).toEqual([
+      'Perfect',
+    ]);
+    expect(await ratedDramaTitles(baseUrl, { rating: '8-10' })).toEqual([
+      'Masterpiece',
+    ]);
+  });
+
+  it('answers 400 for a band whose floor is not below its ceiling, a ceiling off the scale, or junk', async () => {
+    const { storage, baseUrl } = freshApi();
+    addBandedLibrary(storage);
+
+    // The same request shape a sound band answers 200 to.
+    expect((await homeResponse(baseUrl, { rating: '4-6' })).status).toBe(200);
+    expect((await homeResponse(baseUrl, { rating: '6-4' })).status).toBe(400);
+    expect((await homeResponse(baseUrl, { rating: '4-11' })).status).toBe(400);
+    expect((await homeResponse(baseUrl, { rating: 'x' })).status).toBe(400);
+  });
+
+  it('reads a bare 0 as no filter, while 0-2 is a band', async () => {
+    const { storage, baseUrl } = freshApi();
+    addBandedLibrary(storage);
+
+    expect(await ratedDramaTitles(baseUrl, { rating: '0' })).toContain(
+      'Unrated'
+    );
+    expect(await ratedDramaTitles(baseUrl, { rating: '0-2' })).toEqual([]);
+  });
+});
+
 // --- 06 — Genre page, Phase 1: "the genre payload, end to end" (issue #43) ----
 
 /**

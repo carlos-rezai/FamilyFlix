@@ -1102,6 +1102,34 @@ describe('GET /api/series — the query', () => {
     expect(status).toBe(400);
   });
 
+  it('keeps only the series in a Rating band, by rating=6-8 and rating=10 (issue #779)', async () => {
+    const { storage, baseUrl } = freshApi();
+    seedShelf(storage);
+    addSeriesAt(storage, '2026-01-04T00:00:00.000Z', {
+      title: 'Perfect Show',
+      rating: 10,
+    });
+    addSeriesAt(storage, '2026-01-05T00:00:00.000Z', {
+      title: 'Unrated Show',
+    });
+
+    const band = await getSeriesAt(baseUrl, '?rating=6-8&sort=a-z');
+    const top = await getSeriesAt(baseUrl, '?rating=10&sort=a-z');
+
+    expect(band.status).toBe(200);
+    expect(titles(band.body)).toEqual(['Alder Street', 'Lighthouse Keepers']);
+    expect(titles(top.body)).toEqual(['Perfect Show']);
+  });
+
+  it('answers 400 for a backwards band or one off the scale (issue #779)', async () => {
+    const { baseUrl } = freshApi();
+
+    expect((await getSeriesAt(baseUrl, '?rating=6-8')).status).toBe(200);
+    expect((await getSeriesAt(baseUrl, '?rating=6-4')).status).toBe(400);
+    expect((await getSeriesAt(baseUrl, '?rating=4-11')).status).toBe(400);
+    expect((await getSeriesAt(baseUrl, '?rating=x')).status).toBe(400);
+  });
+
   it('answers 400 for a minimum rating off the scale', async () => {
     const { baseUrl } = freshApi();
 
