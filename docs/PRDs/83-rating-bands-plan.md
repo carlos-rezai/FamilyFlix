@@ -61,7 +61,7 @@ Durable decisions that apply across all phases:
     when it is one of either list's chips; anything else, a log-82 floor
     such as `7.5` included, is _All ratings_.
   - **The pill** shows its star, then the band's label (`★ 3+`, `★ 2.5`,
-    `★ 5`); _All ratings_ shows the star alone. Its accessible name is
+    `★ 5`, `★ All ratings`), the star the `StarIcon`. Its accessible name is
     `Rating: 3+`.
   - **The switch**: `Settings.halfStarBands`, `useHalfStarBands()`
     (`boolean | null`, `null` until the read lands),
@@ -154,8 +154,8 @@ states key on `ratingBand`. Movies and Series change together.
       the top band; `setRatingBand` writes and clears `?rating=`.
 - [ ] `ratingOptions`: _All ratings_, then `5`, `4+` … `0+`; the selected
       row by band; `ratingLabel` names each band and none.
-- [ ] The pill reads `★ 3+`, is named `Rating: 3+`, and shows its star
-      alone under _All ratings_; a band held across the Movies/Series switch
+- [ ] The pill reads `★ 3+`, is named `Rating: 3+`, and reads
+      `★ All ratings` under _All ratings_; a band held across the Movies/Series switch
       stays.
 - [ ] The full suite and the typecheck (`--force`) are green.
 

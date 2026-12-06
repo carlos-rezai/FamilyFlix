@@ -479,7 +479,7 @@ The **Rating pill** (log 83) picks a **Rating band**, strongest first under _All
 under **Half-star bands** `5`, `4.5`, `4`, `3.5` … `0.5`, `0`, each half a star wide (`2.5`
 is 2.5 to 2.9 stars), no trailing `.0` and no `+`. No row carries a count. **Unrated**
 titles are in no band. The pill draws its star, then the picked chip's label (`★ 3+`,
-`★ 2.5`, `★ 5`), and its star alone under _All ratings_; its caption, hidden on screen, is
+`★ 2.5`, `★ 5`, `★ All ratings`), the star always the `StarIcon`, never a `★` glyph; its caption, hidden on screen, is
 _Rating_, so it is named `Rating: 3+`. A band held across a flip of the switch still filters
 and names itself on the pill, and the dropdown marks no row. The URL carries the band in
 **Points**: `?rating=6-8`, `?rating=5-6`, `?rating=10` for `5`. In the app the pill draws

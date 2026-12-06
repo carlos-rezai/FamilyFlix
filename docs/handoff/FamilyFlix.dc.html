@@ -968,10 +968,10 @@
           const sortLabel=(this.sortDefs.find(d=>d[0]===s.sort)||['','Recently Added'])[1];
           // The mode's chips; a band from the other mode (held across a flip) marks no row but
           // still names itself on the pill. The pill reads the band's label after its star
-          // (★ 3+, ★ 2.5, ★ 5) and the star alone under All ratings.
+          // (★ 3+, ★ 2.5, ★ 5), All ratings included (★ All ratings).
           const ratingDefs=s.settingsHalfStarBands?this.halfStarRatingDefs:this.ratingDefs;
           const ratingOptions=ratingDefs.map(([v,l])=>({label:l,selected:v===s.ratingFilter,onSelect:()=>this.setRatingFilter(v)}));
-          const ratingFilterLabel=s.ratingFilter ? ([...this.ratingDefs,...this.halfStarRatingDefs].find(d=>d[0]===s.ratingFilter)||['',''])[1] : '';
+          const ratingFilterLabel=([...this.ratingDefs,...this.halfStarRatingDefs].find(d=>d[0]===s.ratingFilter)||['','All ratings'])[1];
 
           // series
           const sq=s.search.trim().toLowerCase();

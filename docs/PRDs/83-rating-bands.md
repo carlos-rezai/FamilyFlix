@@ -17,7 +17,7 @@ The stars still don't fill what they show. Log 82 boxed each `★` glyph and cli
 - **Whole-star bands** (default). _All ratings_, then `5`, `4+`, `3+`, `2+`, `1+`, `0+`, strongest first. `3+` keeps titles rated 3.0 to 3.9 stars and nothing else; `5` keeps exactly 5.0. No title falls in two bands, and every rated title falls in one.
 - **Half-star bands** (the switch). _All ratings_, then `5`, `4.5`, `4`, `3.5` … `0.5`, `0`, each half a star wide (`2.5` is 2.5 to 2.9 stars), `5` still exactly 5.0. No trailing `.0`, no `+`.
 - **The Unrated** are in no band. They show under _All ratings_ only.
-- **The pill** shows the chip's own label after its star: `★ 2+`, `★ 2.5`, `★ 5`; _All ratings_ shows only the star.
+- **The pill** shows the chip's own label after its star: `★ 2+`, `★ 2.5`, `★ 5`; _All ratings_ reads `★ All ratings`, as today. The star is the `StarIcon`, never a `★` glyph.
 - **The URL** carries the band itself, in **Points**: `?rating=4-6` (from 4, below 6), `?rating=5-6` under the switch, `?rating=10` for `5`. A link means the same band whatever the switch says. A log-82 link such as `?rating=7.5` or `?rating=8` matches no chip and opens on _All ratings_.
 - **The switch**, _Half-star rating filter_, is a Display row after _First genre only_, off by default. It changes which chips the dropdown lists and, on Poster cards, prints the rating as a percent (`87%`) where it otherwise prints the score out of ten (`8.7`).
 - **The star.** `StarIcon`, one SVG star traced from the glyph, whose left and right points touch its box's edges, so a percent of the box is that percent of the star. Every drawn `★` uses it: both star strips, the rating pill and the Enrichment note.
@@ -38,7 +38,7 @@ The stars still don't fill what they show. Log 82 boxed each `★` glyph and cli
 11. As a parent, with TMDB ratings on, I want a film TMDB scores 5.9 under `2+` and one it scores 6.0 under `3+`, so that the bands follow the stars on the card.
 12. As a parent, with TMDB ratings off, I want only our own ratings banded, so that the switch still means what it says.
 13. As a parent, I want the pill to read `★ 3+` once I pick `3+`, so that I can see which band is on.
-14. As a parent, I want the pill to show only its star under _All ratings_, so that an unfiltered library looks as it does today.
+14. As a parent, I want the pill to read `★ All ratings` under _All ratings_, so that an unfiltered library looks as it does today.
 15. As a parent, I want the Series tab's Rating filter to band the same way, so that ratings mean one thing on both tabs.
 16. As a parent, I want a band I picked to stay when I switch between Movies and Series, so that the filter follows me as it does today.
 17. As a parent, I want a "nothing here" message when a band holds no titles, so that an empty shelf doesn't look broken.

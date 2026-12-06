@@ -115,6 +115,8 @@ and draw every star so its fill is the share of the star you can see.
 
 6. **The pill's label?** ✅ **The chip's own label in stars**, after the
    pill's leading star: `★ 2+`, `★ 2.5`, `★ 5`; _All ratings_ with none.
+   (Amended after issue 781: _All ratings_ keeps its words, `★ All ratings`
+   as today, the star the `StarIcon` like every other.)
    ❌ Points (`4.0–5.9`): the chips are stars now, and the pill repeats the
    chip the parent pressed.
 

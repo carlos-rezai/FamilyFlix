@@ -15,12 +15,6 @@ export interface FilterDropdownProps {
   showLabel?: boolean;
   /** The current selection, as the pill names it. */
   value: string;
-  /**
-   * What the pill draws in place of `value`, when the two differ: the rating
-   * pill draws nothing beside its star under "All ratings", yet is still
-   * named for it. Defaults to `value`.
-   */
-  drawnValue?: string;
   /** The rows of the panel, in the order they should appear. */
   options: FilterOption[];
   /** Draws the rating filter's accent star where the caption would sit. */
@@ -48,7 +42,6 @@ export function FilterDropdown({
   label,
   showLabel = true,
   value,
-  drawnValue = value,
   options,
   leadingStar = false,
   menuWidth = 200,
@@ -71,7 +64,7 @@ export function FilterDropdown({
             </Star>
           ) : null}
           {showLabel ? <Caption aria-hidden="true">{label}</Caption> : null}
-          {drawnValue}
+          {value}
           <Chevron aria-hidden="true">▾</Chevron>
         </Pill>
       )}

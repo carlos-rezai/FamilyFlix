@@ -44,10 +44,10 @@ import { useLibraryQuery } from '../useLibraryQuery/useLibraryQuery';
  * was and Back returns to it; the view is left alone. A `?genre=` held from
  * a build that filtered the home is read past (issue #759).
  *
- * The rating pill is the one that wears a ★ instead of a caption: `label` still
- * supplies its accessible name, so hiding the words on screen never leaves it
- * announcing a value with no subject. It draws the picked chip after its star,
- * and its star alone under "All ratings". It waits for the household's
+ * The rating pill is the one that wears a star instead of a caption: `label`
+ * still supplies its accessible name, so hiding the words on screen never
+ * leaves it announcing a value with no subject. It draws the picked chip after
+ * its star, "All ratings" included. It waits for the household's
  * **Half-star bands** read, as the Genre pill waits for its Row view, then
  * lists that mode's chips; a band from the other mode in the URL still
  * filters and names itself on the pill.
@@ -89,7 +89,6 @@ export function LibraryFilters() {
           showLabel={false}
           leadingStar
           value={rating}
-          drawnValue={query.ratingBand === undefined ? '' : rating}
           options={ratingOptions(
             query.ratingBand,
             halfStarBands,

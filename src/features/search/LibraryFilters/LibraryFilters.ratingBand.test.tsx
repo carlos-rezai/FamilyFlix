@@ -12,8 +12,8 @@ import { okResponse } from '@/test-support/fakeResponse/fakeResponse';
 import { drawnStars, starFilled } from '@/test-support/drawnStars/drawnStars';
 
 // Rating bands (issue #779): the pill picks a **Rating band** from the
-// whole-star chips; it draws its star then the chip's label, its star alone
-// under All ratings, and is named by its caption _Rating_.
+// whole-star chips; it draws its star then the chip's label, All ratings
+// included, and is named by its caption _Rating_.
 
 const HOUSEHOLD = makeDisplayPreferenceApi({
   movieRowView: 'genre',
@@ -107,10 +107,10 @@ describe('LibraryFilters: the Rating pill over a band', () => {
     expectOneStar(ratingPill('5'));
   });
 
-  it('shows its star alone under All ratings', async () => {
+  it('reads All ratings after its star when no band is held', async () => {
     await renderFilters('/');
 
-    expect(drawn(ratingPill('All ratings'))).toBe('');
+    expect(drawn(ratingPill('All ratings'))).toBe('All ratings');
     expectOneStar(ratingPill('All ratings'));
   });
 

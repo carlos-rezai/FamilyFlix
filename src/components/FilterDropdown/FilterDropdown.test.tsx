@@ -127,21 +127,6 @@ describe('FilterDropdown — naming itself', () => {
   });
 });
 
-describe('FilterDropdown: a drawn value apart from the named one', () => {
-  it('draws the drawn value and keeps the value in the name', () => {
-    renderDropdown({
-      label: 'Rating',
-      value: 'All ratings',
-      drawnValue: '',
-      showLabel: false,
-    });
-
-    expect(pill('Rating: All ratings').textContent).not.toContain(
-      'All ratings'
-    );
-  });
-});
-
 describe('FilterDropdown — the leading star', () => {
   it('wears the star in the caption’s place when asked', () => {
     renderDropdown({
