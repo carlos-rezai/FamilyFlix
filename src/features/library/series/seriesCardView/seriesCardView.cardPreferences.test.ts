@@ -41,10 +41,18 @@ describe('seriesCardView: the Card preferences', () => {
       const series = makeSeries({ videoQuality: rung });
       for (const tmdbRatings of [true, false]) {
         expect(
-          seriesCardView(series, { tmdbRatings, qualityTags: true }).quality
+          seriesCardView(series, {
+            tmdbRatings,
+            qualityTags: true,
+            halfStarBands: false,
+          }).quality
         ).toBe(rung);
         expect(
-          seriesCardView(series, { tmdbRatings, qualityTags: false }).quality
+          seriesCardView(series, {
+            tmdbRatings,
+            qualityTags: false,
+            halfStarBands: false,
+          }).quality
         ).toBeNull();
       }
     }
@@ -53,6 +61,7 @@ describe('seriesCardView: the Card preferences', () => {
         seriesCardView(makeSeries({ videoQuality: null }), {
           tmdbRatings: true,
           qualityTags,
+          halfStarBands: false,
         }).quality
       ).toBeNull();
     }
@@ -61,11 +70,19 @@ describe('seriesCardView: the Card preferences', () => {
   it('fills an unrated series from TMDB while tmdbRatings is on, and not while off', () => {
     const series = makeSeries({ rating: null, tmdbScore: 7.4 });
     for (const qualityTags of [true, false]) {
-      const on = seriesCardView(series, { tmdbRatings: true, qualityTags });
+      const on = seriesCardView(series, {
+        tmdbRatings: true,
+        qualityTags,
+        halfStarBands: false,
+      });
       expect(on.rating).toBeCloseTo(74, 6);
       expect(on.ratingSource).toBe('tmdb');
 
-      const off = seriesCardView(series, { tmdbRatings: false, qualityTags });
+      const off = seriesCardView(series, {
+        tmdbRatings: false,
+        qualityTags,
+        halfStarBands: false,
+      });
       expect(off.rating).toBeNull();
       expect(off.ratingSource).toBeNull();
     }
@@ -74,7 +91,11 @@ describe('seriesCardView: the Card preferences', () => {
   it('gives the household Rating over a score under either tmdbRatings, and a rated series no TMDB fill', () => {
     const rated = makeSeries({ rating: 5, tmdbScore: 9 });
     for (const tmdbRatings of [true, false]) {
-      const vm = seriesCardView(rated, { tmdbRatings, qualityTags: false });
+      const vm = seriesCardView(rated, {
+        tmdbRatings,
+        qualityTags: false,
+        halfStarBands: false,
+      });
       expect(vm.rating).toBe(50);
       expect(vm.ratingSource).toBe('household');
     }
@@ -82,6 +103,7 @@ describe('seriesCardView: the Card preferences', () => {
       seriesCardView(makeSeries({ rating: null, tmdbScore: 9 }), {
         tmdbRatings: false,
         qualityTags: false,
+        halfStarBands: false,
       }).ratingSource
     ).toBeNull();
   });

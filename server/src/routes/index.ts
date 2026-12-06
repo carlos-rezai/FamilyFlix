@@ -2527,6 +2527,20 @@ export function createApiRouter(
     res.json({ value });
   });
 
+  // _Half-star rating filter_ (**Half-star bands**): the `lead-genre-only`
+  // route's twin, the same Single-signal write and refusal of anything but a
+  // boolean.
+  router.post('/settings/half-star-bands', (req: Request, res: Response) => {
+    const { value } = (req.body ?? {}) as { value?: unknown };
+    if (typeof value !== 'boolean') {
+      res.status(400).json({ error: 'Body must be { value: boolean }' });
+      return;
+    }
+
+    storage.setHalfStarBands(value);
+    res.json({ value });
+  });
+
   // The **Start tab**: the `tmdb-ratings` route's sibling, the same
   // Single-signal write. A valid body is exactly one of the **Library tabs**,
   // so a different case, an unknown name and a non-string are refused rather

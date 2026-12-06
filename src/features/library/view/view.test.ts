@@ -9,6 +9,7 @@ describe('view — Movie → PosterCardMovie mapper', () => {
     const vm = view(makeMovie({ id: 'abc', title: 'Northwind' }), {
       tmdbRatings: false,
       qualityTags: true,
+      halfStarBands: false,
     });
 
     expect(vm.id).toBe('abc');
@@ -17,8 +18,11 @@ describe('view — Movie → PosterCardMovie mapper', () => {
 
   it('maps rating units to a 0–100 percent', () => {
     expect(
-      view(makeMovie({ rating: 8 }), { tmdbRatings: false, qualityTags: true })
-        .rating
+      view(makeMovie({ rating: 8 }), {
+        tmdbRatings: false,
+        qualityTags: true,
+        halfStarBands: false,
+      }).rating
     ).toBe(80);
   });
 
@@ -29,14 +33,18 @@ describe('view — Movie → PosterCardMovie mapper', () => {
       view(makeMovie({ rating: null }), {
         tmdbRatings: false,
         qualityTags: true,
+        halfStarBands: false,
       }).rating
     ).toBeNull();
   });
 
   it('maps a movie genuinely rated zero to 0, beside the unrated null', () => {
     expect(
-      view(makeMovie({ rating: 0 }), { tmdbRatings: false, qualityTags: true })
-        .rating
+      view(makeMovie({ rating: 0 }), {
+        tmdbRatings: false,
+        qualityTags: true,
+        halfStarBands: false,
+      }).rating
     ).toBe(0);
   });
 
@@ -44,6 +52,7 @@ describe('view — Movie → PosterCardMovie mapper', () => {
     const vm = view(makeMovie({ posterPath: 'abc/poster.jpg' }), {
       tmdbRatings: false,
       qualityTags: true,
+      halfStarBands: false,
     });
 
     expect(vm.posterUrl).not.toBeNull();
@@ -54,6 +63,7 @@ describe('view — Movie → PosterCardMovie mapper', () => {
     const vm = view(makeMovie({ id: 'm1', posterPath: null }), {
       tmdbRatings: false,
       qualityTags: true,
+      halfStarBands: false,
     });
 
     expect(vm.posterUrl).toBeNull();
@@ -64,7 +74,7 @@ describe('view — Movie → PosterCardMovie mapper', () => {
   it('computes progress as a percent of runtime for an in-progress movie', () => {
     const vm = view(
       makeMovie({ resumePositionSeconds: 2700, runtimeMinutes: 90 }),
-      { tmdbRatings: false, qualityTags: true }
+      { tmdbRatings: false, qualityTags: true, halfStarBands: false }
     );
 
     expect(vm.progress).toBe(50);
@@ -73,7 +83,7 @@ describe('view — Movie → PosterCardMovie mapper', () => {
   it('uses the nominal sliver for an in-progress movie with unknown runtime', () => {
     const vm = view(
       makeMovie({ resumePositionSeconds: 2700, runtimeMinutes: null }),
-      { tmdbRatings: false, qualityTags: true }
+      { tmdbRatings: false, qualityTags: true, halfStarBands: false }
     );
 
     expect(vm.progress).toBe(NOMINAL_SLIVER_PERCENT);
@@ -83,6 +93,7 @@ describe('view — Movie → PosterCardMovie mapper', () => {
     const vm = view(makeMovie({ watched: true, isFavorite: true }), {
       tmdbRatings: false,
       qualityTags: true,
+      halfStarBands: false,
     });
 
     expect(vm.watched).toBe(true);
@@ -100,6 +111,7 @@ describe('view — the Shown rating under the TMDB ratings preference', () => {
     const vm = view(makeMovie({ rating: 6, tmdbScore: 8.8 }), {
       tmdbRatings: true,
       qualityTags: true,
+      halfStarBands: false,
     });
 
     expect(vm.rating).toBe(60);
@@ -110,6 +122,7 @@ describe('view — the Shown rating under the TMDB ratings preference', () => {
     const vm = view(makeMovie({ rating: 6, tmdbScore: 8.8 }), {
       tmdbRatings: false,
       qualityTags: true,
+      halfStarBands: false,
     });
 
     expect(vm.rating).toBe(60);
@@ -120,6 +133,7 @@ describe('view — the Shown rating under the TMDB ratings preference', () => {
     const vm = view(makeMovie({ rating: 0, tmdbScore: 8.8 }), {
       tmdbRatings: true,
       qualityTags: true,
+      halfStarBands: false,
     });
 
     expect(vm.rating).toBe(0);
@@ -130,6 +144,7 @@ describe('view — the Shown rating under the TMDB ratings preference', () => {
     const vm = view(makeMovie({ rating: null, tmdbScore: 7.4 }), {
       tmdbRatings: true,
       qualityTags: true,
+      halfStarBands: false,
     });
 
     expect(vm.rating).toBeCloseTo(74, 6);
@@ -140,6 +155,7 @@ describe('view — the Shown rating under the TMDB ratings preference', () => {
     const vm = view(makeMovie({ rating: null, tmdbScore: 7.4 }), {
       tmdbRatings: false,
       qualityTags: true,
+      halfStarBands: false,
     });
 
     expect(vm.rating).toBeNull();
@@ -150,6 +166,7 @@ describe('view — the Shown rating under the TMDB ratings preference', () => {
     const vm = view(makeMovie({ rating: null, tmdbScore: null }), {
       tmdbRatings: true,
       qualityTags: true,
+      halfStarBands: false,
     });
 
     expect(vm.rating).toBeNull();

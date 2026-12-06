@@ -17,6 +17,7 @@ function makeCard(overrides: Partial<PosterCardMovie> = {}): PosterCardMovie {
     favorite: false,
     quality: null,
     backdropUrl: null,
+    scoreScale: 'points',
     ...overrides,
   };
 }

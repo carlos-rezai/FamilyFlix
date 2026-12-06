@@ -29,6 +29,7 @@ describe('CardCarousel — the Warm start', () => {
   const PREFERENCES: CardPreferences = {
     tmdbRatings: false,
     qualityTags: false,
+    halfStarBands: false,
   };
 
   /** A movie's card, through the view model the home rows draw it with. */

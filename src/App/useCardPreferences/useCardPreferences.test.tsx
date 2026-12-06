@@ -55,7 +55,11 @@ describe('useCardPreferences', () => {
       const { result } = renderHook(() => useCardPreferences(), {
         wrapper: withPreference(tmdbRatings, qualityTags),
       });
-      expect(result.current).toEqual({ tmdbRatings, qualityTags });
+      expect(result.current).toEqual({
+        tmdbRatings,
+        qualityTags,
+        halfStarBands: false,
+      });
     }
   });
 
@@ -63,11 +67,16 @@ describe('useCardPreferences', () => {
     const { result } = renderHook(() => useCardPreferences(), {
       wrapper: withPreference(null, null),
     });
-    expect(result.current).toEqual({ tmdbRatings: false, qualityTags: false });
+    expect(result.current).toEqual({
+      tmdbRatings: false,
+      qualityTags: false,
+      halfStarBands: false,
+    });
 
     expect(renderHook(() => useCardPreferences()).result.current).toEqual({
       tmdbRatings: false,
       qualityTags: false,
+      halfStarBands: false,
     });
   });
 });

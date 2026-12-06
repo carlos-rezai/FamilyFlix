@@ -7,13 +7,15 @@ import { Card, GroupHeading, Row, RowDesc, RowTitle } from '../section.styles';
 
 /**
  * The Settings hub's Display **Settings group**: the `Display` **Group
- * heading** over one **Section card** holding five rows: _Ultrawide margins_,
- * _Fill in ratings from TMDB_, _Show video quality_, _First genre only_ (each
- * a title, its line and the `Toggle` on the right) and _Start on_, whose
+ * heading** over one **Section card** holding six rows: _Ultrawide margins_,
+ * _Fill in ratings from TMDB_, _Show video quality_, _First genre only_,
+ * _Half-star rating filter_ (each a title, its line and the `Toggle` on the
+ * right) and _Start on_, whose
  * **Pill tabs** choose the **Start tab** with no snackbar. _Show video
  * quality_ turns the **Quality tag** on the posters on or off; _First genre
  * only_ is **Lead genre only**, read by the server, so it changes nothing here
- * but its own switch. All read and write through
+ * but its own switch. _Half-star rating filter_ is **Half-star bands**, and its
+ * whole row waits for the read. All read and write through
  * `useDisplayPreference`, so the **Content frame** follows a press at once.
  * Each control is not drawn while its value is `null`: **Blank until it
  * lands**.
@@ -28,6 +30,8 @@ export function DisplaySection() {
     setQualityTags,
     leadGenreOnly,
     setLeadGenreOnly,
+    halfStarBands,
+    setHalfStarBands,
     startTab,
     setStartTab,
   } = useDisplayPreference();
@@ -110,6 +114,25 @@ export function DisplaySection() {
             />
           )}
         </Row>
+        {halfStarBands === null ? null : (
+          <Row>
+            <div>
+              <RowTitle>Half-star rating filter</RowTitle>
+              <RowDesc>
+                Pick ratings by half stars, so 2.5 shows titles from 2.5 to 2.9
+                stars, and show each poster&apos;s rating as a percent. Off, the
+                filter picks whole stars and posters show the score out of ten.
+              </RowDesc>
+            </div>
+            <Toggle
+              checked={halfStarBands}
+              label="Half-star rating filter"
+              onToggle={() => {
+                void setHalfStarBands(!halfStarBands);
+              }}
+            />
+          </Row>
+        )}
         <Row $last>
           <div>
             <RowTitle>Start on</RowTitle>

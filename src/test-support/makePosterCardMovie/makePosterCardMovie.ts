@@ -28,6 +28,7 @@ export function makePosterCardMovie(
     favorite: false,
     quality: null,
     backdropUrl: null,
+    scoreScale: 'points',
     ...overrides,
   };
 }

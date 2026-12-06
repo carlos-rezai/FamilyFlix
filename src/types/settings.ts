@@ -57,6 +57,12 @@ export const DEFAULT_QUALITY_TAGS = true;
  */
 export const DEFAULT_LEAD_GENRE_ONLY = false;
 
+/**
+ * _Half-star rating filter_ (**Half-star bands**) until the household turns
+ * it on: off.
+ */
+export const DEFAULT_HALF_STAR_BANDS = false;
+
 /** The **Start tab** until the household chooses another: Movies. */
 export const DEFAULT_START_TAB: LibraryTab = 'movies';
 
@@ -85,6 +91,8 @@ export interface Settings {
   qualityTags: boolean;
   /** Whether a title shows only under its first genre (**Lead genre only**). */
   leadGenreOnly: boolean;
+  /** Whether the Rating pill lists half-star bands (**Half-star bands**). */
+  halfStarBands: boolean;
   /** Which **Library tab** the app opens on. */
   startTab: LibraryTab;
   /** The Movies tab's **Row view**. */

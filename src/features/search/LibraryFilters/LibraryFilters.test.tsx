@@ -65,6 +65,7 @@ const GENRE_ROWS = [
 const BY_GENRE_HOUSEHOLD = makeDisplayPreferenceApi({
   movieRowView: 'genre',
   seriesRowView: 'genre',
+  halfStarBands: false,
 });
 
 let fetchMock: ReturnType<

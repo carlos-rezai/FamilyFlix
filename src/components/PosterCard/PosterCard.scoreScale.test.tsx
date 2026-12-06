@@ -4,7 +4,7 @@ import { ThemeProvider } from 'styled-components';
 
 import { PosterCard } from './PosterCard';
 import { theme } from '@/styles/theme';
-import type { PosterCardMovie } from '@/types';
+import type { PosterCardMovie, ScoreScale } from '@/types';
 import { comesBefore } from '@/test-support/comesBefore/comesBefore';
 import { makePosterCardMovie } from '@/test-support/makePosterCardMovie/makePosterCardMovie';
 
@@ -16,14 +16,11 @@ import { makePosterCardMovie } from '@/test-support/makePosterCardMovie/makePost
  * (`87%`), the `TMDB` tag after either.
  */
 
-type Scale = 'points' | 'percent';
-
 /** A card specimen at the given scale. */
 const cardAt = (
-  scoreScale: Scale,
+  scoreScale: ScoreScale,
   overrides: Partial<PosterCardMovie> = {}
-): PosterCardMovie =>
-  ({ ...makePosterCardMovie(overrides), scoreScale }) as PosterCardMovie;
+): PosterCardMovie => makePosterCardMovie({ ...overrides, scoreScale });
 
 function renderCard(movie: PosterCardMovie) {
   return render(

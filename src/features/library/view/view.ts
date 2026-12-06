@@ -22,11 +22,12 @@ import {
  * The rating is the **Shown rating** under `tmdbRatings` — the household
  * Rating, else TMDB's while the preference is on — with its `ratingSource`.
  * `quality` is the movie's `videoQuality` while `qualityTags` is on, `null`
- * while it is off.
+ * while it is off. `scoreScale` is `'percent'` while `halfStarBands` is on,
+ * `'points'` while it is off.
  */
 export function view(
   movie: Movie,
-  { tmdbRatings, qualityTags }: CardPreferences
+  { tmdbRatings, qualityTags, halfStarBands }: CardPreferences
 ): PosterCardMovie {
   const { g1, g2 } = gradientFromId(movie.id);
   const shown = shownRating(movie.rating, movie.tmdbScore, tmdbRatings);
@@ -46,5 +47,6 @@ export function view(
     favorite: movie.isFavorite,
     quality: qualityTags ? movie.videoQuality : null,
     backdropUrl: imageUrl(movie.backdropPath),
+    scoreScale: halfStarBands ? 'percent' : 'points',
   };
 }

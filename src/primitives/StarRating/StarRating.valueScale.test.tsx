@@ -14,14 +14,12 @@ import { comesBefore } from '@/test-support/comesBefore/comesBefore';
  * way the `tag` follows the number, and an unrated title prints no number.
  */
 
-type Props = Parameters<typeof StarRating>[0] & {
-  valueScale?: 'points' | 'percent';
-};
+type Props = Parameters<typeof StarRating>[0];
 
 function renderStars(props: Props) {
   return render(
     <ThemeProvider theme={theme}>
-      <StarRating {...(props as Parameters<typeof StarRating>[0])} />
+      <StarRating {...props} />
     </ThemeProvider>
   );
 }

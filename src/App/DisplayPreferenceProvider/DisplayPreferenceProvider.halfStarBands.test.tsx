@@ -3,10 +3,7 @@ import type { ReactNode } from 'react';
 import { act, renderHook, waitFor } from '@testing-library/react';
 
 import { DisplayPreferenceProvider } from './DisplayPreferenceProvider';
-import {
-  useDisplayPreference,
-  type DisplayPreferenceApi,
-} from '@/App/useDisplayPreference/useDisplayPreference';
+import { useDisplayPreference } from '@/App/useDisplayPreference/useDisplayPreference';
 import type { Settings } from '@/types';
 import {
   okResponse,
@@ -24,12 +21,6 @@ import { makeSettings } from '@/test-support/makeSettings/makeSettings';
  * through `saveHalfStarBands`, the echo kept, the previous value put back on a
  * refusal, never rejecting).
  */
-
-/** The provider's API with the members this issue adds. */
-type WithHalfStarBands = DisplayPreferenceApi & {
-  halfStarBands: boolean | null;
-  setHalfStarBands: (on: boolean) => Promise<void>;
-};
 
 let fetchMock: ReturnType<
   typeof vi.fn<
@@ -57,10 +48,7 @@ const TMDB_ROUTE = '/api/settings/tmdb-ratings';
  * A household with Half-star bands on or off, and TMDB ratings the other way.
  */
 const settingsWith = (halfStarBands: boolean): Settings =>
-  ({
-    ...makeSettings({ tmdbRatings: !halfStarBands }),
-    halfStarBands,
-  }) as Settings;
+  makeSettings({ tmdbRatings: !halfStarBands, halfStarBands });
 
 /** A request that answers only when the test says so. */
 function held() {
@@ -100,7 +88,7 @@ function postedTo(route: string): unknown[] {
 }
 
 function renderPreference() {
-  return renderHook(() => useDisplayPreference() as WithHalfStarBands, {
+  return renderHook(() => useDisplayPreference(), {
     wrapper: ({ children }: { children: ReactNode }) => (
       <DisplayPreferenceProvider>{children}</DisplayPreferenceProvider>
     ),

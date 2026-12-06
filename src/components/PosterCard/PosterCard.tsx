@@ -160,6 +160,7 @@ export function PosterCard({
             rating={movie.rating}
             size={13}
             showValue
+            valueScale={movie.scoreScale}
             {...tmdbMarks(movie.ratingSource)}
           />
           {movie.quality === null ? null : <MetaTag label={movie.quality} />}

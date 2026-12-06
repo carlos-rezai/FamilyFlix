@@ -188,7 +188,9 @@ describe('LibraryFilters: the Genre pill reads the Row view', () => {
   it('draws no Genre pill while the Row view is still unknown', async () => {
     render(
       <MemoryRouter initialEntries={['/']}>
-        <DisplayPreferenceContext.Provider value={makeDisplayPreferenceApi()}>
+        <DisplayPreferenceContext.Provider
+          value={makeDisplayPreferenceApi({ halfStarBands: false })}
+        >
           <ThemeProvider theme={theme}>
             <LibraryFilters />
           </ThemeProvider>

@@ -24,6 +24,8 @@ export function makeDisplayPreferenceApi(
     setQualityTags: () => Promise.resolve(),
     leadGenreOnly: null,
     setLeadGenreOnly: () => Promise.resolve(),
+    halfStarBands: null,
+    setHalfStarBands: () => Promise.resolve(),
     startTab: null,
     setStartTab: () => Promise.resolve(),
     movieRowView: null,

@@ -3,10 +3,7 @@ import type { ReactNode } from 'react';
 import { renderHook } from '@testing-library/react';
 
 import { useCardPreferences } from './useCardPreferences';
-import {
-  DisplayPreferenceContext,
-  type DisplayPreferenceApi,
-} from '@/App/useDisplayPreference/useDisplayPreference';
+import { DisplayPreferenceContext } from '@/App/useDisplayPreference/useDisplayPreference';
 import { makeDisplayPreferenceApi } from '@/test-support/makeDisplayPreferenceApi/makeDisplayPreferenceApi';
 
 /**
@@ -18,9 +15,7 @@ import { makeDisplayPreferenceApi } from '@/test-support/makeDisplayPreferenceAp
  */
 
 function withHalfStarBands(halfStarBands: boolean | null) {
-  const value = makeDisplayPreferenceApi({
-    halfStarBands,
-  } as Partial<DisplayPreferenceApi>);
+  const value = makeDisplayPreferenceApi({ halfStarBands });
   return function Wrapper({ children }: { children: ReactNode }) {
     return (
       <DisplayPreferenceContext.Provider value={value}>
@@ -32,11 +27,7 @@ function withHalfStarBands(halfStarBands: boolean | null) {
 
 /** `halfStarBands` as the hook answers it. */
 const halfStarBandsOf = (preferences: ReturnType<typeof useCardPreferences>) =>
-  (
-    preferences as ReturnType<typeof useCardPreferences> & {
-      halfStarBands?: unknown;
-    }
-  ).halfStarBands;
+  preferences.halfStarBands;
 
 describe('useCardPreferences: halfStarBands', () => {
   it('is true once the read has landed on', () => {

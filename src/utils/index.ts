@@ -8,6 +8,7 @@ export { toRatingUnits } from './toRatingUnits/toRatingUnits';
 export { shownRating, type ShownRating } from './shownRating/shownRating';
 export { tmdbMarks, TMDB_TAG, type TmdbMarks } from './tmdbMarks/tmdbMarks';
 export { toScoreLabel } from './toScoreLabel/toScoreLabel';
+export { toPercentLabel } from './toPercentLabel/toPercentLabel';
 export { starFill } from './starFill/starFill';
 export {
   toProgressPercent,

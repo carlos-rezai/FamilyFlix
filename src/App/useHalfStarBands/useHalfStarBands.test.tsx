@@ -3,10 +3,7 @@ import type { ReactNode } from 'react';
 import { renderHook } from '@testing-library/react';
 
 import { useHalfStarBands } from './useHalfStarBands';
-import {
-  DisplayPreferenceContext,
-  type DisplayPreferenceApi,
-} from '@/App/useDisplayPreference/useDisplayPreference';
+import { DisplayPreferenceContext } from '@/App/useDisplayPreference/useDisplayPreference';
 import { makeDisplayPreferenceApi } from '@/test-support/makeDisplayPreferenceApi/makeDisplayPreferenceApi';
 
 /**
@@ -19,9 +16,7 @@ import { makeDisplayPreferenceApi } from '@/test-support/makeDisplayPreferenceAp
  */
 
 function withPreference(halfStarBands: boolean | null) {
-  const value = makeDisplayPreferenceApi({
-    halfStarBands,
-  } as Partial<DisplayPreferenceApi>);
+  const value = makeDisplayPreferenceApi({ halfStarBands });
   return function Wrapper({ children }: { children: ReactNode }) {
     return (
       <DisplayPreferenceContext.Provider value={value}>

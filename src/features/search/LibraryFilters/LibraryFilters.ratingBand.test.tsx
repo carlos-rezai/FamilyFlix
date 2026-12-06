@@ -17,6 +17,7 @@ import { okResponse } from '@/test-support/fakeResponse/fakeResponse';
 const HOUSEHOLD = makeDisplayPreferenceApi({
   movieRowView: 'genre',
   seriesRowView: 'genre',
+  halfStarBands: false,
 });
 
 beforeEach(() => {

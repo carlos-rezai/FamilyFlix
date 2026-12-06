@@ -15,11 +15,10 @@ const preferences = (
   halfStarBands: boolean,
   tmdbRatings: boolean,
   qualityTags: boolean
-) => ({ tmdbRatings, qualityTags, halfStarBands }) as CardPreferences;
+): CardPreferences => ({ tmdbRatings, qualityTags, halfStarBands });
 
 /** The card's scale, read off the view model. */
-const scaleOf = (vm: ReturnType<typeof view>) =>
-  (vm as ReturnType<typeof view> & { scoreScale?: unknown }).scoreScale;
+const scaleOf = (vm: ReturnType<typeof view>) => vm.scoreScale;
 
 describe('view: scoreScale', () => {
   it("is 'percent' while halfStarBands is on, and 'points' while off", () => {

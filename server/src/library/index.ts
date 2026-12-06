@@ -369,6 +369,11 @@ export interface LibraryStorage {
    */
   setLeadGenreOnly(on: boolean): void;
   /**
+   * Store _Half-star rating filter_ (**Half-star bands**): an upsert;
+   * `settings()` reads it back with the default, off, applied.
+   */
+  setHalfStarBands(on: boolean): void;
+  /**
    * Store the **Start tab**: an upsert; `settings()` reads it back with the
    * default, Movies, applied to an absent or unknown value.
    */
@@ -720,6 +725,7 @@ export function createSqliteStorage(dbPath: string): LibraryStorage {
     setTmdbRatings: settingsRepository.setTmdbRatings,
     setQualityTags: settingsRepository.setQualityTags,
     setLeadGenreOnly: settingsRepository.setLeadGenreOnly,
+    setHalfStarBands: settingsRepository.setHalfStarBands,
     setStartTab: settingsRepository.setStartTab,
     setMovieRowView: settingsRepository.setMovieRowView,
     setSeriesRowView: settingsRepository.setSeriesRowView,

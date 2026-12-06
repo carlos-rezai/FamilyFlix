@@ -16,11 +16,13 @@ describe('view: the Card preferences', () => {
     for (const rung of ['4K', '1080p', '720p', '480p', 'SD'] as const) {
       const movie = makeMovie({ videoQuality: rung });
       for (const tmdbRatings of [true, false]) {
-        expect(view(movie, { tmdbRatings, qualityTags: true }).quality).toBe(
-          rung
-        );
         expect(
-          view(movie, { tmdbRatings, qualityTags: false }).quality
+          view(movie, { tmdbRatings, qualityTags: true, halfStarBands: false })
+            .quality
+        ).toBe(rung);
+        expect(
+          view(movie, { tmdbRatings, qualityTags: false, halfStarBands: false })
+            .quality
         ).toBeNull();
       }
     }
@@ -29,6 +31,7 @@ describe('view: the Card preferences', () => {
         view(makeMovie({ videoQuality: null }), {
           tmdbRatings: true,
           qualityTags,
+          halfStarBands: false,
         }).quality
       ).toBeNull();
     }
@@ -37,11 +40,19 @@ describe('view: the Card preferences', () => {
   it('fills an unrated movie from TMDB while tmdbRatings is on, and not while off', () => {
     const movie = makeMovie({ rating: null, tmdbScore: 7.4 });
     for (const qualityTags of [true, false]) {
-      const on = view(movie, { tmdbRatings: true, qualityTags });
+      const on = view(movie, {
+        tmdbRatings: true,
+        qualityTags,
+        halfStarBands: false,
+      });
       expect(on.rating).toBeCloseTo(74, 6);
       expect(on.ratingSource).toBe('tmdb');
 
-      const off = view(movie, { tmdbRatings: false, qualityTags });
+      const off = view(movie, {
+        tmdbRatings: false,
+        qualityTags,
+        halfStarBands: false,
+      });
       expect(off.rating).toBeNull();
       expect(off.ratingSource).toBeNull();
     }
@@ -50,7 +61,11 @@ describe('view: the Card preferences', () => {
   it('gives the household Rating over a score under either tmdbRatings, and a rated movie no TMDB fill', () => {
     const rated = makeMovie({ rating: 6, tmdbScore: 8.8 });
     for (const tmdbRatings of [true, false]) {
-      const vm = view(rated, { tmdbRatings, qualityTags: false });
+      const vm = view(rated, {
+        tmdbRatings,
+        qualityTags: false,
+        halfStarBands: false,
+      });
       expect(vm.rating).toBe(60);
       expect(vm.ratingSource).toBe('household');
     }
@@ -60,6 +75,7 @@ describe('view: the Card preferences', () => {
       view(makeMovie({ rating: null, tmdbScore: 8.8 }), {
         tmdbRatings: false,
         qualityTags: false,
+        halfStarBands: false,
       }).ratingSource
     ).toBeNull();
   });

@@ -1,4 +1,5 @@
-import { starFill, toScoreLabel } from '@/utils';
+import type { ScoreScale } from '@/types';
+import { starFill, toPercentLabel, toScoreLabel } from '@/utils';
 
 import {
   Root,
@@ -16,10 +17,12 @@ export interface StarRatingProps {
   /** Each star's square box in px; the glyph is centred in it. */
   size?: number;
   /**
-   * Append the **Score label**, out of ten (e.g. "5.4"). Ignored when
-   * unrated.
+   * Append the value: the **Score label**, out of ten (e.g. "5.4"), or the
+   * **Percent label** under `valueScale="percent"`. Ignored when unrated.
    */
   showValue?: boolean;
+  /** Which number `showValue` prints; `'points'` by default. */
+  valueScale?: ScoreScale;
   /** A small word after the value — whose rating it is. Read as text. */
   tag?: string;
 }
@@ -50,10 +53,12 @@ export function StarRating({
   rating,
   size = 14,
   showValue = false,
+  valueScale = 'points',
   tag,
 }: StarRatingProps) {
   const clamped = rating === null ? 0 : Math.max(0, Math.min(100, rating));
-  const value = toScoreLabel(clamped);
+  const value =
+    valueScale === 'percent' ? toPercentLabel(clamped) : toScoreLabel(clamped);
 
   return (
     <Root>

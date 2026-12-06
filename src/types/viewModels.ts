@@ -11,13 +11,21 @@ import type { VideoQuality } from './quality';
 /**
  * The **Card preferences** a Poster card is mapped under: _Fill in ratings
  * from TMDB_ decides the **Shown rating**, _Show video quality_ whether the
- * card carries its **Quality tag**. Each is `true` only once the settings read
- * has landed on.
+ * card carries its **Quality tag**, **Half-star bands** whether the card prints
+ * its rating as a **Percent label**. Each is `true` only once the settings
+ * read has landed on.
  */
 export interface CardPreferences {
   tmdbRatings: boolean;
   qualityTags: boolean;
+  halfStarBands: boolean;
 }
+
+/**
+ * Which number a star strip prints: `'points'` the **Score label** out of
+ * ten, `'percent'` the **Percent label**.
+ */
+export type ScoreScale = 'points' | 'percent';
 
 /**
  * The view model a `PosterCard` renders from — a `Movie` flattened to exactly
@@ -51,6 +59,11 @@ export interface PosterCardMovie {
    * what the **Warm start** decodes ahead when the card is about to open.
    */
   backdropUrl: string | null;
+  /**
+   * Which number the Star row prints: `'percent'` under **Half-star bands**,
+   * `'points'` otherwise.
+   */
+  scoreScale: ScoreScale;
 }
 
 /** Whose rating a **Shown rating** is: the family's own, or TMDB's. */

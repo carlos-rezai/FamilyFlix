@@ -40,6 +40,7 @@ async function renderFilters(entry: string) {
           qualityTags: true,
           movieRowView: 'genre',
           seriesRowView: 'genre',
+          halfStarBands: false,
         })}
       >
         <ThemeProvider theme={theme}>

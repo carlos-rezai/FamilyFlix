@@ -824,7 +824,7 @@ const HALF_LINE =
 
 /** A household whose _Half-star rating filter_ reads `on`. */
 const withHalfStarBands = (on: boolean): Settings =>
-  ({ ...makeSettings(), halfStarBands: on }) as Settings;
+  makeSettings({ halfStarBands: on });
 
 /**
  * Wraps the shared stub so the half-star-bands route keeps what it is sent
@@ -840,7 +840,7 @@ function answerHalfStarBands(outcome: 'keep' | 'refuse') {
       }
       const { value } = JSON.parse(String(init.body)) as { value: boolean };
       if (settingsRead !== 'held') {
-        settingsRead = { ...settingsRead, halfStarBands: value } as Settings;
+        settingsRead = { ...settingsRead, halfStarBands: value };
       }
       return Promise.resolve(okResponse({ value }));
     }

@@ -5,10 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 
 import { LibraryFilters } from './LibraryFilters';
 import { theme } from '@/styles/theme';
-import {
-  DisplayPreferenceContext,
-  type DisplayPreferenceApi,
-} from '@/App/useDisplayPreference/useDisplayPreference';
+import { DisplayPreferenceContext } from '@/App/useDisplayPreference/useDisplayPreference';
 import { makeDisplayPreferenceApi } from '@/test-support/makeDisplayPreferenceApi/makeDisplayPreferenceApi';
 import { okResponse } from '@/test-support/fakeResponse/fakeResponse';
 
@@ -24,7 +21,7 @@ const household = (halfStarBands: boolean | null) =>
     movieRowView: 'genre',
     seriesRowView: 'genre',
     halfStarBands,
-  } as Partial<DisplayPreferenceApi>);
+  });
 
 beforeEach(() => {
   vi.stubGlobal(

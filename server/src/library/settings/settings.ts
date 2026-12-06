@@ -1,6 +1,7 @@
 import type { SqliteDatabase } from '../../db';
 import {
   DEFAULT_AUDIO_LANGUAGE,
+  DEFAULT_HALF_STAR_BANDS,
   DEFAULT_LEAD_GENRE_ONLY,
   DEFAULT_MOVIE_ROW_VIEW,
   DEFAULT_SERIES_ROW_VIEW,
@@ -28,6 +29,8 @@ const TMDB_RATINGS_KEY = 'tmdb-ratings';
 const QUALITY_TAGS_KEY = 'quality-tags';
 /** Whether a title shows only under its first genre: `'1'` / `'0'`. */
 const LEAD_GENRE_ONLY_KEY = 'lead-genre-only';
+/** Whether the Rating pill lists half-star bands: `'1'` / `'0'`. */
+const HALF_STAR_BANDS_KEY = 'half-star-bands';
 /** The **Start tab**, stored as the tab's own name. */
 const START_TAB_KEY = 'start-tab';
 /** The Movies tab's **Row view**, stored as the view's own name. */
@@ -52,6 +55,7 @@ export interface SettingsRepository {
   setTmdbRatings(on: boolean): void;
   setQualityTags(on: boolean): void;
   setLeadGenreOnly(on: boolean): void;
+  setHalfStarBands(on: boolean): void;
   setStartTab(tab: LibraryTab): void;
   setMovieRowView(view: RowView): void;
   setSeriesRowView(view: RowView): void;
@@ -113,6 +117,7 @@ export function createSettings(db: SqliteDatabase): SettingsRepository {
       tmdbRatings: flagOf(TMDB_RATINGS_KEY, DEFAULT_TMDB_RATINGS),
       qualityTags: flagOf(QUALITY_TAGS_KEY, DEFAULT_QUALITY_TAGS),
       leadGenreOnly: flagOf(LEAD_GENRE_ONLY_KEY, DEFAULT_LEAD_GENRE_ONLY),
+      halfStarBands: flagOf(HALF_STAR_BANDS_KEY, DEFAULT_HALF_STAR_BANDS),
       startTab: choiceOf(START_TAB_KEY, LIBRARY_TABS, DEFAULT_START_TAB),
       movieRowView: choiceOf(
         MOVIE_ROW_VIEW_KEY,
@@ -141,6 +146,10 @@ export function createSettings(db: SqliteDatabase): SettingsRepository {
 
   function setLeadGenreOnly(on: boolean): void {
     setFlag(LEAD_GENRE_ONLY_KEY, on);
+  }
+
+  function setHalfStarBands(on: boolean): void {
+    setFlag(HALF_STAR_BANDS_KEY, on);
   }
 
   function setStartTab(tab: LibraryTab): void {
@@ -187,6 +196,7 @@ export function createSettings(db: SqliteDatabase): SettingsRepository {
     setTmdbRatings,
     setQualityTags,
     setLeadGenreOnly,
+    setHalfStarBands,
     setStartTab,
     setMovieRowView,
     setSeriesRowView,

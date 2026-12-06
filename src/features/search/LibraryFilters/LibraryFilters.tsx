@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 
+import { useHalfStarBands } from '@/App/useHalfStarBands/useHalfStarBands';
 import { FilterDropdown } from '@/components';
 import { useLibraryTab } from '@/hooks/useLibraryTab/useLibraryTab';
 import { useRowView } from '@/hooks/useRowView/useRowView';
@@ -46,8 +47,10 @@ import { useLibraryQuery } from '../useLibraryQuery/useLibraryQuery';
  * The rating pill is the one that wears a ★ instead of a caption: `label` still
  * supplies its accessible name, so hiding the words on screen never leaves it
  * announcing a value with no subject. It draws the picked chip after its star,
- * and its star alone under "All ratings". It lists the whole-star chips; a
- * half-star band in the URL still filters and names itself on the pill.
+ * and its star alone under "All ratings". It waits for the household's
+ * **Half-star bands** read, as the Genre pill waits for its Row view, then
+ * lists that mode's chips; a band from the other mode in the URL still
+ * filters and names itself on the pill.
  *
  * No pill's vocabulary lives here. Each one is a pure builder from the domain
  * data and the current selection to `FilterOption[]`, in its own folder with
@@ -61,6 +64,7 @@ export function LibraryFilters() {
   const tab = useLibraryTab();
   const allTitles = allTitlesLabel(tab);
   const { rowView, setRowView } = useRowView();
+  const halfStarBands = useHalfStarBands();
 
   const select = (chosen: GenreSelection) => {
     if ('genre' in chosen) {
@@ -79,14 +83,20 @@ export function LibraryFilters() {
           options={genreOptions(genres, rowView, allTitles, select)}
         />
       )}
-      <FilterDropdown
-        label="Rating"
-        showLabel={false}
-        leadingStar
-        value={rating}
-        drawnValue={query.ratingBand === undefined ? '' : rating}
-        options={ratingOptions(query.ratingBand, false, setRatingBand)}
-      />
+      {halfStarBands !== null && (
+        <FilterDropdown
+          label="Rating"
+          showLabel={false}
+          leadingStar
+          value={rating}
+          drawnValue={query.ratingBand === undefined ? '' : rating}
+          options={ratingOptions(
+            query.ratingBand,
+            halfStarBands,
+            setRatingBand
+          )}
+        />
+      )}
       <FilterDropdown
         label="Sort"
         value={sortLabel(query.sort)}

@@ -16,7 +16,7 @@ import {
  */
 export function seriesCardView(
   series: Series,
-  { tmdbRatings, qualityTags }: CardPreferences
+  { tmdbRatings, qualityTags, halfStarBands }: CardPreferences
 ): PosterCardMovie {
   const { g1, g2 } = gradientFromId(series.id);
   const shown = shownRating(series.rating, series.tmdbScore, tmdbRatings);
@@ -33,5 +33,6 @@ export function seriesCardView(
     favorite: series.isFavorite,
     quality: qualityTags ? series.videoQuality : null,
     backdropUrl: imageUrl(series.backdropPath),
+    scoreScale: halfStarBands ? 'percent' : 'points',
   };
 }

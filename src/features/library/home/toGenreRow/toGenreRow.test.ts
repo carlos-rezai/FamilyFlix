@@ -9,7 +9,7 @@ describe('toGenreRow — HomeRow → GenreRowModel mapper', () => {
     expect(
       toGenreRow(
         { genre: 'Action', count: 3, movies: [] },
-        { tmdbRatings: true, qualityTags: true }
+        { tmdbRatings: true, qualityTags: true, halfStarBands: false }
       ).genre
     ).toBe('Action');
   });
@@ -21,7 +21,7 @@ describe('toGenreRow — HomeRow → GenreRowModel mapper', () => {
         count: 214,
         movies: [makeMovie({ id: 'a1' }), makeMovie({ id: 'a2' })],
       },
-      { tmdbRatings: true, qualityTags: true }
+      { tmdbRatings: true, qualityTags: true, halfStarBands: false }
     );
 
     expect(row.count).toBe(214);
@@ -36,12 +36,16 @@ describe('toGenreRow — HomeRow → GenreRowModel mapper', () => {
 
     const row = toGenreRow(
       { genre: 'Action', count: 2, movies },
-      { tmdbRatings: true, qualityTags: true }
+      { tmdbRatings: true, qualityTags: true, halfStarBands: false }
     );
 
     expect(row.movies).toEqual(
       movies.map((movie) =>
-        view(movie, { tmdbRatings: true, qualityTags: true })
+        view(movie, {
+          tmdbRatings: true,
+          qualityTags: true,
+          halfStarBands: false,
+        })
       )
     );
   });
@@ -51,12 +55,16 @@ describe('toGenreRow — HomeRow → GenreRowModel mapper', () => {
 
     const row = toGenreRow(
       { genre: 'Action', count: 1, movies },
-      { tmdbRatings: false, qualityTags: true }
+      { tmdbRatings: false, qualityTags: true, halfStarBands: false }
     );
 
     expect(row.movies).toEqual(
       movies.map((movie) =>
-        view(movie, { tmdbRatings: false, qualityTags: true })
+        view(movie, {
+          tmdbRatings: false,
+          qualityTags: true,
+          halfStarBands: false,
+        })
       )
     );
   });
@@ -65,7 +73,7 @@ describe('toGenreRow — HomeRow → GenreRowModel mapper', () => {
     expect(
       toGenreRow(
         { genre: 'Action', count: 0, movies: [] },
-        { tmdbRatings: true, qualityTags: true }
+        { tmdbRatings: true, qualityTags: true, halfStarBands: false }
       ).movies
     ).toEqual([]);
   });

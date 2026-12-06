@@ -44,6 +44,7 @@ export {
   DEFAULT_ULTRAWIDE_MARGINS,
   DEFAULT_TMDB_RATINGS,
   DEFAULT_QUALITY_TAGS,
+  DEFAULT_HALF_STAR_BANDS,
   DEFAULT_LEAD_GENRE_ONLY,
   DEFAULT_START_TAB,
   DEFAULT_MOVIE_ROW_VIEW,
@@ -167,6 +168,7 @@ export type {
 } from './enrichment';
 export type {
   CardPreferences,
+  ScoreScale,
   PosterCardMovie,
   RatingSource,
   ContinueCardMovie,

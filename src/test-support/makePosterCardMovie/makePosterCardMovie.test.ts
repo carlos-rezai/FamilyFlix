@@ -17,6 +17,7 @@ const POSTER_CARD_KEYS: Array<keyof PosterCardMovie> = [
   'favorite',
   'quality',
   'backdropUrl',
+  'scoreScale',
 ];
 
 describe('makePosterCardMovie — the default view model', () => {

@@ -23,6 +23,7 @@ const movie: PosterCardMovie = {
   favorite: false,
   quality: null,
   backdropUrl: null,
+  scoreScale: 'points',
 };
 
 function renderCard(

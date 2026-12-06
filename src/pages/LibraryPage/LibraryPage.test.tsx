@@ -350,6 +350,19 @@ describe('LibraryPage — the genre dropdown in the header', () => {
  * page's claim is that all four are mounted and all four feed the one request.
  */
 describe('LibraryPage — the rating dropdown in the header', () => {
+  // The Rating pill waits for the Half-star bands read (issue #780), so the
+  // settings read lands here, the household's defaults.
+  beforeEach(() => {
+    const base = fetchMock.getMockImplementation();
+    fetchMock.mockImplementation((input) =>
+      String(input) === '/api/settings'
+        ? Promise.resolve(okResponse(makeSettings()))
+        : base
+          ? base(input)
+          : Promise.reject(new Error(`Unexpected request: ${String(input)}`))
+    );
+  });
+
   const genrePill = (value = 'All Genres') =>
     screen.getByRole('button', { name: `Genre: ${value}` });
 
@@ -419,16 +432,18 @@ describe('LibraryPage — the rating dropdown in the header', () => {
   });
 
   it('keeps the rating dropdown rendered while the library is still loading', async () => {
-    // Everything but the settings read, which is refused, stays in flight.
+    // Everything but the settings read, which lands, stays in flight.
     fetchMock.mockImplementation((input) =>
       String(input) === '/api/settings'
-        ? Promise.resolve(serverErrorResponse())
+        ? Promise.resolve(okResponse(makeSettings()))
         : new Promise<Response>(() => undefined)
     );
 
     await renderPage();
 
-    expect(ratingPill()).toBeDefined();
+    expect(
+      await screen.findByRole('button', { name: 'Rating: All ratings' })
+    ).toBeDefined();
   });
 });
 

@@ -42,6 +42,7 @@ describe('seriesCardView', () => {
     const card = seriesCardView(makeSeries({ id: 's7', title: 'Lighthouse' }), {
       tmdbRatings: false,
       qualityTags: true,
+      halfStarBands: false,
     });
 
     expect(card.id).toBe('s7');
@@ -52,6 +53,7 @@ describe('seriesCardView', () => {
     const card = seriesCardView(makeSeries({ id: 's9', posterPath: null }), {
       tmdbRatings: false,
       qualityTags: true,
+      halfStarBands: false,
     });
 
     expect(card.posterUrl).toBeNull();
@@ -63,7 +65,7 @@ describe('seriesCardView', () => {
   it('points a held poster at the image route', () => {
     const card = seriesCardView(
       makeSeries({ posterPath: 'harbor-vine-2021/poster.jpg' }),
-      { tmdbRatings: false, qualityTags: true }
+      { tmdbRatings: false, qualityTags: true, halfStarBands: false }
     );
 
     expect(card.posterUrl).toBe('/api/images/harbor-vine-2021/poster.jpg');
@@ -74,12 +76,14 @@ describe('seriesCardView', () => {
       seriesCardView(makeSeries({ watched: true }), {
         tmdbRatings: false,
         qualityTags: true,
+        halfStarBands: false,
       }).watched
     ).toBe(true);
     expect(
       seriesCardView(makeSeries({ watched: false }), {
         tmdbRatings: false,
         qualityTags: true,
+        halfStarBands: false,
       }).watched
     ).toBe(false);
   });
@@ -89,6 +93,7 @@ describe('seriesCardView', () => {
       seriesCardView(makeSeries({ watched: false }), {
         tmdbRatings: false,
         qualityTags: true,
+        halfStarBands: false,
       }).progress
     ).toBe(0);
   });
@@ -98,12 +103,14 @@ describe('seriesCardView', () => {
       seriesCardView(makeSeries({ rating: 8 }), {
         tmdbRatings: false,
         qualityTags: true,
+        halfStarBands: false,
       }).rating
     ).toBe(80);
     expect(
       seriesCardView(makeSeries({ rating: null }), {
         tmdbRatings: false,
         qualityTags: true,
+        halfStarBands: false,
       }).rating
     ).toBeNull();
   });
@@ -113,6 +120,7 @@ describe('seriesCardView', () => {
       seriesCardView(makeSeries({ isFavorite: true }), {
         tmdbRatings: false,
         qualityTags: true,
+        halfStarBands: false,
       }).favorite
     ).toBe(true);
   });
@@ -127,6 +135,7 @@ describe('seriesCardView — the Shown rating under the TMDB ratings preference'
     const vm = seriesCardView(makeSeries({ rating: 5, tmdbScore: 9 }), {
       tmdbRatings: true,
       qualityTags: true,
+      halfStarBands: false,
     });
 
     expect(vm.rating).toBe(50);
@@ -137,6 +146,7 @@ describe('seriesCardView — the Shown rating under the TMDB ratings preference'
     const vm = seriesCardView(makeSeries({ rating: 5, tmdbScore: 9 }), {
       tmdbRatings: false,
       qualityTags: true,
+      halfStarBands: false,
     });
 
     expect(vm.rating).toBe(50);
@@ -147,6 +157,7 @@ describe('seriesCardView — the Shown rating under the TMDB ratings preference'
     const vm = seriesCardView(makeSeries({ rating: null, tmdbScore: 8.5 }), {
       tmdbRatings: true,
       qualityTags: true,
+      halfStarBands: false,
     });
 
     expect(vm.rating).toBeCloseTo(85, 6);
@@ -157,6 +168,7 @@ describe('seriesCardView — the Shown rating under the TMDB ratings preference'
     const vm = seriesCardView(makeSeries({ rating: null, tmdbScore: 8.5 }), {
       tmdbRatings: false,
       qualityTags: true,
+      halfStarBands: false,
     });
 
     expect(vm.rating).toBeNull();
@@ -167,6 +179,7 @@ describe('seriesCardView — the Shown rating under the TMDB ratings preference'
     const vm = seriesCardView(makeSeries({ rating: null, tmdbScore: null }), {
       tmdbRatings: true,
       qualityTags: true,
+      halfStarBands: false,
     });
 
     expect(vm.rating).toBeNull();
@@ -185,18 +198,21 @@ describe('seriesCardView — the Series quality', () => {
       seriesCardView(makeSeries({ videoQuality: '1080p' }), {
         tmdbRatings: false,
         qualityTags: true,
+        halfStarBands: false,
       }).quality
     ).toBe('1080p');
     expect(
       seriesCardView(makeSeries({ videoQuality: 'SD' }), {
         tmdbRatings: true,
         qualityTags: true,
+        halfStarBands: false,
       }).quality
     ).toBe('SD');
     expect(
       seriesCardView(makeSeries({ videoQuality: null }), {
         tmdbRatings: false,
         qualityTags: true,
+        halfStarBands: false,
       }).quality
     ).toBeNull();
   });

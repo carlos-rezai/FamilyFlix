@@ -291,6 +291,7 @@ describe('GET /api/settings — not widened', () => {
       'tmdbRatings',
       'qualityTags',
       'leadGenreOnly',
+      'halfStarBands',
       'startTab',
       'movieRowView',
       'seriesRowView',

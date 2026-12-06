@@ -36,6 +36,13 @@ export interface DisplayPreferenceApi {
   /** Turn it on or off, on `setUltrawideMargins`' bargain. Never rejects. */
   setLeadGenreOnly: (on: boolean) => Promise<void>;
   /**
+   * The household's _Half-star rating filter_ (**Half-star bands**): `null`
+   * until the same read lands, the stored value after.
+   */
+  halfStarBands: boolean | null;
+  /** Turn it on or off, on `setUltrawideMargins`' bargain. Never rejects. */
+  setHalfStarBands: (on: boolean) => Promise<void>;
+  /**
    * The household's **Start tab**: `null` until the same read lands, the
    * stored tab after.
    */
@@ -67,8 +74,8 @@ export const DisplayPreferenceContext =
 
 /**
  * `{ ultrawideMargins, setUltrawideMargins, tmdbRatings, setTmdbRatings,
- * qualityTags, setQualityTags, leadGenreOnly, setLeadGenreOnly, startTab,
- * setStartTab, movieRowView, setMovieRowView, seriesRowView,
+ * qualityTags, setQualityTags, leadGenreOnly, setLeadGenreOnly,
+ * halfStarBands, setHalfStarBands, startTab, setStartTab, movieRowView, setMovieRowView, seriesRowView,
  * setSeriesRowView }` off the app-level
  * `DisplayPreferenceProvider`. The provider is mounted in `App`, so a consumer
  * outside one is a wiring mistake, and a silent `null` would hide it: it
