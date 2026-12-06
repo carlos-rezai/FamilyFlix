@@ -54,6 +54,7 @@ export const SeriesNote = styled.div`
 `;
 
 export const Star = styled.span`
+  display: inline-flex;
   color: ${({ theme }) => theme.colors.accent};
 `;
 

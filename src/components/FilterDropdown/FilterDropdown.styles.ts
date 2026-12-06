@@ -62,9 +62,9 @@ export const Pill = styled.button`
 
 /** The accent star the rating filter wears where its caption would sit. */
 export const Star = styled.span`
+  display: inline-flex;
   margin-right: -2px;
   color: ${({ theme }) => theme.colors.accent};
-  font-size: 15px;
 `;
 
 /** The leading caption — "Genre", quieter and smaller than the value it names. */

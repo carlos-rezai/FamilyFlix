@@ -61,3 +61,4 @@ export { BangTriangleIcon } from './Icon/BangTriangleIcon';
 export { CrossCircleIcon } from './Icon/CrossCircleIcon';
 export { ArrowUpIcon } from './Icon/ArrowUpIcon';
 export { PlusIcon } from './Icon/PlusIcon';
+export { StarIcon, type StarIconProps } from './Icon/StarIcon';

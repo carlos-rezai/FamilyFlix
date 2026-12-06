@@ -7,7 +7,7 @@ import {
   type EnrichScope,
   type TitleReference,
 } from '@/types';
-import { Button, Chip, DatabaseIcon, FolderIcon } from '@/primitives';
+import { Button, Chip, DatabaseIcon, FolderIcon, StarIcon } from '@/primitives';
 import {
   enrichmentEstimate,
   layoutLine,
@@ -170,8 +170,11 @@ export function EnrichmentSetup({
           ))}
         </Chips>
         <RatingNote>
-          <Star>★</Star>Your household rating is yours. TMDB’s score is stored
-          beside it, never over it.
+          <Star>
+            <StarIcon size={13} />
+          </Star>
+          Your household rating is yours. TMDB’s score is stored beside it,
+          never over it.
         </RatingNote>
         <SeriesNote>
           Series get the same fields at show level, plus episode titles, air

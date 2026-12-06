@@ -1,23 +1,15 @@
 import { useState, type FocusEvent } from 'react';
 
+import { StarIcon } from '@/primitives';
 import { starFill, toScoreLabel } from '@/utils';
 
-import {
-  Root,
-  Stars,
-  Star,
-  StarFill,
-  StarGlyph,
-  Segment,
-  Value,
-  Tag,
-} from './RatingPicker.styles';
+import { Root, Stars, Star, Segment, Value, Tag } from './RatingPicker.styles';
 
 export interface RatingPickerProps {
   /** The stored rating as a 0–100 percent; `null` when the movie is unrated. */
   value: number | null;
   /**
-   * Each star's square box in px; the glyph is centred in it, and the
+   * Each star's square box in px; the star fills it, and the
    * strip's gap and hit areas scale off it.
    */
   size?: number;
@@ -35,8 +27,6 @@ export interface RatingPickerProps {
 
 /** The prototype's star size; the meta line asks for 20. */
 const DEFAULT_SIZE = 30;
-
-const STAR = '★';
 
 /** Five stars, drawn left to right. */
 const STARS = [1, 2, 3, 4, 5];
@@ -161,10 +151,7 @@ export function RatingPicker({
       >
         {STARS.map((nth) => (
           <Star key={nth} $size={size}>
-            {STAR}
-            <StarFill $fill={starFill(shown, nth)} aria-hidden="true">
-              <StarGlyph $size={size}>{STAR}</StarGlyph>
-            </StarFill>
+            <StarIcon size={size} filled={starFill(shown, nth)} />
             {HALVES.map((half) => {
               const percent = percentOf(nth, half);
               const clears = percent === value;

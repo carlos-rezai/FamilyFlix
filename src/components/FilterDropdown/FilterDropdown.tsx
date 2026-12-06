@@ -1,4 +1,5 @@
 import type { FilterOption } from '@/types';
+import { StarIcon } from '@/primitives';
 
 import { MenuItem } from '../Menu/Menu';
 import { Root, Pill, Star, Caption, Chevron } from './FilterDropdown.styles';
@@ -22,7 +23,7 @@ export interface FilterDropdownProps {
   drawnValue?: string;
   /** The rows of the panel, in the order they should appear. */
   options: FilterOption[];
-  /** Draws the rating filter's accent ★ where the caption would sit. */
+  /** Draws the rating filter's accent star where the caption would sit. */
   leadingStar?: boolean;
   /** How wide the panel opens, in px. */
   menuWidth?: number;
@@ -64,12 +65,10 @@ export function FilterDropdown({
           // and the value.
           aria-label={`${label}: ${value}`}
         >
-          {/* The space keeps the star apart from the value in the pill's
-              text; the flex row drops it from layout, where `gap` spaces. */}
           {leadingStar ? (
-            <>
-              <Star aria-hidden="true">★</Star>{' '}
-            </>
+            <Star aria-hidden="true">
+              <StarIcon size={14} />
+            </Star>
           ) : null}
           {showLabel ? <Caption aria-hidden="true">{label}</Caption> : null}
           {drawnValue}

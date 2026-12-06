@@ -1,20 +1,13 @@
 import type { ScoreScale } from '@/types';
 import { starFill, toPercentLabel, toScoreLabel } from '@/utils';
 
-import {
-  Root,
-  Stars,
-  Star,
-  StarFill,
-  StarGlyph,
-  Value,
-  Tag,
-} from './StarRating.styles';
+import { StarIcon } from '../Icon/StarIcon';
+import { Root, Stars, Value, Tag } from './StarRating.styles';
 
 export interface StarRatingProps {
   /** Fill amount as a 0–100 percent, or `null` when the movie is unrated. */
   rating: number | null;
-  /** Each star's square box in px; the glyph is centred in it. */
+  /** Each star's square box in px. */
   size?: number;
   /**
    * Append the value: the **Score label**, out of ten (e.g. "5.4"), or the
@@ -27,14 +20,11 @@ export interface StarRatingProps {
   tag?: string;
 }
 
-const STAR = '★';
-
 /** Five stars, drawn left to right. */
 const STARS = [1, 2, 3, 4, 5];
 
 /**
- * Display-only 5-star rating: five boxed stars, each with its accent overlay
- * clipped to `starFill`, so a score is drawn at its exact value (a 5.4 fills
+ * Display-only 5-star rating: five `StarIcon`s, each `filled` by `starFill`, so a score is drawn at its exact value (a 5.4 fills
  * two stars and 70% of the third), spaced by the flex gap rather than
  * letter-spacing. The optional number is the **Score label**, the rating out of
  * ten to one decimal. This atom never captures input (see `RatingPicker` for
@@ -64,12 +54,7 @@ export function StarRating({
     <Root>
       <Stars $size={size}>
         {STARS.map((nth) => (
-          <Star key={nth} $size={size}>
-            {STAR}
-            <StarFill $fill={starFill(clamped, nth)}>
-              <StarGlyph $size={size}>{STAR}</StarGlyph>
-            </StarFill>
-          </Star>
+          <StarIcon key={nth} size={size} filled={starFill(clamped, nth)} />
         ))}
       </Stars>
       {showValue && rating !== null ? (

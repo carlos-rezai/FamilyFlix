@@ -13,10 +13,9 @@ export const Stars = styled.span<{ $size: number }>`
 `;
 
 /**
- * One star. The glyph is the box's own text, dimmed, with the accent-coloured
- * fill clipped over it and the two **Half-star segments** laid on top — the
- * prototype's box exactly, with its bare `<div onClick>` hit areas promoted to
- * real elements.
+ * One star: its `StarIcon` filling the box, the accent reaching it as the
+ * inherited `currentColor`, and the two **Half-star segments** laid on top,
+ * the two halves of the star you see.
  */
 export const Star = styled.span<{ $size: number }>`
   position: relative;
@@ -24,38 +23,20 @@ export const Star = styled.span<{ $size: number }>`
   width: ${({ $size }) => $size}px;
   height: ${({ $size }) => $size}px;
   font-size: ${({ $size }) => $size}px;
-  line-height: ${({ $size }) => $size}px;
-  text-align: center;
-  color: rgba(255, 255, 255, 0.2);
-  cursor: pointer;
-`;
-
-/** How full one star is drawn: the clipped overlay, laid over the dim glyph. */
-export const StarFill = styled.span<{ $fill: number }>`
-  position: absolute;
-  left: 0;
-  top: 0;
-  height: 100%;
-  width: ${({ $fill }) => $fill}%;
-  overflow: hidden;
   color: ${({ theme }) => theme.colors.accent};
-  pointer-events: none;
-`;
+  cursor: pointer;
 
-/**
- * The accent glyph inside the overlay: a full star-wide box, its glyph centred
- * like the dim one, so the two sit exactly on each other however little of it
- * the overlay shows.
- */
-export const StarGlyph = styled.span<{ $size: number }>`
-  display: block;
-  width: ${({ $size }) => $size}px;
-  text-align: center;
+  & > svg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    pointer-events: none;
+  }
 `;
 
 /**
  * One **Half-star segment** — half a star's width of clickable area, sitting
- * over the glyph. It carries no glyph of its own, so the star underneath is
+ * over the star. It draws nothing of its own, so the star underneath is
  * drawn once whichever half a parent is aiming at.
  */
 export const Segment = styled.button<{ $half: 'left' | 'right' }>`
