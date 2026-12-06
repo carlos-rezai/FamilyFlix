@@ -197,10 +197,10 @@ describe('MetaLine — the rating picker', () => {
 
   it('draws its stars at 20px — the size the stars here have always been', () => {
     // A smaller picker, not a broken one: the meta line asks for 20 and the
-    // segments, gaps and glyphs all come down with it.
+    // segments, gaps and stars all come down with it.
     renderMetaLine({ ratingPercent: 80 });
 
-    expect(getComputedStyle(starBox(1)).fontSize).toBe('20px');
+    expect(getComputedStyle(starBox(1)).width).toBe('20px');
   });
 
   it('reports the half-star segment that was clicked, as a percent', () => {

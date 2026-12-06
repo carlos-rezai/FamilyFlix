@@ -22,7 +22,6 @@ export const Star = styled.span<{ $size: number }>`
   flex: 0 0 auto;
   width: ${({ $size }) => $size}px;
   height: ${({ $size }) => $size}px;
-  font-size: ${({ $size }) => $size}px;
   color: ${({ theme }) => theme.colors.accent};
   cursor: pointer;
 
