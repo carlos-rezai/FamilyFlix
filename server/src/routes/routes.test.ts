@@ -1459,7 +1459,7 @@ describe('GET /api/home?rating= — a rating the route cannot read', () => {
 
 // --- Rating bands, phase 2 (issue #779): `?rating=from` or `from-below` -----
 
-describe('GET /api/home?rating= — a Rating band', () => {
+describe('GET /api/home: a Rating band in ?rating=', () => {
   /** The rated library, and a household 10 to sit in the top band alone. */
   function addBandedLibrary(storage: LibraryStorage): void {
     addRatedLibrary(storage);

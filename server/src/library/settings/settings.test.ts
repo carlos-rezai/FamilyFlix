@@ -1047,7 +1047,7 @@ describe('library: leadGenreOnly / setLeadGenreOnly, the Lead genre only prefere
   });
 });
 
-// 83: Rating bands, Phase 3 (issue #780): the household's **Half-star bands**
+// 83, Rating bands, Phase 3 (issue #780): the household's **Half-star bands**
 // preference, `half-star-bands` in the same `settings` table, stored as
 // `'1'` / `'0'`. `settings()` answers it as `halfStarBands` with the default
 // (off) applied when the row is absent; `setHalfStarBands` is an upsert,

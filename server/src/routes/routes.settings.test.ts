@@ -1944,7 +1944,7 @@ describe('POST /api/settings/lead-genre-only', () => {
   );
 });
 
-// 83: Rating bands, Phase 3 (issue #780): `GET /api/settings` carries
+// 83, Rating bands, Phase 3 (issue #780): `GET /api/settings` carries
 // `halfStarBands`, off when no row is stored; `POST /api/settings/half-star-bands
 // { value: boolean }` is the `lead-genre-only` route's twin, a **Single-signal
 // write** echoing `200 { value }` and refusing anything but a boolean with a
