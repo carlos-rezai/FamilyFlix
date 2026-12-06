@@ -41,8 +41,9 @@ export function ratingBandParam(band: RatingBand): string {
  * the library feature to build the request, and they must agree exactly.
  *
  * Only either mode's chip reads as a band, so a band held across a flip of
- * the switch still reads, and everything else is none: absent, empty, a
- * log-82 floor such as `7.5`, a band no chip offers, a backwards one or junk.
+ * the switch still reads, and everything else is none: absent, empty, an old
+ * saved link's single number such as `7.5`, a band no chip offers, a
+ * backwards one or junk.
  * The URL can never narrow the library behind a pill saying _All ratings_.
  */
 export function parseRatingBand(value: string | null): RatingBand | undefined {

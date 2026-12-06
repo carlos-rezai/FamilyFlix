@@ -47,10 +47,12 @@ export function shownRatingSql(alias: string, tmdbRatings: boolean): string {
 }
 
 /**
- * A **Rating band**'s term over the {@link shownRatingSql} it reads: the
- * Shown rating from `from` and, with a `below`, under it. The top band is
- * `from` alone. An **Unrated** title's `NULL` passes no comparison, so it is
- * in no band. Half-point edges are exact in binary, so no tolerance.
+ * A **Rating band**'s term over the {@link shownRatingSql} it reads, the
+ * movie and series browses alike: `shown >= from` and, with a `below`,
+ * `AND shown < below`. The top band is `from` alone. An **Unrated** title's
+ * `NULL` passes no comparison, so it is in no band. Half-point edges are
+ * exact in binary and TMDB scores are stored to one decimal, so no
+ * tolerance: a 5.9 is in `4-6`, a 6.0 in `6-8`.
  */
 export function ratingBandSql(
   shown: string,

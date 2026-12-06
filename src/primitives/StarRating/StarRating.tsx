@@ -24,10 +24,13 @@ export interface StarRatingProps {
 const STARS = [1, 2, 3, 4, 5];
 
 /**
- * Display-only 5-star rating: five `StarIcon`s, each `filled` by `starFill`, so a score is drawn at its exact value (a 5.4 fills
- * two stars and 70% of the third), spaced by the flex gap rather than
- * letter-spacing. The optional number is the **Score label**, the rating out of
- * ten to one decimal. This atom never captures input (see `RatingPicker` for
+ * Display-only 5-star rating: five `StarIcon`s, each `filled` by `starFill`,
+ * so a score is drawn at its exact value (a 5.4 fills two stars and 70% of
+ * the third, a 3½ exactly half the fourth), spaced by the flex gap. The
+ * optional number is the **Score label**, the rating out of ten to one
+ * decimal (`8.7`), or under `valueScale="percent"` the **Percent label**
+ * (`87%`); the atom prints whichever it is handed and never reads the
+ * household's switch. This atom never captures input (see `RatingPicker` for
  * the interactive one).
  *
  * An unrated movie (`null`) and one scored nought are different facts, so the

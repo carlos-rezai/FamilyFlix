@@ -12,8 +12,8 @@ const sameBand = (a: RatingBand, b: RatingBand) =>
   a.from === b.from && a.below === b.below;
 
 /**
- * A chip's label, in stars: the top band `5`; a whole-star band its floor and
- * a plus (`3+`); a half-star band its floor alone (`2.5`, `0`).
+ * A chip's label, in stars: the top band `5`; a whole-star band its lowest
+ * star and a plus (`3+`); a half-star band its lowest star alone (`2.5`, `0`).
  */
 function chipLabel(band: RatingBand): string {
   const stars = String(band.from / 2);
@@ -30,9 +30,10 @@ const isChip = (band: RatingBand) =>
   );
 
 /**
- * What the pill shows for the **Rating band** the URL is carrying: the chip's
- * label in either mode, so a band held across a flip of the switch still names
- * itself, or "All ratings" for none.
+ * What the pill shows after its `StarIcon` for the **Rating band** the URL is
+ * carrying: the chip's label in either mode, so a band held across a flip of
+ * the switch still names itself, or "All ratings" for none. The pill draws
+ * its star, then `3+` or `All ratings`, and is named `Rating: 3+`.
  */
 export function ratingLabel(band: RatingBand | undefined): string {
   return band !== undefined && isChip(band) ? chipLabel(band) : ALL_RATINGS;

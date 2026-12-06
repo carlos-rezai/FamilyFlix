@@ -85,9 +85,12 @@ function segmentLabel(percent: number): string {
 }
 
 /**
- * The interactive 5-star rating — the display `StarRating` renders, made
- * clickable in half-star steps. Ten **Half-star segments** span the row, so
- * "three and a half" stops being something a parent has to round away from.
+ * The interactive 5-star rating: the display `StarRating` renders, made
+ * clickable in half-star steps. Each star is one `StarIcon` filled by
+ * `starFill`, and its two **Half-star segments** are the two halves of the
+ * star you see: the left half of the fourth sets a 3½, drawn as exactly half
+ * the fourth star filled. Ten segments span the row, so "three and a half"
+ * stops being something a parent has to round away from.
  *
  * It is **controlled**: a click is a request, and the value that comes back is
  * the caller's answer, so the stars can never claim a rating the server never
@@ -113,7 +116,8 @@ function segmentLabel(percent: number): string {
  * through `starFill`, the label its **Score label** out of ten (`7.4 / 10`)
  * with its tag after it. It is never the value. A click on its own segment
  * adopts it as the household's rating, and no segment ever offers it as a
- * clear.
+ * clear. Its label stays out of ten (`/ 10`) whatever the _Half-star rating
+ * filter_ says: the percent is the Poster card's, not the picker's.
  *
  * It speaks percent in both directions, exactly as `StarRating` does: a
  * molecule that is meant to know nothing about the domain must not start

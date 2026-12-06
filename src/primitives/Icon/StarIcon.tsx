@@ -3,13 +3,13 @@ import { useId } from 'react';
 import { IconBase, type IconProps } from './IconBase';
 
 /**
- * The star traced from the `★` glyph on the 24×24 box, its left and right
- * points on the box's edges, so a share of the box is that share of the star.
+ * The star on the 24×24 box, its left and right points on the box's edges, so
+ * a share of the box's width is that share of the star.
  */
 const STAR_PATH =
   'M12 0.59L14.83 9.31L24 9.31L16.58 14.69L19.42 23.41L12 18.02L4.58 23.41L7.42 14.69L0 9.31L9.17 9.31Z';
 
-/** The unfilled share of a star: the dim white the old glyph was drawn in. */
+/** The unfilled share of a star: a dim white over any background. */
 const REST = 'rgba(255, 255, 255, 0.22)';
 
 export type StarIconProps = IconProps & {
@@ -18,9 +18,13 @@ export type StarIconProps = IconProps & {
 };
 
 /**
- * One star, filled `filled`% from the left in `currentColor` and the rest in
- * a dim white: a hard split, its gradient's two stops at the same offset. The
- * gradient id comes from `useId`, so stars on one screen never share one.
+ * The one star the app draws: every `StarRating` strip, the `RatingPicker`'s
+ * stars, the Rating pill's leading star and the Enrichment note's. Filled
+ * `filled`% from the left (100 by default) in `currentColor`, the rest in a
+ * dim white: a hard split, its gradient's two stops at the same offset, so a
+ * 3½ fills exactly half the fourth star. How much each star of a strip fills
+ * is `starFill`'s rule, not this atom's. The gradient id comes from `useId`,
+ * so stars on one screen never share one.
  */
 export function StarIcon({ filled = 100, ...props }: StarIconProps) {
   const id = useId();

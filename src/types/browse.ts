@@ -97,7 +97,11 @@ export const DEFAULT_MOVIE_SORT: MovieSort = 'recently-added';
 /**
  * A **Rating band**: the **Shown ratings** from `from` up to just below
  * `below`, in **Points**. The top band has no `below` and is `from` alone, a
- * 10 and nothing else.
+ * 10 and nothing else. On the wire it is `?rating=from-below`, or `from`
+ * alone for the top band (`?rating=4-6` is 2.0 to 2.9 stars). The Rating
+ * filter's chips are its whole-star bands (two Points wide) or, under the
+ * _Half-star rating filter_, its half-star bands (one Point wide); the
+ * **Unrated** are in no band.
  */
 export interface RatingBand {
   from: number;

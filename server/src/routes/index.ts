@@ -538,9 +538,10 @@ function bandEnd(value: string): number | null {
 /**
  * A `?rating=` value read as a **Rating band**: `from` alone (the top band's
  * shape) or `from-below`, both in **Points** on the 0–10 scale with `from`
- * under `below`; `null` for anything else. The chips the dropdown offers are
- * that control's vocabulary, not this endpoint's: `/home` stays a general API
- * over the whole scale.
+ * under `below`; `null` for anything else, which the caller answers with a
+ * `400`. The chips the dropdown offers are that control's vocabulary, not
+ * this endpoint's: `/home`, `/series` and the rows routes stay a general API
+ * over the whole scale. The server never reads the _Half-star rating filter_.
  */
 function parseRatingBand(value: string): RatingBand | null {
   const parts = value.split('-');
@@ -590,8 +591,8 @@ function libraryQueryOr400(req: Request, res: Response): LibraryQuery | null {
       res.status(400).json({ error: `Invalid rating: ${ratingParam}` });
       return null;
     }
-    // A bare `0` is All ratings, not a floor of nought, which would drop
-    // every Unrated title.
+    // A bare `0` is All ratings, not the top-band shape from nought up, which
+    // would drop every Unrated title.
     if (band.below !== undefined || band.from > 0) {
       query.ratingBand = band;
     }

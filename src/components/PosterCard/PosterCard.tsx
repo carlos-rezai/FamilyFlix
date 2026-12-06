@@ -53,7 +53,11 @@ const FAVORITE_SIZE = 34;
  * The library's primary tile — a 2:3 poster (real art, or the **Default
  * poster** with the title overlaid), a favorite toggle, a watched
  * badge or in-progress bar, and the title + star rating below, with the
- * **Video quality** tag at the Star row's end when there is one.
+ * **Video quality** tag at the Star row's end when there is one. The rating
+ * prints as its movie's `scoreScale` says: out of ten (`8.7`), or as a
+ * percent (`87%`) under the _Half-star rating filter_, the `TMDB` tag after
+ * either when the rating is TMDB's. The card is handed the scale and never
+ * reads the switch.
  * Presentational: it renders a `PosterCardMovie` and emits `onOpen` /
  * `onToggleFavorite`, and `onWarm` when the pointer enters it or it takes
  * focus. Its poster is a **Lazy poster**: asked for only as the card nears

@@ -10,12 +10,14 @@ import { Card, GroupHeading, Row, RowDesc, RowTitle } from '../section.styles';
  * heading** over one **Section card** holding six rows: _Ultrawide margins_,
  * _Fill in ratings from TMDB_, _Show video quality_, _First genre only_,
  * _Half-star rating filter_ (each a title, its line and the `Toggle` on the
- * right) and _Start on_, whose
- * **Pill tabs** choose the **Start tab** with no snackbar. _Show video
- * quality_ turns the **Quality tag** on the posters on or off; _First genre
- * only_ is **Lead genre only**, read by the server, so it changes nothing here
- * but its own switch. _Half-star rating filter_ is **Half-star bands**, and its
- * whole row waits for the read. All read and write through
+ * right) and _Start on_, whose **Pill tabs** choose the **Start tab** with no
+ * snackbar. _Show video quality_ turns the **Quality tag** on the posters on
+ * or off; _First genre only_ is **Lead genre only**, read by the server, so
+ * it changes nothing here but its own switch. _Half-star rating filter_ is
+ * **Half-star bands**, off by default: on, the Rating filter lists the
+ * half-star chips (`5`, `4.5` down to `0`) and the Poster cards print their
+ * ratings as percents; the server never reads it. Its whole row waits for
+ * the read. All read and write through
  * `useDisplayPreference`, so the **Content frame** follows a press at once.
  * Each control is not drawn while its value is `null`: **Blank until it
  * lands**.
