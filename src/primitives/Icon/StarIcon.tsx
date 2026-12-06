@@ -24,11 +24,11 @@ export type StarIconProps = IconProps & {
  * dim white: a hard split, its gradient's two stops at the same offset, so a
  * 3½ fills exactly half the fourth star. How much each star of a strip fills
  * is `starFill`'s rule, not this atom's. The gradient id comes from `useId`,
- * so stars on one screen never share one.
+ * stripped as `LogoLoader`'s are, so stars on one screen never share one.
  */
 export function StarIcon({ filled = 100, ...props }: StarIconProps) {
   const id = useId();
-  const gradientId = `star-fill-${id.replace(/:/g, '')}`;
+  const gradientId = `star-fill-${id.replace(/[^A-Za-z0-9_-]/g, '')}`;
   return (
     <IconBase {...props}>
       <defs>
