@@ -336,3 +336,53 @@ flowchart LR
 - **Out of scope:** a minimum alongside the bands, Unrated as a chip of its
   own, a finer grain, the picker's segments, the Genre page (its query has
   no rating, as before).
+
+## Amendment: the card's number
+
+Held the same day, before any build, at the maintainer's request: under
+**Half-star bands** a **Poster card** prints its rating as a percent beside
+the stars; by default it prints the score out of ten, as log 82 left it
+(`8.7`). These answers add to the ones above. Where Q1 and Q11 say the
+**Score label** is untouched and word the switch's line, Q20 and Q24 now
+apply.
+
+20. **What does a card print?** ✅ **By the switch.** Off: the **Score
+    label**, `8.7`, unchanged. On: the **Percent label**, the **Shown
+    rating** as a whole percent of the scale, `87%` (points × 10, rounded;
+    a household 3½ ★ `70%`). Still nothing when **Unrated**, still the
+    `TMDB` tag after a TMDB one. ❌ Percent to one decimal: TMDB's one
+    decimal of points is already a whole percent.
+
+21. **Where?** ✅ **Poster cards only**, Movies and Series, every row and
+    grid that draws one. The **Series page**'s meta line keeps the Score
+    label and the **Rating picker** keeps `8.7 / 10`: the request names the
+    card, and the picker writes in half stars, whose label is the scale it
+    sets. ❌ Every strip: a later step can widen it if the household asks.
+
+22. **How does a card know?** ✅ **Card preferences.** `CardPreferences`
+    gains `halfStarBands`, read in `useCardPreferences` as `true` only once
+    the settings read has landed on, as its siblings are. The mappers
+    (`view`, `seriesCardView`) set `PosterCardMovie.scoreScale: 'points' |
+'percent'`; `PosterCard` hands it to `StarRating` as `valueScale`
+    (default `'points'`), so the primitive and the molecule stay without
+    domain knowledge. Before the read lands a card prints points, the
+    convention every card preference follows. ❌ Holding the number back
+    until it lands: no other card field waits, and the stars and number
+    would arrive apart.
+
+23. **The unit?** ✅ `toPercentLabel(percent)` in `src/utils/toPercentLabel/`,
+    `` `${Math.round(percent)}%` ``, beside `toScoreLabel`; `StarRating`
+    picks one by `valueScale`. ❌ A second argument on `toScoreLabel`: the
+    **Score label** is points by definition.
+
+24. **The switch's line?** ✅ Title unchanged, _Half-star rating filter_;
+    line: _Pick ratings by half stars, so 2.5 shows titles from 2.5 to 2.9
+    stars, and show each poster's rating as a percent. Off, the filter picks
+    whole stars and posters show the score out of ten._
+
+25. **Proof and prototype?** ✅ `toPercentLabel.test.ts`; `StarRating` both
+    scales; `PosterCard` passing its scale; the mappers and
+    `useCardPreferences` with the flag on and off. Phase 1 also amends
+    `mol.PosterCard.dc.html` and `prim.StarRating.dc.html` (the percent
+    form) and `COMPONENT-SPEC.md`'s PosterCard section. The plan's phase 3
+    (the switch) carries it.

@@ -162,7 +162,7 @@ grilled; once it ships, it is one line and a link.
 62. ✅ **Second genre**: on a Genre page, a _Then_ pill keeps the titles whose genres begin with the page's Genre and the pick, and a second picks a third the same way ([log 80](design-logs/80-second-genre.md)).
 63. ✅ **Lead genre only**: a household switch, _First genre only_, under which a title sits under its first genre alone, every genre count following it, Movies and Series alike ([log 81](design-logs/81-lead-genre-only.md)).
 64. ✅ **Precise ratings**: every star strip, cards, pages and the _Your rating_ picker, fills star by star to the exact Shown rating, TMDB's score unrounded, and prints it out of ten (`5.4`, `7.0 / 10`, `7.4 / 10 TMDB`); the Rating filter asks for `8.5+` down to `5.0+` in half points and _Highest rated_ sorts on that same unrounded score, Movies and Series alike ([log 82](design-logs/82-precise-ratings.md)).
-65. 🚧 **Rating bands**: the Rating filter picks one whole star at a time (`5`, `4+` … `0+`, `3+` showing 3.0 to 3.9 stars), or half stars under a Display switch, _Half-star rating filter_, and every star is an SVG `StarIcon` filled to the share you see ([log 83](design-logs/83-rating-bands.md)).
+65. 🚧 **Rating bands**: the Rating filter picks one whole star at a time (`5`, `4+` … `0+`, `3+` showing 3.0 to 3.9 stars), or half stars under a Display switch, _Half-star rating filter_, which also prints each poster's rating as a percent (`87%`, else `8.7`), and every star is an SVG `StarIcon` filled to the share you see ([log 83](design-logs/83-rating-bands.md)).
 66. ⏳ **End-to-end tests**: Playwright drives the built Electron app
     (`_electron.launch`) the way the family uses it, beside the Vitest
     suites, which stop at the server and the components.
