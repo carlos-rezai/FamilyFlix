@@ -88,6 +88,8 @@
               rating="{{ rating }}"
               size="13"
               show-value="{{ true }}"
+              value-scale="{{ scoreScale }}"
+              tag="{{ ratingTag }}"
               hint-size="120px,18px"
             ></dc-import>
             <sc-if value="{{ hasQuality }}" hint-placeholder-val="{{ true }}"
@@ -104,17 +106,23 @@
     <script
       type="text/x-dc"
       data-dc-script
-      data-props='{"$preview":{"width":210,"height":360},"movie":{"editor":null,"default":{"title":"Comet Season","g1":"#1f2a3a","g2":"#3a6a8a","rating":80,"watched":false,"progress":64,"favorite":false,"posterUrl":null,"quality":"1080p"},"tsType":"PosterCardMovie"},"onOpen":{"editor":null,"tsType":"() =&gt; void"},"onToggleFav":{"editor":null,"tsType":"() =&gt; void"}}'
+      data-props='{"$preview":{"width":210,"height":360},"movie":{"editor":null,"default":{"title":"Comet Season","g1":"#1f2a3a","g2":"#3a6a8a","rating":87,"ratingSource":"tmdb","scoreScale":"points","watched":false,"progress":64,"favorite":false,"posterUrl":null,"quality":"1080p"},"tsType":"PosterCardMovie"},"onOpen":{"editor":null,"tsType":"() =&gt; void"},"onToggleFav":{"editor":null,"tsType":"() =&gt; void"}}'
     >
       class Component extends DCLogic {
         renderVals(){
-          const m=this.props.movie||{title:'Comet Season',g1:'#1f2a3a',g2:'#3a6a8a',rating:80,watched:false,progress:64,favorite:false};
+          const m=this.props.movie||{title:'Comet Season',g1:'#1f2a3a',g2:'#3a6a8a',rating:87,ratingSource:'tmdb',scoreScale:'points',watched:false,progress:64,favorite:false};
           const fav=m.favorite??false;
           const watched=m.watched??false;
           const progress=Math.max(0,Math.min(100,m.progress??0));
           const inProgress=!watched && progress>0;
           // The Video quality tag: at the Star row's end, none when null.
           const quality=m.quality??null;
+          // The number beside the stars (log 83): by default the Score label,
+          // 8.7; under Half-star bands (scoreScale 'percent') the Percent
+          // label, 87%. Either way the TMDB tag follows a TMDB rating, and an
+          // Unrated card prints no number. StarRating draws it as valueScale.
+          const scoreScale=m.scoreScale??'points';
+          const ratingTag=m.ratingSource==='tmdb'?'TMDB':'';
           // The Default poster: no posterUrl draws the gradient with the
           // Wordmark centred on both axes, at 11% of the tile's shorter side
           // (11cqmin — about 23px here), 90% opaque, under the title
@@ -125,7 +133,7 @@
           return {
             onOpen:this.props.onOpen,
             onFav:(e)=>{ if(e&&e.stopPropagation)e.stopPropagation(); this.props.onToggleFav&&this.props.onToggleFav(); },
-            title:m.title??'Untitled', rating:m.rating??0,
+            title:m.title??'Untitled', rating:m.rating===undefined?0:m.rating, scoreScale, ratingTag,
             favorite:fav, notFavorite:!fav, watched, inProgress, progress, noPoster:!posterUrl,
             quality:quality??'', hasQuality:quality!==null,
             rootStyle:{width:'100%',cursor:'pointer'},

@@ -13,9 +13,7 @@
       <span style="{{ rootStyle }}">
         <span style="{{ starsStyle }}"
           ><sc-for list="{{ stars }}" as="st" hint-placeholder-count="5"
-            ><span style="{{ st.boxStyle }}"
-              >★<span style="{{ st.fillStyle }}">★</span></span
-            ></sc-for
+            ><span style="{{ st.boxStyle }}">{{ st.icon }}</span></sc-for
           ></span
         >
         <sc-if value="{{ showValue }}" hint-placeholder-val="{{ true }}"
@@ -29,36 +27,53 @@
     <script
       type="text/x-dc"
       data-dc-script
-      data-props='{"$preview":{"width":200,"height":44},"rating":{"editor":"int","default":54,"min":0,"max":100,"tsType":"number | null"},"size":{"editor":"int","default":18,"min":10,"max":48,"tsType":"number"},"showValue":{"editor":"boolean","default":true,"tsType":"boolean"},"tag":{"editor":"text","default":"","tsType":"string"}}'
+      data-props='{"$preview":{"width":200,"height":44},"rating":{"editor":"int","default":54,"min":0,"max":100,"tsType":"number | null"},"size":{"editor":"int","default":18,"min":10,"max":48,"tsType":"number"},"showValue":{"editor":"boolean","default":true,"tsType":"boolean"},"valueScale":{"editor":"enum","options":["points","percent"],"default":"points","tsType":"&apos;points&apos; | &apos;percent&apos;"},"tag":{"editor":"text","default":"","tsType":"string"}}'
     >
-      // Five stars, each a size-square box: the dim glyph centred, an accent
-      // overlay clipped to that star's own fill. Star n fills
-      // clamp(rating / 20 - (n - 1), 0, 1) of itself, unrounded, so a 5.4
-      // (54) fills two stars and 70% of the third. The gap spaces them, never
-      // letter-spacing, so 50% lands on a glyph's middle.
-      // The Score label is the rating out of ten to one decimal: 5.4, 7.0,
-      // a stored 0 as 0.0. Unrated (null) keeps the dim stars, drops the
-      // number and the tag. `tag` (TMDB) follows the number.
+      // StarIcon (log 83): one SVG star traced from the glyph on a 24x24 box,
+      // its left and right points on the box's edges (x 0 and x 24), so a
+      // percent of the box is that percent of the star you see. `filled`
+      // (0-100) is a hard left-to-right split: a linearGradient with two stops
+      // at the same offset, the filled share currentColor, the rest a dim
+      // white. Each gradient gets its own id, so two stars never share one.
+      const STAR = 'M12 0.59L14.83 9.31L24 9.31L16.58 14.69L19.42 23.41L12 18.02L4.58 23.41L7.42 14.69L0 9.31L9.17 9.31Z';
+      const DIM = 'rgba(255, 255, 255, 0.22)';
+      const starIcon = (h, id, size, filled) => h('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', 'aria-hidden': true, style: { display: 'block' } },
+        h('defs', null, h('linearGradient', { id, x1: 0, y1: 0, x2: 1, y2: 0 },
+          h('stop', { offset: filled + '%', stopColor: 'currentColor' }),
+          h('stop', { offset: filled + '%', stopColor: DIM }))),
+        h('path', { d: STAR, fill: 'url(#' + id + ')' }));
+
+      // Five StarIcons, each size px square, star n filled
+      // starFill(rating, n) = clamp(rating / 20 - (n - 1), 0, 1) of itself,
+      // unrounded: a 5.4 (54) fills two stars and 70% of the third; a
+      // household 3½ ★ (70) fills the fourth to x 12, its point and its
+      // notch, exactly half the star at any size. The gap spaces them.
+      // The number is the Score label by default (valueScale 'points'):
+      // out of ten to one decimal, 5.4, 7.0, a stored 0 as 0.0. With
+      // valueScale 'percent' it is the Percent label: the rating as a whole
+      // percent, 87%, a 3½ ★ 70%. Unrated (null) keeps five dim stars and
+      // drops the number and the tag. `tag` (TMDB) follows either number.
       class Component extends DCLogic {
+        uid = 'sr' + Math.random().toString(36).slice(2, 8);
         renderVals(){
+          const h = React.createElement;
           const raw = this.props.rating;
           const unrated = raw == null;
           const rating = unrated ? 0 : Math.max(0, Math.min(100, raw));
           const size = this.props.size ?? 14;
           const tag = this.props.tag ?? '';
+          const percent = (this.props.valueScale ?? 'points') === 'percent';
           const fill = n => Math.max(0, Math.min(1, rating/20 - (n-1))) * 100;
           const stars = [1,2,3,4,5].map(n => ({
-            boxStyle:{position:'relative',display:'inline-block',width:size+'px',height:size+'px',fontSize:size+'px',lineHeight:size+'px',textAlign:'center',color:'rgba(255,255,255,.22)',flex:'0 0 auto'},
-            // The overlay is the whole box, its glyph centred like the dim one,
-            // clipped from the right: the two glyphs sit exactly on each other.
-            fillStyle:{position:'absolute',inset:0,textAlign:'center',color:'var(--color-accent)',clipPath:'inset(0 '+(100-fill(n))+'% 0 0)'},
+            boxStyle:{display:'inline-block',width:size+'px',height:size+'px',color:'var(--color-accent)',flex:'0 0 auto'},
+            icon:starIcon(h, this.uid + 'g' + n, size, fill(n)),
           }));
           return {
             rootStyle:{display:'inline-flex',alignItems:'center',gap:'6px'},
             starsStyle:{display:'inline-flex',alignItems:'center',gap:Math.round(size*0.14)+'px'},
             stars,
             showValue:(this.props.showValue ?? false) && !unrated,
-            valueText:(rating/10).toFixed(1),
+            valueText:percent ? Math.round(rating)+'%' : (rating/10).toFixed(1),
             valueStyle:{fontFamily:'var(--font-sans)',fontSize:Math.round(size*0.86)+'px',color:'var(--color-text-faint)'},
             showTag:!unrated && tag !== '',
             tag,

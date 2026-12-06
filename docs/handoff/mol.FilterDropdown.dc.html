@@ -18,16 +18,22 @@
           style-active="transform:scale(.98);transition-duration:60ms"
           style-focus-visible="outline:none;box-shadow:0 0 0 3px var(--color-focus-ring)"
         >
+          <!-- The leading star is a full StarIcon (log 83): the SVG star every
+               strip draws, 14px, in the accent. -->
           <sc-if value="{{ leadingStar }}" hint-placeholder-val="{{ false }}"
-            ><span
-              style="
-                color: var(--color-accent);
-                font-size: 15px;
-                margin-right: -2px;
-              "
-              >★</span
-            ></sc-if
-          >
+            ><svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              aria-hidden="true"
+              style="display: block; flex: 0 0 auto; color: var(--color-accent)"
+            >
+              <path
+                d="M12 0.59L14.83 9.31L24 9.31L16.58 14.69L19.42 23.41L12 18.02L4.58 23.41L7.42 14.69L0 9.31L9.17 9.31Z"
+                fill="currentColor"
+              ></path></svg
+          ></sc-if>
           <sc-if value="{{ hasLabel }}" hint-placeholder-val="{{ true }}"
             ><span style="color: var(--color-text-faint); font-size: 13px"
               >{{ label }}</span

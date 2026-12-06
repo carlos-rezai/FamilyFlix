@@ -244,8 +244,12 @@
         langPool = ['English','Spanish','French','German','Portuguese','Italian','Dutch'];
         sortDefs = [['recent','Recently Added'],['az','Title (A\u2013Z)'],['year','Year'],['unwatched','Unwatched First'],['rating','Highest Rated']];
         ratings = {1:90,2:66,3:70,4:74,5:80,6:90,7:54,8:70,9:60,10:80,11:70,12:90,13:50,14:40,15:80,16:70,17:60,18:50,19:70,20:60,21:60,22:70,23:50};
-        // The Minimum rating in half points, as percents here (85 is 8.5+); the wire carries points.
-        ratingDefs = [['0','All ratings'],['85','8.5+'],['80','8.0+'],['75','7.5+'],['70','7.0+'],['65','6.5+'],['60','6.0+'],['55','5.5+'],['50','5.0+']];
+        // Rating bands (design log 83), strongest first under All ratings. Each value is the band
+        // as the wire and the URL carry it, in points: from-below (?rating=6-8 is 3.0 to 3.9
+        // stars), the top band 10 alone (exactly 5 stars). Whole stars by default; under
+        // Half-star bands each band is half a star wide, its label with no trailing .0 and no +.
+        ratingDefs = [['','All ratings'],['10','5'],['8-10','4+'],['6-8','3+'],['4-6','2+'],['2-4','1+'],['0-2','0+']];
+        halfStarRatingDefs = [['','All ratings'],['10','5'],['9-10','4.5'],['8-9','4'],['7-8','3.5'],['6-7','3'],['5-6','2.5'],['4-5','2'],['3-4','1.5'],['2-3','1'],['1-2','0.5'],['0-1','0']];
         // Simulated playability, so all four Player notices are reachable by pressing Play.
         // Every other title buffers briefly and then plays.
         //
@@ -302,7 +306,7 @@
 
         state = {
           screen:'browse', selectedId:null,
-          search:'', genre:'All Genres', sort:'recent', ratingFilter:'0',
+          search:'', genre:'All Genres', sort:'recent', ratingFilter:'',
           fRating:0, fRatingHover:null,
           openDrop:null, gearOpen:false, editMenuOpen:false, overrides:{}, favorites:[4,12,16],
           genreView:null, genreOther:false, genreKind:'movies', genreSearch:'', genreSecond:null, genreThird:null, detailReturn:'browse',
@@ -316,7 +320,7 @@
           impPhase:'scan', impFound:0, impTotal:0, impDone:0, impCurrent:'', impLog:[], impStartTime:null,
           exportOpen:false, exportFormat:'csv', exportDone:false, resetOpen:false, resetting:false, resetRefusal:null,
           seriesMenuOpen:false, seriesDeleteOpen:false, seriesDeleting:false, enSingleKind:'movie', fFound:[], fFoundPick:0,
-          settingsSubLang:'English', settingsAudioLang:'English', settingsUltrawide:false, settingsShowQuality:true, settingsLeadGenreOnly:false, settingsStartTab:this.launchStartTab,
+          settingsSubLang:'English', settingsAudioLang:'English', settingsUltrawide:false, settingsShowQuality:true, settingsLeadGenreOnly:false, settingsHalfStarBands:false, settingsStartTab:this.launchStartTab,
           codecs:[
             {id:1,name:'H.264 / AVC',exts:['.mp4','.mov','.m4v'],kind:'built-in',size:'—'},
             {id:2,name:'AAC Audio',exts:['.mp4','.m4a'],kind:'built-in',size:'—'},
@@ -416,14 +420,11 @@
         fmtClock(sec){ sec=Math.max(0,Math.floor(sec)); const h=Math.floor(sec/3600),mm=Math.floor(sec%3600/60),ss=sec%60; const p=n=>String(n).padStart(2,'0'); return h>0?`${h}:${p(mm)}:${p(ss)}`:`${mm}:${p(ss)}`; }
         posterStyleOf(m){ return {position:'absolute',inset:0,background:`linear-gradient(155deg, ${m.g1} 0%, ${m.g2} 100%)`}; }
         ratingOf(m){ return this.ratings[m.id]!=null ? this.ratings[m.id] : 0; }
-        // Five stars, each a size-square box: the dim glyph centred, an accent overlay
-        // clipped to that star's own fill, clamp(pct/20 - (n-1), 0, 1), unrounded.
+        // Five StarIcons (design log 83), each size px square, star n filled
+        // clamp(pct/20 - (n-1), 0, 1) of itself, unrounded: prim.StarRating draws them.
         starParts(pct,size){ const fill=n=>Math.max(0,Math.min(1,pct/20-(n-1)))*100; return {
           wrapStyle:{display:'inline-flex',alignItems:'center',gap:Math.round(size*0.14)+'px',flex:'0 0 auto'},
-          stars:[1,2,3,4,5].map(n=>({
-            boxStyle:{position:'relative',display:'inline-block',width:size+'px',height:size+'px',fontSize:size+'px',lineHeight:size+'px',textAlign:'center',color:'rgba(255,255,255,.22)'},
-            fillStyle:{position:'absolute',inset:0,textAlign:'center',color:'var(--color-accent)',clipPath:'inset(0 '+(100-fill(n))+'% 0 0)'},
-          })),
+          stars:[1,2,3,4,5].map(n=>({size,filled:fill(n)})),
         }; }
         // The Score label: the rating out of ten to one decimal (5.4, 7.0).
         starText(pct){ return (pct/10).toFixed(1); }
@@ -432,7 +433,7 @@
           posterStyle:this.posterStyleOf(m), barStyle:{height:'100%',width:m.prog+'%',background:'var(--color-accent)'},
           isWatched:e==='watched', isProgress:e==='progress',
           isFav:this.state.favorites.includes(m.id), notFav:!this.state.favorites.includes(m.id), toggleFav:(ev)=>{ if(ev&&ev.stopPropagation)ev.stopPropagation(); this.toggleFavById(m.id); },
-          card:{title:m.title,g1:m.g1,g2:m.g2,rating:this.ratingOf(m),watched:e==='watched',progress:e==='progress'?m.prog:0,favorite:this.state.favorites.includes(m.id),quality:this.qualityTagOf(m)},
+          card:{title:m.title,g1:m.g1,g2:m.g2,rating:this.ratingOf(m),watched:e==='watched',progress:e==='progress'?m.prog:0,favorite:this.state.favorites.includes(m.id),quality:this.qualityTagOf(m),scoreScale:this.scoreScale()},
           continueCard:{title:m.title,g1:m.g1,g2:m.g2,progress:m.prog,resumeLabel:'Resume \u00b7 '+this.fmtClock(m.runtime*60*m.prog/100)+' of '+this.fmtClock(m.runtime*60)},
           starWrap:this.starParts(this.ratingOf(m),13).wrapStyle, starBoxes:this.starParts(this.ratingOf(m),13).stars, ratingText:this.starText(this.ratingOf(m)),
           resumeLabel:'Resume \u00b7 '+this.fmtClock(m.runtime*60*m.prog/100)+' of '+this.fmtClock(m.runtime*60),
@@ -563,7 +564,12 @@
         allTitlesLabel(tab){ return tab==='series'?'All series':'All movies'; }
 
         sortList(list){ const rank=m=>{const e=this.eff(m);return e==='unwatched'?0:e==='progress'?1:2;}; const s=this.state.sort; return [...list].sort((a,b)=> s==='az'?a.title.localeCompare(b.title): s==='year'?b.year-a.year: s==='rating'?(this.ratingOf(b)-this.ratingOf(a)||b.added-a.added): s==='unwatched'?(rank(a)-rank(b)||b.added-a.added): b.added-a.added); }
-        passRating(m){ return this.ratingOf(m) >= Number(this.state.ratingFilter||0); }
+        // A title is in the picked band when its rating, in points, is from the floor up to just
+        // below the next band's; the top band (10) is 10 alone. The Unrated (no rating here) are
+        // in no band and show under All ratings only.
+        inBand(pct){ const f=this.state.ratingFilter; if(!f) return true; if(pct==null) return false;
+          const [from,below]=f.split('-').map(Number); const pts=pct/10; return below==null ? pts===from : pts>=from && pts<below; }
+        passRating(m){ return this.inBand(this.ratings[m.id]); }
         filteredSorted(){ const q=this.state.search.trim().toLowerCase(); const list=this.rawMovies.filter(m=> this.passRating(m) &&(!q || m.title.toLowerCase().includes(q) || m.syn.toLowerCase().includes(q) || m.genres.join(' ').toLowerCase().includes(q))); return this.sortList(list); }
         genrePageMovies(){ const q=this.state.genreSearch.trim().toLowerCase(); const series=this.state.genreKind==='series'; const chain=this.genreChain(); let list=(chain.length>1?this.genreChainTitles(chain):this.genrePageAll()).filter(m=>series?this.passSeriesRating(m):this.passRating(m)); if(q) list=list.filter(m=>m.title.toLowerCase().includes(q)||m.syn.toLowerCase().includes(q)); return series?this.sortSeriesList(list):this.sortList(list); }
         genrePageViews(){ return this.genrePageMovies().map(m=> this.state.genreKind==='series' ? this.seriesView(m) : this.view(m)); }
@@ -590,10 +596,15 @@
         }
 
         // ---- Series by genre (design log 63): the Movies tab's rows, in series ----
-        passSeriesRating(x){ return x.rating >= Number(this.state.ratingFilter||0); }
+        // The prototype's series rating 0 is Not rated (the form's own convention): in no band.
+        passSeriesRating(x){ return this.inBand(x.rating>0 ? x.rating : null); }
         // Show video quality turns the Quality tag on the posters on or off, nothing else (design log 73).
         toggleShowQuality(){ this.setState(s=>({settingsShowQuality:!s.settingsShowQuality})); }
         toggleLeadGenreOnly(){ this.setState(s=>({settingsLeadGenreOnly:!s.settingsLeadGenreOnly})); }
+        // Half-star bands (design log 83): which chips the Rating pill lists, and whether a
+        // Poster card prints its rating as a percent. A band already picked stays on the pill.
+        toggleHalfStarBands(){ this.setState(s=>({settingsHalfStarBands:!s.settingsHalfStarBands})); }
+        scoreScale(){ return this.state.settingsHalfStarBands ? 'percent' : 'points'; }
         qualityTagOf(x){ return this.state.settingsShowQuality ? (x.quality ?? null) : null; }
         sortSeriesList(list){ const held=x=>this.rawSeries.indexOf(x); const s=this.state.sort; const unwatched=x=>{ const p=this.seriesProgress(x.id); return p.watched===0?0:p.watched<p.total?1:2; };
           return [...list].sort((a,b)=> s==='az'?a.title.localeCompare(b.title): s==='year'?b.ys-a.ys: s==='rating'?(b.rating-a.rating||held(b)-held(a)): s==='unwatched'?(unwatched(a)-unwatched(b)||held(b)-held(a)): held(b)-held(a)); }
@@ -781,7 +792,7 @@
         seriesView(s){
           const pr=this.seriesProgress(s.id);
           return {id:s.id,title:s.title,
-            card:{title:s.title,g1:s.g1,g2:s.g2,rating:s.rating,watched:pr.total>0&&pr.watched>=pr.total,progress:0,favorite:this.state.seriesFavs.includes(s.id),quality:this.qualityTagOf(s)},
+            card:{title:s.title,g1:s.g1,g2:s.g2,rating:s.rating,watched:pr.total>0&&pr.watched>=pr.total,progress:0,favorite:this.state.seriesFavs.includes(s.id),quality:this.qualityTagOf(s),scoreScale:this.scoreScale()},
             open:()=>this.openSeries(s.id),
             toggleFav:(ev)=>{ if(ev&&ev.stopPropagation)ev.stopPropagation(); this.toggleSeriesFav(s.id); }};
         }
@@ -955,8 +966,12 @@
           const genreLabel=!noGenre?s.genre:currentRowView==='all'?allTitles:'All Genres';
           const sortOptions=this.sortDefs.map(([v,l])=>({label:l,selected:v===s.sort,onSelect:()=>this.setState({sort:v,openDrop:null})}));
           const sortLabel=(this.sortDefs.find(d=>d[0]===s.sort)||['','Recently Added'])[1];
-          const ratingOptions=this.ratingDefs.map(([v,l])=>({label:l,selected:v===s.ratingFilter,onSelect:()=>this.setRatingFilter(v)}));
-          const ratingFilterLabel=(this.ratingDefs.find(d=>d[0]===s.ratingFilter)||['','All ratings'])[1];
+          // The mode's chips; a band from the other mode (held across a flip) marks no row but
+          // still names itself on the pill. The pill reads the band's label after its star
+          // (★ 3+, ★ 2.5, ★ 5) and the star alone under All ratings.
+          const ratingDefs=s.settingsHalfStarBands?this.halfStarRatingDefs:this.ratingDefs;
+          const ratingOptions=ratingDefs.map(([v,l])=>({label:l,selected:v===s.ratingFilter,onSelect:()=>this.setRatingFilter(v)}));
+          const ratingFilterLabel=s.ratingFilter ? ([...this.ratingDefs,...this.halfStarRatingDefs].find(d=>d[0]===s.ratingFilter)||['',''])[1] : '';
 
           // series
           const sq=s.search.trim().toLowerCase();
@@ -1041,10 +1056,11 @@
           // interactive rating picker
           const ratingDisp = s.fRatingHover!=null ? s.fRatingHover : s.fRating;
           const dispStars = ratingDisp/20;
+          // Five 30px StarIcons, as mol.RatingPicker draws them; each one's two halves are its segments.
           const ratingStars = [0,1,2,3,4].map(i=>{ const frac=Math.max(0,Math.min(1,dispStars-i));
             return {
-              boxStyle:{position:'relative',width:'30px',height:'30px',fontSize:'30px',lineHeight:'30px',textAlign:'center',color:'rgba(255,255,255,.2)',cursor:'pointer',flex:'0 0 auto'},
-              fillStyle:{position:'absolute',inset:0,textAlign:'center',color:'var(--color-accent)',clipPath:'inset(0 '+(100-frac*100)+'% 0 0)',pointerEvents:'none'},
+              boxStyle:{position:'relative',width:'30px',height:'30px',color:'var(--color-accent)',cursor:'pointer',flex:'0 0 auto'},
+              filled:frac*100,
               leftStyle:{position:'absolute',left:0,top:0,width:'50%',height:'100%',zIndex:2,cursor:'pointer'},
               rightStyle:{position:'absolute',right:0,top:0,width:'50%',height:'100%',zIndex:2,cursor:'pointer'},
               leftClick:()=>this.setFRating((i+0.5)*20), rightClick:()=>this.setFRating((i+1)*20),
@@ -1214,6 +1230,7 @@
               ultrawideMargins:s.settingsUltrawide, onToggleUltrawide:()=>this.toggleUltrawide(),
               showVideoQuality:s.settingsShowQuality, onToggleShowQuality:()=>this.toggleShowQuality(),
               leadGenreOnly:s.settingsLeadGenreOnly, onToggleLeadGenreOnly:()=>this.toggleLeadGenreOnly(),
+              halfStarBands:s.settingsHalfStarBands, onToggleHalfStarBands:()=>this.toggleHalfStarBands(),
               startTab:s.settingsStartTab, startTabOptions:[{value:'movies',label:'Movies'},{value:'series',label:'Series'}], onStartTab:(t)=>this.setStartTab(t),
               subLang:s.settingsSubLang, subLangOpen:s.openDrop==='subLang', onToggleSubLang:()=>this.setState(st=>({openDrop:st.openDrop==='subLang'?null:'subLang'})),
               subLangOptions:['English','Spanish','French','German'].map(l=>({label:l,selected:l===s.settingsSubLang,onSelect:()=>this.setSubLang(l)})),

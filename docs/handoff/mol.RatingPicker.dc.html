@@ -14,7 +14,7 @@
         <div onMouseLeave="{{ clearHover }}" style="display: flex; gap: 5px">
           <sc-for list="{{ stars }}" as="st" hint-placeholder-count="5">
             <div style="{{ st.boxStyle }}">
-              ★<span style="{{ st.fillStyle }}">★</span>
+              {{ st.icon }}
               <div
                 onClick="{{ st.leftClick }}"
                 onMouseEnter="{{ st.leftHover }}"
@@ -38,18 +38,31 @@
       data-dc-script
       data-props='{"$preview":{"width":300,"height":56},"value":{"editor":"int","default":70,"min":0,"max":100,"tsType":"number | null"},"placeholder":{"editor":"int","default":74,"min":0,"max":100,"tsType":"number | null"},"placeholderTag":{"editor":"text","default":"TMDB","tsType":"string"},"onChange":{"editor":null,"tsType":"(percent: number | null) =&gt; void"}}'
     >
+      // StarIcon (log 83): the SVG star StarRating draws, its left and right
+      // points on the 24x24 box's edges, filled by a hard two-stop gradient.
+      const STAR = 'M12 0.59L14.83 9.31L24 9.31L16.58 14.69L19.42 23.41L12 18.02L4.58 23.41L7.42 14.69L0 9.31L9.17 9.31Z';
+      const DIM = 'rgba(255, 255, 255, 0.22)';
+      const starIcon = (h, id, size, filled) => h('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', 'aria-hidden': true, style: { display: 'block', pointerEvents: 'none' } },
+        h('defs', null, h('linearGradient', { id, x1: 0, y1: 0, x2: 1, y2: 0 },
+          h('stop', { offset: filled + '%', stopColor: 'currentColor' }),
+          h('stop', { offset: filled + '%', stopColor: DIM }))),
+        h('path', { d: STAR, fill: 'url(#' + id + ')' }));
+
       // Ten Half-star segments, each a whole point (10%): a click sets the
-      // household's Rating, a click on the held one clears it. Each glyph is
-      // centred in its 30px box and its overlay clipped to the star's own
-      // fill, the one rule StarRating draws by.
+      // household's Rating, a click on the held one clears it. Each star is a
+      // 30px StarIcon filled starFill of itself, the one rule StarRating
+      // draws by. Its two segments are the two halves of its box, which are
+      // the two halves of the star you see: the split is the star's point.
       // The label is the Score label out of ten: 7.0 / 10, Not rated when
       // unrated. Unrated with a placeholder (TMDB's score, unrounded), the
       // stars fill to it exactly and the label reads 7.4 / 10 TMDB.
       // A segment's spoken name stays in stars: Rate 3½ stars.
       class Component extends DCLogic {
+        uid='rp'+Math.random().toString(36).slice(2,8);
         state={hover:null};
         set(p){ if(this.props.onChange) this.props.onChange(p===this.props.value?null:p); }
         renderVals(){
+          const h=React.createElement;
           const val=this.props.value ?? null;
           const ph=this.props.placeholder ?? null;
           const showPh=val==null && ph!=null && this.state.hover==null;
@@ -57,8 +70,8 @@
           const fill=n=>Math.max(0,Math.min(1,disp/20-(n-1)))*100;
           const name=p=>{const w=Math.floor(p/20);if(p%20) return w===0?'Rate ½ a star':'Rate '+w+'½ stars';return w===1?'Rate 1 star':'Rate '+w+' stars';};
           const stars=[1,2,3,4,5].map(n=>({
-            boxStyle:{position:'relative',width:'30px',height:'30px',fontSize:'30px',lineHeight:'30px',textAlign:'center',color:'rgba(255,255,255,.2)',cursor:'pointer',flex:'0 0 auto'},
-            fillStyle:{position:'absolute',inset:0,textAlign:'center',color:'var(--color-accent)',clipPath:'inset(0 '+(100-fill(n))+'% 0 0)',pointerEvents:'none'},
+            boxStyle:{position:'relative',width:'30px',height:'30px',color:'var(--color-accent)',cursor:'pointer',flex:'0 0 auto'},
+            icon:starIcon(h,this.uid+'g'+n,30,fill(n)),
             leftStyle:{position:'absolute',left:0,top:0,width:'50%',height:'100%',zIndex:2,cursor:'pointer'},
             rightStyle:{position:'absolute',right:0,top:0,width:'50%',height:'100%',zIndex:2,cursor:'pointer'},
             leftName:name((n-0.5)*20), rightName:name(n*20),

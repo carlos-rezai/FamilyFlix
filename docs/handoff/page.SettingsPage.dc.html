@@ -538,6 +538,64 @@
               "
             ></div>
 
+            <!-- Half-star rating filter (design log 83, Half-star bands): off
+                 by default. On, the Rating filter lists half-star chips (5,
+                 4.5 ... 0) where it otherwise lists whole stars (5, 4+ ...
+                 0+), and each Poster card prints its rating as a percent
+                 (87%) where it otherwise prints the score out of ten (8.7).
+                 One switch for Movies and Series. In the app it follows First
+                 genre only and is not drawn until the settings read lands;
+                 no snackbar. -->
+            <div
+              style="
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 16px;
+                padding: 12px 0 2px;
+              "
+            >
+              <div>
+                <div
+                  style="
+                    font-family: var(--font-sans);
+                    font-size: 15px;
+                    font-weight: 500;
+                    color: var(--color-text);
+                  "
+                >
+                  Half-star rating filter
+                </div>
+                <div
+                  style="
+                    font-family: var(--font-sans);
+                    font-size: 13px;
+                    color: var(--color-text-faint);
+                    margin-top: 2px;
+                  "
+                >
+                  Pick ratings by half stars, so 2.5 shows titles from 2.5 to
+                  2.9 stars, and show each poster's rating as a percent. Off,
+                  the filter picks whole stars and posters show the score out of
+                  ten.
+                </div>
+              </div>
+              <dc-import
+                name="prim.Toggle"
+                checked="{{ settings.halfStarBands }}"
+                on-toggle="{{ settings.onToggleHalfStarBands }}"
+                hint-size="46px,26px"
+              ></dc-import>
+            </div>
+
+            <div
+              style="
+                height: 1px;
+                background: var(--color-border-soft);
+                margin: 6px 0;
+              "
+            ></div>
+
             <!-- Start on: which Library tab FamilyFlix opens on (design log
                  49). Drawn whether or not the library holds a series; a
                  press presses the pill and shows no snackbar. -->
