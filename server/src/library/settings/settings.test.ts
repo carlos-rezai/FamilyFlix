@@ -29,6 +29,7 @@ import {
 } from '@/test-support/shippingSources/shippingSources';
 import {
   DEFAULT_AUDIO_LANGUAGE,
+  DEFAULT_HALF_STAR_BANDS,
   DEFAULT_LEAD_GENRE_ONLY,
   DEFAULT_START_TAB,
   DEFAULT_SUBTITLE_LANGUAGE,
@@ -1033,5 +1034,73 @@ describe('library: leadGenreOnly / setLeadGenreOnly, the Lead genre only prefere
     const second = track(createSqliteStorage(path));
 
     expect(second.settings().leadGenreOnly).toBe(true);
+  });
+});
+
+// 83: Rating bands, Phase 3 (issue #780): the household's **Half-star bands**
+// preference, `half-star-bands` in the same `settings` table, stored as
+// `'1'` / `'0'`. `settings()` answers it as `halfStarBands` with the default
+// (off) applied when the row is absent; `setHalfStarBands` is an upsert,
+// `setLeadGenreOnly`'s twin.
+describe('library: halfStarBands / setHalfStarBands, the Half-star bands preference', () => {
+  it('answers false on a fresh database, the shared default', () => {
+    const storage = freshStorage();
+
+    expect(storage.settings().halfStarBands).toBe(false);
+    expect(DEFAULT_HALF_STAR_BANDS).toBe(false);
+  });
+
+  it('stores true and reads it back', () => {
+    const storage = freshStorage();
+
+    storage.setHalfStarBands(true);
+
+    expect(storage.settings().halfStarBands).toBe(true);
+  });
+
+  it('round-trips true then false', () => {
+    const storage = freshStorage();
+    storage.setHalfStarBands(true);
+
+    storage.setHalfStarBands(false);
+
+    expect(storage.settings().halfStarBands).toBe(false);
+  });
+
+  it("stores the value under 'half-star-bands' as '1' / '0'", () => {
+    const db = track(openDatabase(':memory:'));
+    const repository = createSettings(db);
+    const stored = () =>
+      (
+        db
+          .prepare('SELECT value FROM settings WHERE key = ?')
+          .get('half-star-bands') as { value: string } | undefined
+      )?.value;
+
+    repository.setHalfStarBands(true);
+    expect(stored()).toBe('1');
+
+    repository.setHalfStarBands(false);
+    expect(stored()).toBe('0');
+  });
+
+  it('leaves the Lead genre only preference untouched', () => {
+    const storage = freshStorage();
+    storage.setLeadGenreOnly(true);
+
+    storage.setHalfStarBands(true);
+
+    expect(storage.settings().leadGenreOnly).toBe(true);
+  });
+
+  it('survives closing and reopening the database: it is in the backup', () => {
+    const path = tempDbPath();
+    const first = track(createSqliteStorage(path));
+    first.setHalfStarBands(true);
+    first.close();
+
+    const second = track(createSqliteStorage(path));
+
+    expect(second.settings().halfStarBands).toBe(true);
   });
 });

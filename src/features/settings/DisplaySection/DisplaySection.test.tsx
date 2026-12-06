@@ -807,3 +807,166 @@ describe('DisplaySection: First genre only, the row', () => {
     }
   );
 });
+
+/**
+ * 83, Rating bands, Phase 3 (issue #780).
+ *
+ * _Half-star rating filter_, the row after _First genre only_ and before
+ * _Start on_, on the same `Row` furniture: its title, its line, and a
+ * `Toggle` named for the title, reading and writing `halfStarBands` through
+ * `useDisplayPreference`. The whole row is not drawn until the read lands; a
+ * press saves the flipped value, with no snackbar on either outcome.
+ */
+const HALF_ROUTE = '/api/settings/half-star-bands';
+const HALF_TITLE = 'Half-star rating filter';
+const HALF_LINE =
+  "Pick ratings by half stars, so 2.5 shows titles from 2.5 to 2.9 stars, and show each poster's rating as a percent. Off, the filter picks whole stars and posters show the score out of ten.";
+
+/** A household whose _Half-star rating filter_ reads `on`. */
+const withHalfStarBands = (on: boolean): Settings =>
+  ({ ...makeSettings(), halfStarBands: on }) as Settings;
+
+/**
+ * Wraps the shared stub so the half-star-bands route keeps what it is sent
+ * (and the next read answers it), or refuses.
+ */
+function answerHalfStarBands(outcome: 'keep' | 'refuse') {
+  const base = fetchMock.getMockImplementation();
+  fetchMock.mockImplementation((input, init) => {
+    const url = String(input);
+    if (url === HALF_ROUTE && init?.method === 'POST') {
+      if (outcome === 'refuse') {
+        return Promise.resolve(serverErrorResponse());
+      }
+      const { value } = JSON.parse(String(init.body)) as { value: boolean };
+      if (settingsRead !== 'held') {
+        settingsRead = { ...settingsRead, halfStarBands: value } as Settings;
+      }
+      return Promise.resolve(okResponse({ value }));
+    }
+    return base
+      ? base(input, init)
+      : Promise.reject(new Error(`Unexpected request: ${url}`));
+  });
+}
+
+/** The posts issued to the half-star-bands route so far. */
+function postedHalfValues(): unknown[] {
+  return fetchMock.mock.calls
+    .filter(
+      ([input, init]) => String(input) === HALF_ROUTE && init?.method === 'POST'
+    )
+    .map(
+      ([, init]) => (JSON.parse(String(init?.body)) as { value: unknown }).value
+    );
+}
+
+const halfToggle = () => screen.findByRole('switch', { name: HALF_TITLE });
+
+describe('DisplaySection: Half-star rating filter, the row', () => {
+  it('is absent while the read is pending, and drawn once it lands', async () => {
+    let land: (response: Response) => void = () => undefined;
+    const read = new Promise<Response>((resolve) => {
+      land = resolve;
+    });
+    const base = fetchMock.getMockImplementation();
+    fetchMock.mockImplementation((input, init) =>
+      String(input) === SETTINGS_ROUTE
+        ? read
+        : base
+          ? base(input, init)
+          : Promise.reject(new Error(`Unexpected request: ${String(input)}`))
+    );
+    renderSection();
+
+    expect(screen.queryByText(HALF_TITLE)).toBeNull();
+    expect(screen.queryByText(HALF_LINE)).toBeNull();
+    expect(screen.queryByRole('switch', { name: HALF_TITLE })).toBeNull();
+
+    land(okResponse(withHalfStarBands(false)));
+
+    expect(await halfToggle()).toBeDefined();
+    expect(screen.getByText(HALF_TITLE)).toBeDefined();
+  });
+
+  it('draws its title and line, verbatim, after First genre only and before Start on', async () => {
+    settingsRead = withHalfStarBands(false);
+    renderSection();
+
+    const title = await screen.findByText(HALF_TITLE);
+    const line = screen.getByText(HALF_LINE);
+    const lead = screen.getByText(LEAD_LINE);
+    const start = screen.getByText(START_TITLE);
+
+    expect(comesBefore(lead, title)).toBe(true);
+    expect(comesBefore(title, line)).toBe(true);
+    expect(comesBefore(line, start)).toBe(true);
+  });
+
+  it('draws the title on the same row furniture as the other rows', async () => {
+    settingsRead = withHalfStarBands(false);
+    renderSection();
+
+    const title = await screen.findByText(HALF_TITLE);
+    const lead = screen.getByText(LEAD_TITLE);
+
+    expect(title.tagName).toBe(lead.tagName);
+    expect(title.className).toBe(lead.className);
+  });
+
+  it.each([true, false])('reflects the stored value, %s', async (on) => {
+    settingsRead = withHalfStarBands(on);
+    renderSection();
+
+    expect((await halfToggle()).getAttribute('aria-checked')).toBe(String(on));
+  });
+
+  it('saves true when pressed from off, and to no other route', async () => {
+    settingsRead = withHalfStarBands(false);
+    answerHalfStarBands('keep');
+    const user = userEvent.setup();
+    renderSection();
+
+    await user.click(await halfToggle());
+
+    expect((await halfToggle()).getAttribute('aria-checked')).toBe('true');
+    await waitFor(() => expect(postedHalfValues()).toEqual([true]));
+    expect(postedLeadValues()).toEqual([]);
+    expect(postedQualityValues()).toEqual([]);
+    expect(postedTmdbValues()).toEqual([]);
+    expect(postedValues()).toEqual([]);
+  });
+
+  it('saves false when pressed from on', async () => {
+    settingsRead = withHalfStarBands(true);
+    answerHalfStarBands('keep');
+    const user = userEvent.setup();
+    renderSection();
+
+    await user.click(await halfToggle());
+
+    expect((await halfToggle()).getAttribute('aria-checked')).toBe('false');
+    await waitFor(() => expect(postedHalfValues()).toEqual([false]));
+  });
+
+  it.each(['keep', 'refuse'] as const)(
+    'shows no snackbar when the save is answered %s',
+    async (outcome) => {
+      settingsRead = withHalfStarBands(false);
+      answerHalfStarBands(outcome);
+      const user = userEvent.setup();
+      renderSection();
+
+      await user.click(await halfToggle());
+      await waitFor(() => expect(postedHalfValues()).toEqual([true]));
+      await waitFor(async () =>
+        expect((await halfToggle()).getAttribute('aria-checked')).toBe(
+          outcome === 'keep' ? 'true' : 'false'
+        )
+      );
+
+      expect(screen.queryByRole('status')).toBeNull();
+      expect(screen.queryByRole('alert')).toBeNull();
+    }
+  );
+});

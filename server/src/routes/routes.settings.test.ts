@@ -1930,3 +1930,93 @@ describe('POST /api/settings/lead-genre-only', () => {
     }
   );
 });
+
+// 83: Rating bands, Phase 3 (issue #780): `GET /api/settings` carries
+// `halfStarBands`, off when no row is stored; `POST /api/settings/half-star-bands
+// { value: boolean }` is the `lead-genre-only` route's twin, a **Single-signal
+// write** echoing `200 { value }` and refusing anything but a boolean with a
+// `400`, storing nothing.
+
+/** The write, with whatever body the test wants on the wire. */
+const postHalfStarBands = (baseUrl: string, body: unknown) =>
+  fetch(`${baseUrl}/api/settings/half-star-bands`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+
+describe('GET /api/settings: halfStarBands', () => {
+  it('answers false when no row is stored', async () => {
+    const { baseUrl } = freshApi();
+
+    expect((await readSettings(baseUrl)).halfStarBands).toBe(false);
+  });
+
+  it('answers the stored value when the row is there', async () => {
+    const { storage, baseUrl } = freshApi();
+    storage.setHalfStarBands(true);
+
+    expect((await readSettings(baseUrl)).halfStarBands).toBe(true);
+  });
+});
+
+describe('POST /api/settings/half-star-bands', () => {
+  it.each([true, false])('echoes %s as JSON', async (value) => {
+    const { baseUrl } = freshApi();
+
+    const response = await postHalfStarBands(baseUrl, { value });
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toContain('application/json');
+    expect(await response.json()).toEqual({ value });
+  });
+
+  it('shows true on the next GET, and the repository holds it', async () => {
+    const { storage, baseUrl } = freshApi();
+
+    await postHalfStarBands(baseUrl, { value: true });
+
+    expect((await readSettings(baseUrl)).halfStarBands).toBe(true);
+    expect(storage.settings().halfStarBands).toBe(true);
+  });
+
+  it('answers 400 with an error for a missing body, storing nothing', async () => {
+    const { storage, baseUrl } = freshApi();
+    storage.setHalfStarBands(true);
+
+    const response = await fetch(`${baseUrl}/api/settings/half-star-bands`, {
+      method: 'POST',
+    });
+
+    expect(response.status).toBe(400);
+    const payload = (await response.json()) as { error: unknown };
+    expect(typeof payload.error).toBe('string');
+    expect((payload.error as string).length).toBeGreaterThan(0);
+    expect(storage.settings().halfStarBands).toBe(true);
+  });
+
+  // Each seeded with the value a loose reading of the body would coerce it
+  // away from, so a write that slipped through cannot pass as "unchanged".
+  it.each([
+    ['a missing value', {}, true],
+    ['the string "true"', { value: 'true' }, false],
+    ['the string "false"', { value: 'false' }, true],
+    ['the number 1', { value: 1 }, false],
+    ['the number 0', { value: 0 }, true],
+    ['a null', { value: null }, true],
+  ])(
+    'answers 400 with an error for %s, storing nothing',
+    async (_, body, stored) => {
+      const { storage, baseUrl } = freshApi();
+      storage.setHalfStarBands(stored);
+
+      const response = await postHalfStarBands(baseUrl, body);
+
+      expect(response.status).toBe(400);
+      const payload = (await response.json()) as { error: unknown };
+      expect(typeof payload.error).toBe('string');
+      expect((payload.error as string).length).toBeGreaterThan(0);
+      expect(storage.settings().halfStarBands).toBe(stored);
+    }
+  );
+});
