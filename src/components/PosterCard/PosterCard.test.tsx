@@ -9,6 +9,7 @@ import {
   normCss,
   resolvedStyle,
 } from '@/test-support/resolvedStyle/resolvedStyle';
+import { drawnStars } from '@/test-support/drawnStars/drawnStars';
 
 const movie: PosterCardMovie = {
   id: 'm1',
@@ -216,14 +217,14 @@ describe('PosterCard — an unrated movie is not a zero-rated one', () => {
   it('shows five stars and no number for an unrated movie', () => {
     const { container } = renderCard({ movie: { ...movie, rating: null } });
 
-    expect(container.textContent).toContain('★★★★★');
+    expect(drawnStars(container)).toHaveLength(5);
     expect(screen.queryByText('0.0')).toBeNull();
   });
 
   it('shows five stars and 0.0 for a movie genuinely rated zero', () => {
     const { container } = renderCard({ movie: { ...movie, rating: 0 } });
 
-    expect(container.textContent).toContain('★★★★★');
+    expect(drawnStars(container)).toHaveLength(5);
     expect(screen.getByText('0.0')).toBeTruthy();
   });
 
@@ -235,7 +236,7 @@ describe('PosterCard — an unrated movie is not a zero-rated one', () => {
     const rated = renderCard({ movie: { ...movie, rating: 80 } });
 
     const starsIn = (view: { container: HTMLElement }) =>
-      (view.container.textContent ?? '').match(/★★★★★/g) ?? [];
+      drawnStars(view.container);
 
     expect(starsIn(unrated).length).toBeGreaterThan(0);
     expect(starsIn(unrated)).toHaveLength(starsIn(rated).length);
@@ -273,7 +274,7 @@ describe('PosterCard — a TMDB-sourced rating', () => {
       movie: { ...movie, rating: null, ratingSource: null },
     });
 
-    expect(container.textContent).toContain('★★★★★');
+    expect(drawnStars(container)).toHaveLength(5);
     expect(screen.queryByText('0.0')).toBeNull();
     expect(screen.queryByText('TMDB')).toBeNull();
   });

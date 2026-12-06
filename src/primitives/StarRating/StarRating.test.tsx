@@ -5,6 +5,7 @@ import { ThemeProvider } from 'styled-components';
 import { StarRating } from './StarRating';
 import { theme } from '@/styles/theme';
 import { comesBefore } from '@/test-support/comesBefore/comesBefore';
+import { drawnStars } from '@/test-support/drawnStars/drawnStars';
 
 function renderStars(props: Parameters<typeof StarRating>[0]) {
   return render(
@@ -17,7 +18,7 @@ function renderStars(props: Parameters<typeof StarRating>[0]) {
 describe('StarRating', () => {
   it('renders five stars for an unrated (0%) movie without crashing or blanking', () => {
     const { container } = renderStars({ rating: 0 });
-    expect(container.textContent).toContain('★★★★★');
+    expect(drawnStars(container)).toHaveLength(5);
   });
 
   it('shows the Score label, out of ten, when showValue is set', () => {
@@ -40,7 +41,7 @@ describe('StarRating — unrated is not zero', () => {
       showValue: true,
     });
 
-    expect(container.textContent).toContain('★★★★★');
+    expect(drawnStars(container)).toHaveLength(5);
     expect(queryByText('0.0')).toBeNull();
   });
 
@@ -60,23 +61,19 @@ describe('StarRating — the tag', () => {
   /** `colors.accent`, as the browser resolves it. */
   const ACCENT = 'rgb(217, 122, 78)';
 
-  /**
-   * The first star's accent overlay, the one clipped to a percentage of its
-   * box (log 82: each star carries its own).
-   */
-  function filledStars(): HTMLElement {
-    const overlay = Array.from(
-      document.body.querySelectorAll<HTMLElement>('span')
-    ).find((candidate) => getComputedStyle(candidate).width.endsWith('%'));
-    if (overlay === undefined) throw new Error('no accent overlay drawn');
-    return overlay;
+  /** The first drawn star, whose `currentColor` is its filled share's ink. */
+  function filledStars(): SVGSVGElement {
+    const [star] = drawnStars(document.body);
+    if (star === undefined) throw new Error('no star drawn');
+    return star;
   }
 
   it('changes nothing without a tag: the accent fill, nothing after the value', () => {
     const { container } = renderStars({ rating: 80, showValue: true });
 
     expect(getComputedStyle(filledStars()).color).toBe(ACCENT);
-    expect(container.textContent).toBe('★★★★★★★★★★8.0');
+    expect(drawnStars(container)).toHaveLength(5);
+    expect(container.textContent).toBe('8.0');
   });
 
   it('keeps the filled stars in the accent when tagged', () => {
@@ -103,19 +100,22 @@ describe('StarRating: the Score label', () => {
   it('prints a precise score to one decimal: 54 reads 5.4', () => {
     const { container } = renderStars({ rating: 54, showValue: true });
 
-    expect(container.textContent).toBe('★★★★★★★★★★5.4');
+    expect(drawnStars(container)).toHaveLength(5);
+    expect(container.textContent).toBe('5.4');
   });
 
   it('prints no number for an unrated title', () => {
     const { container } = renderStars({ rating: null, showValue: true });
 
-    expect(container.textContent).toBe('★★★★★★★★★★');
+    expect(drawnStars(container)).toHaveLength(5);
+    expect(container.textContent).toBe('');
   });
 
   it('prints 0.0 for a stored 0', () => {
     const { container } = renderStars({ rating: 0, showValue: true });
 
-    expect(container.textContent).toBe('★★★★★★★★★★0.0');
+    expect(drawnStars(container)).toHaveLength(5);
+    expect(container.textContent).toBe('0.0');
   });
 
   it('prints the TMDB tag after the number', () => {

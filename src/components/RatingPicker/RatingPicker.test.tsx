@@ -6,6 +6,7 @@ import { ThemeProvider } from 'styled-components';
 // Through the category barrel — no per-unit barrel.
 import { RatingPicker, type RatingPickerProps } from '@/components';
 import { theme } from '@/styles/theme';
+import { drawnStars, starFilled } from '@/test-support/drawnStars/drawnStars';
 
 function picker(props: Partial<RatingPickerProps> = {}) {
   return (
@@ -73,24 +74,26 @@ const starBox = (nth: number) =>
   commonAncestor([segment(nth * 2 - 1), segment(nth * 2)]);
 
 /**
- * The accent overlay clipped over one star's dim glyph — the prototype's way of
- * drawing a part-filled star, and the only place the fill exists. It is found
- * as the one element inside the star measured as a percentage of it, so the
- * picker stays free to arrange the rest of the box however it likes.
+ * The `StarIcon` drawn in one star's box (log 83): the box its two segments
+ * halve, so they are the two halves of the star you see. It is found by what
+ * it draws, so the picker stays free to arrange the rest of the box.
  */
-function fillOverlay(nth: number): Element | undefined {
-  return Array.from(starBox(nth).querySelectorAll('span')).find((candidate) =>
-    getComputedStyle(candidate).width.endsWith('%')
-  );
+function fillOverlay(nth: number): SVGSVGElement | undefined {
+  return drawnStars(starBox(nth))[0];
 }
 
-/** How full one star is drawn, as that overlay's width. */
-function fillOf(nth: number): string {
-  const overlay = fillOverlay(nth);
+/** One star's `StarIcon`, or a clear failure when the box draws none. */
+function drawnStar(nth: number): SVGSVGElement {
+  const star = fillOverlay(nth);
+  if (star === undefined) throw new Error(`no star drawn in box ${nth}`);
+  return star;
+}
 
-  return overlay === undefined
-    ? 'no fill drawn'
-    : getComputedStyle(overlay).width;
+/** How full one star is drawn, as its `StarIcon`'s `filled`, in percent. */
+function fillOf(nth: number): string {
+  const star = fillOverlay(nth);
+
+  return star === undefined ? 'no star drawn' : `${starFilled(star)}%`;
 }
 
 /** Every percent the picker asked for, in the order it asked. */
@@ -119,6 +122,16 @@ describe('RatingPicker — the ten segments', () => {
     expect(boxes.size).toBe(5);
   });
 
+  it('draws one StarIcon in each star’s box, its segments the halves', () => {
+    renderPicker();
+
+    expect(drawnStars(strip())).toHaveLength(5);
+    for (const nth of [1, 2, 3, 4, 5]) {
+      expect(drawnStars(starBox(nth))).toHaveLength(1);
+    }
+    expect(strip().textContent ?? '').not.toContain('★');
+  });
+
   it('gives each segment half a star to be clicked in', () => {
     renderPicker();
 
@@ -131,7 +144,7 @@ describe('RatingPicker — its size', () => {
   it('draws the prototype’s 30px stars, 5px apart, by default', () => {
     renderPicker();
 
-    expect(getComputedStyle(starBox(1)).fontSize).toBe('30px');
+    expect(fillOverlay(1)?.getAttribute('width')).toBe('30');
     expect(getComputedStyle(starBox(1)).width).toBe('30px');
     expect(getComputedStyle(strip()).gap).toBe('5px');
   });
@@ -141,7 +154,7 @@ describe('RatingPicker — its size', () => {
     // which is why the gap scales off the size instead of sitting at a flat 5.
     renderPicker({ size: 20 });
 
-    expect(getComputedStyle(starBox(1)).fontSize).toBe('20px');
+    expect(fillOverlay(1)?.getAttribute('width')).toBe('20');
     expect(getComputedStyle(starBox(1)).width).toBe('20px');
     expect(getComputedStyle(strip()).gap).toBe('3px');
   });
@@ -173,9 +186,7 @@ describe('RatingPicker — reading the stored value', () => {
   it('draws the fill in the prototype’s accent colour', () => {
     renderPicker({ value: 100 });
 
-    expect(getComputedStyle(fillOverlay(1) as Element).color).toBe(
-      'rgb(217, 122, 78)'
-    );
+    expect(getComputedStyle(drawnStar(1)).color).toBe('rgb(217, 122, 78)');
   });
 });
 
@@ -762,9 +773,8 @@ describe('RatingPicker — the placeholder', () => {
   /** `colors.accent`, as the browser resolves it. */
   const ACCENT = 'rgb(217, 122, 78)';
 
-  /** The ink one star's fill overlay is drawn in. */
-  const inkOf = (nth: number) =>
-    getComputedStyle(fillOverlay(nth) as Element).color;
+  /** The ink one star's filled share is drawn in: its `currentColor`. */
+  const inkOf = (nth: number) => getComputedStyle(drawnStar(nth)).color;
 
   /** Everything the label beside the stars reads. */
   const label = () => group().parentElement?.textContent ?? '';

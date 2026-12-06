@@ -6,6 +6,7 @@ import { ThemeProvider } from 'styled-components';
 import { FilterDropdown, type FilterDropdownProps } from '@/components';
 import type { FilterOption } from '@/types';
 import { theme } from '@/styles/theme';
+import { drawnStars, starFilled } from '@/test-support/drawnStars/drawnStars';
 import {
   normCss,
   resolvedStyle,
@@ -150,12 +151,17 @@ describe('FilterDropdown — the leading star', () => {
       leadingStar: true,
     });
 
-    expect(pill('Rating: 3+').textContent).toContain('★');
+    const [star, ...more] = drawnStars(pill('Rating: 3+'));
+    expect(more).toHaveLength(0);
+    expect(starFilled(star)).toBe(100);
+    expect(star.getAttribute('width')).toBe('14');
+    expect(pill('Rating: 3+').textContent).not.toContain('★');
   });
 
   it('wears none when it is not asked', () => {
     renderDropdown();
 
+    expect(drawnStars(pill())).toHaveLength(0);
     expect(pill().textContent).not.toContain('★');
   });
 });

@@ -10,6 +10,7 @@ import {
 } from '@/types';
 import { EnrichmentSetup, type EnrichmentSetupProps } from './EnrichmentSetup';
 import { comesBefore } from '@/test-support/comesBefore/comesBefore';
+import { drawnStars, starFilled } from '@/test-support/drawnStars/drawnStars';
 
 /**
  * 23 — Enrichment refactor (issue #214), Group 4: the three steps have suites.
@@ -248,6 +249,24 @@ describe('EnrichmentSetup — the field chips', () => {
         'Series get the same fields at show level, plus episode titles, air dates, and stills for every season found on disk.'
       )
     ).toBeDefined();
+  });
+});
+
+/**
+ * 83, Rating bands, Phase 4 (issue #781): the note's star is a drawn star,
+ * a full 13px `StarIcon` before the line, never the `★` text glyph.
+ */
+describe('EnrichmentSetup: the rating note’s star', () => {
+  it('draws one full StarIcon before the line, and no text glyph', () => {
+    renderSetup();
+    const line = screen.getByText(/Your household rating is yours\./);
+    const [star, ...more] = drawnStars(line);
+
+    expect(star).toBeDefined();
+    expect(more).toHaveLength(0);
+    expect(starFilled(star)).toBe(100);
+    expect(star.getAttribute('width')).toBe('13');
+    expect(line.textContent ?? '').not.toContain('★');
   });
 });
 

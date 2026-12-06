@@ -15,6 +15,7 @@ import { theme } from '@/styles/theme';
 import { DisplayPreferenceContext } from '@/App/useDisplayPreference/useDisplayPreference';
 import { makeDisplayPreferenceApi } from '@/test-support/makeDisplayPreferenceApi/makeDisplayPreferenceApi';
 import { okResponse } from '@/test-support/fakeResponse/fakeResponse';
+import { drawnStars } from '@/test-support/drawnStars/drawnStars';
 
 /**
  * The prototype's option list, in the prototype's order — deliberately not the
@@ -609,10 +610,11 @@ function headerPillOrder(): string[] {
 }
 
 describe('LibraryFilters — the rating pill', () => {
-  it('wears a ★ where the other pills wear a word', async () => {
+  it('wears a drawn star where the other pills wear a word', async () => {
     await renderFilters('/');
 
-    expect(ratingPill().textContent).toContain('★');
+    expect(drawnStars(ratingPill())).toHaveLength(1);
+    expect(ratingPill().textContent).not.toContain('★');
   });
 
   it('shows no caption on screen, which is what the ★ is standing in for', async () => {

@@ -31,6 +31,7 @@ import {
   serverErrorResponse,
 } from '@/test-support/fakeResponse/fakeResponse';
 import { makeDisplayPreferenceApi } from '@/test-support/makeDisplayPreferenceApi/makeDisplayPreferenceApi';
+import { drawnStars } from '@/test-support/drawnStars/drawnStars';
 
 /**
  * A library as `GET /api/home` returns it: alphabetical by genre, each row
@@ -1441,7 +1442,7 @@ describe('MovieRows — TMDB ratings on the cards', () => {
       name: 'Continue Watching',
     });
     expect(within(continuing).queryByText('TMDB')).toBeNull();
-    expect(within(continuing).queryByText('★★★★★')).toBeNull();
+    expect(drawnStars(continuing)).toHaveLength(0);
   });
 });
 

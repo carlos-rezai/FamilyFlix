@@ -9,6 +9,7 @@ import { DisplayPreferenceContext } from '@/App/useDisplayPreference/useDisplayP
 import { useQueryParamWriter } from '@/hooks/useQueryParamWriter/useQueryParamWriter';
 import { makeDisplayPreferenceApi } from '@/test-support/makeDisplayPreferenceApi/makeDisplayPreferenceApi';
 import { okResponse } from '@/test-support/fakeResponse/fakeResponse';
+import { drawnStars, starFilled } from '@/test-support/drawnStars/drawnStars';
 
 // Rating bands (issue #779): the pill picks a **Rating band** from the
 // whole-star chips; it draws its star then the chip's label, its star alone
@@ -75,6 +76,13 @@ const ratingPill = (value: string) =>
 const drawn = (pill: HTMLElement) =>
   (pill.textContent ?? '').replace('▾', '').replace(/\s+/g, ' ').trim();
 
+/** The pill's drawn star: one full `StarIcon` before the value (log 83). */
+function expectOneStar(pill: HTMLElement) {
+  const stars = drawnStars(pill);
+  expect(stars).toHaveLength(1);
+  expect(starFilled(stars[0])).toBe(100);
+}
+
 function openRating(value: string): HTMLElement {
   const control = ratingPill(value);
   act(() => control.focus());
@@ -85,22 +93,25 @@ function openRating(value: string): HTMLElement {
 const currentUrl = () => screen.getByTestId('url').textContent;
 
 describe('LibraryFilters: the Rating pill over a band', () => {
-  it('reads ★ 3+ for the band 6-8, named Rating: 3+', async () => {
+  it('reads 3+ after its star for the band 6-8, named Rating: 3+', async () => {
     await renderFilters('/?rating=6-8');
 
-    expect(drawn(ratingPill('3+'))).toBe('★ 3+');
+    expect(drawn(ratingPill('3+'))).toBe('3+');
+    expectOneStar(ratingPill('3+'));
   });
 
-  it('reads ★ 5 for the top band', async () => {
+  it('reads 5 after its star for the top band', async () => {
     await renderFilters('/?rating=10');
 
-    expect(drawn(ratingPill('5'))).toBe('★ 5');
+    expect(drawn(ratingPill('5'))).toBe('5');
+    expectOneStar(ratingPill('5'));
   });
 
   it('shows its star alone under All ratings', async () => {
     await renderFilters('/');
 
-    expect(drawn(ratingPill('All ratings'))).toBe('★');
+    expect(drawn(ratingPill('All ratings'))).toBe('');
+    expectOneStar(ratingPill('All ratings'));
   });
 
   it('lists the whole-star chips under All ratings, the held one marked', async () => {
@@ -141,6 +152,7 @@ describe('LibraryFilters: the Rating pill over a band', () => {
     await act(async () => undefined);
 
     expect(currentUrl()).toBe('/?rating=6-8&tab=series');
-    expect(drawn(ratingPill('3+'))).toBe('★ 3+');
+    expect(drawn(ratingPill('3+'))).toBe('3+');
+    expectOneStar(ratingPill('3+'));
   });
 });

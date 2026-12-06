@@ -14,6 +14,7 @@ import { theme } from '@/styles/theme';
 import type { PosterCardMovie } from '@/types';
 import { makePosterCardMovie } from '@/test-support/makePosterCardMovie/makePosterCardMovie';
 import { resolvedStyle } from '@/test-support/resolvedStyle/resolvedStyle';
+import { drawnStars } from '@/test-support/drawnStars/drawnStars';
 
 function renderCard(movie: PosterCardMovie) {
   return render(
@@ -40,17 +41,11 @@ function tile(): Element {
   return first;
 }
 
-/** The smallest element holding the stars, which is the Star row's star side. */
+/** The first drawn star: the Star row's star side holds it. */
 function starsElement(): Element {
-  const all = Array.from(card().querySelectorAll('*')).filter((element) =>
-    (element.textContent ?? '').includes('★★★★★')
-  );
-  const innermost = all.filter(
-    (element) =>
-      !all.some((other) => other !== element && element.contains(other))
-  );
-  if (innermost.length === 0) throw new Error('the card draws no stars');
-  return innermost[0];
+  const [first] = drawnStars(card());
+  if (first === undefined) throw new Error('the card draws no stars');
+  return first;
 }
 
 describe('PosterCard — the quality tag', () => {

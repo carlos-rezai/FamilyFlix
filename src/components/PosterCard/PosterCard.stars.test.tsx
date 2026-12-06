@@ -6,6 +6,7 @@ import { PosterCard } from './PosterCard';
 import { theme } from '@/styles/theme';
 import type { PosterCardMovie } from '@/types';
 import { makePosterCardMovie } from '@/test-support/makePosterCardMovie/makePosterCardMovie';
+import { starFills } from '@/test-support/drawnStars/drawnStars';
 
 function renderCard(movie: PosterCardMovie) {
   return render(
@@ -19,15 +20,8 @@ function renderCard(movie: PosterCardMovie) {
   );
 }
 
-/**
- * How full each star is drawn: every overlay measured as a percentage of its
- * star.
- */
-function fills(container: HTMLElement): number[] {
-  return Array.from(container.querySelectorAll<HTMLElement>('span'))
-    .filter((candidate) => getComputedStyle(candidate).width.endsWith('%'))
-    .map((overlay) => parseFloat(getComputedStyle(overlay).width));
-}
+/** How full each star is drawn: each `StarIcon`'s `filled` (log 83). */
+const fills = (container: HTMLElement): number[] => starFills(container);
 
 /**
  * 82, Precise ratings, Phase 2 (issue #772): the card draws its rating

@@ -4,6 +4,7 @@ import { ThemeProvider } from 'styled-components';
 
 import { StarRating } from './StarRating';
 import { theme } from '@/styles/theme';
+import { drawnStars, starFills } from '@/test-support/drawnStars/drawnStars';
 
 function renderStars(props: Parameters<typeof StarRating>[0]) {
   return render(
@@ -13,47 +14,30 @@ function renderStars(props: Parameters<typeof StarRating>[0]) {
   );
 }
 
-/**
- * The accent overlays, left to right: each one clipped over a single star's
- * dim glyph, found as the elements measured as a percentage of their box, so
- * the atom stays free to arrange the rest however it likes.
- */
-function overlays(container: HTMLElement): HTMLElement[] {
-  return Array.from(container.querySelectorAll<HTMLElement>('span')).filter(
-    (candidate) => getComputedStyle(candidate).width.endsWith('%')
-  );
-}
+/** How full each drawn star is, read from each `StarIcon`'s gradient. */
+const fills = (container: HTMLElement): number[] => starFills(container);
 
-/** How full each star is drawn, as its overlay's width in percent. */
-function fills(container: HTMLElement): number[] {
-  return overlays(container).map((overlay) =>
-    parseFloat(getComputedStyle(overlay).width)
-  );
-}
-
-/** One star's box: the element its overlay is clipped inside. */
-function starBox(container: HTMLElement, nth: number): HTMLElement {
-  const box = overlays(container)[nth - 1]?.parentElement;
-  if (box === null || box === undefined) {
-    throw new Error(`No box for star ${nth}`);
-  }
-  return box;
+/** One drawn star, 1 to 5 from the left. */
+function starAt(container: HTMLElement, nth: number): SVGSVGElement {
+  const star = drawnStars(container)[nth - 1];
+  if (star === undefined) throw new Error(`No star ${nth}`);
+  return star;
 }
 
 /**
- * 82, Precise ratings, Phase 2 (issue #772): the strip draws five boxed
- * stars, each with its own accent overlay clipped to `starFill(rating, n)`,
- * so a score is drawn at its exact value and a household 3½ ★ is a clean
- * half star.
+ * 82, Precise ratings, Phase 2 (issue #772), redrawn by 83, Rating bands,
+ * Phase 4 (issue #781): the strip draws five `StarIcon`s, each `filled` by
+ * `starFill(rating, n)`, so a score is drawn at its exact value and a
+ * household 3½ ★ is a clean half star. No glyph, overlay or clip is left.
  */
 describe('StarRating: five boxed stars', () => {
   it.each([[54], [70], [0], [100], [null]])(
-    'draws five stars, each with its own overlay, at a rating of %s',
+    'draws five StarIcons and no text glyph, at a rating of %s',
     (rating) => {
       const { container } = renderStars({ rating });
 
-      expect(overlays(container)).toHaveLength(5);
-      expect((container.textContent ?? '').match(/★/g)).toHaveLength(10);
+      expect(drawnStars(container)).toHaveLength(5);
+      expect(container.textContent ?? '').not.toContain('★');
     }
   );
 
@@ -89,26 +73,26 @@ describe('StarRating: five boxed stars', () => {
     ]);
   });
 
-  it('draws each star in a size-square box', () => {
+  it('draws each star at size', () => {
     const { container } = renderStars({ rating: 54, size: 20 });
 
     for (const nth of [1, 3, 5]) {
-      const style = getComputedStyle(starBox(container, nth));
-      expect(style.width).toBe('20px');
-      expect(style.height).toBe('20px');
+      const star = starAt(container, nth);
+      expect(star.getAttribute('width')).toBe('20');
+      expect(star.getAttribute('height')).toBe('20');
     }
   });
 
   it('spaces the stars by a flex gap, never letter-spacing', () => {
     const { container } = renderStars({ rating: 54, size: 20 });
-    const first = starBox(container, 1);
+    const first = starAt(container, 1);
     const strip = first.parentElement;
     if (strip === null) throw new Error('the stars sit in no strip');
 
-    expect(strip.contains(starBox(container, 5))).toBe(true);
+    expect(strip.contains(starAt(container, 5))).toBe(true);
     expect(getComputedStyle(strip).display).toMatch(/flex/);
     expect(getComputedStyle(strip).gap).toMatch(/^[1-9]\d*(\.\d+)?px$/);
-    for (const element of [strip, first, ...overlays(container)]) {
+    for (const element of [strip, first]) {
       expect(['', 'normal', '0px']).toContain(
         getComputedStyle(element).letterSpacing
       );
