@@ -11,6 +11,78 @@ Newest entry first.
 
 ---
 
+## 2026-12-06: Rating bands, the build (issues 778 to 782)
+
+The prototype amended (778), three code slices (779 to 781), each a RED
+and a GREEN commit, a fix to 779's pill (`9732a4a9`), and the walk and
+documents slice (782). **13873 tests pass across 1012 files** (one
+skipped) at `7b3923b4`, against 13771 across 994 at the Precise ratings
+refactor; 782's issue records no count, so these are the refactor
+round's own measurement of the same tree. `tsc -b --force` is clean.
+Step 65 stays 🚧 until the refactor.
+
+### What shipped
+
+- **The prototype amended** (778). `ratingDefs` becomes two lists, the
+  whole-star chips `5`, `4+` down to `0+` and the half-star chips `5`,
+  `4.5` down to `0`; Settings, Display gains _Half-star rating filter_.
+- **Whole-star bands, end to end** (779). `RatingBand` replaces the
+  **Minimum rating**: the client's `parseRatingBand` reads only a chip,
+  `ratingOptions` lists them and `ratingLabel` names the pill, the route's
+  `parseRatingBand` takes any band on the 0–10 scale, and both browses
+  write `shown >= from AND shown < below` through `ratingBandSql`.
+  `9732a4a9` put _All ratings_ back beside the pill's star, as the log's
+  amended Q6 reads, and dropped `FilterDropdown`'s `drawnValue`.
+- **The half-star switch, end to end** (780). The **Half-star bands**
+  flag stored, its **Single-signal write** and `saveHalfStarBands`, held
+  by `DisplayPreferenceProvider`; under it the dropdown lists the
+  half-star chips and a Poster card prints the **Percent label**
+  (`toPercentLabel`, `87%`) through `CardPreferences`.
+- **The SVG star in every strip** (781). `StarIcon`, one SVG star filled
+  `filled`% by a hard gradient split; `StarRating`, `RatingPicker`, the
+  Rating pill and the Enrichment note all draw it, each star's share
+  `starFill`'s.
+- **The walk and the documents** (782), below.
+
+### The walk
+
+`npm run dev` on the dev library with **TMDB ratings** on, in
+`7b3923b4`'s tree. As 782's issue records, all six checks passed:
+
+1. Each whole-star band held only its stars (`5`: Paper Lanterns at 10;
+   `4+`: 8.0 to 9.0; `3+`: 6.0 to 7.6; `2+`: 4.0 and 5.0; `0+`: Cold Open
+   at 0), the pill naming each; `1+` was empty and showed its message.
+2. With `4+` held, the Series tab kept it and showed only 8.0 to 9.0.
+3. `?rating=7.5` opened on _All ratings_ with no error; `?rating=10` on
+   the `5` band.
+4. With the switch on, the dropdown listed the half-star chips; cards
+   printed percents (`70%` for a household 3½, `76% TMDB` for Guardians
+   Vol. 2). Back in history, `?rating=6-8` still filtered to 3.0 to 3.9
+   stars and the pill named itself `3+`.
+5. A 3½ drew 100/100/100/50/0 on its card and in the picker, the
+   picker's segments the two halves of each drawn star; the pill's and
+   the Enrichment note's stars were the strips' `StarIcon`.
+6. With the switch and TMDB ratings off, cards printed out of ten and
+   only the household's ratings banded.
+
+### Judgement calls
+
+- **The band travels explicit on the URL in Points**, never a floor
+  widened by the switch (log 83 Q7).
+- **The client reads either mode's chips**, so a band survives a flip of
+  the switch; the dropdown then marks no row (Q8).
+- **The route stays a general band over the scale** and never reads the
+  switch, which only the Rating pill reads (Q10, Q14). A bare `0` is no
+  band, while `0-2` is one.
+- **The Unrated are in no band**, as they passed no minimum (Q5).
+- **`StarIcon` reverses log 82 Q4**: the glyph's bearings were what kept
+  the clip off, so the star is an SVG path on the 24×24 box (Q15). Its
+  share is `filled`, not `fill`, which `SVGProps` already owns (Q16).
+- **The percent is printed on Poster cards only**, told by
+  `CardPreferences` and `scoreScale` (Q20 to Q22).
+
+---
+
 ## 2026-12-05: Precise ratings, the refactor (issue 776)
 
 Nine commits against `docs/refactor-plans/82-precise-ratings-refactor.md`,
