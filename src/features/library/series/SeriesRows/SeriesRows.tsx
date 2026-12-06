@@ -70,7 +70,7 @@ export function SeriesRows() {
         />
       );
     }
-    if (query.minRating !== undefined) {
+    if (query.ratingBand !== undefined) {
       return (
         <LoadMessage
           title="Nothing here"

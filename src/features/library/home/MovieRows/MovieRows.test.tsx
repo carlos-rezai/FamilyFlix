@@ -500,7 +500,7 @@ describe('MovieRows — the Favorites row', () => {
   it('hides the shelf when a filter excluded every favorite, leaving the rows it matched', async () => {
     respondWithRows(LIBRARY, [], []);
 
-    renderRows('/?rating=5');
+    renderRows('/?rating=4-6');
 
     await findGenreHeading('Action');
 
@@ -697,7 +697,7 @@ describe('MovieRows — filters that matched nothing', () => {
   it('talks about the filters when nothing was typed', async () => {
     respondWithRows([], []);
 
-    renderRows('/?rating=8');
+    renderRows('/?rating=8-10');
 
     expect(await screen.findByText('Nothing here')).toBeDefined();
     expect(screen.getByText(FILTER_MISS)).toBeDefined();
@@ -708,7 +708,7 @@ describe('MovieRows — filters that matched nothing', () => {
     // renders as a pair of empty quotes when the box is empty.
     respondWithRows([], []);
 
-    renderRows('/?rating=8');
+    renderRows('/?rating=8-10');
 
     await screen.findByText('Nothing here');
     expect(screen.queryByText(/“”/)).toBeNull();
@@ -720,7 +720,7 @@ describe('MovieRows — filters that matched nothing', () => {
     // is the likeliest reason for the miss.
     respondWithRows([], []);
 
-    renderRows('/?q=lighthouse&rating=8');
+    renderRows('/?q=lighthouse&rating=8-10');
 
     expect(await screen.findByText('Nothing here')).toBeDefined();
     expect(
@@ -743,7 +743,7 @@ describe('MovieRows — filters that matched nothing', () => {
   it('shows the row, not the miss, when the rating did match something', async () => {
     respondWithRows([LIBRARY[0]], []);
 
-    renderRows('/?rating=8');
+    renderRows('/?rating=8-10');
 
     expect(await findGenreHeading('Action')).toBeDefined();
     expect(screen.queryByText('Nothing here')).toBeNull();
@@ -752,7 +752,7 @@ describe('MovieRows — filters that matched nothing', () => {
   it('says the same thing for a sort-and-rating miss as for a rating one', async () => {
     respondWithRows([], []);
 
-    renderRows('/?rating=8&sort=a-z');
+    renderRows('/?rating=8-10&sort=a-z');
 
     expect(await screen.findByText(FILTER_MISS)).toBeDefined();
   });
@@ -768,7 +768,7 @@ describe('MovieRows — a rating that matched nothing', () => {
     // A cut-off is a filter with no term to quote, exactly like a genre.
     respondWithRows([], []);
 
-    renderRows('/?rating=8');
+    renderRows('/?rating=8-10');
 
     expect(await screen.findByText('Nothing here')).toBeDefined();
     expect(screen.getByText(FILTER_MISS)).toBeDefined();
@@ -777,7 +777,7 @@ describe('MovieRows — a rating that matched nothing', () => {
   it('never quotes an empty search back', async () => {
     respondWithRows([], []);
 
-    renderRows('/?rating=8');
+    renderRows('/?rating=8-10');
 
     await screen.findByText('Nothing here');
     expect(screen.queryByText(/“”/)).toBeNull();
@@ -786,7 +786,7 @@ describe('MovieRows — a rating that matched nothing', () => {
   it('talks about the filters when a rating and an order are both set', async () => {
     respondWithRows([], []);
 
-    renderRows('/?sort=year&rating=6');
+    renderRows('/?sort=year&rating=6-8');
 
     expect(await screen.findByText('Nothing here')).toBeDefined();
     expect(screen.getByText(FILTER_MISS)).toBeDefined();
@@ -795,7 +795,7 @@ describe('MovieRows — a rating that matched nothing', () => {
   it('quotes the term when a search is what narrowed the library', async () => {
     respondWithRows([], []);
 
-    renderRows('/?q=lighthouse&rating=8');
+    renderRows('/?q=lighthouse&rating=8-10');
 
     expect(await screen.findByText('Nothing here')).toBeDefined();
     expect(
@@ -820,7 +820,7 @@ describe('MovieRows — a rating that matched nothing', () => {
   it('shows the row, not the miss, when the rating did match something', async () => {
     respondWithRows([LIBRARY[0]], []);
 
-    renderRows('/?rating=8');
+    renderRows('/?rating=8-10');
 
     await findGenreHeading(LIBRARY[0].genre);
     expect(screen.queryByText('Nothing here')).toBeNull();
@@ -931,7 +931,7 @@ describe('MovieRows — the carried sort on View all', () => {
   it('leaves the home’s rating filter behind', async () => {
     // The genre travels in the path, and the genre page has no rating control —
     // a parameter it cannot show is one it must never be handed.
-    await openAll('/?rating=8&sort=a-z', 'Action');
+    await openAll('/?rating=8-10&sort=a-z', 'Action');
 
     expect(pathname()).toBe('/genre/Action');
     expect(search()).toBe('?sort=a-z');
@@ -1191,7 +1191,7 @@ describe('MovieRows — the shelf that empties under the guard', () => {
 
   it('names the filters when a rating is what narrowed it', async () => {
     serveShelfOnly();
-    renderRows('/?rating=5');
+    renderRows('/?rating=4-6');
     await findShelfHeading();
 
     fireEvent.click(shelfHeart('Harbour Lights'));

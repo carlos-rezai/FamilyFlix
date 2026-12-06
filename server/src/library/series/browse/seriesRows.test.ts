@@ -216,7 +216,7 @@ describe('series rows: getSeriesRows', () => {
     for (const query of [
       { sort: 'a-z' as const },
       { sort: 'recently-added' as const, genre: 'Drama' },
-      { sort: 'year' as const, minRating: 8 },
+      { sort: 'year' as const, ratingBand: { from: 8 } },
       { sort: 'a-z' as const, search: 'show 0' },
     ]) {
       expect(storage.getSeriesRows(query).continueWatching).toEqual(

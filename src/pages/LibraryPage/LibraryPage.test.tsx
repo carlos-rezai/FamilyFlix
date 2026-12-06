@@ -354,7 +354,7 @@ describe('LibraryPage — the rating dropdown in the header', () => {
     screen.getByRole('button', { name: `Genre: ${value}` });
 
   const ratingPill = (value = 'All ratings') =>
-    screen.getByRole('button', { name: `Minimum rating: ${value}` });
+    screen.getByRole('button', { name: `Rating: ${value}` });
 
   const sortPill = (value = 'Recently Added') =>
     screen.getByRole('button', { name: `Sort: ${value}` });
@@ -372,31 +372,31 @@ describe('LibraryPage — the rating dropdown in the header', () => {
     await screen.findByRole('region', { name: 'Action' });
   });
 
-  it('opens showing the minimum the URL carries, and asks the route for it too', async () => {
+  it('opens showing the band the URL carries, and asks the route for it too', async () => {
     // Same URL, both subtrees: the pill and the request agree without the page
     // holding anything.
     respondWithRows(HOME_PAYLOAD);
 
-    await renderPage('/?rating=6');
+    await renderPage('/?rating=6-8');
 
-    expect(ratingPill('6.0+')).toBeDefined();
-    await waitFor(() => expect(requestedQuery().get('rating')).toBe('6'));
+    expect(ratingPill('3+')).toBeDefined();
+    await waitFor(() => expect(requestedQuery().get('rating')).toBe('6-8'));
   });
 
   it('asks one narrowed question of the route, not three', async () => {
     // "Highest rated films with a lighthouse in them" is a single request.
     respondWithRows(HOME_PAYLOAD);
 
-    await renderPage('/?q=lighthouse&sort=a-z&rating=8');
+    await renderPage('/?q=lighthouse&sort=a-z&rating=8-10');
 
     await screen.findByRole('region', { name: 'Action' });
     const asked = requestedQuery();
     expect(asked.get('q')).toBe('lighthouse');
     expect(asked.get('sort')).toBe('a-z');
-    expect(asked.get('rating')).toBe('8');
+    expect(asked.get('rating')).toBe('8-10');
   });
 
-  it('narrows the library when a cut-off is chosen from the header', async () => {
+  it('narrows the library when a band is chosen from the header', async () => {
     respondWithRows(HOME_PAYLOAD);
     respondWithRows([
       { genre: 'Action', count: 214, movies: [makeMovie({ id: 'a1' })] },
@@ -406,7 +406,7 @@ describe('LibraryPage — the rating dropdown in the header', () => {
     await screen.findByRole('region', { name: 'Action' });
 
     fireEvent.click(ratingPill());
-    fireEvent.click(screen.getByRole('menuitem', { name: '8.0+' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: '4+' }));
 
     await waitFor(() =>
       expect(
@@ -415,7 +415,7 @@ describe('LibraryPage — the rating dropdown in the header', () => {
           .filter((url) => url.includes('/api/home'))
       ).toHaveLength(2)
     );
-    expect(ratingPill('8.0+')).toBeDefined();
+    expect(ratingPill('4+')).toBeDefined();
   });
 
   it('keeps the rating dropdown rendered while the library is still loading', async () => {

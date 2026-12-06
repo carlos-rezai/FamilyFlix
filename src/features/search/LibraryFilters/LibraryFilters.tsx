@@ -45,14 +45,17 @@ import { useLibraryQuery } from '../useLibraryQuery/useLibraryQuery';
  *
  * The rating pill is the one that wears a ★ instead of a caption: `label` still
  * supplies its accessible name, so hiding the words on screen never leaves it
- * announcing a value with no subject.
+ * announcing a value with no subject. It draws the picked chip after its star,
+ * and its star alone under "All ratings". It lists the whole-star chips; a
+ * half-star band in the URL still filters and names itself on the pill.
  *
  * No pill's vocabulary lives here. Each one is a pure builder from the domain
  * data and the current selection to `FilterOption[]`, in its own folder with
  * its own test, and this component is what puts them side by side.
  */
 export function LibraryFilters() {
-  const { query, setSort, setRating } = useLibraryQuery();
+  const { query, setSort, setRatingBand } = useLibraryQuery();
+  const rating = ratingLabel(query.ratingBand);
   const navigate = useNavigate();
   const genres = useGenreList();
   const tab = useLibraryTab();
@@ -77,11 +80,12 @@ export function LibraryFilters() {
         />
       )}
       <FilterDropdown
-        label="Minimum rating"
+        label="Rating"
         showLabel={false}
         leadingStar
-        value={ratingLabel(query.minRating)}
-        options={ratingOptions(query.minRating, setRating)}
+        value={rating}
+        drawnValue={query.ratingBand === undefined ? '' : rating}
+        options={ratingOptions(query.ratingBand, false, setRatingBand)}
       />
       <FilterDropdown
         label="Sort"

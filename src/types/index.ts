@@ -84,6 +84,7 @@ export type {
   ListSort,
   MovieQuery,
   LibraryQuery,
+  RatingBand,
   GenreCount,
   GenreListPayload,
   GenrePoolPayload,

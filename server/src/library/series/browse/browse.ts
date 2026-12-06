@@ -13,7 +13,11 @@ import {
 } from '@/types';
 import { genreChain } from '@/utils/genreChain/genreChain';
 import type { EpisodeRow, SeriesReader, SeriesRow } from '../read/read';
-import { highestRatedSql, shownRatingSql } from '../../browse/browse';
+import {
+  highestRatedSql,
+  ratingBandSql,
+  shownRatingSql,
+} from '../../browse/browse';
 import { HOME_ROW_LIMIT } from '../../home/home';
 import {
   genreChainSql,
@@ -75,7 +79,7 @@ function seriesOrderBy(sort: MovieSort, tmdbRatings: boolean): string {
 
 /**
  * A {@link LibraryQuery}'s filters as a `WHERE` over `series s` and its bound
- * parameters — search by title and a minimum rating — and the
+ * parameters (search by title and a Rating band) and the
  * {@link SeriesNarrowing}: one genre, and the **Genre chain** a kept series'
  * **Genre order** begins with. `''` for none. With **Lead genre only** on, the
  * one genre keeps only the series it leads.
@@ -102,9 +106,13 @@ function seriesWhere(
     where.push(chain.clause);
     params.push(...chain.params);
   }
-  if (query.minRating !== undefined) {
-    where.push(`${shownRatingSql('s', tmdbRatings)} >= ?`);
-    params.push(query.minRating);
+  if (query.ratingBand !== undefined) {
+    const band = ratingBandSql(
+      shownRatingSql('s', tmdbRatings),
+      query.ratingBand
+    );
+    where.push(band.clause);
+    params.push(...band.params);
   }
   return {
     sql: where.length > 0 ? `WHERE ${where.join(' AND ')}` : '',

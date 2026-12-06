@@ -1130,7 +1130,7 @@ describe('GET /api/series — the query', () => {
     expect((await getSeriesAt(baseUrl, '?rating=x')).status).toBe(400);
   });
 
-  it('answers 400 for a minimum rating off the scale', async () => {
+  it('answers 400 for a rating off the scale', async () => {
     const { baseUrl } = freshApi();
 
     const { status } = await getSeriesAt(baseUrl, '?rating=11');

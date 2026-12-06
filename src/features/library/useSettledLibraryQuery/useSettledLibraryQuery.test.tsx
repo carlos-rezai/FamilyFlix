@@ -25,16 +25,16 @@ function renderAt(url: string) {
 
 describe('useSettledLibraryQuery', () => {
   it('answers the settled query and its canonical string', () => {
-    const { result } = renderAt('/?q=die&sort=a-z&rating=8');
+    const { result } = renderAt('/?q=die&sort=a-z&rating=8-10');
 
     expect(result.current.query).toEqual({
       search: 'die',
       sort: 'a-z',
-      minRating: 8,
+      ratingBand: { from: 8, below: 10 },
     });
     expect(
       Object.fromEntries(new URLSearchParams(result.current.settled))
-    ).toEqual({ q: 'die', sort: 'a-z', rating: '8' });
+    ).toEqual({ q: 'die', sort: 'a-z', rating: '8-10' });
   });
 
   it.each([

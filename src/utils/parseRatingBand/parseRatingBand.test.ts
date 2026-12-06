@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   HALF_STAR_BANDS,
   parseRatingBand,
+  ratingBandParam,
   WHOLE_STAR_BANDS,
 } from './parseRatingBand';
 
@@ -84,5 +85,18 @@ describe('parseRatingBand: no band', () => {
     expect(parseRatingBand('four stars')).toBeUndefined();
     expect(parseRatingBand('4-')).toBeUndefined();
     expect(parseRatingBand('-')).toBeUndefined();
+  });
+});
+
+describe('ratingBandParam', () => {
+  it('writes a band as from-below and the top band as its floor alone', () => {
+    expect(ratingBandParam({ from: 6, below: 8 })).toBe('6-8');
+    expect(ratingBandParam({ from: 10 })).toBe('10');
+  });
+
+  it('writes every chip as parseRatingBand reads it back', () => {
+    for (const band of [...WHOLE_STAR_BANDS, ...HALF_STAR_BANDS]) {
+      expect(parseRatingBand(ratingBandParam(band))).toEqual(band);
+    }
   });
 });

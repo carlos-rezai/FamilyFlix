@@ -5,15 +5,21 @@ import { Root, Pill, Star, Caption, Chevron } from './FilterDropdown.styles';
 
 export interface FilterDropdownProps {
   /**
-   * What the dropdown filters — "Genre", "Sort", "Minimum rating". Always
+   * What the dropdown filters: "Genre", "Sort", "Rating". Always
    * required, and always part of the accessible name, so no caller can ship an
    * unnamed pill; `showLabel` only decides whether it is also on screen.
    */
   label: string;
   /** Whether the caption is drawn beside the value. */
   showLabel?: boolean;
-  /** The current selection, as the pill shows it. */
+  /** The current selection, as the pill names it. */
   value: string;
+  /**
+   * What the pill draws in place of `value`, when the two differ: the rating
+   * pill draws nothing beside its star under "All ratings", yet is still
+   * named for it. Defaults to `value`.
+   */
+  drawnValue?: string;
   /** The rows of the panel, in the order they should appear. */
   options: FilterOption[];
   /** Draws the rating filter's accent ★ where the caption would sit. */
@@ -41,6 +47,7 @@ export function FilterDropdown({
   label,
   showLabel = true,
   value,
+  drawnValue = value,
   options,
   leadingStar = false,
   menuWidth = 200,
@@ -53,13 +60,19 @@ export function FilterDropdown({
           {...props}
           type="button"
           // The name carries the label whether or not the caption is drawn, so
-          // the rating pill announces "Minimum rating: 6.0+" while showing
-          // only a star and the value.
+          // the rating pill announces "Rating: 3+" while showing only a star
+          // and the value.
           aria-label={`${label}: ${value}`}
         >
-          {leadingStar ? <Star aria-hidden="true">★</Star> : null}
+          {/* The space keeps the star apart from the value in the pill's
+              text; the flex row drops it from layout, where `gap` spaces. */}
+          {leadingStar ? (
+            <>
+              <Star aria-hidden="true">★</Star>{' '}
+            </>
+          ) : null}
           {showLabel ? <Caption aria-hidden="true">{label}</Caption> : null}
-          {value}
+          {drawnValue}
           <Chevron aria-hidden="true">▾</Chevron>
         </Pill>
       )}

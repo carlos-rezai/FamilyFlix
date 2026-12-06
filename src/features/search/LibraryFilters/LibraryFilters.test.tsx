@@ -570,31 +570,17 @@ describe('LibraryFilters — when the genre list cannot be loaded', () => {
 
 // --- 05 — Search + filter, Phase 5: "the Rating dropdown" (issue #37) ---------
 
-/**
- * The panel's rows in the prototype's order: **Precise ratings**, in points.
- */
-const RATING_ROWS = [
-  'All ratings',
-  '8.5+',
-  '8.0+',
-  '7.5+',
-  '7.0+',
-  '6.5+',
-  '6.0+',
-  '5.5+',
-  '5.0+',
-];
+/** The panel's rows in the prototype's order: the whole-star chips. */
+const RATING_ROWS = ['All ratings', '5', '4+', '3+', '2+', '1+', '0+'];
 
-/** The rows paired with the minimum each one writes, in points. */
+/** The rows paired with the band each one writes, in points. */
 const RATING_OPTIONS = [
-  ['8.5+', '8.5'],
-  ['8.0+', '8'],
-  ['7.5+', '7.5'],
-  ['7.0+', '7'],
-  ['6.5+', '6.5'],
-  ['6.0+', '6'],
-  ['5.5+', '5.5'],
-  ['5.0+', '5'],
+  ['5', '10'],
+  ['4+', '8-10'],
+  ['3+', '6-8'],
+  ['2+', '4-6'],
+  ['1+', '2-4'],
+  ['0+', '0-2'],
 ] as const;
 
 /**
@@ -602,7 +588,7 @@ const RATING_OPTIONS = [
  * screen to find it by — the accessible name is the only name it has.
  */
 const ratingPill = (value = 'All ratings') =>
-  screen.getByRole('button', { name: `Minimum rating: ${value}` });
+  screen.getByRole('button', { name: `Rating: ${value}` });
 
 /** Opens it the way a keyboard user does — focus the pill, then activate it. */
 function openRating(value?: string) {
@@ -617,17 +603,11 @@ function headerPillOrder(): string[] {
   return screen
     .getAllByRole('button')
     .map((control) => control.getAttribute('aria-label') ?? '')
-    .filter((name) => /^(Genre|Minimum rating|Sort):/.test(name))
+    .filter((name) => /^(Genre|Rating|Sort):/.test(name))
     .map((name) => name.split(':')[0]);
 }
 
 describe('LibraryFilters — the rating pill', () => {
-  it('shows “All ratings” on a clean “/”, so the way out is already visible', async () => {
-    await renderFilters('/');
-
-    expect(ratingPill().textContent).toContain('All ratings');
-  });
-
   it('wears a ★ where the other pills wear a word', async () => {
     await renderFilters('/');
 
@@ -637,27 +617,25 @@ describe('LibraryFilters — the rating pill', () => {
   it('shows no caption on screen, which is what the ★ is standing in for', async () => {
     await renderFilters('/');
 
-    expect(ratingPill().textContent).not.toContain('Minimum rating');
-    expect(screen.queryByText('Minimum rating')).toBeNull();
+    expect(ratingPill().textContent).not.toContain('Rating');
+    expect(screen.queryByText('Rating')).toBeNull();
   });
 
   it('still announces what it filters, so the pill is not a value with no subject', async () => {
     // `showLabel={false}` hides the caption; it never drops it from the name.
-    await renderFilters('/?rating=6');
+    await renderFilters('/?rating=6-8');
 
-    expect(ratingPill('6.0+').getAttribute('aria-label')).toBe(
-      'Minimum rating: 6.0+'
-    );
+    expect(ratingPill('3+').getAttribute('aria-label')).toBe('Rating: 3+');
   });
 
-  it('shows the minimum the URL is carrying', async () => {
+  it('shows the band the URL is carrying', async () => {
     // A shared or bookmarked link opens with the pill already saying so.
-    await renderFilters('/?rating=8');
+    await renderFilters('/?rating=8-10');
 
-    expect(ratingPill('8.0+')).toBeTruthy();
+    expect(ratingPill('4+')).toBeTruthy();
   });
 
-  it('shows “All ratings” for a minimum the dropdown could not have written', async () => {
+  it('shows “All ratings” for a band the dropdown could not have written', async () => {
     // The pill and the rows must agree: a URL the query drops is a filter that
     // is not applied.
     await renderFilters('/?rating=4');
@@ -668,18 +646,18 @@ describe('LibraryFilters — the rating pill', () => {
   it('sits between the genre and the sort pills, as the prototype draws them', async () => {
     await renderFilters('/');
 
-    expect(headerPillOrder()).toEqual(['Genre', 'Minimum rating', 'Sort']);
+    expect(headerPillOrder()).toEqual(['Genre', 'Rating', 'Sort']);
   });
 
   it('lists nothing until it is opened', async () => {
     await renderFilters('/');
 
-    expect(noOptionRow('6.0+')).toBeNull();
+    expect(noOptionRow('3+')).toBeNull();
   });
 });
 
 describe('LibraryFilters — the rating list', () => {
-  it('offers the half-point cut-offs in order, strongest first under “All ratings”', async () => {
+  it('offers the whole-star chips in order, strongest first under “All ratings”', async () => {
     await renderFilters('/');
 
     const control = openRating();
@@ -687,32 +665,22 @@ describe('LibraryFilters — the rating list', () => {
     expect(openOptionLabels(control)).toEqual(RATING_ROWS);
   });
 
-  it('writes every cut-off in points to one decimal, then a plus', async () => {
+  it('writes every chip in stars, a whole star with a plus', async () => {
     await renderFilters('/');
 
     openRating();
 
-    // The 6 the URL carries reads as "6.0+" on the screen.
-    expect(noOptionRow('6')).toBeNull();
-    expect(optionRow('6.0+')).toBeTruthy();
+    // The 6-8 the URL carries reads as "3+" on the screen.
+    expect(noOptionRow('6-8')).toBeNull();
+    expect(optionRow('3+')).toBeTruthy();
   });
 
-  it('shows no tally beside a cut-off, unlike the genre rows', async () => {
-    await renderFilters('/');
+  it('marks the chip the URL is carrying as the current one', async () => {
+    await renderFilters('/?rating=6-8');
 
-    const control = openRating();
+    openRating('3+');
 
-    for (const row of openOptionLabels(control)) {
-      expect(row).not.toMatch(/\d+$/);
-    }
-  });
-
-  it('marks the cut-off the URL is carrying as the current one', async () => {
-    await renderFilters('/?rating=6');
-
-    openRating('6.0+');
-
-    expect(optionRow('6.0+').getAttribute('aria-current')).toBe('true');
+    expect(optionRow('3+').getAttribute('aria-current')).toBe('true');
   });
 
   it('marks “All ratings” when nothing is filtering', async () => {
@@ -724,8 +692,8 @@ describe('LibraryFilters — the rating list', () => {
   });
 });
 
-describe('LibraryFilters — choosing a minimum rating', () => {
-  it('writes the chosen cut-off into the URL as “rating”', async () => {
+describe('LibraryFilters: choosing a Rating band', () => {
+  it('writes the chosen chip into the URL as “rating”', async () => {
     for (const [label, value] of RATING_OPTIONS) {
       const view = await renderFilters('/');
 
@@ -738,9 +706,9 @@ describe('LibraryFilters — choosing a minimum rating', () => {
   });
 
   it('takes the parameter back off the URL for “All ratings”', async () => {
-    await renderFilters('/?rating=8');
+    await renderFilters('/?rating=8-10');
 
-    openRating('8.0+');
+    openRating('4+');
     fireEvent.click(optionRow('All ratings'));
 
     expect(currentUrl()).toBe('/');
@@ -750,27 +718,27 @@ describe('LibraryFilters — choosing a minimum rating', () => {
     await renderFilters('/');
 
     openRating();
-    fireEvent.click(optionRow('6.0+'));
+    fireEvent.click(optionRow('3+'));
 
-    expect(noOptionRow('5.0+')).toBeNull();
+    expect(noOptionRow('2+')).toBeNull();
   });
 
   it('shows the new cut-off on the pill', async () => {
     await renderFilters('/');
 
     openRating();
-    fireEvent.click(optionRow('6.0+'));
+    fireEvent.click(optionRow('3+'));
 
-    expect(ratingPill('6.0+')).toBeTruthy();
+    expect(ratingPill('3+')).toBeTruthy();
   });
 
-  it('replaces the minimum rather than stacking a second one', async () => {
-    await renderFilters('/?rating=8');
+  it('replaces the band rather than stacking a second one', async () => {
+    await renderFilters('/?rating=8-10');
 
-    openRating('8.0+');
-    fireEvent.click(optionRow('5.0+'));
+    openRating('4+');
+    fireEvent.click(optionRow('2+'));
 
-    expect(currentUrl()).toBe('/?rating=5');
+    expect(currentUrl()).toBe('/?rating=4-6');
   });
 
   it('leaves the search text and the order alone', async () => {
@@ -778,12 +746,12 @@ describe('LibraryFilters — choosing a minimum rating', () => {
     await renderFilters('/?q=lighthouse&sort=highest-rated');
 
     openRating();
-    fireEvent.click(optionRow('8.0+'));
+    fireEvent.click(optionRow('4+'));
 
     const written = new URLSearchParams(String(currentUrl()).split('?')[1]);
     expect(written.get('q')).toBe('lighthouse');
     expect(written.get('sort')).toBe('highest-rated');
-    expect(written.get('rating')).toBe('8');
+    expect(written.get('rating')).toBe('8-10');
   });
 });
 
@@ -810,9 +778,9 @@ describe('LibraryFilters — the rating pill from the keyboard', () => {
     await renderFilters('/');
 
     openRating();
-    fireEvent.click(optionRow('6.0+'));
+    fireEvent.click(optionRow('3+'));
 
-    expect(document.activeElement).toBe(ratingPill('6.0+'));
+    expect(document.activeElement).toBe(ratingPill('3+'));
   });
 
   it('closes on Escape, with focus back on the pill and the URL untouched', async () => {
@@ -821,7 +789,7 @@ describe('LibraryFilters — the rating pill from the keyboard', () => {
     openRating();
     fireEvent.keyDown(document, { key: 'Escape' });
 
-    expect(noOptionRow('6.0+')).toBeNull();
+    expect(noOptionRow('3+')).toBeNull();
     expect(document.activeElement).toBe(ratingPill());
     expect(currentUrl()).toBe('/');
   });
@@ -842,14 +810,14 @@ describe('LibraryFilters — three pills in one header', () => {
     // Opening a third pill is a press outside the other two, which is already
     // what shuts them — still no coordinating state anywhere.
     expect(openOptionLabels(genre)).toEqual([]);
-    expect(optionRow('6.0+')).toBeTruthy();
+    expect(optionRow('3+')).toBeTruthy();
   });
 
   it('shows all three pills with what the URL says, without any reading another', async () => {
-    await renderFilters('/?sort=year&rating=6');
+    await renderFilters('/?sort=year&rating=6-8');
 
     expect(genrePill('All Genres')).toBeTruthy();
-    expect(ratingPill('6.0+')).toBeTruthy();
+    expect(ratingPill('3+')).toBeTruthy();
     expect(pill('Year')).toBeTruthy();
   });
 
@@ -860,9 +828,9 @@ describe('LibraryFilters — three pills in one header', () => {
     await renderFilters('/');
 
     openRating();
-    fireEvent.click(optionRow('8.0+'));
+    fireEvent.click(optionRow('4+'));
 
-    expect(currentUrl()).toBe('/?rating=8');
+    expect(currentUrl()).toBe('/?rating=8-10');
   });
 });
 

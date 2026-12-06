@@ -99,7 +99,7 @@ export function MovieGrid() {
     );
   }
 
-  if (data.movies.length === 0 && query.minRating !== undefined) {
+  if (data.movies.length === 0 && query.ratingBand !== undefined) {
     return (
       <LoadMessage
         title="Nothing here"

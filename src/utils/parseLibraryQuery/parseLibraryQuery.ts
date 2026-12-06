@@ -1,5 +1,5 @@
 import { DEFAULT_MOVIE_SORT, type LibraryQuery } from '@/types';
-import { isMovieSort, parseMinRating } from '@/utils';
+import { isMovieSort, parseRatingBand } from '@/utils';
 
 /**
  * Turns the URL's query string into the **settled query** the browse home is
@@ -14,7 +14,7 @@ import { isMovieSort, parseMinRating } from '@/utils';
  * Pure, so the same URL always yields the same query.
  *
  * A util rather than a feature-local helper for the same reason as
- * `isMovieSort` and `parseMinRating`, which it is built from: two features
+ * `isMovieSort` and `parseRatingBand`, which it is built from: two features
  * read the settled query out of the URL independently — the search feature to
  * draw the pills, the library feature to build the home request — and a
  * second parser is a second set of rules that can come to disagree with this
@@ -40,13 +40,13 @@ export function parseLibraryQuery(params: URLSearchParams): LibraryQuery {
     query.sort = sort;
   }
 
-  // Only a cut-off the dropdown can produce reads as a minimum, so a
-  // hand-edited `?rating=7` can never narrow the library behind a pill still
-  // saying "All ratings" — the URL and the screen must agree. `rating` is the
-  // wire name the app URL and the route share; `minRating` is the domain's.
-  const minRating = parseMinRating(params.get('rating'));
-  if (minRating !== undefined) {
-    query.minRating = minRating;
+  // Only a chip the dropdown can produce reads as a band, so a hand-edited
+  // `?rating=` can never narrow the library behind a pill still saying "All
+  // ratings". `rating` is the wire name the app URL and the route share;
+  // `ratingBand` is the domain's.
+  const ratingBand = parseRatingBand(params.get('rating'));
+  if (ratingBand !== undefined) {
+    query.ratingBand = ratingBand;
   }
 
   return query;

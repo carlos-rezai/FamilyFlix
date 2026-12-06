@@ -1073,7 +1073,7 @@ describe('useMovieRows — a held ?genre=', () => {
 
 // --- 05 — Search + filter, Phase 5: "the Rating dropdown" (issue #37) ---------
 
-describe('useMovieRows — the minimum rating', () => {
+describe('useMovieRows: the Rating band', () => {
   /** The library narrowed to what is well rated, as a filtered request answers it. */
   const HIGHLY_RATED_PAYLOAD: HomePayload = {
     continueWatching: [],
@@ -1091,10 +1091,10 @@ describe('useMovieRows — the minimum rating', () => {
   it('asks with the minimum the URL was opened on, so a shared link loads filtered', async () => {
     serve(HIGHLY_RATED_PAYLOAD);
 
-    const { result } = await loadRows('/?rating=8');
+    const { result } = await loadRows('/?rating=8-10');
 
     expect(homeRequests()).toHaveLength(1);
-    expect(homeQuery(0).get('rating')).toBe('8');
+    expect(homeQuery(0).get('rating')).toBe('8-10');
     expect(result.current.rows.map((row) => row.genre)).toEqual(['Action']);
   });
 
@@ -1137,12 +1137,12 @@ describe('useMovieRows — the minimum rating', () => {
       'Comedy',
     ]);
 
-    act(() => goTo('/?rating=8'));
+    act(() => goTo('/?rating=8-10'));
 
     await waitFor(() =>
       expect(result.current.rows.map((row) => row.genre)).toEqual(['Action'])
     );
-    expect(homeQuery(1).get('rating')).toBe('8');
+    expect(homeQuery(1).get('rating')).toBe('8-10');
   });
 
   it('goes back to the whole library when the minimum is cleared', async () => {
@@ -1152,7 +1152,7 @@ describe('useMovieRows — the minimum rating', () => {
     fetchMock.mockImplementation(() =>
       Promise.resolve(okResponse(HOME_PAYLOAD))
     );
-    const { result } = await loadRows('/?rating=8');
+    const { result } = await loadRows('/?rating=8-10');
 
     act(() => goTo('/'));
 
@@ -1172,7 +1172,7 @@ describe('useMovieRows — the minimum rating', () => {
     const { result } = await loadRows('/');
 
     fetchMock.mockImplementation(() => new Promise<Response>(() => undefined));
-    act(() => goTo('/?rating=8'));
+    act(() => goTo('/?rating=8-10'));
 
     await waitFor(() => expect(homeRequests()).toHaveLength(2));
     expect(result.current.status).toBe('ready');
@@ -1184,9 +1184,9 @@ describe('useMovieRows — the minimum rating', () => {
 
   it('does not reload when a parameter it does not read changes', async () => {
     serve(HOME_PAYLOAD);
-    await loadRows('/?rating=8');
+    await loadRows('/?rating=8-10');
 
-    act(() => goTo('/?rating=8&scroll=120'));
+    act(() => goTo('/?rating=8-10&scroll=120'));
 
     await waitFor(() => expect(homeRequests()).toHaveLength(1));
   });
@@ -1194,13 +1194,13 @@ describe('useMovieRows — the minimum rating', () => {
   it('asks a rated, searched, sorted home as one request', async () => {
     serve(HIGHLY_RATED_PAYLOAD);
 
-    await loadRows('/?q=comet&sort=a-z&rating=8');
+    await loadRows('/?q=comet&sort=a-z&rating=8-10');
 
     expect(homeRequests()).toHaveLength(1);
     const asked = homeQuery(0);
     expect(asked.get('q')).toBe('comet');
     expect(asked.get('sort')).toBe('a-z');
-    expect(asked.get('rating')).toBe('8');
+    expect(asked.get('rating')).toBe('8-10');
   });
 });
 

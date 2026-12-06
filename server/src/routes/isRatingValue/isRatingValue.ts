@@ -11,7 +11,7 @@ export const MAX_RATING = 10;
  *
  * It has its own unit rather than living with `optionalRating`, which is its
  * largest caller, because it is the scale itself: `/movies/:id/rating` reads a
- * JSON body through it and `parseMinRating` bounds a query parameter by the
+ * JSON body through it and `parseRatingBand` bounds a query parameter by the
  * same top. One statement of what a rating is, at the three doors it can be
  * lied to at.
  */

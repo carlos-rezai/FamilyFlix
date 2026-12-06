@@ -176,7 +176,7 @@ describe('series browse: the query', () => {
       title: 'Unrated Show',
     });
 
-    expect(titles(storage, { sort: 'a-z', minRating: 7 })).toEqual([
+    expect(titles(storage, { sort: 'a-z', ratingBand: { from: 7 } })).toEqual([
       'Harbor & Vine',
       'Lighthouse Keepers',
     ]);
@@ -247,7 +247,10 @@ describe('series browse: the query', () => {
     const storage = freshStorage();
     seedShelf(storage);
 
-    const home = storage.getSeriesHome({ sort: 'a-z', minRating: 7 });
+    const home = storage.getSeriesHome({
+      sort: 'a-z',
+      ratingBand: { from: 7 },
+    });
 
     // Harbor & Vine's 3 and Lighthouse Keepers' 4; Alder Street's 2 are out.
     expect(home.series).toHaveLength(2);
@@ -267,7 +270,7 @@ describe('series browse: the query', () => {
     ]);
   });
 
-  it('narrows the Continue row by the minimum rating', () => {
+  it('narrows the Continue row by the Rating band', () => {
     const storage = freshStorage();
     const { alder, harbor, lighthouse } = seedShelf(storage);
     for (const series of [alder, harbor, lighthouse]) {
@@ -277,7 +280,10 @@ describe('series browse: the query', () => {
       );
     }
 
-    const home = storage.getSeriesHome({ sort: 'a-z', minRating: 8 });
+    const home = storage.getSeriesHome({
+      sort: 'a-z',
+      ratingBand: { from: 8 },
+    });
 
     expect(home.continueWatching.map((entry) => entry.series.title)).toEqual([
       'Harbor & Vine',
@@ -495,7 +501,7 @@ describe('series browse: listSeriesGenres', () => {
 
 // --- the Shown rating (issue #373) ----------------------------------------------
 //
-// The Series tab's _Highest rated_ and Minimum rating read the **Shown
+// The Series tab's _Highest rated_ and Rating band read the **Shown
 // rating** as the movie browse does: the household Rating, else — while **TMDB
 // ratings** is on — the TMDB score rounded to half-star units. Every test names
 // the preference it runs under.
@@ -559,12 +565,15 @@ describe('series browse: the Shown rating', () => {
     off.setTmdbRatings(false);
     seedRatings(off);
 
-    expect(titles(on, { sort: 'a-z', minRating: 6 })).toEqual([
+    expect(titles(on, { sort: 'a-z', ratingBand: { from: 6 } })).toEqual([
       'Mid',
       'Scored',
       'Top',
     ]);
-    expect(titles(off, { sort: 'a-z', minRating: 6 })).toEqual(['Mid', 'Top']);
+    expect(titles(off, { sort: 'a-z', ratingBand: { from: 6 } })).toEqual([
+      'Mid',
+      'Top',
+    ]);
   });
 
   it('sorts a series with neither a Rating nor a score last, and filters it out, under either preference', () => {
@@ -586,14 +595,19 @@ describe('series browse: the Shown rating', () => {
       'Mid',
       'Aardvark',
     ]);
-    expect(titles(on, { sort: 'a-z', minRating: 1 })).toEqual(['Mid', 'Zebra']);
+    expect(titles(on, { sort: 'a-z', ratingBand: { from: 1 } })).toEqual([
+      'Mid',
+      'Zebra',
+    ]);
     // Off: among the unrated, which the TMDB-only series has rejoined.
     expect(titles(off, { sort: 'highest-rated' })).toEqual([
       'Mid',
       'Aardvark',
       'Zebra',
     ]);
-    expect(titles(off, { sort: 'a-z', minRating: 1 })).toEqual(['Mid']);
+    expect(titles(off, { sort: 'a-z', ratingBand: { from: 1 } })).toEqual([
+      'Mid',
+    ]);
   });
 
   // --- Precise ratings (issue #774): the TMDB score unrounded ---------------
@@ -612,19 +626,27 @@ describe('series browse: the Shown rating', () => {
     storage.setTmdbRatings(true);
     seedPrecise(storage);
 
-    expect(titles(storage, { sort: 'a-z', minRating: 7.5 })).toEqual(['High']);
-    expect(titles(storage, { sort: 'a-z', minRating: 8 })).toEqual([]);
-    // The unrated pass no floor, however low.
-    expect(titles(storage, { sort: 'a-z', minRating: 0.5 })).not.toContain(
-      'Blank'
+    expect(titles(storage, { sort: 'a-z', ratingBand: { from: 7.5 } })).toEqual(
+      ['High']
     );
+    expect(titles(storage, { sort: 'a-z', ratingBand: { from: 8 } })).toEqual(
+      []
+    );
+    // The unrated pass no floor, however low.
+    expect(
+      titles(storage, { sort: 'a-z', ratingBand: { from: 0.5 } })
+    ).not.toContain('Blank');
 
     // Off: the household's ratings alone, as before.
     const off = freshStorage();
     off.setTmdbRatings(false);
     seedPrecise(off);
-    expect(titles(off, { sort: 'a-z', minRating: 7 })).toEqual(['Household']);
-    expect(titles(off, { sort: 'a-z', minRating: 6.5 })).toEqual(['Household']);
+    expect(titles(off, { sort: 'a-z', ratingBand: { from: 7 } })).toEqual([
+      'Household',
+    ]);
+    expect(titles(off, { sort: 'a-z', ratingBand: { from: 6.5 } })).toEqual([
+      'Household',
+    ]);
   });
 
   it('lets a household 7 and every score at or above 7 pass a 7 floor, and no 6.6, while on', () => {
@@ -632,7 +654,7 @@ describe('series browse: the Shown rating', () => {
     storage.setTmdbRatings(true);
     seedPrecise(storage);
 
-    expect(titles(storage, { sort: 'a-z', minRating: 7 })).toEqual([
+    expect(titles(storage, { sort: 'a-z', ratingBand: { from: 7 } })).toEqual([
       'High',
       'Household',
       'Near',
@@ -701,7 +723,7 @@ describe('series browse: the Shown rating', () => {
       'Low',
       'Scored',
     ]);
-    expect(titles(storage, { sort: 'a-z', minRating: 6 })).toEqual([
+    expect(titles(storage, { sort: 'a-z', ratingBand: { from: 6 } })).toEqual([
       'Mid',
       'Top',
     ]);

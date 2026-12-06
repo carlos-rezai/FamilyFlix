@@ -59,7 +59,7 @@ function pillOrder(): string[] {
   return screen
     .getAllByRole('button')
     .map((control) => control.getAttribute('aria-label') ?? '')
-    .filter((name) => /^(Genre|Minimum rating|Quality|Sort):/.test(name))
+    .filter((name) => /^(Genre|Rating|Quality|Sort):/.test(name))
     .map((name) => name.split(':')[0]);
 }
 
@@ -71,7 +71,7 @@ describe('LibraryFilters — no Quality pill', () => {
     await renderFilters(entry);
 
     expect(noQualityPill()).toBeNull();
-    expect(pillOrder()).toEqual(['Genre', 'Minimum rating', 'Sort']);
+    expect(pillOrder()).toEqual(['Genre', 'Rating', 'Sort']);
   });
 
   it('draws none for a URL carrying ?quality=, and leaves the parameter on it', async () => {

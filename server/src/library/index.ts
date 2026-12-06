@@ -194,7 +194,7 @@ export interface LibraryStorage {
   getSeries(id: string): Series | null;
   /**
    * Browse the library through one parameterized query: a required sort plus any
-   * combination of genre / minRating / search / favoritesOnly / inProgressOnly
+   * combination of genre / ratingBand / search / favoritesOnly / inProgressOnly
    * filters. Returns fully-assembled movies, or `[]` when nothing matches.
    */
   listMovies(query: MovieQuery): Movie[];

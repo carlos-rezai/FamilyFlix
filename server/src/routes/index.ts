@@ -122,6 +122,7 @@ import {
   type GenreQuery,
   type LibraryFolderView,
   type LibraryQuery,
+  type RatingBand,
   type LibraryTab,
   type RowView,
   type Movie,
@@ -525,25 +526,44 @@ function parseSearch(value: string | undefined): string | undefined {
   return value === undefined || value === '' ? undefined : value;
 }
 
-/**
- * Reject anything that is not a finite number on the 0–10 scale: **Precise
- * ratings** floors fall between whole points. The cut-offs the dropdown
- * offers are that control's vocabulary, not this endpoint's: `/home` stays a
- * general API over the whole scale.
- */
-function parseMinRating(value: string): number | null {
-  const minimum = Number(value);
-  if (!Number.isFinite(minimum) || minimum < 0 || minimum > MAX_RATING) {
+/** One end of a band: a finite number on the 0–10 scale, else `null`. */
+function bandEnd(value: string): number | null {
+  if (value.trim() === '') {
     return null;
   }
-  return minimum;
+  const end = Number(value);
+  return Number.isFinite(end) && end >= 0 && end <= MAX_RATING ? end : null;
+}
+
+/**
+ * A `?rating=` value read as a **Rating band**: `from` alone (the top band's
+ * shape) or `from-below`, both in **Points** on the 0–10 scale with `from`
+ * under `below`; `null` for anything else. The chips the dropdown offers are
+ * that control's vocabulary, not this endpoint's: `/home` stays a general API
+ * over the whole scale.
+ */
+function parseRatingBand(value: string): RatingBand | null {
+  const parts = value.split('-');
+  if (parts.length === 1) {
+    const from = bandEnd(value);
+    return from === null ? null : { from };
+  }
+  if (parts.length !== 2) {
+    return null;
+  }
+  const from = bandEnd(parts[0]);
+  const below = bandEnd(parts[1]);
+  if (from === null || below === null || from >= below) {
+    return null;
+  }
+  return { from, below };
 }
 
 /**
  * The **Library query** a request carries — `q`, `rating`, `sort` — read
  * once for every screen that takes it, `/home` and `/series` alike; or `null`
- * once a 400 has been answered for an unknown sort or an off-scale minimum. An
- * empty value is no parameter at all, and a minimum of `0` is no minimum.
+ * once a 400 has been answered for an unknown sort or an unreadable band. An
+ * empty value is no parameter at all, and a bare `0` is no band.
  * Anything else is left unread. A held `?quality=` or `?genre=`, from a build
  * that filtered the home by quality or by genre, is read past and narrows
  * nothing.
@@ -565,13 +585,15 @@ function libraryQueryOr400(req: Request, res: Response): LibraryQuery | null {
 
   const ratingParam = queryString(req.query.rating);
   if (ratingParam !== undefined && ratingParam !== '') {
-    const minimum = parseMinRating(ratingParam);
-    if (minimum === null) {
+    const band = parseRatingBand(ratingParam);
+    if (band === null) {
       res.status(400).json({ error: `Invalid rating: ${ratingParam}` });
       return null;
     }
-    if (minimum > 0) {
-      query.minRating = minimum;
+    // A bare `0` is All ratings, not a floor of nought, which would drop
+    // every Unrated title.
+    if (band.below !== undefined || band.from > 0) {
+      query.ratingBand = band;
     }
   }
 

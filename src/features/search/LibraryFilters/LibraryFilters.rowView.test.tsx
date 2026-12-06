@@ -202,14 +202,14 @@ describe('LibraryFilters: the Genre pill reads the Row view', () => {
       screen.getByRole('button', { name: 'Sort: Recently Added' })
     ).toBeDefined();
     expect(
-      screen.getByRole('button', { name: 'Minimum rating: All ratings' })
+      screen.getByRole('button', { name: 'Rating: All ratings' })
     ).toBeDefined();
   });
 });
 
 describe('LibraryFilters: choosing a View row', () => {
   it('“All movies” saves the Movies tab’s view', async () => {
-    await renderFilters('/?q=north&rating=6&sort=year');
+    await renderFilters('/?q=north&rating=6-8&sort=year');
 
     await choose('All Genres', 'All movies');
 
@@ -221,13 +221,13 @@ describe('LibraryFilters: choosing a View row', () => {
   });
 
   it('keeps the search text, the rating and the order', async () => {
-    await renderFilters('/?q=north&rating=6&sort=year');
+    await renderFilters('/?q=north&rating=6-8&sort=year');
 
     await choose('All Genres', 'All movies');
 
     await genrePill('All movies');
     expect(params().get('q')).toBe('north');
-    expect(params().get('rating')).toBe('6');
+    expect(params().get('rating')).toBe('6-8');
     expect(params().get('sort')).toBe('year');
   });
 
@@ -258,7 +258,7 @@ describe('LibraryFilters: choosing a View row', () => {
 
 describe('LibraryFilters: choosing a genre', () => {
   it('opens the Genre page and leaves the view as it was', async () => {
-    await renderFilters('/?tab=series&q=harbor&rating=6&sort=year');
+    await renderFilters('/?tab=series&q=harbor&rating=6-8&sort=year');
 
     await choose('All series', 'Family');
 

@@ -31,9 +31,11 @@ export { libraryTabOptions } from './libraryTabOptions/libraryTabOptions';
 export { range } from './range/range';
 export { inTrackOrder } from './inTrackOrder/inTrackOrder';
 export {
-  parseMinRating,
-  RATING_CUTOFFS,
-} from './parseMinRating/parseMinRating';
+  HALF_STAR_BANDS,
+  parseRatingBand,
+  ratingBandParam,
+  WHOLE_STAR_BANDS,
+} from './parseRatingBand/parseRatingBand';
 export { parseLibraryQuery } from './parseLibraryQuery/parseLibraryQuery';
 export { toLibraryQueryParams } from './toLibraryQueryParams/toLibraryQueryParams';
 export { parseGenreQuery } from './parseGenreQuery/parseGenreQuery';

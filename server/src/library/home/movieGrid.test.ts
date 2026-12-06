@@ -73,7 +73,7 @@ describe('library: getMovieGrid', () => {
 
     const { movies } = storage.getMovieGrid({
       sort: 'recently-added',
-      minRating: 8,
+      ratingBand: { from: 8 },
     });
 
     expect(movies.map((m) => m.title)).toEqual(['Adored']);
@@ -93,7 +93,7 @@ describe('library: getMovieGrid', () => {
     for (const query of [
       { sort: 'a-z' as const },
       { sort: 'recently-added' as const, genre: 'Drama' },
-      { sort: 'year' as const, minRating: 8 },
+      { sort: 'year' as const, ratingBand: { from: 8 } },
       { sort: 'a-z' as const, search: 'started 1' },
     ]) {
       expect(storage.getMovieGrid(query).continueWatching).toEqual(

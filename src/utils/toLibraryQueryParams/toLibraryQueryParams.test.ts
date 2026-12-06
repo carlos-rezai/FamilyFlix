@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 
 import { toLibraryQueryParams } from './toLibraryQueryParams';
 import { DEFAULT_MOVIE_SORT, MOVIE_SORTS, type LibraryQuery } from '@/types';
-import { parseLibraryQuery, RATING_CUTOFFS } from '@/utils';
+import { parseLibraryQuery, WHOLE_STAR_BANDS } from '@/utils';
 
 /** What the parameters look like once they reach a URL. */
 const written = (query: LibraryQuery) => toLibraryQueryParams(query).toString();
@@ -15,11 +15,6 @@ describe('toLibraryQueryParams — the unfiltered library', () => {
 
   it('omits an empty search, the way a cleared box leaves no “q” behind', () => {
     expect(written({ sort: DEFAULT_MOVIE_SORT, search: '' })).toBe('');
-  });
-
-  it('omits a minimum of nought, which is “All ratings”', () => {
-    // A literal floor of zero would exclude every unrated movie.
-    expect(written({ sort: DEFAULT_MOVIE_SORT, minRating: 0 })).toBe('');
   });
 });
 
@@ -43,14 +38,6 @@ describe('toLibraryQueryParams — one part at a time', () => {
       'q=red+comet'
     );
   });
-
-  it('writes each cut-off the rating dropdown can ask for', () => {
-    for (const cutoff of RATING_CUTOFFS) {
-      expect(written({ sort: DEFAULT_MOVIE_SORT, minRating: cutoff })).toBe(
-        `rating=${cutoff}`
-      );
-    }
-  });
 });
 
 describe('toLibraryQueryParams — a fully narrowed library', () => {
@@ -59,9 +46,9 @@ describe('toLibraryQueryParams — a fully narrowed library', () => {
       written({
         sort: 'a-z',
         search: 'comet',
-        minRating: 8,
+        ratingBand: { from: 8, below: 10 },
       })
-    ).toBe('q=comet&sort=a-z&rating=8');
+    ).toBe('q=comet&sort=a-z&rating=8-10');
   });
 });
 
@@ -79,11 +66,11 @@ const SETTLED_QUERIES: ReadonlyArray<readonly [string, LibraryQuery]> = [
     { sort: DEFAULT_MOVIE_SORT, search: 'red comet' },
   ],
   ...MOVIE_SORTS.map((sort) => [`the ${sort} order alone`, { sort }] as const),
-  ...RATING_CUTOFFS.map(
-    (minRating) =>
+  ...WHOLE_STAR_BANDS.map(
+    (ratingBand) =>
       [
-        `a minimum of ${minRating} alone`,
-        { sort: DEFAULT_MOVIE_SORT, minRating },
+        `the band from ${ratingBand.from} alone`,
+        { sort: DEFAULT_MOVIE_SORT, ratingBand: { ...ratingBand } },
       ] as const
   ),
   [
@@ -91,7 +78,7 @@ const SETTLED_QUERIES: ReadonlyArray<readonly [string, LibraryQuery]> = [
     {
       sort: 'unwatched-first',
       search: 'comet',
-      minRating: 6,
+      ratingBand: { from: 6, below: 8 },
     },
   ],
 ];

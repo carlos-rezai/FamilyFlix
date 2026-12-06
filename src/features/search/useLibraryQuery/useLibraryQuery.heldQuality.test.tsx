@@ -30,13 +30,13 @@ function mountOn(entry: string) {
 
 describe('useLibraryQuery — a held ?quality=', () => {
   it('is read past with the toggle on, the rest kept, and left on the URL', () => {
-    const { result } = mountOn('/?quality=4k&rating=8');
+    const { result } = mountOn('/?quality=4k&rating=8-10');
 
     expect(result.current.query).toEqual({
       sort: 'recently-added',
-      minRating: 8,
+      ratingBand: { from: 8, below: 10 },
     });
-    expect(url()).toBe('/?quality=4k&rating=8');
+    expect(url()).toBe('/?quality=4k&rating=8-10');
   });
 
   it('has no setter', () => {
@@ -44,7 +44,7 @@ describe('useLibraryQuery — a held ?quality=', () => {
 
     expect(Object.keys(result.current).sort()).toEqual([
       'query',
-      'setRating',
+      'setRatingBand',
       'setSearch',
       'setSort',
     ]);

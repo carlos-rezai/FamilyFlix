@@ -19,10 +19,10 @@ describe('parseLibraryQuery — a held ?genre=', () => {
   );
 
   it('keeps the search, the order and the rating beside it', () => {
-    expect(parse('?q=comet&genre=Drama&sort=a-z&rating=8')).toEqual({
+    expect(parse('?q=comet&genre=Drama&sort=a-z&rating=8-10')).toEqual({
       sort: 'a-z',
       search: 'comet',
-      minRating: 8,
+      ratingBand: { from: 8, below: 10 },
     });
   });
 });

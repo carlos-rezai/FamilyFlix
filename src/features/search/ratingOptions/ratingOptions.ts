@@ -1,61 +1,74 @@
-import type { FilterOption } from '@/types';
-import { RATING_CUTOFFS } from '@/utils';
+import type { FilterOption, RatingBand } from '@/types';
+import { HALF_STAR_BANDS, WHOLE_STAR_BANDS } from '@/utils';
 
 /**
  * The row that is the absence of the filter, and always the first one drawn.
- * Exported because the pill announces the same words when no minimum is set.
+ * Exported because the pill announces the same words when no band is set.
  */
 export const ALL_RATINGS = 'All ratings';
 
-/**
- * One cut-off written the way the parent reads it: points to one decimal,
- * then a plus.
- */
-const pointsFor = (cutoff: number) => `${cutoff.toFixed(1)}+`;
+/** Two bands are the same chip when both ends agree. */
+const sameBand = (a: RatingBand, b: RatingBand) =>
+  a.from === b.from && a.below === b.below;
 
 /**
- * What the pill shows for the minimum the URL is carrying — the cut-off in
- * points, or "All ratings" when there is no minimum.
- *
- * A minimum with no row behind it reads as "All ratings" rather than as a
- * number: the parser drops such a value anyway, and the pill must never fall
- * back to showing a stored unit.
+ * A chip's label, in stars: the top band `5`; a whole-star band its floor and
+ * a plus (`3+`); a half-star band its floor alone (`2.5`, `0`).
  */
-export function ratingLabel(selected: number | undefined): string {
-  return selected !== undefined && RATING_CUTOFFS.includes(selected)
-    ? pointsFor(selected)
-    : ALL_RATINGS;
+function chipLabel(band: RatingBand): string {
+  const stars = String(band.from / 2);
+  if (band.below === undefined) {
+    return stars;
+  }
+  return band.below - band.from === 2 ? `${stars}+` : stars;
+}
+
+/** Whether a band is one either mode's dropdown offers. */
+const isChip = (band: RatingBand) =>
+  [...WHOLE_STAR_BANDS, ...HALF_STAR_BANDS].some((chip) =>
+    sameBand(chip, band)
+  );
+
+/**
+ * What the pill shows for the **Rating band** the URL is carrying: the chip's
+ * label in either mode, so a band held across a flip of the switch still names
+ * itself, or "All ratings" for none.
+ */
+export function ratingLabel(band: RatingBand | undefined): string {
+  return band !== undefined && isChip(band) ? chipLabel(band) : ALL_RATINGS;
 }
 
 /**
- * The rating filter as the dropdown's rows: "All ratings", then every cut-off
- * strongest first, `8.5+` down to `5.0+`, in the prototype's order
- * (`FamilyFlix.dc.html`'s `ratingDefs`).
+ * The rating filter as the dropdown's rows: "All ratings", then the mode's
+ * chips strongest first, the whole stars `5`, `4+` down to `0+`, or the half
+ * stars `5`, `4.5` down to `0`, in the prototype's order
+ * (`FamilyFlix.dc.html`'s `ratingDefs` and `halfStarRatingDefs`).
  *
  * "All ratings" leads, because the way out of a filter belongs under the finger
- * before the filters do, and selecting it reports nought — that is what takes
- * the parameter back off the URL. No row carries a count: the rows are a scale
- * rather than a set of shelves, so there is no tally to put beside one.
+ * before the filters do, and selecting it reports no band, which is what takes
+ * the parameter back off the URL. No row carries a count.
  *
- * Exactly one row always reads as chosen, including for a minimum this list has
- * no row for — the panel and the pill agree on falling back to "All ratings".
+ * The row for the band held reads as chosen; a band from the other mode marks
+ * no row.
  *
  * Pure: it builds a fresh list every time and holds nothing between calls.
  */
 export function ratingOptions(
-  selected: number | undefined,
-  onSelect: (minRating: number) => void
+  selected: RatingBand | undefined,
+  halfStarBands: boolean,
+  onSelect: (band: RatingBand | undefined) => void
 ): FilterOption[] {
+  const chips = halfStarBands ? HALF_STAR_BANDS : WHOLE_STAR_BANDS;
   return [
     {
       label: ALL_RATINGS,
-      selected: ratingLabel(selected) === ALL_RATINGS,
-      onSelect: () => onSelect(0),
+      selected: selected === undefined,
+      onSelect: () => onSelect(undefined),
     },
-    ...RATING_CUTOFFS.map((cutoff) => ({
-      label: pointsFor(cutoff),
-      selected: cutoff === selected,
-      onSelect: () => onSelect(cutoff),
+    ...chips.map((band) => ({
+      label: chipLabel(band),
+      selected: selected !== undefined && sameBand(band, selected),
+      onSelect: () => onSelect({ ...band }),
     })),
   ];
 }

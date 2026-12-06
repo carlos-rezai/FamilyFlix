@@ -265,7 +265,7 @@ describe('MovieGrid: the faces', () => {
   it('words a filter that matched nothing as today', async () => {
     serve({ movies: [], continueWatching: [] });
 
-    renderGrid('/?rating=8');
+    renderGrid('/?rating=8-10');
 
     expect(await screen.findByText('Nothing here')).toBeDefined();
     expect(

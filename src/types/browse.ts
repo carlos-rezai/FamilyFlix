@@ -95,6 +95,16 @@ export type ListSort = MovieSort | 'last-watched';
 export const DEFAULT_MOVIE_SORT: MovieSort = 'recently-added';
 
 /**
+ * A **Rating band**: the **Shown ratings** from `from` up to just below
+ * `below`, in **Points**. The top band has no `below` and is `from` alone, a
+ * 10 and nothing else.
+ */
+export interface RatingBand {
+  from: number;
+  below?: number;
+}
+
+/**
  * A parameterized browse query: one `sort` plus any combination of filters.
  * Every filter narrows the result; omitted filters are no-ops. Filters and sort
  * combine in a single query.
@@ -113,11 +123,10 @@ export interface MovieQuery {
    */
   genreChain?: string[];
   /**
-   * Keep only titles whose **Shown rating** is at least this floor, in
-   * **Points** on the 0–10 scale and not only whole ones; the **Unrated**
-   * never pass.
+   * Keep only titles whose **Shown rating** is in this **Rating band**; the
+   * **Unrated** are in none.
    */
-  minRating?: number;
+  ratingBand?: RatingBand;
   /**
    * Case-insensitive substring match on the title, the synopsis, **or** a genre
    * name — a movie matching on several of those arms still comes back once.
@@ -154,8 +163,8 @@ export interface LibraryQuery {
   sort: MovieSort;
   /** @see MovieQuery.search */
   search?: string;
-  /** @see MovieQuery.minRating */
-  minRating?: number;
+  /** @see MovieQuery.ratingBand */
+  ratingBand?: RatingBand;
 }
 
 /** A genre plus how many movies are tagged with it — for the home genre rows. */
@@ -256,9 +265,9 @@ export interface GenrePoolPayload {
 /**
  * The **genre query**: what one {@link GenrePayload} was asked for. A sort, a
  * search and the **Genre chain**'s two picks, where a {@link LibraryQuery} has
- * a genre and a minimum rating: the genre travels in the path
+ * a genre and a Rating band: the genre travels in the path
  * (`/genre/:name`), because it is which screen this is rather than a filter
- * within it, and there is no minimum rating because that screen has no
+ * within it, and there is no Rating band because that screen has no
  * control for one. A filter with no control on screen is a filter the URL
  * could contradict.
  *

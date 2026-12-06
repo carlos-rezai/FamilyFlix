@@ -114,7 +114,7 @@ export interface UseMovieRowsResult {
  * payload's alphabetical order is preserved as it arrives.
  *
  * The query it loads is whatever the URL is carrying — the search text, the
- * genre, the minimum rating and the sort order alike, read straight from the
+ * genre, the Rating band and the sort order alike, read straight from the
  * router as app-level state rather than a sibling feature's, which is why the
  * header's controls and this hook never speak to each other. Narrowing to one genre is the server's
  * answer to that query, not a filter applied to rows already here: one row

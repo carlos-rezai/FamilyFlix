@@ -192,38 +192,31 @@ describe('fetchHomePayload — asking for a sorted library', () => {
  */
 // --- 05 — Search + filter, Phase 5: "the Rating dropdown" (issue #37) ---------
 
-describe('fetchHomePayload — the minimum rating', () => {
+describe('fetchHomePayload: the Rating band', () => {
   /** The query string of the single request that was issued, parsed. */
   function requestedQuery(): URLSearchParams {
     return new URLSearchParams(onlyRequest().url.split('?')[1] ?? '');
   }
 
-  it('asks for the minimum the query is carrying, under the wire name', async () => {
-    // `minRating` is the domain name; `rating` is what the app URL and the
+  it('asks for the band the query is carrying, under the wire name', async () => {
+    // `ratingBand` is the domain name; `rating` is what the app URL and the
     // route both spell it.
     fetchMock.mockResolvedValue(okResponse(HOME_PAYLOAD));
 
-    await fetchHomePayload({ ...UNFILTERED, minRating: 6 });
+    await fetchHomePayload({
+      ...UNFILTERED,
+      ratingBand: { from: 6, below: 8 },
+    });
 
-    expect(requestedQuery().get('rating')).toBe('6');
+    expect(requestedQuery().get('rating')).toBe('6-8');
   });
 
-  it('omits the parameter when no minimum is set', async () => {
+  it('omits the parameter when no band is set', async () => {
     fetchMock.mockResolvedValue(okResponse(HOME_PAYLOAD));
 
     await fetchHomePayload(UNFILTERED);
 
     // "All ratings" is the absence of the filter, so it asks a clean URL.
-    expect(onlyRequest().url).toBe('/api/home');
-  });
-
-  it('omits the parameter for a minimum of nought', async () => {
-    // A zero minimum would exclude every unrated movie; "All ratings" means
-    // asking for no minimum at all.
-    fetchMock.mockResolvedValue(okResponse(HOME_PAYLOAD));
-
-    await fetchHomePayload({ ...UNFILTERED, minRating: 0 });
-
     expect(onlyRequest().url).toBe('/api/home');
   });
 
@@ -233,13 +226,13 @@ describe('fetchHomePayload — the minimum rating', () => {
     await fetchHomePayload({
       sort: 'a-z',
       search: 'comet',
-      minRating: 8,
+      ratingBand: { from: 8, below: 10 },
     });
 
     const requested = requestedQuery();
     expect(requested.get('q')).toBe('comet');
     expect(requested.get('sort')).toBe('a-z');
-    expect(requested.get('rating')).toBe('8');
+    expect(requested.get('rating')).toBe('8-10');
   });
 });
 

@@ -1,4 +1,5 @@
 import { DEFAULT_MOVIE_SORT, type LibraryQuery } from '@/types';
+import { ratingBandParam } from '@/utils';
 
 /**
  * Writes a settled {@link LibraryQuery} back out as query parameters — the
@@ -30,11 +31,10 @@ export function toLibraryQueryParams(query: LibraryQuery): URLSearchParams {
     params.set('sort', query.sort);
   }
 
-  // "All ratings" is the absence of the filter, and so is a minimum of nought
-  // — a literal floor of zero would exclude every unrated movie. `rating` is
-  // the wire name; `minRating` is what the repository calls it.
-  if (query.minRating !== undefined && query.minRating !== 0) {
-    params.set('rating', String(query.minRating));
+  // "All ratings" is the absence of the filter. `rating` is the wire name;
+  // `ratingBand` is what the repository calls it.
+  if (query.ratingBand !== undefined) {
+    params.set('rating', ratingBandParam(query.ratingBand));
   }
 
   return params;

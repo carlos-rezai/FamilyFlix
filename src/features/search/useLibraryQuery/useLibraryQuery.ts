@@ -1,8 +1,13 @@
 import { useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
-import { DEFAULT_MOVIE_SORT, type LibraryQuery, type MovieSort } from '@/types';
-import { parseLibraryQuery } from '@/utils';
+import {
+  DEFAULT_MOVIE_SORT,
+  type LibraryQuery,
+  type MovieSort,
+  type RatingBand,
+} from '@/types';
+import { parseLibraryQuery, ratingBandParam } from '@/utils';
 
 import { useQueryParamWriter } from '@/hooks/useQueryParamWriter/useQueryParamWriter';
 
@@ -13,8 +18,8 @@ export interface UseLibraryQueryResult {
   setSearch: (value: string) => void;
   /** Write the sort order; the default order takes `sort` back off the URL. */
   setSort: (value: MovieSort) => void;
-  /** Write the minimum rating; nought ("All ratings") takes `rating` back off. */
-  setRating: (value: number) => void;
+  /** Write the **Rating band**; none ("All ratings") takes `rating` back off. */
+  setRatingBand: (band: RatingBand | undefined) => void;
 }
 
 /**
@@ -49,12 +54,13 @@ export function useLibraryQuery(): UseLibraryQueryResult {
     [setParam]
   );
 
-  // Nought is "All ratings", which is the absence of the filter rather than a
-  // floor of zero — so it writes no parameter at all.
-  const setRating = useCallback(
-    (value: number) => setParam('rating', String(value), '0'),
+  // No band is "All ratings", the absence of the filter, so it writes no
+  // parameter at all.
+  const setRatingBand = useCallback(
+    (band: RatingBand | undefined) =>
+      setParam('rating', band === undefined ? '' : ratingBandParam(band), ''),
     [setParam]
   );
 
-  return { query, setSearch, setSort, setRating };
+  return { query, setSearch, setSort, setRatingBand };
 }

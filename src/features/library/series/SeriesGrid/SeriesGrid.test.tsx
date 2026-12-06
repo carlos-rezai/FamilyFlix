@@ -552,14 +552,14 @@ describe('SeriesGrid — the query', () => {
   it('asks GET /api/series for the search, rating and sort the URL carries', async () => {
     serve({ series: [], episodeCount: 0, continueWatching: [] });
 
-    renderHome('/?tab=series&q=harbor&genre=Drama&rating=8&sort=a-z');
+    renderHome('/?tab=series&q=harbor&genre=Drama&rating=8-10&sort=a-z');
     await waitFor(() => expect(seriesRequests()).toHaveLength(1));
 
     const [params] = seriesRequests();
     expect(params.get('q')).toBe('harbor');
     // A held ?genre= is read past (issue #759).
     expect(params.has('genre')).toBe(false);
-    expect(params.get('rating')).toBe('8');
+    expect(params.get('rating')).toBe('8-10');
     expect(params.get('sort')).toBe('a-z');
   });
 
@@ -579,7 +579,7 @@ describe('SeriesGrid — the query', () => {
       continueWatching: [],
     });
 
-    renderHome('/?tab=series&rating=8');
+    renderHome('/?tab=series&rating=8-10');
 
     expect(await screen.findByText('1 series · 3 episodes')).toBeDefined();
   });
@@ -597,7 +597,7 @@ describe('SeriesGrid — the query', () => {
   it('reads filters that find nothing as No series match these filters', async () => {
     serve({ series: [], episodeCount: 0, continueWatching: [] });
 
-    renderHome('/?tab=series&rating=8');
+    renderHome('/?tab=series&rating=8-10');
 
     expect(await screen.findByText('Nothing here')).toBeDefined();
     expect(
@@ -611,7 +611,7 @@ describe('SeriesGrid — the query', () => {
   it('names the search, not the filters, when both find nothing', async () => {
     serve({ series: [], episodeCount: 0, continueWatching: [] });
 
-    renderHome('/?tab=series&q=zzz&rating=8');
+    renderHome('/?tab=series&q=zzz&rating=8-10');
 
     expect(await screen.findByText('No series match “zzz”.')).toBeDefined();
     expect(screen.queryByText(/these filters/)).toBeNull();

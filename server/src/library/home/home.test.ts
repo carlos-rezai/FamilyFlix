@@ -509,7 +509,7 @@ describe('library: getHome favorites under a Library query', () => {
 
     const { favorites } = storage.getHome({
       sort: 'recently-added',
-      minRating: 8,
+      ratingBand: { from: 8 },
     });
 
     expect(favorites.map((m) => m.title)).toEqual(['Adored']);
@@ -974,7 +974,7 @@ describe('library: getHome pins the continue section’s order', () => {
 
     const { continueWatching } = storage.getHome({
       sort: 'a-z',
-      minRating: 6,
+      ratingBand: { from: 6 },
     });
 
     expect(continueWatching.map((m) => m.title)).toEqual([
@@ -1120,7 +1120,7 @@ describe('library: getHome Other row', () => {
 
     const { other } = storage.getHome({
       sort: 'recently-added',
-      minRating: 8,
+      ratingBand: { from: 8 },
     });
 
     expect(other?.movies.map((m) => m.title)).toEqual(['Adored']);

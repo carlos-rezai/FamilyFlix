@@ -106,7 +106,8 @@ function narrowed<T extends Movie | Series>(
   params: URLSearchParams
 ): Shelved<T>[] {
   const q = params.get('q')?.toLowerCase();
-  const rating = Number(params.get('rating') ?? 0);
+  // A **Rating band**, `from-below`, or `from` alone for the top band.
+  const [from, below] = (params.get('rating') ?? '0').split('-').map(Number);
   return shelf
     .map(({ item, genre }) => ({
       item: { ...item, isFavorite: hearted.has(item.id) },
@@ -115,7 +116,10 @@ function narrowed<T extends Movie | Series>(
     .filter(
       ({ item }) => q === undefined || item.title.toLowerCase().includes(q)
     )
-    .filter(({ item }) => (item.rating ?? 0) >= rating);
+    .filter(({ item }) => {
+      const rating = item.rating ?? 0;
+      return rating >= from && (below === undefined || rating < below);
+    });
 }
 
 /** The genre rows of a narrowed shelf, in first-seen order, and its Other. */
@@ -405,8 +409,8 @@ describe('App: a filter and a search under each view', () => {
     renderApp();
     await moviesByGenre();
 
-    // By genre: the 8.0+ filter.
-    choose('Minimum rating: All ratings', '8.0+');
+    // By genre: the 4+ filter.
+    choose('Rating: All ratings', '4+');
     await waitFor(() =>
       expect(screen.queryByRole('button', { name: 'Ironclad' })).toBeNull()
     );
@@ -448,17 +452,15 @@ describe('App: a filter and a search under each view', () => {
         }) as HTMLInputElement
       ).value
     ).toBe('north');
-    expect(
-      screen.getByRole('button', { name: 'Minimum rating: 8.0+' })
-    ).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Rating: 4+' })).toBeDefined();
   });
 
   it('narrows Series under both views, and survives each switch', async () => {
     renderApp('/?tab=series');
     await findLevel2('All series');
 
-    // All: the 8.0+ filter.
-    choose('Minimum rating: All ratings', '8.0+');
+    // All: the 4+ filter.
+    choose('Rating: All ratings', '4+');
     await waitFor(() =>
       expect(
         screen.queryByRole('button', { name: 'Lighthouse Keepers' })
@@ -508,9 +510,7 @@ describe('App: a filter and a search under each view', () => {
         }) as HTMLInputElement
       ).value
     ).toBe('harbor');
-    expect(
-      screen.getByRole('button', { name: 'Minimum rating: 8.0+' })
-    ).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Rating: 4+' })).toBeDefined();
   });
 });
 

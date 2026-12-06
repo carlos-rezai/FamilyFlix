@@ -6,6 +6,7 @@ import {
   type ListSort,
   type Movie,
   type MovieQuery,
+  type RatingBand,
 } from '@/types';
 import type { MovieReader, MovieRow } from '../read/read';
 import {
@@ -43,6 +44,24 @@ export function shownRatingSql(alias: string, tmdbRatings: boolean): string {
   return tmdbRatings
     ? `COALESCE(${alias}.rating, ${alias}.tmdb_score)`
     : `${alias}.rating`;
+}
+
+/**
+ * A **Rating band**'s term over the {@link shownRatingSql} it reads: the
+ * Shown rating from `from` and, with a `below`, under it. The top band is
+ * `from` alone. An **Unrated** title's `NULL` passes no comparison, so it is
+ * in no band. Half-point edges are exact in binary, so no tolerance.
+ */
+export function ratingBandSql(
+  shown: string,
+  band: RatingBand
+): { clause: string; params: number[] } {
+  return band.below === undefined
+    ? { clause: `${shown} >= ?`, params: [band.from] }
+    : {
+        clause: `(${shown} >= ? AND ${shown} < ?)`,
+        params: [band.from, band.below],
+      };
 }
 
 /**
@@ -130,9 +149,10 @@ function buildListQuery(
     where.push(chain.clause);
     whereParams.push(...chain.params);
   }
-  if (query.minRating !== undefined) {
-    where.push(`${shownRating} >= ?`);
-    whereParams.push(query.minRating);
+  if (query.ratingBand !== undefined) {
+    const band = ratingBandSql(shownRating, query.ratingBand);
+    where.push(band.clause);
+    whereParams.push(...band.params);
   }
   if (query.search !== undefined) {
     // Title OR synopsis OR genre name, so a half-remembered plot fragment or a

@@ -322,14 +322,14 @@ describe('library: listMovies filters', () => {
     expect(list.map((m) => m.title)).toEqual(['Actioner', 'Crossover']);
   });
 
-  it('filters by minimum rating, excluding unrated movies', () => {
+  it('filters by a Rating band, excluding unrated movies', () => {
     const storage = freshStorage();
     storage.addMovie(newMovie({ title: 'Three', rating: 3 }));
     storage.addMovie(newMovie({ title: 'Seven', rating: 7 }));
     storage.addMovie(newMovie({ title: 'Ten', rating: 10 }));
     storage.addMovie(newMovie({ title: 'Unrated' })); // null rating
 
-    const list = storage.listMovies({ sort: 'a-z', minRating: 7 });
+    const list = storage.listMovies({ sort: 'a-z', ratingBand: { from: 7 } });
 
     expect(list.map((m) => m.title)).toEqual(['Seven', 'Ten']);
   });
@@ -365,7 +365,7 @@ describe('library: listMovies filters', () => {
     expect(list.map((m) => m.title)).toEqual(['Resuming']);
   });
 
-  it('combines a filter and a sort in a single query (genre + minRating, A–Z)', () => {
+  it('combines a filter and a sort in a single query (genre + ratingBand, A–Z)', () => {
     const storage = freshStorage();
     storage.addMovie(
       newMovie({ title: 'Strong Action', genres: ['Action'], rating: 9 })
@@ -383,7 +383,7 @@ describe('library: listMovies filters', () => {
     const list = storage.listMovies({
       sort: 'a-z',
       genre: 'Action',
-      minRating: 8,
+      ratingBand: { from: 8 },
     });
 
     // Only high-rated Action titles, ordered A–Z.
@@ -580,7 +580,7 @@ describe('library: listMovies search', () => {
     expect(list.map((m) => m.title)).toEqual(['Grim Job']);
   });
 
-  it('combines with a minimum rating', () => {
+  it('combines with a Rating band', () => {
     const storage = freshStorage();
     storage.addMovie(
       newMovie({
@@ -601,7 +601,7 @@ describe('library: listMovies search', () => {
     const list = storage.listMovies({
       sort: 'a-z',
       search: 'lighthouse',
-      minRating: 8,
+      ratingBand: { from: 8 },
     });
 
     expect(list.map((m) => m.title)).toEqual(['Harbor Lights']);
@@ -1119,7 +1119,7 @@ describe('library: countGenreLess', () => {
 
 // --- the Shown rating (issue #373) ----------------------------------------------
 //
-// _Highest rated_ and the Minimum rating read the **Shown rating**: the household
+// _Highest rated_ and the Rating band read the **Shown rating**: the household
 // Rating, else — while **TMDB ratings** is on — the TMDB score rounded to
 // half-star units. Every test names the preference it runs under.
 
@@ -1176,12 +1176,15 @@ describe('library: listMovies over the Shown rating', () => {
     off.setTmdbRatings(false);
     seedShelf(off);
 
-    expect(titles(on, { sort: 'a-z', minRating: 6 })).toEqual([
+    expect(titles(on, { sort: 'a-z', ratingBand: { from: 6 } })).toEqual([
       'Mid',
       'Scored',
       'Top',
     ]);
-    expect(titles(off, { sort: 'a-z', minRating: 6 })).toEqual(['Mid', 'Top']);
+    expect(titles(off, { sort: 'a-z', ratingBand: { from: 6 } })).toEqual([
+      'Mid',
+      'Top',
+    ]);
   });
 
   it('sorts a film with neither a Rating nor a score last, and filters it out, under either preference', () => {
@@ -1203,14 +1206,19 @@ describe('library: listMovies over the Shown rating', () => {
       'Mid',
       'Aardvark',
     ]);
-    expect(titles(on, { sort: 'a-z', minRating: 1 })).toEqual(['Mid', 'Zebra']);
+    expect(titles(on, { sort: 'a-z', ratingBand: { from: 1 } })).toEqual([
+      'Mid',
+      'Zebra',
+    ]);
     // Off: among the unrated, which the TMDB-only film has rejoined.
     expect(titles(off, { sort: 'highest-rated' })).toEqual([
       'Mid',
       'Aardvark',
       'Zebra',
     ]);
-    expect(titles(off, { sort: 'a-z', minRating: 1 })).toEqual(['Mid']);
+    expect(titles(off, { sort: 'a-z', ratingBand: { from: 1 } })).toEqual([
+      'Mid',
+    ]);
   });
 
   // --- Precise ratings (issue #774): the TMDB score unrounded ---------------
@@ -1229,19 +1237,27 @@ describe('library: listMovies over the Shown rating', () => {
     storage.setTmdbRatings(true);
     seedPrecise(storage);
 
-    expect(titles(storage, { sort: 'a-z', minRating: 7.5 })).toEqual(['High']);
-    expect(titles(storage, { sort: 'a-z', minRating: 8 })).toEqual([]);
-    // The unrated pass no floor, however low.
-    expect(titles(storage, { sort: 'a-z', minRating: 0.5 })).not.toContain(
-      'Blank'
+    expect(titles(storage, { sort: 'a-z', ratingBand: { from: 7.5 } })).toEqual(
+      ['High']
     );
+    expect(titles(storage, { sort: 'a-z', ratingBand: { from: 8 } })).toEqual(
+      []
+    );
+    // The unrated pass no floor, however low.
+    expect(
+      titles(storage, { sort: 'a-z', ratingBand: { from: 0.5 } })
+    ).not.toContain('Blank');
 
     // Off: the household's ratings alone, as before.
     const off = freshStorage();
     off.setTmdbRatings(false);
     seedPrecise(off);
-    expect(titles(off, { sort: 'a-z', minRating: 7 })).toEqual(['Household']);
-    expect(titles(off, { sort: 'a-z', minRating: 6.5 })).toEqual(['Household']);
+    expect(titles(off, { sort: 'a-z', ratingBand: { from: 7 } })).toEqual([
+      'Household',
+    ]);
+    expect(titles(off, { sort: 'a-z', ratingBand: { from: 6.5 } })).toEqual([
+      'Household',
+    ]);
   });
 
   it('lets a household 7 and every score at or above 7 pass a 7 floor, and no 6.6, while on', () => {
@@ -1249,7 +1265,7 @@ describe('library: listMovies over the Shown rating', () => {
     storage.setTmdbRatings(true);
     seedPrecise(storage);
 
-    expect(titles(storage, { sort: 'a-z', minRating: 7 })).toEqual([
+    expect(titles(storage, { sort: 'a-z', ratingBand: { from: 7 } })).toEqual([
       'High',
       'Household',
       'Near',
@@ -1318,7 +1334,7 @@ describe('library: listMovies over the Shown rating', () => {
       'Low',
       'Scored',
     ]);
-    expect(titles(storage, { sort: 'a-z', minRating: 6 })).toEqual([
+    expect(titles(storage, { sort: 'a-z', ratingBand: { from: 6 } })).toEqual([
       'Mid',
       'Top',
     ]);

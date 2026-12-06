@@ -78,7 +78,7 @@ export function MovieRows() {
   const navigate = useNavigate();
   // A settled query holds a filter or holds nothing; there is no empty one to
   // tell apart, because the parser already dropped those.
-  const { search, minRating } = query;
+  const { search, ratingBand } = query;
 
   if (status === 'loading') {
     return <LoadingRows />;
@@ -125,7 +125,7 @@ export function MovieRows() {
       );
     }
 
-    if (minRating !== undefined) {
+    if (ratingBand !== undefined) {
       return (
         <LoadMessage
           title="Nothing here"
