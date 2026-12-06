@@ -11,6 +11,65 @@ Newest entry first.
 
 ---
 
+## 2026-12-06: Rating bands, the refactor (issue 783)
+
+Eight commits against `docs/refactor-plans/83-rating-bands-refactor.md`,
+one per plan commit. This is the initiative's closing round: step 65 is ✅
+and issue 777 is done. **13873 tests pass across 1012 files** (one
+skipped), the same count as at `7b3923b4`: no test was added, removed or
+weakened, and none changed its claim. `tsc -b --force` is clean.
+
+### What each group changed
+
+- **Group 1, one statement of the chips** (`06ff91b1`). `RATING_CHIPS`
+  sits beside `WHOLE_STAR_BANDS` and `HALF_STAR_BANDS`, exported through
+  the utils barrel; `parseRatingBand` and `ratingOptions`' `isChip` both
+  search it, each keeping its own comparison.
+- **Group 2, the star by the house's rules** (`3036cc71`, `82771156`).
+  `StarIcon` strips `useId`'s output to `[A-Za-z0-9_-]`, as `LogoLoader`
+  and `WelcomeSplash` do; `RatingPicker`'s `Star` box drops its
+  glyph-era `font-size`. No pixel moved.
+- **Group 3, comments that fit** (`517acb17`). `useDisplayPreference`'s
+  field list and `DisplayPreferenceProvider`'s list of preferences are
+  rewrapped at 80 columns, their words unchanged.
+- **Group 4, the house's spelling in the suites** (`990117f6`). The two
+  server headers read `83, Rating bands, Phase 3 (issue #780): <what>`;
+  `routes.test.ts`' band suite reads
+  `GET /api/home: a Rating band in ?rating=`.
+- **Group 5, the documents** (`0f348cd1`, `6166ccdf` and this entry).
+  The release checklist's _Precise ratings_ step drops its `8.5+`
+  cut-offs and a _Rating bands_ step follows it; the build has its
+  journal entry; step 65's row is ✅ Done.
+
+### Where this round left the plan
+
+- **One test read the dead `font-size`**: `MetaLine.test.tsx`'s _draws
+  its stars at 20px_ asserted the picker box's computed `fontSize`, which
+  the plan took to be read by nothing. On the maintainer's call it now
+  asserts the box's `width`, which `size` sets: the same claim, the
+  meta line's stars at 20px, read off the line that draws them.
+- **One lone `.warm` failure under load**: `SeriesDetail.warm` failed
+  once in group 5's full run and passed alone, 4/4, the known flake.
+
+### Deliberately not changed
+
+Everything in the plan's Out of Scope: the `half-star-bands` route and
+`saveHalfStarBands` as `lead-genre-only`'s twins (every Display flag keeps
+its own **Single-signal write**), `FilterDropdown`'s and
+`EnrichmentSetup`'s `Star` wrappers, the unmarked dropdown row for a band
+held across a flip (log 83 Q8), the older em-dash `describe` titles and
+long `it` titles, step 64's checklist line, and the glossary's older
+sections. No behaviour, route, wire shape, schema or prototype changed.
+
+### Follow-ups
+
+- **The next release runs the checklist's new Rating bands step** on the
+  installed app, over the family's library.
+- Log 83's _Out of scope_ stands: a minimum alongside the bands, Unrated
+  as a chip, a finer grain, the picker's segments, the Genre page.
+
+---
+
 ## 2026-12-06: Rating bands, the build (issues 778 to 782)
 
 The prototype amended (778), three code slices (779 to 781), each a RED
