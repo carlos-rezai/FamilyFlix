@@ -1456,6 +1456,23 @@ star is drawn by one SVG icon filled to the share you see.
 - A rated title is in exactly one **Rating band** of each mode; an **Unrated** one is in none, found under _All ratings_ alone (new, log 83).
 - Every drawn star is one `StarIcon` (`src/primitives/Icon/`), its `filled` share the left part of the star you see: a strip's stars by `starFill`, the rating pill's and the Enrichment note's full (new, log 83).
 
+## End-to-end tests
+
+Design log 84: step 66, initiative `end-to-end-tests`. Playwright drives the
+built app in the `start` **Shell mode**, through its window, each spec in a
+world of its own, TMDB answered on the loopback.
+
+| Term                         | Definition                                                                                                                                                                                                                                                                   | Aliases to avoid                      |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| **End-to-end spec** (new)    | A Playwright file in `e2e/specs/`, `<flow>.spec.ts`, driving FamilyFlix through its one window by role, label and text, as the family does. It imports nothing of the app; it knows it through its window, its launch environment and its **Spec sandbox**'s files.          | e2e test (as a term), UI test, script |
+| **Spec sandbox** (new)       | One **End-to-end spec**'s own world: a fresh temporary directory holding its `userData` (`FAMILYFLIX_USER_DATA`), database, **Managed media directory**, **Component slot** and a copy of the fixture **Library folders**. Removed when the spec passes, kept when it fails. | test env, temp profile                |
+| **Fake TMDB server** (new)   | A loopback HTTP server (`e2e/test-support/fakeTmdbServer/`) answering TMDB's own wire JSON, and art bytes, from a script; an unscripted path answers TMDB's `404`. Not `fakeTmdb`, the server suites' in-process `TmdbClient` double.                                        | mock TMDB, TMDB stub                  |
+| **TMDB origin** (new)        | Where the **TMDB client** asks, for the API and the art: TMDB's own hosts, unless `FAMILYFLIX_TMDB_ORIGIN` names a loopback `http:` origin; any other value refuses the start. `tmdbOrigin`, `TmdbClientOptions.origin`.                                                     | TMDB base URL, endpoint override      |
+| **Unpackaged run** (updated) | Since log 84 its `userData` is `FAMILYFLIX_USER_DATA` when set (`userDataPath`), else `FamilyFlix (dev)` as before; the **Installed app**'s is never moved.                                                                                                                  |                                       |
+
+- An **End-to-end spec** runs in exactly one **Spec sandbox**, and its app's **Enrichment** asks one **Fake TMDB server** or none (new, log 84).
+- A **TMDB origin** can point **Enrichment** only at this machine: it stays the only network client, and no build reaches further than TMDB (new, log 84).
+
 ## Relationships
 
 - Under **Lead genre only** a title with genres is in exactly one **Genre row** per tab, its **Lead genre**'s; a title with none is in the **Other row**, as before (new, log 81).
@@ -3601,3 +3618,7 @@ Hard` gets found and `Die Hard\extras` doesn't become a second film."
   `2+` shows 2.0 to 2.9 stars, not "2 and up"; the `+` means "the whole
   star". Say **Rating band** for what a chip asks, and never "minimum" for
   it: the **Minimum rating** is retired.
+- **"Fake TMDB" names two doubles (new):** `fakeTmdb` (`server/src/test-support/`)
+  is an in-process `TmdbClient` for the server suites; the **Fake TMDB
+  server** (`e2e/test-support/`) answers TMDB's wire over HTTP to the real
+  client in a launched app. Say which; never a bare "mock TMDB".
