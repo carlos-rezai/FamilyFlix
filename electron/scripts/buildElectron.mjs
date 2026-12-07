@@ -11,7 +11,9 @@
 //   node electron/scripts/buildElectron.mjs --outdir <dir>
 //                                                      build once, elsewhere
 //   node electron/scripts/buildElectron.mjs --watch    build, launch Electron,
-//                                                      rebuild on change
+//                                                      rebuild on change, with
+//                                                      the debugging port 9222
+//                                                      open for the Playwright MCP
 //   node electron/scripts/buildElectron.mjs --start    build, launch Electron
 //                                                      in the installed shape
 //                                                      (FAMILYFLIX_SHELL_PROD=1)
@@ -100,12 +102,18 @@ if (!watch && !start) {
   }
 
   const electron = createRequire(import.meta.url)('electron');
-  const shell = spawn(electron, ['.'], {
-    cwd: root,
-    env: start ? { ...process.env, FAMILYFLIX_SHELL_PROD: '1' } : process.env,
-    stdio: 'inherit',
-    shell: false,
-  });
+  // `--watch` opens the debugging port the Playwright MCP attaches to
+  // (`.mcp.json`); `--start` and the packaged app never do.
+  const shell = spawn(
+    electron,
+    watch ? ['.', '--remote-debugging-port=9222'] : ['.'],
+    {
+      cwd: root,
+      env: start ? { ...process.env, FAMILYFLIX_SHELL_PROD: '1' } : process.env,
+      stdio: 'inherit',
+      shell: false,
+    }
+  );
 
   // Closing the window ends the run, so `concurrently --kill-others` stops
   // Vite with it.

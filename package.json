@@ -39,6 +39,7 @@
     "@nx/eslint-plugin": "23.0.1",
     "@nx/vite": "23.0.1",
     "@nx/vitest": "23.0.1",
+    "@playwright/mcp": "^0.0.86",
     "@playwright/test": "^1.65.2",
     "@testing-library/dom": "10.4.0",
     "@testing-library/react": "16.3.0",
