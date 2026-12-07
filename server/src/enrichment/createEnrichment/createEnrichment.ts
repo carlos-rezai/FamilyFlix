@@ -32,7 +32,7 @@ import {
   type FetchedTvFields,
 } from '../fetchedFields/fetchedFields';
 import {
-  CANDIDATE_POSTER_BASE,
+  candidatePosterBase,
   CONFLICT_REASON,
   decisionFace,
   type DecisionFace,
@@ -59,6 +59,7 @@ import {
 } from '../plannedEnrichment/plannedEnrichment';
 import { searchLadder, type SearchRung } from '../searchLadder/searchLadder';
 import { takeFrameStill } from '../takeFrameStill/takeFrameStill';
+import { TMDB_OWN_ORIGIN } from '../tmdbOrigin/tmdbOrigin';
 import type {
   TmdbClient,
   TmdbMovieDetail,
@@ -276,6 +277,8 @@ export function createEnrichment({
   layoutFill,
 }: EnrichmentDeps): Enrichment {
   let run: EnrichmentRun | null = null;
+  /** Where a Decision's candidate thumbnails load from: the client's origin. */
+  const posterBase = candidatePosterBase(client.origin ?? TMDB_OWN_ORIGIN);
   /** Aborts the Current run's requests in flight — _Stop_'s handle. */
   let abort: AbortController | null = null;
   /** Each Decision of the Current run → the title it is about. */
@@ -358,7 +361,7 @@ export function createEnrichment({
         id: randomUUID(),
         title: title.title,
         path: sourcePath(title.id),
-        ...decisionFace(ours, title.title, [], NO_MATCH_REASON),
+        ...decisionFace(ours, title.title, [], NO_MATCH_REASON, posterBase),
       },
     };
   }
@@ -406,7 +409,13 @@ export function createEnrichment({
             id: randomUUID(),
             title: movie.title,
             path: sourcePath(movie.id),
-            ...decisionFace(ours, movie.title, search.value, NO_MATCH_REASON),
+            ...decisionFace(
+              ours,
+              movie.title,
+              search.value,
+              NO_MATCH_REASON,
+              posterBase
+            ),
           },
         };
       }
@@ -555,7 +564,8 @@ export function createEnrichment({
               ours,
               series.title,
               search.value,
-              NO_MATCH_REASON
+              NO_MATCH_REASON,
+              posterBase
             ),
           },
         };
@@ -884,7 +894,7 @@ export function createEnrichment({
   ): SeasonChoice['choices'][number] {
     return {
       path: image.file_path,
-      url: `${CANDIDATE_POSTER_BASE}${image.file_path}`,
+      url: `${posterBase}${image.file_path}`,
       source,
     };
   }
@@ -1245,11 +1255,23 @@ export function createEnrichment({
     if (title.kind === 'series') {
       const answer = await searchTitled(apiKey, 'tv', rungs);
       if (answer.kind !== 'ok') return { kind: answer.kind };
-      face = tvDecisionFace(ours, typed, answer.value, noMatchFor(typed));
+      face = tvDecisionFace(
+        ours,
+        typed,
+        answer.value,
+        noMatchFor(typed),
+        posterBase
+      );
     } else {
       const answer = await searchTitled(apiKey, 'movie', rungs);
       if (answer.kind !== 'ok') return { kind: answer.kind };
-      face = decisionFace(ours, typed, answer.value, noMatchFor(typed));
+      face = decisionFace(
+        ours,
+        typed,
+        answer.value,
+        noMatchFor(typed),
+        posterBase
+      );
     }
     const next: Decision = {
       id: decision.id,

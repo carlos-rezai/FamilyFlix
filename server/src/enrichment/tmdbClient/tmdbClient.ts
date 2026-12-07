@@ -2,6 +2,7 @@ import { Readable } from 'node:stream';
 import type { ReadableStream as WebReadableStream } from 'node:stream/web';
 
 import { tmdbAuth } from '../tmdbAuth/tmdbAuth';
+import { TMDB_OWN_ORIGIN, type TmdbOrigin } from '../tmdbOrigin/tmdbOrigin';
 
 /** What TMDB made of a key, as a value — the client never throws. */
 export type TmdbAuthOutcome = 'accepted' | 'refused' | 'unreachable';
@@ -107,6 +108,11 @@ export interface TmdbPoster {
  */
 export interface TmdbClient {
   /**
+   * The **TMDB origin** this client asks; absent on a fake, which asks
+   * nothing, and read then as TMDB's own.
+   */
+  readonly origin?: TmdbOrigin;
+  /**
    * `/3/authentication` with the key sent the way its shape says: **accepted**
    * on a `200`, **refused** on a `401`, **unreachable** on a network error, a
    * timeout, or any other answer.
@@ -166,7 +172,7 @@ export interface TmdbClient {
     signal?: AbortSignal
   ): Promise<TmdbOutcome<TmdbPoster[]>>;
   /**
-   * An image's bytes off `image.tmdb.org`, as a stream. Each of the three
+   * An image's bytes off the origin's art host, as a stream. Each of the three
    * takes the caller's signal last: aborting it aborts the request in flight,
    * and the call still answers a value.
    */
@@ -191,16 +197,13 @@ export interface TmdbClientOptions {
   wait?: (ms: number, signal?: AbortSignal) => Promise<void>;
   /** How many times a `429` is asked again before it counts as unreachable. */
   rateLimitRetries?: number;
+  /**
+   * The **TMDB origin** every request, art fetch and reachability probe asks;
+   * TMDB's own unless `main.ts` reads another off `FAMILYFLIX_TMDB_ORIGIN`.
+   */
+  origin?: TmdbOrigin;
 }
 
-const TMDB_ORIGIN = 'https://api.themoviedb.org';
-/**
- * Art is asked for at TMDB's `original` size, and fitted on arrival: every
- * picture stored passes `Media.storeNamed`, which fits one over its **Art
- * box** to screen size through the **Playback component**. One fetch, one
- * fit, no second size to choose; with no component it is kept as given.
- */
-const IMAGE_BASE = 'https://image.tmdb.org/t/p/original';
 /** Every answer fixed to one language, whatever machine asks. */
 const LANGUAGE = 'en-US';
 const DEFAULT_TIMEOUT_MS = 8000;
@@ -246,6 +249,7 @@ export function createTmdbClient(
     probeTimeoutMs = DEFAULT_PROBE_TIMEOUT_MS,
     wait = waitFor,
     rateLimitRetries = DEFAULT_RATE_LIMIT_RETRIES,
+    origin = TMDB_OWN_ORIGIN,
   }: TmdbClientOptions = {}
 ): TmdbClient {
   /**
@@ -259,7 +263,7 @@ export function createTmdbClient(
     params: Record<string, string> = {},
     signal?: AbortSignal
   ): Promise<Response | null> {
-    const url = new URL(path, TMDB_ORIGIN);
+    const url = new URL(path, origin.api);
     for (const [name, value] of Object.entries(params)) {
       url.searchParams.set(name, value);
     }
@@ -450,8 +454,11 @@ export function createTmdbClient(
     path: string,
     signal?: AbortSignal
   ): Promise<TmdbOutcome<Readable>> {
+    // Art is asked for at TMDB's `original` size, and fitted on arrival:
+    // every picture stored passes `Media.storeNamed`, which fits one over its
+    // **Art box** to screen size through the **Playback component**.
     const response = await send(
-      new URL(`${IMAGE_BASE}${path}`),
+      new URL(`${origin.image}${path}`),
       new Headers(),
       signal
     );
@@ -479,7 +486,7 @@ export function createTmdbClient(
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), probeTimeoutMs);
     try {
-      await fetchImpl(new URL('/3/configuration', TMDB_ORIGIN), {
+      await fetchImpl(new URL('/3/configuration', origin.api), {
         headers: new Headers({ Accept: 'application/json' }),
         signal: controller.signal,
       });
@@ -492,6 +499,7 @@ export function createTmdbClient(
   }
 
   return {
+    origin,
     authenticate,
     searchMovie,
     movie,

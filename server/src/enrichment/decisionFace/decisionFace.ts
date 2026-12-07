@@ -2,6 +2,7 @@ import type { Candidate } from '@/types';
 import { releaseYear } from '../fetchedFields/fetchedFields';
 import { matchScore, type TitledYear } from '../matchScore/matchScore';
 import type { TmdbMovieResult, TmdbTvResult } from '../tmdbClient/tmdbClient';
+import { TMDB_OWN_ORIGIN, type TmdbOrigin } from '../tmdbOrigin/tmdbOrigin';
 import {
   tmdbGenreName,
   tmdbGenres,
@@ -11,8 +12,16 @@ import {
 /** How many candidates an `ambiguous` **Decision** carries. */
 export const CANDIDATE_CAP = 3;
 
+/**
+ * Pure: where the review's candidate posters load from under a **TMDB
+ * origin**: its art host at TMDB's `w185` size.
+ */
+export function candidatePosterBase(origin: TmdbOrigin): string {
+  return origin.image.replace(/\/original$/, '/w185');
+}
+
 /** Where the review's candidate posters load from, straight off TMDB. */
-export const CANDIDATE_POSTER_BASE = 'https://image.tmdb.org/t/p/w185';
+export const CANDIDATE_POSTER_BASE = candidatePosterBase(TMDB_OWN_ORIGIN);
 
 /** A `missing` Decision's reason when the title itself matched nothing. */
 export const NO_MATCH_REASON =
@@ -50,12 +59,13 @@ function poolGenre(
 /**
  * Pure: the best three results by **Match score** against `ours`, as the
  * picker's **Candidates** — the genre off the pool, the language upper-cased,
- * the poster on TMDB's image host.
+ * the poster under `posterBase`, TMDB's own image host unless told another.
  */
 export function candidatesFor(
   ours: TitledYear,
   results: readonly TmdbMovieResult[],
-  genreName: GenreName = tmdbGenreName
+  genreName: GenreName = tmdbGenreName,
+  posterBase: string = CANDIDATE_POSTER_BASE
 ): Candidate[] {
   return results
     .map(
@@ -70,7 +80,7 @@ export function candidatesFor(
         posterUrl:
           result.poster_path === null
             ? null
-            : `${CANDIDATE_POSTER_BASE}${result.poster_path}`,
+            : `${posterBase}${result.poster_path}`,
         score: matchScore(ours, titledYear(result)),
       })
     )
@@ -129,6 +139,7 @@ export function decisionFace(
   query: string,
   results: readonly TmdbMovieResult[],
   missingReason: string,
+  posterBase: string = CANDIDATE_POSTER_BASE,
   genreName: GenreName = tmdbGenreName
 ): DecisionFace {
   if (results.length === 0) {
@@ -138,7 +149,7 @@ export function decisionFace(
     kind: 'ambiguous',
     reason: ambiguousReason(results.length),
     query,
-    candidates: candidatesFor(ours, results, genreName),
+    candidates: candidatesFor(ours, results, genreName, posterBase),
   };
 }
 
@@ -170,13 +181,15 @@ export function tvDecisionFace(
   ours: TitledYear,
   query: string,
   results: readonly TmdbTvResult[],
-  missingReason: string
+  missingReason: string,
+  posterBase: string = CANDIDATE_POSTER_BASE
 ): DecisionFace {
   return decisionFace(
     ours,
     query,
     results.map(asMovieResult),
     missingReason,
+    posterBase,
     tmdbTvGenreName
   );
 }

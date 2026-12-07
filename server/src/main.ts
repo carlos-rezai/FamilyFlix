@@ -3,6 +3,7 @@ import express from 'express';
 import { createEnrichment } from './enrichment/createEnrichment/createEnrichment';
 import { createFrameFill } from './enrichment/createFrameFill/createFrameFill';
 import { createTmdbClient } from './enrichment/tmdbClient/tmdbClient';
+import { tmdbOrigin } from './enrichment/tmdbOrigin/tmdbOrigin';
 import { createImporter } from './import-export/createImporter/createImporter';
 import { createLayoutFill } from './import-export/createLayoutFill/createLayoutFill';
 import { createLibrarySheet } from './import-export/createLibrarySheet/createLibrarySheet';
@@ -101,10 +102,14 @@ async function start(): Promise<Started> {
     layoutFill,
     frameFill,
   });
-  // The one domain that goes online, over the global `fetch`.
+  // The one domain that goes online, over the global `fetch`, at the **TMDB
+  // origin** read once here: TMDB's own, or a loopback one. A refused value
+  // throws, failing the server's start.
   const enrichment = createEnrichment({
     storage,
-    client: createTmdbClient(fetch),
+    client: createTmdbClient(fetch, {
+      origin: tmdbOrigin(process.env.FAMILYFLIX_TMDB_ORIGIN),
+    }),
     media,
     playback,
     layoutFill,

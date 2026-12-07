@@ -65,9 +65,12 @@ export interface TmdbScript {
   onCall?: (call: TmdbCall) => void;
 }
 
+/** What can be asked of the client: every member but its origin. */
+type TmdbMethod = Exclude<keyof TmdbClient, 'origin'>;
+
 /** One question the fake was asked. */
 export interface TmdbCall {
-  method: keyof TmdbClient;
+  method: TmdbMethod;
   args: readonly unknown[];
 }
 
@@ -79,21 +82,21 @@ export interface HeldTmdbCall<T> {
   release: (outcome?: TmdbOutcome<T>) => void;
 }
 
-type Answer<M extends keyof TmdbClient> =
+type Answer<M extends TmdbMethod> =
   Awaited<ReturnType<TmdbClient[M]>> extends TmdbOutcome<infer T> ? T : never;
 
 /** The scripted client: every method a `vi.fn`, so a suite can still read its calls. */
-export type FakeTmdb = { [M in keyof TmdbClient]: Mock<TmdbClient[M]> } & {
+export type FakeTmdb = { [M in TmdbMethod]: Mock<TmdbClient[M]> } & {
   /** Every call in the order it was made, across all methods. */
   readonly calls: readonly TmdbCall[];
   /** Hold the `nth` call to `method` (the next one by default) until released. */
-  hold<M extends Exclude<keyof TmdbClient, 'authenticate' | 'reachable'>>(
+  hold<M extends Exclude<TmdbMethod, 'authenticate' | 'reachable'>>(
     method: M,
     nth?: number
   ): HeldTmdbCall<Answer<M>>;
   /** Answer the `nth` call to `method` with `kind` instead of the table. */
   fail(
-    method: Exclude<keyof TmdbClient, 'authenticate' | 'reachable'>,
+    method: Exclude<TmdbMethod, 'authenticate' | 'reachable'>,
     nth: number,
     kind: 'refused' | 'unreachable' | 'not-found'
   ): void;
@@ -135,22 +138,22 @@ const unreachable = { kind: 'unreachable' } as const;
  */
 export function fakeTmdb(script: TmdbScript = {}): FakeTmdb {
   const calls: TmdbCall[] = [];
-  const counts = new Map<keyof TmdbClient, number>();
+  const counts = new Map<TmdbMethod, number>();
   const holds: {
-    method: keyof TmdbClient;
+    method: TmdbMethod;
     nth: number;
     arrive: () => void;
     gate: Promise<TmdbOutcome<unknown> | undefined>;
   }[] = [];
   const failures: {
-    method: keyof TmdbClient;
+    method: TmdbMethod;
     nth: number;
     kind: 'refused' | 'unreachable' | 'not-found';
   }[] = [];
 
   /** Record the call, then answer it — failed, held, or off the table. */
   function answer<T>(
-    method: keyof TmdbClient,
+    method: TmdbMethod,
     args: readonly unknown[],
     scripted: () => TmdbOutcome<T>
   ): Promise<TmdbOutcome<T>> {
