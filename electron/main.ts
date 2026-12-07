@@ -46,6 +46,7 @@ import { serverLaunch, type ServerLaunch } from './serverLaunch/serverLaunch';
 import { shellMode } from './shellMode/shellMode';
 import { shellPaths } from './shellPaths/shellPaths';
 import { splashPage } from './splashPage/splashPage';
+import { userDataPath } from './userDataPath/userDataPath';
 import {
   startServer,
   stoppedUnexpectedly,
@@ -74,8 +75,9 @@ const SHUTDOWN_MS = 5_000;
 
 const mode = shellMode(app.isPackaged, process.env);
 
-if (mode !== 'installed') {
-  app.setPath('userData', join(app.getPath('appData'), 'FamilyFlix (dev)'));
+const userData = userDataPath(mode, process.env, app.getPath('appData'));
+if (userData !== null) {
+  app.setPath('userData', userData);
 }
 
 const paths = shellPaths(mode, {

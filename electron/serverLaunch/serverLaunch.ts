@@ -36,8 +36,10 @@ const SHELL_PORT = '41720';
  * Every path it hands the fork is one `shellPaths` answered: the entry, the
  * renderer, the Electron-ABI binding — `electron:native`'s unpackaged,
  * `resources\native`'s installed — and, installed, the database, the media
- * and the slot. Unpackaged runs set none of those three, so the repo's own
- * `./familyflix.db`, `./media` and `./playback-component` are used.
+ * and the slot. Unpackaged runs set none of those three, so the fork inherits
+ * them from the launching environment: an **End-to-end spec** points them
+ * into its **Spec sandbox** that way, and unset they fall back to the repo's
+ * own `./familyflix.db`, `./media` and `./playback-component`.
  */
 export function serverLaunch(mode: ShellMode, paths: ShellPaths): ServerLaunch {
   const entry = paths.serverEntry;
