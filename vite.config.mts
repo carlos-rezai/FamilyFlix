@@ -93,6 +93,9 @@ export default defineConfig(() => ({
       // The Desktop shell's units. Each suite declares the node environment:
       // Electron is never launched in a test, its world is injected.
       'electron/**/*.{test,spec}.{ts,mts}',
+      // The end-to-end harness's own units. Only `test-support/`: the specs under
+      // `e2e/specs/` are Playwright's, and need the built app.
+      'e2e/test-support/**/*.test.ts',
     ],
     reporters: ['default'],
     coverage: {
