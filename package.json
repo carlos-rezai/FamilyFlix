@@ -23,6 +23,7 @@
     "test": "nx test",
     "typecheck": "tsc -b tsconfig.json",
     "db:seed-series": "tsx server/src/db/seriesSeed/seriesSeed.ts",
+    "e2e": "node e2e/scripts/runE2e.mjs",
     "prepare": "husky"
   },
   "nx": {
@@ -38,6 +39,7 @@
     "@nx/eslint-plugin": "23.0.1",
     "@nx/vite": "23.0.1",
     "@nx/vitest": "23.0.1",
+    "@playwright/test": "^1.65.2",
     "@testing-library/dom": "10.4.0",
     "@testing-library/react": "16.3.0",
     "@testing-library/user-event": "^14.6.6",

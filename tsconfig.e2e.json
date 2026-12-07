@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "lib": ["es2023", "dom"],
+    "moduleResolution": "bundler",
+    "types": ["node"]
+  },
+  // The **End-to-end tests** (issue #787): the harness under `e2e/` and
+  // Playwright's config. Test code only, so never one of the commit gate's
+  // `SHIPPING_PROJECTS`. `e2e/` imports nothing of the app.
+  "include": ["e2e/**/*.ts", "playwright.config.ts"]
+}
