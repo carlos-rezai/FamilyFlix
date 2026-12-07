@@ -85,6 +85,7 @@ Each unit is one folder with its companions beside it (`Button/Button.tsx`, `But
 ```
 familyflix/
 ├── electron/          # the desktop shell: main.ts and preload.ts wire one small unit per decision
+├── e2e/               # Playwright over the built app: specs and their harness
 ├── server/src/
 │   ├── routes/        # HTTP only: parse, call a domain, respond
 │   ├── library/       # titles, series, watch state, settings, Library folders
@@ -117,6 +118,7 @@ The rules that hold the shape (the full set is in [`.claude/CLAUDE.md`](./.claud
 - **FamilyFlix deletes nothing outside its own media folder.** The only writers into a Library folder are the Layout fill, which only adds what is missing, and the Library sheet writer.
 - **A shared call or hook moves up** to `src/api/` or `src/hooks/` only when a second feature needs it; no feature imports another's.
 - **`test-support/` is never imported by shipping code**, and every `src/utils/` function has a test.
+- **`e2e/` imports nothing of the app.** It drives the built window by role, label and text, and each later step adds its own spec.
 
 ---
 
@@ -130,14 +132,17 @@ cd FamilyFlix
 npm install
 ```
 
-| Command                             | What it runs                                                                                                    |
-| ----------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `npm run dev`                       | The everyday loop: the server through `tsx watch` on `127.0.0.1:3001`, Vite with hot reload on `localhost:4200` |
-| `npm run electron:native`           | Once, and after an Electron upgrade: fetches the Electron-ABI `better-sqlite3` binding into `electron/.native/` |
-| `npm run electron:dev`              | The desktop window over Vite, with hot reload                                                                   |
-| `npm run electron:start`            | Exactly what the installed app runs, over the repo's own library rather than `%APPDATA%`                        |
-| `npm run electron:package`          | This platform's build into `release/`: the Windows Installer or the Linux AppImage                              |
-| `npm run electron:package -- --dir` | The unpacked layout only (`release/win-unpacked/` or `release/linux-unpacked/`)                                 |
+| Command                             | What it runs                                                                                                     |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `npm run dev`                       | The everyday loop: the server through `tsx watch` on `127.0.0.1:3001`, Vite with hot reload on `localhost:4200`  |
+| `npm run electron:native`           | Once, and after an Electron upgrade: fetches the Electron-ABI `better-sqlite3` binding into `electron/.native/`  |
+| `npm run electron:dev`              | The desktop window over Vite, with hot reload                                                                    |
+| `npm run electron:start`            | Exactly what the installed app runs, over the repo's own library rather than `%APPDATA%`                         |
+| `npm run electron:package`          | This platform's build into `release/`: the Windows Installer or the Linux AppImage                               |
+| `npm run electron:package -- --dir` | The unpacked layout only (`release/win-unpacked/` or `release/linux-unpacked/`)                                  |
+| `npm run e2e`                       | Builds the app and runs the Playwright specs in the `start` shape, each in its own sandbox; before every release |
+
+Under `electron:dev` the window opens port 9222 for the Playwright MCP (`.mcp.json`), which drives it to explore a flow before its spec is written; its snapshots and logs land in the gitignored `.playwright-mcp/`.
 
 A tag builds both platforms on CI (`.github/workflows/release.yml`), and every build is proven by the [release checklist](./docs/release-checklist.md) before it reaches anyone.
 

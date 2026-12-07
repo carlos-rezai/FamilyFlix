@@ -39,6 +39,7 @@ All UI follows Atomic Design; nothing skips a rung.
 
 ```
 electron/            the shell's main process: one pure unit per decision; main.ts and preload.ts are wiring only
+e2e/                 Playwright over the built app: specs/ and test-support/, one folder per unit; imports nothing of the app
 server/src/
   routes/            HTTP only: parse, call a domain, respond
   library/ media/ import-export/ playback/ enrichment/   the five domains
@@ -129,6 +130,17 @@ If something seems wrong or missing, amend the prototype in a grill-me first.
 - **Never `npx`** (Windows): it spawns a focus-stealing console. Call
   `node_modules/.bin/<tool>` directly; the Husky hooks and lint-staged do too,
   so don't "simplify" them back. The Nx daemon stays off (`nx.json`).
+- **End-to-end:** `npm run e2e` builds the app and runs `e2e/specs/` in the
+  `start` shape, each spec in its own **Spec sandbox**; it runs before every
+  release, outside the commit gate and CI. Each step names its own spec, as it
+  names its own suites. A spec that meets TMDB scripts a **Fake TMDB server**
+  (`FakeTmdbScript`: TMDB's wire JSON keyed by query, id or `'{id}/{n}'`, art
+  bytes by path); anything unscripted answers TMDB's `404`, so a forgotten
+  entry reads as no match, not as an error.
+- **The Playwright MCP** (`.mcp.json`) drives the `electron:dev` window over
+  port 9222, to explore a flow before its spec is written. It writes to the
+  repo's own library; its snapshots and logs land in the gitignored
+  `.playwright-mcp/`. No spec uses it.
 - `pre-commit` runs Prettier; `commit-msg` typechecks. A `test:` commit checks
   only the shipping projects, so a RED commit passes; **never `--no-verify`**.
 

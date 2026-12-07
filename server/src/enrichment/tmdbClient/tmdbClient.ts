@@ -178,8 +178,8 @@ export interface TmdbClient {
    */
   image(path: string, signal?: AbortSignal): Promise<TmdbOutcome<Readable>>;
   /**
-   * The short reachability probe, asked with no key: any answer from TMDB's
-   * API — a `401` included — is `true`; a network error or no answer within
+   * The short reachability probe, asked with no key: any answer from the
+   * origin's API, a `401` included, is `true`; a network error or no answer within
    * `probeTimeoutMs` is `false`. Never throws.
    */
   reachable(): Promise<boolean>;

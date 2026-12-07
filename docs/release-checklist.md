@@ -331,6 +331,7 @@ Quit the app. Open a Command Prompt in the install directory,
 ## 9. Back on the dev machine
 
 - [ ] `node_modules/.bin/vitest run` is green.
+- [ ] `npm run e2e` passes.
 
 ---
 
