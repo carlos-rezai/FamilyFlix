@@ -5,7 +5,8 @@
 // answers TMDB's own wire JSON from its script: movie and TV searches by
 // query, details by id, a season by show and number, `/images` answers by
 // path, and art bytes by file path under `/t/p/original`. `/3/configuration`
-// answers `200` (the reachability probe); anything unscripted answers TMDB's
+// answers `200` (the reachability probe), as does `/3/authentication` (a key
+// counts as accepted); anything unscripted answers TMDB's
 // own `404` body. `calls` lists the paths asked, in order, and `close` frees
 // the port.
 //
@@ -205,6 +206,14 @@ describe('fakeTmdbServer', () => {
     const server = await freshServer({});
 
     const response = await ask(server, '/3/configuration');
+
+    expect(response.status).toBe(200);
+  });
+
+  it('answers /3/authentication with 200, so any key counts as accepted', async () => {
+    const server = await freshServer({});
+
+    const response = await ask(server, '/3/authentication?api_key=k');
 
     expect(response.status).toBe(200);
   });
