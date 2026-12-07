@@ -151,6 +151,17 @@ describe('build-electron', () => {
     expect(source).not.toMatch(/\bnpx\b/);
     expect(source).not.toMatch(/shell:\s*true/);
   });
+
+  it('opens the debugging port 9222 under --watch only, for the Playwright MCP', () => {
+    const source = readFileSync(script, 'utf8')
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/^\s*\/\/.*$/gm, '');
+
+    expect(source).toMatch(
+      /watch\s*\?\s*\[\s*'\.',\s*'--remote-debugging-port=9222'\s*\]\s*:\s*\[\s*'\.'\s*\]/
+    );
+    expect(source.match(/remote-debugging-port/g)).toHaveLength(1);
+  });
 });
 
 describe('package.json', () => {
