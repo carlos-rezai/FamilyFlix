@@ -269,6 +269,11 @@ export interface Importer {
   /** The **Current run**'s snapshot, or `null` when there is none. */
   current(): ImportRun | null;
   /**
+   * Write every pending **Library sheet** now, settling once they are
+   * written: what a **Factory reset** awaits before it erases the library.
+   */
+  flushSheets(): Promise<void>;
+  /**
    * Discard the **Current run**: abort the copy in flight, roll that one
    * **Movie folder** back, keep every movie already added. `current` answers
    * `null` from the call on; the promise resolves once the run has stopped
@@ -955,9 +960,9 @@ export interface ImporterDeps {
   /**
    * The **Library sheet writer**, told which folders' sheets the **Current
    * run** read: held while the run holds their values, released when it
-   * closes.
+   * closes, and written now when a **Factory reset** asks.
    */
-  librarySheet: Pick<LibrarySheet, 'hold' | 'release'>;
+  librarySheet: Pick<LibrarySheet, 'hold' | 'release' | 'flush'>;
   /**
    * The **Layout fill** a **Folder scan** runs after each title it imports
    * or fills, its lines the run's own.
@@ -3530,6 +3535,8 @@ export function createImporter({
       }),
 
     readFilmFolder,
+
+    flushSheets: () => librarySheet.flush(),
 
     cancel: async () => {
       // Gone from the first line: a `current` read while the rollback is
