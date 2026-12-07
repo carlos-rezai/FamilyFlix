@@ -144,6 +144,8 @@ interface Api {
   flushFill: () => Promise<void>;
   /** Every pending sheet written now, the fill left to its own. */
   flushSheet: () => Promise<void>;
+  /** The scripted TMDB, so a suite can hold a Sync in flight. */
+  tmdb: ReturnType<typeof knowsTheLibrary>;
 }
 
 /**
@@ -198,9 +200,10 @@ function freshApi(): Api {
     layoutFill,
     frameFill,
   });
+  const tmdb = knowsTheLibrary();
   const enrichment = createEnrichment({
     storage,
-    client: knowsTheLibrary(),
+    client: tmdb,
     media: mediaDomain,
     playback,
     layoutFill,
@@ -236,6 +239,7 @@ function freshApi(): Api {
       await layoutFill.flush?.();
     },
     flushSheet: () => librarySheet.flush(),
+    tmdb,
   };
 }
 
@@ -665,5 +669,107 @@ describe('POST /api/reset round trip: a re-chosen Season poster comes back', () 
     await resetAndRebuild(api);
 
     expect(heldSeasonPoster(api)).toBe(tmdbImageBytes(RECHOSEN_SEASON_POSTER));
+  });
+});
+
+// End-to-end tests (issue #791): a Factory reset writes what is pending first.
+//
+// The **Layout fill** and the **Library sheet** each wait
+// `LIBRARY_SHEET_DELAY_MS` after the last change. A **Factory reset** within
+// that wait of a settled **Decision** erased the library with the pick's fill
+// and sheet row still unwritten, so the round trip brought Tidewater back
+// with the **Default poster**, no **Season poster** and no TMDB cells. The
+// route writes both before it erases, after its two `409` refusals.
+describe('POST /api/reset round trip: the reset writes what is pending first', () => {
+  /** Tidewater's row in the Library folder's sheet as it stands on disk. */
+  async function tidewaterRow(api: Api) {
+    const rows = await readSheet(
+      readFileSync(join(api.root, ...LIBRARY_SHEET.split('/'))),
+      'familyflix-library.csv'
+    );
+    return rows.find(
+      (row) => row.type === 'Series' && row.title === 'Tidewater'
+    );
+  }
+
+  it('leaves the pick’s art in its Title folder when nothing was flushed', async () => {
+    const api = freshApi();
+    await originalLibrary(api, async () => {});
+
+    await resetAndRebuild(api);
+
+    expect(filesUnder(join(api.root, 'Tidewater (2018)'))).toEqual(
+      expect.arrayContaining([
+        'Images/poster.jpg',
+        'Season 01/Images/poster.jpg',
+      ])
+    );
+  });
+
+  it('leaves the pick’s TMDB cells in the Library sheet when nothing was flushed', async () => {
+    const api = freshApi();
+    await originalLibrary(api, async () => {});
+
+    await resetAndRebuild(api);
+
+    expect(await tidewaterRow(api)).toMatchObject({
+      tmdbId: TIDEWATER_ID,
+      poster: 'Tidewater (2018)/Images/poster.jpg',
+    });
+  });
+
+  it('brings the pick’s poster and Season poster back when nothing was flushed', async () => {
+    const api = freshApi();
+    await originalLibrary(api, async () => {});
+
+    await resetAndRebuild(api);
+
+    const show = libraryOf(api).series.find(
+      (each) => each.title === 'Tidewater'
+    );
+    expect(show?.tmdbId).toBe(TIDEWATER_ID);
+    expect(show?.poster).not.toBeNull();
+    expect(show?.seasons[0]?.poster).not.toBeNull();
+  });
+
+  it('writes nothing pending when it refuses over a running Sync', async () => {
+    const api = freshApi();
+    await originalLibrary(api, async () => {});
+    const dieHard = api.storage
+      .listMovies({ sort: 'a-z' })
+      .find((movie) => movie.title === 'Die Hard');
+    if (dieHard === undefined) {
+      throw new Error('the original library lost Die Hard');
+    }
+    const sheetPath = join(api.root, ...LIBRARY_SHEET.split('/'));
+    const sheetBefore = existsSync(sheetPath) ? readFileSync(sheetPath) : null;
+    const filesBefore = filesUnder(join(api.root, 'Tidewater (2018)'));
+    const held = api.tmdb.hold('movie');
+    try {
+      expect(
+        (
+          await post(`${api.baseUrl}/api/enrichment`, {
+            scope: 'single',
+            movieId: dieHard.id,
+            fields: ['synopsis'],
+          })
+        ).status
+      ).toBe(201);
+      await held.reached;
+
+      expect((await post(`${api.baseUrl}/api/reset`)).status).toBe(409);
+
+      expect(filesUnder(join(api.root, 'Tidewater (2018)'))).toEqual(
+        filesBefore
+      );
+      expect(existsSync(sheetPath) ? readFileSync(sheetPath) : null).toEqual(
+        sheetBefore
+      );
+      expect(api.storage.libraryFolders()).toHaveLength(1);
+    } finally {
+      held.release();
+      await syncReview(api);
+      await api.flush();
+    }
   });
 });
