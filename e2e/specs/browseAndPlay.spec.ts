@@ -1,8 +1,9 @@
 import { join } from 'node:path';
 
 import { test, expect } from '../test-support/appTest/appTest';
+import { linkAndScan } from '../test-support/linkAndScan/linkAndScan';
 import { writePlayableClip } from '../test-support/mediaWriters/mediaWriters';
-import { stubFolderDialog } from '../test-support/stubFolderDialog/stubFolderDialog';
+import { waitOutIntro } from '../test-support/waitOutIntro/waitOutIntro';
 
 /**
  * The smoke: a film linked from a Library folder plays in the real window.
@@ -24,27 +25,8 @@ test('a linked film plays and Back returns to its page', async ({
     )
   );
 
-  // The Intro animation runs over the empty home; it is done when its status goes.
-  await expect(
-    window.getByRole('status', { name: 'Opening FamilyFlix' })
-  ).toBeHidden();
-  await expect(window.getByText('Your library is empty')).toBeVisible();
-
-  // Settings → Library folders: link the copied movie fixture, then scan it.
-  await window.getByRole('button', { name: 'Settings' }).click();
-  await window.getByRole('button', { name: /^Library folders/ }).click();
-  await expect(
-    window.getByRole('heading', { name: 'Library folders' })
-  ).toBeVisible();
-
-  await stubFolderDialog(electronApp, [sandbox.libraryFolders.movies]);
-  await window.getByRole('button', { name: 'Browse…' }).click();
-  await expect(window.getByText(sandbox.libraryFolders.movies)).toBeVisible();
-
-  await window.getByRole('button', { name: 'Scan new folders' }).click();
-  await window
-    .getByRole('button', { name: 'Finish and go to library' })
-    .click();
+  await waitOutIntro(window);
+  await linkAndScan(window, electronApp, [sandbox.libraryFolders.movies]);
 
   // Both films are on the home.
   const dieHard = window.getByRole('button', { name: 'Die Hard', exact: true });

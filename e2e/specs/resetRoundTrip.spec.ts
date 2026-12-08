@@ -5,8 +5,9 @@ import type { Locator, Page } from '@playwright/test';
 
 import { test, expect } from '../test-support/appTest/appTest';
 import { fakeTmdbServer } from '../test-support/fakeTmdbServer/fakeTmdbServer';
+import { linkAndScan } from '../test-support/linkAndScan/linkAndScan';
 import { tinyJpeg } from '../test-support/mediaWriters/mediaWriters';
-import { stubFolderDialog } from '../test-support/stubFolderDialog/stubFolderDialog';
+import { waitOutIntro } from '../test-support/waitOutIntro/waitOutIntro';
 
 const DIE_HARD_ID = 562;
 const AMELIE_ID = 194;
@@ -160,30 +161,6 @@ function knowsTheLibrary(jpeg: Buffer) {
   });
 }
 
-/** Settings → Library folders: both fixtures linked, scanned and finished. */
-async function linkAndScan(
-  window: Page,
-  electronApp: Parameters<typeof stubFolderDialog>[0],
-  folders: string[]
-): Promise<void> {
-  await window.getByRole('button', { name: 'Settings' }).click();
-  await window.getByRole('button', { name: /^Library folders/ }).click();
-  await expect(
-    window.getByRole('heading', { name: 'Library folders' })
-  ).toBeVisible();
-
-  await stubFolderDialog(electronApp, folders);
-  await window.getByRole('button', { name: 'Browse…' }).click();
-  for (const folder of folders) {
-    await expect(window.getByText(folder)).toBeVisible();
-  }
-
-  await window.getByRole('button', { name: 'Scan new folders' }).click();
-  await window
-    .getByRole('button', { name: 'Finish and go to library' })
-    .click();
-}
-
 /** A title's Poster card on the home, the first where it shows twice. */
 const posterCard = (window: Page, title: string): Locator =>
   window.getByRole('button', { name: title, exact: true }).first();
@@ -227,10 +204,7 @@ test('a Synced library comes back whole after a Factory reset', async ({
 
   try {
     const { electronApp, window } = await launch({ tmdbOrigin: server.origin });
-    await expect(
-      window.getByRole('status', { name: 'Opening FamilyFlix' })
-    ).toBeHidden();
-    await expect(window.getByText('Your library is empty')).toBeVisible();
+    await waitOutIntro(window);
 
     await linkAndScan(window, electronApp, [movies, series]);
     await expect(posterCard(window, 'Die Hard')).toBeVisible();
