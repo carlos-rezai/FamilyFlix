@@ -13,6 +13,10 @@ import type {
   TmdbTvDetail,
   TmdbTvResult,
 } from '../../enrichment/tmdbClient/tmdbClient';
+import {
+  TMDB_OWN_ORIGIN,
+  type TmdbOrigin,
+} from '../../enrichment/tmdbOrigin/tmdbOrigin';
 
 /** A key TMDB's shape accepts: 32 hex characters. */
 export const TMDB_KEY = '0123456789abcdef0123456789abcdef';
@@ -87,6 +91,8 @@ type Answer<M extends TmdbMethod> =
 
 /** The scripted client: every method a `vi.fn`, so a suite can still read its calls. */
 export type FakeTmdb = { [M in TmdbMethod]: Mock<TmdbClient[M]> } & {
+  /** TMDB's own origin, as every double answers. */
+  readonly origin: TmdbOrigin;
   /** Every call in the order it was made, across all methods. */
   readonly calls: readonly TmdbCall[];
   /** Hold the `nth` call to `method` (the next one by default) until released. */
@@ -178,6 +184,7 @@ export function fakeTmdb(script: TmdbScript = {}): FakeTmdb {
   }
 
   const fake = {
+    origin: TMDB_OWN_ORIGIN,
     calls,
     authenticate: vi.fn<TmdbClient['authenticate']>((...args) => {
       const call = { method: 'authenticate' as const, args };

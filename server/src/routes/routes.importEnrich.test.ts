@@ -50,18 +50,16 @@ afterEach(async () => {
   }
 });
 
-/** Every member of an offline client, wrapped so each question is counted. */
+/** Every question of an offline client, wrapped so each one is counted. */
 function countingTmdb(): { client: TmdbClient; asked: () => number } {
-  const offline = offlineTmdb();
+  const { origin, ...questions } = offlineTmdb();
   const spies = Object.fromEntries(
-    Object.entries(offline).map(([name, member]) => [name, vi.fn(member)])
-  ) as unknown as TmdbClient;
+    Object.entries(questions).map(([name, member]) => [name, vi.fn(member)])
+  );
   return {
-    client: spies,
+    client: { origin, ...spies } as unknown as TmdbClient,
     asked: () =>
-      Object.values(
-        spies as unknown as Record<string, ReturnType<typeof vi.fn>>
-      )
+      Object.values(spies)
         .map((spy) => spy.mock.calls.length)
         .reduce((sum, n) => sum + n, 0),
   };

@@ -4,10 +4,10 @@
 //
 // A **Decision**'s **Candidate** thumbnails follow the client's **TMDB
 // origin**: `<origin>/t/p/w185`, in a Sync and in a search typed in the
-// review. With no origin they stay on TMDB's own image host, which
-// `createEnrichment.decisions.test.ts` already proves. Composed as that suite
-// is: a real in-memory library, a real `Media` over a sandbox, and the fake
-// TMDB client, here carrying the origin a real one is built with.
+// review. On TMDB's own origin, which the fake answers, they stay on its
+// image host, as `createEnrichment.decisions.test.ts` already proves. Composed
+// as that suite is: a real in-memory library, a real `Media` over a sandbox,
+// and the fake TMDB client, here carrying the origin a real one is built with.
 
 import { Readable } from 'node:stream';
 import { describe, expect, it } from 'vitest';

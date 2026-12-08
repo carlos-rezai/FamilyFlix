@@ -107,11 +107,8 @@ export interface TmdbPoster {
  * Nothing else in the server is a network client.
  */
 export interface TmdbClient {
-  /**
-   * The **TMDB origin** this client asks; absent on a fake, which asks
-   * nothing, and read then as TMDB's own.
-   */
-  readonly origin?: TmdbOrigin;
+  /** The **TMDB origin** this client asks; a double answers TMDB's own. */
+  readonly origin: TmdbOrigin;
   /**
    * `/3/authentication` with the key sent the way its shape says: **accepted**
    * on a `200`, **refused** on a `401`, **unreachable** on a network error, a

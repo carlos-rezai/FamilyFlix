@@ -59,7 +59,6 @@ import {
 } from '../plannedEnrichment/plannedEnrichment';
 import { searchLadder, type SearchRung } from '../searchLadder/searchLadder';
 import { takeFrameStill } from '../takeFrameStill/takeFrameStill';
-import { TMDB_OWN_ORIGIN } from '../tmdbOrigin/tmdbOrigin';
 import type {
   TmdbClient,
   TmdbMovieDetail,
@@ -278,7 +277,7 @@ export function createEnrichment({
 }: EnrichmentDeps): Enrichment {
   let run: EnrichmentRun | null = null;
   /** Where a Decision's candidate thumbnails load from: the client's origin. */
-  const posterBase = candidatePosterBase(client.origin ?? TMDB_OWN_ORIGIN);
+  const posterBase = candidatePosterBase(client.origin);
   /** Aborts the Current run's requests in flight — _Stop_'s handle. */
   let abort: AbortController | null = null;
   /** Each Decision of the Current run → the title it is about. */

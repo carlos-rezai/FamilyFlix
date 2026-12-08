@@ -1,4 +1,5 @@
 import type { TmdbClient } from '../../enrichment/tmdbClient/tmdbClient';
+import { TMDB_OWN_ORIGIN } from '../../enrichment/tmdbOrigin/tmdbOrigin';
 
 /**
  * A TMDB client that never goes online: every question answers
@@ -8,6 +9,7 @@ import type { TmdbClient } from '../../enrichment/tmdbClient/tmdbClient';
 export function offlineTmdb(): TmdbClient {
   const unreachable = { kind: 'unreachable' } as const;
   return {
+    origin: TMDB_OWN_ORIGIN,
     authenticate: () => Promise.resolve('unreachable'),
     searchMovie: () => Promise.resolve(unreachable),
     movie: () => Promise.resolve(unreachable),
