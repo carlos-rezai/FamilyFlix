@@ -1,46 +1,8 @@
-import { execFile } from 'node:child_process';
 import { join } from 'node:path';
-import { promisify } from 'node:util';
 
 import { test, expect } from '../test-support/appTest/appTest';
+import { writePlayableClip } from '../test-support/mediaWriters/mediaWriters';
 import { stubFolderDialog } from '../test-support/stubFolderDialog/stubFolderDialog';
-
-const run = promisify(execFile);
-
-/**
- * Writes a short, real H.264/AAC clip over the sandbox copy of Die Hard's
- * video. The committed fixture is a 128-byte stub with no tracks, enough for
- * the importer's suites but not for a `<video>` to play; the copy is the
- * sandbox's own, so the fixture itself is never touched.
- */
-async function makeDieHardPlayable(
-  moviesFolder: string,
-  ffmpeg: string
-): Promise<void> {
-  await run(ffmpeg, [
-    '-hide_banner',
-    '-loglevel',
-    'error',
-    '-y',
-    '-f',
-    'lavfi',
-    '-i',
-    'testsrc=duration=30:size=320x240:rate=25',
-    '-f',
-    'lavfi',
-    '-i',
-    'sine=duration=30',
-    '-c:v',
-    'libx264',
-    '-pix_fmt',
-    'yuv420p',
-    '-c:a',
-    'aac',
-    '-movflags',
-    '+faststart',
-    join(moviesFolder, 'Die Hard (1988)', 'Die.Hard.1988.1080p.mp4'),
-  ]);
-}
 
 /**
  * The smoke: a film linked from a Library folder plays in the real window.
@@ -51,9 +13,15 @@ test('a linked film plays and Back returns to its page', async ({
   sandbox,
 }) => {
   const { electronApp, window } = app;
-  await makeDieHardPlayable(
-    sandbox.libraryFolders.movies,
-    sandbox.env.FAMILYFLIX_FFMPEG_PATH
+  // The committed Die Hard is a stub no `<video>` can play; the sandbox's
+  // copy is written over with a real clip.
+  await writePlayableClip(
+    sandbox.env.FAMILYFLIX_FFMPEG_PATH,
+    join(
+      sandbox.libraryFolders.movies,
+      'Die Hard (1988)',
+      'Die.Hard.1988.1080p.mp4'
+    )
   );
 
   // The Intro animation runs over the empty home; it is done when its status goes.

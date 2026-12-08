@@ -1,4 +1,3 @@
-import { execFile } from 'node:child_process';
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 
@@ -6,6 +5,7 @@ import type { Locator, Page } from '@playwright/test';
 
 import { test, expect } from '../test-support/appTest/appTest';
 import { fakeTmdbServer } from '../test-support/fakeTmdbServer/fakeTmdbServer';
+import { tinyJpeg } from '../test-support/mediaWriters/mediaWriters';
 import { stubFolderDialog } from '../test-support/stubFolderDialog/stubFolderDialog';
 
 const DIE_HARD_ID = 562;
@@ -16,36 +16,6 @@ const TIDEWATER_OTHER_ID = 9002;
 
 /** A key of TMDB's shape: 32 hex digits. */
 const TMDB_KEY = '0123456789abcdef0123456789abcdef';
-
-/**
- * A tiny real JPEG, written by the bundled FFmpeg to its stdout: every art
- * path the script names answers these bytes.
- */
-function tinyJpeg(ffmpeg: string): Promise<Buffer> {
-  return new Promise((resolve, reject) => {
-    execFile(
-      ffmpeg,
-      [
-        '-hide_banner',
-        '-loglevel',
-        'error',
-        '-f',
-        'lavfi',
-        '-i',
-        'color=c=steelblue:s=200x300',
-        '-frames:v',
-        '1',
-        '-c:v',
-        'mjpeg',
-        '-f',
-        'image2pipe',
-        '-',
-      ],
-      { encoding: 'buffer' },
-      (error, stdout) => (error ? reject(error) : resolve(stdout))
-    );
-  });
-}
 
 const movieResult = (
   id: number,
