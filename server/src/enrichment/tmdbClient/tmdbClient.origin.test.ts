@@ -1,10 +1,9 @@
 // @vitest-environment node
 //
-// 84 — End-to-end tests, Phase 2: "the TMDB origin seam" (issue #786).
-//
-// `TmdbClientOptions.origin`: a client given a **TMDB origin** asks it for
-// every request, every art fetch and the reachability probe. One given none
-// asks TMDB's own hosts, which the client's other suites already prove.
+// 84, End-to-end tests, Phase 2 (issue #786): `TmdbClientOptions.origin`: a
+// client given a **TMDB origin** asks it for every request, every art fetch and
+// the reachability probe. One given none asks TMDB's own hosts, which the
+// client's other suites already prove.
 
 import { describe, expect, it, vi } from 'vitest';
 

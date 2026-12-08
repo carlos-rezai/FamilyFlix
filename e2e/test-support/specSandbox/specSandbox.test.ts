@@ -1,13 +1,13 @@
 // @vitest-environment node
 //
-// Issue #787: the **Spec sandbox**, one **End-to-end spec**'s own world.
-// `specSandbox()` makes a fresh directory under the OS's temporary directory,
-// copies the importer's movie and series fixture trees in as its **Library
-// folders**, and answers the launch environment: every path in it inside the
-// sandbox, but for `FAMILYFLIX_FFMPEG_PATH` at the bundled FFmpeg that
-// `electron:ffmpeg` fetched. Its cleanup removes it when the spec passed and
-// keeps it, reporting its path, when the spec failed. The committed fixtures
-// are only ever read.
+// 84, End-to-end tests, Phase 3 (issue #787): the **Spec sandbox**, one
+// **End-to-end spec**'s own world. `specSandbox()` makes a fresh directory
+// under the OS's temporary directory, copies the importer's movie and series
+// fixture trees in as its **Library folders**, and answers the launch
+// environment: every path in it inside the sandbox, but for
+// `FAMILYFLIX_FFMPEG_PATH` at the bundled FFmpeg that `electron:ffmpeg`
+// fetched. Its cleanup removes it when the spec passed and keeps it, reporting
+// its path, when the spec failed. The committed fixtures are only ever read.
 //
 // `e2e/` imports nothing of the app: the fixtures are read here by path.
 

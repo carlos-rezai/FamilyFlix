@@ -1,14 +1,14 @@
 // @vitest-environment node
 //
-// Issue #788: the **Fake TMDB server**, the TMDB an **End-to-end spec**'s app
-// asks. `fakeTmdbServer(script)` listens on the loopback at a free port and
-// answers TMDB's own wire JSON from its script: movie and TV searches by
-// query, details by id, a season by show and number, `/images` answers by
-// path, and art bytes by file path under `/t/p/original`. `/3/configuration`
-// answers `200` (the reachability probe), as does `/3/authentication` (a key
-// counts as accepted); anything unscripted answers TMDB's
-// own `404` body. `calls` lists the paths asked, in order, and `close` frees
-// the port.
+// 84, End-to-end tests, Phase 4 (issue #788): the **Fake TMDB server**, the
+// TMDB an **End-to-end spec**'s app asks. `fakeTmdbServer(script)` listens on
+// the loopback at a free port and answers TMDB's own wire JSON from its script:
+// movie and TV searches by query, details by id, a season by show and number,
+// `/images` answers by path, and art bytes by file path under `/t/p/original`.
+// `/3/configuration` answers `200` (the reachability probe), as does
+// `/3/authentication` (a key counts as accepted); anything unscripted answers
+// TMDB's own `404` body. `calls` lists the paths asked, in order, and `close`
+// frees the port.
 //
 // `e2e/` imports nothing of the app: the paths here are the ones
 // `server/src/enrichment/tmdbClient/` asks, written out.

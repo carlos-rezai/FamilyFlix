@@ -672,7 +672,8 @@ describe('POST /api/reset round trip: a re-chosen Season poster comes back', () 
   });
 });
 
-// End-to-end tests (issue #791): a Factory reset writes what is pending first.
+// 84, End-to-end tests, issue #791: a Factory reset writes what is pending
+// first.
 //
 // The **Layout fill** and the **Library sheet** each wait
 // `LIBRARY_SHEET_DELAY_MS` after the last change. A **Factory reset** within
