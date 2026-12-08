@@ -11,6 +11,133 @@ Newest entry first.
 
 ---
 
+## 2026-12-08: End-to-end tests, the refactor (issue 792)
+
+Twelve commits against `docs/refactor-plans/84-end-to-end-tests-refactor.md`,
+one per plan commit. This is the initiative's closing round: step 66 is ✅
+and issue 784 is done. **13942 tests pass across 1022 files** (one
+skipped), against 13935 across 1020 at the build's end: the seven new tests
+are the two new harness suites (`mediaWriters`, three; `prerequisites`,
+four). No test was removed or weakened. `tsc -b --force` is clean, and
+`npm run e2e` passed after every commit that touched `e2e/`.
+
+### What each commit changed
+
+- **`TmdbClient.origin` required** (`40738ace`). The interface always
+  carries its **TMDB origin**; `fakeTmdb` and `offlineTmdb` answer
+  `TMDB_OWN_ORIGIN`, and `createEnrichment` reads `client.origin` with no
+  fallback. `routes.importEnrich`'s counting double now wraps only the
+  client's questions, carrying the origin as it is.
+- **Every decision face names its poster base** (`446b9ca9`).
+  `candidatesFor` takes `(ours, results, posterBase, genreName)`, the
+  order `decisionFace` already had, so only the genre keeps a default;
+  `CANDIDATE_POSTER_BASE` is gone. The change stayed inside
+  `decisionFace` and its suite, which passes
+  `candidatePosterBase(TMDB_OWN_ORIGIN)`.
+- **The reset comment rewrapped** (`4d525bb9`), at 80 columns with no em
+  dash.
+- **The suite headers** (`5395c8d8`). The Phase 2 to 4 headers read
+  `84, End-to-end tests, Phase <n> (issue #<n>): …`, the 791 block
+  `84, End-to-end tests, issue #791: …`, each paragraph rewrapped.
+- **The dead trace option** (`17f59ec4`). With an assertion broken by
+  hand, a failed `browseAndPlay` still kept `trace-1.zip`: `appTest`
+  records it.
+- **The media writers** (`4cb35d14` RED, `c3916307` GREEN, `d99c39a8`).
+  `e2e/test-support/mediaWriters/`: `writePlayableClip(ffmpeg, path)` and
+  `tinyJpeg(ffmpeg)`, out of the two specs' bodies.
+- **The shared steps** (`8c62d79b`). `waitOutIntro` and `linkAndScan`,
+  one folder each under `e2e/test-support/`, proved by both specs;
+  `linkAndScan` types its app `ElectronApplication`.
+- **One prerequisite list** (`a2210a5a` RED, `aaa36f37` GREEN).
+  `e2e/test-support/prerequisites/prerequisites.mjs` with its `.d.mts`,
+  read by `runE2e.mjs` before it builds and by `globalSetup.ts`. With the
+  FFmpeg renamed away, `npm run e2e` refused before building, naming
+  `npm run electron:ffmpeg`.
+- **The documents** (this entry): the build's entry below, step 66 ✅.
+
+### Where this round left the plan
+
+- **The prerequisite unit sits in `test-support/`**, not beside the
+  runner in `scripts/`: the plan said only "under `e2e/`", and there the
+  existing Vitest include finds its suite with no config change.
+- **`specSandbox`'s `electronBinding` export went** with commit 11: only
+  `globalSetup` read it, and keeping it would have spelled the binding's
+  path twice. `bundledFfmpeg` stays, read by the sandbox's launch
+  environment and the media writers' suite.
+- **The RED suites cannot sit untracked** while another commit is made:
+  the `commit-msg` gate typechecks the working tree, so a RED file under
+  `e2e/` fails an unrelated commit's typecheck. It was parked outside the
+  repo until its own commit.
+- **The `.warm` flake twice** under the full run (`MovieDetail.warm`,
+  `SeriesDetail.warm`), each in a commit that could not reach it; both
+  passed alone.
+
+### Deliberately not changed
+
+Everything in the plan's _Considered and kept_ and _Out of Scope_:
+`Artwork`'s `alt=""`, `importer.flushSheets()`, the committed 128-byte
+fixture, the specs' TMDB wire builders (one spec uses them), the cold
+`electron:dev` start, and `createApiRouter`'s arguments. The glossary
+gains nothing: the three harness units coin no term. No behaviour, route,
+wire shape, schema or prototype changed.
+
+### Follow-ups
+
+- **Each later step names its own spec**, as CLAUDE.md's Tooling says; the
+  next spec that needs the TMDB wire builders moves them to
+  `e2e/test-support/`.
+- The plan's _Out of Scope_ stands: a CI job and a Linux run of the suite.
+
+---
+
+## 2026-12-07: End-to-end tests, the build (issues 785 to 791)
+
+Six slices (785 to 790) and one bug found by a spec (791), `3d32f53e` to
+`787d3e5b`. **13935 tests pass across 1020 files** (one skipped), against
+13873 across 1012 at the Rating bands refactor; measured by the refactor
+round over the same tests. `tsc -b --force` is clean, and `npm run e2e`
+passes both specs. Step 66 stayed 🚧 until the refactor.
+
+### What shipped
+
+- **The `userData` seam** (785). `userDataPath` reads
+  `FAMILYFLIX_USER_DATA`, and main moves Electron's `userData` only when
+  it is set, so each spec has its own lock, slot and database.
+- **The TMDB origin seam** (786). `tmdbOrigin` reads
+  `FAMILYFLIX_TMDB_ORIGIN`: unset is TMDB's own hosts, and anything but an
+  `http:` loopback origin with a port throws at the server's start. The
+  client asks it for every request, art fetch and probe, and a
+  **Decision**'s candidate thumbnails follow it.
+- **The harness and the smoke** (787). `npm run e2e` (`runE2e.mjs`)
+  builds once and runs Playwright's `_electron` over the `start` shape;
+  `specSandbox`, `launchApp`, `appTest` (traces kept on failure) and
+  `stubFolderDialog` under `e2e/test-support/`. `browseAndPlay` links the
+  movie fixture, scans and plays Die Hard.
+- **The Fake TMDB server and the round trip** (788). `fakeTmdbServer`
+  answers TMDB's wire JSON from a script on the loopback, `404` for
+  anything unscripted. `resetRoundTrip` Syncs, settles Tidewater's
+  Decision, resets and scans the folders back from their **Library
+  sheets**.
+- **The reset bug** (791). A **Factory reset** within the sheet's delay
+  of a settled Decision erased the library before the **Layout fill** and
+  the sheet were written, so the round trip lost Tidewater's art. The
+  route now writes both first, after its two `409`s.
+- **The Playwright MCP** (789). `@playwright/mcp` in `.mcp.json` drives
+  the `electron:dev` window over port 9222, with no console window.
+- **The documents** (790): CLAUDE.md, the README, the release checklist
+  and the changed units' docblocks.
+
+### Judgement calls
+
+- **The specs import nothing of the app**: fixtures and the bundled
+  FFmpeg are found by path, and the TMDB double speaks the wire.
+- **The suite runs outside the commit gate and CI**, before every
+  release, one spec at a time: the app has one window and one lock.
+- **The committed fixture stays a 128-byte stub**; the specs write
+  playable media into their sandbox.
+
+---
+
 ## 2026-12-06: Rating bands, the refactor (issue 783)
 
 Eight commits against `docs/refactor-plans/83-rating-bands-refactor.md`,
