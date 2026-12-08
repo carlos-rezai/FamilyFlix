@@ -2955,18 +2955,19 @@ export function createApiRouter(
     res.json(report);
   });
 
-  // **Factory reset**: everything FamilyFlix made, erased — composed here over
-  // the five domains it touches, `DELETE /movies/:id`'s precedent, rather than
-  // a unit of its own. The order is the point. The two `409`s come first, so a
-  // running import or Sync erases nothing and writes nothing. Then what is
-  // pending is written: the **Layout fill** first, then the **Library
+  // **Factory reset**: everything FamilyFlix made, erased. Composed here over
+  // the five domains it touches (`DELETE /movies/:id`'s precedent) rather than
+  // as a unit of its own. The order is the point. The two `409`s come first,
+  // so a running import or Sync erases nothing and writes nothing. Then what
+  // is pending is written: the **Layout fill** first, then the **Library
   // sheet**, so the sheet sees what the fill wrote and a Decision settled
   // just before the reset comes back on the round trip. Then the Sync in
   // review is let go, the library's rows go in one transaction, the media
   // root is emptied and kept, and the uploaded component is taken back with
-  // its outcome ignored — a component in use is no reason to refuse a reset
-  // already done. The import in review is let go last. The **Library folders** on disk are never
-  // touched: nothing here knows where they are any more.
+  // its outcome ignored: a component in use is no reason to refuse a reset
+  // already done. The import in review is let go last. The **Library
+  // folders** on disk are never touched: nothing here knows where they are
+  // any more.
   router.post('/reset', async (_req: Request, res: Response) => {
     const run = importer.current();
     if (run !== null && run.phase !== 'review') {
