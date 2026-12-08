@@ -15,8 +15,10 @@ import {
   tmdbMovieResult,
   tmdbTvResult,
 } from '../../test-support/fakeTmdb/fakeTmdb';
+import { TMDB_OWN_ORIGIN } from '../tmdbOrigin/tmdbOrigin';
 import {
   ambiguousReason,
+  candidatePosterBase,
   candidatesFor,
   CANDIDATE_CAP,
   CONFLICT_REASON,
@@ -29,15 +31,22 @@ import {
 
 const OURS = { title: 'The Quiet Coast', year: 2004 };
 
+/** Where the candidates' posters load from: TMDB's own art host. */
+const POSTER_BASE = candidatePosterBase(TMDB_OWN_ORIGIN);
+
 describe('candidatesFor: the top three by Match score', () => {
   it('keeps the best three, best first', () => {
-    const candidates = candidatesFor(OURS, [
-      tmdbMovieResult(304, 'Quiet', 1971),
-      tmdbMovieResult(302, 'Quiet Coast Road', 1990),
-      tmdbMovieResult(301, 'The Quiet Coast', 2004),
-      tmdbMovieResult(305, 'The Quiet Coast', 1980),
-      tmdbMovieResult(303, 'The Quiet Coast', 2005),
-    ]);
+    const candidates = candidatesFor(
+      OURS,
+      [
+        tmdbMovieResult(304, 'Quiet', 1971),
+        tmdbMovieResult(302, 'Quiet Coast Road', 1990),
+        tmdbMovieResult(301, 'The Quiet Coast', 2004),
+        tmdbMovieResult(305, 'The Quiet Coast', 1980),
+        tmdbMovieResult(303, 'The Quiet Coast', 2005),
+      ],
+      POSTER_BASE
+    );
 
     expect(candidates).toHaveLength(CANDIDATE_CAP);
     expect(candidates[0]).toMatchObject({ tmdbId: 301, score: 100 });
@@ -47,9 +56,11 @@ describe('candidatesFor: the top three by Match score', () => {
   });
 
   it('carries the id, the title and the release year', () => {
-    const [candidate] = candidatesFor(OURS, [
-      tmdbMovieResult(301, 'The Quiet Coast', 2004),
-    ]);
+    const [candidate] = candidatesFor(
+      OURS,
+      [tmdbMovieResult(301, 'The Quiet Coast', 2004)],
+      POSTER_BASE
+    );
 
     expect(candidate).toMatchObject({
       tmdbId: 301,
@@ -59,9 +70,11 @@ describe('candidatesFor: the top three by Match score', () => {
   });
 
   it('puts the poster on TMDB’s image host', () => {
-    const [candidate] = candidatesFor(OURS, [
-      tmdbMovieResult(301, 'The Quiet Coast', 2004),
-    ]);
+    const [candidate] = candidatesFor(
+      OURS,
+      [tmdbMovieResult(301, 'The Quiet Coast', 2004)],
+      POSTER_BASE
+    );
 
     expect(candidate?.posterUrl).toBe(
       'https://image.tmdb.org/t/p/w185/poster-301.jpg'
@@ -69,17 +82,21 @@ describe('candidatesFor: the top three by Match score', () => {
   });
 
   it('answers no poster for a result without one', () => {
-    const [candidate] = candidatesFor(OURS, [
-      tmdbMovieResult(301, 'The Quiet Coast', 2004, { poster_path: null }),
-    ]);
+    const [candidate] = candidatesFor(
+      OURS,
+      [tmdbMovieResult(301, 'The Quiet Coast', 2004, { poster_path: null })],
+      POSTER_BASE
+    );
 
     expect(candidate?.posterUrl).toBeNull();
   });
 
   it('answers no year for a result with no release date', () => {
-    const [candidate] = candidatesFor(OURS, [
-      tmdbMovieResult(301, 'The Quiet Coast', 2004, { release_date: '' }),
-    ]);
+    const [candidate] = candidatesFor(
+      OURS,
+      [tmdbMovieResult(301, 'The Quiet Coast', 2004, { release_date: '' })],
+      POSTER_BASE
+    );
 
     expect(candidate?.year).toBeNull();
   });
@@ -87,27 +104,35 @@ describe('candidatesFor: the top three by Match score', () => {
 
 describe('candidatesFor: the genre is the pool’s', () => {
   it('names Science Fiction as the pool spells it', () => {
-    const [candidate] = candidatesFor(OURS, [
-      tmdbMovieResult(301, 'The Quiet Coast', 2004, { genre_ids: [878] }),
-    ]);
+    const [candidate] = candidatesFor(
+      OURS,
+      [tmdbMovieResult(301, 'The Quiet Coast', 2004, { genre_ids: [878] })],
+      POSTER_BASE
+    );
 
     expect(candidate?.genre).toBe('Sci-Fi');
   });
 
   it('passes over a genre the pool does not hold for the first one it does', () => {
-    const [candidate] = candidatesFor(OURS, [
-      tmdbMovieResult(301, 'The Quiet Coast', 2004, { genre_ids: [14, 18] }),
-    ]);
+    const [candidate] = candidatesFor(
+      OURS,
+      [tmdbMovieResult(301, 'The Quiet Coast', 2004, { genre_ids: [14, 18] })],
+      POSTER_BASE
+    );
 
     expect(candidate?.genre).toBe('Drama');
   });
 
   it('answers no genre when none of them is on the pool', () => {
-    const [candidate] = candidatesFor(OURS, [
-      tmdbMovieResult(301, 'The Quiet Coast', 2004, {
-        genre_ids: [14, 36, 999],
-      }),
-    ]);
+    const [candidate] = candidatesFor(
+      OURS,
+      [
+        tmdbMovieResult(301, 'The Quiet Coast', 2004, {
+          genre_ids: [14, 36, 999],
+        }),
+      ],
+      POSTER_BASE
+    );
 
     expect(candidate?.genre).toBeNull();
   });
@@ -115,17 +140,25 @@ describe('candidatesFor: the genre is the pool’s', () => {
 
 describe('candidatesFor: the language is upper-cased', () => {
   it('reads en as EN', () => {
-    const [candidate] = candidatesFor(OURS, [
-      tmdbMovieResult(301, 'The Quiet Coast', 2004),
-    ]);
+    const [candidate] = candidatesFor(
+      OURS,
+      [tmdbMovieResult(301, 'The Quiet Coast', 2004)],
+      POSTER_BASE
+    );
 
     expect(candidate?.language).toBe('EN');
   });
 
   it('answers no language for an empty one', () => {
-    const [candidate] = candidatesFor(OURS, [
-      tmdbMovieResult(301, 'The Quiet Coast', 2004, { original_language: '' }),
-    ]);
+    const [candidate] = candidatesFor(
+      OURS,
+      [
+        tmdbMovieResult(301, 'The Quiet Coast', 2004, {
+          original_language: '',
+        }),
+      ],
+      POSTER_BASE
+    );
 
     expect(candidate?.language).toBeNull();
   });
@@ -163,7 +196,8 @@ describe('decisionFace', () => {
         tmdbMovieResult(301, 'The Quiet Coast', 2004),
         tmdbMovieResult(303, 'The Quiet Coast', 2005),
       ],
-      NO_MATCH_REASON
+      NO_MATCH_REASON,
+      POSTER_BASE
     );
 
     expect(face).toMatchObject({
@@ -179,7 +213,8 @@ describe('decisionFace', () => {
       OURS,
       'The Quiet Coast',
       [tmdbMovieResult(303, 'The Quiet Coast', 2005)],
-      NO_MATCH_REASON
+      NO_MATCH_REASON,
+      POSTER_BASE
     );
 
     expect(face).toMatchObject({
@@ -189,7 +224,9 @@ describe('decisionFace', () => {
   });
 
   it('is missing for no results, with the title’s reason', () => {
-    expect(decisionFace(OURS, 'The Quiet Coast', [], NO_MATCH_REASON)).toEqual({
+    expect(
+      decisionFace(OURS, 'The Quiet Coast', [], NO_MATCH_REASON, POSTER_BASE)
+    ).toEqual({
       kind: 'missing',
       reason: 'Nothing on TMDB matched this title, with or without its year.',
       query: 'The Quiet Coast',
@@ -198,7 +235,13 @@ describe('decisionFace', () => {
 
   it('is missing for no results, with a typed query’s reason', () => {
     expect(
-      decisionFace(OURS, 'Quiet Cost', [], noMatchFor('Quiet Cost'))
+      decisionFace(
+        OURS,
+        'Quiet Cost',
+        [],
+        noMatchFor('Quiet Cost'),
+        POSTER_BASE
+      )
     ).toEqual({
       kind: 'missing',
       reason: 'Nothing on TMDB matched “Quiet Cost”.',
@@ -237,7 +280,8 @@ describe('tvDecisionFace: a series’ search as the Decision’s face', () => {
         tmdbTvResult(71001, 'The Hollow Coast', 2018),
         tmdbTvResult(71002, 'The Hollow Coast', 2023),
       ],
-      NO_MATCH_REASON
+      NO_MATCH_REASON,
+      POSTER_BASE
     );
 
     expect(face).toMatchObject({
@@ -256,7 +300,8 @@ describe('tvDecisionFace: a series’ search as the Decision’s face', () => {
         tmdbTvResult(71002, 'Hollow', 1999),
         tmdbTvResult(71001, 'The Hollow Coast', 2018),
       ],
-      NO_MATCH_REASON
+      NO_MATCH_REASON,
+      POSTER_BASE
     );
 
     expect(face.kind === 'ambiguous' && face.candidates[0]).toEqual({
@@ -275,7 +320,8 @@ describe('tvDecisionFace: a series’ search as the Decision’s face', () => {
       SHOW,
       'The Hollow Coast',
       [tmdbTvResult(71001, 'The Hollow Coast', 2018, { first_air_date: '' })],
-      NO_MATCH_REASON
+      NO_MATCH_REASON,
+      POSTER_BASE
     );
 
     expect(face.kind === 'ambiguous' && face.candidates[0]?.year).toBeNull();
@@ -286,7 +332,8 @@ describe('tvDecisionFace: a series’ search as the Decision’s face', () => {
       SHOW,
       'The Hollow Coast',
       [tmdbTvResult(71001, 'The Hollow Coast', 2018, { genre_ids: [10765] })],
-      NO_MATCH_REASON
+      NO_MATCH_REASON,
+      POSTER_BASE
     );
 
     expect(face.kind === 'ambiguous' && face.candidates[0]?.genre).toBe(
@@ -296,7 +343,7 @@ describe('tvDecisionFace: a series’ search as the Decision’s face', () => {
 
   it('is missing for no results, with the reason it is handed', () => {
     expect(
-      tvDecisionFace(SHOW, 'The Hollow Coast', [], NO_MATCH_REASON)
+      tvDecisionFace(SHOW, 'The Hollow Coast', [], NO_MATCH_REASON, POSTER_BASE)
     ).toEqual({
       kind: 'missing',
       reason: 'Nothing on TMDB matched this title, with or without its year.',

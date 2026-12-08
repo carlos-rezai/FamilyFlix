@@ -2,7 +2,7 @@ import type { Candidate } from '@/types';
 import { releaseYear } from '../fetchedFields/fetchedFields';
 import { matchScore, type TitledYear } from '../matchScore/matchScore';
 import type { TmdbMovieResult, TmdbTvResult } from '../tmdbClient/tmdbClient';
-import { TMDB_OWN_ORIGIN, type TmdbOrigin } from '../tmdbOrigin/tmdbOrigin';
+import type { TmdbOrigin } from '../tmdbOrigin/tmdbOrigin';
 import {
   tmdbGenreName,
   tmdbGenres,
@@ -19,9 +19,6 @@ export const CANDIDATE_CAP = 3;
 export function candidatePosterBase(origin: TmdbOrigin): string {
   return origin.image.replace(/\/original$/, '/w185');
 }
-
-/** Where the review's candidate posters load from, straight off TMDB. */
-export const CANDIDATE_POSTER_BASE = candidatePosterBase(TMDB_OWN_ORIGIN);
 
 /** A `missing` Decision's reason when the title itself matched nothing. */
 export const NO_MATCH_REASON =
@@ -59,13 +56,13 @@ function poolGenre(
 /**
  * Pure: the best three results by **Match score** against `ours`, as the
  * picker's **Candidates** — the genre off the pool, the language upper-cased,
- * the poster under `posterBase`, TMDB's own image host unless told another.
+ * the poster under `posterBase`, as `candidatePosterBase` answers it.
  */
 export function candidatesFor(
   ours: TitledYear,
   results: readonly TmdbMovieResult[],
-  genreName: GenreName = tmdbGenreName,
-  posterBase: string = CANDIDATE_POSTER_BASE
+  posterBase: string,
+  genreName: GenreName = tmdbGenreName
 ): Candidate[] {
   return results
     .map(
@@ -139,7 +136,7 @@ export function decisionFace(
   query: string,
   results: readonly TmdbMovieResult[],
   missingReason: string,
-  posterBase: string = CANDIDATE_POSTER_BASE,
+  posterBase: string,
   genreName: GenreName = tmdbGenreName
 ): DecisionFace {
   if (results.length === 0) {
@@ -149,7 +146,7 @@ export function decisionFace(
     kind: 'ambiguous',
     reason: ambiguousReason(results.length),
     query,
-    candidates: candidatesFor(ours, results, genreName, posterBase),
+    candidates: candidatesFor(ours, results, posterBase, genreName),
   };
 }
 
@@ -182,7 +179,7 @@ export function tvDecisionFace(
   query: string,
   results: readonly TmdbTvResult[],
   missingReason: string,
-  posterBase: string = CANDIDATE_POSTER_BASE
+  posterBase: string
 ): DecisionFace {
   return decisionFace(
     ours,
