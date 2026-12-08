@@ -25,14 +25,6 @@ export const bundledFfmpeg = join(
   process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg'
 );
 
-/** The Electron-ABI `better-sqlite3` binding `npm run electron:native` fetches. */
-export const electronBinding = join(
-  repoRoot,
-  'electron',
-  '.native',
-  'better_sqlite3.node'
-);
-
 /** The environment that points a launched app into its sandbox. */
 export interface SandboxEnv {
   FAMILYFLIX_USER_DATA: string;
