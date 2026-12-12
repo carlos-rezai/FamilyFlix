@@ -96,6 +96,7 @@ Every feature FamilyFlix has shipped or plans, in build order. The [README](../R
 | Precise ratings: stars filled to the exact score    | ✅ Done    |
 | Rating bands: one star each, half stars on a switch | ✅ Done    |
 | End-to-end tests: Playwright over the real app      | ✅ Done    |
+| Library tree: every folder as a tree, searchable    | ⬜ Planned |
 
 Steps 1 to 9 are the first build order, ending with Software update, which
 shipped as v0.2.0. From step 10 on, each step came out of using FamilyFlix
@@ -164,3 +165,9 @@ grilled; once it ships, it is one line and a link.
 64. ✅ **Precise ratings**: every star strip, cards, pages and the _Your rating_ picker, fills star by star to the exact Shown rating, TMDB's score unrounded, and prints it out of ten (`5.4`, `7.0 / 10`, `7.4 / 10 TMDB`); the Rating filter asks for `8.5+` down to `5.0+` in half points and _Highest rated_ sorts on that same unrounded score, Movies and Series alike ([log 82](design-logs/82-precise-ratings.md)).
 65. ✅ **Rating bands**: the Rating filter picks a band, not a floor, Movies and Series alike: _All ratings_, then one whole star at a time (`5`, `4+` … `0+`, `3+` showing 3.0 to 3.9 stars), or under a Display switch, _Half-star rating filter_, half a star at a time (`5`, `4.5` … `0`, `2.5` showing 2.5 to 2.9 stars). The pill draws its star, then the band's label (`3+`, `2.5`, `All ratings`); a saved link from the old floors (`?rating=7.5`) opens on _All ratings_. The switch also prints each Poster card's rating as a percent (`87%`, a household 3½ `70%`, else `8.7`), the `TMDB` tag after either, while the picker and the meta line stay out of ten. Every drawn star, strips, picker, pill and the Enrichment note, is one SVG `StarIcon` filled to the share you see, a 3½ exactly half the fourth star ([log 83](design-logs/83-rating-bands.md)).
 66. ✅ **End-to-end tests**: `npm run e2e` drives the built app in the `start` shape through Playwright, each spec in its own **Spec sandbox** (its own `userData`, database, media and slot), with TMDB answered by a loopback **Fake TMDB server** that `FAMILYFLIX_TMDB_ORIGIN` can point at, and only ever at this machine. `browseAndPlay` links, scans and plays Die Hard; `resetRoundTrip` takes step 60's round trip through the window, Sync and Decision included. It runs before every release, and under `electron:dev` the Playwright MCP drives the window to explore a flow before its spec is written ([log 84](design-logs/84-end-to-end-tests.md)).
+67. ⬜ **Library tree**: Settings → Manage library shows the Library folders as a
+    tree, each folder opening onto its Title folders, so a household with 20
+    linked folders of 500+ movies and series each can find and manage a title
+    without one long list. The tree may take the overview's search and filter
+    options (title, genre, rating, Movies or Series). A Claude Design handoff
+    comes first, then a grill-me.
