@@ -1,0 +1,52 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script src="./support.js"></script>
+  </head>
+  <body>
+    <x-dc>
+      <helmet>
+        <link rel="stylesheet" href="tokens.css" />
+      </helmet>
+      <!-- Back to top (new with the Library tree, step 67): a 48px round button. The page
+           places it (bottom-right 28px, `position: absolute`, z-index 40) through the `style` it
+           gives the import. Shown once the page
+           has scrolled past 480px (the parent decides: `visible`). Hidden, it leaves the tab
+           order and the layout's hit-testing. -->
+      <button
+        type="button"
+        aria-label="Back to top"
+        tabindex="{{ tab }}"
+        onClick="{{ onClick }}"
+        style="{{ btnStyle }}"
+        style-hover="border-color:var(--color-accent-line);color:var(--color-accent)"
+        style-active="transform:scale(.94);transition-duration:60ms"
+        style-focus-visible="outline:none;box-shadow:0 0 0 3px var(--color-focus-ring)"
+      >
+        <dc-import
+          name="prim.Icon"
+          icon="arrow-up"
+          size="20"
+          hint-size="20px,20px"
+        ></dc-import>
+      </button>
+    </x-dc>
+    <script
+      type="text/x-dc"
+      data-dc-script
+      data-props='{"$preview":{"width":120,"height":120},"visible":{"editor":"boolean","default":true,"tsType":"boolean"},"onClick":{"editor":null,"tsType":"() =&gt; void"}}'
+    >
+      class Component extends DCLogic {
+        renderVals(){
+          const on = !!this.props.visible;
+          return {
+            tab: on ? 0 : -1, onClick: this.props.onClick || (()=>{}),
+            btnStyle: { width:'48px', height:'48px', padding:0, display:'flex', alignItems:'center', justifyContent:'center', borderRadius:'50%', background:'var(--color-surface-3)', border:'1px solid var(--color-border)', color:'var(--color-text)', cursor:'pointer', boxShadow:'0 6px 20px rgba(0,0,0,.4)', opacity: on ? 1 : 0, visibility: on ? 'visible' : 'hidden', transform: on ? 'none' : 'translateY(8px)', transition:'opacity var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), visibility 0s linear ' + (on ? '0s' : 'var(--dur-fast)') }
+          };
+        }
+      }
+    </script>
+  </body>
+</html>

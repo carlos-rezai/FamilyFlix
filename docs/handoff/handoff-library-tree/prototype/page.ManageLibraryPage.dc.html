@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Manage library</title>
+    <script src="./support.js"></script>
+  </head>
+  <body>
+    <x-dc>
+      <helmet>
+        <link rel="stylesheet" href="tokens.css" />
+        <style>
+          html,
+          body {
+            margin: 0;
+            height: 100%;
+            background: #1b1611;
+          }
+        </style>
+      </helmet>
+      <!-- Manage library (step 67): the Library tree replaces the Movies / Series tabs and the
+           flat list of Title rows. The header is unchanged; the tree owns the toolbar, the
+           rows, the row menus, Select with its bulk bar, and the Delete / Clear dialogs. -->
+      <div
+        data-screen-label="Manage library"
+        style="position: relative; height: 100%; background: var(--color-bg-2)"
+      >
+        <div
+          ref="{{ scrollRef }}"
+          onScroll="{{ onScroll }}"
+          style="height: 100%; overflow-y: auto"
+        >
+          <div
+            style="
+              max-width: 960px;
+              margin: 0 auto;
+              padding: var(--space-6) var(--space-6) var(--space-8);
+            "
+          >
+            <div
+              style="
+                display: flex;
+                align-items: center;
+                gap: 16px;
+                margin-bottom: 6px;
+              "
+            >
+              <dc-import
+                name="prim.IconButton"
+                icon="back"
+                variant="outline"
+                size="42"
+                title="Back"
+                on-click="{{ onBack }}"
+                hint-size="42px,42px"
+              ></dc-import>
+              <h1
+                style="
+                  font-family: var(--font-serif);
+                  font-weight: 600;
+                  font-size: 30px;
+                  color: var(--color-text);
+                  margin: 0;
+                  flex: 1;
+                "
+              >
+                Manage library
+              </h1>
+            </div>
+            <p
+              style="
+                font-family: var(--font-sans);
+                font-size: 15px;
+                color: var(--color-text-faint);
+                margin: 0 0 24px 58px;
+                text-wrap: pretty;
+              "
+            >
+              Every title in your library, folder by folder. Find one, then edit
+              its details, clear them, or delete it. Pick several to do it to
+              all of them.
+            </p>
+            <dc-import
+              name="feat.LibraryTree"
+              mode="manage"
+              preset="{{ preset }}"
+              on-edit="{{ onEdit }}"
+              on-sync="{{ onSync }}"
+              on-sync-many="{{ onSyncMany }}"
+              on-open-folders="{{ onOpenFolders }}"
+              hint-size="100%,720px"
+            ></dc-import>
+          </div>
+        </div>
+        <dc-import
+          name="mol.BackToTop"
+          style="position: absolute; right: 28px; bottom: 28px; z-index: 40"
+          visible="{{ showTop }}"
+          on-click="{{ toTop }}"
+          hint-size="48px,48px"
+        ></dc-import>
+      </div>
+    </x-dc>
+    <script
+      type="text/x-dc"
+      data-dc-script
+      data-props='{"$preview":{"width":1000,"height":860},"preset":{"editor":"enum","default":"overview","options":["overview","open","search","attention","selecting"],"tsType":"string"},"onBack":{"editor":null,"tsType":"() =&gt; void"},"onEdit":{"editor":null,"tsType":"(title: LibraryTitle) =&gt; void"},"onSync":{"editor":null,"tsType":"(title: LibraryTitle) =&gt; void"},"onSyncMany":{"editor":null,"tsType":"(ids: string[]) =&gt; void"},"onOpenFolders":{"editor":null,"tsType":"() =&gt; void"}}'
+    >
+      class Component extends DCLogic {
+        state = { showTop: false };
+        scrollRef = (el)=>{ this.scrollEl = el; };
+        onScroll = ()=>{
+          const on = !!this.scrollEl && this.scrollEl.scrollTop > 480;
+          if (on !== this.state.showTop) this.setState({ showTop: on });
+        };
+        toTop = ()=>{ if (this.scrollEl) this.scrollEl.scrollTo({ top: 0, behavior: 'smooth' }); };
+        renderVals(){
+          const on = this.state.showTop;
+          return {
+            preset: this.props.preset ?? 'overview', onBack: this.props.onBack, onEdit: this.props.onEdit, onSync: this.props.onSync, onSyncMany: this.props.onSyncMany, onOpenFolders: this.props.onOpenFolders,
+            scrollRef: this.scrollRef, onScroll: this.onScroll, toTop: this.toTop, showTop: on
+          };
+        }
+      }
+    </script>
+  </body>
+</html>

@@ -1,0 +1,668 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script src="./support.js"></script>
+  </head>
+  <body>
+    <x-dc>
+      <helmet>
+        <link rel="stylesheet" href="tokens.css" />
+      </helmet>
+      <div
+        onClick="{{ data.onClose }}"
+        style="
+          position: absolute;
+          inset: 0;
+          z-index: 90;
+          display: grid;
+          place-items: center;
+          background: var(--color-scrim);
+          backdrop-filter: blur(4px);
+          animation: ffFade 0.18s ease;
+          padding: 24px;
+        "
+      >
+        <div
+          onClick="{{ data.stopProp }}"
+          data-screen-label="Export"
+          style="
+            width: 600px;
+            max-width: 100%;
+            max-height: 100%;
+            overflow-y: auto;
+            background: var(--color-surface-2);
+            border: 1px solid var(--color-border);
+            border-radius: var(--radius-lg);
+            box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
+            overflow-x: hidden;
+            animation: ffPop 0.2s ease;
+          "
+        >
+          <sc-if value="{{ data.idle }}" hint-placeholder-val="{{ true }}">
+            <div style="padding: 28px 28px 0">
+              <div style="display: flex; align-items: flex-start; gap: 14px">
+                <div
+                  style="
+                    flex: 0 0 auto;
+                    width: 44px;
+                    height: 44px;
+                    border-radius: 12px;
+                    background: var(--color-accent-soft);
+                    border: 1px solid var(--color-accent-line);
+                    display: grid;
+                    place-items: center;
+                  "
+                >
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                    <path
+                      d="M12 3v11m0 0l-4-4m4 4l4-4M5 19h14"
+                      stroke="var(--color-accent)"
+                      stroke-width="1.9"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    />
+                  </svg>
+                </div>
+                <div style="flex: 1">
+                  <h2
+                    style="
+                      font-family: var(--font-serif);
+                      font-weight: 600;
+                      font-size: 24px;
+                      color: var(--color-text);
+                      margin: 0;
+                    "
+                  >
+                    Export library
+                  </h2>
+                  <p
+                    style="
+                      font-family: var(--font-sans);
+                      font-size: 14px;
+                      color: var(--color-text-faint);
+                      margin: 4px 0 0;
+                    "
+                  >
+                    Save your whole collection: details, artwork and all.
+                  </p>
+                </div>
+                <button
+                  onClick="{{ data.onClose }}"
+                  style="
+                    flex: 0 0 auto;
+                    display: grid;
+                    place-items: center;
+                    width: 34px;
+                    height: 34px;
+                    background: transparent;
+                    border: none;
+                    border-radius: 8px;
+                    color: var(--color-text-faint);
+                    cursor: pointer;
+                    font-size: 16px;
+                  "
+                  style-hover="background:var(--color-surface-3);color:var(--color-text-dim)"
+                >
+                  ✕
+                </button>
+              </div>
+            </div>
+
+            <div
+              style="
+                padding: 22px 28px 28px;
+                display: flex;
+                flex-direction: column;
+                gap: 20px;
+              "
+            >
+              <div>
+                <div
+                  style="
+                    font-family: var(--font-sans);
+                    font-size: 13px;
+                    font-weight: 600;
+                    color: var(--color-text-dim);
+                    margin-bottom: 8px;
+                  "
+                >
+                  Format
+                </div>
+                <!-- Two ChoiceCards (was FormatCard): the Import mode draws the same card, so the
+                     name is the pair, not the format. Pixels unchanged. -->
+                <div style="display: flex; gap: 10px">
+                  <button
+                    onClick="{{ data.chooseCsv }}"
+                    style="{{ data.csvCardStyle }}"
+                  >
+                    <div
+                      style="
+                        display: flex;
+                        align-items: center;
+                        justify-content: space-between;
+                      "
+                    >
+                      <span
+                        style="
+                          font-family: var(--font-sans);
+                          font-size: 16px;
+                          font-weight: 600;
+                          color: var(--color-text);
+                        "
+                        >CSV</span
+                      ><span style="{{ data.csvDotStyle }}"></span>
+                    </div>
+                    <div
+                      style="
+                        font-family: var(--font-sans);
+                        font-size: 12.5px;
+                        color: var(--color-text-faint);
+                        margin-top: 4px;
+                        text-align: left;
+                      "
+                    >
+                      Plain comma-separated. Opens anywhere.
+                    </div>
+                  </button>
+                  <button
+                    onClick="{{ data.chooseXlsx }}"
+                    style="{{ data.xlsxCardStyle }}"
+                  >
+                    <div
+                      style="
+                        display: flex;
+                        align-items: center;
+                        justify-content: space-between;
+                      "
+                    >
+                      <span
+                        style="
+                          font-family: var(--font-sans);
+                          font-size: 16px;
+                          font-weight: 600;
+                          color: var(--color-text);
+                        "
+                        >Excel</span
+                      ><span style="{{ data.xlsxDotStyle }}"></span>
+                    </div>
+                    <div
+                      style="
+                        font-family: var(--font-sans);
+                        font-size: 12.5px;
+                        color: var(--color-text-faint);
+                        margin-top: 4px;
+                        text-align: left;
+                      "
+                    >
+                      .xlsx workbook with a header row.
+                    </div>
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <div
+                  style="
+                    font-family: var(--font-sans);
+                    font-size: 13px;
+                    font-weight: 600;
+                    color: var(--color-text-dim);
+                    margin-bottom: 8px;
+                  "
+                >
+                  Save to
+                </div>
+                <div style="display: flex; align-items: center; gap: 10px">
+                  <div style="flex: 1; min-width: 0">
+                    <dc-import
+                      name="prim.TextField"
+                      value="{{ data.destination }}"
+                      placeholder="E:\Movies"
+                      icon="folder"
+                      mono="{{ true }}"
+                      rounded="{{ false }}"
+                      on-input="{{ data.onDestination }}"
+                      hint-size="100%,46px"
+                    ></dc-import>
+                  </div>
+                  <!-- Browse… only when the desktop shell's folder bridge exists (pickOne) -->
+                  <sc-if
+                    value="{{ data.browse }}"
+                    hint-placeholder-val="{{ true }}"
+                  >
+                    <dc-import
+                      name="prim.Button"
+                      label="Browse…"
+                      variant="secondary"
+                      size="sm"
+                      icon="none"
+                      on-click="{{ data.onBrowse }}"
+                      hint-size="96px,38px"
+                    ></dc-import>
+                  </sc-if>
+                </div>
+                <!-- The route's sentence for a refused destination; the typed path is kept -->
+                <sc-if
+                  value="{{ data.destinationRefused }}"
+                  hint-placeholder-val="{{ false }}"
+                >
+                  <p
+                    style="
+                      margin: 8px 0 0;
+                      font-family: var(--font-sans);
+                      font-size: 13px;
+                      color: var(--color-danger);
+                    "
+                  >
+                    {{ data.refusal }}
+                  </p>
+                </sc-if>
+              </div>
+
+              <!-- The Folder name field: prefilled with today's Export name, never overwritten once edited -->
+              <div>
+                <div
+                  style="
+                    display: flex;
+                    align-items: center;
+                    justify-content: space-between;
+                    margin-bottom: 8px;
+                  "
+                >
+                  <div
+                    style="
+                      font-family: var(--font-sans);
+                      font-size: 13px;
+                      font-weight: 600;
+                      color: var(--color-text-dim);
+                    "
+                  >
+                    Folder name
+                  </div>
+                  <!-- Movies and series together: "142 titles", "1 title"; absent until the summary lands -->
+                  <sc-if
+                    value="{{ data.counted }}"
+                    hint-placeholder-val="{{ true }}"
+                  >
+                    <span
+                      style="
+                        font-family: var(--font-sans);
+                        font-size: 13px;
+                        font-weight: 600;
+                        color: var(--color-accent);
+                      "
+                      >{{ data.rowLabel }}</span
+                    >
+                  </sc-if>
+                </div>
+                <dc-import
+                  name="prim.TextField"
+                  value="{{ data.name }}"
+                  placeholder="familyflix-collection"
+                  icon="folder"
+                  mono="{{ true }}"
+                  rounded="{{ false }}"
+                  on-input="{{ data.onName }}"
+                  hint-size="100%,46px"
+                ></dc-import>
+                <!-- The route's sentence for a refused name; the typed name is kept -->
+                <sc-if
+                  value="{{ data.nameRefused }}"
+                  hint-placeholder-val="{{ false }}"
+                >
+                  <p
+                    style="
+                      margin: 8px 0 0;
+                      font-family: var(--font-sans);
+                      font-size: 13px;
+                      color: var(--color-danger);
+                    "
+                  >
+                    {{ data.refusal }}
+                  </p>
+                </sc-if>
+              </div>
+
+              <!-- What to export (step 67): the whole library, or titles picked on the Library tree -->
+              <div>
+                <div
+                  style="
+                    font-family: var(--font-sans);
+                    font-size: 13px;
+                    font-weight: 600;
+                    color: var(--color-text-dim);
+                    margin-bottom: 8px;
+                  "
+                >
+                  What to export
+                </div>
+                <div style="display: flex; gap: 12px; flex-wrap: wrap">
+                  <button
+                    type="button"
+                    onClick="{{ data.onAll }}"
+                    style="{{ data.allCardStyle }}"
+                  >
+                    <span style="display: flex; align-items: center; gap: 10px">
+                      <span style="{{ data.allDotStyle }}"></span>
+                      <span
+                        style="
+                          font-family: var(--font-sans);
+                          font-size: 15px;
+                          font-weight: 600;
+                          color: var(--color-text);
+                        "
+                        >The whole library</span
+                      >
+                    </span>
+                    <span
+                      style="
+                        display: block;
+                        font-family: var(--font-sans);
+                        font-size: 13px;
+                        color: var(--color-text-faint);
+                        margin: 6px 0 0 28px;
+                      "
+                      >Every title in every Library folder</span
+                    >
+                  </button>
+                  <button
+                    type="button"
+                    onClick="{{ data.onPick }}"
+                    style="{{ data.pickCardStyle }}"
+                  >
+                    <span style="display: flex; align-items: center; gap: 10px">
+                      <span style="{{ data.pickDotStyle }}"></span>
+                      <span
+                        style="
+                          font-family: var(--font-sans);
+                          font-size: 15px;
+                          font-weight: 600;
+                          color: var(--color-text);
+                        "
+                        >Choose titles…</span
+                      >
+                    </span>
+                    <span
+                      style="
+                        display: block;
+                        font-family: var(--font-sans);
+                        font-size: 13px;
+                        color: var(--color-text-faint);
+                        margin: 6px 0 0 28px;
+                      "
+                      >Pick them folder by folder</span
+                    >
+                  </button>
+                </div>
+                <sc-if
+                  value="{{ data.picking }}"
+                  hint-placeholder-val="{{ false }}"
+                >
+                  <div style="margin-top: 12px">
+                    <dc-import
+                      name="feat.LibraryTree"
+                      mode="pick"
+                      height="300"
+                      seed="{{ data.pickSeed }}"
+                      on-selection="{{ data.onPicked }}"
+                      hint-size="100%,380px"
+                    ></dc-import>
+                  </div>
+                </sc-if>
+              </div>
+
+              <div>
+                <div
+                  style="
+                    font-family: var(--font-sans);
+                    font-size: 13px;
+                    font-weight: 600;
+                    color: var(--color-text-dim);
+                    margin-bottom: 8px;
+                  "
+                >
+                  Include
+                </div>
+                <div
+                  style="
+                    background: var(--color-surface);
+                    border: 1px solid var(--color-border);
+                    border-radius: var(--radius-md);
+                  "
+                >
+                  <div
+                    style="
+                      display: flex;
+                      align-items: center;
+                      gap: 14px;
+                      padding: 14px 16px;
+                    "
+                  >
+                    <div style="flex: 1; min-width: 0">
+                      <div
+                        style="
+                          font-family: var(--font-sans);
+                          font-size: 14.5px;
+                          font-weight: 600;
+                          color: var(--color-text);
+                        "
+                      >
+                        Images
+                      </div>
+                      <div
+                        style="
+                          font-family: var(--font-sans);
+                          font-size: 12.5px;
+                          color: var(--color-text-faint);
+                          margin-top: 2px;
+                        "
+                      >
+                        Posters, backdrops, season posters and stills, in each
+                        title folder's Images, as your library folders hold
+                        them.
+                      </div>
+                    </div>
+                    <dc-import
+                      name="prim.Toggle"
+                      checked="{{ data.images }}"
+                      on-toggle="{{ data.onImages }}"
+                      hint-size="46px,26px"
+                    ></dc-import>
+                  </div>
+                  <div
+                    style="height: 1px; background: var(--color-border-soft)"
+                  ></div>
+                  <div
+                    style="
+                      display: flex;
+                      align-items: center;
+                      gap: 14px;
+                      padding: 14px 16px;
+                    "
+                  >
+                    <div style="flex: 1; min-width: 0">
+                      <div
+                        style="
+                          font-family: var(--font-sans);
+                          font-size: 14.5px;
+                          font-weight: 600;
+                          color: var(--color-text);
+                        "
+                      >
+                        Subtitles
+                      </div>
+                      <div
+                        style="
+                          font-family: var(--font-sans);
+                          font-size: 12.5px;
+                          color: var(--color-text-faint);
+                          margin-top: 2px;
+                        "
+                      >
+                        Every subtitle file, in each title folder's Subtitles.
+                      </div>
+                    </div>
+                    <dc-import
+                      name="prim.Toggle"
+                      checked="{{ data.subtitles }}"
+                      on-toggle="{{ data.onSubtitles }}"
+                      hint-size="46px,26px"
+                    ></dc-import>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <div
+                  style="
+                    font-family: var(--font-sans);
+                    font-size: 13px;
+                    font-weight: 600;
+                    color: var(--color-text-dim);
+                    margin-bottom: 8px;
+                  "
+                >
+                  Columns included
+                </div>
+                <div style="display: flex; flex-wrap: wrap; gap: 7px">
+                  <sc-for
+                    list="{{ data.columns }}"
+                    as="c"
+                    hint-placeholder-count="16"
+                  >
+                    <span
+                      style="
+                        font-family: var(--font-sans);
+                        font-size: 12.5px;
+                        color: var(--color-text-dim);
+                        background: var(--color-surface);
+                        border: 1px solid var(--color-border);
+                        padding: 5px 11px;
+                        border-radius: var(--radius-pill);
+                      "
+                      >{{ c }}</span
+                    >
+                  </sc-for>
+                </div>
+              </div>
+
+              <div
+                style="
+                  display: flex;
+                  align-items: center;
+                  gap: 12px;
+                  margin-top: 4px;
+                "
+              >
+                <dc-import
+                  name="prim.Button"
+                  label="{{ data.exportLabel }}"
+                  variant="primary"
+                  size="md"
+                  icon="none"
+                  on-click="{{ data.onExport }}"
+                  hint-size="160px,50px"
+                ></dc-import>
+                <dc-import
+                  name="prim.Button"
+                  label="Cancel"
+                  variant="secondary"
+                  size="md"
+                  icon="none"
+                  on-click="{{ data.onClose }}"
+                  hint-size="100px,50px"
+                ></dc-import>
+              </div>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{ data.done }}" hint-placeholder-val="{{ false }}">
+            <div style="padding: 44px 32px; text-align: center">
+              <div
+                style="
+                  width: 64px;
+                  height: 64px;
+                  margin: 0 auto 18px;
+                  border-radius: 99px;
+                  background: rgba(138, 154, 107, 0.16);
+                  display: grid;
+                  place-items: center;
+                "
+              >
+                <svg width="32" height="32" viewBox="0 0 24 24" fill="none">
+                  <path
+                    d="M5 12.5l4.5 4.5L19 7.5"
+                    stroke="var(--color-watched)"
+                    stroke-width="2.4"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </div>
+              <h2
+                style="
+                  font-family: var(--font-serif);
+                  font-weight: 600;
+                  font-size: 24px;
+                  color: var(--color-text);
+                  margin: 0;
+                "
+              >
+                Export ready
+              </h2>
+              <p
+                style="
+                  font-family: var(--font-sans);
+                  font-size: 15px;
+                  color: var(--color-text-dim);
+                  margin: 8px 0 0;
+                "
+              >
+                Saved
+                <span
+                  style="
+                    font-family: var(--font-mono);
+                    font-size: 14px;
+                    color: var(--color-text);
+                  "
+                  >{{ data.folderWritten }}</span
+                ><br />to
+                <span
+                  style="
+                    font-family: var(--font-mono);
+                    font-size: 14px;
+                    color: var(--color-text);
+                  "
+                  >{{ data.destination }}</span
+                ><!-- The count clause, dropped when the summary never landed --><sc-if
+                  value="{{ data.counted }}"
+                  hint-placeholder-val="{{ true }}"
+                >
+                  with {{ data.rowLabel }}</sc-if
+                >.
+              </p>
+              <div style="margin-top: 26px">
+                <dc-import
+                  name="prim.Button"
+                  label="Done"
+                  variant="secondary"
+                  size="md"
+                  icon="none"
+                  on-click="{{ data.onClose }}"
+                  hint-size="120px,48px"
+                ></dc-import>
+              </div>
+            </div>
+          </sc-if>
+        </div>
+      </div>
+    </x-dc>
+    <script
+      type="text/x-dc"
+      data-dc-script
+      data-props='{"$preview":{"width":560,"height":520},"data":{"editor":null,"tsType":"ExportModalModel"}}'
+    ></script>
+  </body>
+</html>
