@@ -1,5 +1,14 @@
 # Library tree: handoff
 
+> **Grilled in [design log 85](../../design-logs/85-library-tree.md)
+> (2026-12-16).** Where this proposal and the log differ, the log wins. The
+> main differences: the code's existing icons, `BackToTop` (over `mol.Fab`),
+> 880px Page measure and Score label (`★ 7.4`) are used in place of the
+> look-alikes drawn here; one read of the whole library, not paged server
+> reads; the tree's state is kept per history entry, not in the URL; the
+> several-title dialogs pluralize the real ones; `mol.BackToTop` is not
+> carried. Phase 1 carries the prototype as the log amends it.
+
 Step 67, initiative `library-tree`. A **Claude Design** handoff, written before
 the `grill-me`. It is a proposal: every choice below the line _Open questions_
 is the grill's to settle.
