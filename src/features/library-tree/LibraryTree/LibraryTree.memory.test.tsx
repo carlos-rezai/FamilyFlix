@@ -247,3 +247,52 @@ describe('LibraryTree — Tree memory on a new entry', () => {
     expect(titlesDrawn()).toEqual([]);
   });
 });
+
+/**
+ * 85 — Library tree, Phase 6: "Select and the Bulk bar" (issue #799).
+ *
+ * **Select** and its **Pick** join the Tree memory: Back finds Select on
+ * and the same titles ticked; a new visit starts with Select off and
+ * nothing picked.
+ */
+describe('LibraryTree — Tree memory keeps Select and its Pick', () => {
+  const tick = (title: string) =>
+    screen.getByRole('checkbox', { name: `Pick “${title}”` });
+
+  const selection = () => screen.queryByRole('region', { name: 'Selection' });
+
+  async function pickFilm02() {
+    renderTree();
+    await loaded();
+    press('Select');
+    fireEvent.click(screen.getByText(MOVIES));
+    await waitFor(() => expect(titlesDrawn()).toHaveLength(25));
+    fireEvent.click(tick('Film 02'));
+    await waitFor(() => expect(selection()).not.toBeNull());
+  }
+
+  it('finds Select on and the same titles picked on Back', async () => {
+    await pickFilm02();
+
+    await toTitleAndBack();
+
+    await waitFor(() => expect(tick('Film 02')).toBeDefined());
+    expect(pressed('Done')).toBe('true');
+    expect(tick('Film 02').getAttribute('aria-checked')).toBe('true');
+    expect(tick('Film 03').getAttribute('aria-checked')).toBe('false');
+    expect(selection()?.textContent).toContain('1 title picked');
+  });
+
+  it('starts with Select off and nothing picked on a new visit', async () => {
+    await pickFilm02();
+
+    press('history step back');
+    await screen.findByText('the settings hub');
+    press('open Manage library');
+    await loaded();
+
+    expect(pressed('Select')).toBe('false');
+    expect(screen.queryAllByRole('checkbox')).toEqual([]);
+    expect(selection()).toBeNull();
+  });
+});
