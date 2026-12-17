@@ -64,6 +64,7 @@ import {
 import { sourceFoldersOf } from '../import-export/sourceFoldersOf/sourceFoldersOf';
 import type { Media } from '../media/createMedia/createMedia';
 import { libraryTree } from '../media/libraryTree/libraryTree';
+import { clearPickedDetails } from '../media/clearPickedDetails/clearPickedDetails';
 import { titleFiles } from '../media/titleFiles/titleFiles';
 import { readableFolder } from '../media/readableFolder/readableFolder';
 import { spaceUsed } from '../media/spaceUsed/spaceUsed';
@@ -2654,35 +2655,29 @@ export function createApiRouter(
   router.get('/library-tree/movies/:id', titleFilesRoute('movie'));
   router.get('/library-tree/series/:id', titleFilesRoute('series'));
 
-  // **Clear details**: `200` with the redrawn **Library title**, the row the
-  // list read would draw now, and `404` for an id that kind does not hold.
-  // **Row first, then bytes, best-effort**: the clear commits, then each
-  // Stored path it let go is removed, `removeFile` swallowing its own failure.
-  const clearDetailsRoute =
-    (kind: 'movies' | 'series') =>
-    async (req: Request<{ id: string }>, res: Response) => {
-      const id = req.params.id;
-      const letGo =
-        kind === 'movies'
-          ? storage.clearMovieDetails(id)
-          : storage.clearSeriesDetails(id);
-      if (letGo === null) {
-        res.status(404).json({
-          error: `No ${kind === 'movies' ? 'movie' : 'series'} ${id}`,
-        });
-        return;
-      }
-      for (const path of letGo) {
-        media.removeFile(path);
-      }
-      const { titles } = await libraryTree(storage, mediaPath);
-      const echoKind = kind === 'movies' ? 'movie' : 'series';
+  // The bulk **Clear details** over a **Pick**, `media/`'s
+  // `clearPickedDetails`: every picked title cleared, row first, then bytes,
+  // best-effort, and the **Library tree** answered as it now stands. One
+  // title's Clear is a one-title Pick. An id list that isn't one reads empty.
+  router.post(
+    '/library-tree/clear-details',
+    async (req: Request, res: Response) => {
+      const { movieIds, seriesIds } = (req.body ?? {}) as {
+        movieIds?: unknown;
+        seriesIds?: unknown;
+      };
+      const ids = (list: unknown) =>
+        Array.isArray(list)
+          ? list.filter((id): id is string => typeof id === 'string')
+          : [];
       res.json(
-        titles.find((title) => title.kind === echoKind && title.id === id)
+        await clearPickedDetails(storage, media, mediaPath, {
+          movieIds: ids(movieIds),
+          seriesIds: ids(seriesIds),
+        })
       );
-    };
-  router.post('/movies/:id/clear-details', clearDetailsRoute('movies'));
-  router.post('/series/:id/clear-details', clearDetailsRoute('series'));
+    }
+  );
 
   // Add one folder: `201` with it, `400` for no path, a relative one or one
   // that is not a readable directory, `409` for a folder that is, is inside

@@ -23,6 +23,8 @@ export interface TreeToolbarProps {
   onClear: () => void;
   onExpandAll: () => void;
   onCollapseAll: () => void;
+  /** _Library folders_, `manage` mode's link; absent, it isn't drawn. */
+  onOpenFolders?: () => void;
 }
 
 /**
@@ -30,7 +32,7 @@ export interface TreeToolbarProps {
  * by `useSettledText`, so the tree redraws once the typing stops), the kind
  * pill, the Genre filter; then the _No details_ and _Can’t be reached_ chips,
  * the summary, _Clear filters_ while a filter is on, _Expand folders_ and
- * _Collapse all_.
+ * _Collapse all_, and in `manage` mode _Library folders_.
  */
 export function TreeToolbar({
   mode,
@@ -39,6 +41,7 @@ export function TreeToolbar({
   onClear,
   onExpandAll,
   onCollapseAll,
+  onOpenFolders,
 }: TreeToolbarProps) {
   const { filter, counts, genres } = toolbar;
   const settle = useCallback(
@@ -127,6 +130,11 @@ export function TreeToolbar({
         <TextButton type="button" $accent={false} onClick={onCollapseAll}>
           Collapse all
         </TextButton>
+        {mode === 'manage' && onOpenFolders !== undefined ? (
+          <TextButton type="button" $accent={false} onClick={onOpenFolders}>
+            Library folders
+          </TextButton>
+        ) : null}
       </ActionRow>
     </Root>
   );

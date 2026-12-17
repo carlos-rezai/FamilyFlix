@@ -1,4 +1,4 @@
-import type { LibraryTree, TitleFiles } from '@/types';
+import type { LibraryTree, TitleFiles, TitlePick } from '@/types';
 
 const TREE_ENDPOINT = '/api/library-tree';
 
@@ -33,4 +33,26 @@ export async function fetchTitleFiles(
   }
 
   return (await response.json()) as TitleFiles;
+}
+
+/**
+ * **Clear details** over a **Pick**: `POST /api/library-tree/clear-details`
+ * with the `TitlePick` as JSON, answering the **Library tree** as it now
+ * stands. One title's Clear is a one-title Pick. A refusal rejects.
+ */
+export async function clearPickedDetails(
+  pick: TitlePick
+): Promise<LibraryTree> {
+  const url = `${TREE_ENDPOINT}/clear-details`;
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(pick),
+  });
+
+  if (!response.ok) {
+    throw new Error(`POST ${url} failed: ${response.status}`);
+  }
+
+  return (await response.json()) as LibraryTree;
 }

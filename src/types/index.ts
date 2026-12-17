@@ -195,6 +195,7 @@ export type {
   LibraryTree,
   LibraryTreeFolder,
   TitleFiles,
+  TitlePick,
   TreeFile,
   TreeMode,
 } from './libraryTitles';

@@ -47,6 +47,11 @@ export interface IconButtonProps {
    */
   'aria-haspopup'?: AriaAttributes['aria-haspopup'];
   'aria-expanded'?: AriaAttributes['aria-expanded'];
+  /**
+   * Its place in the Tab order, for a button inside a roving-focus widget
+   * (`-1` while its row isn't the one Tab stop). Omitted, the button's own.
+   */
+  tabIndex?: number;
   /** Set by `styled(IconButton)` — the whole basis of per-call-site chrome. */
   className?: string;
   ref?: Ref<HTMLButtonElement>;
@@ -81,6 +86,7 @@ export function IconButton({
   disabled = false,
   'aria-haspopup': ariaHasPopup,
   'aria-expanded': ariaExpanded,
+  tabIndex,
   className,
   ref,
   onClick,
@@ -96,6 +102,7 @@ export function IconButton({
       aria-haspopup={ariaHasPopup}
       aria-expanded={ariaExpanded}
       title={title}
+      tabIndex={tabIndex}
       disabled={disabled}
       $size={size}
       $variant={variant}

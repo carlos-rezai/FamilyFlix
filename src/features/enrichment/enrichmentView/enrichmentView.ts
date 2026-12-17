@@ -145,10 +145,17 @@ export function singleScopeLabel(kind: TitleReference['kind']): string {
 
 /**
  * Review's Finish: _Back to the movie_ or _Back to the series_ for the one
- * title the flow was opened for, else _Done_.
+ * title the flow was opened for, else _Done_; _Back to Manage library_ for
+ * one opened from Manage library (`from: 'manage'`).
  */
-export function finishLabel(title: TitleReference | null): string {
-  return title === null ? 'Done' : `Back to the ${title.kind}`;
+export function finishLabel(
+  title: TitleReference | null,
+  from?: 'manage'
+): string {
+  if (title === null) return 'Done';
+  return from === 'manage'
+    ? 'Back to Manage library'
+    : `Back to the ${title.kind}`;
 }
 
 /** The glossary's order of a Decision's kinds. */

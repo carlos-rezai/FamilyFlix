@@ -11,8 +11,15 @@ import {
   useLocation,
 } from 'react-router-dom';
 
-import type { LibraryTree, TitleFiles } from '@/types';
-import { fetchLibraryTree, fetchTitleFiles } from '../api/api';
+import { deleteMovie } from '@/api/deleteMovie/deleteMovie';
+import { deleteSeries } from '@/api/deleteSeries/deleteSeries';
+import { useDelayedBusy } from '@/hooks/useDelayedBusy/useDelayedBusy';
+import type { BusyPhase, LibraryTitle, LibraryTree, TitleFiles } from '@/types';
+import {
+  clearPickedDetails,
+  fetchLibraryTree,
+  fetchTitleFiles,
+} from '../api/api';
 import {
   NO_FILTER,
   folderKey,
@@ -55,6 +62,27 @@ export interface LibraryTreeState {
   expandAll: () => void;
   /** _Collapse all_: closes every root. */
   collapseAll: () => void;
+  /** A clear's **Busy phase**, on the **Loader timing**. */
+  clearing: BusyPhase;
+  /**
+   * **Clear details** on one title, a one-title **Pick**: `true` once the
+   * tree is redrawn from the answer, `false` on any failure, the tree as it
+   * was. Settles only once the loader's hold is out. Never rejects.
+   */
+  clearDetails: (title: LibraryTitle) => Promise<boolean>;
+  /** A delete's **Busy phase**, on the **Loader timing**. */
+  deleting: BusyPhase;
+  /**
+   * Whether the last delete failed, raised once its hold is out and cleared
+   * by the next confirm.
+   */
+  deleteFailed: boolean;
+  /**
+   * Deletes one title over its unchanged `DELETE`: `true` once it is off the
+   * tree, with no re-read; `false` for any failure, the tree as it was.
+   * Settles only once the loader's hold is out. Never rejects.
+   */
+  deleteTitle: (title: LibraryTitle) => Promise<boolean>;
 }
 
 /**
@@ -117,7 +145,9 @@ function useTreeMemory(): [
  * paged and filtered since, laid out by `libraryTreeView`'s `treeRows` and
  * kept in the **Tree memory**. A root closed under a filter stays closed
  * until the filter changes. A Title folder's **Title files** are read once,
- * when it is first drawn open, and kept while the tree is drawn.
+ * when it is first drawn open, and kept while the tree is drawn. One
+ * title's Clear redraws the tree from the answer; its Delete takes the title
+ * off, each with its in-flight state.
  */
 export function useLibraryTree(): LibraryTreeState {
   const [tree, setTree] = useState<LibraryTree | null>(null);
@@ -125,6 +155,9 @@ export function useLibraryTree(): LibraryTreeState {
   const asked = useRef(new Set<string>());
   const [memory, update] = useTreeMemory();
   const { filter, open, closed, shown } = memory;
+  const { phase: clearing, run: runClear } = useDelayedBusy();
+  const { phase: deleting, run: runDelete } = useDelayedBusy();
+  const [deleteFailed, setDeleteFailed] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -232,6 +265,52 @@ export function useLibraryTree(): LibraryTreeState {
     [tree, filter]
   );
 
+  const clearDetails = useCallback(
+    async (title: LibraryTitle): Promise<boolean> => {
+      try {
+        const answer = await runClear(() =>
+          clearPickedDetails({
+            movieIds: title.kind === 'movie' ? [title.id] : [],
+            seriesIds: title.kind === 'series' ? [title.id] : [],
+          })
+        );
+        setTree(answer);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    [runClear]
+  );
+
+  const deleteTitle = useCallback(
+    async (title: LibraryTitle): Promise<boolean> => {
+      setDeleteFailed(false);
+      try {
+        await runDelete(() =>
+          title.kind === 'movie'
+            ? deleteMovie(title.id)
+            : deleteSeries(title.id)
+        );
+        setTree((held) =>
+          held === null
+            ? held
+            : {
+                ...held,
+                titles: held.titles.filter(
+                  (row) => !(row.kind === title.kind && row.id === title.id)
+                ),
+              }
+        );
+        return true;
+      } catch {
+        setDeleteFailed(true);
+        return false;
+      }
+    },
+    [runDelete]
+  );
+
   return {
     rows,
     toolbar,
@@ -241,5 +320,10 @@ export function useLibraryTree(): LibraryTreeState {
     clearFilters,
     expandAll,
     collapseAll,
+    clearing,
+    clearDetails,
+    deleting,
+    deleteFailed,
+    deleteTitle,
   };
 }

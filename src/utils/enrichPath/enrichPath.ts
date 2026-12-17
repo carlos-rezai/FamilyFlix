@@ -11,12 +11,15 @@ export interface EnrichQuery {
   series?: string;
   /** **Started on arrival**: the flow presses its own Start, once. */
   start?: boolean;
+  /** Opened from Manage library: its _Finish_ goes back onto the tree. */
+  from?: 'manage';
 }
 
 /**
  * The **Enrichment flow**, as a route — `/enrich`, `/enrich?added=<ISO>`,
  * `/enrich?movie=<id>` or `/enrich?series=<id>`, the last two with `&start=1`
- * when it is **Started on arrival**. Five callers name it: Settings' _Sync
+ * when it is **Started on arrival**, then `&from=manage` when Manage library
+ * opened it. Five callers name it: Settings' _Sync
  * metadata & posters_, Import's _Finish_, the movie and series pages' _⟳ Fetch
  * from TMDB_, and the Movie form's **Add and sync**. {@link parseEnrichQuery}
  * reads it back.
@@ -31,12 +34,14 @@ export function enrichPath({
   movie,
   series,
   start,
+  from,
 }: EnrichQuery = {}): string {
   const params = new URLSearchParams();
   if (added !== undefined) params.set('added', added);
   if (movie !== undefined) params.set('movie', movie);
   if (series !== undefined) params.set('series', series);
   if (start === true) params.set('start', '1');
+  if (from !== undefined) params.set('from', from);
   const query = params.toString();
   return query === '' ? '/enrich' : `/enrich?${query}`;
 }
@@ -59,5 +64,6 @@ export function parseEnrichQuery(params: URLSearchParams): EnrichQuery {
   const series = params.get('series');
   if (series !== null) query.series = series;
   if (params.get('start') === '1') query.start = true;
+  if (params.get('from') === 'manage') query.from = 'manage';
   return query;
 }

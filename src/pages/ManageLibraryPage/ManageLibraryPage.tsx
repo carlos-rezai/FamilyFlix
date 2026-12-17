@@ -3,11 +3,12 @@ import { MaintainerLayout } from '@/layouts/MaintainerLayout/MaintainerLayout';
 
 /**
  * `/settings/library` — composition only: the **Manage library page**'s
- * organism in the **Maintainer surface**, at the one **Page measure**.
+ * organism in the **Maintainer surface**, at the one **Page measure**, with
+ * its **Back-to-top** Fab.
  */
 export default function ManageLibraryPage() {
   return (
-    <MaintainerLayout>
+    <MaintainerLayout backToTop>
       <ManageLibrary />
     </MaintainerLayout>
   );

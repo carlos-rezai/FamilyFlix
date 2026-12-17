@@ -1,6 +1,6 @@
 import styled, { css } from 'styled-components';
 
-import type { DotTone } from '@/features/manage-library/libraryTitleView/libraryTitleView';
+import type { DotTone } from '@/features/library-tree/libraryTitleView/libraryTitleView';
 
 /**
  * One tree item: indented 18px a level, a root's group drawn as one card:
@@ -217,4 +217,12 @@ export const Hit = styled.mark`
   background: ${({ theme }) => theme.colors.accentSoft};
   box-shadow: 0 0 0 1px ${({ theme }) => theme.colors.accentLine};
   color: inherit;
+`;
+
+/**
+ * A Title folder row's ⋯ slot, at its right edge. The menu's own keys stay
+ * the menu's: the tree's roving focus never hears them.
+ */
+export const MenuSlot = styled.div`
+  flex: 0 0 auto;
 `;

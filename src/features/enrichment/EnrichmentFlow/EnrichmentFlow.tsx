@@ -67,6 +67,9 @@ const ALL_FIELDS: EnrichField[] = [...ENRICH_FIELDS];
  * line**, else its own Start with setup's defaults — and replaces the URL
  * without `start` first, so a Settings push lands on top of the clean URL and
  * a step back or a reload starts nothing.
+ *
+ * With `from=manage`, opened from a title's ⋯ on Manage library, review's
+ * Finish reads _Back to Manage library_ and goes one step back onto the tree.
  */
 export function EnrichmentFlow() {
   const [params] = useSearchParams();
@@ -88,9 +91,11 @@ export function EnrichmentFlow() {
   const goBack = useGoBack(
     single === null
       ? '/settings'
-      : single.kind === 'movie'
-        ? moviePath(single.id)
-        : seriesPath(single.id)
+      : query.from === 'manage'
+        ? '/settings/library'
+        : single.kind === 'movie'
+          ? moviePath(single.id)
+          : seriesPath(single.id)
   );
   const {
     run,
@@ -316,7 +321,7 @@ export function EnrichmentFlow() {
       ) : run.phase === 'review' ? (
         <EnrichmentReview
           run={run}
-          finishLabel={finishLabel(single)}
+          finishLabel={finishLabel(single, query.from)}
           onFinish={fromImport ? () => navigate('/') : goBack}
           onAgain={cancel}
           onSkip={onSkip}

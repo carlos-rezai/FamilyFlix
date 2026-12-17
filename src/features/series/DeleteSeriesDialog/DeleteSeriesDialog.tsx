@@ -1,6 +1,6 @@
 import { Modal } from '@/components';
-import { DeleteTitleBody } from '@/features/manage-library/DeleteTitleBody/DeleteTitleBody';
-import { deleteView } from '@/features/manage-library/libraryTitleView/libraryTitleView';
+import { DeleteTitleBody } from '@/features/library-tree/DeleteTitleBody/DeleteTitleBody';
+import { deleteView } from '@/features/library-tree/libraryTitleView/libraryTitleView';
 import type { DeleteFacts, DeleteSubject } from '@/types';
 import { useDeleteSeries } from '../useDeleteSeries/useDeleteSeries';
 

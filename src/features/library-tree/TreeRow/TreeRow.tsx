@@ -1,11 +1,15 @@
-import { titleRowView } from '@/features/manage-library/libraryTitleView/libraryTitleView';
+import { titleRowView } from '@/features/library-tree/libraryTitleView/libraryTitleView';
+import { Menu, MenuDivider, MenuItem } from '@/components';
 import {
   ChevronRightIcon,
   FolderIcon,
+  IconButton,
   ImageIcon,
+  MoreIcon,
   StarIcon,
   VideoIcon,
 } from '@/primitives';
+import type { LibraryTitle } from '@/types';
 import {
   titleRating,
   type TreeRow as Row,
@@ -20,6 +24,7 @@ import {
   Item,
   MainBody,
   MainButton,
+  MenuSlot,
   Meta,
   MoreLabel,
   Name,
@@ -52,6 +57,19 @@ export interface TreeRowProps {
   focusRef: (element: HTMLElement | null) => void;
   /** The row took the focus. */
   onFocus: (key: string) => void;
+  /**
+   * A Title folder row's ⋯ menu, `manage` mode's alone: absent, the row
+   * draws none.
+   */
+  menu?: TitleMenu;
+}
+
+/** What a Title folder row's ⋯ hands its title to. */
+export interface TitleMenu {
+  onEdit: (title: LibraryTitle) => void;
+  onSync: (title: LibraryTitle) => void;
+  onClear: (title: LibraryTitle) => void;
+  onDelete: (title: LibraryTitle) => void;
 }
 
 /**
@@ -63,7 +81,9 @@ export interface TreeRowProps {
  * and, unreachable, the danger line) that opens onto its files; a Season
  * folder row (its folder's name, _N episodes_) that opens onto its episodes;
  * a file row, its icon what it is on disk; _Show 50 more_ with _N left_; or
- * a note.
+ * a note. A Title folder row in `manage` mode ends in its ⋯: _Edit
+ * details_, _Sync with TMDB_, _Clear details_ (disabled at _No details_),
+ * then, below a divider, _Delete…_, each with its hint.
  */
 export function TreeRow({
   row,
@@ -75,6 +95,7 @@ export function TreeRow({
   tabbable,
   focusRef,
   onFocus,
+  menu,
 }: TreeRowProps) {
   const folder = row.kind === 'folder';
   const opens =
@@ -125,6 +146,10 @@ export function TreeRow({
           focusRef={focusRef}
           onToggle={onToggle}
         />
+      ) : null}
+
+      {row.kind === 'title' && menu !== undefined ? (
+        <TitleMenuSlot title={row.title} menu={menu} tabIndex={tabIndex} />
       ) : null}
 
       {row.kind === 'season' ? (
@@ -183,6 +208,64 @@ export function TreeRow({
 
       {row.kind === 'note' ? <Note $size={14}>{row.text}</Note> : null}
     </Item>
+  );
+}
+
+/** A Title folder row's ⋯ and the four things it does to one title. */
+function TitleMenuSlot({
+  title,
+  menu,
+  tabIndex,
+}: {
+  title: LibraryTitle;
+  menu: TitleMenu;
+  /** The row's place in the Tab order: the ⋯ is a stop only beside it. */
+  tabIndex: number;
+}) {
+  return (
+    <MenuSlot onKeyDown={(event) => event.stopPropagation()}>
+      <Menu
+        trigger={(props) => (
+          <IconButton
+            {...props}
+            label={`More actions for “${title.title}”`}
+            size={34}
+            variant="ghost"
+            tabIndex={tabIndex}
+          >
+            <MoreIcon size={18} />
+          </IconButton>
+        )}
+      >
+        <MenuItem
+          hint="Change the title, year and poster by hand"
+          onSelect={() => menu.onEdit(title)}
+        >
+          Edit details
+        </MenuItem>
+        <MenuItem
+          hint="Fetch details and artwork again"
+          onSelect={() => menu.onSync(title)}
+        >
+          Sync with TMDB
+        </MenuItem>
+        <MenuItem
+          hint="Back to its title, files and watch history"
+          disabled={title.details === 'none'}
+          onSelect={() => menu.onClear(title)}
+        >
+          Clear details
+        </MenuItem>
+        <MenuDivider />
+        <MenuItem
+          hint="Take it out of FamilyFlix"
+          danger
+          onSelect={() => menu.onDelete(title)}
+        >
+          Delete…
+        </MenuItem>
+      </Menu>
+    </MenuSlot>
   );
 }
 

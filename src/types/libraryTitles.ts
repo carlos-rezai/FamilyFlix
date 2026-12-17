@@ -100,6 +100,15 @@ export interface LibraryTree {
 }
 
 /**
+ * A **Pick** on the wire: the ticked titles, split by table, never one id
+ * list. What a bulk Clear details acts on.
+ */
+export interface TitlePick {
+  movieIds: string[];
+  seriesIds: string[];
+}
+
+/**
  * Which **Tree mode** a host draws the **Library tree** in: `manage` on
  * Manage library, `pick` where titles are picked, `peek` on Library folders.
  */
