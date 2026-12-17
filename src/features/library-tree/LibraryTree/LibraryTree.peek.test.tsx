@@ -221,6 +221,32 @@ describe('LibraryTree — peek', () => {
     });
   });
 
+  it('opens nothing on → from a Title folder, and reads no files', async () => {
+    renderPeek();
+    await loaded();
+    await openRoot(MOVIES, 'Heat');
+
+    const heat = rowAt(2, 'Heat');
+    const press = heat.querySelector<HTMLElement>('button, [tabindex]');
+    if (press === null) {
+      throw new Error('The Heat row holds nothing to focus');
+    }
+    fireEvent.focus(press);
+    fireEvent.keyDown(press, { key: 'ArrowRight' });
+    await new Promise((settle) => setTimeout(settle, 50));
+
+    expect(
+      screen
+        .getAllByRole('treeitem')
+        .filter((item) => item.getAttribute('aria-level') === '3')
+    ).toEqual([]);
+    expect(
+      fetchMock.mock.calls.some(([input]) =>
+        String(input).startsWith('/api/library-tree/')
+      )
+    ).toBe(false);
+  });
+
   it('scrolls within its height', async () => {
     renderPeek(460);
     await loaded();

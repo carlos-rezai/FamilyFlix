@@ -109,9 +109,19 @@ export function LibraryTree({
   const [asked, setAsked] = useState<LibraryTitle[] | null>(null);
   const [doomed, setDoomed] = useState<Asked | null>(null);
   const { tmdbRatings } = useDisplayPreference();
+  // A `peek` Title folder is a leaf: → opens nothing, as its press doesn't.
+  const keyToggle = (key: string) => {
+    if (
+      mode === 'peek' &&
+      rows?.find((row) => row.key === key)?.kind === 'title'
+    ) {
+      return;
+    }
+    toggle(key);
+  };
   const { active, register, onFocusRow, onKeyDown } = useTreeFocus(
     rows,
-    toggle
+    keyToggle
   );
 
   if (rows === null || toolbar === null) {
