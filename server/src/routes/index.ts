@@ -64,6 +64,7 @@ import {
 import { sourceFoldersOf } from '../import-export/sourceFoldersOf/sourceFoldersOf';
 import type { Media } from '../media/createMedia/createMedia';
 import { libraryTree } from '../media/libraryTree/libraryTree';
+import { titleFiles } from '../media/titleFiles/titleFiles';
 import { readableFolder } from '../media/readableFolder/readableFolder';
 import { spaceUsed } from '../media/spaceUsed/spaceUsed';
 import { componentBinary } from '../playback/componentBinary/componentBinary';
@@ -2636,6 +2637,22 @@ export function createApiRouter(
   router.get('/library-tree', async (_req: Request, res: Response) => {
     res.json(await libraryTree(storage, mediaPath));
   });
+
+  // A Title folder's files, `media/`'s `titleFiles`: a movie's videos and
+  // poster, a series' poster and its Season folders. `404` for an id that
+  // kind does not hold.
+  const titleFilesRoute =
+    (kind: 'movie' | 'series') =>
+    async (req: Request<{ id: string }>, res: Response) => {
+      const files = await titleFiles(storage, kind, req.params.id);
+      if (files === null) {
+        res.status(404).json({ error: `No ${kind} ${req.params.id}` });
+        return;
+      }
+      res.json(files);
+    };
+  router.get('/library-tree/movies/:id', titleFilesRoute('movie'));
+  router.get('/library-tree/series/:id', titleFilesRoute('series'));
 
   // **Clear details**: `200` with the redrawn **Library title**, the row the
   // list read would draw now, and `404` for an id that kind does not hold.

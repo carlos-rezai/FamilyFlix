@@ -63,7 +63,7 @@ export const MainButton = styled.button`
   cursor: pointer;
 `;
 
-/** A Title folder row's body: nothing to open until its files are read. */
+/** A file row's body: nothing to open. */
 export const MainBody = styled.div`
   ${main}
 `;

@@ -156,7 +156,7 @@ describe('treeRows — a series opens onto its Season folders', () => {
     const rows = rowsOpen(['f:f1', 'f:f2', HEAT_KEY, BLUEY_KEY, SEASON_1]);
     const keys = rows.map((row) => row.key);
 
-    expect(rows).toHaveLength(13);
+    expect(rows).toHaveLength(12);
     expect(new Set(keys).size).toBe(keys.length);
   });
 

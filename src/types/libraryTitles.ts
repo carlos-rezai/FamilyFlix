@@ -104,3 +104,18 @@ export interface LibraryTree {
  * Manage library, `pick` where titles are picked, `peek` on Library folders.
  */
 export type TreeMode = 'manage' | 'pick' | 'peek';
+
+/** One file row under a Title folder in the **Library tree**. */
+export interface TreeFile {
+  name: string;
+  kind: 'video' | 'image';
+}
+
+/**
+ * What a Title folder opens onto in the **Library tree**: its file rows, and
+ * for a series its Season folders, each with its episode videos.
+ */
+export interface TitleFiles {
+  files: TreeFile[];
+  seasons: { number: number; folder: string; files: TreeFile[] }[];
+}

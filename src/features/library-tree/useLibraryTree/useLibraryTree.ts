@@ -11,8 +11,8 @@ import {
   useLocation,
 } from 'react-router-dom';
 
-import type { LibraryTree } from '@/types';
-import { fetchLibraryTree } from '../api/api';
+import type { LibraryTree, TitleFiles } from '@/types';
+import { fetchLibraryTree, fetchTitleFiles } from '../api/api';
 import {
   NO_FILTER,
   folderKey,
@@ -116,10 +116,13 @@ function useTreeMemory(): [
  * lands**), every row closed on a new visit, and what the view has opened,
  * paged and filtered since, laid out by `libraryTreeView`'s `treeRows` and
  * kept in the **Tree memory**. A root closed under a filter stays closed
- * until the filter changes.
+ * until the filter changes. A Title folder's **Title files** are read once,
+ * when it is first drawn open, and kept while the tree is drawn.
  */
 export function useLibraryTree(): LibraryTreeState {
   const [tree, setTree] = useState<LibraryTree | null>(null);
+  const [files, setFiles] = useState<Readonly<Record<string, TitleFiles>>>({});
+  const asked = useRef(new Set<string>());
   const [memory, update] = useTreeMemory();
   const { filter, open, closed, shown } = memory;
 
@@ -147,7 +150,7 @@ export function useLibraryTree(): LibraryTreeState {
         return next;
       };
       update((held) =>
-        isFiltering(held.filter)
+        isFiltering(held.filter) && key.startsWith('f:')
           ? { ...held, closed: flip(held.closed) }
           : { ...held, open: flip(held.open) }
       );
@@ -196,9 +199,24 @@ export function useLibraryTree(): LibraryTreeState {
 
   const rows = useMemo(
     () =>
-      tree === null ? null : treeRows(tree, { open, shown, closed }, filter),
-    [tree, open, shown, closed, filter]
+      tree === null
+        ? null
+        : treeRows(tree, { open, shown, closed, files }, filter),
+    [tree, open, shown, closed, files, filter]
   );
+
+  useEffect(() => {
+    for (const row of rows ?? []) {
+      if (row.kind !== 'title' || !row.open || asked.current.has(row.key)) {
+        continue;
+      }
+      const { key } = row;
+      asked.current.add(key);
+      fetchTitleFiles(row.title.kind, row.title.id)
+        .then((read) => setFiles((held) => ({ ...held, [key]: read })))
+        .catch(() => asked.current.delete(key));
+    }
+  }, [rows]);
 
   const toolbar = useMemo(
     () =>

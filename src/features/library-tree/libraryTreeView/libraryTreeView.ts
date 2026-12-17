@@ -1,4 +1,10 @@
-import type { LibraryTitle, LibraryTree, LibraryTreeFolder } from '@/types';
+import type {
+  LibraryTitle,
+  LibraryTree,
+  LibraryTreeFolder,
+  TitleFiles,
+  TreeFile,
+} from '@/types';
 import { shownRating, toScoreLabel } from '@/utils';
 
 /** What the **Library tree** has opened and paged, each by a row's `key`. */
@@ -9,6 +15,8 @@ export interface TreeView {
   shown: Readonly<Record<string, number>>;
   /** The keys of the roots closed under the filter on: drawn closed there. */
   closed?: ReadonlySet<string>;
+  /** Each Title folder's **Title files** once read, by its row's key. */
+  files?: Readonly<Record<string, TitleFiles>>;
 }
 
 /** The kind pill's three: _All_, _Movies_, _Series_. */
@@ -80,6 +88,29 @@ export interface TitleTreeRow {
   hit: TitleHit | null;
 }
 
+/** A Season folder under an open series, by the folder it is named for. */
+export interface SeasonTreeRow {
+  kind: 'season';
+  key: string;
+  level: 3;
+  /** The key of the series' Title folder row. */
+  titleKey: string;
+  number: number;
+  /** Its folder's name. */
+  name: string;
+  /** _N episodes_. */
+  meta: string;
+  open: boolean;
+}
+
+/** A video or image FamilyFlix holds, under its Title or Season folder. */
+export interface FileTreeRow {
+  kind: 'file';
+  key: string;
+  level: 3 | 4;
+  file: TreeFile;
+}
+
 /** _Show 50 more_, a root's next page of Title folders. */
 export interface MoreTreeRow {
   kind: 'more';
@@ -104,7 +135,13 @@ export interface NoteTreeRow {
 }
 
 /** One row of the **Library tree**, as drawn top to bottom. */
-export type TreeRow = FolderTreeRow | TitleTreeRow | MoreTreeRow | NoteTreeRow;
+export type TreeRow =
+  | FolderTreeRow
+  | TitleTreeRow
+  | SeasonTreeRow
+  | FileTreeRow
+  | MoreTreeRow
+  | NoteTreeRow;
 
 /** Title folders drawn on a root's first opening. */
 export const FIRST_PAGE = 25;
@@ -222,6 +259,57 @@ export function treeSummary(tree: LibraryTree, filter: TreeFilter): string {
 export const folderKey = (folder: LibraryTreeFolder): string =>
   folder.id === null ? 'f:added' : `f:${folder.id}`;
 
+/** A Title folder row's key: its kind and id. */
+export const titleRowKey = (title: LibraryTitle): string =>
+  `t:${title.kind}:${title.id}`;
+
+/** The file rows under a folder row, each keyed under it by place. */
+const fileRows = (
+  parent: string,
+  level: 3 | 4,
+  files: readonly TreeFile[]
+): FileTreeRow[] =>
+  files.map((file, index) => ({
+    kind: 'file',
+    key: `x:${parent}:${index}`,
+    level,
+    file,
+  }));
+
+/**
+ * An open Title folder's rows once its files have landed: its file rows,
+ * then a series' Season folders, each open one's episodes under it.
+ */
+function titleChildren(
+  row: TitleTreeRow,
+  view: TreeView
+): (FileTreeRow | SeasonTreeRow)[] {
+  const read = view.files?.[row.key];
+  if (!row.open || read === undefined) {
+    return [];
+  }
+  return [
+    ...fileRows(row.key, 3, read.files),
+    ...read.seasons.flatMap((season) => {
+      const key = `s:${row.title.id}:${season.number}`;
+      const open = view.open.has(key);
+      const seasonRow: SeasonTreeRow = {
+        kind: 'season',
+        key,
+        level: 3,
+        titleKey: row.key,
+        number: season.number,
+        name: season.folder,
+        meta: counted(season.files.length, 'episode'),
+        open,
+      };
+      return open
+        ? [seasonRow, ...fileRows(key, 4, season.files)]
+        : [seasonRow];
+    }),
+  ];
+}
+
 /**
  * Pure: the **Library tree** read and what the view has opened and paged →
  * the rows drawn, top to bottom. Each root a folder row at level 1, each open
@@ -303,17 +391,19 @@ export function treeRows(
     }
 
     const shown = view.shown[key] ?? FIRST_PAGE;
-    const drawn = titles.slice(0, shown).map(
-      (title): TitleTreeRow => ({
+    const paged = titles.slice(0, shown);
+    const drawn = paged.flatMap((title) => {
+      const titleRow: TitleTreeRow = {
         kind: 'title',
-        key: `t:${title.kind}:${title.id}`,
+        key: titleRowKey(title),
         level: 2,
         title,
-        open: false,
+        open: view.open.has(titleRowKey(title)),
         hit: titleHit(title.title, filter.search),
-      })
-    );
-    const left = titles.length - drawn.length;
+      };
+      return [titleRow, ...titleChildren(titleRow, view)];
+    });
+    const left = titles.length - paged.length;
     if (left <= 0) {
       return [row, ...drawn];
     }
@@ -326,7 +416,7 @@ export function treeRows(
         key: `m:${key}`,
         level: 2,
         folderKey: key,
-        next: drawn.length + more,
+        next: paged.length + more,
         label: `Show ${more} more`,
         left: `${left} left`,
       },
@@ -397,7 +487,11 @@ export function treeKeyMove(
     case 'End':
       return focus(focusable[focusable.length - 1]);
     case 'ArrowRight': {
-      if (row.kind !== 'folder') {
+      if (
+        row.kind !== 'folder' &&
+        row.kind !== 'title' &&
+        row.kind !== 'season'
+      ) {
         return null;
       }
       if (!row.open) {
@@ -409,8 +503,17 @@ export function treeKeyMove(
         : null;
     }
     case 'ArrowLeft': {
-      if (row.kind === 'folder') {
-        return row.open ? { toggle: row.key } : null;
+      if (
+        row.kind === 'folder' ||
+        row.kind === 'title' ||
+        row.kind === 'season'
+      ) {
+        if (row.open) {
+          return { toggle: row.key };
+        }
+        if (row.kind === 'folder') {
+          return null;
+        }
       }
       for (let index = at - 1; index >= 0; index -= 1) {
         if (rows[index].level < row.level) {

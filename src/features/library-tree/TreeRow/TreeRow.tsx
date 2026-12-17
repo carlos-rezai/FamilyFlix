@@ -1,5 +1,11 @@
 import { titleRowView } from '@/features/manage-library/libraryTitleView/libraryTitleView';
-import { ChevronRightIcon, FolderIcon, StarIcon } from '@/primitives';
+import {
+  ChevronRightIcon,
+  FolderIcon,
+  ImageIcon,
+  StarIcon,
+  VideoIcon,
+} from '@/primitives';
 import {
   titleRating,
   type TreeRow as Row,
@@ -54,8 +60,10 @@ export interface TreeRowProps {
  * yet_, _Can’t be reached right now_) that opens on a press; a Title folder
  * row (the title, the search's hit marked, its year or **Year range**, `★ 7.4` by the **Shown
  * rating**, its folder name, the badge, its counts, its **Details state**
- * and, unreachable, the danger line); _Show 50 more_ with _N left_; or a
- * note.
+ * and, unreachable, the danger line) that opens onto its files; a Season
+ * folder row (its folder's name, _N episodes_) that opens onto its episodes;
+ * a file row, its icon what it is on disk; _Show 50 more_ with _N left_; or
+ * a note.
  */
 export function TreeRow({
   row,
@@ -69,12 +77,14 @@ export function TreeRow({
   onFocus,
 }: TreeRowProps) {
   const folder = row.kind === 'folder';
+  const opens =
+    row.kind === 'folder' || row.kind === 'title' || row.kind === 'season';
   const tabIndex = tabbable ? 0 : -1;
   return (
     <Item
       role="treeitem"
       aria-level={row.level}
-      aria-expanded={folder ? row.open : undefined}
+      aria-expanded={opens ? row.open : undefined}
       $level={row.level}
       $folder={folder}
       $first={first}
@@ -113,7 +123,50 @@ export function TreeRow({
           tmdbRatings={tmdbRatings}
           tabIndex={tabIndex}
           focusRef={focusRef}
+          onToggle={onToggle}
         />
+      ) : null}
+
+      {row.kind === 'season' ? (
+        <MainButton
+          ref={focusRef}
+          type="button"
+          tabIndex={tabIndex}
+          onClick={() => onToggle(row.key)}
+        >
+          <Chevron aria-hidden="true" $open={row.open} $hidden={false}>
+            <ChevronRightIcon size={16} />
+          </Chevron>
+          <Tile aria-hidden="true" $folder={false}>
+            <FolderIcon size={16} />
+          </Tile>
+          <Text>
+            <Heading>
+              <Name $mono={false}>{row.name}</Name>
+            </Heading>
+            <Meta>
+              <span>{row.meta}</span>
+            </Meta>
+          </Text>
+        </MainButton>
+      ) : null}
+
+      {row.kind === 'file' ? (
+        <MainBody ref={focusRef} tabIndex={tabIndex}>
+          <Chevron aria-hidden="true" $open={false} $hidden>
+            <ChevronRightIcon size={16} />
+          </Chevron>
+          <Tile aria-hidden="true" $folder={false}>
+            {row.file.kind === 'video' ? (
+              <VideoIcon size={16} />
+            ) : (
+              <ImageIcon size={16} />
+            )}
+          </Tile>
+          <Text>
+            <Name $mono={false}>{row.file.name}</Name>
+          </Text>
+        </MainBody>
       ) : null}
 
       {row.kind === 'more' ? (
@@ -139,17 +192,24 @@ function TitleBody({
   tmdbRatings,
   tabIndex,
   focusRef,
+  onToggle,
 }: {
   row: Extract<Row, { kind: 'title' }>;
   tmdbRatings: boolean;
   tabIndex: number;
   focusRef: (element: HTMLElement | null) => void;
+  onToggle: (key: string) => void;
 }) {
   const view = titleRowView(row.title);
   const rating = titleRating(row.title, tmdbRatings);
   return (
-    <MainBody ref={focusRef} tabIndex={tabIndex}>
-      <Chevron aria-hidden="true" $open={false} $hidden>
+    <MainButton
+      ref={focusRef}
+      type="button"
+      tabIndex={tabIndex}
+      onClick={() => onToggle(row.key)}
+    >
+      <Chevron aria-hidden="true" $open={row.open} $hidden={false}>
         <ChevronRightIcon size={16} />
       </Chevron>
       <Tile aria-hidden="true" $folder={false}>
@@ -189,6 +249,6 @@ function TitleBody({
           {view.unreachable === null ? null : <Warn>{view.unreachable}</Warn>}
         </Meta>
       </Text>
-    </MainBody>
+    </MainButton>
   );
 }
