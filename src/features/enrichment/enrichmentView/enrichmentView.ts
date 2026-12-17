@@ -59,24 +59,31 @@ export function enrichmentView(run: EnrichmentRun, now: Date): EnrichmentView {
 /** Seconds a title takes to look up, the prototype's own pace. */
 const SECONDS_PER_TITLE = 0.4;
 
-/** How many titles a scope covers, off the summary. */
-function titlesIn(summary: EnrichmentSummary, scope: EnrichScope): number {
+/** How many titles a scope covers, off the summary or the **Pick**'s count. */
+function titlesIn(
+  summary: EnrichmentSummary,
+  scope: EnrichScope,
+  picked: number
+): number {
   if (scope === 'single') return 1;
+  if (scope === 'picked') return picked;
   if (scope === 'added') return summary.added ?? 0;
   return scope === 'all' ? summary.total : summary.gaps;
 }
 
 /**
  * The estimate beside Start — the prototype's `estimateLabel`: offline first,
- * then no key, then `About Ns for N titles` over the scope's count.
+ * then no key, then `About Ns for N titles` over the scope's count, a
+ * `picked` scope's the **Pick**'s.
  */
 export function enrichmentEstimate(
   summary: EnrichmentSummary,
-  scope: EnrichScope
+  scope: EnrichScope,
+  picked = 0
 ): string {
   if (!summary.online) return 'Waiting for a connection';
   if (!summary.keySet) return 'A key is needed before this can run';
-  const n = titlesIn(summary, scope);
+  const n = titlesIn(summary, scope, picked);
   const seconds = Math.max(1, Math.round(n * SECONDS_PER_TITLE));
   return `About ${seconds}s for ${n} title${n === 1 ? '' : 's'}`;
 }
@@ -88,7 +95,7 @@ export function enrichmentEstimate(
  */
 export function scopeDescription(
   summary: EnrichmentSummary,
-  scope: Exclude<EnrichScope, 'single'>
+  scope: Exclude<EnrichScope, 'single' | 'picked'>
 ): string {
   if (scope === 'added') {
     return `${summary.added ?? 0} titles this run brought in`;
@@ -96,6 +103,25 @@ export function scopeDescription(
   return scope === 'missing'
     ? `${summary.gaps} titles have no synopsis or artwork`
     : `${summary.total} titles, re-checking ones already filled in`;
+}
+
+/** _1 title_ or _1,234 titles_. */
+const titles = (n: number): string => `${count(n)} title${n === 1 ? '' : 's'}`;
+
+/**
+ * The _Pick titles_ card's line, the prototype's `scopeDefs`: _Choose them
+ * folder by folder_ with nothing picked, else _N titles picked from your
+ * Library folders_.
+ */
+export function pickScopeLine(picked: number): string {
+  return picked === 0
+    ? 'Choose them folder by folder'
+    : `${titles(picked)} picked from your Library folders`;
+}
+
+/** Start over a **Pick**, the prototype's `startLabel`: _Sync N titles_. */
+export function pickStartLabel(picked: number): string {
+  return `Sync ${titles(picked)}`;
 }
 
 /**
@@ -146,16 +172,15 @@ export function singleScopeLabel(kind: TitleReference['kind']): string {
 /**
  * Review's Finish: _Back to the movie_ or _Back to the series_ for the one
  * title the flow was opened for, else _Done_; _Back to Manage library_ for
- * one opened from Manage library (`from: 'manage'`).
+ * a Sync opened from Manage library (`from: 'manage'`), one title's or a
+ * **Pick**'s.
  */
 export function finishLabel(
   title: TitleReference | null,
   from?: 'manage'
 ): string {
-  if (title === null) return 'Done';
-  return from === 'manage'
-    ? 'Back to Manage library'
-    : `Back to the ${title.kind}`;
+  if (from === 'manage') return 'Back to Manage library';
+  return title === null ? 'Done' : `Back to the ${title.kind}`;
 }
 
 /** The glossary's order of a Decision's kinds. */

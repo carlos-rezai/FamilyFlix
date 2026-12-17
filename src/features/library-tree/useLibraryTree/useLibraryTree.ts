@@ -185,6 +185,15 @@ function useTreeMemory(): [
 }
 
 /**
+ * A **Pick** its host holds, `pick` mode's: drawn as handed, each change
+ * handed to `onPick`.
+ */
+export interface HeldPick {
+  pick: TitlePick;
+  onPick: (pick: TitlePick) => void;
+}
+
+/**
  * The **Library tree** a host draws: read once on mount (**Blank until it
  * lands**), every row closed on a new visit, and what the view has opened,
  * paged and filtered since, laid out by `libraryTreeView`'s `treeRows` and
@@ -192,14 +201,39 @@ function useTreeMemory(): [
  * until the filter changes. A Title folder's **Title files** are read once,
  * when it is first drawn open, and kept while the tree is drawn. One
  * title's Clear redraws the tree from the answer; its Delete takes the title
- * off, each with its in-flight state.
+ * off, each with its in-flight state. Handed a {@link HeldPick}, it ticks
+ * from arrival and draws the host's **Pick**, keeping none of its own.
  */
-export function useLibraryTree(): LibraryTreeState {
+export function useLibraryTree(held?: HeldPick): LibraryTreeState {
   const [tree, setTree] = useState<LibraryTree | null>(null);
   const [files, setFiles] = useState<Readonly<Record<string, TitleFiles>>>({});
   const asked = useRef(new Set<string>());
-  const [memory, update] = useTreeMemory();
-  const { filter, open, closed, shown, selecting, pick } = memory;
+  const [memory, updateMemory] = useTreeMemory();
+  const { filter, open, closed, shown } = memory;
+  const selecting = held !== undefined || memory.selecting;
+  const pick = held?.pick ?? memory.pick;
+  const hostPick = held?.pick;
+  const onPick = held?.onPick;
+  // A host holding the Pick is handed each Pick a change would make; the
+  // tree keeps none of its own.
+  const update = useCallback(
+    (change: (current: TreeMemory) => TreeMemory) => {
+      if (hostPick === undefined || onPick === undefined) {
+        updateMemory(change);
+        return;
+      }
+      let next: TitlePick = hostPick;
+      updateMemory((current) => {
+        const changed = change({ ...current, pick: hostPick });
+        next = changed.pick;
+        return { ...changed, pick: current.pick };
+      });
+      if (next !== hostPick) {
+        onPick(next);
+      }
+    },
+    [hostPick, onPick, updateMemory]
+  );
   const { phase: clearing, run: runClear } = useDelayedBusy();
   const { phase: deleting, run: runDelete } = useDelayedBusy();
   const [deleteFailed, setDeleteFailed] = useState(false);

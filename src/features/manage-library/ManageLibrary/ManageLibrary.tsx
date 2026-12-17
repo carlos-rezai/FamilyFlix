@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { PageHeader } from '@/components';
 import { LibraryTree } from '@/features/library-tree/LibraryTree/LibraryTree';
 import { titlePaths } from '@/features/library-tree/libraryTitleView/libraryTitleView';
+import { pickOf } from '@/features/library-tree/libraryTreeView/libraryTreeView';
 import { useGoBack } from '@/hooks/useGoBack/useGoBack';
 import type { LibraryTitle } from '@/types';
 import { enrichPath } from '@/utils';
@@ -16,7 +17,9 @@ import { enrichPath } from '@/utils';
  * Where the tree's presses go, each a push: _Edit details_ the **Movie
  * form**'s edit, whose Save steps back onto the tree as left; _Sync with
  * TMDB_ the **Enrichment flow** **Started on arrival** with `from=manage`, no
- * title page between; _Library folders_ the **Library folders page**.
+ * title page between; the **Bulk bar**'s _Sync with TMDB_ the flow on _Pick
+ * titles_, the **Pick** handed over as location state, nothing started;
+ * _Library folders_ the **Library folders page**.
  */
 export function ManageLibrary() {
   const goBack = useGoBack('/settings');
@@ -41,6 +44,11 @@ export function ManageLibrary() {
         mode="manage"
         onEdit={(title) => navigate(titlePaths(title).edit)}
         onSync={sync}
+        onSyncMany={(titles) =>
+          navigate(enrichPath({ picked: true, from: 'manage' }), {
+            state: pickOf(titles),
+          })
+        }
         onOpenFolders={() => navigate('/settings/folders')}
       />
     </>

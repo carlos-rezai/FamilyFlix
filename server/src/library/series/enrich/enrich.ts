@@ -90,7 +90,7 @@ export interface SeriesEnrich {
    * **Episode** created at or after it.
    */
   seriesInScope(
-    scope: Exclude<EnrichScope, 'single'>,
+    scope: Exclude<EnrichScope, 'single' | 'picked'>,
     since?: string
   ): Series[];
   /**
@@ -149,7 +149,7 @@ export function createSeriesEnrich(
   }
 
   function seriesInScope(
-    scope: Exclude<EnrichScope, 'single'>,
+    scope: Exclude<EnrichScope, 'single' | 'picked'>,
     since?: string
   ): Series[] {
     const added = scope === 'added';

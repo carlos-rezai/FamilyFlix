@@ -51,6 +51,8 @@ function renderSetup(props: Partial<EnrichmentSetupProps> = {}) {
         title={null}
         fields={ENRICH_FIELDS}
         letGo={null}
+        pick={{ movieIds: [], seriesIds: [] }}
+        onPick={vi.fn()}
         {...handlers}
         {...props}
       />
@@ -134,12 +136,13 @@ describe('EnrichmentSetup — the banners', () => {
 });
 
 describe('EnrichmentSetup — the scope cards', () => {
-  it('offers Only what’s missing and Everything, and not Just this movie', () => {
+  it('offers Only what’s missing, Everything and Pick titles, and not Just this movie', () => {
     renderSetup();
 
-    expect(screen.getAllByRole('radio')).toHaveLength(2);
+    expect(screen.getAllByRole('radio')).toHaveLength(3);
     expect(scopeCard(/Only what.s missing/)).toBeDefined();
     expect(scopeCard(/Everything/)).toBeDefined();
+    expect(scopeCard(/Pick titles/)).toBeDefined();
     expect(screen.queryByText('Just this movie')).toBeNull();
   });
 

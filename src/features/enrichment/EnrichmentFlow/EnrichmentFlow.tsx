@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 
 import { useSnackbar } from '@/App/useSnackbar/useSnackbar';
 import { fetchMovie } from '@/api/fetchMovie/fetchMovie';
@@ -12,6 +12,7 @@ import {
   type ConflictChoices,
   type EnrichField,
   type EnrichScope,
+  type TitlePick,
   type TitleReference,
 } from '@/types';
 import { enrichPath, moviePath, parseEnrichQuery, seriesPath } from '@/utils';
@@ -25,6 +26,21 @@ import { KeyBadge } from './EnrichmentFlow.styles';
 
 /** Every chip on — the setup's default. */
 const ALL_FIELDS: EnrichField[] = [...ENRICH_FIELDS];
+
+/** Nothing picked. */
+const NO_PICK: TitlePick = { movieIds: [], seriesIds: [] };
+
+const isIdList = (list: unknown): list is string[] =>
+  Array.isArray(list) && list.every((id) => typeof id === 'string');
+
+/** The **Pick** a location's state carries, the Bulk bar's hand-off. */
+function pickIn(state: unknown): TitlePick {
+  if (typeof state !== 'object' || state === null) return NO_PICK;
+  const { movieIds, seriesIds } = state as Record<string, unknown>;
+  return isIdList(movieIds) && isIdList(seriesIds)
+    ? { movieIds, seriesIds }
+    : NO_PICK;
+}
 
 /**
  * The **Enrichment flow** organism, from `feat.EnrichmentFlow.dc.html`: the
@@ -68,8 +84,14 @@ const ALL_FIELDS: EnrichField[] = [...ENRICH_FIELDS];
  * without `start` first, so a Settings push lands on top of the clean URL and
  * a step back or a reload starts nothing.
  *
- * With `from=manage`, opened from a title's ⋯ on Manage library, review's
- * Finish reads _Back to Manage library_ and goes one step back onto the tree.
+ * Opened with `picked=1`, the **Bulk bar**'s _Sync with TMDB_, setup opens
+ * on _Pick titles_, chosen, its tree ticked from the **Pick** the location's
+ * state carries; the flow holds the Pick, and _Sync N titles_ posts
+ * `scope: 'picked'` with its `movieIds` and `seriesIds`.
+ *
+ * With `from=manage`, opened from a title's ⋯ or the Bulk bar on Manage
+ * library, Back and review's Finish, _Back to Manage library_, go one step
+ * back onto the tree.
  */
 export function EnrichmentFlow() {
   const [params] = useSearchParams();
@@ -89,10 +111,10 @@ export function EnrichmentFlow() {
     [movieId, seriesId]
   );
   const goBack = useGoBack(
-    single === null
-      ? '/settings'
-      : query.from === 'manage'
-        ? '/settings/library'
+    query.from === 'manage'
+      ? '/settings/library'
+      : single === null
+        ? '/settings'
         : single.kind === 'movie'
           ? moviePath(single.id)
           : seriesPath(single.id)
@@ -128,8 +150,11 @@ export function EnrichmentFlow() {
   // `?added=` is where the Import flow's _Finish_ lands: _Just what was
   // added_ chosen, nothing started.
   const [libraryScope, setLibraryScope] = useState<EnrichScope>(() =>
-    fromImport ? 'added' : 'missing'
+    query.picked === true ? 'picked' : fromImport ? 'added' : 'missing'
   );
+  // The **Pick** of _Pick titles_, seeded once from the Bulk bar's state.
+  const { state } = useLocation();
+  const [titlePick, setTitlePick] = useState<TitlePick>(() => pickIn(state));
   const scope: EnrichScope = single === null ? libraryScope : 'single';
 
   useEffect(() => {
@@ -254,6 +279,7 @@ export function EnrichmentFlow() {
           ? { movieId: single.id }
           : { seriesId: single.id }),
       ...(scope === 'added' && since !== undefined ? { since } : {}),
+      ...(scope === 'picked' ? titlePick : {}),
       fields,
     }).catch((error: unknown) => {
       // A refused start leaves the setup where it is, to press again; one
@@ -262,7 +288,17 @@ export function EnrichmentFlow() {
         notify({ variant: 'warning', message: 'A sync is already running.' });
       }
     });
-  }, [summary, openSettings, notify, start, scope, single, since, fields]);
+  }, [
+    summary,
+    openSettings,
+    notify,
+    start,
+    scope,
+    single,
+    since,
+    titlePick,
+    fields,
+  ]);
 
   const startOnArrival = single !== null && query.start === true;
   const decided = useRef(false);
@@ -314,6 +350,8 @@ export function EnrichmentFlow() {
             onStart={onStart}
             starting={starting}
             letGo={letGoLine(waiting)}
+            pick={titlePick}
+            onPick={setTitlePick}
             onRetry={retry}
             onOpenKeySettings={openSettings}
           />

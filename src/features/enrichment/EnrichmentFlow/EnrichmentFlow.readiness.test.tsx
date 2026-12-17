@@ -187,7 +187,7 @@ describe('EnrichmentFlow — nothing is drawn until the summary lands', () => {
     summary.release(READY);
 
     expect(await startButton()).toBeDefined();
-    expect(screen.getAllByRole('radio')).toHaveLength(2);
+    expect(screen.getAllByRole('radio')).toHaveLength(3);
   });
 
   it('asks the summary of GET /api/enrichment', async () => {

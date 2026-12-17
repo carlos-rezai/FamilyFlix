@@ -74,11 +74,13 @@ function startPicked(enrichment: Enrichment, pick: TitlePick) {
   return enrichment.start({ scope: 'picked', ...pick, fields: ALL_FIELDS });
 }
 
+/** The titles searched, once each: an unmatched title climbs the Search ladder's two rungs. */
 const filmsSearched = (client: FakeTmdb) =>
-  client.searchMovie.mock.calls.map(([, title]) => title).sort();
+  [...new Set(client.searchMovie.mock.calls.map(([, title]) => title))].sort();
 
+/** The titles searched, once each: an unmatched title climbs the Search ladder's two rungs. */
 const showsSearched = (client: FakeTmdb) =>
-  client.searchTv.mock.calls.map(([, title]) => title).sort();
+  [...new Set(client.searchTv.mock.calls.map(([, title]) => title))].sort();
 
 describe('createEnrichment: a picked Sync', () => {
   it('starts a run over the picked titles, its total their count', async () => {

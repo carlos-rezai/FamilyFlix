@@ -164,7 +164,7 @@ export interface LibraryStorage {
    * poster, all of them, or those created or given a new episode since.
    */
   seriesInScope(
-    scope: Exclude<EnrichScope, 'single'>,
+    scope: Exclude<EnrichScope, 'single' | 'picked'>,
     since?: string
   ): Series[];
   /**
@@ -172,7 +172,10 @@ export interface LibraryStorage {
    * `missing` — every film without a synopsis or without a poster — `all`, or
    * `added`, every film created at or after `since`.
    */
-  moviesInScope(scope: Exclude<EnrichScope, 'single'>, since?: string): Movie[];
+  moviesInScope(
+    scope: Exclude<EnrichScope, 'single' | 'picked'>,
+    since?: string
+  ): Movie[];
   /**
    * Every **Movie** and **Series** in the library, and those of them with
    * **Full details** — a synopsis and a poster both — and those with a

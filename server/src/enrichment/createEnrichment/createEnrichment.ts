@@ -1113,9 +1113,26 @@ export function createEnrichment({
 
   /**
    * The titles a start's options name, snapshotted — the films, then the
-   * series; `null` for a single title the library does not hold.
+   * series; `null` for a single or picked title the library does not hold.
    */
   function titlesFor(options: StartEnrichment): Title[] | null {
+    if (options.scope === 'picked') {
+      const movies = (options.movieIds ?? []).map((id) => storage.getMovie(id));
+      const shows = (options.seriesIds ?? []).map((id) =>
+        storage.getSeries(id)
+      );
+      if (movies.includes(null) || shows.includes(null)) {
+        return null;
+      }
+      return [
+        ...movies.flatMap((movie): Title[] =>
+          movie === null ? [] : [{ kind: 'movie', movie }]
+        ),
+        ...shows.flatMap((series): Title[] =>
+          series === null ? [] : [{ kind: 'series', series }]
+        ),
+      ];
+    }
     if (options.scope !== 'single') {
       return [
         ...storage

@@ -43,6 +43,8 @@ function renderSetup(libraryFolders: string[]) {
         title={null}
         fields={ENRICH_FIELDS}
         letGo={null}
+        pick={{ movieIds: [], seriesIds: [] }}
+        onPick={vi.fn()}
         onChooseScope={vi.fn()}
         onToggleField={vi.fn()}
         onStart={vi.fn()}

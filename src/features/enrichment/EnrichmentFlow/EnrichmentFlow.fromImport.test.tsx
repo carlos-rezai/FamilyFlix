@@ -166,7 +166,7 @@ describe('EnrichmentFlow: arriving with ?added=', () => {
     ).toBe(true);
   });
 
-  it('draws the library’s two cards plus Just what was added, chosen', async () => {
+  it('draws the library’s cards plus Just what was added, chosen', async () => {
     renderFlow();
 
     expect((await scopeCard(ADDED)).getAttribute('aria-checked')).toBe('true');
@@ -176,7 +176,8 @@ describe('EnrichmentFlow: arriving with ?added=', () => {
     expect((await scopeCard(/Everything/)).getAttribute('aria-checked')).toBe(
       'false'
     );
-    expect(screen.getAllByRole('radio')).toHaveLength(3);
+    // The library's two, Just what was added, then Pick titles.
+    expect(screen.getAllByRole('radio')).toHaveLength(4);
   });
 
   it('reads the count of titles the run brought in', async () => {
@@ -227,13 +228,14 @@ describe('EnrichmentFlow: arriving with ?added=', () => {
 });
 
 describe('EnrichmentFlow: arriving without ?added=', () => {
-  it('draws the library’s two cards, Only what’s missing chosen, from Settings', async () => {
+  it('draws the library’s cards, Only what’s missing chosen, from Settings', async () => {
     renderFlow(['/', '/settings', '/enrich']);
 
     expect(
       (await scopeCard(/Only what.s missing/)).getAttribute('aria-checked')
     ).toBe('true');
-    expect(screen.getAllByRole('radio')).toHaveLength(2);
+    // The library's two, then Pick titles.
+    expect(screen.getAllByRole('radio')).toHaveLength(3);
     expect(screen.queryByRole('radio', { name: ADDED })).toBeNull();
   });
 
@@ -254,7 +256,8 @@ describe('EnrichmentFlow: arriving without ?added=', () => {
     expect(
       (await scopeCard(/Only what.s missing/)).getAttribute('aria-checked')
     ).toBe('true');
-    expect(screen.getAllByRole('radio')).toHaveLength(2);
+    // The library's two, then Pick titles.
+    expect(screen.getAllByRole('radio')).toHaveLength(3);
   });
 
   it('draws a single-title Sync’s one card, not the added card', async () => {

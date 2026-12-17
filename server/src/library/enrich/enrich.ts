@@ -106,7 +106,10 @@ export interface Enrich {
    * `missing` is every film with a **Sync gap** (`syncGap`), `all` every
    * film, `added` every film created at or after `since`.
    */
-  moviesInScope(scope: Exclude<EnrichScope, 'single'>, since?: string): Movie[];
+  moviesInScope(
+    scope: Exclude<EnrichScope, 'single' | 'picked'>,
+    since?: string
+  ): Movie[];
   /**
    * Every **Movie** and **Series** in the library, and those of them with
    * **Full details** — a synopsis and a poster both — and those with a
@@ -267,7 +270,7 @@ export function createEnrich(db: SqliteDatabase, reader: MovieReader): Enrich {
   });
 
   function moviesInScope(
-    scope: Exclude<EnrichScope, 'single'>,
+    scope: Exclude<EnrichScope, 'single' | 'picked'>,
     since?: string
   ): Movie[] {
     const added = scope === 'added';
