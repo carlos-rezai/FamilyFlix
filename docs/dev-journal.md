@@ -11,6 +11,99 @@ Newest entry first.
 
 ---
 
+## 2026-12-17: Library tree, the build (issues 794 to 803)
+
+Nine slices under `issue-loop`, `549ff0da` to `1fa38ab8`, each a RED
+commit then its build, then a fix found after the loop (`18e22ea7`) and the
+walk, the spec and the documents (803). Step 67 stays 🚧 until the
+refactor. **14262 tests pass across 1051 files** (one skipped);
+`tsc -b --force` is clean and `npm run e2e` passes its three specs.
+
+### What shipped
+
+- **794**: `media/libraryTree` behind `GET /api/library-tree`, the grown
+  `LibraryTitle`, Manage library as the tree in `manage` mode; the tabs,
+  `TitleRow` and `GET /api/library-titles` retired. The handoff carried.
+- **795**: the search, the kind pill, the Genre filter and the two chips;
+  `useSettledText` moved to `src/hooks/`.
+- **796**: one Tab stop, the arrow keys, the roles, and the **Tree
+  memory** keyed by history entry.
+- **797**: **Title files** from the library (`media/titleFiles`, read once
+  per Title folder on its first open), Season folders and file rows.
+- **798**: one title's ⋯ (Edit, Sync with `from=manage`, Clear, Delete),
+  `POST /api/library-tree/clear-details` for one title or a Pick (the
+  per-id routes retired), the dialogs moved into `library-tree/`, the Fab.
+- **799**: `prim.Checkbox`, **Select**, folder ticks, the Bulk bar,
+  `POST /api/library-tree/delete`, the plural dialogs.
+- **800**: the peek on Library folders, read-only at 460px.
+- **801**: the `picked` Sync scope and _Pick titles_.
+- **802**: Export's _Choose titles…_, `pick` on `POST /api/export`, the
+  600px dialog (`Modal`'s `wide`).
+
+### The walk
+
+The built app in the `start` shape over a scratch household seeded through
+the library's own storage: 10,000 titles over 20 Library folders, 500 in
+each (450 films, 50 series of 6 episodes), genres, ratings and TMDB scores
+on a share. Driven over Playwright, long tasks read by a
+`PerformanceObserver`:
+
+| Step                                          | Time      | Long tasks    |
+| --------------------------------------------- | --------- | ------------- |
+| `GET /api/library-tree`, 4.11 MB, three reads | 211-325ms |               |
+| Manage library to its 20 folders drawn        | 349ms     | none          |
+| Open a 500-title folder (25 rows)             | 32ms      | none          |
+| Search `harbor`, settled (250ms) and drawn    | 436ms     | 2, longest 76 |
+| Genre _Drama_                                 | 429ms     | none          |
+| Tick the 500-title folder / untick it         | 61 / 28ms | none          |
+| _Expand folders_, 20 open at 25 rows          | 216ms     | 1, 147ms      |
+
+No visible stall, so nothing was changed for scale. The read is the
+heaviest part: 4 MB of JSON for 10,000 titles, under a third of a second
+over the loopback.
+
+### The spec
+
+`e2e/specs/libraryTree.spec.ts` links both fixtures and walks the handoff's
+navigation table through the window: Movies opened, then Back from _Edit
+details_, a one-title Sync, _Library folders_ and the bulk Sync (Select on,
+Amelie picked) each finds Movies open, Series shut and the Pick held; on
+Library folders the peek's Tidewater opens its page and Back finds Series
+open. No TMDB origin is given, so no Sync starts.
+
+### Where the build met the plan
+
+- **Three RED steps asserted what could not pass**, and the driver fixed
+  the test each time: a row count missing a file row (797), a count missing
+  the _Show 5 more_ row at the same level (799), and a search list that
+  forgot an unmatched title climbs the Search ladder's two rungs (801).
+- **_Select_ sits last in the toolbar**, as the prototype draws it; the
+  keyboard suite's "just before the tree" helper starts from it.
+- **The peek's → opened a Title folder** though its press could not; found
+  in the build's report, fixed in `18e22ea7` with its test.
+- **Copy the prototype got wrong, kept right in the code**: _1 title
+  picked_ (the prototype writes _1 titles_), and a picked Sync opened from
+  Manage library finishing on _Back to Manage library_.
+- **File rows take the roving focus**, though the handoff README calls them
+  not focusable: the keys suite walks onto them.
+- **Export with nothing picked** disables its button, as Sync's does; a
+  picked id the library no longer holds is left out, not refused.
+- **Budget**: 13 of the 18 steps ran past the 100k a step, the first build
+  at 223k. The slices were cut too thick for `prd-to-issues`.
+
+### Follow-ups
+
+- **The kind pill reads `All 10000`** while the summary reads `10,000
+titles`: the pill's count wants the same separators.
+- **#802's "search takes its own line" test passed before any code**: the
+  toolbar already wrapped, so it pins nothing new.
+- `useTreeFocus`'s `register(row.key)` makes a new ref callback each
+  render; the refactor's to weigh.
+- No bulk write is refused while an Import or Sync runs (the plan's
+  decision), and nothing tests that.
+
+---
+
 ## 2026-12-08: End-to-end tests, the refactor (issue 792)
 
 Twelve commits against `docs/refactor-plans/84-end-to-end-tests-refactor.md`,

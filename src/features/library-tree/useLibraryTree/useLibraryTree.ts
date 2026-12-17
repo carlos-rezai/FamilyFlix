@@ -199,10 +199,12 @@ export interface HeldPick {
  * paged and filtered since, laid out by `libraryTreeView`'s `treeRows` and
  * kept in the **Tree memory**. A root closed under a filter stays closed
  * until the filter changes. A Title folder's **Title files** are read once,
- * when it is first drawn open, and kept while the tree is drawn. One
- * title's Clear redraws the tree from the answer; its Delete takes the title
- * off, each with its in-flight state. Handed a {@link HeldPick}, it ticks
- * from arrival and draws the host's **Pick**, keeping none of its own.
+ * when it is first drawn open, and kept while the tree is drawn. **Select**
+ * and its **Pick** are kept in the memory too, the Pick dropping what a
+ * Delete took. A Clear, of one title or a Pick, redraws the tree from the
+ * answer; one title's Delete takes it off, a Pick's redraws from the answer,
+ * each with its in-flight state. Handed a {@link HeldPick}, it ticks from
+ * arrival and draws the host's **Pick**, keeping none of its own.
  */
 export function useLibraryTree(held?: HeldPick): LibraryTreeState {
   const [tree, setTree] = useState<LibraryTree | null>(null);

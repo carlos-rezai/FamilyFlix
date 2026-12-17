@@ -98,9 +98,11 @@ export interface TitleMenu {
  * a file row, its icon what it is on disk; _Show 50 more_ with _N left_; or
  * a note. A Title folder row in `manage` mode ends in its ⋯: _Edit
  * details_, _Sync with TMDB_, _Clear details_ (disabled at _No details_),
- * then, below a divider, _Delete…_, each with its hint. Under **Select** a
- * Library folder or Title folder row opens on its tick, in the Tab order only
- * beside the row's own press.
+ * then, below a divider, _Delete…_, each with its hint. In `peek` mode a
+ * Title folder row is a leaf, its chevron's place kept, whose press hands
+ * its title to `onOpenTitle`. Under **Select** a Library folder or Title
+ * folder row opens on its tick, in the Tab order only beside the row's own
+ * press.
  */
 export function TreeRow({
   row,
