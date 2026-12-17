@@ -160,3 +160,29 @@ describe('enrichPath with from', () => {
     });
   });
 });
+
+/**
+ * 85 — Library tree, Phase 8: "Sync a Pick" (issue #801).
+ *
+ * `enrichPath` carries `picked`, the Sync the **Bulk bar**'s _Sync with TMDB_
+ * opens on _Pick titles_: written `picked=1` before `from`, its **Pick**
+ * travelling as location state, never in the URL. `parseEnrichQuery` reads
+ * it back only when it is `1`.
+ */
+describe('enrichPath with picked', () => {
+  it('writes picked=1 alone', () => {
+    expect(enrichPath({ picked: true })).toBe('/enrich?picked=1');
+  });
+
+  it('writes picked=1 then from=manage, the Bulk bar’s route', () => {
+    expect(enrichPath({ picked: true, from: 'manage' })).toBe(
+      '/enrich?picked=1&from=manage'
+    );
+  });
+
+  it('reads picked and from back from the route it writes', () => {
+    const query: EnrichQuery = { picked: true, from: 'manage' };
+
+    expect(readBack(enrichPath(query))).toEqual(query);
+  });
+});
