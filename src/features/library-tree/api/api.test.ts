@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
-import { fetchLibraryTree } from './api';
-import type { LibraryTree } from '@/types';
+import { fetchLibraryTree, fetchTitleFiles } from './api';
+import type { LibraryTree, TitleFiles } from '@/types';
 import {
   okResponse,
   serverErrorResponse,
@@ -62,5 +62,57 @@ describe('fetchLibraryTree', () => {
     fetchMock.mockResolvedValue(serverErrorResponse());
 
     await expect(fetchLibraryTree()).rejects.toThrow();
+  });
+});
+
+/**
+ * 85: Library tree, Phase 4 (issue #797).
+ *
+ * `fetchTitleFiles(kind, id)`, a Title folder's files read on its first
+ * open: `GET /api/library-tree/movies/:id` or `/series/:id` → `TitleFiles`.
+ * A refused read rejects.
+ */
+describe('fetchTitleFiles', () => {
+  const FILES: TitleFiles = {
+    files: [{ name: 'poster.jpg', kind: 'image' }],
+    seasons: [
+      {
+        number: 1,
+        folder: 'Season 01',
+        files: [{ name: 'Bluey - S01E01.mp4', kind: 'video' }],
+      },
+    ],
+  };
+
+  it('asks GET /api/library-tree/movies/:id for a movie', async () => {
+    fetchMock.mockResolvedValue(okResponse({ files: [], seasons: [] }));
+
+    await fetchTitleFiles('movie', 'm1');
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0] ?? [];
+    expect(String(url)).toBe('/api/library-tree/movies/m1');
+    expect(init?.method ?? 'GET').toBe('GET');
+  });
+
+  it('asks GET /api/library-tree/series/:id for a series', async () => {
+    fetchMock.mockResolvedValue(okResponse(FILES));
+
+    await fetchTitleFiles('series', 's1');
+
+    const [url] = fetchMock.mock.calls[0] ?? [];
+    expect(String(url)).toBe('/api/library-tree/series/s1');
+  });
+
+  it('answers the files as the route sent them', async () => {
+    fetchMock.mockResolvedValue(okResponse(FILES));
+
+    await expect(fetchTitleFiles('series', 's1')).resolves.toEqual(FILES);
+  });
+
+  it('rejects a refused read', async () => {
+    fetchMock.mockResolvedValue(serverErrorResponse());
+
+    await expect(fetchTitleFiles('movie', 'm1')).rejects.toThrow();
   });
 });

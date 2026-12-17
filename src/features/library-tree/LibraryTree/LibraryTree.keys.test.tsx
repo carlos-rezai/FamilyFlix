@@ -25,7 +25,8 @@ import {
  * child, ← closes an open row or goes to its parent, Home / End go to the
  * first and last visible row, Enter and Space do the row's press, and Tab
  * leaves the tree. `role="tree"`, each row a `treeitem` at its
- * `aria-level`, `aria-expanded` on the rows that open.
+ * `aria-level`, `aria-expanded` on the rows that open: since phase 4
+ * (issue #797) Title folders too.
  *
  * The wire is a stubbed `fetch` answering `GET /api/library-tree`.
  */
@@ -273,12 +274,12 @@ describe('LibraryTree — roles, levels and expanded states', () => {
     expect(tree().getAttribute('role')).toBe('tree');
     expect(rows).toEqual([
       { level: '1', expanded: 'true' },
-      { level: '2', expanded: null },
-      { level: '2', expanded: null },
+      { level: '2', expanded: 'false' },
+      { level: '2', expanded: 'false' },
       { level: '1', expanded: 'true' },
-      { level: '2', expanded: null },
+      { level: '2', expanded: 'false' },
       { level: '1', expanded: 'true' },
-      { level: '2', expanded: null },
+      { level: '2', expanded: 'false' },
     ]);
   });
 

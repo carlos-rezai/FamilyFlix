@@ -20,8 +20,8 @@ import { treeKeyMove, treeRows, type TreeRow } from './libraryTreeView';
  * closes that row, `null` does nothing: at an edge, on a row with nothing
  * to open, or from a row that takes no focus.
  *
- * In this phase a Title folder opens onto nothing yet (its files arrive in
- * phase 4), so it is a leaf.
+ * Since phase 4 (issue #797) a Title folder opens onto its files: → on a
+ * closed one opens it (`libraryTreeView.files.test.ts` walks its files).
  */
 
 const MOVIES = 'D:\\Movies';
@@ -202,8 +202,10 @@ describe('treeKeyMove — ArrowRight', () => {
     expect(treeKeyMove(ROWS, 'f:f3', 'ArrowRight')).toBeNull();
   });
 
-  it('does nothing on a Title folder, which opens onto nothing yet', () => {
-    expect(treeKeyMove(ROWS, FIRST_FILM, 'ArrowRight')).toBeNull();
+  it('opens a closed Title folder', () => {
+    expect(treeKeyMove(ROWS, FIRST_FILM, 'ArrowRight')).toEqual({
+      toggle: FIRST_FILM,
+    });
   });
 
   it('does nothing on Show more', () => {
