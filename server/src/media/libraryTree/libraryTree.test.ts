@@ -307,7 +307,7 @@ describe('libraryTree — the titles', () => {
         year: 2019,
         endYear: 2023,
         mediaFolder: 'harbor',
-        genres: ['Drama', 'Mystery'],
+        genres: ['Drama', 'Thriller'],
         tmdbScore: 7.4,
       },
       [
@@ -326,7 +326,7 @@ describe('libraryTree — the titles', () => {
       episodes: 2,
       libraryFolderId: null,
       folderName: 'harbor',
-      genres: ['Drama', 'Mystery'],
+      genres: ['Drama', 'Thriller'],
       rating: null,
       tmdbScore: 7.4,
     });

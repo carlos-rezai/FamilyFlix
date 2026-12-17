@@ -28,13 +28,15 @@
           onClick="{{ data.stopProp }}"
           data-screen-label="Export"
           style="
-            width: 520px;
+            width: 600px;
             max-width: 100%;
+            max-height: 100%;
+            overflow-y: auto;
             background: var(--color-surface-2);
             border: 1px solid var(--color-border);
             border-radius: var(--radius-lg);
             box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
-            overflow: hidden;
+            overflow-x: hidden;
             animation: ffPop 0.2s ease;
           "
         >
@@ -320,6 +322,94 @@
                   >
                     {{ data.refusal }}
                   </p>
+                </sc-if>
+              </div>
+
+              <!-- What to export (step 67): the whole library, or titles picked on the Library tree -->
+              <div>
+                <div
+                  style="
+                    font-family: var(--font-sans);
+                    font-size: 13px;
+                    font-weight: 600;
+                    color: var(--color-text-dim);
+                    margin-bottom: 8px;
+                  "
+                >
+                  What to export
+                </div>
+                <div style="display: flex; gap: 12px; flex-wrap: wrap">
+                  <button
+                    type="button"
+                    onClick="{{ data.onAll }}"
+                    style="{{ data.allCardStyle }}"
+                  >
+                    <span style="display: flex; align-items: center; gap: 10px">
+                      <span style="{{ data.allDotStyle }}"></span>
+                      <span
+                        style="
+                          font-family: var(--font-sans);
+                          font-size: 15px;
+                          font-weight: 600;
+                          color: var(--color-text);
+                        "
+                        >The whole library</span
+                      >
+                    </span>
+                    <span
+                      style="
+                        display: block;
+                        font-family: var(--font-sans);
+                        font-size: 13px;
+                        color: var(--color-text-faint);
+                        margin: 6px 0 0 28px;
+                      "
+                      >Every title in every Library folder</span
+                    >
+                  </button>
+                  <button
+                    type="button"
+                    onClick="{{ data.onPick }}"
+                    style="{{ data.pickCardStyle }}"
+                  >
+                    <span style="display: flex; align-items: center; gap: 10px">
+                      <span style="{{ data.pickDotStyle }}"></span>
+                      <span
+                        style="
+                          font-family: var(--font-sans);
+                          font-size: 15px;
+                          font-weight: 600;
+                          color: var(--color-text);
+                        "
+                        >Choose titles…</span
+                      >
+                    </span>
+                    <span
+                      style="
+                        display: block;
+                        font-family: var(--font-sans);
+                        font-size: 13px;
+                        color: var(--color-text-faint);
+                        margin: 6px 0 0 28px;
+                      "
+                      >Pick them folder by folder</span
+                    >
+                  </button>
+                </div>
+                <sc-if
+                  value="{{ data.picking }}"
+                  hint-placeholder-val="{{ false }}"
+                >
+                  <div style="margin-top: 12px">
+                    <dc-import
+                      name="feat.LibraryTree"
+                      mode="pick"
+                      height="300"
+                      seed="{{ data.pickSeed }}"
+                      on-selection="{{ data.onPicked }}"
+                      hint-size="100%,380px"
+                    ></dc-import>
+                  </div>
                 </sc-if>
               </div>
 

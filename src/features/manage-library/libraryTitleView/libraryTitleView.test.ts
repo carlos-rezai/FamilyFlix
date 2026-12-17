@@ -3,7 +3,6 @@ import { describe, it, expect } from 'vitest';
 import {
   clearView,
   deleteView,
-  emptyLine,
   titlePaths,
   titleRowView,
 } from './libraryTitleView';
@@ -371,15 +370,6 @@ describe('deleteView: no callout', () => {
       );
     }
   );
-});
-
-describe('emptyLine', () => {
-  it.each([
-    ['movie', 'No movies in your library.'],
-    ['series', 'No series in your library.'],
-  ] as const)('answers a %s tab with nothing in it', (kind, line) => {
-    expect(emptyLine(kind)).toBe(line);
-  });
 });
 
 describe('clearView', () => {

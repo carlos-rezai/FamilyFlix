@@ -134,13 +134,21 @@
         </sc-if>
 
         <!-- ============================= MANAGE LIBRARY (design log 47) ============================= -->
-        <sc-if value="{{ isManage }}" hint-placeholder-val="{{ false }}">
-          <dc-import
-            name="page.ManageLibraryPage"
-            on-back="{{ onManageBack }}"
-            style="position: absolute; inset: 0"
-            hint-size="100%,100%"
-          ></dc-import>
+        <!-- Mounted while its Edit details form is open too, only hidden, so Back returns to the same
+             tree: search, filters, open folders and scroll position as left. -->
+        <sc-if value="{{ manageMounted }}" hint-placeholder-val="{{ false }}">
+          <div style="{{ manageWrap }}" aria-hidden="{{ manageHidden }}">
+            <dc-import
+              name="page.ManageLibraryPage"
+              on-back="{{ onManageBack }}"
+              on-edit="{{ onManageEdit }}"
+              on-sync="{{ onManageSync }}"
+              on-sync-many="{{ onManageSyncMany }}"
+              on-open-folders="{{ onManageFolders }}"
+              style="position: absolute; inset: 0"
+              hint-size="100%,100%"
+            ></dc-import>
+          </div>
         </sc-if>
 
         <!-- ============================= EXPORT MODAL (feat.ExportModal) ============================= -->
@@ -336,7 +344,7 @@
             's2-1-1':{watched:true},'s2-1-2':{watched:true},'s3-1-1':{watched:false,progress:22}},
           tmdbKey:'', tmdbConnected:false, tmdbTesting:false, online:true, lastSync:null, enrichedCount:8,
           enStep:'setup', enScope:'missing', enFieldsOff:[],
-          enDone:0, enTotal:0, enCurrent:'', enLog:[], enStartTime:null, enMatched:0, enPending:[], enReturn:'settings', enSingleTitle:null, enKind:'all', enSeriesId:null, enSeasonPicks:{}, enSeasonRefused:null, enSeasonTried:{},
+          enDone:0, enTotal:0, enCurrent:'', enLog:[], enStartTime:null, enMatched:0, enPending:[], enReturn:'settings', enSingleTitle:null, enPickedN:0, enPickedIds:'', exWhat:'all', exPickedN:0, exPickedIds:'', exDest:'E:\\Backups', exName:'familyflix-collection-2026-12-15', exImages:true, exSubs:true, mgrKeep:false, fldKeep:false, foldersVia:null, enKind:'all', enSeriesId:null, enSeasonPicks:{}, enSeasonRefused:null, enSeasonTried:{},
           impEnrich:false,
           snackbars:[], updateAvailable:true, updateVersion:'1.1.0', currentVersion:'1.0.0', updating:false, checking:false, lastChecked:null,
         };
@@ -442,15 +450,31 @@
 
         // ---- nav ----
         openDetail(id){ this.setState(s=>({screen:'detail',selectedId:id,openDrop:null,gearOpen:false,editMenuOpen:false,detailReturn:s.screen==='genre'?'genre':'browse'})); }
-        backFromDetail(){ this.setState(s=>({...(s.detailReturn==='browse'?{tab:'movies'}:{}),screen:s.detailReturn==='genre'?'genre':s.detailReturn==='settings'?'settings':'browse',detailReturn:s.detailReturn==='settings'?'browse':s.detailReturn,playing:false,editMenuOpen:false})); }
-        goBrowse(){ this.setState({screen:'browse',playing:false,gearOpen:false,openDrop:null,editMenuOpen:false,impStep:'setup',impProgress:0,addContext:null}); }
+        backFromDetail(){ this.setState(s=>({...(s.detailReturn==='browse'?{tab:'movies'}:{}),screen:s.detailReturn==='genre'?'genre':s.detailReturn==='settings'?'settings':s.detailReturn==='folders'?'folders':'browse',detailReturn:(s.detailReturn==='settings'||s.detailReturn==='folders')?'browse':s.detailReturn,playing:false,editMenuOpen:false})); }
+        goBrowse(){ this.setState({screen:'browse',mgrKeep:false,fldKeep:false,foldersVia:null,playing:false,gearOpen:false,openDrop:null,editMenuOpen:false,impStep:'setup',impProgress:0,addContext:null}); }
         goAdd(){ this.resetForm(); this.setState({screen:'add',gearOpen:false,addContext:'settings',resolveId:null}); }
         // Link is chosen on every visit to either start, never remembered (log 41 Q11).
         goImport(){ this.setState({screen:'import',gearOpen:false,impStep:'setup',impProgress:0,impSource:'sheet',impMode:'link'}); }
-        goSettings(){ this.setState({screen:'settings',gearOpen:false,openDrop:null}); }
+        goSettings(){ this.setState({screen:'settings',mgrKeep:false,fldKeep:false,foldersVia:null,gearOpen:false,openDrop:null}); }
         goCodecs(){ this.setState({screen:'codecs',gearOpen:false,openDrop:null}); }
+        // Manage library → Edit details (step 67): fills the shared form from the tree's title and opens it; Back
+        // and Save changes return to Manage library, which stayed mounted (see its mount below).
+        manageEdit(t){ const series=t.kind==='series'; const stem=t.title.replace(/[^A-Za-z0-9]+/g,'.'); const eps=[];
+          if(series) t.seasons.forEach(se=>{ for(let e=1;e<=Math.min(se.episodes,12);e++) eps.push({id:'m'+t.id+'-'+se.n+'-'+e,held:true,filename:'Season '+se.n+'/'+stem+'.'+se.n+'x'+String(e).padStart(2,'0')+'.mkv',season:String(se.n),number:String(e),title:'',subs:[]}); });
+          this.setState({fTitle:t.title,fYear:series?(t.year+'\u2013'+(t.endYear||'')):String(t.year||''),fDirector:'',fCast:'',fDescription:t.details==='none'?'':'A synopsis, as held for this title.',fGenres:[...(t.genres||[])],
+            fPoster:t.details==='none'?'':'poster.jpg',fVideo:series?'':t.title.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'.mkv',fSubs:[],fKind:series?'series':'movie',fEpisodes:eps,fSeasonPosters:{},fRating:0,fRatingHover:null,
+            addMode:'manual',scanned:true,screen:'add',addContext:'manageEdit',resolveId:null,editMenuOpen:false,seriesMenuOpen:false}); }
+        // Manage library → one-title Sync (log 85 Q18): started on arrival, its Finish reads Back to Manage library
+        // and returns to the tree; no title page is pushed under the flow (log 45's push is not used here).
+        manageSync(t){ const series=t.kind==='series'; const sx=series?this.rawSeries[0]:null;
+          this.setState({screen:'enrich',mgrKeep:true,enReturn:'manage',enStep:'setup',enSingleTitle:t.title,enSingleKind:series?'series':'movie',enSeriesId:sx?sx.id:null,enSeasonPicks:{},enSeasonRefused:null,enSeasonTried:{},enScope:'single',enAdded:false},()=>this.startEnrich()); }
+        manageSyncMany(ids){ this.setState({screen:'enrich',mgrKeep:true,enReturn:'manage',enStep:'setup',enSingleTitle:null,enSingleKind:'movie',enAdded:false,enScope:'picked',enPickedIds:ids.join(','),enPickedN:ids.length,gearOpen:false,openDrop:null}); }
+        manageFolders(){ this.setState({screen:'folders',mgrKeep:true,foldersVia:'manage',gearOpen:false,openDrop:null,folderTyped:'',folderRefusal:null,folderRemoveRefusal:null,impMode:'link'}); }
+        // Library folders' peek tree: a press opens the title's page, Back lands on the folders page as left.
+        openFoldersTitle(t){ if(t.kind==='series'){ const x=this.rawSeries.find(y=>y.title===t.title)||this.rawSeries[0]; this.setState({screen:'series',seriesId:x.id,seriesReturn:'folders',fldKeep:true,gearOpen:false,openDrop:null}); }
+          else { const m=this.rawMovies.find(y=>y.title===t.title)||this.rawMovies[0]; this.setState({screen:'detail',selectedId:m.id,detailReturn:'folders',fldKeep:true,openDrop:null,gearOpen:false,editMenuOpen:false}); } }
         goManage(){ this.setState({screen:'manage',gearOpen:false,openDrop:null}); }
-        goFolders(){ this.setState({screen:'folders',gearOpen:false,openDrop:null,folderTyped:'',folderRefusal:null,folderRemoveRefusal:null,impMode:'link'}); }
+        goFolders(){ this.setState({screen:'folders',foldersVia:null,mgrKeep:false,fldKeep:false,gearOpen:false,openDrop:null,folderTyped:'',folderRefusal:null,folderRemoveRefusal:null,impMode:'link'}); }
         // Library folders: the route's refusals, simulated — case-blind, by whole path segments.
         folderClash(path){
           const norm=(p)=>p.replace(/[\\/]+$/,'').toLowerCase();
@@ -505,7 +529,7 @@
         offerUpdate(){ if(!this.state.updateAvailable || this._updateOffered) return; this._updateOffered=true; this._updateSnackId = this.pushSnack({variant:'info', title:'Update available', message:'FamilyFlix '+this.state.updateVersion+' is ready to install.', actionLabel:'Update now', action:()=>this.runUpdate(), dismissible:true}); }
         runUpdate(){ if(this.state.updating) return; if(this._updateSnackId) this.dismissSnack(this._updateSnackId); this.setState({updating:true}); setTimeout(()=>{ const v=this.state.updateVersion; this.setState({currentVersion:v, updateAvailable:false, updating:false, lastChecked:'just now'}); this.pushSnack({variant:'success', message:'FamilyFlix updated to '+v+'.', duration:5000, dismissible:true}); }, 1700); }
         checkForUpdates(){ if(this.state.checking) return; this.setState({checking:true}); setTimeout(()=>{ this.setState({checking:false, lastChecked:'just now'}); if(this.state.updateAvailable){ this.offerUpdate(); } else { this.pushSnack({variant:'success', message:'You’re on the latest version.', duration:5000, dismissible:true}); } }, 1200); }
-        openExport(){ this.setState({gearOpen:false,exportOpen:true,exportDone:false,exportFormat:'csv'}); }
+        openExport(){ this.setState({gearOpen:false,exportOpen:true,exportDone:false,exportFormat:'csv',exWhat:'all'}); }
         closeExport(){ this.setState({exportOpen:false,exportDone:false}); }
         setExportFormat(f){ this.setState({exportFormat:f,exportDone:false}); }
         runExport(){ this.setState({exportDone:true}); }
@@ -748,8 +772,8 @@
         setSubLang(i,v){ this.setState(s=>({fSubs:s.fSubs.map((x,j)=>j===i?{...x,lang:v}:x)})); }
         chooseLang(i,l){ this.setState(st=>({subLangOpen:null, fSubs:st.fSubs.map((x,j)=>j===i?{...x,lang:l}:x)})); }
         toggleChip(g){ this.setState(s=>({fGenres:s.fGenres.includes(g)?s.fGenres.filter(x=>x!==g):[...s.fGenres,g]})); }
-        backFromAdd(){ if(this.state.addContext==='seriesImport') this.setState({screen:'import',impStep:'review',addContext:null,resolveId:null}); else if(this.state.addContext==='seriesEdit') this.setState({screen:'series',addContext:null}); else if(this.state.addContext==='import') this.setState({screen:'import',impStep:'review',addContext:null,resolveId:null}); else if(this.state.addContext==='edit') this.setState({screen:'detail',addContext:null}); else if(this.state.addContext==='settings') this.setState({screen:'settings',addContext:null,gearOpen:false,openDrop:null}); else this.goBrowse(); }
-        saveMovie(){ if(this.state.addContext==='seriesEdit'){ this.setState({screen:'series',addContext:null}); return; } if(this.state.addContext==='import'||this.state.addContext==='seriesImport'){ const id=this.state.resolveId; this.setState(s=>({screen:'import',impStep:'review',impProblems:s.impProblems.filter(p=>p.id!==id),impMatched:s.impMatched+1,addContext:null,resolveId:null})); } else if(this.state.addContext==='edit'){ this.setState({screen:'detail',addContext:null}); } else if(this.state.fEnrich){ this.addAndSync(); } else { this.goBrowse(); } }
+        backFromAdd(){ if(this.state.addContext==='seriesImport') this.setState({screen:'import',impStep:'review',addContext:null,resolveId:null}); else if(this.state.addContext==='seriesEdit') this.setState({screen:'series',addContext:null}); else if(this.state.addContext==='import') this.setState({screen:'import',impStep:'review',addContext:null,resolveId:null}); else if(this.state.addContext==='edit') this.setState({screen:'detail',addContext:null}); else if(this.state.addContext==='manageEdit') this.setState({screen:'manage',addContext:null}); else if(this.state.addContext==='settings') this.setState({screen:'settings',addContext:null,gearOpen:false,openDrop:null}); else this.goBrowse(); }
+        saveMovie(){ if(this.state.addContext==='seriesEdit'){ this.setState({screen:'series',addContext:null}); return; } if(this.state.addContext==='import'||this.state.addContext==='seriesImport'){ const id=this.state.resolveId; this.setState(s=>({screen:'import',impStep:'review',impProblems:s.impProblems.filter(p=>p.id!==id),impMatched:s.impMatched+1,addContext:null,resolveId:null})); } else if(this.state.addContext==='edit'){ this.setState({screen:'detail',addContext:null}); } else if(this.state.addContext==='manageEdit'){ this.setState({screen:'manage',addContext:null}); } else if(this.state.fEnrich){ this.addAndSync(); } else { this.goBrowse(); } }
         // Add and sync: the title is added, the form replaced by its page, the flow pushed over it and Started on
         // arrival — Start pressed once with setup's defaults, under Start's own rules (no key → Settings and the
         // notice; offline → the banner). History is Settings → the title's page → the flow; both ways out of the
@@ -800,7 +824,7 @@
         setTab(t){ this.setState({tab:t,search:'',openDrop:null,gearOpen:false}); }
         openSeries(id){ this.setState(s=>({screen:'series',seriesId:id,seriesReturn:s.screen==='genre'?'genre':null,gearOpen:false,openDrop:null})); }
         openSeason(n){ this.setState({screen:'season',seasonN:n}); }
-        backFromSeries(){ this.setState(s=>s.seriesReturn==='settings'?{screen:'settings',seriesReturn:null}:s.seriesReturn==='genre'?{screen:'genre',seriesReturn:null}:{screen:'browse',tab:'series'}); }
+        backFromSeries(){ this.setState(s=>s.seriesReturn==='folders'?{screen:'folders',seriesReturn:null}:s.seriesReturn==='settings'?{screen:'settings',seriesReturn:null}:s.seriesReturn==='genre'?{screen:'genre',seriesReturn:null}:{screen:'browse',tab:'series'}); }
         backFromSeason(){ this.setState({screen:'series'}); }
         toggleEpWatched(ep){ this.setState(st=>{ const cur=st.epState[ep.key]||{}; const now=!cur.watched; return {epState:{...st.epState,[ep.key]:{watched:now,progress:now?0:cur.progress||0}}}; }); }
         toggleSeasonAll(){ const eps=this.episodesOf(this.state.seriesId,this.state.seasonN); const allW=eps.every(e=>e.watched);
@@ -819,7 +843,7 @@
         enrichFieldDefs = ['Synopsis','Poster','Backdrop','Runtime','Year','Genres','Director','Cast','Original title','TMDB score'];
         goEnrich(from,added){ this.setState(s=>({screen:'enrich', enReturn:from||'settings', enStep:'setup', enSingleTitle:null, enAdded:!!added, gearOpen:false, openDrop:null})); }
         enrichOne(){ const m=this.cur(); if(!m) return; this.setState({screen:'enrich',enReturn:'detail',enStep:'setup',enSingleTitle:m.title,enSingleKind:'movie',enSeriesId:null,enScope:'single',editMenuOpen:false}); }
-        backFromEnrich(){ const r=this.state.enReturn; this.setState({screen:r==='detail'?'detail':r==='series'?'series':r==='import'?'import':'settings', enStep:'setup', enSingleKind:'movie'}); }
+        backFromEnrich(){ const r=this.state.enReturn; this.setState({screen:r==='detail'?'detail':r==='series'?'series':r==='import'?'import':r==='manage'?'manage':'settings', enStep:'setup', enSingleKind:'movie'}); }
         onTmdbKey(e){ const v=e.target.value; this.setState({tmdbKey:v, tmdbConnected:false}); }
         testTmdbKey(){ if(!this.state.tmdbKey.trim()){ this.pushSnack({variant:'warning',message:'Paste a key first.',duration:3500,dismissible:true}); return; }
           this.setState({tmdbTesting:true});
@@ -827,7 +851,7 @@
         toggleEnrichField(f){ this.setState(s=>({enFieldsOff: s.enFieldsOff.includes(f) ? s.enFieldsOff.filter(x=>x!==f) : [...s.enFieldsOff,f]})); }
         setEnrichScope(v){ this.setState({enScope:v}); }
         toggleImpEnrich(){ this.setState(s=>({impEnrich:!s.impEnrich})); }
-        enrichTarget(){ const s=this.state; return s.enScope==='single'?1:s.enScope==='all'?this.rawMovies.length:s.enScope==='added'?3:12; }
+        enrichTarget(){ const s=this.state; return s.enScope==='single'?1:s.enScope==='picked'?s.enPickedN:s.enScope==='all'?this.rawMovies.length:s.enScope==='added'?3:12; }
         startEnrich(){ if(!this.state.tmdbConnected){ this.goSettings(); this.pushSnack({variant:'info',message:'Add your TMDB key here first.',duration:4500,dismissible:true}); return; }
           if(!this.state.online) return;
           const n=this.enrichTarget();
@@ -1125,7 +1149,7 @@
             }; });
 
           return {
-            rootStyle, isBrowse:s.screen==='browse', isDetail:s.screen==='detail', isPlayer:s.screen==='player', isAdd:s.screen==='add', isImport:s.screen==='import', isGenre:s.screen==='genre', isSettings:s.screen==='settings', isCodecs:s.screen==='codecs', isFolders:s.screen==='folders', isManage:s.screen==='manage', onManageBack:()=>this.goSettings(), isEnrich:s.screen==='enrich', isSeries:s.screen==='series', isSeason:s.screen==='season',
+            rootStyle, isBrowse:s.screen==='browse', isDetail:s.screen==='detail', isPlayer:s.screen==='player', isAdd:s.screen==='add', isImport:s.screen==='import', isGenre:s.screen==='genre', isSettings:s.screen==='settings', isCodecs:s.screen==='codecs', isFolders:s.screen==='folders', isManage:s.screen==='manage', manageMounted:s.screen==='manage'||s.mgrKeep, manageHidden:s.screen!=='manage', manageWrap:{position:'absolute',inset:0,visibility:s.screen==='manage'?'visible':'hidden',pointerEvents:s.screen==='manage'?'auto':'none'}, onManageBack:()=>this.goSettings(), onManageEdit:(t)=>this.manageEdit(t), onManageSync:(t)=>this.manageSync(t), onManageSyncMany:(ids)=>this.manageSyncMany(ids), onManageFolders:()=>this.manageFolders(), isEnrich:s.screen==='enrich', isSeries:s.screen==='series', isSeason:s.screen==='season',
             snackbars: s.snackbars.map(n=>({ ...n, onDismiss:()=>this.dismissSnack(n.id) })), hasSnackbars: s.snackbars.length>0,
             goBrowse:()=>this.goBrowse(), backFromDetail:()=>this.backFromDetail(),
             genreView:s.genreView, genrePageList:this.genrePageViews(), genreNoResults:this.genrePageMovies().length===0,
@@ -1179,7 +1203,7 @@
               genreRows:rows, showOtherRow:!!otherRow, otherRow, noResults:moviesNoResults,
             },
             foldersModel:{
-              onBack:()=>this.goSettings(),
+              onBack:()=>{ if(s.foldersVia==='manage') this.setState({screen:'manage',foldersVia:null,fldKeep:false}); else this.goSettings(); }, onOpenTitle:(t)=>this.openFoldersTitle(t),
               landed:true,
               empty:s.libraryFolders.length===0,
               folders:s.libraryFolders.map(f=>{ const r=s.folderRemoveRefusal&&s.folderRemoveRefusal.id===f.id; return {key:f.id,path:f.path,titleCount:f.titleCount,reachable:f.reachable,scanned:f.scannedAt!==null,leftOut:f.leftOut||0,onBringBack:()=>this.bringBack(f.id),onRemove:()=>this.removeFolder(f.id),removeRefused:!!r,removeRefusal:r?s.folderRemoveRefusal.text:''}; }),
@@ -1275,7 +1299,7 @@
               subtitleLine:showingLang==='Spanish'?'— Desde aquí se ve toda la costa.':'— You can see the whole coast from up here.',
             },
             // add
-            formModel:(()=>{ const isSeriesForm=(s.addContext==='settings' && s.fKind==='series') || s.addContext==='seriesEdit' || s.addContext==='seriesImport';
+            formModel:(()=>{ const isSeriesForm=(s.addContext==='settings' && s.fKind==='series') || s.addContext==='seriesEdit' || s.addContext==='seriesImport' || (s.addContext==='manageEdit' && s.fKind==='series');
               const hasFoundChoice=!isSeriesForm && s.addContext==='import' && s.fFound.length>1;
               const pairs=s.fEpisodes.map(e=>e.season+'-'+e.number);
               const episodesComplete=s.fEpisodes.length>0 && s.fEpisodes.every(e=>Number(e.season)>=1 && Number(e.number)>=1) && new Set(pairs).size===pairs.length;
@@ -1283,7 +1307,7 @@
               const canSave=isSeriesForm ? (!!s.fTitle.trim() && episodesComplete) : (!!s.fTitle.trim() && !!s.fVideo);
               return {
               inImportContext:s.addContext==='import'||s.addContext==='seriesImport', resolveLabel:s.fTitle,
-              heading:(s.addContext==='edit'||s.addContext==='seriesEdit')?'Edit details':isSeriesForm?'Add a series':'Add a movie',
+              heading:(s.addContext==='edit'||s.addContext==='seriesEdit'||s.addContext==='manageEdit')?'Edit details':isSeriesForm?'Add a series':'Add a movie',
               // The Found-file choice: two or more videos in a film Resolve's folder, the first preselected.
               hasFoundChoice, noFoundChoice:!hasFoundChoice,
               foundVideos:s.fFound.map((name,i)=>{ const on=i===s.fFoundPick; return {name, selected:on, choose:()=>this.chooseFound(i),
@@ -1321,7 +1345,7 @@
                 pick:()=>this.pickSeasonPoster(n), remove:()=>this.removeSeasonPoster(n)})),
               hasSeasonPosters:s.fEpisodes.some(e=>parseInt(e.season,10)>0),
               onSave:()=>{ if(canSave) this.saveMovie(); }, onBack:()=>this.backFromAdd(),
-              saveLabel:(s.addContext==='import'||s.addContext==='seriesImport')?'Save & continue':(s.addContext==='edit'||s.addContext==='seriesEdit')?'Save changes':'Add to library',
+              saveLabel:(s.addContext==='import'||s.addContext==='seriesImport')?'Save & continue':(s.addContext==='edit'||s.addContext==='seriesEdit'||s.addContext==='manageEdit')?'Save changes':'Add to library',
               cancelLabel:(s.addContext==='import'||s.addContext==='seriesImport')?'Skip this one':'Cancel',
             }; })(),
             // import
@@ -1433,10 +1457,11 @@
                 ? [['single',s.enSingleKind==='series'?'Just this series':'Just this movie',s.enSingleTitle]]
                 : [['missing','Only what\u2019s missing',missing+' titles have no synopsis or artwork'],['all','Everything',this.rawMovies.length+' titles \u2014 re-checks ones already filled in'],
                  // Log 54: Finish on a run carrying enrich arrives with ?added=<run.startedAt>, this card chosen.
-                 ...(s.enAdded?[['added','Just what was added','3 titles this run brought in']]:[])];
+                 ...(s.enAdded?[['added','Just what was added','3 titles this run brought in']]:[]),
+                 ['picked','Pick titles',s.enPickedN>0?s.enPickedN+' titles picked from your Library folders':'Choose them folder by folder']];
               const scopeCard=sel=>({flex:'1 1 260px',textAlign:'left',padding:'16px 18px',background:sel?'var(--color-accent-soft)':'var(--color-surface)',border:'1px solid '+(sel?'var(--color-accent-line)':'var(--color-border-soft)'),borderRadius:'var(--radius-md)',cursor:'pointer'});
               const scopeDot=sel=>({display:'block',width:'18px',height:'18px',flex:'0 0 auto',borderRadius:'99px',border:'2px solid '+(sel?accent:'var(--color-text-faint)'),background:sel?accent:'transparent',boxShadow:sel?'inset 0 0 0 3px var(--color-surface-2)':'none'});
-              const ready = s.tmdbConnected && s.online;
+              const ready = s.tmdbConnected && s.online && !(s.enScope==='picked' && s.enPickedN===0);
               const pending = s.enPending.map(p=>{
                 const col = p.kind==='ambiguous'?accent:p.kind==='conflict'?'#c9a86a':'#c97a6a';
                 return {
@@ -1500,7 +1525,8 @@
                 fields:this.enrichFieldDefs.map(f=>({label:f,on:!s.enFieldsOff.includes(f),toggle:()=>this.toggleEnrichField(f)})),
                 // One library folder: its title folders' Images. Several: one line for all.
                 layoutPath:s.libraryFolders.length>1?'<title folder>\\Images in each library folder':((s.libraryFolders[0]&&s.libraryFolders[0].path)||'E:\\Movies')+'\\<title folder>\\Images',
-                startLabel:s.enSingleTitle?'Fetch details':'Start sync',
+                pickScope:s.enScope==='picked'&&!s.enSingleTitle, pickSeed:s.enPickedIds, onPicked:(n,ids)=>{ if(n!==this.state.enPickedN) this.setState({enPickedN:n,enPickedIds:ids.join(',')}); },
+                startLabel:s.enSingleTitle?'Fetch details':s.enScope==='picked'?'Sync '+s.enPickedN+' title'+(s.enPickedN===1?'':'s'):'Start sync',
                 startVariant:ready?'primary':'secondary',
                 startDisabled:!ready,
                 estimateLabel: !s.online ? 'Waiting for a connection' : !s.tmdbConnected ? 'A key is needed before this can run' : 'About '+Math.max(1,Math.round(this.enrichTarget()*0.4))+'s for '+this.enrichTarget()+' title'+(this.enrichTarget()===1?'':'s'),
@@ -1514,7 +1540,7 @@
                 hasSkipKind:enKind!=='all', onSkipKind:()=>this.skipEnrichRows(s.enPending.filter(p=>p.kind===enKind).map(p=>p.id)),
                 groupHeadingStyle, seasons:seasonChoices, hasSeasons:seasonChoices.length>0,
                 writtenSummary:'Saved to '+targets.join(', ')+'.',
-                finishLabel:s.enReturn==='detail'?'Back to the movie':s.enReturn==='series'?'Back to the series':'Done',
+                finishLabel:s.enReturn==='detail'?'Back to the movie':s.enReturn==='series'?'Back to the series':s.enReturn==='manage'?'Back to Manage library':'Done',
                 onFinish:()=>{ if(s.enReturn==='browse'){ this.setState({enStep:'setup'}); this.goBrowse(); } else { this.backFromEnrich(); } }, onAgain:()=>this.setState({enStep:'setup'}),
               };
             })(),
@@ -1527,7 +1553,15 @@
               csvCardStyle:exCard(s.exportFormat==='csv'), xlsxCardStyle:exCard(s.exportFormat==='xlsx'),
               csvDotStyle:exDot(s.exportFormat==='csv'), xlsxDotStyle:exDot(s.exportFormat==='xlsx'),
               filename:'family-library.'+(s.exportFormat==='csv'?'csv':'xlsx'),
-              rowLabel:this.rawMovies.length+' movies', columns:['Title','Year','Genres','Director','Cast','Rating','Status','Subtitles'],
+              destination:s.exDest, onDestination:(v)=>this.setState({exDest:v}), browse:false, onBrowse:()=>{}, destinationRefused:false,
+              name:s.exName, onName:(v)=>this.setState({exName:v}), nameRefused:false, refusal:'',
+              images:s.exImages, onImages:()=>this.setState(x=>({exImages:!x.exImages})), subtitles:s.exSubs, onSubtitles:()=>this.setState(x=>({exSubs:!x.exSubs})),
+              counted:true, folderWritten:s.exName,
+              exportLabel:s.exWhat==='pick'?'Export '+s.exPickedN+' title'+(s.exPickedN===1?'':'s'):'Export library',
+              picking:s.exWhat==='pick', pickSeed:s.exPickedIds, onPicked:(n,ids)=>{ if(n!==this.state.exPickedN) this.setState({exPickedN:n,exPickedIds:ids.join(',')}); },
+              onAll:()=>this.setState({exWhat:'all'}), onPick:()=>this.setState({exWhat:'pick'}),
+              allCardStyle:exCard(s.exWhat==='all'), allDotStyle:exDot(s.exWhat==='all'), pickCardStyle:exCard(s.exWhat==='pick'), pickDotStyle:exDot(s.exWhat==='pick'),
+              rowLabel:s.exWhat==='pick'?s.exPickedN+' titles':this.rawMovies.length+' movies', columns:['Title','Year','Genres','Director','Cast','Rating','Status','Subtitles'],
               formatLabel:s.exportFormat==='csv'?'as CSV':'as Excel',
             },
           };

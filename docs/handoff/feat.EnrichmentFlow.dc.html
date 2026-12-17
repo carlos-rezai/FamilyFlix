@@ -242,6 +242,25 @@
                 </div>
               </div>
 
+              <!-- Pick titles (step 67): the Library tree in pick mode, under the cards. Mounted only
+                   with the scope chosen; its pick is held by the run model, so it survives a
+                   switch of scope and a trip to Manage library. -->
+              <sc-if
+                value="{{ en.pickScope }}"
+                hint-placeholder-val="{{ false }}"
+              >
+                <div>
+                  <dc-import
+                    name="feat.LibraryTree"
+                    mode="pick"
+                    height="440"
+                    seed="{{ en.pickSeed }}"
+                    on-selection="{{ en.onPicked }}"
+                    hint-size="100%,520px"
+                  ></dc-import>
+                </div>
+              </sc-if>
+
               <!-- fields -->
               <div>
                 <div

@@ -63,7 +63,7 @@ import {
 } from '../import-export/writeExport/writeExport';
 import { sourceFoldersOf } from '../import-export/sourceFoldersOf/sourceFoldersOf';
 import type { Media } from '../media/createMedia/createMedia';
-import { libraryTitleList } from '../media/libraryTitleList/libraryTitleList';
+import { libraryTree } from '../media/libraryTree/libraryTree';
 import { readableFolder } from '../media/readableFolder/readableFolder';
 import { spaceUsed } from '../media/spaceUsed/spaceUsed';
 import { componentBinary } from '../playback/componentBinary/componentBinary';
@@ -898,16 +898,16 @@ export function createApiRouter(
 
   /**
    * One title's **Delete facts**, for its detail read's Delete dialog, off
-   * the Manage library list as it reads them now, copied titles too; absent
-   * for an id the list does not hold.
+   * the **Library tree** as it reads them now, copied titles too; absent
+   * for an id the tree does not hold.
    */
   async function deleteFactsOf(
     kind: 'movie' | 'series',
     id: string
   ): Promise<DeleteFacts | undefined> {
-    const titles = await libraryTitleList(storage, mediaPath);
-    const title = (kind === 'movie' ? titles.movies : titles.series).find(
-      (entry) => entry.id === id
+    const { titles } = await libraryTree(storage, mediaPath);
+    const title = titles.find(
+      (entry) => entry.kind === kind && entry.id === id
     );
     return title === undefined
       ? undefined
@@ -2629,11 +2629,12 @@ export function createApiRouter(
     res.json(folders);
   });
 
-  // The **Manage library page**'s one read for both tabs, `media/`'s
-  // `libraryTitleList`: every title A–Z, its paths absolute and its **Linked
-  // files** read against the disk now. The clear's echo reads the same list.
-  router.get('/library-titles', async (_req: Request, res: Response) => {
-    res.json(await libraryTitleList(storage, mediaPath));
+  // The **Library tree**'s one read, `media/`'s `libraryTree`: the roots,
+  // each folder's reach read now, then every title A–Z, its paths absolute
+  // and its **Linked files** read against the disk now. The clear's echo
+  // reads the same tree.
+  router.get('/library-tree', async (_req: Request, res: Response) => {
+    res.json(await libraryTree(storage, mediaPath));
   });
 
   // **Clear details**: `200` with the redrawn **Library title**, the row the
@@ -2657,8 +2658,11 @@ export function createApiRouter(
       for (const path of letGo) {
         media.removeFile(path);
       }
-      const titles = await libraryTitleList(storage, mediaPath);
-      res.json(titles[kind].find((title) => title.id === id));
+      const { titles } = await libraryTree(storage, mediaPath);
+      const echoKind = kind === 'movies' ? 'movie' : 'series';
+      res.json(
+        titles.find((title) => title.kind === echoKind && title.id === id)
+      );
     };
   router.post('/movies/:id/clear-details', clearDetailsRoute('movies'));
   router.post('/series/:id/clear-details', clearDetailsRoute('series'));

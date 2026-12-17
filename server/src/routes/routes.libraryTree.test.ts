@@ -124,6 +124,8 @@ function freshApi() {
   };
 }
 
+type Api = ReturnType<typeof freshApi>;
+
 interface WireFolder {
   id: string | null;
   path: string;

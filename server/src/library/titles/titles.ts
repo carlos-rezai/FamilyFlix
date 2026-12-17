@@ -21,6 +21,12 @@ interface StoredTitleFacts {
   mediaFolder: string | null;
   /** Its linked videos — `[]` for a copied title. */
   linkedVideos: LinkedVideo[];
+  /** Its genres' names, in held order. */
+  genres: string[];
+  /** The household's rating, 0 to 10; `null` unrated. */
+  rating: number | null;
+  /** TMDB's score, 0 to 10; `null` with none. */
+  tmdbScore: number | null;
 }
 
 export interface StoredLibraryMovie extends StoredTitleFacts {
@@ -84,6 +90,8 @@ interface TitleRow {
   library_folder_id: string | null;
   source_folder: string | null;
   media_folder: string | null;
+  rating: number | null;
+  tmdb_score: number | null;
 }
 
 interface MovieRow extends TitleRow {
@@ -123,7 +131,16 @@ export interface Titles {
   clearSeriesDetails(id: string): string[] | null;
 }
 
-const factsOf = (row: TitleRow, linkedVideos: LinkedVideo[]) => ({
+interface GenreNameRow {
+  title_id: string;
+  name: string;
+}
+
+const factsOf = (
+  row: TitleRow,
+  linkedVideos: LinkedVideo[],
+  genres: string[]
+) => ({
   id: row.id,
   title: row.title,
   year: row.year,
@@ -132,19 +149,23 @@ const factsOf = (row: TitleRow, linkedVideos: LinkedVideo[]) => ({
   sourceFolder: row.source_folder,
   mediaFolder: row.media_folder,
   linkedVideos,
+  genres,
+  rating: row.rating,
+  tmdbScore: row.tmdb_score,
 });
 
 export function createTitles(db: SqliteDatabase): Titles {
   const selectMovies = db.prepare(
     `SELECT m.id, m.title, m.year, m.library_folder_id, m.source_folder,
        m.source_file, m.media_folder, m.video_folder_id, m.video_path,
+       m.rating, m.tmdb_score,
        1 + (SELECT COUNT(*) FROM subtitles st WHERE st.movie_id = m.id) AS files,
        ${detailsStateSql('m', 'movies')} AS details
      FROM movies m ORDER BY m.title COLLATE NOCASE, m.id`
   );
   const selectSeries = db.prepare(
     `SELECT s.id, s.title, s.year, s.end_year, s.library_folder_id,
-       s.source_folder, s.media_folder,
+       s.source_folder, s.media_folder, s.rating, s.tmdb_score,
        (SELECT COUNT(DISTINCT e.season_number) FROM episodes e
          WHERE e.series_id = s.id) AS seasons,
        (SELECT COUNT(*) FROM episodes e WHERE e.series_id = s.id) AS episodes,
@@ -156,6 +177,25 @@ export function createTitles(db: SqliteDatabase): Titles {
      WHERE video_folder_id IS NOT NULL
      ORDER BY season_number, episode_number`
   );
+  const selectMovieGenreNames = db.prepare(
+    `SELECT mg.movie_id AS title_id, g.name FROM movie_genres mg
+     JOIN genres g ON g.id = mg.genre_id ORDER BY mg.movie_id, mg.position`
+  );
+  const selectSeriesGenreNames = db.prepare(
+    `SELECT sg.series_id AS title_id, g.name FROM series_genres sg
+     JOIN genres g ON g.id = sg.genre_id ORDER BY sg.series_id, sg.position`
+  );
+
+  /** Each title's genre names in held order, read once. */
+  function genreNames(rows: GenreNameRow[]): Map<string, string[]> {
+    const byTitle = new Map<string, string[]>();
+    for (const row of rows) {
+      const names = byTitle.get(row.title_id) ?? [];
+      names.push(row.name);
+      byTitle.set(row.title_id, names);
+    }
+    return byTitle;
+  }
 
   function libraryTitles(): StoredLibraryTitles {
     const linkedEpisodes = new Map<string, LinkedVideo[]>();
@@ -165,18 +205,30 @@ export function createTitles(db: SqliteDatabase): Titles {
       linkedEpisodes.set(row.series_id, videos);
     }
 
+    const movieGenres = genreNames(
+      selectMovieGenreNames.all() as GenreNameRow[]
+    );
+    const seriesGenres = genreNames(
+      selectSeriesGenreNames.all() as GenreNameRow[]
+    );
+
     const movies = (selectMovies.all() as MovieRow[]).map((row) => ({
       ...factsOf(
         row,
         row.video_folder_id === null
           ? []
-          : [{ folderId: row.video_folder_id, videoPath: row.video_path }]
+          : [{ folderId: row.video_folder_id, videoPath: row.video_path }],
+        movieGenres.get(row.id) ?? []
       ),
       sourceFile: row.source_file,
       files: row.files,
     }));
     const series = (selectSeries.all() as SeriesRow[]).map((row) => ({
-      ...factsOf(row, linkedEpisodes.get(row.id) ?? []),
+      ...factsOf(
+        row,
+        linkedEpisodes.get(row.id) ?? [],
+        seriesGenres.get(row.id) ?? []
+      ),
       endYear: row.end_year,
       seasons: row.seasons,
       episodes: row.episodes,

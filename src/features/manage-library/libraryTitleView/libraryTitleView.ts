@@ -51,22 +51,6 @@ export function titleRowView(title: LibraryTitle): TitleRowView {
   };
 }
 
-/**
- * Pure: the toolbar's summary beside a tab — _6 movies · 1 without details_,
- * the second part only when there is one.
- */
-export function tabSummary(
-  kind: LibraryTitle['kind'],
-  titles: readonly LibraryTitle[]
-): string {
-  const count =
-    kind === 'movie'
-      ? counted(titles.length, 'movie')
-      : `${titles.length} series`;
-  const bare = titles.filter((title) => title.details === 'none').length;
-  return bare === 0 ? count : `${count} · ${bare} without details`;
-}
-
 /** Where a **Title row**'s presses go, `addLeaving`'s precedent. */
 export interface TitlePaths {
   /** The **Movie form**'s edit of the title. */
@@ -90,13 +74,6 @@ export function titlePaths(title: LibraryTitle): TitlePaths {
         page: seriesPath(title.id),
         sync: enrichPath({ series: title.id, start: true }),
       };
-}
-
-/** Pure: the empty card's line for a tab of `kind` that holds nothing. */
-export function emptyLine(kind: LibraryTitle['kind']): string {
-  return kind === 'movie'
-    ? 'No movies in your library.'
-    : 'No series in your library.';
 }
 
 /** The **Clear dialog**'s words (log 47 Q13), `DeleteView`'s twin. */

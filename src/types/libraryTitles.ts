@@ -29,10 +29,23 @@ interface LibraryTitleBase {
   /** A copied title's Source folder in a Library folder, absolute; else `null`. */
   originalPath: string | null;
   details: DetailsState;
+  /**
+   * The **Library folder** it sits under in the **Library tree**: its own,
+   * else its first linked video's; `null` under _Added in FamilyFlix_.
+   */
+  libraryFolderId: string | null;
+  /** Its Title folder's name, else its Media folder's. */
+  folderName: string;
+  /** Its genres' names, in held order. */
+  genres: string[];
+  /** The household's rating, 0 to 10; `null` unrated. */
+  rating: number | null;
+  /** TMDB's score, 0 to 10; `null` with none. */
+  tmdbScore: number | null;
 }
 
 /**
- * One **Library title** as `GET /api/library-titles` answers it — a film with
+ * One **Library title** as `GET /api/library-tree` answers it: a film with
  * its file count, or a show with its Year range and counts.
  */
 export type LibraryTitle =
@@ -56,14 +69,38 @@ export type DeleteFacts = Pick<
 /** What `deleteView` reads off a title: a **Library title**'s, or a page's. */
 export type DeleteSubject = Pick<LibraryTitle, 'kind' | 'title'> & DeleteFacts;
 
-/** A film **Library title**, the Movies tab's row. */
+/** A film **Library title**. */
 export type LibraryMovieTitle = Extract<LibraryTitle, { kind: 'movie' }>;
 
-/** A show **Library title**, the Series tab's row. */
+/** A show **Library title**. */
 export type LibrarySeriesTitle = Extract<LibraryTitle, { kind: 'series' }>;
 
-/** The **Manage library page**'s one read: both tabs, each A–Z. */
-export interface LibraryTitles {
-  movies: LibraryMovieTitle[];
-  series: LibrarySeriesTitle[];
+/**
+ * One root of the **Library tree**: a listed **Library folder**, or, with
+ * `id: null`, _Added in FamilyFlix_ over the Managed media directory.
+ */
+export interface LibraryTreeFolder {
+  id: string | null;
+  /** Absolute. */
+  path: string;
+  /** Whether it could be read right now. */
+  reachable: boolean;
+  /** Whether a run has read it. */
+  scanned: boolean;
 }
+
+/**
+ * The **Library tree**'s one read: its roots, the listed folders in the order
+ * added then _Added in FamilyFlix_ when it holds a title; then every
+ * **Library title** A to Z, both kinds together.
+ */
+export interface LibraryTree {
+  folders: LibraryTreeFolder[];
+  titles: LibraryTitle[];
+}
+
+/**
+ * Which **Tree mode** a host draws the **Library tree** in: `manage` on
+ * Manage library, `pick` where titles are picked, `peek` on Library folders.
+ */
+export type TreeMode = 'manage' | 'pick' | 'peek';

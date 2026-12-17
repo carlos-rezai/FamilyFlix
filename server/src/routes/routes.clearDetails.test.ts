@@ -212,11 +212,11 @@ describe('POST /api/movies/:id/clear-details', () => {
     const echo = (await (
       await clear(api, 'movies', film.id)
     ).json()) as WireTitle;
-    const list = (await (
-      await fetch(`${api.baseUrl}/api/library-titles`)
-    ).json()) as { movies: WireTitle[] };
+    const tree = (await (
+      await fetch(`${api.baseUrl}/api/library-tree`)
+    ).json()) as { titles: WireTitle[] };
 
-    expect(echo).toEqual(list.movies[0]);
+    expect(echo).toEqual(tree.titles[0]);
   });
 
   it('clears the film’s row', async () => {
@@ -303,11 +303,11 @@ describe('POST /api/series/:id/clear-details', () => {
     const echo = (await (
       await clear(api, 'series', show.id)
     ).json()) as WireTitle;
-    const list = (await (
-      await fetch(`${api.baseUrl}/api/library-titles`)
-    ).json()) as { series: WireTitle[] };
+    const tree = (await (
+      await fetch(`${api.baseUrl}/api/library-tree`)
+    ).json()) as { titles: WireTitle[] };
 
-    expect(echo).toEqual(list.series[0]);
+    expect(echo).toEqual(tree.titles[0]);
   });
 
   it('removes the show’s art, its Season poster and its Still from managed storage', async () => {

@@ -192,5 +192,7 @@ export type {
   LibraryMovieTitle,
   LibrarySeriesTitle,
   LibraryTitle,
-  LibraryTitles,
+  LibraryTree,
+  LibraryTreeFolder,
+  TreeMode,
 } from './libraryTitles';

@@ -34,7 +34,7 @@ import { sandboxRoot } from '../test-support/sandboxRoot/sandboxRoot';
 import { idleLayoutFill } from '../test-support/idleLayoutFill/idleLayoutFill';
 import { idleFrameFill } from '../test-support/idleFrameFill/idleFrameFill';
 import { idleLibrarySheet } from '../test-support/idleLibrarySheet/idleLibrarySheet';
-import type { ImportRun, LibraryTitles } from '@/types';
+import type { ImportRun, LibraryTree } from '@/types';
 import { createLayoutFill } from '../import-export/createLayoutFill/createLayoutFill';
 
 const storages: LibraryStorage[] = [];
@@ -177,10 +177,12 @@ async function scanToReview(api: Api): Promise<ImportRun> {
 }
 
 async function filmTitles(api: Api): Promise<string[]> {
-  const response = await fetch(`${api.baseUrl}/api/library-titles`);
+  const response = await fetch(`${api.baseUrl}/api/library-tree`);
   expect(response.status).toBe(200);
-  const titles = (await response.json()) as LibraryTitles;
-  return titles.movies.map((m) => m.title).sort();
+  const tree = (await response.json()) as LibraryTree;
+  return tree.titles
+    .flatMap((t) => (t.kind === 'movie' ? [t.title] : []))
+    .sort();
 }
 
 describe('the Library folders list carries each folder’s left-out count', () => {
@@ -234,10 +236,12 @@ describe('Bring back: DELETE /api/library-folders/:id/left-out', () => {
     place(api.movies, 'Coco (2017)/Coco.mkv');
     place(api.movies, 'Heat (1995)/Heat.mkv');
     await scanToReview(api);
-    const titles = (await (
-      await fetch(`${api.baseUrl}/api/library-titles`)
-    ).json()) as LibraryTitles;
-    const coco = titles.movies.find((m) => m.title === 'Coco');
+    const tree = (await (
+      await fetch(`${api.baseUrl}/api/library-tree`)
+    ).json()) as LibraryTree;
+    const coco = tree.titles.find(
+      (t) => t.kind === 'movie' && t.title === 'Coco'
+    );
     expect(coco).toBeDefined();
     const removed = await fetch(`${api.baseUrl}/api/movies/${coco?.id}`, {
       method: 'DELETE',

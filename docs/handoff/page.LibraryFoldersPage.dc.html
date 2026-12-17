@@ -247,6 +247,34 @@
               </sc-if>
             </div>
 
+            <!-- Titles in these folders (step 67): the Library tree in peek mode, read-only. Each
+                 Library folder opens onto its Title folders, so a maintainer sees what a folder
+                 holds before scanning or removing it. Prototype note: the tree draws its own mock folders;
+                 in the app both read the same Library folders. -->
+            <div
+              style="
+                font-family: var(--font-sans);
+                font-size: 12px;
+                font-weight: 700;
+                letter-spacing: 0.9px;
+                text-transform: uppercase;
+                color: var(--color-text-faint);
+                margin: 0 0 12px 2px;
+              "
+            >
+              Titles in these folders
+            </div>
+            <div style="margin-bottom: 32px">
+              <dc-import
+                name="feat.LibraryTree"
+                mode="peek"
+                preset="overview"
+                height="460"
+                on-open-title="{{ lf.onOpenTitle }}"
+                hint-size="100%,540px"
+              ></dc-import>
+            </div>
+
             <!-- The group Scan: the Folder scan, no sheet. The shapes, the Import mode, the
                  TMDB box (Import setup's three, in setup's order), then the two presses:
                  Scan new folders over the New folders alone, Scan all folders over every one. -->

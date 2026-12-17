@@ -1,0 +1,48 @@
+import { useDisplayPreference } from '@/App/useDisplayPreference/useDisplayPreference';
+import type { TreeMode } from '@/types';
+import { TreeRow } from '../TreeRow/TreeRow';
+import { useLibraryTree } from '../useLibraryTree/useLibraryTree';
+import { Tree } from './LibraryTree.styles';
+
+export interface LibraryTreeProps {
+  /** The **Tree mode** its host draws it in. */
+  mode: TreeMode;
+}
+
+/**
+ * The **Library tree**: every **Library folder** a root, then _Added in
+ * FamilyFlix_ when it holds a title, each opening onto its Title folders,
+ * 25 at first then 50 more a press. **Blank until it lands**; all collapsed
+ * on arrival. Its rows are `libraryTreeView`'s, its state `useLibraryTree`'s.
+ */
+export function LibraryTree({ mode }: LibraryTreeProps) {
+  const { rows, toggle, showMore } = useLibraryTree();
+  const { tmdbRatings } = useDisplayPreference();
+
+  if (rows === null) {
+    return null;
+  }
+
+  return (
+    <Tree
+      role="tree"
+      aria-label="Library folders and their titles"
+      data-mode={mode}
+    >
+      {rows.map((row, index) => {
+        const next = rows[index + 1];
+        return (
+          <TreeRow
+            key={row.key}
+            row={row}
+            first={row.level === 1}
+            last={next === undefined || next.level === 1}
+            tmdbRatings={tmdbRatings === true}
+            onToggle={toggle}
+            onShowMore={showMore}
+          />
+        );
+      })}
+    </Tree>
+  );
+}

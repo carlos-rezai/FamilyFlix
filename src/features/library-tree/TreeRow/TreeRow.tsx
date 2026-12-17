@@ -1,0 +1,156 @@
+import { titleRowView } from '@/features/manage-library/libraryTitleView/libraryTitleView';
+import { ChevronRightIcon, FolderIcon, StarIcon } from '@/primitives';
+import {
+  titleRating,
+  type TreeRow as Row,
+} from '../libraryTreeView/libraryTreeView';
+import {
+  Badge,
+  Chevron,
+  Dot,
+  Faint,
+  Heading,
+  Item,
+  MainBody,
+  MainButton,
+  Meta,
+  MoreLabel,
+  Name,
+  Note,
+  Rating,
+  State,
+  Sub,
+  Text,
+  Tile,
+  Warn,
+  Year,
+} from './TreeRow.styles';
+
+export interface TreeRowProps {
+  /** The row drawn, `libraryTreeView`'s. */
+  row: Row;
+  /** Opens the first row of a root's group apart from the one above. */
+  first: boolean;
+  /** Closes its root's group. */
+  last: boolean;
+  /** _Fill in ratings from TMDB_: whether a TMDB score shows unrated. */
+  tmdbRatings: boolean;
+  /** A folder row's press: open it, or close it. */
+  onToggle: (key: string) => void;
+  /** _Show 50 more_'s press: draw `count` Title folders under the root. */
+  onShowMore: (key: string, count: number) => void;
+}
+
+/**
+ * One row of the **Library tree**, a `treeitem` at its level: a Library
+ * folder row (its path or _Added in FamilyFlix_, _N titles_ or _Not scanned
+ * yet_, _Can’t be reached right now_) that opens on a press; a Title folder
+ * row (the title, its year or **Year range**, `★ 7.4` by the **Shown
+ * rating**, its folder name, the badge, its counts, its **Details state**
+ * and, unreachable, the danger line); _Show 50 more_ with _N left_; or a
+ * note.
+ */
+export function TreeRow({
+  row,
+  first,
+  last,
+  tmdbRatings,
+  onToggle,
+  onShowMore,
+}: TreeRowProps) {
+  const folder = row.kind === 'folder';
+  return (
+    <Item
+      role="treeitem"
+      aria-level={row.level}
+      aria-expanded={folder ? row.open : undefined}
+      $level={row.level}
+      $folder={folder}
+      $first={first}
+      $last={last}
+    >
+      {row.kind === 'folder' ? (
+        <MainButton type="button" onClick={() => onToggle(row.key)}>
+          <Chevron aria-hidden="true" $open={row.open} $hidden={false}>
+            <ChevronRightIcon size={16} />
+          </Chevron>
+          <Tile aria-hidden="true" $folder>
+            <FolderIcon size={18} />
+          </Tile>
+          <Text>
+            <Heading>
+              <Name $mono={row.folder.id !== null}>{row.name}</Name>
+            </Heading>
+            <Meta>
+              {row.sub === null ? null : <Sub>{row.sub}</Sub>}
+              <span>{row.meta}</span>
+              {row.warn === null ? null : <Warn>{row.warn}</Warn>}
+            </Meta>
+          </Text>
+        </MainButton>
+      ) : null}
+
+      {row.kind === 'title' ? (
+        <TitleBody row={row} tmdbRatings={tmdbRatings} />
+      ) : null}
+
+      {row.kind === 'more' ? (
+        <MainButton
+          type="button"
+          onClick={() => onShowMore(row.folderKey, row.next)}
+        >
+          <MoreLabel>{row.label}</MoreLabel>
+          <Faint $size={13}>{row.left}</Faint>
+        </MainButton>
+      ) : null}
+
+      {row.kind === 'note' ? <Note $size={14}>{row.text}</Note> : null}
+    </Item>
+  );
+}
+
+/** A Title folder row's body, its words `titleRowView`'s. */
+function TitleBody({
+  row,
+  tmdbRatings,
+}: {
+  row: Extract<Row, { kind: 'title' }>;
+  tmdbRatings: boolean;
+}) {
+  const view = titleRowView(row.title);
+  const rating = titleRating(row.title, tmdbRatings);
+  return (
+    <MainBody>
+      <Chevron aria-hidden="true" $open={false} $hidden>
+        <ChevronRightIcon size={16} />
+      </Chevron>
+      <Tile aria-hidden="true" $folder={false}>
+        <FolderIcon size={16} />
+      </Tile>
+      <Text>
+        <Heading>
+          <Name $mono={false}>{row.title.title}</Name>
+          {view.year === null ? null : <Year>{view.year}</Year>}
+          {rating === null ? null : (
+            <Rating>
+              <StarIcon size={12} />
+              <span>{rating}</span>
+            </Rating>
+          )}
+        </Heading>
+        <Meta>
+          {row.title.folderName === '' ? null : (
+            <Sub>{row.title.folderName}</Sub>
+          )}
+          <Badge>{view.badge}</Badge>
+          <span>{view.files}</span>
+          <State>
+            <Dot $tone={view.dot.tone} aria-hidden="true" />
+            <span>{view.dot.label}</span>
+          </State>
+          {view.unreachable === null ? null : <Warn>{view.unreachable}</Warn>}
+        </Meta>
+      </Text>
+    </MainBody>
+  );
+}

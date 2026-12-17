@@ -37,7 +37,14 @@ import { sandboxRoot } from '../test-support/sandboxRoot/sandboxRoot';
 import { idleLayoutFill } from '../test-support/idleLayoutFill/idleLayoutFill';
 import { idleFrameFill } from '../test-support/idleFrameFill/idleFrameFill';
 import { idleLibrarySheet } from '../test-support/idleLibrarySheet/idleLibrarySheet';
-import type { Episode, ImportMode, ImportRun, LibraryTitles } from '@/types';
+import type {
+  Episode,
+  ImportMode,
+  ImportRun,
+  LibraryMovieTitle,
+  LibrarySeriesTitle,
+  LibraryTree,
+} from '@/types';
 import { createLayoutFill } from '../import-export/createLayoutFill/createLayoutFill';
 
 const storages: LibraryStorage[] = [];
@@ -181,10 +188,20 @@ async function scanToReview(api: Api, mode: ImportMode): Promise<ImportRun> {
   }
 }
 
-async function titles(api: Api): Promise<LibraryTitles> {
-  const response = await fetch(`${api.baseUrl}/api/library-titles`);
+/**
+ * The **Library tree**'s titles split by kind, as the retired
+ * `GET /api/library-titles` answered them.
+ */
+async function titles(
+  api: Api
+): Promise<{ movies: LibraryMovieTitle[]; series: LibrarySeriesTitle[] }> {
+  const response = await fetch(`${api.baseUrl}/api/library-tree`);
   expect(response.status).toBe(200);
-  return (await response.json()) as LibraryTitles;
+  const tree = (await response.json()) as LibraryTree;
+  return {
+    movies: tree.titles.flatMap((t) => (t.kind === 'movie' ? [t] : [])),
+    series: tree.titles.flatMap((t) => (t.kind === 'series' ? [t] : [])),
+  };
 }
 
 async function filmId(api: Api, title: string): Promise<string> {
