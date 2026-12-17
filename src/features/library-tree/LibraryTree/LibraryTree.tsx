@@ -3,6 +3,7 @@ import type { TreeMode } from '@/types';
 import { TreeRow } from '../TreeRow/TreeRow';
 import { TreeToolbar } from '../TreeToolbar/TreeToolbar';
 import { useLibraryTree } from '../useLibraryTree/useLibraryTree';
+import { useTreeFocus } from '../useTreeFocus/useTreeFocus';
 import { Tree } from './LibraryTree.styles';
 
 export interface LibraryTreeProps {
@@ -15,7 +16,8 @@ export interface LibraryTreeProps {
  * FamilyFlix_ when it holds a title, each opening onto its Title folders,
  * 25 at first then 50 more a press. **Blank until it lands**; all collapsed
  * on arrival, under its toolbar's search and filters. Its rows are
- * `libraryTreeView`'s, its state `useLibraryTree`'s.
+ * `libraryTreeView`'s, its state `useLibraryTree`'s, its one Tab stop and
+ * keys `useTreeFocus`'s.
  */
 export function LibraryTree({ mode }: LibraryTreeProps) {
   const {
@@ -29,6 +31,10 @@ export function LibraryTree({ mode }: LibraryTreeProps) {
     collapseAll,
   } = useLibraryTree();
   const { tmdbRatings } = useDisplayPreference();
+  const { active, register, onFocusRow, onKeyDown } = useTreeFocus(
+    rows,
+    toggle
+  );
 
   if (rows === null || toolbar === null) {
     return null;
@@ -48,6 +54,7 @@ export function LibraryTree({ mode }: LibraryTreeProps) {
         role="tree"
         aria-label="Library folders and their titles"
         data-mode={mode}
+        onKeyDown={onKeyDown}
       >
         {rows.map((row, index) => {
           const next = rows[index + 1];
@@ -60,6 +67,9 @@ export function LibraryTree({ mode }: LibraryTreeProps) {
               tmdbRatings={tmdbRatings === true}
               onToggle={toggle}
               onShowMore={showMore}
+              tabbable={row.key === active}
+              focusRef={register(row.key)}
+              onFocus={onFocusRow}
             />
           );
         })}

@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 
 import { FilterDropdown, PillTabs, SearchBar } from '@/components';
 import { Chip } from '@/primitives';
@@ -46,6 +46,22 @@ export function TreeToolbar({
     [onChange]
   );
   const [text, setText] = useSettledText(filter.search, settle);
+
+  // Leaving mid-typing (a press on a title) settles the search there, so the
+  // **Tree memory** keeps what the box showed.
+  const typed = useRef({ text, settled: filter.search, settle });
+  useEffect(() => {
+    typed.current = { text, settled: filter.search, settle };
+  });
+  useEffect(
+    () => () => {
+      const left = typed.current;
+      if (left.text !== left.settled) {
+        left.settle(left.text);
+      }
+    },
+    []
+  );
 
   const kinds: { value: TreeKind; label: string }[] = [
     { value: 'all', label: `All ${counts.all}` },

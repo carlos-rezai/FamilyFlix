@@ -40,6 +40,12 @@ export interface TreeRowProps {
   onToggle: (key: string) => void;
   /** _Show 50 more_'s press: draw `count` Title folders under the root. */
   onShowMore: (key: string, count: number) => void;
+  /** Whether it holds the tree's one Tab stop, the roving focus. */
+  tabbable: boolean;
+  /** Takes the row's focusable element, for the keys to move the focus to. */
+  focusRef: (element: HTMLElement | null) => void;
+  /** The row took the focus. */
+  onFocus: (key: string) => void;
 }
 
 /**
@@ -58,8 +64,12 @@ export function TreeRow({
   tmdbRatings,
   onToggle,
   onShowMore,
+  tabbable,
+  focusRef,
+  onFocus,
 }: TreeRowProps) {
   const folder = row.kind === 'folder';
+  const tabIndex = tabbable ? 0 : -1;
   return (
     <Item
       role="treeitem"
@@ -69,9 +79,15 @@ export function TreeRow({
       $folder={folder}
       $first={first}
       $last={last}
+      onFocus={() => onFocus(row.key)}
     >
       {row.kind === 'folder' ? (
-        <MainButton type="button" onClick={() => onToggle(row.key)}>
+        <MainButton
+          ref={focusRef}
+          type="button"
+          tabIndex={tabIndex}
+          onClick={() => onToggle(row.key)}
+        >
           <Chevron aria-hidden="true" $open={row.open} $hidden={false}>
             <ChevronRightIcon size={16} />
           </Chevron>
@@ -92,12 +108,19 @@ export function TreeRow({
       ) : null}
 
       {row.kind === 'title' ? (
-        <TitleBody row={row} tmdbRatings={tmdbRatings} />
+        <TitleBody
+          row={row}
+          tmdbRatings={tmdbRatings}
+          tabIndex={tabIndex}
+          focusRef={focusRef}
+        />
       ) : null}
 
       {row.kind === 'more' ? (
         <MainButton
+          ref={focusRef}
           type="button"
+          tabIndex={tabIndex}
           onClick={() => onShowMore(row.folderKey, row.next)}
         >
           <MoreLabel>{row.label}</MoreLabel>
@@ -114,14 +137,18 @@ export function TreeRow({
 function TitleBody({
   row,
   tmdbRatings,
+  tabIndex,
+  focusRef,
 }: {
   row: Extract<Row, { kind: 'title' }>;
   tmdbRatings: boolean;
+  tabIndex: number;
+  focusRef: (element: HTMLElement | null) => void;
 }) {
   const view = titleRowView(row.title);
   const rating = titleRating(row.title, tmdbRatings);
   return (
-    <MainBody>
+    <MainBody ref={focusRef} tabIndex={tabIndex}>
       <Chevron aria-hidden="true" $open={false} $hidden>
         <ChevronRightIcon size={16} />
       </Chevron>

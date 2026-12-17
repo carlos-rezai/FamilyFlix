@@ -50,17 +50,17 @@ const main = css`
   text-align: left;
   color: inherit;
   font: inherit;
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: inset 0 0 0 2px ${({ theme }) => theme.colors.focusRing};
+  }
 `;
 
 /** A row's press: a folder row's toggle, _Show more_'s page. */
 export const MainButton = styled.button`
   ${main}
   cursor: pointer;
-
-  &:focus-visible {
-    outline: none;
-    box-shadow: inset 0 0 0 2px ${({ theme }) => theme.colors.focusRing};
-  }
 `;
 
 /** A Title folder row's body: nothing to open until its files are read. */

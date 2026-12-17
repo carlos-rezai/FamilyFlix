@@ -1,4 +1,15 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import {
+  UNSAFE_NavigationContext as NavigationContext,
+  useLocation,
+} from 'react-router-dom';
 
 import type { LibraryTree } from '@/types';
 import { fetchLibraryTree } from '../api/api';
@@ -47,17 +58,70 @@ export interface LibraryTreeState {
 }
 
 /**
+ * The **Tree memory**: what the view has filtered, opened and paged, kept
+ * per history entry so Back finds the tree as it was left.
+ */
+interface TreeMemory {
+  filter: TreeFilter;
+  open: ReadonlySet<string>;
+  closed: ReadonlySet<string>;
+  shown: Readonly<Record<string, number>>;
+}
+
+const CLEAN: TreeMemory = {
+  filter: NO_FILTER,
+  open: new Set(),
+  closed: new Set(),
+  shown: {},
+};
+
+/**
+ * Each router's history, its entries' **Tree memory** by `location.key`, as
+ * `useRestoredScroll` keeps the scroll: a new visit is a new entry and starts
+ * clean. Held for as long as the app runs; never the URL, never
+ * `sessionStorage`.
+ */
+const memories = new WeakMap<object, Map<string, TreeMemory>>();
+
+/** The **Tree memory** of the entry drawn, and its writer. */
+function useTreeMemory(): [
+  TreeMemory,
+  (change: (held: TreeMemory) => TreeMemory) => void,
+] {
+  const { navigator } = useContext(NavigationContext);
+  const { key } = useLocation();
+  const entries = memories.get(navigator) ?? new Map<string, TreeMemory>();
+  memories.set(navigator, entries);
+
+  const [memory, setMemory] = useState<TreeMemory>(
+    () => entries.get(key) ?? CLEAN
+  );
+  // The writer keeps the entry's memory up to date at once, so a change made
+  // as the tree leaves (a search settled on unmount) is kept too.
+  const held = useRef(memory);
+  const update = useCallback(
+    (change: (current: TreeMemory) => TreeMemory) => {
+      const next = change(held.current);
+      held.current = next;
+      entries.set(key, next);
+      setMemory(next);
+    },
+    [entries, key]
+  );
+  return [memory, update];
+}
+
+/**
  * The **Library tree** a host draws: read once on mount (**Blank until it
- * lands**), every row closed on arrival, and what the view has opened, paged
- * and filtered since, laid out by `libraryTreeView`'s `treeRows`. A root
- * closed under a filter stays closed until the filter changes.
+ * lands**), every row closed on a new visit, and what the view has opened,
+ * paged and filtered since, laid out by `libraryTreeView`'s `treeRows` and
+ * kept in the **Tree memory**. A root closed under a filter stays closed
+ * until the filter changes.
  */
 export function useLibraryTree(): LibraryTreeState {
   const [tree, setTree] = useState<LibraryTree | null>(null);
-  const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
-  const [closed, setClosed] = useState<ReadonlySet<string>>(() => new Set());
-  const [shown, setShown] = useState<Readonly<Record<string, number>>>({});
-  const [filter, setFilter] = useState<TreeFilter>(NO_FILTER);
+  const [memory, update] = useTreeMemory();
+  const { filter, open, closed, shown } = memory;
 
   useEffect(() => {
     let live = true;
@@ -73,39 +137,45 @@ export function useLibraryTree(): LibraryTreeState {
     };
   }, []);
 
-  const filtering = isFiltering(filter);
-
   const toggle = useCallback(
     (key: string) => {
-      const flip = (held: ReadonlySet<string>) => {
-        const next = new Set(held);
+      const flip = (set: ReadonlySet<string>) => {
+        const next = new Set(set);
         if (!next.delete(key)) {
           next.add(key);
         }
         return next;
       };
-      if (filtering) {
-        setClosed(flip);
-      } else {
-        setOpen(flip);
-      }
+      update((held) =>
+        isFiltering(held.filter)
+          ? { ...held, closed: flip(held.closed) }
+          : { ...held, open: flip(held.open) }
+      );
     },
-    [filtering]
+    [update]
   );
 
-  const showMore = useCallback((key: string, count: number) => {
-    setShown((held) => ({ ...held, [key]: count }));
-  }, []);
+  const showMore = useCallback(
+    (key: string, count: number) => {
+      update((held) => ({ ...held, shown: { ...held.shown, [key]: count } }));
+    },
+    [update]
+  );
 
-  const changeFilter = useCallback((change: Partial<TreeFilter>) => {
-    setFilter((held) => ({ ...held, ...change }));
-    setClosed(new Set());
-  }, []);
+  const changeFilter = useCallback(
+    (change: Partial<TreeFilter>) => {
+      update((held) => ({
+        ...held,
+        filter: { ...held.filter, ...change },
+        closed: new Set(),
+      }));
+    },
+    [update]
+  );
 
   const clearFilters = useCallback(() => {
-    setFilter(NO_FILTER);
-    setClosed(new Set());
-  }, []);
+    update((held) => ({ ...held, filter: NO_FILTER, closed: new Set() }));
+  }, [update]);
 
   const roots = useMemo(
     () => (tree === null ? [] : tree.folders.map(folderKey)),
@@ -113,14 +183,16 @@ export function useLibraryTree(): LibraryTreeState {
   );
 
   const expandAll = useCallback(() => {
-    setOpen((held) => new Set([...held, ...roots]));
-    setClosed(new Set());
-  }, [roots]);
+    update((held) => ({
+      ...held,
+      open: new Set([...held.open, ...roots]),
+      closed: new Set(),
+    }));
+  }, [roots, update]);
 
   const collapseAll = useCallback(() => {
-    setOpen(new Set());
-    setClosed(new Set(roots));
-  }, [roots]);
+    update((held) => ({ ...held, open: new Set(), closed: new Set(roots) }));
+  }, [roots, update]);
 
   const rows = useMemo(
     () =>
