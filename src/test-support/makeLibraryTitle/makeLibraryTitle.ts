@@ -4,7 +4,8 @@ import type { LibraryMovieTitle, LibrarySeriesTitle } from '@/types';
  * A complete film **Library title** for a test, overriding only what that
  * test cares about — `makeEnrichmentRun`'s rule. The default is a copied film
  * the family added by hand: its Media folder as its path, no **Linked
- * files**, no original, its own details, one file.
+ * files**, no original, its own details, one file; under _Added in
+ * FamilyFlix_, named by its Media folder, unrated, with no genres.
  */
 export function makeLibraryMovie(
   overrides: Partial<LibraryMovieTitle> = {}
@@ -19,6 +20,11 @@ export function makeLibraryMovie(
     originalPath: null,
     details: 'own',
     files: 1,
+    libraryFolderId: null,
+    folderName: 'coco-2017',
+    genres: [],
+    rating: null,
+    tmdbScore: null,
     ...overrides,
   };
 }
@@ -42,6 +48,11 @@ export function makeLibrarySeries(
     details: 'own',
     seasons: 1,
     episodes: 8,
+    libraryFolderId: null,
+    folderName: 'bluey-2018',
+    genres: [],
+    rating: null,
+    tmdbScore: null,
     ...overrides,
   };
 }

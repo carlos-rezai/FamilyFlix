@@ -5,15 +5,20 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 import ManageLibraryPage from './ManageLibraryPage';
 import { SnackbarProvider } from '@/App/SnackbarProvider/SnackbarProvider';
+import { DisplayPreferenceContext } from '@/App/useDisplayPreference/useDisplayPreference';
 import { theme } from '@/styles/theme';
 import {
   LocationProbe,
   pathname,
 } from '@/test-support/LocationProbe/LocationProbe';
+import { makeDisplayPreferenceApi } from '@/test-support/makeDisplayPreferenceApi/makeDisplayPreferenceApi';
 import { okResponse } from '@/test-support/fakeResponse/fakeResponse';
 
 /**
- * 47 — Manage library, Phase 1: "the list, read-only" (issue #407).
+ * 47 — Manage library, Phase 1: "the list, read-only" (issue #407); 85 —
+ * Library tree, Phase 1 (issue #794): the organism now draws the **Library
+ * tree** off `GET /api/library-tree`, and a retired `?tab=` URL still opens
+ * it.
  *
  * `/settings/library` — composition only, `LibraryFoldersPage`'s shape: the
  * **Manage library page**'s organism in the **Maintainer surface**, at the
@@ -24,7 +29,7 @@ import { okResponse } from '@/test-support/fakeResponse/fakeResponse';
 beforeEach(() => {
   vi.stubGlobal(
     'fetch',
-    vi.fn(() => Promise.resolve(okResponse({ movies: [], series: [] })))
+    vi.fn(() => Promise.resolve(okResponse({ folders: [], titles: [] })))
   );
 });
 
@@ -39,14 +44,16 @@ function renderPage(
   return render(
     <MemoryRouter initialEntries={history} initialIndex={history.length - 1}>
       <ThemeProvider theme={theme}>
-        <SnackbarProvider>
-          <Routes>
-            <Route path="/" element={<p>the browse home</p>} />
-            <Route path="/settings" element={<p>the settings hub</p>} />
-            <Route path="/settings/library" element={<ManageLibraryPage />} />
-          </Routes>
-          <LocationProbe />
-        </SnackbarProvider>
+        <DisplayPreferenceContext.Provider value={makeDisplayPreferenceApi()}>
+          <SnackbarProvider>
+            <Routes>
+              <Route path="/" element={<p>the browse home</p>} />
+              <Route path="/settings" element={<p>the settings hub</p>} />
+              <Route path="/settings/library" element={<ManageLibraryPage />} />
+            </Routes>
+            <LocationProbe />
+          </SnackbarProvider>
+        </DisplayPreferenceContext.Provider>
       </ThemeProvider>
     </MemoryRouter>
   );
@@ -73,7 +80,13 @@ describe('ManageLibraryPage', () => {
     expect(
       screen.getByRole('heading', { level: 1, name: 'Manage library' })
     ).toBeDefined();
-    expect(await screen.findByText('No movies in your library.')).toBeDefined();
+    expect(await screen.findByText('No Library folders yet.')).toBeDefined();
+  });
+
+  it('still mounts the tree at a retired ?tab= URL', async () => {
+    renderPage(['/', '/settings', '/settings/library?tab=series']);
+
+    expect(await screen.findByText('No Library folders yet.')).toBeDefined();
   });
 
   it('draws the column at the one Page measure', () => {
