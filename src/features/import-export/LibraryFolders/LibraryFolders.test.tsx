@@ -7,6 +7,10 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { LibraryFolders } from './LibraryFolders';
 import type { LibraryFolder } from '@/types';
 import { theme } from '@/styles/theme';
+import { SnackbarProvider } from '@/App/SnackbarProvider/SnackbarProvider';
+import { DisplayPreferenceContext } from '@/App/useDisplayPreference/useDisplayPreference';
+import { makeDisplayPreferenceApi } from '@/test-support/makeDisplayPreferenceApi/makeDisplayPreferenceApi';
+import { withLibraryTree } from '@/test-support/withLibraryTree/withLibraryTree';
 import { comesBefore } from '@/test-support/comesBefore/comesBefore';
 import {
   LocationProbe,
@@ -44,7 +48,7 @@ let fetchMock: ReturnType<typeof vi.fn<FetchFn>>;
 
 beforeEach(() => {
   fetchMock = vi.fn<FetchFn>();
-  vi.stubGlobal('fetch', fetchMock);
+  vi.stubGlobal('fetch', withLibraryTree(fetchMock));
 });
 
 afterEach(() => {
@@ -125,23 +129,34 @@ function renderPage(
   return render(
     <MemoryRouter initialEntries={history} initialIndex={history.length - 1}>
       <ThemeProvider theme={theme}>
-        <Routes>
-          <Route path="/" element={<p>the browse home</p>} />
-          <Route path="/settings" element={<p>the settings hub</p>} />
-          <Route path="/settings/folders" element={<LibraryFolders />} />
-        </Routes>
-        <LocationProbe />
+        <DisplayPreferenceContext.Provider
+          value={makeDisplayPreferenceApi({ tmdbRatings: false })}
+        >
+          <SnackbarProvider>
+            <Routes>
+              <Route path="/" element={<p>the browse home</p>} />
+              <Route path="/settings" element={<p>the settings hub</p>} />
+              <Route path="/settings/folders" element={<LibraryFolders />} />
+            </Routes>
+            <LocationProbe />
+          </SnackbarProvider>
+        </DisplayPreferenceContext.Provider>
       </ThemeProvider>
     </MemoryRouter>
   );
 }
 
-const field = () => screen.getByRole('textbox') as HTMLInputElement;
+const field = () =>
+  screen.getByRole('textbox', { name: 'Folder path' }) as HTMLInputElement;
 const addButton = () => screen.getByRole('button', { name: 'Add' });
 
 /** Wait for the list to have loaded: the add row is drawn. */
 const loaded = () =>
-  waitFor(() => expect(screen.queryByRole('textbox')).not.toBeNull());
+  waitFor(() =>
+    expect(
+      screen.queryByRole('textbox', { name: 'Folder path' })
+    ).not.toBeNull()
+  );
 
 describe('LibraryFolders — the header', () => {
   it('draws Back and the heading Library folders', async () => {
@@ -164,7 +179,7 @@ describe('LibraryFolders — the header', () => {
     ).toBeDefined();
     expect(screen.queryByText('Folders')).toBeNull();
     expect(screen.queryByText('No folders yet.')).toBeNull();
-    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.queryByRole('textbox', { name: 'Folder path' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Add' })).toBeNull();
   });
 });

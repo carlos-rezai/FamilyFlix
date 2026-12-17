@@ -5,6 +5,10 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 import LibraryFoldersPage from './LibraryFoldersPage';
 import { theme } from '@/styles/theme';
+import { SnackbarProvider } from '@/App/SnackbarProvider/SnackbarProvider';
+import { DisplayPreferenceContext } from '@/App/useDisplayPreference/useDisplayPreference';
+import { makeDisplayPreferenceApi } from '@/test-support/makeDisplayPreferenceApi/makeDisplayPreferenceApi';
+import { withLibraryTree } from '@/test-support/withLibraryTree/withLibraryTree';
 import {
   LocationProbe,
   pathname,
@@ -22,9 +26,11 @@ import { okResponse } from '@/test-support/fakeResponse/fakeResponse';
 beforeEach(() => {
   vi.stubGlobal(
     'fetch',
-    vi.fn((input: RequestInfo | URL) =>
-      Promise.resolve(
-        okResponse(String(input) === '/api/tmdb/key' ? { key: null } : [])
+    withLibraryTree(
+      vi.fn((input: RequestInfo | URL) =>
+        Promise.resolve(
+          okResponse(String(input) === '/api/tmdb/key' ? { key: null } : [])
+        )
       )
     )
   );
@@ -41,12 +47,21 @@ function renderPage(
   return render(
     <MemoryRouter initialEntries={history} initialIndex={history.length - 1}>
       <ThemeProvider theme={theme}>
-        <Routes>
-          <Route path="/" element={<p>the browse home</p>} />
-          <Route path="/settings" element={<p>the settings hub</p>} />
-          <Route path="/settings/folders" element={<LibraryFoldersPage />} />
-        </Routes>
-        <LocationProbe />
+        <DisplayPreferenceContext.Provider
+          value={makeDisplayPreferenceApi({ tmdbRatings: false })}
+        >
+          <SnackbarProvider>
+            <Routes>
+              <Route path="/" element={<p>the browse home</p>} />
+              <Route path="/settings" element={<p>the settings hub</p>} />
+              <Route
+                path="/settings/folders"
+                element={<LibraryFoldersPage />}
+              />
+            </Routes>
+            <LocationProbe />
+          </SnackbarProvider>
+        </DisplayPreferenceContext.Provider>
       </ThemeProvider>
     </MemoryRouter>
   );

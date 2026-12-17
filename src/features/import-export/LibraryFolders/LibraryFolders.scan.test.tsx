@@ -8,6 +8,10 @@ import { LibraryFolders } from './LibraryFolders';
 import { Button, type ButtonProps } from '@/primitives';
 import type { LibraryFolder } from '@/types';
 import { theme } from '@/styles/theme';
+import { SnackbarProvider } from '@/App/SnackbarProvider/SnackbarProvider';
+import { DisplayPreferenceContext } from '@/App/useDisplayPreference/useDisplayPreference';
+import { makeDisplayPreferenceApi } from '@/test-support/makeDisplayPreferenceApi/makeDisplayPreferenceApi';
+import { withLibraryTree } from '@/test-support/withLibraryTree/withLibraryTree';
 import {
   LocationProbe,
   navigationType,
@@ -64,7 +68,7 @@ let fetchMock: ReturnType<typeof vi.fn<FetchFn>>;
 
 beforeEach(() => {
   fetchMock = vi.fn<FetchFn>();
-  vi.stubGlobal('fetch', fetchMock);
+  vi.stubGlobal('fetch', withLibraryTree(fetchMock));
 });
 
 afterEach(() => {
@@ -125,13 +129,19 @@ function renderPage(
   return render(
     <MemoryRouter initialEntries={history} initialIndex={history.length - 1}>
       <ThemeProvider theme={theme}>
-        <Routes>
-          <Route path="/" element={<p>the browse home</p>} />
-          <Route path="/settings" element={<p>the settings hub</p>} />
-          <Route path="/settings/folders" element={<LibraryFolders />} />
-          <Route path="/import" element={<p>the import screen</p>} />
-        </Routes>
-        <LocationProbe />
+        <DisplayPreferenceContext.Provider
+          value={makeDisplayPreferenceApi({ tmdbRatings: false })}
+        >
+          <SnackbarProvider>
+            <Routes>
+              <Route path="/" element={<p>the browse home</p>} />
+              <Route path="/settings" element={<p>the settings hub</p>} />
+              <Route path="/settings/folders" element={<LibraryFolders />} />
+              <Route path="/import" element={<p>the import screen</p>} />
+            </Routes>
+            <LocationProbe />
+          </SnackbarProvider>
+        </DisplayPreferenceContext.Provider>
       </ThemeProvider>
     </MemoryRouter>
   );

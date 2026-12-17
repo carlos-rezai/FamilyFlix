@@ -6,6 +6,10 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { LibraryFolders } from './LibraryFolders';
 import type { LibraryFolderView } from '@/types';
 import { theme } from '@/styles/theme';
+import { SnackbarProvider } from '@/App/SnackbarProvider/SnackbarProvider';
+import { DisplayPreferenceContext } from '@/App/useDisplayPreference/useDisplayPreference';
+import { makeDisplayPreferenceApi } from '@/test-support/makeDisplayPreferenceApi/makeDisplayPreferenceApi';
+import { EMPTY_LIBRARY_TREE } from '@/test-support/withLibraryTree/withLibraryTree';
 import {
   conflictResponse,
   createdResponse,
@@ -49,6 +53,9 @@ const { respond } = heldFetch((url, init) => {
   if ((init?.method ?? 'GET') !== 'GET') {
     return undefined;
   }
+  if (url === '/api/library-tree') {
+    return okResponse(EMPTY_LIBRARY_TREE);
+  }
   return url.includes('/api/tmdb/key')
     ? okResponse({ key: null })
     : okResponse([NEW_FOLDER]);
@@ -62,11 +69,17 @@ async function landed() {
   render(
     <MemoryRouter initialEntries={['/settings/folders']}>
       <ThemeProvider theme={theme}>
-        <Routes>
-          <Route path="/settings/folders" element={<LibraryFolders />} />
-          <Route path="/import" element={<p>the import screen</p>} />
-        </Routes>
-        <LocationProbe />
+        <DisplayPreferenceContext.Provider
+          value={makeDisplayPreferenceApi({ tmdbRatings: false })}
+        >
+          <SnackbarProvider>
+            <Routes>
+              <Route path="/settings/folders" element={<LibraryFolders />} />
+              <Route path="/import" element={<p>the import screen</p>} />
+            </Routes>
+            <LocationProbe />
+          </SnackbarProvider>
+        </DisplayPreferenceContext.Provider>
       </ThemeProvider>
     </MemoryRouter>
   );

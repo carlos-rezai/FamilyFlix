@@ -72,6 +72,11 @@ export interface TreeRowProps {
   tick?: RowTick | null;
   /** The row's tick pressed. */
   onTick?: () => void;
+  /**
+   * `peek` mode's: a Title folder row is a leaf, no chevron, whose press
+   * hands its title here instead of opening it.
+   */
+  onOpenTitle?: (title: LibraryTitle) => void;
 }
 
 /** What a Title folder row's ⋯ hands its title to. */
@@ -110,10 +115,13 @@ export function TreeRow({
   menu,
   tick,
   onTick,
+  onOpenTitle,
 }: TreeRowProps) {
   const folder = row.kind === 'folder';
   const opens =
-    row.kind === 'folder' || row.kind === 'title' || row.kind === 'season';
+    row.kind === 'folder' ||
+    (row.kind === 'title' && onOpenTitle === undefined) ||
+    row.kind === 'season';
   const tabIndex = tabbable ? 0 : -1;
   return (
     <Item
@@ -168,7 +176,12 @@ export function TreeRow({
           tmdbRatings={tmdbRatings}
           tabIndex={tabIndex}
           focusRef={focusRef}
-          onToggle={onToggle}
+          onPress={
+            onOpenTitle === undefined
+              ? () => onToggle(row.key)
+              : () => onOpenTitle(row.title)
+          }
+          leaf={onOpenTitle !== undefined}
         />
       ) : null}
 
@@ -299,13 +312,16 @@ function TitleBody({
   tmdbRatings,
   tabIndex,
   focusRef,
-  onToggle,
+  onPress,
+  leaf,
 }: {
   row: Extract<Row, { kind: 'title' }>;
   tmdbRatings: boolean;
   tabIndex: number;
   focusRef: (element: HTMLElement | null) => void;
-  onToggle: (key: string) => void;
+  onPress: () => void;
+  /** `peek` mode's: the row opens nothing, its chevron keeps its place. */
+  leaf: boolean;
 }) {
   const view = titleRowView(row.title);
   const rating = titleRating(row.title, tmdbRatings);
@@ -314,9 +330,9 @@ function TitleBody({
       ref={focusRef}
       type="button"
       tabIndex={tabIndex}
-      onClick={() => onToggle(row.key)}
+      onClick={onPress}
     >
-      <Chevron aria-hidden="true" $open={row.open} $hidden={false}>
+      <Chevron aria-hidden="true" $open={row.open} $hidden={leaf}>
         <ChevronRightIcon size={16} />
       </Chevron>
       <Tile aria-hidden="true" $folder={false}>

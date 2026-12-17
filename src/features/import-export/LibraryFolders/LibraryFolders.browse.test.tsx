@@ -7,6 +7,10 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { LibraryFolders } from './LibraryFolders';
 import type { LibraryFolder } from '@/types';
 import { theme } from '@/styles/theme';
+import { SnackbarProvider } from '@/App/SnackbarProvider/SnackbarProvider';
+import { DisplayPreferenceContext } from '@/App/useDisplayPreference/useDisplayPreference';
+import { makeDisplayPreferenceApi } from '@/test-support/makeDisplayPreferenceApi/makeDisplayPreferenceApi';
+import { withLibraryTree } from '@/test-support/withLibraryTree/withLibraryTree';
 import {
   createdResponse,
   okResponse,
@@ -36,7 +40,7 @@ let fetchMock: ReturnType<typeof vi.fn<FetchFn>>;
 
 beforeEach(() => {
   fetchMock = vi.fn<FetchFn>();
-  vi.stubGlobal('fetch', fetchMock);
+  vi.stubGlobal('fetch', withLibraryTree(fetchMock));
 });
 
 afterEach(() => {
@@ -101,9 +105,15 @@ function renderPage() {
   return render(
     <MemoryRouter initialEntries={['/settings/folders']}>
       <ThemeProvider theme={theme}>
-        <Routes>
-          <Route path="/settings/folders" element={<LibraryFolders />} />
-        </Routes>
+        <DisplayPreferenceContext.Provider
+          value={makeDisplayPreferenceApi({ tmdbRatings: false })}
+        >
+          <SnackbarProvider>
+            <Routes>
+              <Route path="/settings/folders" element={<LibraryFolders />} />
+            </Routes>
+          </SnackbarProvider>
+        </DisplayPreferenceContext.Provider>
       </ThemeProvider>
     </MemoryRouter>
   );
@@ -111,7 +121,11 @@ function renderPage() {
 
 /** Wait for the list to have loaded: the add row is drawn. */
 const loaded = () =>
-  waitFor(() => expect(screen.queryByRole('textbox')).not.toBeNull());
+  waitFor(() =>
+    expect(
+      screen.queryByRole('textbox', { name: 'Folder path' })
+    ).not.toBeNull()
+  );
 
 const browseButton = () => screen.getByRole('button', { name: 'Browse…' });
 
@@ -216,6 +230,9 @@ describe('LibraryFolders — Browse… under the Desktop shell', () => {
     expect(postedPaths()).toEqual([]);
     expect(screen.getAllByRole('button', { name: /^Remove / })).toHaveLength(1);
     expect(screen.queryByText(INSIDE)).toBeNull();
-    expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('');
+    expect(
+      (screen.getByRole('textbox', { name: 'Folder path' }) as HTMLInputElement)
+        .value
+    ).toBe('');
   });
 });

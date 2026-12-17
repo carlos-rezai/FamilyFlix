@@ -1,25 +1,38 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 
-import type { ImportMode, ScanScope } from '@/types';
+import type { ImportMode, LibraryTitle, ScanScope } from '@/types';
 import { useGoBack } from '@/hooks/useGoBack/useGoBack';
 import { Button } from '@/primitives';
+import { moviePath, seriesPath } from '@/utils';
+import { LibraryTree } from '@/features/library-tree/LibraryTree/LibraryTree';
 import { EnrichCheckCard, ImportModeChoice, PageHeader } from '@/components';
 import { FolderListEditor } from '../FolderListEditor/FolderListEditor';
 import { FolderShapes } from '../FolderShapes/FolderShapes';
 import { useFolderScan } from '../useFolderScan/useFolderScan';
 import { useKeyStored } from '@/hooks/useKeyStored/useKeyStored';
 import { useLibraryFolders } from '../useLibraryFolders/useLibraryFolders';
-import { GroupHeading, ScanActions, ScanStack } from './LibraryFolders.styles';
+import {
+  GroupHeading,
+  Peek,
+  ScanActions,
+  ScanStack,
+} from './LibraryFolders.styles';
 
 /** The `EnrichCheckCard`'s keyed hint on the group Scan — the scan's own. */
 const ENRICH_HINT =
   'Runs straight after the scan, over everything it brings in. Needs the internet.';
 
+/** The peek's height, the prototype's: it scrolls within it. */
+const PEEK_HEIGHT = 460;
+
 /**
  * The **Library folders page**'s organism: the maintainer header — Back,
  * **Library folders** and the lede — over the group **Folders**, the
  * `FolderListEditor`: the Folder rows with their ✕, the add row, and
- * _Browse…_ in the desktop app. Then
+ * _Browse…_ in the desktop app. Then _Titles in these folders_: the
+ * **Library tree** in `peek` mode, scrolling within 460px, a Title folder's
+ * press pushing its movie or series page. Then
  * the group **Scan**: _What the scanner accepts_, the **Import mode** (Link on
  * every mount), the `EnrichCheckCard` with the scan's own keyed hint, and
  * two presses side by side: **Scan new folders** (`primary`, disabled with no
@@ -43,6 +56,11 @@ export function LibraryFolders() {
   const [enrich, setEnrich] = useState(false);
   const [mode, setMode] = useState<ImportMode>('link');
   const keySet = useKeyStored();
+  const navigate = useNavigate();
+  const openTitle = (title: LibraryTitle) =>
+    navigate(
+      title.kind === 'movie' ? moviePath(title.id) : seriesPath(title.id)
+    );
 
   return (
     <>
@@ -56,6 +74,15 @@ export function LibraryFolders() {
         <>
           <GroupHeading>Folders</GroupHeading>
           <FolderListEditor {...library} folders={folders} />
+
+          <GroupHeading>Titles in these folders</GroupHeading>
+          <Peek>
+            <LibraryTree
+              mode="peek"
+              height={PEEK_HEIGHT}
+              onOpenTitle={openTitle}
+            />
+          </Peek>
 
           <GroupHeading>Scan</GroupHeading>
           <ScanStack>

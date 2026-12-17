@@ -6,6 +6,10 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { LibraryFolders } from './LibraryFolders';
 import type { LibraryFolder } from '@/types';
 import { theme } from '@/styles/theme';
+import { SnackbarProvider } from '@/App/SnackbarProvider/SnackbarProvider';
+import { DisplayPreferenceContext } from '@/App/useDisplayPreference/useDisplayPreference';
+import { makeDisplayPreferenceApi } from '@/test-support/makeDisplayPreferenceApi/makeDisplayPreferenceApi';
+import { EMPTY_LIBRARY_TREE } from '@/test-support/withLibraryTree/withLibraryTree';
 import {
   createdResponse,
   okResponse,
@@ -54,9 +58,12 @@ function refusedResponse(status: number, error: string): Response {
   } as unknown as Response;
 }
 
-const { respond } = heldFetch((_url, init) =>
-  (init?.method ?? 'GET') === 'POST' ? undefined : okResponse([])
-);
+const { respond } = heldFetch((url, init) => {
+  if ((init?.method ?? 'GET') === 'POST') {
+    return undefined;
+  }
+  return okResponse(url === '/api/library-tree' ? EMPTY_LIBRARY_TREE : []);
+});
 
 afterEach(() => {
   vi.useRealTimers();
@@ -74,13 +81,23 @@ async function typedKids() {
   render(
     <MemoryRouter initialEntries={['/settings/folders']}>
       <ThemeProvider theme={theme}>
-        <Routes>
-          <Route path="/settings/folders" element={<LibraryFolders />} />
-        </Routes>
+        <DisplayPreferenceContext.Provider
+          value={makeDisplayPreferenceApi({ tmdbRatings: false })}
+        >
+          <SnackbarProvider>
+            <Routes>
+              <Route path="/settings/folders" element={<LibraryFolders />} />
+            </Routes>
+          </SnackbarProvider>
+        </DisplayPreferenceContext.Provider>
       </ThemeProvider>
     </MemoryRouter>
   );
-  await waitFor(() => expect(screen.queryByRole('textbox')).not.toBeNull());
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('textbox', { name: 'Folder path' })
+    ).not.toBeNull()
+  );
   fireEvent.change(screen.getByRole('textbox', { name: 'Folder path' }), {
     target: { value: KIDS.path },
   });

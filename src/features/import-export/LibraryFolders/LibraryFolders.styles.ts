@@ -25,3 +25,8 @@ export const ScanActions = styled.div`
   flex-wrap: wrap;
   gap: 12px;
 `;
+
+/** _Titles in these folders_' box: the prototype's 32px before the Scan. */
+export const Peek = styled.div`
+  margin-bottom: 32px;
+`;

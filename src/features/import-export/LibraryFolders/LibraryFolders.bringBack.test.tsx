@@ -7,6 +7,10 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { LibraryFolders } from './LibraryFolders';
 import type { LibraryFolderView } from '@/types';
 import { theme } from '@/styles/theme';
+import { SnackbarProvider } from '@/App/SnackbarProvider/SnackbarProvider';
+import { DisplayPreferenceContext } from '@/App/useDisplayPreference/useDisplayPreference';
+import { makeDisplayPreferenceApi } from '@/test-support/makeDisplayPreferenceApi/makeDisplayPreferenceApi';
+import { withLibraryTree } from '@/test-support/withLibraryTree/withLibraryTree';
 import {
   noContentResponse,
   okResponse,
@@ -33,7 +37,7 @@ let fetchMock: ReturnType<typeof vi.fn<FetchFn>>;
 
 beforeEach(() => {
   fetchMock = vi.fn<FetchFn>();
-  vi.stubGlobal('fetch', fetchMock);
+  vi.stubGlobal('fetch', withLibraryTree(fetchMock));
 });
 
 afterEach(() => {
@@ -71,9 +75,15 @@ function renderPage() {
   return render(
     <MemoryRouter initialEntries={['/settings/folders']}>
       <ThemeProvider theme={theme}>
-        <Routes>
-          <Route path="/settings/folders" element={<LibraryFolders />} />
-        </Routes>
+        <DisplayPreferenceContext.Provider
+          value={makeDisplayPreferenceApi({ tmdbRatings: false })}
+        >
+          <SnackbarProvider>
+            <Routes>
+              <Route path="/settings/folders" element={<LibraryFolders />} />
+            </Routes>
+          </SnackbarProvider>
+        </DisplayPreferenceContext.Provider>
       </ThemeProvider>
     </MemoryRouter>
   );

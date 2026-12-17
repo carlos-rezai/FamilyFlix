@@ -11,7 +11,7 @@ import { TreeToolbar } from '../TreeToolbar/TreeToolbar';
 import type { TreeRow as TreeRowView } from '../libraryTreeView/libraryTreeView';
 import { useLibraryTree } from '../useLibraryTree/useLibraryTree';
 import { useTreeFocus } from '../useTreeFocus/useTreeFocus';
-import { Tree } from './LibraryTree.styles';
+import { Scroll, Tree } from './LibraryTree.styles';
 
 export interface LibraryTreeProps {
   /** The **Tree mode** its host draws it in. */
@@ -24,6 +24,10 @@ export interface LibraryTreeProps {
   onSyncMany?: (titles: LibraryTitle[]) => void;
   /** The toolbar's _Library folders_, `manage` mode's. */
   onOpenFolders?: () => void;
+  /** A Title folder's press, `peek` mode's: the host opens its page. */
+  onOpenTitle?: (title: LibraryTitle) => void;
+  /** Above 0, the tree scrolls within this many pixels. */
+  height?: number;
 }
 
 /** A dialog open over titles: one title's, or the **Pick**'s. */
@@ -53,6 +57,8 @@ const named = (titles: readonly LibraryTitle[]) =>
  * folder and Title folder rows; once one title is picked the **Bulk bar**
  * opens the same two dialogs over the **Pick**. A write that lands closes
  * its dialog with its `success` notice; a refused one leaves it open, live.
+ * In `peek` mode it is read-only: a Title folder row is a leaf whose press
+ * hands its title to `onOpenTitle`; with a `height` it scrolls within it.
  * The organism holds only which dialog is open, and for which titles.
  */
 export function LibraryTree({
@@ -61,6 +67,8 @@ export function LibraryTree({
   onSync,
   onSyncMany,
   onOpenFolders,
+  onOpenTitle,
+  height = 0,
 }: LibraryTreeProps) {
   const {
     rows,
@@ -129,34 +137,39 @@ export function LibraryTree({
         selecting={selecting}
         onToggleSelect={mode === 'manage' ? toggleSelect : undefined}
       />
-      <Tree
-        role="tree"
-        aria-label="Library folders and their titles"
-        aria-multiselectable={selecting || undefined}
-        data-mode={mode}
-        onKeyDown={onKeyDown}
-      >
-        {rows.map((row, index) => {
-          const next = rows[index + 1];
-          return (
-            <TreeRow
-              key={row.key}
-              row={row}
-              first={row.level === 1}
-              last={next === undefined || next.level === 1}
-              tmdbRatings={tmdbRatings === true}
-              onToggle={toggle}
-              onShowMore={showMore}
-              tabbable={row.key === active}
-              focusRef={register(row.key)}
-              onFocus={onFocusRow}
-              menu={menu}
-              tick={ticks === null ? undefined : (ticks[row.key] ?? null)}
-              onTick={() => onTick(row)}
-            />
-          );
-        })}
-      </Tree>
+      <Scroll $height={height}>
+        <Tree
+          role="tree"
+          aria-label="Library folders and their titles"
+          aria-multiselectable={selecting || undefined}
+          data-mode={mode}
+          onKeyDown={onKeyDown}
+        >
+          {rows.map((row, index) => {
+            const next = rows[index + 1];
+            return (
+              <TreeRow
+                key={row.key}
+                row={row}
+                first={row.level === 1}
+                last={next === undefined || next.level === 1}
+                tmdbRatings={tmdbRatings === true}
+                onToggle={toggle}
+                onShowMore={showMore}
+                tabbable={row.key === active}
+                focusRef={register(row.key)}
+                onFocus={onFocusRow}
+                menu={menu}
+                tick={ticks === null ? undefined : (ticks[row.key] ?? null)}
+                onTick={() => onTick(row)}
+                onOpenTitle={
+                  mode === 'peek' ? (title) => onOpenTitle?.(title) : undefined
+                }
+              />
+            );
+          })}
+        </Tree>
+      </Scroll>
 
       {bulk === null ? null : (
         <BulkBar
