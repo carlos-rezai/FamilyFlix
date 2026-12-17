@@ -1,6 +1,7 @@
 import { useDisplayPreference } from '@/App/useDisplayPreference/useDisplayPreference';
 import type { TreeMode } from '@/types';
 import { TreeRow } from '../TreeRow/TreeRow';
+import { TreeToolbar } from '../TreeToolbar/TreeToolbar';
 import { useLibraryTree } from '../useLibraryTree/useLibraryTree';
 import { Tree } from './LibraryTree.styles';
 
@@ -13,36 +14,56 @@ export interface LibraryTreeProps {
  * The **Library tree**: every **Library folder** a root, then _Added in
  * FamilyFlix_ when it holds a title, each opening onto its Title folders,
  * 25 at first then 50 more a press. **Blank until it lands**; all collapsed
- * on arrival. Its rows are `libraryTreeView`'s, its state `useLibraryTree`'s.
+ * on arrival, under its toolbar's search and filters. Its rows are
+ * `libraryTreeView`'s, its state `useLibraryTree`'s.
  */
 export function LibraryTree({ mode }: LibraryTreeProps) {
-  const { rows, toggle, showMore } = useLibraryTree();
+  const {
+    rows,
+    toolbar,
+    toggle,
+    showMore,
+    changeFilter,
+    clearFilters,
+    expandAll,
+    collapseAll,
+  } = useLibraryTree();
   const { tmdbRatings } = useDisplayPreference();
 
-  if (rows === null) {
+  if (rows === null || toolbar === null) {
     return null;
   }
 
   return (
-    <Tree
-      role="tree"
-      aria-label="Library folders and their titles"
-      data-mode={mode}
-    >
-      {rows.map((row, index) => {
-        const next = rows[index + 1];
-        return (
-          <TreeRow
-            key={row.key}
-            row={row}
-            first={row.level === 1}
-            last={next === undefined || next.level === 1}
-            tmdbRatings={tmdbRatings === true}
-            onToggle={toggle}
-            onShowMore={showMore}
-          />
-        );
-      })}
-    </Tree>
+    <>
+      <TreeToolbar
+        mode={mode}
+        toolbar={toolbar}
+        onChange={changeFilter}
+        onClear={clearFilters}
+        onExpandAll={expandAll}
+        onCollapseAll={collapseAll}
+      />
+      <Tree
+        role="tree"
+        aria-label="Library folders and their titles"
+        data-mode={mode}
+      >
+        {rows.map((row, index) => {
+          const next = rows[index + 1];
+          return (
+            <TreeRow
+              key={row.key}
+              row={row}
+              first={row.level === 1}
+              last={next === undefined || next.level === 1}
+              tmdbRatings={tmdbRatings === true}
+              onToggle={toggle}
+              onShowMore={showMore}
+            />
+          );
+        })}
+      </Tree>
+    </>
   );
 }

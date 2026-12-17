@@ -7,6 +7,49 @@ export interface TreeView {
   open: ReadonlySet<string>;
   /** How many Title folders each open root draws, by its key; 25 unset. */
   shown: Readonly<Record<string, number>>;
+  /** The keys of the roots closed under the filter on: drawn closed there. */
+  closed?: ReadonlySet<string>;
+}
+
+/** The kind pill's three: _All_, _Movies_, _Series_. */
+export type TreeKind = 'all' | 'movie' | 'series';
+
+/** What the **Library tree**'s toolbar narrows it to. */
+export interface TreeFilter {
+  /** The settled search, matched in the title alone, case folded. */
+  search: string;
+  kind: TreeKind;
+  /** The genre, at any place in a title's genres; `null` for _All Genres_. */
+  genre: string | null;
+  /** _No details_: a title whose **Details state** is `none`. */
+  noDetails: boolean;
+  /** _Can’t be reached_: a title whose linked files can't be read. */
+  unreachable: boolean;
+}
+
+/** No filter on: every title. */
+export const NO_FILTER: TreeFilter = {
+  search: '',
+  kind: 'all',
+  genre: null,
+  noDetails: false,
+  unreachable: false,
+};
+
+/** The searched part of a title, marked in its own case. */
+export interface TitleHit {
+  before: string;
+  match: string;
+  after: string;
+}
+
+/** The pill's and the chips' counts, over the whole library. */
+export interface TreeCounts {
+  all: number;
+  movies: number;
+  series: number;
+  noDetails: number;
+  unreachable: number;
 }
 
 /** A root: a listed **Library folder**, or _Added in FamilyFlix_. */
@@ -33,6 +76,8 @@ export interface TitleTreeRow {
   level: 2;
   title: LibraryTitle;
   open: boolean;
+  /** The search's place in the title; `null` without a search. */
+  hit: TitleHit | null;
 }
 
 /** _Show 50 more_, a root's next page of Title folders. */
@@ -68,10 +113,113 @@ export const FIRST_PAGE = 25;
 export const PAGE = 50;
 
 const counted = (count: number, word: string) =>
-  `${count} ${word}${count === 1 ? '' : 's'}`;
+  `${count.toLocaleString('en-US')} ${word}${count === 1 ? '' : 's'}`;
+
+const folded = (search: string) => search.trim().toLowerCase();
+
+/** Whether any part of `filter` is on. */
+export function isFiltering(filter: TreeFilter): boolean {
+  return (
+    folded(filter.search) !== '' ||
+    filter.kind !== 'all' ||
+    filter.genre !== null ||
+    filter.noDetails ||
+    filter.unreachable
+  );
+}
+
+/**
+ * Pure: whether `title` passes `filter`: the search in its title alone, case
+ * folded; its kind; the genre at any place in its genres; and, either chip
+ * on, a title meeting either.
+ */
+export function matchesFilter(
+  title: LibraryTitle,
+  filter: TreeFilter
+): boolean {
+  const search = folded(filter.search);
+  if (search !== '' && !title.title.toLowerCase().includes(search)) {
+    return false;
+  }
+  if (filter.kind !== 'all' && title.kind !== filter.kind) {
+    return false;
+  }
+  if (filter.genre !== null && !title.genres.includes(filter.genre)) {
+    return false;
+  }
+  if (filter.noDetails || filter.unreachable) {
+    return (
+      (filter.noDetails && title.details === 'none') ||
+      (filter.unreachable && title.linkedFiles === 'unreachable')
+    );
+  }
+  return true;
+}
+
+/** The search's first place in `title`, in the title's own case. */
+function titleHit(title: string, search: string): TitleHit | null {
+  const term = folded(search);
+  const at = term === '' ? -1 : title.toLowerCase().indexOf(term);
+  if (at < 0) {
+    return null;
+  }
+  return {
+    before: title.slice(0, at),
+    match: title.slice(at, at + term.length),
+    after: title.slice(at + term.length),
+  };
+}
+
+/** Pure: the pill's and the chips' counts, over the whole library. */
+export function treeCounts(tree: LibraryTree): TreeCounts {
+  const counts: TreeCounts = {
+    all: 0,
+    movies: 0,
+    series: 0,
+    noDetails: 0,
+    unreachable: 0,
+  };
+  for (const title of tree.titles) {
+    counts.all += 1;
+    if (title.kind === 'movie') {
+      counts.movies += 1;
+    } else {
+      counts.series += 1;
+    }
+    if (title.details === 'none') {
+      counts.noDetails += 1;
+    }
+    if (title.linkedFiles === 'unreachable') {
+      counts.unreachable += 1;
+    }
+  }
+  return counts;
+}
+
+/** Pure: every genre a held title has, once each, A to Z. */
+export function treeGenres(tree: LibraryTree): string[] {
+  const genres = new Set(tree.titles.flatMap((title) => title.genres));
+  return [...genres].sort((a, b) => a.localeCompare(b));
+}
+
+/**
+ * Pure: the toolbar's summary: _37 of 1,439 titles_ under a filter, else
+ * _1,439 titles in 7 folders_, the listed Library folders alone.
+ */
+export function treeSummary(tree: LibraryTree, filter: TreeFilter): string {
+  const total = tree.titles.length;
+  if (isFiltering(filter)) {
+    const matches = tree.titles.filter((title) =>
+      matchesFilter(title, filter)
+    ).length;
+    return `${matches.toLocaleString('en-US')} of ${counted(total, 'title')}`;
+  }
+  const folders = tree.folders.filter((folder) => folder.id !== null).length;
+  return `${counted(total, 'title')} in ${counted(folders, 'folder')}`;
+}
 
 /** A root's key: its folder id, or _Added in FamilyFlix_'s own. */
-const folderKey = (folder: LibraryTreeFolder) =>
+export const folderKey = (folder: LibraryTreeFolder): string =>
   folder.id === null ? 'f:added' : `f:${folder.id}`;
 
 /**
@@ -80,8 +228,17 @@ const folderKey = (folder: LibraryTreeFolder) =>
  * root its Title folders at level 2 in the read's order: the first 25, then
  * _Show 50 more_ with _N left_ while titles remain. An open root with none is
  * a note row; a tree with no roots is the one note _No Library folders yet._
+ *
+ * Under a filter only matches are drawn and paged, each its hit marked;
+ * a root without one hides and a root with one is drawn open unless closed
+ * under the filter, its count _12 of 530 titles_. Nothing matching is the
+ * one note _No titles match. Clear the filters to see every folder._
  */
-export function treeRows(tree: LibraryTree, view: TreeView): TreeRow[] {
+export function treeRows(
+  tree: LibraryTree,
+  view: TreeView,
+  filter: TreeFilter = NO_FILTER
+): TreeRow[] {
   if (tree.folders.length === 0) {
     return [
       {
@@ -100,10 +257,19 @@ export function treeRows(tree: LibraryTree, view: TreeView): TreeRow[] {
     byFolder.set(title.libraryFolderId, held);
   }
 
-  return tree.folders.flatMap((folder): TreeRow[] => {
+  const filtering = isFiltering(filter);
+  const rows = tree.folders.flatMap((folder): TreeRow[] => {
     const key = folderKey(folder);
-    const titles = byFolder.get(folder.id) ?? [];
-    const open = view.open.has(key);
+    const whole = byFolder.get(folder.id) ?? [];
+    const titles = filtering
+      ? whole.filter((title) => matchesFilter(title, filter))
+      : whole;
+    if (filtering && titles.length === 0) {
+      return [];
+    }
+    const open = filtering
+      ? !(view.closed?.has(key) ?? false)
+      : view.open.has(key);
     const row: FolderTreeRow = {
       kind: 'folder',
       key,
@@ -111,9 +277,11 @@ export function treeRows(tree: LibraryTree, view: TreeView): TreeRow[] {
       folder,
       name: folder.id === null ? 'Added in FamilyFlix' : folder.path,
       sub: folder.id === null ? folder.path : null,
-      meta: folder.scanned
-        ? counted(titles.length, 'title')
-        : 'Not scanned yet',
+      meta: !folder.scanned
+        ? 'Not scanned yet'
+        : filtering
+          ? `${titles.length.toLocaleString('en-US')} of ${counted(whole.length, 'title')}`
+          : counted(titles.length, 'title'),
       warn: folder.reachable ? null : 'Can’t be reached right now',
       open,
     };
@@ -142,6 +310,7 @@ export function treeRows(tree: LibraryTree, view: TreeView): TreeRow[] {
         level: 2,
         title,
         open: false,
+        hit: titleHit(title.title, filter.search),
       })
     );
     const left = titles.length - drawn.length;
@@ -163,6 +332,18 @@ export function treeRows(tree: LibraryTree, view: TreeView): TreeRow[] {
       },
     ];
   });
+
+  if (filtering && rows.length === 0) {
+    return [
+      {
+        kind: 'note',
+        key: 'n:none',
+        level: 1,
+        text: 'No titles match. Clear the filters to see every folder.',
+      },
+    ];
+  }
+  return rows;
 }
 
 /**

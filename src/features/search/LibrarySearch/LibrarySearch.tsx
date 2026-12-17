@@ -1,7 +1,7 @@
 import { SearchBar } from '@/components';
 import { useLibraryTab } from '@/hooks/useLibraryTab/useLibraryTab';
 import { useLibraryQuery } from '../useLibraryQuery/useLibraryQuery';
-import { useSettledText } from '../useSettledText/useSettledText';
+import { useSettledText } from '@/hooks/useSettledText/useSettledText';
 
 /**
  * The header's search control — the `headerStart` slot of `MainLayout`.

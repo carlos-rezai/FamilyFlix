@@ -10,6 +10,7 @@ import {
   Dot,
   Faint,
   Heading,
+  Hit,
   Item,
   MainBody,
   MainButton,
@@ -45,7 +46,7 @@ export interface TreeRowProps {
  * One row of the **Library tree**, a `treeitem` at its level: a Library
  * folder row (its path or _Added in FamilyFlix_, _N titles_ or _Not scanned
  * yet_, _Can’t be reached right now_) that opens on a press; a Title folder
- * row (the title, its year or **Year range**, `★ 7.4` by the **Shown
+ * row (the title, the search's hit marked, its year or **Year range**, `★ 7.4` by the **Shown
  * rating**, its folder name, the badge, its counts, its **Details state**
  * and, unreachable, the danger line); _Show 50 more_ with _N left_; or a
  * note.
@@ -129,7 +130,17 @@ function TitleBody({
       </Tile>
       <Text>
         <Heading>
-          <Name $mono={false}>{row.title.title}</Name>
+          <Name $mono={false}>
+            {row.hit === null ? (
+              row.title.title
+            ) : (
+              <>
+                {row.hit.before}
+                <Hit>{row.hit.match}</Hit>
+                {row.hit.after}
+              </>
+            )}
+          </Name>
           {view.year === null ? null : <Year>{view.year}</Year>}
           {rating === null ? null : (
             <Rating>

@@ -2,7 +2,7 @@ import { useParams } from 'react-router-dom';
 
 import { SearchBar } from '@/components';
 import { useGenreQuery } from '../useGenreQuery/useGenreQuery';
-import { useSettledText } from '../useSettledText/useSettledText';
+import { useSettledText } from '@/hooks/useSettledText/useSettledText';
 import { Slot } from './GenreSearch.styles';
 
 /**

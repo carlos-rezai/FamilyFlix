@@ -209,3 +209,12 @@ export const Faint = styled.span<{ $size: number }>`
 export const Note = styled(Faint)`
   padding-left: 4px;
 `;
+
+/** The searched part of a title, on the accent's soft wash. */
+export const Hit = styled.mark`
+  padding: 0;
+  border-radius: 3px;
+  background: ${({ theme }) => theme.colors.accentSoft};
+  box-shadow: 0 0 0 1px ${({ theme }) => theme.colors.accentLine};
+  color: inherit;
+`;
