@@ -6,6 +6,7 @@ import type {
   ExportFormat,
   ExportResult,
   ExportSummary,
+  TitlePick,
 } from '@/types';
 import { fetchExportSummary, startExport } from '../api/api';
 import { folderBridge } from '@/api/folderBridge/folderBridge';
@@ -55,6 +56,17 @@ export interface ExportState {
   refusal: ExportFieldRefusal | null;
   /** What a `201` answered — **Export ready**; `null` until then. */
   result: ExportResult | null;
+  /**
+   * _What to export_: `false` for _The whole library_, on every open; `true`
+   * for _Choose titles…_, which exports only the **Pick**.
+   */
+  choosing: boolean;
+  /** The **Pick** _Choose titles…_' tree holds: nothing, on every open. */
+  pick: TitlePick;
+  /** Choose _Choose titles…_ (`true`) or _The whole library_ (`false`). */
+  setChoosing: (choosing: boolean) => void;
+  /** A tick in the tree: the Pick it makes. */
+  setPick: (pick: TitlePick) => void;
   chooseFormat: (format: ExportFormat) => void;
   /** Take what was typed into _Save to_; the default never writes over it. */
   setDestination: (destination: string) => void;
@@ -71,12 +83,16 @@ export interface ExportState {
   /** Turn the _Subtitles_ toggle on or off. */
   setSubtitles: (subtitles: boolean) => void;
   /**
-   * Ask the server to write the export into _Save to_. A `201` sets `result`,
+   * Ask the server to write the export into _Save to_, naming the **Pick**
+   * only while _Choose titles…_ is chosen. A `201` sets `result`,
    * a `400` sets `refusal` and keeps the idle face, and any other failure
    * leaves the dialog as it was — so this resolves rather than rejects.
    */
   exportLibrary: () => Promise<void>;
 }
+
+/** The **Pick** before a tick: no titles. */
+const NO_PICK: TitlePick = { movieIds: [], seriesIds: [] };
 
 /**
  * What the **Export dialog** holds, from the moment it opens: the format, the
@@ -84,7 +100,7 @@ export interface ExportState {
  * refused or has written the **Export folder**.
  *
  * `open` is the reset: each opening puts the hook back to `csv`, images on,
- * subtitles off, idle, nothing typed, refused or written, and fetches a fresh
+ * subtitles off, the whole library and nothing picked, idle, nothing typed, refused or written, and fetches a fresh
  * summary. The summary's `defaultDestination` fills _Save to_ and its
  * `defaultName` the **Folder name field** once it lands, each never over what
  * was typed into it first — `useTmdbKey`'s rule. A summary or an export that
@@ -102,6 +118,8 @@ export function useExport(open: boolean): ExportState {
   const { phase: exporting, run } = useDelayedBusy();
   const [refusal, setRefusal] = useState<ExportFieldRefusal | null>(null);
   const [result, setResult] = useState<ExportResult | null>(null);
+  const [choosing, setChoosing] = useState(false);
+  const [pick, setPick] = useState<TitlePick>(NO_PICK);
 
   // Which opening is current. Bumped as each opening ends — on close, and on
   // unmount — so an answer that arrives for an earlier opening can tell it is
@@ -129,6 +147,8 @@ export function useExport(open: boolean): ExportState {
     setSubtitles(false);
     setRefusal(null);
     setResult(null);
+    setChoosing(false);
+    setPick(NO_PICK);
 
     fetchExportSummary().then(
       (landed) => {
@@ -188,6 +208,7 @@ export function useExport(open: boolean): ExportState {
           images,
           subtitles,
           name,
+          ...(choosing ? { pick } : {}),
         })
       );
       if (opening.current !== current) {
@@ -202,7 +223,7 @@ export function useExport(open: boolean): ExportState {
     } catch {
       // Any other failure leaves the dialog as it was: the button comes back.
     }
-  }, [run, format, destination, images, subtitles, name]);
+  }, [run, format, destination, images, subtitles, name, choosing, pick]);
 
   return {
     format,
@@ -214,6 +235,10 @@ export function useExport(open: boolean): ExportState {
     exporting,
     refusal,
     result,
+    choosing,
+    pick,
+    setChoosing,
+    setPick,
     chooseFormat,
     setDestination,
     setName,

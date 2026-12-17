@@ -59,6 +59,11 @@ export interface ModalProps {
    * change, so it keeps its own size and pops in once.
    */
   loader?: string;
+  /**
+   * The 600px card, scrolling within the viewport, where the prototype draws
+   * one (the **Export dialog**); otherwise 520px.
+   */
+  wide?: boolean;
   /** The card's body, below the header — or, `bare`, the whole card. */
   children: ReactNode;
 }
@@ -110,6 +115,7 @@ export function Modal({
   bare = false,
   locked = false,
   loader,
+  wide = false,
   children,
 }: ModalProps) {
   const titleId = useId();
@@ -214,6 +220,7 @@ export function Modal({
         aria-label={bare ? title : undefined}
         aria-labelledby={bare ? undefined : titleId}
         tabIndex={-1}
+        $wide={wide}
         aria-busy={busy ? 'true' : undefined}
       >
         <Face $hidden={busy}>

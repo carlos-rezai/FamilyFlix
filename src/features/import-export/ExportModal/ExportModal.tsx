@@ -15,6 +15,7 @@ import {
   SHEET_COLUMNS,
   type ExportFormat,
 } from '@/types';
+import { LibraryTree } from '@/features/library-tree/LibraryTree/LibraryTree';
 import { useExport } from '../useExport/useExport';
 import {
   Actions,
@@ -37,7 +38,9 @@ import {
   PathRow,
   Refusal,
   SectionLabel,
+  Targets,
   TickCircle,
+  TreeSlot,
 } from './ExportModal.styles';
 
 export interface ExportModalProps {
@@ -85,14 +88,19 @@ const folderNameOf = (path: string): string =>
  * the folder glyph and a destination refusal under it; _Folder name_ — the
  * heading with the titles count at its right end, then a mono field with the
  * folder glyph holding the **Export name**, and a name refusal under it;
- * _Include_, the _Images_ row and its Toggle, on every open, then the
+ * _What to export_, _The whole library_ on every open or _Choose titles…_,
+ * which opens the **Library tree** in `pick` mode under the cards, scrolling
+ * within 300px; _Include_, the _Images_ row and its Toggle, on every open, then the
  * _Subtitles_ row, off; _Columns included_ over the **Sheet
  * columns** as pills — a list, not controls; _Export as CSV_ / _Export as
- * Excel_ beside _Cancel_. Then **Export ready**, swapped inside the same card
+ * Excel_ (_Export N titles_ while choosing, disabled with none picked)
+ * beside _Cancel_. Then **Export ready**, swapped inside the same card
  * as the one **Bare modal** so the pop-in runs once: the tick, the heading,
  * the folder written and where, and _Done_.
  *
- * The dialog owns `useExport`. The count is `null` until the summary lands
+ * The dialog is the 600px wide Modal, which scrolls. The dialog owns
+ * `useExport`, the **Pick** with it. Choosing titles, the count is the
+ * Pick's; otherwise it is `null` until the summary lands
  * and absent on screen while so — it never blocks the export, and a done face
  * reached without one leaves the clause out rather than a hole in. The button
  * locks from the press and reads _Exporting…_ once the export has run 300ms,
@@ -111,6 +119,10 @@ export function ExportModal({ open, onClose }: ExportModalProps) {
     exporting,
     refusal,
     result,
+    choosing,
+    pick,
+    setChoosing,
+    setPick,
     chooseFormat,
     setDestination,
     setName,
@@ -120,14 +132,17 @@ export function ExportModal({ open, onClose }: ExportModalProps) {
     exportLibrary,
   } = useExport(open);
   const formatLabelId = useId();
-  const count =
-    summary === null
+  const targetLabelId = useId();
+  const picked = pick.movieIds.length + pick.seriesIds.length;
+  const count = choosing
+    ? titleLabel(picked)
+    : summary === null
       ? null
       : titleLabel(summary.movieCount + summary.seriesCount);
 
   if (result !== null) {
     return (
-      <Modal open={open} bare title="Export ready" onClose={onClose}>
+      <Modal open={open} bare wide title="Export ready" onClose={onClose}>
         <Done>
           <TickCircle>
             <CheckIcon size={32} />
@@ -153,6 +168,7 @@ export function ExportModal({ open, onClose }: ExportModalProps) {
       title="Export library"
       subtitle="Save your whole collection: details, artwork and all."
       icon={<DownloadIcon size={22} />}
+      wide
       onClose={onClose}
     >
       <div>
@@ -218,6 +234,34 @@ export function ExportModal({ open, onClose }: ExportModalProps) {
       </div>
 
       <div>
+        <SectionLabel id={targetLabelId}>What to export</SectionLabel>
+        <Targets role="radiogroup" aria-labelledby={targetLabelId}>
+          <ChoiceCard
+            label="The whole library"
+            line="Every title in every Library folder"
+            checked={!choosing}
+            onSelect={() => setChoosing(false)}
+          />
+          <ChoiceCard
+            label="Choose titles…"
+            line="Pick them folder by folder"
+            checked={choosing}
+            onSelect={() => setChoosing(true)}
+          />
+        </Targets>
+        {choosing ? (
+          <TreeSlot>
+            <LibraryTree
+              mode="pick"
+              height={300}
+              pick={pick}
+              onPick={setPick}
+            />
+          </TreeSlot>
+        ) : null}
+      </div>
+
+      <div>
         <SectionLabel>Include</SectionLabel>
         <IncludeCard>
           <IncludeRow>
@@ -266,7 +310,12 @@ export function ExportModal({ open, onClose }: ExportModalProps) {
           _Exporting…_ only once the export has run 300ms. The cards and
           Cancel stay live. */}
         <Button
-          label={FORMAT_COPY[format].button}
+          label={
+            choosing
+              ? `Export ${titleLabel(picked)}`
+              : FORMAT_COPY[format].button
+          }
+          disabled={choosing && picked === 0}
           busyLabel="Exporting…"
           busy={exporting}
           variant="primary"

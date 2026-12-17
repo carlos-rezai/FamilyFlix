@@ -4,7 +4,8 @@ import styled from 'styled-components';
 export { PathRow, Refusal } from '../pathField.styles';
 
 /**
- * A section's heading — _Format_, _Save to_, _Folder name_, _Include_,
+ * A section's heading — _Format_, _Save to_, _Folder name_, _What to
+ * export_, _Include_,
  * _Columns included_: 13px semibold in the dim ink.
  */
 export const SectionLabel = styled.div`
@@ -19,6 +20,18 @@ export const SectionLabel = styled.div`
 export const Formats = styled.div`
   display: flex;
   gap: 10px;
+`;
+
+/** _What to export_'s two cards, wrapping 12px apart. */
+export const Targets = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+`;
+
+/** _Choose titles…_' **Library tree**, 12px under the cards. */
+export const TreeSlot = styled.div`
+  margin-top: 12px;
 `;
 
 /**

@@ -6,6 +6,8 @@
  * See `docs/PRDs/14-export.md` and `docs/PRDs/31-export-options.md`.
  */
 
+import type { TitlePick } from './libraryTitles';
+
 /**
  * The formats an export can be asked for — the wire's own names, which are
  * also the route's last segment and the file's extension. An `as const` list
@@ -115,6 +117,11 @@ export interface StartExport {
   images: boolean;
   /** Whether subtitle files travel beside the sheet. */
   subtitles: boolean;
+  /**
+   * The **Pick** the Export narrows to: only these titles and their sheet
+   * rows travel. Absent, the whole library.
+   */
+  pick?: TitlePick;
 }
 
 /**
