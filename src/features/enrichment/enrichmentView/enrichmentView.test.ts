@@ -379,6 +379,28 @@ describe('finishLabel — review’s Finish', () => {
   });
 });
 
+// 85 — Library tree, Phase 5 (issue #798): a one-title Sync opened from
+// Manage library (`from: 'manage'`) returns to the tree, not to the title.
+describe('finishLabel — a Sync opened from Manage library', () => {
+  it('reads Back to Manage library for a movie', () => {
+    expect(finishLabel({ kind: 'movie', id: 'm1' }, 'manage')).toBe(
+      'Back to Manage library'
+    );
+  });
+
+  it('reads Back to Manage library for a series', () => {
+    expect(finishLabel({ kind: 'series', id: 's1' }, 'manage')).toBe(
+      'Back to Manage library'
+    );
+  });
+
+  it('still goes back to the title with no from', () => {
+    expect(finishLabel({ kind: 'movie', id: 'm1' }, undefined)).toBe(
+      'Back to the movie'
+    );
+  });
+});
+
 // 42 — Review at scale refactor (issue #366): the Kind filter graduated to
 // `utils/kindFilter`; the Sync review keeps its own words and order.
 describe('the Sync review’s Kind filter — its words and order', () => {

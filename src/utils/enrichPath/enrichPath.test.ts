@@ -116,3 +116,47 @@ describe('parseEnrichQuery', () => {
     expect(readBack('/enrich?movie=')).toEqual({ movie: '' });
   });
 });
+
+/**
+ * 85 — Library tree, Phase 5: "one title's ⋯ menu" (issue #798).
+ *
+ * `enrichPath` carries `from: 'manage'`, the Sync opened from Manage library:
+ * written `from=manage` after the rest, and read back by `parseEnrichQuery`,
+ * any other `from` ignored.
+ */
+describe('enrichPath with from', () => {
+  it('writes from=manage after a one-movie Sync started on arrival', () => {
+    expect(enrichPath({ movie: 'm1', start: true, from: 'manage' })).toBe(
+      '/enrich?movie=m1&start=1&from=manage'
+    );
+  });
+
+  it('writes from=manage after a one-series Sync started on arrival', () => {
+    expect(enrichPath({ series: 's1', start: true, from: 'manage' })).toBe(
+      '/enrich?series=s1&start=1&from=manage'
+    );
+  });
+
+  it('writes no from when none is given', () => {
+    expect(enrichPath({ movie: 'm1', start: true })).not.toContain('from');
+  });
+
+  it('reads from=manage back beside a movie and start', () => {
+    expect(
+      readBack(enrichPath({ movie: 'm1', start: true, from: 'manage' }))
+    ).toEqual({ movie: 'm1', start: true, from: 'manage' });
+  });
+
+  it('reads from=manage back once start is dropped', () => {
+    expect(readBack('/enrich?series=s1&from=manage')).toEqual({
+      series: 's1',
+      from: 'manage',
+    });
+  });
+
+  it('ignores a from other than manage', () => {
+    expect(readBack('/enrich?movie=m1&from=settings')).toEqual({
+      movie: 'm1',
+    });
+  });
+});

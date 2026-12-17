@@ -13,6 +13,7 @@ import {
 } from '@/test-support/LocationProbe/LocationProbe';
 import { makeDisplayPreferenceApi } from '@/test-support/makeDisplayPreferenceApi/makeDisplayPreferenceApi';
 import { okResponse } from '@/test-support/fakeResponse/fakeResponse';
+import { stubScrollMetrics } from '@/test-support/stubScrollMetrics/stubScrollMetrics';
 
 /**
  * 47 — Manage library, Phase 1: "the list, read-only" (issue #407); 85 —
@@ -102,5 +103,48 @@ describe('ManageLibraryPage', () => {
 
     expect(pathname()).toBe('/settings');
     expect(screen.getByText('the settings hub')).toBeDefined();
+  });
+});
+
+/**
+ * 85 — Library tree, Phase 5: "one title's ⋯ menu" (issue #798).
+ *
+ * Manage library passes `MaintainerLayout` its `backToTop`: the existing
+ * **Back-to-top** Fab over the sheet once it is past the **Scroll
+ * threshold**, a long tree's way home.
+ */
+describe('ManageLibraryPage — Back to top', () => {
+  stubScrollMetrics(6390);
+
+  /** The sheet: the nearest box around the heading that scrolls. */
+  function sheet(): HTMLElement {
+    let node = screen.getByRole('heading', {
+      level: 1,
+      name: 'Manage library',
+    }).parentElement;
+    while (node && getComputedStyle(node).overflowY !== 'auto') {
+      node = node.parentElement;
+    }
+    if (!node) throw new Error('no scrolling sheet');
+    return node;
+  }
+
+  const fab = () => screen.queryByRole('button', { name: 'Back to top' });
+
+  it('draws no Fab at the top of the page', async () => {
+    renderPage(['/', '/settings', '/settings/library?fresh=top']);
+    await screen.findByText('No Library folders yet.');
+
+    expect(fab()).toBeNull();
+  });
+
+  it('draws the Fab once the page is scrolled past the threshold', async () => {
+    renderPage(['/', '/settings', '/settings/library?fresh=past']);
+    await screen.findByText('No Library folders yet.');
+
+    sheet().scrollTop = 1240;
+    fireEvent.scroll(sheet());
+
+    expect(fab()).not.toBeNull();
   });
 });

@@ -1,17 +1,19 @@
 // @vitest-environment node
 //
-// 47 — Manage library, Phase 3: "Clear details" (issue #409).
+// 47 — Manage library, Phase 3: "Clear details" (issue #409); 85 — Library
+// tree, Phase 5: "one title's ⋯ menu" (issue #798).
 //
-// `POST /api/movies/:id/clear-details` and `POST /api/series/:id/clear-details`
-// → `200 LibraryTitle`, the echo the **Title row** redraws from — its
-// **Details state** `none` — and `404` for an id that kind does not hold. The
-// route calls `clearMovieDetails` / `clearSeriesDetails`, one transaction each,
-// then removes the **Stored paths** they let go from managed storage: **row
-// first, then bytes, best-effort**, the delete's rule. Everything else under
-// the title's Media folder — the video, the subtitles — stays.
+// `POST /api/library-tree/clear-details`, body a `TitlePick` (`{ movieIds,
+// seriesIds }`) → `200 LibraryTree`: every picked title cleared by the bulk
+// **Clear details** domain unit, **row first, then bytes, best-effort**, and
+// the **Library tree** answered as it now stands. One title's Clear is a
+// one-title Pick. Everything else under a title's Media folder (the video,
+// the subtitles) stays. `POST /api/movies/:id/clear-details` and
+// `POST /api/series/:id/clear-details` are retired: gone, `404`, clearing
+// nothing.
 //
 // Over a real listener, a real `:memory:` library and a sandboxed media root,
-// `routes.libraryTitles`' harness.
+// `routes.libraryTree`' harness.
 
 import express from 'express';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
@@ -173,7 +175,19 @@ function syncedShow(api: Api) {
   return show;
 }
 
-const clear = (api: Api, kind: 'movies' | 'series', id: string) =>
+interface Pick {
+  movieIds?: string[];
+  seriesIds?: string[];
+}
+
+const clear = (api: Api, pick: Pick) =>
+  fetch(`${api.baseUrl}/api/library-tree/clear-details`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ movieIds: [], seriesIds: [], ...pick }),
+  });
+
+const retiredClear = (api: Api, kind: 'movies' | 'series', id: string) =>
   fetch(`${api.baseUrl}/api/${kind}/${encodeURIComponent(id)}/clear-details`, {
     method: 'POST',
   });
@@ -187,16 +201,25 @@ interface WireTitle {
   details: string;
 }
 
-describe('POST /api/movies/:id/clear-details', () => {
-  it('answers 200 with the redrawn Library title, its details none', async () => {
+interface WireTree {
+  folders: unknown[];
+  titles: WireTitle[];
+}
+
+const readTree = async (api: Api) =>
+  (await (await fetch(`${api.baseUrl}/api/library-tree`)).json()) as WireTree;
+
+describe('POST /api/library-tree/clear-details — one film', () => {
+  it('answers 200 with the Library tree, the film’s details none', async () => {
     const api = freshApi();
     const film = syncedFilm(api);
 
-    const response = await clear(api, 'movies', film.id);
+    const response = await clear(api, { movieIds: [film.id] });
 
     expect(response.status).toBe(200);
-    const body = (await response.json()) as WireTitle;
-    expect(body).toMatchObject({
+    const body = (await response.json()) as WireTree;
+    expect(body.titles).toHaveLength(1);
+    expect(body.titles[0]).toMatchObject({
       kind: 'movie',
       id: film.id,
       title: 'Coco',
@@ -205,25 +228,23 @@ describe('POST /api/movies/:id/clear-details', () => {
     });
   });
 
-  it('echoes the row the list read would draw now', async () => {
+  it('answers the tree the read would draw now', async () => {
     const api = freshApi();
     const film = syncedFilm(api);
+    syncedShow(api);
 
-    const echo = (await (
-      await clear(api, 'movies', film.id)
-    ).json()) as WireTitle;
-    const tree = (await (
-      await fetch(`${api.baseUrl}/api/library-tree`)
-    ).json()) as { titles: WireTitle[] };
+    const answer = (await (
+      await clear(api, { movieIds: [film.id] })
+    ).json()) as WireTree;
 
-    expect(echo).toEqual(tree.titles[0]);
+    expect(answer).toEqual(await readTree(api));
   });
 
   it('clears the film’s row', async () => {
     const api = freshApi();
     const film = syncedFilm(api);
 
-    await clear(api, 'movies', film.id);
+    await clear(api, { movieIds: [film.id] });
 
     const cleared = api.storage.getMovie(film.id)!;
     expect(cleared.tmdbId).toBeNull();
@@ -235,7 +256,7 @@ describe('POST /api/movies/:id/clear-details', () => {
     const api = freshApi();
     const film = syncedFilm(api);
 
-    await clear(api, 'movies', film.id);
+    await clear(api, { movieIds: [film.id] });
 
     expect(held(api, 'coco-2017/poster.jpg')).toBe(false);
     expect(held(api, 'coco-2017/backdrop.jpg')).toBe(false);
@@ -245,48 +266,43 @@ describe('POST /api/movies/:id/clear-details', () => {
     const api = freshApi();
     const film = syncedFilm(api);
 
-    await clear(api, 'movies', film.id);
+    await clear(api, { movieIds: [film.id] });
 
     expect(held(api, 'coco-2017/coco.mkv')).toBe(true);
     expect(held(api, 'coco-2017/coco.en.srt')).toBe(true);
   });
 
-  it('still answers 200 when a let-go file is already gone — best-effort', async () => {
+  it('still answers 200 when a let-go file is already gone: best-effort', async () => {
     const api = freshApi();
     const film = syncedFilm(api);
     api.storage.enrichMovie(film.id, { posterPath: 'coco-2017/missing.jpg' });
 
-    const response = await clear(api, 'movies', film.id);
+    const response = await clear(api, { movieIds: [film.id] });
 
     expect(response.status).toBe(200);
     expect(api.storage.getMovie(film.id)?.posterPath).toBeNull();
   });
 
-  it('answers 404 for an id the library does not hold', async () => {
-    const api = freshApi();
-
-    expect((await clear(api, 'movies', 'nope')).status).toBe(404);
-  });
-
-  it('answers 404 for a series’ id', async () => {
+  it('leaves a series named under movieIds as it was', async () => {
     const api = freshApi();
     const show = syncedShow(api);
 
-    expect((await clear(api, 'movies', show.id)).status).toBe(404);
+    await clear(api, { movieIds: [show.id] });
+
     expect(api.storage.getSeries(show.id)?.tmdbId).toBe(82728);
   });
 });
 
-describe('POST /api/series/:id/clear-details', () => {
-  it('answers 200 with the redrawn Library title, its details none', async () => {
+describe('POST /api/library-tree/clear-details — one series', () => {
+  it('answers 200 with the Library tree, the show’s details none', async () => {
     const api = freshApi();
     const show = syncedShow(api);
 
-    const response = await clear(api, 'series', show.id);
+    const response = await clear(api, { seriesIds: [show.id] });
 
     expect(response.status).toBe(200);
-    const body = (await response.json()) as WireTitle;
-    expect(body).toMatchObject({
+    const body = (await response.json()) as WireTree;
+    expect(body.titles[0]).toMatchObject({
       kind: 'series',
       id: show.id,
       title: 'Bluey',
@@ -296,25 +312,11 @@ describe('POST /api/series/:id/clear-details', () => {
     });
   });
 
-  it('echoes the row the list read would draw now', async () => {
-    const api = freshApi();
-    const show = syncedShow(api);
-
-    const echo = (await (
-      await clear(api, 'series', show.id)
-    ).json()) as WireTitle;
-    const tree = (await (
-      await fetch(`${api.baseUrl}/api/library-tree`)
-    ).json()) as { titles: WireTitle[] };
-
-    expect(echo).toEqual(tree.titles[0]);
-  });
-
   it('removes the show’s art, its Season poster and its Still from managed storage', async () => {
     const api = freshApi();
     const show = syncedShow(api);
 
-    await clear(api, 'series', show.id);
+    await clear(api, { seriesIds: [show.id] });
 
     for (const file of [
       'bluey/poster.jpg',
@@ -330,22 +332,61 @@ describe('POST /api/series/:id/clear-details', () => {
     const api = freshApi();
     const show = syncedShow(api);
 
-    await clear(api, 'series', show.id);
+    await clear(api, { seriesIds: [show.id] });
 
     expect(held(api, 'bluey/season-01/e01.mkv')).toBe(true);
   });
 
-  it('answers 404 for an id the library does not hold', async () => {
-    const api = freshApi();
-
-    expect((await clear(api, 'series', 'nope')).status).toBe(404);
-  });
-
-  it('answers 404 for a film’s id', async () => {
+  it('leaves a film named under seriesIds as it was', async () => {
     const api = freshApi();
     const film = syncedFilm(api);
 
-    expect((await clear(api, 'series', film.id)).status).toBe(404);
+    await clear(api, { seriesIds: [film.id] });
+
     expect(api.storage.getMovie(film.id)?.tmdbId).toBe(354912);
+  });
+});
+
+describe('POST /api/library-tree/clear-details — a pick of both kinds', () => {
+  it('clears every picked title in one request', async () => {
+    const api = freshApi();
+    const film = syncedFilm(api);
+    const show = syncedShow(api);
+
+    const response = await clear(api, {
+      movieIds: [film.id],
+      seriesIds: [show.id],
+    });
+
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as WireTree;
+    expect(body.titles.map((title) => [title.title, title.details])).toEqual([
+      ['Bluey', 'none'],
+      ['Coco', 'none'],
+    ]);
+  });
+});
+
+describe('the per-id clear-details routes — retired', () => {
+  it('POST /api/movies/:id/clear-details is gone: 404, the film untouched', async () => {
+    const api = freshApi();
+    const film = syncedFilm(api);
+
+    const response = await retiredClear(api, 'movies', film.id);
+
+    expect(response.status).toBe(404);
+    expect(api.storage.getMovie(film.id)?.tmdbId).toBe(354912);
+    expect(held(api, 'coco-2017/poster.jpg')).toBe(true);
+  });
+
+  it('POST /api/series/:id/clear-details is gone: 404, the show untouched', async () => {
+    const api = freshApi();
+    const show = syncedShow(api);
+
+    const response = await retiredClear(api, 'series', show.id);
+
+    expect(response.status).toBe(404);
+    expect(api.storage.getSeries(show.id)?.tmdbId).toBe(82728);
+    expect(held(api, 'bluey/poster.jpg')).toBe(true);
   });
 });

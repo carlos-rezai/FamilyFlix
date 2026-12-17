@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
-import { fetchLibraryTree, fetchTitleFiles } from './api';
+import { clearPickedDetails, fetchLibraryTree, fetchTitleFiles } from './api';
 import type { LibraryTree, TitleFiles } from '@/types';
 import {
+  notFoundResponse,
   okResponse,
   serverErrorResponse,
 } from '@/test-support/fakeResponse/fakeResponse';
@@ -114,5 +115,64 @@ describe('fetchTitleFiles', () => {
     fetchMock.mockResolvedValue(serverErrorResponse());
 
     await expect(fetchTitleFiles('movie', 'm1')).rejects.toThrow();
+  });
+});
+
+/**
+ * 85: Library tree, Phase 5 (issue #798).
+ *
+ * `clearPickedDetails(pick)`, **Clear details** over a **Pick**:
+ * `POST /api/library-tree/clear-details` with the `TitlePick` as its JSON
+ * body → the **Library tree** as it now stands. One title's Clear is a
+ * one-title Pick. A refusal rejects.
+ */
+describe('clearPickedDetails', () => {
+  const TREE: LibraryTree = {
+    folders: [{ id: 'f1', path: 'D:\\Movies', reachable: true, scanned: true }],
+    titles: [
+      makeLibraryMovie({ id: 'm1', libraryFolderId: 'f1', details: 'none' }),
+    ],
+  };
+
+  it('posts the pick to /api/library-tree/clear-details as JSON', async () => {
+    fetchMock.mockResolvedValue(okResponse(TREE));
+
+    await clearPickedDetails({ movieIds: ['m1'], seriesIds: [] });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0] ?? [];
+    expect(String(url)).toBe('/api/library-tree/clear-details');
+    expect(init?.method).toBe('POST');
+    expect(new Headers(init?.headers).get('Content-Type')).toBe(
+      'application/json'
+    );
+    expect(JSON.parse(String(init?.body))).toEqual({
+      movieIds: ['m1'],
+      seriesIds: [],
+    });
+  });
+
+  it('answers the tree as the route sent it', async () => {
+    fetchMock.mockResolvedValue(okResponse(TREE));
+
+    await expect(
+      clearPickedDetails({ movieIds: ['m1'], seriesIds: [] })
+    ).resolves.toEqual(TREE);
+  });
+
+  it('rejects a 404', async () => {
+    fetchMock.mockResolvedValue(notFoundResponse());
+
+    await expect(
+      clearPickedDetails({ movieIds: [], seriesIds: ['s1'] })
+    ).rejects.toThrow();
+  });
+
+  it('rejects a server error', async () => {
+    fetchMock.mockResolvedValue(serverErrorResponse());
+
+    await expect(
+      clearPickedDetails({ movieIds: ['m1'], seriesIds: [] })
+    ).rejects.toThrow();
   });
 });

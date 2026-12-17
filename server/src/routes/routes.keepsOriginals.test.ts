@@ -409,8 +409,12 @@ describe('Clear details keeps every original', () => {
     const before = snapshot(api);
 
     const response = await fetch(
-      `${api.baseUrl}/api/movies/${id}/clear-details`,
-      { method: 'POST' }
+      `${api.baseUrl}/api/library-tree/clear-details`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ movieIds: [id], seriesIds: [] }),
+      }
     );
 
     expect(response.status).toBe(200);
