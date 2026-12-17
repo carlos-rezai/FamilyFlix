@@ -226,3 +226,9 @@ export const Hit = styled.mark`
 export const MenuSlot = styled.div`
   flex: 0 0 auto;
 `;
+
+/** Under **Select**, a row with no tick keeps its tick's 20px. */
+export const TickSpacer = styled.span`
+  flex: 0 0 auto;
+  width: 20px;
+`;

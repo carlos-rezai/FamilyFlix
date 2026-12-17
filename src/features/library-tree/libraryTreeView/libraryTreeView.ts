@@ -3,6 +3,7 @@ import type {
   LibraryTree,
   LibraryTreeFolder,
   TitleFiles,
+  TitlePick,
   TreeFile,
 } from '@/types';
 import { shownRating, toScoreLabel } from '@/utils';
@@ -525,4 +526,157 @@ export function treeKeyMove(
     default:
       return null;
   }
+}
+
+/** Whether `pick` holds `title`, by its table. */
+export const isPicked = (title: LibraryTitle, pick: TitlePick): boolean =>
+  (title.kind === 'movie' ? pick.movieIds : pick.seriesIds).includes(title.id);
+
+/** A root's titles that match `filter`. */
+const matchingIn = (
+  tree: LibraryTree,
+  filter: TreeFilter,
+  folder: LibraryTreeFolder
+): LibraryTitle[] =>
+  tree.titles.filter(
+    (title) =>
+      title.libraryFolderId === folder.id && matchesFilter(title, filter)
+  );
+
+/**
+ * Pure: a root's tri-state tick over its titles that match `filter`: `true`
+ * when every one is picked, `false` when none is, `'mixed'` between.
+ */
+export function folderTick(
+  tree: LibraryTree,
+  filter: TreeFilter,
+  folder: LibraryTreeFolder,
+  pick: TitlePick
+): boolean | 'mixed' {
+  const titles = matchingIn(tree, filter, folder);
+  const picked = titles.filter((title) => isPicked(title, pick)).length;
+  if (picked === 0) {
+    return false;
+  }
+  return picked === titles.length ? true : 'mixed';
+}
+
+/**
+ * Pure: the Pick after a root's tick is pressed: every matching title picked,
+ * or, when all already were, every matching title let go. Every other pick
+ * keeps its place.
+ */
+export function tickFolder(
+  tree: LibraryTree,
+  filter: TreeFilter,
+  folder: LibraryTreeFolder,
+  pick: TitlePick
+): TitlePick {
+  const titles = matchingIn(tree, filter, folder);
+  const release = folderTick(tree, filter, folder, pick) === true;
+  const movies = new Set(pick.movieIds);
+  const series = new Set(pick.seriesIds);
+  for (const title of titles) {
+    const ids = title.kind === 'movie' ? movies : series;
+    if (release) {
+      ids.delete(title.id);
+    } else {
+      ids.add(title.id);
+    }
+  }
+  return { movieIds: [...movies], seriesIds: [...series] };
+}
+
+/** Pure: the Pick after one title's tick is pressed. */
+export function tickTitle(title: LibraryTitle, pick: TitlePick): TitlePick {
+  const key = title.kind === 'movie' ? 'movieIds' : 'seriesIds';
+  const ids = pick[key];
+  return {
+    ...pick,
+    [key]: ids.includes(title.id)
+      ? ids.filter((id) => id !== title.id)
+      : [...ids, title.id],
+  };
+}
+
+/** Pure: the titles the tree holds that `pick` picks, in the tree's order. */
+export const pickedTitles = (
+  tree: LibraryTree,
+  pick: TitlePick
+): LibraryTitle[] => tree.titles.filter((title) => isPicked(title, pick));
+
+/** The **Bulk bar**'s words. */
+export interface BulkBarView {
+  /** _37 titles picked_. */
+  count: string;
+  /** _31 movies · 6 series_, either alone when the other is none. */
+  detail: string;
+  /** _Clear details_ off: every picked title has _No details_. */
+  clearDisabled: boolean;
+}
+
+/** Pure: the **Bulk bar**'s words over the picked titles the tree holds. */
+export function bulkBarView(tree: LibraryTree, pick: TitlePick): BulkBarView {
+  const titles = pickedTitles(tree, pick);
+  const movies = titles.filter((title) => title.kind === 'movie').length;
+  const series = titles.length - movies;
+  const parts = [
+    ...(movies > 0 ? [counted(movies, 'movie')] : []),
+    ...(series > 0 ? [`${series.toLocaleString('en-US')} series`] : []),
+  ];
+  return {
+    count: `${counted(titles.length, 'title')} picked`,
+    detail: parts.join(' · '),
+    clearDisabled: titles.every((title) => title.details === 'none'),
+  };
+}
+
+/** Nothing picked. */
+export const NO_PICK: TitlePick = { movieIds: [], seriesIds: [] };
+
+/** Pure: titles → the **Pick** of them, split by table. */
+export const pickOf = (titles: readonly LibraryTitle[]): TitlePick => ({
+  movieIds: titles.flatMap((title) =>
+    title.kind === 'movie' ? [title.id] : []
+  ),
+  seriesIds: titles.flatMap((title) =>
+    title.kind === 'series' ? [title.id] : []
+  ),
+});
+
+/** A row's tick under **Select**: its state and its accessible name. */
+export interface RowTick {
+  checked: boolean | 'mixed';
+  label: string;
+}
+
+/**
+ * Pure: the ticks of the rows drawn under **Select**, by row key: a root
+ * with a matching title ticks over them, _Pick all 3 titles in D:\Movies_;
+ * a Title folder row ticks its title, _Pick “Heat”_. No other row has one.
+ */
+export function rowTicks(
+  tree: LibraryTree,
+  filter: TreeFilter,
+  rows: readonly TreeRow[],
+  pick: TitlePick
+): Record<string, RowTick> {
+  const ticks: Record<string, RowTick> = {};
+  for (const row of rows) {
+    if (row.kind === 'folder') {
+      const count = matchingIn(tree, filter, row.folder).length;
+      if (count > 0) {
+        ticks[row.key] = {
+          checked: folderTick(tree, filter, row.folder, pick),
+          label: `Pick all ${count} titles in ${row.folder.path}`,
+        };
+      }
+    } else if (row.kind === 'title') {
+      ticks[row.key] = {
+        checked: isPicked(row.title, pick),
+        label: `Pick “${row.title.title}”`,
+      };
+    }
+  }
+  return ticks;
 }

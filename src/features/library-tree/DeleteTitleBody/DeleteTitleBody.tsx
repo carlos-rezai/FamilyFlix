@@ -6,8 +6,8 @@ import { GoesAndStays } from '../GoesAndStays/GoesAndStays';
 import { Actions, Failure } from '../titleDialog.styles';
 
 export interface DeleteTitleBodyProps {
-  /** The title the delete is asked of. */
-  title: DeleteSubject;
+  /** The title the delete is asked of, or several. */
+  title: DeleteSubject | readonly DeleteSubject[];
   /**
    * The delete's **Busy phase**: the confirm busy on its idle label and
    * _Cancel_ disabled from the press. The dialog draws the loader once

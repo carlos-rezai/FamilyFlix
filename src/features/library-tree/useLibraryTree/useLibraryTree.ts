@@ -14,20 +14,37 @@ import {
 import { deleteMovie } from '@/api/deleteMovie/deleteMovie';
 import { deleteSeries } from '@/api/deleteSeries/deleteSeries';
 import { useDelayedBusy } from '@/hooks/useDelayedBusy/useDelayedBusy';
-import type { BusyPhase, LibraryTitle, LibraryTree, TitleFiles } from '@/types';
+import type {
+  BusyPhase,
+  LibraryTitle,
+  LibraryTree,
+  LibraryTreeFolder,
+  TitleFiles,
+  TitlePick,
+} from '@/types';
 import {
   clearPickedDetails,
+  deletePickedTitles,
   fetchLibraryTree,
   fetchTitleFiles,
 } from '../api/api';
 import {
   NO_FILTER,
+  NO_PICK,
+  bulkBarView,
   folderKey,
   isFiltering,
+  pickOf,
+  pickedTitles,
+  rowTicks,
+  tickFolder as tickedFolder,
+  tickTitle as tickedTitle,
   treeCounts,
   treeGenres,
   treeRows,
   treeSummary,
+  type BulkBarView,
+  type RowTick,
   type TreeCounts,
   type TreeFilter,
   type TreeRow,
@@ -62,14 +79,30 @@ export interface LibraryTreeState {
   expandAll: () => void;
   /** _Collapse all_: closes every root. */
   collapseAll: () => void;
+  /** Whether **Select** is on. */
+  selecting: boolean;
+  /** _Select_ / _Done_: turns Select on, or off with the **Pick** dropped. */
+  toggleSelect: () => void;
+  /** Each drawn row's tick under Select, by its key; `null` off Select. */
+  ticks: Readonly<Record<string, RowTick>> | null;
+  /** A Title folder row's tick pressed. */
+  tickTitle: (title: LibraryTitle) => void;
+  /** A root's tick pressed: its matching titles picked, or let go. */
+  tickFolder: (folder: LibraryTreeFolder) => void;
+  /** _Clear selection_: the **Pick** dropped, Select staying on. */
+  clearPick: () => void;
+  /** The picked titles the tree holds, in its order. */
+  picked: LibraryTitle[];
+  /** The **Bulk bar**'s words, `null` while it isn't drawn. */
+  bulk: BulkBarView | null;
   /** A clear's **Busy phase**, on the **Loader timing**. */
   clearing: BusyPhase;
   /**
-   * **Clear details** on one title, a one-title **Pick**: `true` once the
-   * tree is redrawn from the answer, `false` on any failure, the tree as it
-   * was. Settles only once the loader's hold is out. Never rejects.
+   * **Clear details** on titles, one title a one-title **Pick**: `true` once
+   * the tree is redrawn from the answer, `false` on any failure, the tree as
+   * it was. Settles only once the loader's hold is out. Never rejects.
    */
-  clearDetails: (title: LibraryTitle) => Promise<boolean>;
+  clearDetails: (titles: readonly LibraryTitle[]) => Promise<boolean>;
   /** A delete's **Busy phase**, on the **Loader timing**. */
   deleting: BusyPhase;
   /**
@@ -83,6 +116,12 @@ export interface LibraryTreeState {
    * Settles only once the loader's hold is out. Never rejects.
    */
   deleteTitle: (title: LibraryTitle) => Promise<boolean>;
+  /**
+   * The bulk **Delete** of the picked titles: `true` once the tree is redrawn
+   * from the answer, the deleted titles off the **Pick**; `false` for any
+   * failure. Settles only once the loader's hold is out. Never rejects.
+   */
+  deleteTitles: (titles: readonly LibraryTitle[]) => Promise<boolean>;
 }
 
 /**
@@ -94,6 +133,10 @@ interface TreeMemory {
   open: ReadonlySet<string>;
   closed: ReadonlySet<string>;
   shown: Readonly<Record<string, number>>;
+  /** Whether **Select** is on. */
+  selecting: boolean;
+  /** The **Pick** under it. */
+  pick: TitlePick;
 }
 
 const CLEAN: TreeMemory = {
@@ -101,6 +144,8 @@ const CLEAN: TreeMemory = {
   open: new Set(),
   closed: new Set(),
   shown: {},
+  selecting: false,
+  pick: NO_PICK,
 };
 
 /**
@@ -154,7 +199,7 @@ export function useLibraryTree(): LibraryTreeState {
   const [files, setFiles] = useState<Readonly<Record<string, TitleFiles>>>({});
   const asked = useRef(new Set<string>());
   const [memory, update] = useTreeMemory();
-  const { filter, open, closed, shown } = memory;
+  const { filter, open, closed, shown, selecting, pick } = memory;
   const { phase: clearing, run: runClear } = useDelayedBusy();
   const { phase: deleting, run: runDelete } = useDelayedBusy();
   const [deleteFailed, setDeleteFailed] = useState(false);
@@ -251,6 +296,67 @@ export function useLibraryTree(): LibraryTreeState {
     }
   }, [rows]);
 
+  const ticks = useMemo(
+    () =>
+      tree === null || rows === null || !selecting
+        ? null
+        : rowTicks(tree, filter, rows, pick),
+    [tree, rows, selecting, filter, pick]
+  );
+
+  const picked = useMemo(
+    () => (tree === null ? [] : pickedTitles(tree, pick)),
+    [tree, pick]
+  );
+
+  const bulk = useMemo(
+    () =>
+      tree === null || !selecting || picked.length === 0
+        ? null
+        : bulkBarView(tree, pick),
+    [tree, selecting, picked, pick]
+  );
+
+  const toggleSelect = useCallback(() => {
+    update((held) => ({ ...held, selecting: !held.selecting, pick: NO_PICK }));
+  }, [update]);
+
+  const clearPick = useCallback(() => {
+    update((held) => ({ ...held, pick: NO_PICK }));
+  }, [update]);
+
+  const tickTitle = useCallback(
+    (title: LibraryTitle) => {
+      update((held) => ({ ...held, pick: tickedTitle(title, held.pick) }));
+    },
+    [update]
+  );
+
+  const tickFolder = useCallback(
+    (folder: LibraryTreeFolder) => {
+      if (tree === null) {
+        return;
+      }
+      update((held) => ({
+        ...held,
+        pick: tickedFolder(tree, held.filter, folder, held.pick),
+      }));
+    },
+    [tree, update]
+  );
+
+  /** The tree redrawn from an answer, the **Pick** kept to what it holds. */
+  const redraw = useCallback(
+    (answer: LibraryTree) => {
+      setTree(answer);
+      update((held) => ({
+        ...held,
+        pick: pickOf(pickedTitles(answer, held.pick)),
+      }));
+    },
+    [update]
+  );
+
   const toolbar = useMemo(
     () =>
       tree === null
@@ -266,21 +372,16 @@ export function useLibraryTree(): LibraryTreeState {
   );
 
   const clearDetails = useCallback(
-    async (title: LibraryTitle): Promise<boolean> => {
+    async (titles: readonly LibraryTitle[]): Promise<boolean> => {
       try {
-        const answer = await runClear(() =>
-          clearPickedDetails({
-            movieIds: title.kind === 'movie' ? [title.id] : [],
-            seriesIds: title.kind === 'series' ? [title.id] : [],
-          })
-        );
-        setTree(answer);
+        const answer = await runClear(() => clearPickedDetails(pickOf(titles)));
+        redraw(answer);
         return true;
       } catch {
         return false;
       }
     },
-    [runClear]
+    [runClear, redraw]
   );
 
   const deleteTitle = useCallback(
@@ -311,6 +412,23 @@ export function useLibraryTree(): LibraryTreeState {
     [runDelete]
   );
 
+  const deleteTitles = useCallback(
+    async (titles: readonly LibraryTitle[]): Promise<boolean> => {
+      setDeleteFailed(false);
+      try {
+        const answer = await runDelete(() =>
+          deletePickedTitles(pickOf(titles))
+        );
+        redraw(answer);
+        return true;
+      } catch {
+        setDeleteFailed(true);
+        return false;
+      }
+    },
+    [runDelete, redraw]
+  );
+
   return {
     rows,
     toolbar,
@@ -320,10 +438,19 @@ export function useLibraryTree(): LibraryTreeState {
     clearFilters,
     expandAll,
     collapseAll,
+    selecting,
+    toggleSelect,
+    ticks,
+    tickTitle,
+    tickFolder,
+    clearPick,
+    picked,
+    bulk,
     clearing,
     clearDetails,
     deleting,
     deleteFailed,
     deleteTitle,
+    deleteTitles,
   };
 }

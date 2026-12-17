@@ -11,6 +11,7 @@ import {
   FindRow,
   Root,
   SearchSlot,
+  SelectButton,
   Summary,
   TextButton,
 } from './TreeToolbar.styles';
@@ -25,6 +26,10 @@ export interface TreeToolbarProps {
   onCollapseAll: () => void;
   /** _Library folders_, `manage` mode's link; absent, it isn't drawn. */
   onOpenFolders?: () => void;
+  /** Whether **Select** is on: the toggle reads _Done_, pressed. */
+  selecting?: boolean;
+  /** _Select_ / _Done_, `manage` mode's toggle; absent, it isn't drawn. */
+  onToggleSelect?: () => void;
 }
 
 /**
@@ -32,7 +37,8 @@ export interface TreeToolbarProps {
  * by `useSettledText`, so the tree redraws once the typing stops), the kind
  * pill, the Genre filter; then the _No details_ and _Can’t be reached_ chips,
  * the summary, _Clear filters_ while a filter is on, _Expand folders_ and
- * _Collapse all_, and in `manage` mode _Library folders_.
+ * _Collapse all_, and in `manage` mode _Library folders_ then the **Select**
+ * toggle, _Select_ or, pressed, _Done_, last as the prototype draws it.
  */
 export function TreeToolbar({
   mode,
@@ -42,6 +48,8 @@ export function TreeToolbar({
   onExpandAll,
   onCollapseAll,
   onOpenFolders,
+  selecting = false,
+  onToggleSelect,
 }: TreeToolbarProps) {
   const { filter, counts, genres } = toolbar;
   const settle = useCallback(
@@ -134,6 +142,16 @@ export function TreeToolbar({
           <TextButton type="button" $accent={false} onClick={onOpenFolders}>
             Library folders
           </TextButton>
+        ) : null}
+        {mode === 'manage' && onToggleSelect !== undefined ? (
+          <SelectButton
+            type="button"
+            aria-pressed={selecting}
+            $on={selecting}
+            onClick={onToggleSelect}
+          >
+            {selecting ? 'Done' : 'Select'}
+          </SelectButton>
         ) : null}
       </ActionRow>
     </Root>

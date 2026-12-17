@@ -65,6 +65,7 @@ import { sourceFoldersOf } from '../import-export/sourceFoldersOf/sourceFoldersO
 import type { Media } from '../media/createMedia/createMedia';
 import { libraryTree } from '../media/libraryTree/libraryTree';
 import { clearPickedDetails } from '../media/clearPickedDetails/clearPickedDetails';
+import { deletePickedTitles } from '../media/deletePickedTitles/deletePickedTitles';
 import { titleFiles } from '../media/titleFiles/titleFiles';
 import { readableFolder } from '../media/readableFolder/readableFolder';
 import { spaceUsed } from '../media/spaceUsed/spaceUsed';
@@ -140,6 +141,7 @@ import {
   type StorageReport,
   type StoredVideo,
   type Subtitle,
+  type TitlePick,
 } from '@/types';
 
 /** The two kinds of thing the player plays — each a path segment, `/<kind>s`. */
@@ -2662,22 +2664,21 @@ export function createApiRouter(
   router.post(
     '/library-tree/clear-details',
     async (req: Request, res: Response) => {
-      const { movieIds, seriesIds } = (req.body ?? {}) as {
-        movieIds?: unknown;
-        seriesIds?: unknown;
-      };
-      const ids = (list: unknown) =>
-        Array.isArray(list)
-          ? list.filter((id): id is string => typeof id === 'string')
-          : [];
       res.json(
-        await clearPickedDetails(storage, media, mediaPath, {
-          movieIds: ids(movieIds),
-          seriesIds: ids(seriesIds),
-        })
+        await clearPickedDetails(storage, media, mediaPath, readPick(req.body))
       );
     }
   );
+
+  // The bulk **Delete** over a **Pick**, `media/`'s `deletePickedTitles`:
+  // every picked title deleted as `DELETE /movies|series/:id` does it, its
+  // originals left where they lie, and the **Library tree** answered as it
+  // now stands. An id list that isn't one reads empty.
+  router.post('/library-tree/delete', async (req: Request, res: Response) => {
+    res.json(
+      await deletePickedTitles(storage, media, mediaPath, readPick(req.body))
+    );
+  });
 
   // Add one folder: `201` with it, `400` for no path, a relative one or one
   // that is not a readable directory, `409` for a folder that is, is inside
@@ -3934,4 +3935,17 @@ export function createApiRouter(
   router.use('/images', express.static(mediaPath, { index: false }));
 
   return router;
+}
+
+/** A request body read as a **Pick**: an id list that isn't one reads empty. */
+function readPick(body: unknown): TitlePick {
+  const { movieIds, seriesIds } = (body ?? {}) as {
+    movieIds?: unknown;
+    seriesIds?: unknown;
+  };
+  const ids = (list: unknown) =>
+    Array.isArray(list)
+      ? list.filter((id): id is string => typeof id === 'string')
+      : [];
+  return { movieIds: ids(movieIds), seriesIds: ids(seriesIds) };
 }

@@ -266,7 +266,8 @@ describe('LibraryTree — Tree memory keeps Select and its Pick', () => {
     await loaded();
     press('Select');
     fireEvent.click(screen.getByText(MOVIES));
-    await waitFor(() => expect(titlesDrawn()).toHaveLength(25));
+    // 25 Title folders and the _Show 5 more_ row, also at level 2.
+    await waitFor(() => expect(titlesDrawn()).toHaveLength(26));
     fireEvent.click(tick('Film 02'));
     await waitFor(() => expect(selection()).not.toBeNull());
   }

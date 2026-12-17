@@ -78,7 +78,9 @@ export function titlePaths(title: LibraryTitle): TitlePaths {
 
 /** The **Clear dialog**'s words (log 47 Q13), `DeleteView`'s twin. */
 export interface ClearView {
-  /** The sentence under _Clear details?_. */
+  /** _Clear details?_, or _Clear details of 3 titles?_. */
+  heading: string;
+  /** The sentence under the heading. */
   subtitle: string;
   /** **What goes**. */
   goes: string[];
@@ -93,16 +95,40 @@ const CLEAR_GOES = [
   'Its TMDB match and score',
 ];
 
-/** Everything it keeps. */
-const CLEAR_STAYS = ['Its title and files', 'Watch history, rating and heart'];
+/** One title or several, as a list (log 85 Q20). */
+const listOf = <T>(subject: T | readonly T[]): readonly T[] =>
+  Array.isArray(subject) ? (subject as readonly T[]) : [subject as T];
 
-/** Pure: a **Library title** → the **Clear dialog**'s words. */
-export function clearView(title: LibraryTitle): ClearView {
-  const noun = title.kind === 'movie' ? 'movie' : 'series';
+/** Pure: the one title a dialog is asked of, or `null` for several. */
+export function onlyTitle<T>(subject: T | readonly T[]): T | null {
+  const list = listOf(subject);
+  return list.length === 1 ? list[0] : null;
+}
+
+/**
+ * Pure: a **Library title**, or several, → the **Clear dialog**'s words. A
+ * list of one reads as the title alone.
+ */
+export function clearView(
+  subject: LibraryTitle | readonly LibraryTitle[]
+): ClearView {
+  const titles = listOf(subject);
+  if (titles.length === 1) {
+    const title = titles[0];
+    const noun = title.kind === 'movie' ? 'movie' : 'series';
+    return {
+      heading: 'Clear details?',
+      subtitle: `The ${noun} stays in your library under its title, with no details, until you edit it or sync it with TMDB.`,
+      goes: [...CLEAR_GOES],
+      stays: ['Its title and files', 'Watch history, rating and heart'],
+    };
+  }
   return {
-    subtitle: `The ${noun} stays in your library under its title, with no details, until you edit it or sync it with TMDB.`,
+    heading: `Clear details of ${counted(titles.length, 'title')}?`,
+    subtitle:
+      'They stay in your library under their titles, with no details, until you edit them or sync them with TMDB.',
     goes: [...CLEAR_GOES],
-    stays: [...CLEAR_STAYS],
+    stays: ['Their titles and files', 'Watch history, rating and heart'],
   };
 }
 
@@ -157,18 +183,50 @@ function filesStaying(title: DeleteSubject): string[] {
 }
 
 /**
- * Pure: a title → the **Delete dialog**'s words. A Delete keeps originals, so
- * a linked title's files are listed under What stays, where they lie.
+ * Pure: a title, or several, → the **Delete dialog**'s words. A Delete keeps
+ * originals, so a linked title's files are listed under What stays, where
+ * they lie. A list of one reads as the title alone; several are counted:
+ * the copied ones' copies go, the linked ones' files stay.
  */
-export function deleteView(title: DeleteSubject): DeleteView {
-  const noun = title.kind === 'movie' ? 'movie' : 'series';
+export function deleteView(
+  subject: DeleteSubject | readonly DeleteSubject[]
+): DeleteView {
+  const list = listOf(subject);
+  if (list.length === 1) {
+    const title = list[0];
+    const noun = title.kind === 'movie' ? 'movie' : 'series';
+    return {
+      heading: `Delete “${title.title}”?`,
+      subtitle: `This takes the ${noun} out of FamilyFlix. It can’t be undone from here.`,
+      goes: [...SHARED_GOES, ...filesGoing(title)],
+      stays: filesStaying(title),
+      confirm: `Delete ${noun}`,
+      loader: `Deleting “${title.title}”`,
+      failure: `Couldn’t delete “${title.title}”. Try again.`,
+    };
+  }
+  const many = counted(list.length, 'title');
+  const copied = list.filter((title) => title.linkedFiles === null).length;
+  const linked = list.length - copied;
   return {
-    heading: `Delete “${title.title}”?`,
-    subtitle: `This takes the ${noun} out of FamilyFlix. It can’t be undone from here.`,
-    goes: [...SHARED_GOES, ...filesGoing(title)],
-    stays: filesStaying(title),
-    confirm: `Delete ${noun}`,
-    loader: `Deleting “${title.title}”`,
-    failure: `Couldn’t delete “${title.title}”. Try again.`,
+    heading: `Delete ${many}?`,
+    subtitle:
+      'This takes them out of FamilyFlix. It can’t be undone from here.',
+    goes: [
+      'Their details, poster and artwork',
+      'Their watch history, rating and heart',
+      ...(copied > 0
+        ? [`FamilyFlix’s copies of ${counted(copied, 'title')}`]
+        : []),
+    ],
+    stays: [
+      ...(linked > 0
+        ? [`The files of ${counted(linked, 'linked title')}, where they lie`]
+        : []),
+      'Everything else in your Library folders',
+    ],
+    confirm: `Delete ${many}`,
+    loader: `Deleting ${many}`,
+    failure: `Couldn’t delete ${many}. Try again.`,
   };
 }

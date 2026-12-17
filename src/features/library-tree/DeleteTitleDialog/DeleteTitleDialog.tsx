@@ -2,13 +2,13 @@ import { Modal } from '@/components';
 import { BinIcon } from '@/primitives';
 import type { BusyPhase, LibraryTitle } from '@/types';
 
-import { deleteView } from '../libraryTitleView/libraryTitleView';
+import { deleteView, onlyTitle } from '../libraryTitleView/libraryTitleView';
 import { DeleteTitleBody } from '../DeleteTitleBody/DeleteTitleBody';
 import { PathWell } from '../titleDialog.styles';
 
 export interface DeleteTitleDialogProps {
-  /** The title the delete is asked of. */
-  title: LibraryTitle;
+  /** The title the delete is asked of, or the **Pick**'s titles. */
+  title: LibraryTitle | readonly LibraryTitle[];
   /**
    * The delete's **Busy phase**: **Locked** from the press, the loader once
    * `shown`.
@@ -24,8 +24,8 @@ export interface DeleteTitleDialogProps {
 
 /**
  * The **Delete dialog** (log 47 Q12), on `Modal` in the **Reset dialog**'s
- * shape: _Delete “Coco”?_ and its sentence, the title's path in the mono
- * well, then `DeleteTitleBody`: **What goes** beside **What stays**, and
+ * shape: _Delete “Coco”?_ (or _Delete 3 titles?_) and its sentence, one
+ * title's path in the mono well, then `DeleteTitleBody`: **What goes** beside **What stays**, and
  * the confirm in `danger` before _Cancel_. Focus lands on the card, the
  * Modal's own rule, so Enter alone deletes nothing. From the confirm press
  * it is **Locked**; once **Shown** its own card draws the **Dialog loader**
@@ -40,6 +40,7 @@ export function DeleteTitleDialog({
   onClose,
 }: DeleteTitleDialogProps) {
   const view = deleteView(title);
+  const one = onlyTitle(title);
 
   return (
     <Modal
@@ -51,7 +52,7 @@ export function DeleteTitleDialog({
       icon={<BinIcon size={22} />}
       onClose={onClose}
     >
-      <PathWell>{title.path}</PathWell>
+      {one === null ? null : <PathWell>{one.path}</PathWell>}
       <DeleteTitleBody
         title={title}
         deleting={deleting}

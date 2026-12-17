@@ -1,6 +1,7 @@
 import { titleRowView } from '@/features/library-tree/libraryTitleView/libraryTitleView';
 import { Menu, MenuDivider, MenuItem } from '@/components';
 import {
+  Checkbox,
   ChevronRightIcon,
   FolderIcon,
   IconButton,
@@ -12,6 +13,7 @@ import {
 import type { LibraryTitle } from '@/types';
 import {
   titleRating,
+  type RowTick,
   type TreeRow as Row,
 } from '../libraryTreeView/libraryTreeView';
 import {
@@ -33,6 +35,7 @@ import {
   State,
   Sub,
   Text,
+  TickSpacer,
   Tile,
   Warn,
   Year,
@@ -62,6 +65,13 @@ export interface TreeRowProps {
    * draws none.
    */
   menu?: TitleMenu;
+  /**
+   * Under **Select**, the row's tick, or `null` for a row with none, which
+   * keeps its place; absent off Select.
+   */
+  tick?: RowTick | null;
+  /** The row's tick pressed. */
+  onTick?: () => void;
 }
 
 /** What a Title folder row's ⋯ hands its title to. */
@@ -83,7 +93,9 @@ export interface TitleMenu {
  * a file row, its icon what it is on disk; _Show 50 more_ with _N left_; or
  * a note. A Title folder row in `manage` mode ends in its ⋯: _Edit
  * details_, _Sync with TMDB_, _Clear details_ (disabled at _No details_),
- * then, below a divider, _Delete…_, each with its hint.
+ * then, below a divider, _Delete…_, each with its hint. Under **Select** a
+ * Library folder or Title folder row opens on its tick, in the Tab order only
+ * beside the row's own press.
  */
 export function TreeRow({
   row,
@@ -96,6 +108,8 @@ export function TreeRow({
   focusRef,
   onFocus,
   menu,
+  tick,
+  onTick,
 }: TreeRowProps) {
   const folder = row.kind === 'folder';
   const opens =
@@ -112,6 +126,16 @@ export function TreeRow({
       $last={last}
       onFocus={() => onFocus(row.key)}
     >
+      {tick === undefined ? null : tick === null ? (
+        <TickSpacer aria-hidden="true" />
+      ) : (
+        <Checkbox
+          checked={tick.checked}
+          label={tick.label}
+          tabIndex={tabIndex}
+          onChange={() => onTick?.()}
+        />
+      )}
       {row.kind === 'folder' ? (
         <MainButton
           ref={focusRef}

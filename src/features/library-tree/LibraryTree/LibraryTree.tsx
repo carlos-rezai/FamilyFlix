@@ -3,10 +3,12 @@ import { useState } from 'react';
 import { useDisplayPreference } from '@/App/useDisplayPreference/useDisplayPreference';
 import { useSnackbar } from '@/App/useSnackbar/useSnackbar';
 import type { BusyPhase, LibraryTitle, TreeMode } from '@/types';
+import { BulkBar } from '../BulkBar/BulkBar';
 import { ClearDialog } from '../ClearDialog/ClearDialog';
 import { DeleteTitleDialog } from '../DeleteTitleDialog/DeleteTitleDialog';
 import { TreeRow, type TitleMenu } from '../TreeRow/TreeRow';
 import { TreeToolbar } from '../TreeToolbar/TreeToolbar';
+import type { TreeRow as TreeRowView } from '../libraryTreeView/libraryTreeView';
 import { useLibraryTree } from '../useLibraryTree/useLibraryTree';
 import { useTreeFocus } from '../useTreeFocus/useTreeFocus';
 import { Tree } from './LibraryTree.styles';
@@ -18,9 +20,24 @@ export interface LibraryTreeProps {
   onEdit?: (title: LibraryTitle) => void;
   /** A title's _Sync with TMDB_, `manage` mode's. */
   onSync?: (title: LibraryTitle) => void;
+  /** The **Bulk bar**'s _Sync with TMDB_ over the picked titles. */
+  onSyncMany?: (titles: LibraryTitle[]) => void;
   /** The toolbar's _Library folders_, `manage` mode's. */
   onOpenFolders?: () => void;
 }
+
+/** A dialog open over titles: one title's, or the **Pick**'s. */
+interface Asked {
+  titles: LibraryTitle[];
+  /** Asked from the **Bulk bar**: a Delete goes over the Pick's route. */
+  bulk: boolean;
+}
+
+/** The titles a notice names: _“Heat”_, or _2 titles_. */
+const named = (titles: readonly LibraryTitle[]) =>
+  titles.length === 1
+    ? `“${titles[0].title}”`
+    : `${titles.length.toLocaleString('en-US')} titles`;
 
 /**
  * The **Library tree**: every **Library folder** a root, then _Added in
@@ -32,14 +49,17 @@ export interface LibraryTreeProps {
  *
  * In `manage` mode each Title folder ends in its ⋯: _Edit details_ and _Sync
  * with TMDB_ hand the title to the host; _Clear details_ opens the **Clear
- * dialog** and _Delete…_ the **Delete dialog**. A write that lands closes its
- * dialog with its `success` notice; a refused one leaves it open, live. The
- * organism holds only which dialog is open, and for which title.
+ * dialog** and _Delete…_ the **Delete dialog**. **Select** ticks Library
+ * folder and Title folder rows; once one title is picked the **Bulk bar**
+ * opens the same two dialogs over the **Pick**. A write that lands closes
+ * its dialog with its `success` notice; a refused one leaves it open, live.
+ * The organism holds only which dialog is open, and for which titles.
  */
 export function LibraryTree({
   mode,
   onEdit,
   onSync,
+  onSyncMany,
   onOpenFolders,
 }: LibraryTreeProps) {
   const {
@@ -51,14 +71,23 @@ export function LibraryTree({
     clearFilters,
     expandAll,
     collapseAll,
+    selecting,
+    toggleSelect,
+    ticks,
+    tickTitle,
+    tickFolder,
+    clearPick,
+    picked,
+    bulk,
     clearing,
     clearDetails,
     deleting,
     deleteFailed,
     deleteTitle,
+    deleteTitles,
   } = useLibraryTree();
-  const [asked, setAsked] = useState<LibraryTitle | null>(null);
-  const [doomed, setDoomed] = useState<LibraryTitle | null>(null);
+  const [asked, setAsked] = useState<LibraryTitle[] | null>(null);
+  const [doomed, setDoomed] = useState<Asked | null>(null);
   const { tmdbRatings } = useDisplayPreference();
   const { active, register, onFocusRow, onKeyDown } = useTreeFocus(
     rows,
@@ -74,10 +103,18 @@ export function LibraryTree({
       ? {
           onEdit: (title) => onEdit?.(title),
           onSync: (title) => onSync?.(title),
-          onClear: setAsked,
-          onDelete: setDoomed,
+          onClear: (title) => setAsked([title]),
+          onDelete: (title) => setDoomed({ titles: [title], bulk: false }),
         }
       : undefined;
+
+  const onTick = (row: TreeRowView) => {
+    if (row.kind === 'folder') {
+      tickFolder(row.folder);
+    } else if (row.kind === 'title') {
+      tickTitle(row.title);
+    }
+  };
 
   return (
     <>
@@ -89,10 +126,13 @@ export function LibraryTree({
         onExpandAll={expandAll}
         onCollapseAll={collapseAll}
         onOpenFolders={onOpenFolders}
+        selecting={selecting}
+        onToggleSelect={mode === 'manage' ? toggleSelect : undefined}
       />
       <Tree
         role="tree"
         aria-label="Library folders and their titles"
+        aria-multiselectable={selecting || undefined}
         data-mode={mode}
         onKeyDown={onKeyDown}
       >
@@ -111,14 +151,26 @@ export function LibraryTree({
               focusRef={register(row.key)}
               onFocus={onFocusRow}
               menu={menu}
+              tick={ticks === null ? undefined : (ticks[row.key] ?? null)}
+              onTick={() => onTick(row)}
             />
           );
         })}
       </Tree>
 
+      {bulk === null ? null : (
+        <BulkBar
+          view={bulk}
+          onClearPick={clearPick}
+          onSync={() => onSyncMany?.(picked)}
+          onClear={() => setAsked(picked)}
+          onDelete={() => setDoomed({ titles: picked, bulk: true })}
+        />
+      )}
+
       {asked === null ? null : (
-        <OneTitleClear
-          title={asked}
+        <TitlesClear
+          titles={asked}
           clearing={clearing}
           clearDetails={clearDetails}
           onClose={() => setAsked(null)}
@@ -126,11 +178,13 @@ export function LibraryTree({
       )}
 
       {doomed === null ? null : (
-        <OneTitleDelete
-          title={doomed}
+        <TitlesDelete
+          titles={doomed.titles}
           deleting={deleting}
           failed={deleteFailed}
-          deleteTitle={deleteTitle}
+          deleteTitles={
+            doomed.bulk ? deleteTitles : (titles) => deleteTitle(titles[0])
+          }
           onClose={() => setDoomed(null)}
         />
       )}
@@ -139,35 +193,36 @@ export function LibraryTree({
 }
 
 /**
- * One title's **Clear dialog**, open: a clear that lands closes it with
- * _Details cleared for “Heat”._; a refused one leaves it open, live.
+ * The **Clear dialog**, open over one title or the **Pick**: a clear that
+ * lands closes it with _Details cleared for “Heat”._ (or _for 2 titles._);
+ * a refused one leaves it open, live.
  */
-function OneTitleClear({
-  title,
+function TitlesClear({
+  titles,
   clearing,
   clearDetails,
   onClose,
 }: {
-  title: LibraryTitle;
+  titles: LibraryTitle[];
   clearing: BusyPhase;
-  clearDetails: (title: LibraryTitle) => Promise<boolean>;
+  clearDetails: (titles: readonly LibraryTitle[]) => Promise<boolean>;
   onClose: () => void;
 }) {
   const { notify } = useSnackbar();
 
   async function confirm() {
-    if (await clearDetails(title)) {
+    if (await clearDetails(titles)) {
       onClose();
       notify({
         variant: 'success',
-        message: `Details cleared for “${title.title}”.`,
+        message: `Details cleared for ${named(titles)}.`,
       });
     }
   }
 
   return (
     <ClearDialog
-      title={title}
+      title={titles}
       clearing={clearing}
       onConfirm={() => void confirm()}
       onClose={onClose}
@@ -176,34 +231,38 @@ function OneTitleClear({
 }
 
 /**
- * One title's **Delete dialog**, open: a delete that lands closes it with
- * _“Heat” was deleted._; a failed one leaves it open, its failure line drawn.
+ * The **Delete dialog**, open over one title or the **Pick**: a delete that
+ * lands closes it with _“Heat” was deleted._ (or _2 titles were deleted._);
+ * a failed one leaves it open, its failure line drawn.
  */
-function OneTitleDelete({
-  title,
+function TitlesDelete({
+  titles,
   deleting,
   failed,
-  deleteTitle,
+  deleteTitles,
   onClose,
 }: {
-  title: LibraryTitle;
+  titles: LibraryTitle[];
   deleting: BusyPhase;
   failed: boolean;
-  deleteTitle: (title: LibraryTitle) => Promise<boolean>;
+  deleteTitles: (titles: readonly LibraryTitle[]) => Promise<boolean>;
   onClose: () => void;
 }) {
   const { notify } = useSnackbar();
 
   async function confirm() {
-    if (await deleteTitle(title)) {
+    if (await deleteTitles(titles)) {
       onClose();
-      notify({ variant: 'success', message: `“${title.title}” was deleted.` });
+      notify({
+        variant: 'success',
+        message: `${named(titles)} ${titles.length === 1 ? 'was' : 'were'} deleted.`,
+      });
     }
   }
 
   return (
     <DeleteTitleDialog
-      title={title}
+      title={titles}
       deleting={deleting}
       failed={failed}
       onConfirm={() => void confirm()}

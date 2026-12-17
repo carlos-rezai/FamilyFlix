@@ -19,6 +19,7 @@ export {
   type MultiFilePickerProps,
 } from './FilePicker/FilePicker';
 export { Toggle, type ToggleProps } from './Toggle/Toggle';
+export { Checkbox, type CheckboxProps } from './Checkbox/Checkbox';
 export {
   RemoveButton,
   type RemoveButtonProps,

@@ -112,7 +112,7 @@ const expectFocusOn = (text: string) =>
 
 /** Puts the focus on the toolbar's last control, just before the tree. */
 const focusBeforeTree = () =>
-  screen.getByRole('button', { name: 'Collapse all' }).focus();
+  screen.getByRole('button', { name: 'Select' }).focus();
 
 /** Tabs from the toolbar into the tree: its first row takes the focus. */
 async function tabIntoTree(user: ReturnType<typeof userEvent.setup>) {

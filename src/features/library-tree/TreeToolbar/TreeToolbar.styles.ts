@@ -1,4 +1,5 @@
 import styled from 'styled-components';
+import { controlStates } from '@/styles/interactionStates/interactionStates';
 
 /** The two rows over the tree. */
 export const Root = styled.div`
@@ -60,5 +61,30 @@ export const TextButton = styled.button<{ $accent: boolean }>`
   &:focus-visible {
     outline: none;
     box-shadow: 0 0 0 3px ${({ theme }) => theme.colors.focusRing};
+  }
+`;
+
+/**
+ * The **Select** toggle: a small surface-3 button, the accent's soft fill
+ * and line while pressed.
+ */
+export const SelectButton = styled.button<{ $on: boolean }>`
+  height: 34px;
+  padding: 0 14px;
+  background: ${({ $on, theme }) =>
+    $on ? theme.colors.accentSoft : theme.colors.surface3};
+  border: 1px solid
+    ${({ $on, theme }) => ($on ? theme.colors.accentLine : theme.colors.border)};
+  border-radius: ${({ theme }) => theme.radius.sm};
+  font-family: ${({ theme }) => theme.fonts.sans};
+  font-size: 14px;
+  font-weight: 600;
+  color: ${({ theme }) => theme.colors.text};
+  cursor: pointer;
+
+  ${controlStates('scale(.97)')}
+
+  &:hover:not(:disabled) {
+    border-color: ${({ theme }) => theme.colors.accentLine};
   }
 `;

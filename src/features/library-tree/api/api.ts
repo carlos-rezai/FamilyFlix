@@ -56,3 +56,25 @@ export async function clearPickedDetails(
 
   return (await response.json()) as LibraryTree;
 }
+
+/**
+ * The bulk **Delete** over a **Pick**: `POST /api/library-tree/delete` with
+ * the `TitlePick` as JSON, answering the **Library tree** as it now stands.
+ * A refusal rejects.
+ */
+export async function deletePickedTitles(
+  pick: TitlePick
+): Promise<LibraryTree> {
+  const url = `${TREE_ENDPOINT}/delete`;
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(pick),
+  });
+
+  if (!response.ok) {
+    throw new Error(`POST ${url} failed: ${response.status}`);
+  }
+
+  return (await response.json()) as LibraryTree;
+}
