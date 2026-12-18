@@ -59,3 +59,4 @@ export { imageUrl } from './imageUrl/imageUrl';
 export { kindFilter, type KindFilter } from './kindFilter/kindFilter';
 export { allTitlesLabel } from './allTitlesLabel/allTitlesLabel';
 export { genreChain } from './genreChain/genreChain';
+export { spellCount } from './spellCount/spellCount';
