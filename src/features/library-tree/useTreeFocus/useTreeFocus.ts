@@ -6,7 +6,10 @@ import { takesFocus, treeKeyMove } from '../treeKeyMove/treeKeyMove';
 export interface TreeFocus {
   /** The key of the row holding the roving focus: the tree's one Tab stop. */
   active: string | null;
-  /** Each row's focusable element, held by its key. */
+  /**
+   * The callback that holds a row's focusable element by its key: the same
+   * one for a key on every render.
+   */
   register: (key: string) => (element: HTMLElement | null) => void;
   /** A row taking the focus, by a press or a Tab, holds the roving focus. */
   onFocusRow: (key: string) => void;
@@ -33,16 +36,26 @@ export function useTreeFocus(
     drawn.find(takesFocus)?.key ??
     null;
 
-  const register = useCallback(
-    (key: string) => (element: HTMLElement | null) => {
+  // One callback per key, kept: a new one each render would have React let
+  // go of every row's element and take it again on every render.
+  const callbacks = useRef(
+    new Map<string, (element: HTMLElement | null) => void>()
+  );
+  const register = useCallback((key: string) => {
+    const held = callbacks.current.get(key);
+    if (held !== undefined) {
+      return held;
+    }
+    const take = (element: HTMLElement | null) => {
       if (element === null) {
         elements.current.delete(key);
       } else {
         elements.current.set(key, element);
       }
-    },
-    []
-  );
+    };
+    callbacks.current.set(key, take);
+    return take;
+  }, []);
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (active === null) {
