@@ -185,6 +185,14 @@ const clear = (api: Api, pick: Pick) =>
     body: JSON.stringify({ movieIds: [], seriesIds: [], ...pick }),
   });
 
+/** A body sent as it is, a Pick or not. */
+const clearBody = (api: Api, body: unknown) =>
+  fetch(`${api.baseUrl}/api/library-tree/clear-details`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+
 const retiredClear = (api: Api, kind: 'movies' | 'series', id: string) =>
   fetch(`${api.baseUrl}/api/${kind}/${encodeURIComponent(id)}/clear-details`, {
     method: 'POST',
@@ -362,6 +370,33 @@ describe('POST /api/library-tree/clear-details — a pick of both kinds', () => 
       ['Bluey', 'none'],
       ['Coco', 'none'],
     ]);
+  });
+});
+
+describe('POST /api/library-tree/clear-details — a body that isn’t a Pick', () => {
+  it('refuses an id list that isn’t one, clearing nothing', async () => {
+    const api = freshApi();
+    const film = syncedFilm(api);
+
+    const response = await clearBody(api, { movieIds: film.id, seriesIds: 7 });
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({
+      error: 'A pick names its movies and series',
+    });
+    expect(api.storage.getMovie(film.id)?.tmdbId).not.toBeNull();
+    expect(held(api, 'coco-2017/poster.jpg')).toBe(true);
+  });
+
+  it('refuses an empty Pick, clearing nothing', async () => {
+    const api = freshApi();
+    const film = syncedFilm(api);
+
+    const response = await clear(api, {});
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: 'A pick names a title' });
+    expect(api.storage.getMovie(film.id)?.tmdbId).not.toBeNull();
   });
 });
 

@@ -6,7 +6,8 @@
 // /api/movies|series/:id` does it, and the **Library tree** answered as it now
 // stands. A linked title's videos stay where they lie, recorded as **Left-out
 // videos**; a copied title's Media folder goes; an unreachable title is still
-// deleted. An id list that isn't one reads empty.
+// deleted. Since the refactor (issue #804) a body that isn't a Pick, or a
+// Pick naming no title, is refused `400 { error }`, deleting nothing.
 //
 // Over a real listener, a real `:memory:` library, a sandboxed media root and
 // a sandboxed Library folder (`routes.linkedDelete`' harness).
@@ -217,24 +218,44 @@ describe('POST /api/library-tree/delete — the pick', () => {
 
     expect(existsSync(join(api.media, 'coco-2017'))).toBe(false);
   });
+});
 
-  it('answers the tree unchanged with an empty pick', async () => {
-    const api = freshApi();
-    copiedFilm(api);
-
-    const response = await removePicked(api, {});
-
-    expect(response.status).toBe(200);
-    expect(((await response.json()) as WireTree).titles).toHaveLength(1);
-  });
-
-  it('reads an id list that isn’t one as empty, deleting nothing', async () => {
+describe('POST /api/library-tree/delete — a body that isn’t a Pick', () => {
+  it('refuses an id list that isn’t one, deleting nothing', async () => {
     const api = freshApi();
     const film = copiedFilm(api);
 
     const response = await send(api, { movieIds: film.id, seriesIds: 7 });
 
-    expect(response.status).toBe(200);
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({
+      error: 'A pick names its movies and series',
+    });
+    expect(api.storage.getMovie(film.id)).not.toBeNull();
+    expect(existsSync(join(api.media, 'coco-2017'))).toBe(true);
+  });
+
+  it('refuses a body with no lists, deleting nothing', async () => {
+    const api = freshApi();
+    const film = copiedFilm(api);
+
+    const response = await send(api, {});
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({
+      error: 'A pick names its movies and series',
+    });
+    expect(api.storage.getMovie(film.id)).not.toBeNull();
+  });
+
+  it('refuses an empty Pick, deleting nothing', async () => {
+    const api = freshApi();
+    const film = copiedFilm(api);
+
+    const response = await removePicked(api, {});
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: 'A pick names a title' });
     expect(api.storage.getMovie(film.id)).not.toBeNull();
   });
 });
