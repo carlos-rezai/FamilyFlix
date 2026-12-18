@@ -1,10 +1,6 @@
-import {
-  EXPORT_FORMATS,
-  type ExportFormat,
-  type StartExport,
-  type TitlePick,
-} from '@/types';
+import { EXPORT_FORMATS, type ExportFormat, type StartExport } from '@/types';
 import type { BodyRead } from '../enrichmentBody/enrichmentBody';
+import { pickBody } from '../pickBody/pickBody';
 
 /**
  * `POST /api/export`'s body → a typed {@link StartExport}, or the sentence a
@@ -51,26 +47,4 @@ export function exportBody(body: unknown): BodyRead<StartExport> {
       ...(read === undefined ? {} : { pick: read.value }),
     },
   };
-}
-
-/**
- * An Export's **Pick** → its two id lists, or the sentence a `400` says: an
- * object of `movieIds` and `seriesIds`, each a list of non-empty ids,
- * together naming one title at least. Nothing beyond the two lists is
- * carried.
- */
-function pickBody(pick: unknown): BodyRead<TitlePick> {
-  const { movieIds, seriesIds } = (
-    typeof pick === 'object' && pick !== null ? pick : {}
-  ) as Record<string, unknown>;
-  const ids = (list: unknown): list is string[] =>
-    Array.isArray(list) &&
-    list.every((id) => typeof id === 'string' && id.length > 0);
-  if (!ids(movieIds) || !ids(seriesIds)) {
-    return { ok: false, error: 'A pick names its movies and series' };
-  }
-  if (movieIds.length + seriesIds.length === 0) {
-    return { ok: false, error: 'A pick names a title' };
-  }
-  return { ok: true, value: { movieIds, seriesIds } };
 }
