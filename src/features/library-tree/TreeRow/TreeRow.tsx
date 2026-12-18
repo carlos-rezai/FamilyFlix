@@ -14,7 +14,8 @@ import { titleRowView } from '../libraryTitleView/libraryTitleView';
 import {
   titleRating,
   type RowTick,
-  type TreeRow as Row,
+  type TitleTreeRow,
+  type TreeRowView,
 } from '../libraryTreeView/libraryTreeView';
 import {
   Badge,
@@ -43,7 +44,7 @@ import {
 
 export interface TreeRowProps {
   /** The row drawn, `libraryTreeView`'s. */
-  row: Row;
+  row: TreeRowView;
   /** Opens the first row of a root's group apart from the one above. */
   first: boolean;
   /** Closes its root's group. */
@@ -316,7 +317,7 @@ function TitleBody({
   onPress,
   leaf,
 }: {
-  row: Extract<Row, { kind: 'title' }>;
+  row: TitleTreeRow;
   tmdbRatings: boolean;
   tabIndex: number;
   focusRef: (element: HTMLElement | null) => void;

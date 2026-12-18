@@ -1,4 +1,4 @@
-import type { TreeRow } from '../libraryTreeView/libraryTreeView';
+import type { TreeRowView } from '../libraryTreeView/libraryTreeView';
 
 /**
  * What a key press on the **Library tree** does: move the focus, or
@@ -7,7 +7,7 @@ import type { TreeRow } from '../libraryTreeView/libraryTreeView';
 export type TreeKeyMove = { focus: string } | { toggle: string };
 
 /** Whether a row takes the roving focus: every row but a note. */
-export const takesFocus = (row: TreeRow): boolean => row.kind !== 'note';
+export const takesFocus = (row: TreeRowView): boolean => row.kind !== 'note';
 
 /**
  * Pure: the rows drawn, the key of the row holding the roving focus and the
@@ -15,7 +15,7 @@ export const takesFocus = (row: TreeRow): boolean => row.kind !== 'note';
  * nothing to open, a row that takes no focus).
  */
 export function treeKeyMove(
-  rows: readonly TreeRow[],
+  rows: readonly TreeRowView[],
   from: string,
   key: string
 ): TreeKeyMove | null {
@@ -26,7 +26,7 @@ export function treeKeyMove(
   const row = rows[at];
   const focusable = rows.filter(takesFocus);
   const place = focusable.indexOf(row);
-  const focus = (target: TreeRow | undefined) =>
+  const focus = (target: TreeRowView | undefined) =>
     target === undefined || target === row ? null : { focus: target.key };
 
   switch (key) {

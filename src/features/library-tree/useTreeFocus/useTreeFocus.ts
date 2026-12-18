@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState, type KeyboardEvent } from 'react';
 
-import type { TreeRow } from '../libraryTreeView/libraryTreeView';
+import type { TreeRowView } from '../libraryTreeView/libraryTreeView';
 import { takesFocus, treeKeyMove } from '../treeKeyMove/treeKeyMove';
 
 export interface TreeFocus {
@@ -21,7 +21,7 @@ export interface TreeFocus {
  * are the row's own press, left to its button.
  */
 export function useTreeFocus(
-  rows: readonly TreeRow[] | null,
+  rows: readonly TreeRowView[] | null,
   toggle: (key: string) => void
 ): TreeFocus {
   const [focused, setFocused] = useState<string | null>(null);

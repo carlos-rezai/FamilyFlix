@@ -14,7 +14,7 @@ import {
   treeRows,
   treeSummary,
   type TreeFilter,
-  type TreeRow,
+  type TreeRowView,
 } from './libraryTreeView';
 
 /**
@@ -78,13 +78,13 @@ function films(
 
 const CLOSED = { open: new Set<string>(), shown: {} };
 
-const folderRows = (rows: TreeRow[]) =>
+const folderRows = (rows: TreeRowView[]) =>
   rows.flatMap((row) => (row.kind === 'folder' ? [row] : []));
 
-const titleRows = (rows: TreeRow[]) =>
+const titleRows = (rows: TreeRowView[]) =>
   rows.flatMap((row) => (row.kind === 'title' ? [row] : []));
 
-const titleNames = (rows: TreeRow[]) =>
+const titleNames = (rows: TreeRowView[]) =>
   titleRows(rows).map((row) => row.title.title);
 
 const LIBRARY: LibraryTree = {

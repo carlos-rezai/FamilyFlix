@@ -49,7 +49,7 @@ import {
   type RowTick,
   type TreeCounts,
   type TreeFilter,
-  type TreeRow,
+  type TreeRowView,
 } from '../libraryTreeView/libraryTreeView';
 
 /** What the toolbar reads, once the read has landed. */
@@ -66,7 +66,7 @@ export interface LibraryTreeToolbar {
 
 export interface LibraryTreeState {
   /** The rows drawn, `null` until the read lands and still if it never does. */
-  rows: TreeRow[] | null;
+  rows: TreeRowView[] | null;
   /** The toolbar's reads, `null` until the read lands. */
   toolbar: LibraryTreeToolbar | null;
   /** Opens a row by its key, or closes it if open. */

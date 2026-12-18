@@ -6,7 +6,7 @@ import {
   makeLibrarySeries,
 } from '@/test-support/makeLibraryTitle/makeLibraryTitle';
 import { treeKeyMove } from '../treeKeyMove/treeKeyMove';
-import { treeRows, type TreeRow, type TreeView } from './libraryTreeView';
+import { treeRows, type TreeRowView, type TreeView } from './libraryTreeView';
 
 /**
  * 85, Library tree, Phase 4 (issue #797): a Title folder opens onto what
@@ -90,7 +90,7 @@ const rowsOpen = (open: string[], files: TreeView['files'] = FILES) =>
   treeRows(LIBRARY, { open: new Set(open), shown: {}, files });
 
 /** A row's shape as the tree draws it: its kind, level and words. */
-function drawn(row: TreeRow) {
+function drawn(row: TreeRowView) {
   switch (row.kind) {
     case 'file':
       return [row.kind, row.level, row.file.name, row.file.kind];

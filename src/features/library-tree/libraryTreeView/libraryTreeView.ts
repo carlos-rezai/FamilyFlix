@@ -142,7 +142,7 @@ export interface NoteTreeRow {
 }
 
 /** One row of the **Library tree**, as drawn top to bottom. */
-export type TreeRow =
+export type TreeRowView =
   | FolderTreeRow
   | TitleTreeRow
   | SeasonTreeRow
@@ -356,7 +356,7 @@ export function treeRows(
   tree: LibraryTree,
   view: TreeView,
   filter: TreeFilter = NO_FILTER
-): TreeRow[] {
+): TreeRowView[] {
   if (tree.folders.length === 0) {
     return [
       {
@@ -376,7 +376,7 @@ export function treeRows(
   }
 
   const filtering = isFiltering(filter);
-  const rows = tree.folders.flatMap((folder): TreeRow[] => {
+  const rows = tree.folders.flatMap((folder): TreeRowView[] => {
     const key = folderKey(folder);
     const whole = byFolder.get(folder.id) ?? [];
     const titles = filtering
@@ -573,7 +573,7 @@ export interface RowTick {
 export function rowTicks(
   tree: LibraryTree,
   filter: TreeFilter,
-  rows: readonly TreeRow[],
+  rows: readonly TreeRowView[],
   pick: TitlePick
 ): Record<string, RowTick> {
   const ticks: Record<string, RowTick> = {};

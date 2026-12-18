@@ -5,7 +5,7 @@ import {
   makeLibraryMovie,
   makeLibrarySeries,
 } from '@/test-support/makeLibraryTitle/makeLibraryTitle';
-import { toolbarLabels, treeRows, type TreeRow } from './libraryTreeView';
+import { toolbarLabels, treeRows, type TreeRowView } from './libraryTreeView';
 
 /**
  * 85, Library tree, Phase 1 (issue #794): `treeRows(tree, view)`, pure: the
@@ -58,10 +58,10 @@ function opened(tree: LibraryTree, shown: Record<string, number> = {}) {
   return treeRows(tree, { open: new Set(keys), shown });
 }
 
-const folderRows = (rows: TreeRow[]) =>
+const folderRows = (rows: TreeRowView[]) =>
   rows.flatMap((row) => (row.kind === 'folder' ? [row] : []));
 
-const titleNames = (rows: TreeRow[]) =>
+const titleNames = (rows: TreeRowView[]) =>
   rows.flatMap((row) => (row.kind === 'title' ? [row.title.title] : []));
 
 describe('treeRows — the roots', () => {

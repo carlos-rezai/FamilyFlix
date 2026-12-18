@@ -5,7 +5,7 @@ import {
   makeLibraryMovie,
   makeLibrarySeries,
 } from '@/test-support/makeLibraryTitle/makeLibraryTitle';
-import { treeRows, type TreeRow } from '../libraryTreeView/libraryTreeView';
+import { treeRows, type TreeRowView } from '../libraryTreeView/libraryTreeView';
 import { treeKeyMove } from './treeKeyMove';
 
 /**
@@ -59,7 +59,7 @@ const LIBRARY: LibraryTree = {
  *   f:f2 · t:series:s1 ·
  *   f:added
  */
-const ROWS: TreeRow[] = treeRows(LIBRARY, {
+const ROWS: TreeRowView[] = treeRows(LIBRARY, {
   open: new Set(['f:f1', 'f:f3', 'f:f2']),
   shown: {},
 });

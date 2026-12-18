@@ -9,7 +9,7 @@ import { ClearDialog } from '../ClearDialog/ClearDialog';
 import { DeleteTitleDialog } from '../DeleteTitleDialog/DeleteTitleDialog';
 import { TreeRow, type TitleMenu } from '../TreeRow/TreeRow';
 import { TreeToolbar } from '../TreeToolbar/TreeToolbar';
-import type { TreeRow as TreeRowView } from '../libraryTreeView/libraryTreeView';
+import type { TreeRowView } from '../libraryTreeView/libraryTreeView';
 import { useLibraryTree } from '../useLibraryTree/useLibraryTree';
 import { useTreeFocus } from '../useTreeFocus/useTreeFocus';
 import { Scroll, Tree } from './LibraryTree.styles';
