@@ -2622,8 +2622,8 @@ export function createApiRouter(
   // kind does not hold.
   const titleFilesRoute =
     (kind: 'movie' | 'series') =>
-    async (req: Request<{ id: string }>, res: Response) => {
-      const files = await titleFiles(storage, kind, req.params.id);
+    (req: Request<{ id: string }>, res: Response) => {
+      const files = titleFiles(storage, kind, req.params.id);
       if (files === null) {
         res.status(404).json({ error: `No ${kind} ${req.params.id}` });
         return;

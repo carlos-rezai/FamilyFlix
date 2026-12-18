@@ -37,11 +37,11 @@ function linkedFolderOf({ videoPath, videoFolderId }: StoredVideo) {
  * and the poster are rows. Reads no directory. `null` for an id that kind
  * does not hold.
  */
-export async function titleFiles(
+export function titleFiles(
   storage: LibraryStorage,
   kind: 'movie' | 'series',
   id: string
-): Promise<TitleFiles | null> {
+): TitleFiles | null {
   if (kind === 'movie') {
     const movie = storage.getMovie(id);
     return movie === null

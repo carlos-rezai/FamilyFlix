@@ -64,7 +64,7 @@ const video = (name: string) => ({ name, kind: 'video' });
 const image = (name: string) => ({ name, kind: 'image' });
 
 describe('titleFiles — a movie', () => {
-  it('answers a linked film’s video as it lies, then its poster', async () => {
+  it('answers a linked film’s video as it lies, then its poster', () => {
     const at = fresh();
     place(at.library, 'Heat (1995)/Heat.1995.1080p.mkv');
     const film = at.storage.addMovie({
@@ -76,13 +76,13 @@ describe('titleFiles — a movie', () => {
     });
     at.storage.setSourceFolder(film.id, at.folderId, 'Heat (1995)');
 
-    expect(await titleFiles(at.storage, 'movie', film.id)).toEqual({
+    expect(titleFiles(at.storage, 'movie', film.id)).toEqual({
       files: [video('Heat.1995.1080p.mkv'), image('poster.jpg')],
       seasons: [],
     });
   });
 
-  it('answers a copied film’s video as in its Media folder', async () => {
+  it('answers a copied film’s video as in its Media folder', () => {
     const at = fresh();
     place(at.media, 'amelie-2001/Amelie (2001).mp4');
     const film = at.storage.addMovie({
@@ -92,13 +92,13 @@ describe('titleFiles — a movie', () => {
       posterPath: 'amelie-2001/poster.png',
     });
 
-    expect(await titleFiles(at.storage, 'movie', film.id)).toEqual({
+    expect(titleFiles(at.storage, 'movie', film.id)).toEqual({
       files: [video('Amelie (2001).mp4'), image('poster.png')],
       seasons: [],
     });
   });
 
-  it('answers a film with no poster by its video alone', async () => {
+  it('answers a film with no poster by its video alone', () => {
     const at = fresh();
     const film = at.storage.addMovie({
       title: 'Heat',
@@ -106,13 +106,13 @@ describe('titleFiles — a movie', () => {
       mediaFolder: 'heat-1995',
     });
 
-    expect(await titleFiles(at.storage, 'movie', film.id)).toEqual({
+    expect(titleFiles(at.storage, 'movie', film.id)).toEqual({
       files: [video('Heat.mkv')],
       seasons: [],
     });
   });
 
-  it('answers no subtitle track and no backdrop', async () => {
+  it('answers no subtitle track and no backdrop', () => {
     const at = fresh();
     const film = at.storage.addMovie({
       title: 'Heat',
@@ -126,7 +126,7 @@ describe('titleFiles — a movie', () => {
       ],
     });
 
-    const answer = await titleFiles(at.storage, 'movie', film.id);
+    const answer = titleFiles(at.storage, 'movie', film.id);
 
     expect(answer?.files.map((file) => file.name)).toEqual([
       'Heat.mkv',
@@ -134,7 +134,7 @@ describe('titleFiles — a movie', () => {
     ]);
   });
 
-  it('reads no directory: a copied film whose files are gone still answers them', async () => {
+  it('reads no directory: a copied film whose files are gone still answers them', () => {
     const at = fresh();
     const film = at.storage.addMovie({
       title: 'Heat',
@@ -143,13 +143,13 @@ describe('titleFiles — a movie', () => {
       posterPath: 'heat-1995/poster.jpg',
     });
 
-    expect(await titleFiles(at.storage, 'movie', film.id)).toEqual({
+    expect(titleFiles(at.storage, 'movie', film.id)).toEqual({
       files: [video('Heat.mkv'), image('poster.jpg')],
       seasons: [],
     });
   });
 
-  it('answers a film whose Library folder can’t be reached', async () => {
+  it('answers a film whose Library folder can’t be reached', () => {
     const at = fresh();
     place(at.library, 'Heat (1995)/Heat.mkv');
     const film = at.storage.addMovie({
@@ -161,23 +161,23 @@ describe('titleFiles — a movie', () => {
     at.storage.setSourceFolder(film.id, at.folderId, 'Heat (1995)');
     renameSync(at.library, join(at.root, 'Unplugged'));
 
-    expect(await titleFiles(at.storage, 'movie', film.id)).toEqual({
+    expect(titleFiles(at.storage, 'movie', film.id)).toEqual({
       files: [video('Heat.mkv')],
       seasons: [],
     });
   });
 
-  it('answers null for an id the library does not hold as a movie', async () => {
+  it('answers null for an id the library does not hold as a movie', () => {
     const at = fresh();
     const show = at.storage.addSeries({ title: 'Bluey', mediaFolder: 'bluey' });
 
-    expect(await titleFiles(at.storage, 'movie', 'no-such-id')).toBeNull();
-    expect(await titleFiles(at.storage, 'movie', show.id)).toBeNull();
+    expect(titleFiles(at.storage, 'movie', 'no-such-id')).toBeNull();
+    expect(titleFiles(at.storage, 'movie', show.id)).toBeNull();
   });
 });
 
 describe('titleFiles — a series', () => {
-  it('answers its poster, then each Season folder by the folder its linked episodes lie in', async () => {
+  it('answers its poster, then each Season folder by the folder its linked episodes lie in', () => {
     const at = fresh();
     for (const path of [
       'Tidewater (2018)/S1/Tidewater.S01E01.mkv',
@@ -215,7 +215,7 @@ describe('titleFiles — a series', () => {
     );
     at.storage.setSourceFolder(show.id, at.folderId, 'Tidewater (2018)');
 
-    expect(await titleFiles(at.storage, 'series', show.id)).toEqual({
+    expect(titleFiles(at.storage, 'series', show.id)).toEqual({
       files: [image('poster.jpg')],
       seasons: [
         {
@@ -232,7 +232,7 @@ describe('titleFiles — a series', () => {
     });
   });
 
-  it('names a copied season Season NN, its episodes as in its Media folder', async () => {
+  it('names a copied season Season NN, its episodes as in its Media folder', () => {
     const at = fresh();
     const show = at.storage.addSeries(
       { title: 'Bluey', mediaFolder: 'bluey' },
@@ -250,7 +250,7 @@ describe('titleFiles — a series', () => {
       ]
     );
 
-    expect(await titleFiles(at.storage, 'series', show.id)).toEqual({
+    expect(titleFiles(at.storage, 'series', show.id)).toEqual({
       files: [],
       seasons: [
         { number: 1, folder: 'Season 01', files: [video('Bluey - 1x01.mp4')] },
@@ -263,7 +263,7 @@ describe('titleFiles — a series', () => {
     });
   });
 
-  it('answers no subtitle track, backdrop, Season poster or Still', async () => {
+  it('answers no subtitle track, backdrop, Season poster or Still', () => {
     const at = fresh();
     const show = at.storage.addSeries(
       {
@@ -286,7 +286,7 @@ describe('titleFiles — a series', () => {
       [{ season: 1, posterPath: 'bluey/Season 01/Images/poster.jpg' }]
     );
 
-    expect(await titleFiles(at.storage, 'series', show.id)).toEqual({
+    expect(titleFiles(at.storage, 'series', show.id)).toEqual({
       files: [image('poster.jpg')],
       seasons: [
         {
@@ -298,7 +298,7 @@ describe('titleFiles — a series', () => {
     });
   });
 
-  it('answers a series whose Library folder can’t be reached', async () => {
+  it('answers a series whose Library folder can’t be reached', () => {
     const at = fresh();
     place(at.library, 'Tidewater (2018)/Season 01/Tidewater - S01E01.mkv');
     const show = at.storage.addSeries(
@@ -314,7 +314,7 @@ describe('titleFiles — a series', () => {
     );
     renameSync(at.library, join(at.root, 'Unplugged'));
 
-    expect(await titleFiles(at.storage, 'series', show.id)).toEqual({
+    expect(titleFiles(at.storage, 'series', show.id)).toEqual({
       files: [],
       seasons: [
         {
@@ -326,7 +326,7 @@ describe('titleFiles — a series', () => {
     });
   });
 
-  it('answers a series with no episodes by its poster alone', async () => {
+  it('answers a series with no episodes by its poster alone', () => {
     const at = fresh();
     const show = at.storage.addSeries({
       title: 'Bluey',
@@ -334,13 +334,13 @@ describe('titleFiles — a series', () => {
       posterPath: 'bluey/poster.jpg',
     });
 
-    expect(await titleFiles(at.storage, 'series', show.id)).toEqual({
+    expect(titleFiles(at.storage, 'series', show.id)).toEqual({
       files: [image('poster.jpg')],
       seasons: [],
     });
   });
 
-  it('answers null for an id the library does not hold as a series', async () => {
+  it('answers null for an id the library does not hold as a series', () => {
     const at = fresh();
     const film = at.storage.addMovie({
       title: 'Heat',
@@ -348,7 +348,7 @@ describe('titleFiles — a series', () => {
       mediaFolder: 'heat-1995',
     });
 
-    expect(await titleFiles(at.storage, 'series', 'no-such-id')).toBeNull();
-    expect(await titleFiles(at.storage, 'series', film.id)).toBeNull();
+    expect(titleFiles(at.storage, 'series', 'no-such-id')).toBeNull();
+    expect(titleFiles(at.storage, 'series', film.id)).toBeNull();
   });
 });
