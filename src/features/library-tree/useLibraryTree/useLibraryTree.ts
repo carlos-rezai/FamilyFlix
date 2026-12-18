@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { deleteMovie } from '@/api/deleteMovie/deleteMovie';
-import { deleteSeries } from '@/api/deleteSeries/deleteSeries';
 import { useDelayedBusy } from '@/hooks/useDelayedBusy/useDelayedBusy';
 import type {
   BusyPhase,
@@ -103,15 +101,10 @@ export interface LibraryTreeState {
    */
   deleteFailed: boolean;
   /**
-   * Deletes one title over its unchanged `DELETE`: `true` once it is off the
-   * tree, with no re-read; `false` for any failure, the tree as it was.
-   * Settles only once the loader's hold is out. Never rejects.
-   */
-  deleteTitle: (title: LibraryTitle) => Promise<boolean>;
-  /**
-   * The bulk **Delete** of the picked titles: `true` once the tree is redrawn
-   * from the answer, the deleted titles off the **Pick**; `false` for any
-   * failure. Settles only once the loader's hold is out. Never rejects.
+   * **Delete** of titles, one title a one-title **Pick** (log 85 Q21): `true`
+   * once the tree is redrawn from the answer, the deleted titles off the
+   * Pick; `false` for any failure, the tree as it was. Settles only once the
+   * loader's hold is out. Never rejects.
    */
   deleteTitles: (titles: readonly LibraryTitle[]) => Promise<boolean>;
 }
@@ -128,13 +121,12 @@ export interface HeldPick {
 /**
  * The **Library tree** a host draws: read once on mount (**Blank until it
  * lands**), every row closed on a new visit, and what the view has opened,
- * paged and filtered since, laid out by `libraryTreeView`'s `treeRows` and
- * kept in the **Tree memory**. A root closed under a filter stays closed
- * until the filter changes. A Title folder's **Title files** are read once,
- * when it is first drawn open, and kept while the tree is drawn. **Select**
- * and its **Pick** are kept in the memory too, the Pick dropping what a
- * Delete took. A Clear, of one title or a Pick, redraws the tree from the
- * answer; one title's Delete takes it off, a Pick's redraws from the answer,
+ * paged and filtered since, laid out by `libraryTreeView`'s `treeRows` and kept
+ * in the **Tree memory**. A root closed under a filter stays closed until the
+ * filter changes. A Title folder's **Title files** are read once, when it is
+ * first drawn open, and kept while the tree is drawn. **Select** and its
+ * **Pick** are kept in the memory too, the Pick dropping what a Delete took. A
+ * Clear or a Delete, of one title or a Pick, redraws the tree from the answer,
  * each with its in-flight state. Handed a {@link HeldPick}, it ticks from
  * arrival and draws the host's **Pick**, keeping none of its own.
  */
@@ -352,34 +344,6 @@ export function useLibraryTree(held?: HeldPick): LibraryTreeState {
     [runClear, redraw]
   );
 
-  const deleteTitle = useCallback(
-    async (title: LibraryTitle): Promise<boolean> => {
-      setDeleteFailed(false);
-      try {
-        await runDelete(() =>
-          title.kind === 'movie'
-            ? deleteMovie(title.id)
-            : deleteSeries(title.id)
-        );
-        setTree((held) =>
-          held === null
-            ? held
-            : {
-                ...held,
-                titles: held.titles.filter(
-                  (row) => !(row.kind === title.kind && row.id === title.id)
-                ),
-              }
-        );
-        return true;
-      } catch {
-        setDeleteFailed(true);
-        return false;
-      }
-    },
-    [runDelete]
-  );
-
   const deleteTitles = useCallback(
     async (titles: readonly LibraryTitle[]): Promise<boolean> => {
       setDeleteFailed(false);
@@ -418,7 +382,6 @@ export function useLibraryTree(held?: HeldPick): LibraryTreeState {
     clearDetails,
     deleting,
     deleteFailed,
-    deleteTitle,
     deleteTitles,
   };
 }

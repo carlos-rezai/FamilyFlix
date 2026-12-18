@@ -35,13 +35,6 @@ export interface LibraryTreeProps {
   onPick?: (pick: TitlePick) => void;
 }
 
-/** A dialog open over titles: one title's, or the **Pick**'s. */
-interface Asked {
-  titles: LibraryTitle[];
-  /** Asked from the **Bulk bar**: a Delete goes over the Pick's route. */
-  bulk: boolean;
-}
-
 /** The titles a notice names: _“Heat”_, or _2 titles_. */
 const named = (titles: readonly LibraryTitle[]) =>
   titles.length === 1
@@ -100,15 +93,15 @@ export function LibraryTree({
     clearDetails,
     deleting,
     deleteFailed,
-    deleteTitle,
     deleteTitles,
   } = useLibraryTree(
     mode === 'pick' && pick !== undefined && onPick !== undefined
       ? { pick, onPick }
       : undefined
   );
+  // The titles each dialog is open over: one title's, or the **Pick**'s.
   const [asked, setAsked] = useState<LibraryTitle[] | null>(null);
-  const [doomed, setDoomed] = useState<Asked | null>(null);
+  const [doomed, setDoomed] = useState<LibraryTitle[] | null>(null);
   const { tmdbRatings } = useDisplayPreference();
   // A `peek` Title folder is a leaf: → opens nothing, as its press doesn't.
   const keyToggle = (key: string) => {
@@ -135,7 +128,7 @@ export function LibraryTree({
           onEdit: (title) => onEdit?.(title),
           onSync: (title) => onSync?.(title),
           onClear: (title) => setAsked([title]),
-          onDelete: (title) => setDoomed({ titles: [title], bulk: false }),
+          onDelete: (title) => setDoomed([title]),
         }
       : undefined;
 
@@ -203,7 +196,7 @@ export function LibraryTree({
               ? {
                   onSync: () => onSyncMany?.(picked),
                   onClear: () => setAsked(picked),
-                  onDelete: () => setDoomed({ titles: picked, bulk: true }),
+                  onDelete: () => setDoomed(picked),
                 }
               : undefined
           }
@@ -221,12 +214,10 @@ export function LibraryTree({
 
       {doomed === null ? null : (
         <TitlesDelete
-          titles={doomed.titles}
+          titles={doomed}
           deleting={deleting}
           failed={deleteFailed}
-          deleteTitles={
-            doomed.bulk ? deleteTitles : (titles) => deleteTitle(titles[0])
-          }
+          deleteTitles={deleteTitles}
           onClose={() => setDoomed(null)}
         />
       )}
