@@ -15,6 +15,7 @@ import {
   SHEET_COLUMNS,
   type ExportFormat,
 } from '@/types';
+import { spellCount } from '@/utils';
 import { LibraryTree } from '@/features/library-tree/LibraryTree/LibraryTree';
 import { useExport } from '../useExport/useExport';
 import {
@@ -66,13 +67,6 @@ const FORMAT_COPY: Record<
     button: 'Export as Excel',
   },
 };
-
-/**
- * `1 title`, `4 titles` — the count as the _Folder name_ label row and the
- * done line say it.
- */
-const titleLabel = (count: number): string =>
-  `${count} ${count === 1 ? 'title' : 'titles'}`;
 
 /** The last segment of a path — the **Export folder**'s own name. */
 const folderNameOf = (path: string): string =>
@@ -135,10 +129,10 @@ export function ExportModal({ open, onClose }: ExportModalProps) {
   const targetLabelId = useId();
   const picked = pick.movieIds.length + pick.seriesIds.length;
   const count = choosing
-    ? titleLabel(picked)
+    ? spellCount(picked, 'title')
     : summary === null
       ? null
-      : titleLabel(summary.movieCount + summary.seriesCount);
+      : spellCount(summary.movieCount + summary.seriesCount, 'title');
 
   if (result !== null) {
     return (
@@ -312,7 +306,7 @@ export function ExportModal({ open, onClose }: ExportModalProps) {
         <Button
           label={
             choosing
-              ? `Export ${titleLabel(picked)}`
+              ? `Export ${spellCount(picked, 'title')}`
               : FORMAT_COPY[format].button
           }
           disabled={choosing && picked === 0}

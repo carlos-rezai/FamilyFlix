@@ -5,7 +5,7 @@ import type {
   EnrichScope,
   TitleReference,
 } from '@/types';
-import { formatElapsed } from '@/utils';
+import { formatElapsed, spellCount } from '@/utils';
 
 /** What the enrichment **Running step** prints, from a snapshot and the clock. */
 export interface EnrichmentView {
@@ -105,9 +105,6 @@ export function scopeDescription(
     : `${summary.total} titles, re-checking ones already filled in`;
 }
 
-/** _1 title_ or _1,234 titles_. */
-const titles = (n: number): string => `${count(n)} title${n === 1 ? '' : 's'}`;
-
 /**
  * The _Pick titles_ card's line, the prototype's `scopeDefs`: _Choose them
  * folder by folder_ with nothing picked, else _N titles picked from your
@@ -116,12 +113,12 @@ const titles = (n: number): string => `${count(n)} title${n === 1 ? '' : 's'}`;
 export function pickScopeLine(picked: number): string {
   return picked === 0
     ? 'Choose them folder by folder'
-    : `${titles(picked)} picked from your Library folders`;
+    : `${spellCount(picked, 'title')} picked from your Library folders`;
 }
 
 /** Start over a **Pick**, the prototype's `startLabel`: _Sync N titles_. */
 export function pickStartLabel(picked: number): string {
-  return `Sync ${titles(picked)}`;
+  return `Sync ${spellCount(picked, 'title')}`;
 }
 
 /**

@@ -996,7 +996,7 @@
               });
               if (list.length > lim) {
                 const left = list.length - lim;
-                group.push({ id:'m:' + f.id, kind:'more', level:2, name:'Show ' + Math.min(50, left) + ' more', meta:left + ' left', onMain:()=>this.setState(st=>({ limit:{ ...st.limit, [f.id]:lim + 50 } })), focusable:true });
+                group.push({ id:'m:' + f.id, kind:'more', level:2, name:'Show ' + Math.min(50, left) + ' more', meta:left.toLocaleString('en-US') + ' left', onMain:()=>this.setState(st=>({ limit:{ ...st.limit, [f.id]:lim + 50 } })), focusable:true });
               }
               if (list.length === 0 && !filtering) group.push({ id:'n:' + f.id, kind:'note', level:2, name: f.fresh ? 'Nothing yet. Scan new folders on Library folders to read it.' : 'Nothing in this folder.' });
             }
@@ -1092,7 +1092,7 @@
           const total = s.titles.length;
           const counts = { all:total, movie:s.titles.filter(t=>t.kind === 'movie').length, series:s.titles.filter(t=>t.kind === 'series').length };
           const GEN = ['Animation','Family','Adventure','Comedy','Documentary','Fantasy','Drama','Music'];
-                    const tabs = ['all','movie','series'].map(v=>({ value:v, label:(v === 'all' ? 'All' : v === 'movie' ? 'Movies' : 'Series') + ' ' + counts[v] }));
+                    const tabs = ['all','movie','series'].map(v=>({ value:v, label:(v === 'all' ? 'All' : v === 'movie' ? 'Movies' : 'Series') + ' ' + counts[v].toLocaleString('en-US') }));
           const rows = raw.map(r=>{
             const isNode = r.kind === 'folder' || r.kind === 'title' || r.kind === 'season' || r.kind === 'file';
             const focusable = r.kind === 'folder' || r.kind === 'title' || r.kind === 'season' || r.kind === 'more';
@@ -1153,7 +1153,7 @@
             genreOptions:[''].concat(GEN).map(g=>({ label:g || 'All Genres', selected:g === s.genre, onSelect:()=>this.setState({ genre:g, openDrop:null }) })),
             onToggleGenre:()=>this.setState({ openDrop:s.openDrop === 'genre' ? null : 'genre', openMenu:null }),
             onSearch:(e)=>this.setState({ search:e.target.value }), onKind:(v)=>this.setState({ kind:v }),
-            noDetailsLabel:'No details ' + attnNoneN, unreachLabel:'Can’t be reached ' + attnUnN,
+            noDetailsLabel:'No details ' + attnNoneN.toLocaleString('en-US'), unreachLabel:'Can’t be reached ' + attnUnN.toLocaleString('en-US'),
             attnNone:s.attn.none, attnUnreach:s.attn.unreach,
             onAttnNone:()=>this.setState(st=>({ attn:{ ...st.attn, none:!st.attn.none } })), onAttnUnreach:()=>this.setState(st=>({ attn:{ ...st.attn, unreach:!st.attn.unreach } })),
             summary: filtering ? matches + ' of ' + total.toLocaleString('en-US') + ' titles' : total.toLocaleString('en-US') + ' titles in ' + this.folders().filter(f=>!f.managed).length + ' folders',

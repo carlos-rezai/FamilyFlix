@@ -4,6 +4,7 @@ import {
   movieFormPath,
   moviePath,
   seriesPath,
+  spellCount,
   spellYearSpan,
 } from '@/utils';
 
@@ -28,9 +29,6 @@ const DOTS: Record<DetailsState, { tone: DotTone; label: string }> = {
   none: { tone: 'warning', label: 'No details' },
 };
 
-const counted = (count: number, word: string) =>
-  `${count} ${word}${count === 1 ? '' : 's'}`;
-
 /** Pure: a **Library title** → the **Title row**'s words. */
 export function titleRowView(title: LibraryTitle): TitleRowView {
   return {
@@ -43,8 +41,8 @@ export function titleRowView(title: LibraryTitle): TitleRowView {
     badge: title.linkedFiles === null ? 'Copied' : 'Linked',
     files:
       title.kind === 'movie'
-        ? counted(title.files, 'file')
-        : `${counted(title.seasons, 'season')} · ${counted(title.episodes, 'episode')}`,
+        ? spellCount(title.files, 'file')
+        : `${spellCount(title.seasons, 'season')} · ${spellCount(title.episodes, 'episode')}`,
     dot: DOTS[title.details],
     unreachable:
       title.linkedFiles === 'unreachable' ? 'Can’t be reached right now' : null,
@@ -124,7 +122,7 @@ export function clearView(
     };
   }
   return {
-    heading: `Clear details of ${counted(titles.length, 'title')}?`,
+    heading: `Clear details of ${spellCount(titles.length, 'title')}?`,
     subtitle:
       'They stay in your library under their titles, with no details, until you edit them or sync them with TMDB.',
     goes: [...CLEAR_GOES],
@@ -205,7 +203,7 @@ export function deleteView(
       failure: `Couldn’t delete “${title.title}”. Try again.`,
     };
   }
-  const many = counted(list.length, 'title');
+  const many = spellCount(list.length, 'title');
   const copied = list.filter((title) => title.linkedFiles === null).length;
   const linked = list.length - copied;
   return {
@@ -216,12 +214,12 @@ export function deleteView(
       'Their details, poster and artwork',
       'Their watch history, rating and heart',
       ...(copied > 0
-        ? [`FamilyFlix’s copies of ${counted(copied, 'title')}`]
+        ? [`FamilyFlix’s copies of ${spellCount(copied, 'title')}`]
         : []),
     ],
     stays: [
       ...(linked > 0
-        ? [`The files of ${counted(linked, 'linked title')}, where they lie`]
+        ? [`The files of ${spellCount(linked, 'linked title')}, where they lie`]
         : []),
       'Everything else in your Library folders',
     ],

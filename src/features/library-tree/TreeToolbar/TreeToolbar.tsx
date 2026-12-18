@@ -4,7 +4,11 @@ import { FilterDropdown, PillTabs, SearchBar } from '@/components';
 import { Chip } from '@/primitives';
 import type { TreeMode } from '@/types';
 import { useSettledText } from '@/hooks/useSettledText/useSettledText';
-import type { TreeFilter, TreeKind } from '../libraryTreeView/libraryTreeView';
+import {
+  toolbarLabels,
+  type TreeFilter,
+  type TreeKind,
+} from '../libraryTreeView/libraryTreeView';
 import type { LibraryTreeToolbar } from '../useLibraryTree/useLibraryTree';
 import {
   ActionRow,
@@ -74,11 +78,10 @@ export function TreeToolbar({
     []
   );
 
-  const kinds: { value: TreeKind; label: string }[] = [
-    { value: 'all', label: `All ${counts.all}` },
-    { value: 'movie', label: `Movies ${counts.movies}` },
-    { value: 'series', label: `Series ${counts.series}` },
-  ];
+  const labels = toolbarLabels(counts);
+  const kinds = (['all', 'movie', 'series'] as const).map(
+    (value: TreeKind) => ({ value, label: labels.kinds[value] })
+  );
   const genreOptions = [null, ...genres].map((genre) => ({
     label: genre ?? 'All Genres',
     selected: genre === filter.genre,
@@ -113,13 +116,13 @@ export function TreeToolbar({
         {mode === 'manage' ? (
           <>
             <Chip
-              label={`No details ${counts.noDetails}`}
+              label={labels.noDetails}
               selected={filter.noDetails}
               size="sm"
               onClick={() => onChange({ noDetails: !filter.noDetails })}
             />
             <Chip
-              label={`Can’t be reached ${counts.unreachable}`}
+              label={labels.unreachable}
               selected={filter.unreachable}
               size="sm"
               onClick={() => onChange({ unreachable: !filter.unreachable })}

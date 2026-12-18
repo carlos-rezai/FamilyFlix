@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useDisplayPreference } from '@/App/useDisplayPreference/useDisplayPreference';
 import { useSnackbar } from '@/App/useSnackbar/useSnackbar';
 import type { BusyPhase, LibraryTitle, TitlePick, TreeMode } from '@/types';
+import { spellCount } from '@/utils';
 import { BulkBar } from '../BulkBar/BulkBar';
 import { ClearDialog } from '../ClearDialog/ClearDialog';
 import { DeleteTitleDialog } from '../DeleteTitleDialog/DeleteTitleDialog';
@@ -45,7 +46,7 @@ interface Asked {
 const named = (titles: readonly LibraryTitle[]) =>
   titles.length === 1
     ? `“${titles[0].title}”`
-    : `${titles.length.toLocaleString('en-US')} titles`;
+    : spellCount(titles.length, 'title');
 
 /**
  * The **Library tree**: every **Library folder** a root, then _Added in

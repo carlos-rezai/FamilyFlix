@@ -6,7 +6,7 @@ import type {
   TitlePick,
   TreeFile,
 } from '@/types';
-import { shownRating, toScoreLabel } from '@/utils';
+import { shownRating, spellCount, toScoreLabel } from '@/utils';
 
 /** What the **Library tree** has opened and paged, each by a row's `key`. */
 export interface TreeView {
@@ -150,9 +150,6 @@ export const FIRST_PAGE = 25;
 /** Title folders each _Show more_ adds. */
 export const PAGE = 50;
 
-const counted = (count: number, word: string) =>
-  `${count.toLocaleString('en-US')} ${word}${count === 1 ? '' : 's'}`;
-
 const folded = (search: string) => search.trim().toLowerCase();
 
 /** Whether any part of `filter` is on. */
@@ -234,6 +231,32 @@ export function treeCounts(tree: LibraryTree): TreeCounts {
   return counts;
 }
 
+/** The kind pill's and the chips' labels, each count with its separators. */
+export interface ToolbarLabels {
+  /** _All 10,000_, _Movies 9,000_, _Series 1,000_. */
+  kinds: Record<TreeKind, string>;
+  /** _No details 1,250_. */
+  noDetails: string;
+  /** _Can’t be reached 3_. */
+  unreachable: string;
+}
+
+const labelled = (label: string, count: number) =>
+  `${label} ${count.toLocaleString('en-US')}`;
+
+/** Pure: the toolbar's counts → the kind pill's and the chips' labels. */
+export function toolbarLabels(counts: TreeCounts): ToolbarLabels {
+  return {
+    kinds: {
+      all: labelled('All', counts.all),
+      movie: labelled('Movies', counts.movies),
+      series: labelled('Series', counts.series),
+    },
+    noDetails: labelled('No details', counts.noDetails),
+    unreachable: labelled('Can’t be reached', counts.unreachable),
+  };
+}
+
 /** Pure: every genre a held title has, once each, A to Z. */
 export function treeGenres(tree: LibraryTree): string[] {
   const genres = new Set(tree.titles.flatMap((title) => title.genres));
@@ -250,10 +273,10 @@ export function treeSummary(tree: LibraryTree, filter: TreeFilter): string {
     const matches = tree.titles.filter((title) =>
       matchesFilter(title, filter)
     ).length;
-    return `${matches.toLocaleString('en-US')} of ${counted(total, 'title')}`;
+    return `${matches.toLocaleString('en-US')} of ${spellCount(total, 'title')}`;
   }
   const folders = tree.folders.filter((folder) => folder.id !== null).length;
-  return `${counted(total, 'title')} in ${counted(folders, 'folder')}`;
+  return `${spellCount(total, 'title')} in ${spellCount(folders, 'folder')}`;
 }
 
 /** A root's key: its folder id, or _Added in FamilyFlix_'s own. */
@@ -301,7 +324,7 @@ function titleChildren(
         titleKey: row.key,
         number: season.number,
         name: season.folder,
-        meta: counted(season.files.length, 'episode'),
+        meta: spellCount(season.files.length, 'episode'),
         open,
       };
       return open
@@ -369,8 +392,8 @@ export function treeRows(
       meta: !folder.scanned
         ? 'Not scanned yet'
         : filtering
-          ? `${titles.length.toLocaleString('en-US')} of ${counted(whole.length, 'title')}`
-          : counted(titles.length, 'title'),
+          ? `${titles.length.toLocaleString('en-US')} of ${spellCount(whole.length, 'title')}`
+          : spellCount(titles.length, 'title'),
       warn: folder.reachable ? null : 'Can’t be reached right now',
       open,
     };
@@ -419,7 +442,7 @@ export function treeRows(
         folderKey: key,
         next: paged.length + more,
         label: `Show ${more} more`,
-        left: `${left} left`,
+        left: spellCount(left, 'left', 'left'),
       },
     ];
   });
@@ -621,11 +644,11 @@ export function bulkBarView(tree: LibraryTree, pick: TitlePick): BulkBarView {
   const movies = titles.filter((title) => title.kind === 'movie').length;
   const series = titles.length - movies;
   const parts = [
-    ...(movies > 0 ? [counted(movies, 'movie')] : []),
+    ...(movies > 0 ? [spellCount(movies, 'movie')] : []),
     ...(series > 0 ? [`${series.toLocaleString('en-US')} series`] : []),
   ];
   return {
-    count: `${counted(titles.length, 'title')} picked`,
+    count: `${spellCount(titles.length, 'title')} picked`,
     detail: parts.join(' · '),
     clearDisabled: titles.every((title) => title.details === 'none'),
   };
