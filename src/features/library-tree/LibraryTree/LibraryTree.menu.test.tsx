@@ -16,7 +16,6 @@ import type { LibraryTitle, LibraryTree as LibraryTreeRead } from '@/types';
 import { theme } from '@/styles/theme';
 import { makeDisplayPreferenceApi } from '@/test-support/makeDisplayPreferenceApi/makeDisplayPreferenceApi';
 import {
-  noContentResponse,
   okResponse,
   serverErrorResponse,
 } from '@/test-support/fakeResponse/fakeResponse';
@@ -38,9 +37,10 @@ import {
  * **Delete dialog**, each reading exactly as today's. A Clear confirmed
  * posts a one-title **Pick** to `POST /api/library-tree/clear-details` and
  * redraws the tree from the answer, with _Details cleared for “Heat”._; a
- * Delete confirmed sends the title's unchanged `DELETE`, takes its row off,
- * with _“Heat” was deleted._ A refusal leaves the dialog open and the row as
- * it was.
+ * Delete confirmed, since the refactor (issue #804), posts a one-title Pick to
+ * `POST /api/library-tree/delete` and redraws the tree from the answer, with
+ * _“Heat” was deleted._ (log 85 Q21: the tree sends one title through the
+ * Pick's routes too). A refusal leaves the dialog open and the row as it was.
  *
  * The wire is a stubbed `fetch` answering by URL and method.
  */
@@ -86,6 +86,16 @@ const FOLDERS: LibraryTreeRead['folders'] = [
 const LIBRARY: LibraryTreeRead = {
   folders: FOLDERS,
   titles: [BLUEY, COCO, HEAT],
+};
+
+/** The tree a delete of Heat answers: Heat gone, Amelie added meanwhile. */
+const DELETED: LibraryTreeRead = {
+  folders: FOLDERS,
+  titles: [
+    makeLibraryMovie({ id: 'm3', title: 'Amelie', libraryFolderId: 'f1' }),
+    BLUEY,
+    COCO,
+  ],
 };
 
 /** The tree the clear answers: Heat's details gone. */
@@ -537,7 +547,7 @@ describe('LibraryTree — one title’s Delete dialog, as today’s', () => {
     );
 
   it('opens Delete “Heat”? over the title, its path and today’s words in it', async () => {
-    serve(() => Promise.resolve(noContentResponse()));
+    serve(() => Promise.resolve(okResponse(DELETED)));
     await openDelete();
 
     const dialog = deleteDialog() as HTMLElement;
@@ -574,41 +584,50 @@ describe('LibraryTree — one title’s Delete dialog, as today’s', () => {
     expect(writes()).toEqual([]);
   });
 
-  it('sends a film’s delete over its unchanged route', async () => {
-    serve(() => Promise.resolve(noContentResponse()));
+  it('posts a one-title Pick to /api/library-tree/delete', async () => {
+    serve(() => Promise.resolve(okResponse(DELETED)));
     await openDelete();
 
     confirmDelete();
 
     await waitFor(() => expect(writes()).toHaveLength(1));
     const [input, init] = writes()[0]!;
-    expect(String(input)).toBe('/api/movies/m1');
-    expect(method(init)).toBe('DELETE');
+    expect(String(input)).toBe('/api/library-tree/delete');
+    expect(method(init)).toBe('POST');
+    expect(JSON.parse(String(init?.body))).toEqual({
+      movieIds: ['m1'],
+      seriesIds: [],
+    });
   });
 
-  it('sends a show’s delete over its unchanged route', async () => {
-    serve(() => Promise.resolve(noContentResponse()));
+  it('posts a series under seriesIds', async () => {
+    serve(() => Promise.resolve(okResponse(DELETED)));
     await openDelete('Bluey');
 
     confirmDelete('Bluey');
 
     await waitFor(() => expect(writes()).toHaveLength(1));
-    expect(String(writes()[0]?.[0])).toBe('/api/series/s1');
+    expect(String(writes()[0]?.[0])).toBe('/api/library-tree/delete');
+    expect(JSON.parse(String(writes()[0]?.[1]?.body))).toEqual({
+      movieIds: [],
+      seriesIds: ['s1'],
+    });
   });
 
-  it('closes, and takes the title off the tree', async () => {
-    serve(() => Promise.resolve(noContentResponse()));
+  it('closes, and redraws the tree from the answer', async () => {
+    serve(() => Promise.resolve(okResponse(DELETED)));
     await openDelete();
 
     confirmDelete();
 
     await waitFor(() => expect(deleteDialog()).toBeNull());
     await waitFor(() => expect(titleRow('Heat')).toBeUndefined());
+    expect(titleRow('Amelie')).toBeDefined();
     expect(titleRow('Coco')).toBeDefined();
   });
 
   it('shows the success notice, naming the title', async () => {
-    serve(() => Promise.resolve(noContentResponse()));
+    serve(() => Promise.resolve(okResponse(DELETED)));
     await openDelete();
 
     confirmDelete();
