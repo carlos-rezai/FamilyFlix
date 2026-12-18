@@ -4,7 +4,7 @@ import {
   clearView,
   deleteView,
   titlePaths,
-  titleRowView,
+  titleFolderView,
 } from './libraryTitleView';
 import {
   makeLibraryMovie,
@@ -14,8 +14,8 @@ import {
 /**
  * 47 — Manage library, Phase 1: "the list, read-only" (issue #407).
  *
- * `titleRowView`, pure: a **Library title** → the **Title row**'s words,
- * every sentence spelled once — `importView`'s and `enrichmentView`'s
+ * `titleFolderView`, pure: a **Library title** → its **Title folder** row's
+ * words, every sentence spelled once — `importView`'s and `enrichmentView`'s
  * precedent:
  *
  * - `year` — the film's year, a show's **Year range** as the series page
@@ -30,37 +30,37 @@ import {
  *   Linked files are `unreachable`, else `null`.
  */
 
-describe('titleRowView — the year', () => {
+describe('titleFolderView — the year', () => {
   it('spells a film’s year', () => {
-    expect(titleRowView(makeLibraryMovie({ year: 2017 })).year).toBe('2017');
+    expect(titleFolderView(makeLibraryMovie({ year: 2017 })).year).toBe('2017');
   });
 
   it('draws no year for a film with none', () => {
-    expect(titleRowView(makeLibraryMovie({ year: null })).year).toBeNull();
+    expect(titleFolderView(makeLibraryMovie({ year: null })).year).toBeNull();
   });
 
   it('spells a show’s Year range, closed', () => {
     expect(
-      titleRowView(makeLibrarySeries({ year: 2019, endYear: 2023 })).year
+      titleFolderView(makeLibrarySeries({ year: 2019, endYear: 2023 })).year
     ).toBe('2019–2023');
   });
 
   it('spells a show still running as an open range', () => {
     expect(
-      titleRowView(makeLibrarySeries({ year: 2021, endYear: null })).year
+      titleFolderView(makeLibrarySeries({ year: 2021, endYear: null })).year
     ).toBe('2021–');
   });
 
   it('draws no year for a show with none', () => {
     expect(
-      titleRowView(makeLibrarySeries({ year: null, endYear: null })).year
+      titleFolderView(makeLibrarySeries({ year: null, endYear: null })).year
     ).toBeNull();
   });
 });
 
-describe('titleRowView — the badge', () => {
+describe('titleFolderView — the badge', () => {
   it('badges a copied title Copied', () => {
-    expect(titleRowView(makeLibraryMovie({ linkedFiles: null })).badge).toBe(
+    expect(titleFolderView(makeLibraryMovie({ linkedFiles: null })).badge).toBe(
       'Copied'
     );
   });
@@ -68,65 +68,74 @@ describe('titleRowView — the badge', () => {
   it.each(['folder', 'videos', 'unreachable'] as const)(
     'badges a title whose Linked files are %s Linked',
     (linkedFiles) => {
-      expect(titleRowView(makeLibraryMovie({ linkedFiles })).badge).toBe(
+      expect(titleFolderView(makeLibraryMovie({ linkedFiles })).badge).toBe(
         'Linked'
       );
-      expect(titleRowView(makeLibrarySeries({ linkedFiles })).badge).toBe(
+      expect(titleFolderView(makeLibrarySeries({ linkedFiles })).badge).toBe(
         'Linked'
       );
     }
   );
 });
 
-describe('titleRowView — the files', () => {
+describe('titleFolderView — the files', () => {
   it('counts a film’s files', () => {
-    expect(titleRowView(makeLibraryMovie({ files: 3 })).files).toBe('3 files');
+    expect(titleFolderView(makeLibraryMovie({ files: 3 })).files).toBe(
+      '3 files'
+    );
   });
 
   it('counts one file in the singular', () => {
-    expect(titleRowView(makeLibraryMovie({ files: 1 })).files).toBe('1 file');
+    expect(titleFolderView(makeLibraryMovie({ files: 1 })).files).toBe(
+      '1 file'
+    );
   });
 
   it('counts a show’s seasons and episodes', () => {
     expect(
-      titleRowView(makeLibrarySeries({ seasons: 3, episodes: 151 })).files
+      titleFolderView(makeLibrarySeries({ seasons: 3, episodes: 151 })).files
     ).toBe('3 seasons · 151 episodes');
   });
 
   it('counts one season and one episode in the singular', () => {
     expect(
-      titleRowView(makeLibrarySeries({ seasons: 1, episodes: 1 })).files
+      titleFolderView(makeLibrarySeries({ seasons: 1, episodes: 1 })).files
     ).toBe('1 season · 1 episode');
   });
 });
 
-describe('titleRowView — the dot', () => {
+describe('titleFolderView — the dot', () => {
   it('reads synced as Synced with TMDB, in success', () => {
-    expect(titleRowView(makeLibraryMovie({ details: 'synced' })).dot).toEqual({
+    expect(
+      titleFolderView(makeLibraryMovie({ details: 'synced' })).dot
+    ).toEqual({
       tone: 'success',
       label: 'Synced with TMDB',
     });
   });
 
   it('reads own as Your own details, in info', () => {
-    expect(titleRowView(makeLibraryMovie({ details: 'own' })).dot).toEqual({
+    expect(titleFolderView(makeLibraryMovie({ details: 'own' })).dot).toEqual({
       tone: 'info',
       label: 'Your own details',
     });
   });
 
   it('reads none as No details, in warning', () => {
-    expect(titleRowView(makeLibrarySeries({ details: 'none' })).dot).toEqual({
-      tone: 'warning',
-      label: 'No details',
-    });
+    expect(titleFolderView(makeLibrarySeries({ details: 'none' })).dot).toEqual(
+      {
+        tone: 'warning',
+        label: 'No details',
+      }
+    );
   });
 });
 
-describe('titleRowView — the unreachable line', () => {
+describe('titleFolderView — the unreachable line', () => {
   it('says an unreachable title can’t be reached right now', () => {
     expect(
-      titleRowView(makeLibraryMovie({ linkedFiles: 'unreachable' })).unreachable
+      titleFolderView(makeLibraryMovie({ linkedFiles: 'unreachable' }))
+        .unreachable
     ).toBe('Can’t be reached right now');
   });
 
@@ -134,7 +143,7 @@ describe('titleRowView — the unreachable line', () => {
     'draws no line when the Linked files are %s',
     (linkedFiles) => {
       expect(
-        titleRowView(makeLibraryMovie({ linkedFiles })).unreachable
+        titleFolderView(makeLibraryMovie({ linkedFiles })).unreachable
       ).toBeNull();
     }
   );

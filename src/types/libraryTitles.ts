@@ -1,6 +1,6 @@
 /**
- * A title's **Details state**, the Title row's dot: `synced` — a TMDB match
- * held; `none` — nothing a Sync fills held; `own` — anything else.
+ * A title's **Details state**, a Title folder row's dot: `synced` — a TMDB
+ * match held; `none` — nothing a Sync fills held; `own` — anything else.
  */
 export const DETAILS_STATES = ['synced', 'own', 'none'] as const;
 

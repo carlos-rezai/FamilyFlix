@@ -11,8 +11,8 @@ import {
 /** The tone of a **Details state**'s dot, a theme colour's name. */
 export type DotTone = 'success' | 'info' | 'warning';
 
-/** The **Title row**'s words, every sentence spelled once. */
-export interface TitleRowView {
+/** A **Title folder** row's words, every sentence spelled once. */
+export interface TitleFolderView {
   /** The film's year, a show's **Year range**; `null` with none. */
   year: string | null;
   badge: 'Linked' | 'Copied';
@@ -29,8 +29,8 @@ const DOTS: Record<DetailsState, { tone: DotTone; label: string }> = {
   none: { tone: 'warning', label: 'No details' },
 };
 
-/** Pure: a **Library title** → the **Title row**'s words. */
-export function titleRowView(title: LibraryTitle): TitleRowView {
+/** Pure: a **Library title** → its **Title folder** row's words. */
+export function titleFolderView(title: LibraryTitle): TitleFolderView {
   return {
     year:
       title.kind === 'movie'
@@ -49,7 +49,7 @@ export function titleRowView(title: LibraryTitle): TitleRowView {
   };
 }
 
-/** Where a **Title row**'s presses go, `addLeaving`'s precedent. */
+/** Where a **Title folder** row's presses go, `addLeaving`'s precedent. */
 export interface TitlePaths {
   /** The **Movie form**'s edit of the title. */
   edit: string;

@@ -10,7 +10,7 @@ import {
   VideoIcon,
 } from '@/primitives';
 import type { LibraryTitle } from '@/types';
-import { titleRowView } from '../libraryTitleView/libraryTitleView';
+import { titleFolderView } from '../libraryTitleView/libraryTitleView';
 import {
   titleRating,
   type RowTick,
@@ -308,7 +308,7 @@ function TitleMenuSlot({
   );
 }
 
-/** A Title folder row's body, its words `titleRowView`'s. */
+/** A Title folder row's body, its words `titleFolderView`'s. */
 function TitleBody({
   row,
   tmdbRatings,
@@ -325,7 +325,7 @@ function TitleBody({
   /** `peek` mode's: the row opens nothing, its chevron keeps its place. */
   leaf: boolean;
 }) {
-  const view = titleRowView(row.title);
+  const view = titleFolderView(row.title);
   const rating = titleRating(row.title, tmdbRatings);
   return (
     <MainButton
