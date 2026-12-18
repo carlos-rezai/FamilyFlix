@@ -58,7 +58,7 @@ import {
   writeExport,
   type ExportRefusal,
 } from '../import-export/writeExport/writeExport';
-import { sourceFoldersOf } from '../import-export/sourceFoldersOf/sourceFoldersOf';
+import { exportContent } from '../import-export/exportContent/exportContent';
 import type { Media } from '../media/createMedia/createMedia';
 import { libraryTree } from '../media/libraryTree/libraryTree';
 import { clearPickedDetails } from '../media/clearPickedDetails/clearPickedDetails';
@@ -3868,11 +3868,10 @@ export function createApiRouter(
     res.json(await exportSummary(storage, homedir(), new Date()));
   });
 
-  // The **Export** itself: the body read by `exportBody`, then every film A–Z
-  // and every series' detail (only the **Pick**'s titles when it names one),
-  // read over the Series tab's list, handed to
-  // `writeExport`, which makes the **Export folder** under the requested name
-  // inside the destination. `201` with the folder it wrote, `400 { error }`
+  // The **Export** itself: the body read by `exportBody`, then what it writes
+  // (every title, or only the **Pick**'s) chosen by `exportContent` and handed
+  // to `writeExport`, which makes the **Export folder** under the requested
+  // name inside the destination. `201` with the folder it wrote, `400 { error }`
   // for a malformed body, `400 { error, field }` for a refused destination or
   // name — each worded through `EXPORT_REFUSALS` — and `500` with the
   // stopped-partway sentence around the writer's reason for anything else.
@@ -3882,19 +3881,11 @@ export function createApiRouter(
       res.status(400).json({ error: read.error });
       return;
     }
-    const { pick } = read.value;
-    const movieIds = pick === undefined ? null : new Set(pick.movieIds);
-    const seriesIds = pick === undefined ? null : new Set(pick.seriesIds);
-    const outcome = await writeExport(media, read.value, {
-      movies: storage
-        .listMovies({ sort: 'a-z' })
-        .filter((movie) => movieIds === null || movieIds.has(movie.id)),
-      series: storage
-        .getSeriesHome({ sort: 'a-z' })
-        .series.filter((each) => seriesIds === null || seriesIds.has(each.id))
-        .flatMap((each) => storage.getSeriesDetail(each.id) ?? []),
-      sourceFolders: sourceFoldersOf(storage.libraryTitles()),
-    });
+    const outcome = await writeExport(
+      media,
+      read.value,
+      exportContent(storage, read.value.pick)
+    );
     if (outcome.kind === 'refused') {
       const { status, field, error } = EXPORT_REFUSALS[outcome.refusal];
       res.status(status).json({ error, field });
