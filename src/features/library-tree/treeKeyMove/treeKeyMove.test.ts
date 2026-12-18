@@ -5,7 +5,8 @@ import {
   makeLibraryMovie,
   makeLibrarySeries,
 } from '@/test-support/makeLibraryTitle/makeLibraryTitle';
-import { treeKeyMove, treeRows, type TreeRow } from './libraryTreeView';
+import { treeRows, type TreeRow } from '../libraryTreeView/libraryTreeView';
+import { treeKeyMove } from './treeKeyMove';
 
 /**
  * 85, Library tree, Phase 3 (issue #796): `treeKeyMove(rows, from, key)`, pure:

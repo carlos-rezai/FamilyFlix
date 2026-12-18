@@ -5,12 +5,8 @@ import {
   makeLibraryMovie,
   makeLibrarySeries,
 } from '@/test-support/makeLibraryTitle/makeLibraryTitle';
-import {
-  treeKeyMove,
-  treeRows,
-  type TreeRow,
-  type TreeView,
-} from './libraryTreeView';
+import { treeKeyMove } from '../treeKeyMove/treeKeyMove';
+import { treeRows, type TreeRow, type TreeView } from './libraryTreeView';
 
 /**
  * 85, Library tree, Phase 4 (issue #797): a Title folder opens onto what

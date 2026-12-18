@@ -1,10 +1,7 @@
 import { useCallback, useRef, useState, type KeyboardEvent } from 'react';
 
-import {
-  takesFocus,
-  treeKeyMove,
-  type TreeRow,
-} from '../libraryTreeView/libraryTreeView';
+import type { TreeRow } from '../libraryTreeView/libraryTreeView';
+import { takesFocus, treeKeyMove } from '../treeKeyMove/treeKeyMove';
 
 export interface TreeFocus {
   /** The key of the row holding the roving focus: the tree's one Tab stop. */
