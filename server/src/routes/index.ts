@@ -78,6 +78,7 @@ import type { Playback } from '../playback/createPlayback/createPlayback';
 import { derivedVideoFacts } from '../playback/derivedVideoFacts/derivedVideoFacts';
 import { genreChain } from '@/utils/genreChain/genreChain';
 import { exportBody } from './exportBody/exportBody';
+import { pickBody } from './pickBody/pickBody';
 import { isRatingValue, MAX_RATING } from './isRatingValue/isRatingValue';
 import {
   collectUploads,
@@ -141,7 +142,6 @@ import {
   type StorageReport,
   type StoredVideo,
   type Subtitle,
-  type TitlePick,
 } from '@/types';
 
 /** The two kinds of thing the player plays — each a path segment, `/<kind>s`. */
@@ -2660,24 +2660,32 @@ export function createApiRouter(
   // The bulk **Clear details** over a **Pick**, `media/`'s
   // `clearPickedDetails`: every picked title cleared, row first, then bytes,
   // best-effort, and the **Library tree** answered as it now stands. One
-  // title's Clear is a one-title Pick. An id list that isn't one reads empty.
+  // title's Clear is a one-title Pick. A body that isn't a Pick, or names no
+  // title, is a `400`.
   router.post(
     '/library-tree/clear-details',
     async (req: Request, res: Response) => {
-      res.json(
-        await clearPickedDetails(storage, media, mediaPath, readPick(req.body))
-      );
+      const read = pickBody(req.body);
+      if (!read.ok) {
+        res.status(400).json({ error: read.error });
+        return;
+      }
+      res.json(await clearPickedDetails(storage, media, mediaPath, read.value));
     }
   );
 
   // The bulk **Delete** over a **Pick**, `media/`'s `deletePickedTitles`:
   // every picked title deleted as `DELETE /movies|series/:id` does it, its
   // originals left where they lie, and the **Library tree** answered as it
-  // now stands. An id list that isn't one reads empty.
+  // now stands. One title's Delete is a one-title Pick. A body that isn't a
+  // Pick, or names no title, is a `400`.
   router.post('/library-tree/delete', async (req: Request, res: Response) => {
-    res.json(
-      await deletePickedTitles(storage, media, mediaPath, readPick(req.body))
-    );
+    const read = pickBody(req.body);
+    if (!read.ok) {
+      res.status(400).json({ error: read.error });
+      return;
+    }
+    res.json(await deletePickedTitles(storage, media, mediaPath, read.value));
   });
 
   // Add one folder: `201` with it, `400` for no path, a relative one or one
@@ -3942,17 +3950,4 @@ export function createApiRouter(
   router.use('/images', express.static(mediaPath, { index: false }));
 
   return router;
-}
-
-/** A request body read as a **Pick**: an id list that isn't one reads empty. */
-function readPick(body: unknown): TitlePick {
-  const { movieIds, seriesIds } = (body ?? {}) as {
-    movieIds?: unknown;
-    seriesIds?: unknown;
-  };
-  const ids = (list: unknown) =>
-    Array.isArray(list)
-      ? list.filter((id): id is string => typeof id === 'string')
-      : [];
-  return { movieIds: ids(movieIds), seriesIds: ids(seriesIds) };
 }
