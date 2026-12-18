@@ -11,6 +11,121 @@ Newest entry first.
 
 ---
 
+## 2026-12-18: Library tree, the refactor (issue 804)
+
+Thirty-one commits against `docs/refactor-plans/85-library-tree-refactor.md`,
+one per plan commit. This is the initiative's closing round: step 67 is ✅
+and issue 793 is done. **14316 tests pass across 1057 files** (one skipped),
+against 14262 across 1051 at the build's end: the 54 new tests are the six
+new suites (`spellCount`, `titlePick`, `useTreeFocus`, `pickBody`,
+`deleteTitle`, `exportContent`) and the new cases in `libraryTreeView`, the
+menu suite and the two bulk route suites. Two route cases changed meaning
+with the wire (commit 23): an empty or malformed Pick was a `200` and is now
+a `400`. No other test was removed or weakened. `tsc -b --force` is clean,
+and `npm run e2e` passes its three specs.
+
+### What each commit changed
+
+- **The feature's own imports** (`a1ba358c`). `TreeRow` and its styles
+  reach `libraryTitleView` relatively.
+- **The suite headers** (`9c10afb8`). Every 85 header reads
+  `85, Library tree, Phase <n> (issue #<n>): …`, its first paragraph joined
+  and rewrapped; the two 47/85 compound headers keep their 47 half. The
+  peek fix (`18e22ea7`) added a case, not a block, so it has no header.
+- **The new prose rewrapped** (`0242998a`). `ExportModal`, `useExport`,
+  `EnrichmentSetup`, `enrichmentBody`, `enrichPath`, `TreeRow`,
+  `ClearDialog`, `DeleteTitleDialog`, and the `Modal` and `ExportModal`
+  styles docblocks the build touched, at 80 columns with no em dash.
+  `enrichPath` lists its callers rather than counting them.
+- **One spelling of a count** (`c80bb155` RED, `d7ccead7` GREEN).
+  `spellCount(count, word, plural?)` in `src/utils/`.
+- **Every count through `spellCount`** (`0269ae5b` RED, `cd1414c0`
+  GREEN). `libraryTreeView`'s and `libraryTitleView`'s `counted`,
+  `ExportModal`'s `titleLabel` and `enrichmentView`'s `titles` are gone;
+  `TreeToolbar` reads `toolbarLabels(counts)`, so the pill reads
+  _All 10,000_ and _Show 50 more_ reads _1,450 left_. The handoff's
+  `feat.LibraryTree.dc.html` prints its pill, chips and _N left_ with
+  separators, as its summary did.
+- **The Pick's home** (`fde0baa7` RED, `630e745a` GREEN, `8bb21899`).
+  `src/utils/titlePick/`: `NO_PICK`, `pickOf`, `pickSize`, `isPicked`,
+  `tickTitle`, `pickedTitles` and `parseTitlePick`. `EnrichmentFlow`'s
+  `pickIn` and both private `NO_PICK`s are gone; `EnrichmentSetup` and
+  `ExportModal` count with `pickSize`.
+- **The keys their own unit** (`0efe2ea5`). `treeKeyMove` and `takesFocus`
+  in `library-tree/treeKeyMove/`, the keys suite moved with them.
+- **The row type's name** (`f08c205f`). The union is `TreeRowView`;
+  `TreeRow` types a title row as `TitleTreeRow`.
+- **The Title folder's words** (`efb2fbec`). `titleFolderView` and
+  `TitleFolderView`, their docblocks and `DETAILS_STATES`' naming the
+  **Title folder** row.
+- **The tree's paths** (`8a2e2871` RED, `28cfcde7` GREEN).
+  `titlePaths.sync` carries `from=manage`; `ManageLibrary` and
+  `LibraryFolders` read `.sync` and `.page`.
+- **The Tree memory its own unit** (`c2adedbd`). `useTreeMemory` in its
+  folder, its docblock saying why the map is keyed by router.
+  `useLibraryTree` went from 492 lines to 387.
+- **Steady focus refs** (`def74d3f` RED, `b4860e20` GREEN). `register`
+  keeps one callback per key.
+- **One Delete path** (`72960590` RED, `4bc67544` GREEN). One title's
+  Delete posts a one-title Pick to `POST /api/library-tree/delete` and
+  redraws from the answer; `deleteTitle` and `Asked.bulk` are gone.
+- **One Pick body reader** (`c3c2ff8c` RED, `cd334a72` GREEN). The
+  `pickBody` route unit over `parseTitlePick`; `exportBody` reads `pick`
+  through it.
+- **The bulk routes refuse a body that isn't a Pick** (`ad14bccf` RED,
+  `db9c4d34` GREEN). `readPick` is gone.
+- **`enrichmentBody` reads its ids through `parseTitlePick`**
+  (`9a720697`), its sentences and their order kept.
+- **One title Delete** (`d9393f5f` RED, `c87fd3a2` GREEN). `media/`'s
+  `deleteTitle(storage, media, kind, id)`, called by both single routes and
+  `deletePickedTitles`.
+- **The Export's titles out of the route** (`3e8f2eea` RED, `d1dc04d3`
+  GREEN). `import-export/`'s `exportContent(storage, pick?)` answers the
+  whole `ExportContent` `writeExport` takes, `sourceFolders` included.
+- **`titleFiles` synchronous** (`e28efe30`).
+- **The documents** (this entry): the glossary's **Tree row**, **Tree
+  memory**, **Pick** and **Library title** rows, step 67 ✅.
+
+### Where this round left the plan
+
+- **`ManageLibrary`'s `pickOf` import moved in commit 9**, not 10: taking
+  `pickOf` out of `libraryTreeView` broke its import otherwise.
+- **`LibraryTree`'s `named` stays**: it quotes one title (_“Heat”_), which
+  `spellCount` can't. Its count goes through `spellCount`.
+- **The pill's and chips' labels** put the word first (_All 10,000_), so
+  `toolbarLabels` writes them itself; `spellCount` is count-then-word.
+- **The files suite's `treeKeyMove` block stays** in
+  `libraryTreeView.files.test.ts`, importing the new unit: it walks
+  `treeRows`' file rows, which that suite builds.
+- **`exportContent` answers `sourceFolders` too**, so the route hands
+  `writeExport` one value.
+- **The `.warm` flake five times** under the full run (`MovieDetail.warm`,
+  `SeriesDetail.warm`, `SeasonEpisodes.warm`), each in a commit that could
+  not reach it; each passed alone.
+
+### Deliberately not changed
+
+Everything in the plan's _Considered and kept_ and _Out of Scope_: the one
+read, `UNSAFE_NavigationContext`, the private helper components,
+`deleteFactsOf`, no refusal during a run, the "search takes its own line"
+test, `BodyRead`'s home, and the older private count helpers.
+
+### Follow-ups
+
+- **`libraryTreeView` is still 597 lines**: the Pick and the keys left,
+  `toolbarLabels` arrived. The folder ticks and `rowTicks` are the next to
+  weigh.
+- **The Bulk bar's _N series_ and a root's _Pick all N titles_** spell
+  their own counts; they move to `spellCount` when next touched.
+- **`DeleteMovieDialog` and `DeleteSeriesDialog` import `library-tree`'s
+  `DeleteTitleBody` and `deleteView`**, as `ManageLibrary` and
+  `LibraryFolders` import `titlePaths`: worth a home of their own if a
+  third feature needs them.
+- **`useTreeFocus` keeps a callback for every key it was asked**, for as
+  long as the tree is drawn: bounded by the library, harmless at 10,000.
+
+---
+
 ## 2026-12-17: Library tree, the build (issues 794 to 803)
 
 Nine slices under `issue-loop`, `549ff0da` to `1fa38ab8`, each a RED
