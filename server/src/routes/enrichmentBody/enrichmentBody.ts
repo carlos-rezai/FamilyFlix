@@ -6,6 +6,7 @@ import {
   type EnrichScope,
   type StartEnrichment,
 } from '@/types';
+import { parseTitlePick, pickSize } from '@/utils/titlePick/titlePick';
 
 import { idListBody } from '../idListBody/idListBody';
 
@@ -54,15 +55,11 @@ export function startEnrichmentBody(body: unknown): BodyRead<StartEnrichment> {
   if (scope !== 'added' && since !== undefined) {
     return { ok: false, error: 'Only an added Sync names a since' };
   }
-  const ids = (list: unknown): list is string[] =>
-    Array.isArray(list) && list.every(names);
-  if (scope === 'picked' && (!ids(movieIds) || !ids(seriesIds))) {
+  const pick = parseTitlePick(body);
+  if (scope === 'picked' && pick === null) {
     return { ok: false, error: 'A picked Sync names its movies and series' };
   }
-  if (
-    scope === 'picked' &&
-    (movieIds as string[]).length + (seriesIds as string[]).length === 0
-  ) {
+  if (scope === 'picked' && pick !== null && pickSize(pick) === 0) {
     return { ok: false, error: 'A picked Sync names a title' };
   }
   if (scope !== 'picked' && movieIds !== undefined) {
@@ -84,8 +81,7 @@ export function startEnrichmentBody(body: unknown): BodyRead<StartEnrichment> {
       ...(typeof movieId === 'string' ? { movieId } : {}),
       ...(typeof seriesId === 'string' ? { seriesId } : {}),
       ...(typeof since === 'string' ? { since } : {}),
-      ...(ids(movieIds) ? { movieIds } : {}),
-      ...(ids(seriesIds) ? { seriesIds } : {}),
+      ...(pick ?? {}),
       fields: fields as EnrichField[],
     },
   };
