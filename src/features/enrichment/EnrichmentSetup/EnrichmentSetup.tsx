@@ -10,6 +10,7 @@ import {
 } from '@/types';
 import { LibraryTree } from '@/features/library-tree/LibraryTree/LibraryTree';
 import { Button, Chip, DatabaseIcon, FolderIcon, StarIcon } from '@/primitives';
+import { pickSize } from '@/utils';
 import {
   enrichmentEstimate,
   layoutLine,
@@ -121,7 +122,7 @@ export function EnrichmentSetup({
 }: EnrichmentSetupProps) {
   const single = scope === 'single';
   const picking = scope === 'picked';
-  const picked = pick.movieIds.length + pick.seriesIds.length;
+  const picked = pickSize(pick);
   const ready = summary.keySet && summary.online;
   const libraryScopes =
     summary.added === undefined

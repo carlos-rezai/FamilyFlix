@@ -11,6 +11,7 @@ import type {
 import { fetchExportSummary, startExport } from '../api/api';
 import { folderBridge } from '@/api/folderBridge/folderBridge';
 import { useDelayedBusy } from '@/hooks/useDelayedBusy/useDelayedBusy';
+import { NO_PICK } from '@/utils';
 
 /** A `400`'s sentence and the field it is drawn under. */
 export interface ExportFieldRefusal {
@@ -90,9 +91,6 @@ export interface ExportState {
    */
   exportLibrary: () => Promise<void>;
 }
-
-/** The **Pick** before a tick: no titles. */
-const NO_PICK: TitlePick = { movieIds: [], seriesIds: [] };
 
 /**
  * What the **Export dialog** holds, from the moment it opens: the format, the

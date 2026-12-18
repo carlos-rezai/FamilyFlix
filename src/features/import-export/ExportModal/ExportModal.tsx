@@ -15,7 +15,7 @@ import {
   SHEET_COLUMNS,
   type ExportFormat,
 } from '@/types';
-import { spellCount } from '@/utils';
+import { pickSize, spellCount } from '@/utils';
 import { LibraryTree } from '@/features/library-tree/LibraryTree/LibraryTree';
 import { useExport } from '../useExport/useExport';
 import {
@@ -127,7 +127,7 @@ export function ExportModal({ open, onClose }: ExportModalProps) {
   } = useExport(open);
   const formatLabelId = useId();
   const targetLabelId = useId();
-  const picked = pick.movieIds.length + pick.seriesIds.length;
+  const picked = pickSize(pick);
   const count = choosing
     ? spellCount(picked, 'title')
     : summary === null

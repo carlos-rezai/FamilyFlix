@@ -15,7 +15,14 @@ import {
   type TitlePick,
   type TitleReference,
 } from '@/types';
-import { enrichPath, moviePath, parseEnrichQuery, seriesPath } from '@/utils';
+import {
+  enrichPath,
+  moviePath,
+  NO_PICK,
+  parseEnrichQuery,
+  parseTitlePick,
+  seriesPath,
+} from '@/utils';
 import { EnrichmentProgress } from '../EnrichmentProgress/EnrichmentProgress';
 import { EnrichmentReview } from '../EnrichmentReview/EnrichmentReview';
 import { EnrichmentSetup } from '../EnrichmentSetup/EnrichmentSetup';
@@ -26,21 +33,6 @@ import { KeyBadge } from './EnrichmentFlow.styles';
 
 /** Every chip on — the setup's default. */
 const ALL_FIELDS: EnrichField[] = [...ENRICH_FIELDS];
-
-/** Nothing picked. */
-const NO_PICK: TitlePick = { movieIds: [], seriesIds: [] };
-
-const isIdList = (list: unknown): list is string[] =>
-  Array.isArray(list) && list.every((id) => typeof id === 'string');
-
-/** The **Pick** a location's state carries, the Bulk bar's hand-off. */
-function pickIn(state: unknown): TitlePick {
-  if (typeof state !== 'object' || state === null) return NO_PICK;
-  const { movieIds, seriesIds } = state as Record<string, unknown>;
-  return isIdList(movieIds) && isIdList(seriesIds)
-    ? { movieIds, seriesIds }
-    : NO_PICK;
-}
 
 /**
  * The **Enrichment flow** organism, from `feat.EnrichmentFlow.dc.html`: the
@@ -154,7 +146,9 @@ export function EnrichmentFlow() {
   );
   // The **Pick** of _Pick titles_, seeded once from the Bulk bar's state.
   const { state } = useLocation();
-  const [titlePick, setTitlePick] = useState<TitlePick>(() => pickIn(state));
+  const [titlePick, setTitlePick] = useState<TitlePick>(
+    () => parseTitlePick(state) ?? NO_PICK
+  );
   const scope: EnrichScope = single === null ? libraryScope : 'single';
 
   useEffect(() => {
