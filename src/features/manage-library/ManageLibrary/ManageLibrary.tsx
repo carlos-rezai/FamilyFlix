@@ -4,7 +4,6 @@ import { PageHeader } from '@/components';
 import { LibraryTree } from '@/features/library-tree/LibraryTree/LibraryTree';
 import { titlePaths } from '@/features/library-tree/libraryTitleView/libraryTitleView';
 import { useGoBack } from '@/hooks/useGoBack/useGoBack';
-import type { LibraryTitle } from '@/types';
 import { enrichPath, pickOf } from '@/utils';
 
 /**
@@ -23,14 +22,6 @@ import { enrichPath, pickOf } from '@/utils';
 export function ManageLibrary() {
   const goBack = useGoBack('/settings');
   const navigate = useNavigate();
-  const sync = (title: LibraryTitle) =>
-    navigate(
-      enrichPath(
-        title.kind === 'movie'
-          ? { movie: title.id, start: true, from: 'manage' }
-          : { series: title.id, start: true, from: 'manage' }
-      )
-    );
 
   return (
     <>
@@ -42,7 +33,7 @@ export function ManageLibrary() {
       <LibraryTree
         mode="manage"
         onEdit={(title) => navigate(titlePaths(title).edit)}
-        onSync={sync}
+        onSync={(title) => navigate(titlePaths(title).sync)}
         onSyncMany={(titles) =>
           navigate(enrichPath({ picked: true, from: 'manage' }), {
             state: pickOf(titles),

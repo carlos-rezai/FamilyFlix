@@ -55,22 +55,28 @@ export interface TitlePaths {
   edit: string;
   /** The title's own page. */
   page: string;
-  /** Its Sync, **Started on arrival**. */
+  /**
+   * Its Sync from the tree, **Started on arrival** with `from=manage`, so its
+   * _Finish_ goes back onto the tree.
+   */
   sync: string;
 }
 
-/** Pure: a **Library title** → where _Edit details_ and _Sync with TMDB_ go. */
+/**
+ * Pure: a **Library title** → where _Edit details_, the peek's press and
+ * _Sync with TMDB_ go.
+ */
 export function titlePaths(title: LibraryTitle): TitlePaths {
   return title.kind === 'movie'
     ? {
         edit: movieFormPath({ movie: title.id }),
         page: moviePath(title.id),
-        sync: enrichPath({ movie: title.id, start: true }),
+        sync: enrichPath({ movie: title.id, start: true, from: 'manage' }),
       }
     : {
         edit: movieFormPath({ series: title.id }),
         page: seriesPath(title.id),
-        sync: enrichPath({ series: title.id, start: true }),
+        sync: enrichPath({ series: title.id, start: true, from: 'manage' }),
       };
 }
 

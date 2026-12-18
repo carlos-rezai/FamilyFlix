@@ -4,8 +4,8 @@ import { useNavigate } from 'react-router-dom';
 import type { ImportMode, LibraryTitle, ScanScope } from '@/types';
 import { useGoBack } from '@/hooks/useGoBack/useGoBack';
 import { Button } from '@/primitives';
-import { moviePath, seriesPath } from '@/utils';
 import { LibraryTree } from '@/features/library-tree/LibraryTree/LibraryTree';
+import { titlePaths } from '@/features/library-tree/libraryTitleView/libraryTitleView';
 import { EnrichCheckCard, ImportModeChoice, PageHeader } from '@/components';
 import { FolderListEditor } from '../FolderListEditor/FolderListEditor';
 import { FolderShapes } from '../FolderShapes/FolderShapes';
@@ -57,10 +57,7 @@ export function LibraryFolders() {
   const [mode, setMode] = useState<ImportMode>('link');
   const keySet = useKeyStored();
   const navigate = useNavigate();
-  const openTitle = (title: LibraryTitle) =>
-    navigate(
-      title.kind === 'movie' ? moviePath(title.id) : seriesPath(title.id)
-    );
+  const openTitle = (title: LibraryTitle) => navigate(titlePaths(title).page);
 
   return (
     <>
