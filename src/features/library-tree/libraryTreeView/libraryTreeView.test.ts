@@ -5,7 +5,7 @@ import {
   makeLibraryMovie,
   makeLibrarySeries,
 } from '@/test-support/makeLibraryTitle/makeLibraryTitle';
-import { treeRows, type TreeRow } from './libraryTreeView';
+import { toolbarLabels, treeRows, type TreeRow } from './libraryTreeView';
 
 /**
  * 85, Library tree, Phase 1 (issue #794): `treeRows(tree, view)`, pure: the
@@ -315,6 +315,44 @@ describe('treeRows — paging', () => {
     expect(
       rows.flatMap((row) => (row.kind === 'more' ? [row.left] : []))
     ).toEqual(['5 left']);
+  });
+
+  it('writes what is left with its separators', () => {
+    const rows = opened(big(1475));
+
+    expect(rows.at(-1)).toMatchObject({
+      kind: 'more',
+      label: 'Show 50 more',
+      left: '1,450 left',
+    });
+  });
+});
+
+/**
+ * 85, Library tree, the refactor (issue #804): `toolbarLabels(counts)`, pure:
+ * the kind pill's three labels and the two chips', each count written with
+ * its separators, as the summary writes its own.
+ */
+describe('toolbarLabels', () => {
+  const labels = toolbarLabels({
+    all: 10000,
+    movies: 9000,
+    series: 1000,
+    noDetails: 1250,
+    unreachable: 0,
+  });
+
+  it('writes the kind pill’s labels with their separators', () => {
+    expect(labels.kinds).toEqual({
+      all: 'All 10,000',
+      movie: 'Movies 9,000',
+      series: 'Series 1,000',
+    });
+  });
+
+  it('writes the chips’ labels with their separators', () => {
+    expect(labels.noDetails).toBe('No details 1,250');
+    expect(labels.unreachable).toBe('Can’t be reached 0');
   });
 });
 
