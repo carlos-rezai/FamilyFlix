@@ -85,28 +85,28 @@ const folderNameOf = (path: string): string =>
  * The **Export dialog**, 1:1 from `feat.ExportModal.dc.html`: the Modal with
  * the download glyph, _Export library_ and its lede; _Format_ over the two
  * **Format cards**, CSV checked on every open; _Save to_, a mono field with
- * the folder glyph and a destination refusal under it; _Folder name_ — the
+ * the folder glyph and a destination refusal under it; _Folder name_: the
  * heading with the titles count at its right end, then a mono field with the
  * folder glyph holding the **Export name**, and a name refusal under it;
  * _What to export_, _The whole library_ on every open or _Choose titles…_,
  * which opens the **Library tree** in `pick` mode under the cards, scrolling
- * within 300px; _Include_, the _Images_ row and its Toggle, on every open, then the
- * _Subtitles_ row, off; _Columns included_ over the **Sheet
- * columns** as pills — a list, not controls; _Export as CSV_ / _Export as
- * Excel_ (_Export N titles_ while choosing, disabled with none picked)
- * beside _Cancel_. Then **Export ready**, swapped inside the same card
- * as the one **Bare modal** so the pop-in runs once: the tick, the heading,
- * the folder written and where, and _Done_.
+ * within 300px; _Include_, the _Images_ row and its Toggle, on every open,
+ * then the _Subtitles_ row, off; _Columns included_ over the **Sheet
+ * columns** as pills, a list, not controls; _Export as CSV_ / _Export as
+ * Excel_ (_Export N titles_ while choosing, disabled with none picked) beside
+ * _Cancel_. Then **Export ready**, swapped inside the same card as the one
+ * **Bare modal** so the pop-in runs once: the tick, the heading, the folder
+ * written and where, and _Done_.
  *
  * The dialog is the 600px wide Modal, which scrolls. The dialog owns
- * `useExport`, the **Pick** with it. Choosing titles, the count is the
- * Pick's; otherwise it is `null` until the summary lands
- * and absent on screen while so — it never blocks the export, and a done face
- * reached without one leaves the clause out rather than a hole in. The button
- * locks from the press and reads _Exporting…_ once the export has run 300ms,
- * on the **Loader timing**; the dialog stays dismissable. A refusal
- * keeps the idle face and what was typed, its sentence under the field it
- * names; any other failure leaves the idle face exactly as it was.
+ * `useExport`, the **Pick** with it. Choosing titles, the count is the Pick's;
+ * otherwise it is `null` until the summary lands and absent on screen while
+ * so: it never blocks the export, and a done face reached without one leaves
+ * the clause out rather than a hole in. The button locks from the press and
+ * reads _Exporting…_ once the export has run 300ms, on the **Loader timing**;
+ * the dialog stays dismissable. A refusal keeps the idle face and what was
+ * typed, its sentence under the field it names; any other failure leaves the
+ * idle face exactly as it was.
  */
 export function ExportModal({ open, onClose }: ExportModalProps) {
   const {

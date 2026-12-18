@@ -19,10 +19,10 @@ export const Scrim = styled.div`
 `;
 
 /**
- * The card itself — the prototype's 520px sheet on `surface-2`, or `$wide`
- * its 600px one that scrolls within the viewport. It takes
- * focus as it opens (`tabIndex=-1`) and draws no ring for it: the prototype
- * shows none, and the card is where focus starts, not a control.
+ * The card itself: the prototype's 520px sheet on `surface-2`, or `$wide` its
+ * 600px one that scrolls within the viewport. It takes focus as it opens
+ * (`tabIndex=-1`) and draws no ring for it: the prototype shows none, and the
+ * card is where focus starts, not a control.
  */
 export const Card = styled.div<{ $wide: boolean }>`
   outline: none;

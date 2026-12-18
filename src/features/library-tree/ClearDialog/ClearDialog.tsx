@@ -22,10 +22,11 @@ export interface ClearDialogProps {
 
 /**
  * The **Clear dialog** (log 47 Q13), on `Modal` in the **Reset dialog**'s
- * shape: the accent tile, _Clear details?_ (or _Clear details of 3
- * titles?_) and its sentence, one title's path in the mono well, **What goes** beside **What stays**, then _Clear details_
- * before _Cancel_. Focus lands on the card, the Modal's own rule, so Enter
- * alone clears nothing. Presentational: the organism owns the request.
+ * shape: the accent tile, _Clear details?_ (or _Clear details of 3 titles?_)
+ * and its sentence, one title's path in the mono well, **What goes** beside
+ * **What stays**, then _Clear details_ before _Cancel_. Focus lands on the
+ * card, the Modal's own rule, so Enter alone clears nothing. Presentational:
+ * the organism owns the request.
  */
 export function ClearDialog({
   title,

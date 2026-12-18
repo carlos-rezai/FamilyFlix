@@ -14,13 +14,13 @@ export type BodyRead<T> = { ok: true; value: T } | { ok: false; error: string };
 
 /**
  * `POST /api/enrichment`'s body → the **Sync**'s options: a known scope, a
- * movie or series id — exactly one — for `single` and only for `single`,
- * a `since` for `added` and only for `added`, a Pick's `movieIds` and
+ * movie or series id (exactly one) for `single` and only for `single`, a
+ * `since` for `added` and only for `added`, a Pick's `movieIds` and
  * `seriesIds` (one title at least) for `picked` and only for `picked`, and
- * known fields; the retired
- * **Write target** switches an old client still sends are dropped. The refusals are checked in that order, so a body
- * wrong in two ways earns the first sentence. Whether the library holds the
- * movie is the domain's to say.
+ * known fields; the retired **Write target** switches an old client still
+ * sends are dropped. The refusals are checked in that order, so a body wrong
+ * in two ways earns the first sentence. Whether the library holds the movie
+ * is the domain's to say.
  */
 export function startEnrichmentBody(body: unknown): BodyRead<StartEnrichment> {
   if (typeof body !== 'object' || body === null) {

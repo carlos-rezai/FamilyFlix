@@ -84,9 +84,9 @@ export interface ExportState {
   setSubtitles: (subtitles: boolean) => void;
   /**
    * Ask the server to write the export into _Save to_, naming the **Pick**
-   * only while _Choose titles…_ is chosen. A `201` sets `result`,
-   * a `400` sets `refusal` and keeps the idle face, and any other failure
-   * leaves the dialog as it was — so this resolves rather than rejects.
+   * only while _Choose titles…_ is chosen. A `201` sets `result`, a `400`
+   * sets `refusal` and keeps the idle face, and any other failure leaves the
+   * dialog as it was, so this resolves rather than rejects.
    */
   exportLibrary: () => Promise<void>;
 }
@@ -100,12 +100,12 @@ const NO_PICK: TitlePick = { movieIds: [], seriesIds: [] };
  * refused or has written the **Export folder**.
  *
  * `open` is the reset: each opening puts the hook back to `csv`, images on,
- * subtitles off, the whole library and nothing picked, idle, nothing typed, refused or written, and fetches a fresh
- * summary. The summary's `defaultDestination` fills _Save to_ and its
- * `defaultName` the **Folder name field** once it lands, each never over what
- * was typed into it first — `useTmdbKey`'s rule. A summary or an export that
- * lands after the dialog has closed — or after it has been opened again —
- * redraws nothing. The export itself still happens: a close drops the
+ * subtitles off, the whole library and nothing picked, idle, nothing typed,
+ * refused or written, and fetches a fresh summary. The summary's
+ * `defaultDestination` fills _Save to_ and its `defaultName` the **Folder name
+ * field** once it lands, each never over what was typed into it first
+ * (`useTmdbKey`'s rule). A summary or an export that lands after the dialog
+ * has closed, or after it has been opened again, redraws nothing. The export itself still happens: a close drops the
  * **Export ready** face, not the folder.
  */
 export function useExport(open: boolean): ExportState {

@@ -88,21 +88,20 @@ export interface TitleMenu {
 }
 
 /**
- * One row of the **Library tree**, a `treeitem` at its level: a Library
- * folder row (its path or _Added in FamilyFlix_, _N titles_ or _Not scanned
- * yet_, _Can’t be reached right now_) that opens on a press; a Title folder
- * row (the title, the search's hit marked, its year or **Year range**, `★ 7.4` by the **Shown
- * rating**, its folder name, the badge, its counts, its **Details state**
- * and, unreachable, the danger line) that opens onto its files; a Season
- * folder row (its folder's name, _N episodes_) that opens onto its episodes;
- * a file row, its icon what it is on disk; _Show 50 more_ with _N left_; or
- * a note. A Title folder row in `manage` mode ends in its ⋯: _Edit
- * details_, _Sync with TMDB_, _Clear details_ (disabled at _No details_),
- * then, below a divider, _Delete…_, each with its hint. In `peek` mode a
- * Title folder row is a leaf, its chevron's place kept, whose press hands
- * its title to `onOpenTitle`. Under **Select** a Library folder or Title
- * folder row opens on its tick, in the Tab order only beside the row's own
- * press.
+ * One row of the **Library tree**, a `treeitem` at its level: a Library folder
+ * row (its path or _Added in FamilyFlix_, _N titles_ or _Not scanned yet_,
+ * _Can’t be reached right now_) that opens on a press; a Title folder row (the
+ * title, the search's hit marked, its year or **Year range**, `★ 7.4` by the
+ * **Shown rating**, its folder name, the badge, its counts, its **Details
+ * state** and, unreachable, the danger line) that opens onto its files; a
+ * Season folder row (its folder's name, _N episodes_) that opens onto its
+ * episodes; a file row, its icon what it is on disk; _Show 50 more_ with _N
+ * left_; or a note. A Title folder row in `manage` mode ends in its ⋯: _Edit
+ * details_, _Sync with TMDB_, _Clear details_ (disabled at _No details_), then,
+ * below a divider, _Delete…_, each with its hint. In `peek` mode a Title folder
+ * row is a leaf, its chevron's place kept, whose press hands its title to
+ * `onOpenTitle`. Under **Select** a Library folder or Title folder row opens on
+ * its tick, in the Tab order only beside the row's own press.
  */
 export function TreeRow({
   row,

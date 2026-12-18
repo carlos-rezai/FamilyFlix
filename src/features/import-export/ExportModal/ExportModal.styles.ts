@@ -4,9 +4,8 @@ import styled from 'styled-components';
 export { PathRow, Refusal } from '../pathField.styles';
 
 /**
- * A section's heading — _Format_, _Save to_, _Folder name_, _What to
- * export_, _Include_,
- * _Columns included_: 13px semibold in the dim ink.
+ * A section's heading (_Format_, _Save to_, _Folder name_, _What to export_,
+ * _Include_, _Columns included_): 13px semibold in the dim ink.
  */
 export const SectionLabel = styled.div`
   font-family: ${({ theme }) => theme.fonts.sans};
