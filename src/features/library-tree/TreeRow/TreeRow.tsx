@@ -1,4 +1,3 @@
-import { titleRowView } from '@/features/library-tree/libraryTitleView/libraryTitleView';
 import { Menu, MenuDivider, MenuItem } from '@/components';
 import {
   Checkbox,
@@ -11,6 +10,7 @@ import {
   VideoIcon,
 } from '@/primitives';
 import type { LibraryTitle } from '@/types';
+import { titleRowView } from '../libraryTitleView/libraryTitleView';
 import {
   titleRating,
   type RowTick,
