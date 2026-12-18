@@ -8,17 +8,14 @@ import {
 import { treeKeyMove, treeRows, type TreeRow } from './libraryTreeView';
 
 /**
- * 85 — Library tree, Phase 3: "keyboard, accessibility and Tree memory"
- * (issue #796).
- *
- * `treeKeyMove(rows, from, key)`, pure: the rows drawn, the key of the row
- * holding the roving focus and the key pressed → what the press does. ↓ / ↑
- * move among the visible rows; → opens a closed row, or on an open one goes
- * to its first child; ← closes an open row, or goes to the row's parent;
- * Home / End go to the first and the last visible row. Note rows never take
- * the focus. `{ focus: key }` moves the focus, `{ toggle: key }` opens or
- * closes that row, `null` does nothing: at an edge, on a row with nothing
- * to open, or from a row that takes no focus.
+ * 85, Library tree, Phase 3 (issue #796): `treeKeyMove(rows, from, key)`, pure:
+ * the rows drawn, the key of the row holding the roving focus and the key
+ * pressed → what the press does. ↓ / ↑ move among the visible rows; → opens a
+ * closed row, or on an open one goes to its first child; ← closes an open row,
+ * or goes to the row's parent; Home / End go to the first and the last visible
+ * row. Note rows never take the focus. `{ focus: key }` moves the focus, `{
+ * toggle: key }` opens or closes that row, `null` does nothing: at an edge, on
+ * a row with nothing to open, or from a row that takes no focus.
  *
  * Since phase 4 (issue #797) a Title folder opens onto its files: → on a
  * closed one opens it (`libraryTreeView.files.test.ts` walks its files).

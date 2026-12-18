@@ -7,10 +7,9 @@ import {
 } from '@/test-support/makeLibraryTitle/makeLibraryTitle';
 
 /**
- * 85 — Library tree, Phase 6: "Select and the Bulk bar" (issue #799).
- *
- * `deleteView` and `clearView` take one title or several (log 85 Q20). A
- * list of one reads exactly as that title alone. Several read in the plural:
+ * 85, Library tree, Phase 6 (issue #799): `deleteView` and `clearView` take one
+ * title or several (log 85 Q20). A list of one reads exactly as that title
+ * alone. Several read in the plural:
  *
  * - Delete: _Delete 3 titles?_ over _This takes them out of FamilyFlix. It
  *   can’t be undone from here._; **What goes** their details and history,

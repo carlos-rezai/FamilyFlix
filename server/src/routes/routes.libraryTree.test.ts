@@ -1,13 +1,10 @@
 // @vitest-environment node
 //
-// 85 — Library tree, Phase 1: "the tree on Manage library, read-only"
-// (issue #794).
-//
-// `GET /api/library-tree` → `LibraryTree`, the **Library tree**'s one read:
-// the roots (each listed **Library folder** in the order added with its reach
-// and `scanned`, then _Added in FamilyFlix_ when it holds a title) and every
-// **Library title** A to Z, grown. It replaces `GET /api/library-titles`,
-// which is gone.
+// 85, Library tree, Phase 1 (issue #794): `GET /api/library-tree` →
+// `LibraryTree`, the **Library tree**'s one read: the roots (each listed
+// **Library folder** in the order added with its reach and `scanned`, then
+// _Added in FamilyFlix_ when it holds a title) and every **Library title** A to
+// Z, grown. It replaces `GET /api/library-titles`, which is gone.
 //
 // Over a real listener, a real `:memory:` library, a sandboxed media root and
 // a sandboxed Library folder, `routes.libraryTitles`' harness.

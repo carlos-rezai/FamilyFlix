@@ -23,9 +23,8 @@ import {
 } from '@/test-support/makeLibraryTitle/makeLibraryTitle';
 
 /**
- * 85 — Library tree, Phase 5: "one title's ⋯ menu" (issue #798).
- *
- * The navigation `ManageLibrary` hands the **Library tree**:
+ * 85, Library tree, Phase 5 (issue #798): the navigation `ManageLibrary` hands
+ * the **Library tree**:
  *
  * - _Edit details_ pushes the **Movie form**'s edit, `/add?movie=<id>` or
  *   `/add?series=<id>`, and the form's Save (`useGoBack`, a **History

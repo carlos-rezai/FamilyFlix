@@ -1,10 +1,9 @@
 // @vitest-environment node
 //
-// 85 — Library tree, Phase 4: "Title files" (issue #797).
-//
-// `titleFiles(storage, kind, id)`, the domain unit behind
-// `GET /api/library-tree/movies/:id` and `/series/:id`: what a Title folder
-// opens onto in the **Library tree**, read off the database alone.
+// 85, Library tree, Phase 4 (issue #797): `titleFiles(storage, kind, id)`, the
+// domain unit behind `GET /api/library-tree/movies/:id` and `/series/:id`: what
+// a Title folder opens onto in the **Library tree**, read off the database
+// alone.
 //
 // - A movie: its held videos, then its poster, each by file name: a linked
 //   video named as it lies, a copied one as in its Media folder.

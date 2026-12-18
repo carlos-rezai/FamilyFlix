@@ -31,14 +31,13 @@ import {
 } from '@/test-support/makeLibraryTitle/makeLibraryTitle';
 
 /**
- * 85 — Library tree, Phase 8: "Sync a Pick" (issue #801).
- *
- * The **Bulk bar**'s _Sync with TMDB_ on Manage library pushes
- * `enrichPath({ picked: true, from: 'manage' })` with the **Pick** as React
- * Router location state, the app's first use of it: the **Enrichment flow**
- * opens on _Pick titles_ with the picks already ticked, nothing started. Its
- * Back is a **History step** onto Manage library as it was left, from the
- * **Tree memory**: Select on, the same folders open, the picks and the bar.
+ * 85, Library tree, Phase 8 (issue #801): the **Bulk bar**'s _Sync with TMDB_
+ * on Manage library pushes `enrichPath({ picked: true, from: 'manage' })` with
+ * the **Pick** as React Router location state, the app's first use of it: the
+ * **Enrichment flow** opens on _Pick titles_ with the picks already ticked,
+ * nothing started. Its Back is a **History step** onto Manage library as it was
+ * left, from the **Tree memory**: Select on, the same folders open, the picks
+ * and the bar.
  *
  * The real page and the real flow over one router; the wire a stubbed
  * `fetch` answering by path.

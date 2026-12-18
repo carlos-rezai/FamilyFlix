@@ -25,15 +25,14 @@ import {
 } from '@/test-support/makeLibraryTitle/makeLibraryTitle';
 
 /**
- * 85 — Library tree, Phase 8: "Sync a Pick" (issue #801).
- *
- * The **Enrichment flow** holds the **Pick** of its _Pick titles_ scope.
- * Opened at `enrichPath({ picked: true, from: 'manage' })` with a `TitlePick`
- * as React Router location state, the **Bulk bar**'s hand-off, setup opens
- * on _Pick titles_, chosen, its tree's picks ticked from that state, and
- * waits for Start: _Sync N titles_ posts `scope: 'picked'` with the Pick's
- * `movieIds` and `seriesIds`. On a library Sync, choosing _Pick titles_ and
- * ticking titles in its tree is the Pick Start sends.
+ * 85, Library tree, Phase 8 (issue #801): the **Enrichment flow** holds the
+ * **Pick** of its _Pick titles_ scope. Opened at `enrichPath({ picked: true,
+ * from: 'manage' })` with a `TitlePick` as React Router location state, the
+ * **Bulk bar**'s hand-off, setup opens on _Pick titles_, chosen, its tree's
+ * picks ticked from that state, and waits for Start: _Sync N titles_ posts
+ * `scope: 'picked'` with the Pick's `movieIds` and `seriesIds`. On a library
+ * Sync, choosing _Pick titles_ and ticking titles in its tree is the Pick Start
+ * sends.
  *
  * The seam is `fetch` and the router, `EnrichmentFlow`'s own suites' harness.
  */

@@ -19,10 +19,9 @@ import {
 } from './libraryTreeView';
 
 /**
- * 85 — Library tree, Phase 6: "Select and the Bulk bar" (issue #799).
- *
- * The **Pick**'s pure parts, over the **Library tree** read and a
- * `TitlePick` (`{ movieIds, seriesIds }`, split by table):
+ * 85, Library tree, Phase 6 (issue #799): the **Pick**'s pure parts, over the
+ * **Library tree** read and a `TitlePick` (`{ movieIds, seriesIds }`, split by
+ * table):
  *
  * - `folderTick(tree, filter, folder, pick)` — a root's tri-state tick over
  *   its titles that match the filter: `true` when every one is picked,

@@ -1,14 +1,12 @@
 // @vitest-environment node
 //
-// 85 — Library tree, Phase 6: "Select and the Bulk bar" (issue #799).
-//
-// `POST /api/library-tree/delete`, body a `TitlePick` (`{ movieIds,
-// seriesIds }`) → `200 LibraryTree`: every picked title deleted by the bulk
-// **Delete** domain unit, as `DELETE /api/movies|series/:id` does it, and
-// the **Library tree** answered as it now stands. A linked title's videos
-// stay where they lie, recorded as **Left-out videos**; a copied title's
-// Media folder goes; an unreachable title is still deleted. An id list that
-// isn't one reads empty.
+// 85, Library tree, Phase 6 (issue #799): `POST /api/library-tree/delete`, body
+// a `TitlePick` (`{ movieIds, seriesIds }`) → `200 LibraryTree`: every picked
+// title deleted by the bulk **Delete** domain unit, as `DELETE
+// /api/movies|series/:id` does it, and the **Library tree** answered as it now
+// stands. A linked title's videos stay where they lie, recorded as **Left-out
+// videos**; a copied title's Media folder goes; an unreachable title is still
+// deleted. An id list that isn't one reads empty.
 //
 // Over a real listener, a real `:memory:` library, a sandboxed media root and
 // a sandboxed Library folder (`routes.linkedDelete`' harness).

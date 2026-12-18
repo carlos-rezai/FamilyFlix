@@ -1,11 +1,10 @@
 // @vitest-environment node
 //
-// 85 — Library tree, Phase 4: "Title files" (issue #797).
-//
-// `GET /api/library-tree/movies/:id` and `/series/:id` → `TitleFiles`, what a
-// Title folder opens onto in the **Library tree**, `media/titleFiles`'
-// answer: a movie's videos and poster, a series' poster and its Season
-// folders with their episode videos. `404` for an id that kind does not hold.
+// 85, Library tree, Phase 4 (issue #797): `GET /api/library-tree/movies/:id`
+// and `/series/:id` → `TitleFiles`, what a Title folder opens onto in the
+// **Library tree**, `media/titleFiles`' answer: a movie's videos and poster, a
+// series' poster and its Season folders with their episode videos. `404` for an
+// id that kind does not hold.
 //
 // Over a real listener, a real `:memory:` library, a sandboxed media root and
 // a sandboxed Library folder, `routes.libraryTree`' harness.

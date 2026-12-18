@@ -18,14 +18,13 @@ import {
 } from './libraryTreeView';
 
 /**
- * 85 — Library tree, Phase 2: "finding a title" (issue #795).
- *
- * `libraryTreeView`'s filter, pure. A `TreeFilter` holds the settled search
- * (the title alone, case folded), the kind (_All_ / _Movies_ / _Series_),
- * the genre (`null` for _All Genres_; matched at any place in a title's
- * genres, the household's _First genre only_ switch aside; a title with no
- * genres never matches) and the two chips, _No details_ and _Can’t be
- * reached_, which match a title meeting either. `NO_FILTER` is none of it.
+ * 85, Library tree, Phase 2 (issue #795): `libraryTreeView`'s filter, pure. A
+ * `TreeFilter` holds the settled search (the title alone, case folded), the
+ * kind (_All_ / _Movies_ / _Series_), the genre (`null` for _All Genres_;
+ * matched at any place in a title's genres, the household's _First genre only_
+ * switch aside; a title with no genres never matches) and the two chips, _No
+ * details_ and _Can’t be reached_, which match a title meeting either.
+ * `NO_FILTER` is none of it.
  *
  * `treeRows(tree, view, filter)`: under a filter every root with no match is
  * hidden and every root with one is drawn open, unless its key is in

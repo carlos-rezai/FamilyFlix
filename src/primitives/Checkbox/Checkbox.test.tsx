@@ -8,13 +8,12 @@ import { Checkbox, type CheckboxProps } from '@/primitives';
 import { theme } from '@/styles/theme';
 
 /**
- * 85 — Library tree, Phase 6: "Select and the Bulk bar" (issue #799).
- *
- * The tri-state tick from `prim.Checkbox.dc.html`, per COMPONENT-SPEC: a
- * real `<button role="checkbox">` whose `aria-checked` reads `true`, `false`
- * or `mixed`. `{ checked: boolean | 'mixed', label, onChange, disabled? }`:
- * `label` is its accessible name and draws no visible text; a press reaches
- * `onChange`, never while disabled.
+ * 85, Library tree, Phase 6 (issue #799): the tri-state tick from
+ * `prim.Checkbox.dc.html`, per COMPONENT-SPEC: a real `<button
+ * role="checkbox">` whose `aria-checked` reads `true`, `false` or `mixed`. `{
+ * checked: boolean | 'mixed', label, onChange, disabled? }`: `label` is its
+ * accessible name and draws no visible text; a press reaches `onChange`, never
+ * while disabled.
  */
 
 function renderCheckbox(props: Partial<CheckboxProps> = {}) {

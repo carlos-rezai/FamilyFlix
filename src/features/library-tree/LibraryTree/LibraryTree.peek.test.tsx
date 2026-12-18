@@ -17,12 +17,11 @@ import {
 import { resolvedStyle } from '@/test-support/resolvedStyle/resolvedStyle';
 
 /**
- * 85 — Library tree, Phase 7: "the peek on Library folders" (issue #800).
- *
- * `<LibraryTree mode="peek">` is read-only: a Library folder still opens
- * onto its Title folders, but a Title folder row has no chevron, no ⋯ menu
- * and no tick, and does not open; its press hands the title to the host's
- * `onOpenTitle`. With a `height` the tree scrolls within it.
+ * 85, Library tree, Phase 7 (issue #800): `<LibraryTree mode="peek">` is
+ * read-only: a Library folder still opens onto its Title folders, but a Title
+ * folder row has no chevron, no ⋯ menu and no tick, and does not open; its
+ * press hands the title to the host's `onOpenTitle`. With a `height` the tree
+ * scrolls within it.
  *
  * The wire is a stubbed `fetch` answering `GET /api/library-tree`.
  */

@@ -29,12 +29,11 @@ import {
 import { resolvedStyle } from '@/test-support/resolvedStyle/resolvedStyle';
 
 /**
- * 85 — Library tree, Phase 7: "the peek on Library folders" (issue #800).
- *
- * _Titles in these folders_ under the group **Folders**, before the group
- * **Scan**: the **Library tree** in `peek` mode, read-only, scrolling within
- * 460px. A Title folder's press opens its movie or series page, a push; Back
- * from there finds the peek as it was left, its Library folder still open.
+ * 85, Library tree, Phase 7 (issue #800): _Titles in these folders_ under the
+ * group **Folders**, before the group **Scan**: the **Library tree** in `peek`
+ * mode, read-only, scrolling within 460px. A Title folder's press opens its
+ * movie or series page, a push; Back from there finds the peek as it was left,
+ * its Library folder still open.
  *
  * The wire is a stubbed `fetch` answering by URL: the listed folders, the
  * Library tree, and no TMDB key.

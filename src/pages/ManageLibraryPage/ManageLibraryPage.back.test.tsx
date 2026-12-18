@@ -14,12 +14,9 @@ import { makeLibraryMovie } from '@/test-support/makeLibraryTitle/makeLibraryTit
 import { stubScrollMetrics } from '@/test-support/stubScrollMetrics/stubScrollMetrics';
 
 /**
- * 85 — Library tree, Phase 3: "keyboard, accessibility and Tree memory"
- * (issue #796).
- *
- * Back from a title's page onto `/settings/library` finds the **Library
- * tree** as it was left, by its **Tree memory**, and the page's scroll where
- * it was, as every Maintainer page's is.
+ * 85, Library tree, Phase 3 (issue #796): Back from a title's page onto
+ * `/settings/library` finds the **Library tree** as it was left, by its **Tree
+ * memory**, and the page's scroll where it was, as every Maintainer page's is.
  */
 
 stubScrollMetrics(6390);

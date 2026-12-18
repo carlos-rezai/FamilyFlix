@@ -67,13 +67,11 @@ describe('MaintainerLayout', () => {
 });
 
 /**
- * 85 — Library tree, Phase 5: "one title's ⋯ menu" (issue #798).
- *
- * `backToTop` mounts the existing **Back-to-top** Fab over the sheet, the
- * scroll container: drawn once the sheet is past the **Scroll threshold**
- * (420), gone at or under it, a press asking the sheet for its top. Without
- * the flag the sheet draws no Fab however far it scrolls: only Manage
- * library passes it.
+ * 85, Library tree, Phase 5 (issue #798): `backToTop` mounts the existing
+ * **Back-to-top** Fab over the sheet, the scroll container: drawn once the
+ * sheet is past the **Scroll threshold** (420), gone at or under it, a press
+ * asking the sheet for its top. Without the flag the sheet draws no Fab however
+ * far it scrolls: only Manage library passes it.
  */
 describe('MaintainerLayout — backToTop', () => {
   stubScrollMetrics(6390);

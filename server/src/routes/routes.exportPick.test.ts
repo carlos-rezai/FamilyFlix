@@ -1,10 +1,9 @@
 // @vitest-environment node
 //
-// 85 — Library tree, Phase 9: "Export a Pick" (issue #802).
-//
-// `POST /api/export` through a real listener and a real `fetch` over a real
-// `:memory:` library, `routes.exportSeries.test.ts`'s seam. A body naming a
-// **Pick** (`StartExport.pick`) narrows what the **Export** writes:
+// 85, Library tree, Phase 9 (issue #802): `POST /api/export` through a real
+// listener and a real `fetch` over a real `:memory:` library,
+// `routes.exportSeries.test.ts`'s seam. A body naming a **Pick**
+// (`StartExport.pick`) narrows what the **Export** writes:
 //
 // - only the picked titles, their art and their **Library sheet** rows (a
 //   series with its Season and Episode rows), into its own new **Export

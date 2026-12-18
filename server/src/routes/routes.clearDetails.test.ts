@@ -1,15 +1,13 @@
 // @vitest-environment node
 //
-// 47 — Manage library, Phase 3: "Clear details" (issue #409); 85 — Library
-// tree, Phase 5: "one title's ⋯ menu" (issue #798).
-//
-// `POST /api/library-tree/clear-details`, body a `TitlePick` (`{ movieIds,
-// seriesIds }`) → `200 LibraryTree`: every picked title cleared by the bulk
-// **Clear details** domain unit, **row first, then bytes, best-effort**, and
-// the **Library tree** answered as it now stands. One title's Clear is a
-// one-title Pick. Everything else under a title's Media folder (the video,
-// the subtitles) stays. `POST /api/movies/:id/clear-details` and
-// `POST /api/series/:id/clear-details` are retired: gone, `404`, clearing
+// 47 — Manage library, Phase 3: "Clear details" (issue #409); 85, Library tree,
+// Phase 5 (issue #798): `POST /api/library-tree/clear-details`, body a
+// `TitlePick` (`{ movieIds, seriesIds }`) → `200 LibraryTree`: every picked
+// title cleared by the bulk **Clear details** domain unit, **row first, then
+// bytes, best-effort**, and the **Library tree** answered as it now stands. One
+// title's Clear is a one-title Pick. Everything else under a title's Media
+// folder (the video, the subtitles) stays. `POST /api/movies/:id/clear-details`
+// and `POST /api/series/:id/clear-details` are retired: gone, `404`, clearing
 // nothing.
 //
 // Over a real listener, a real `:memory:` library and a sandboxed media root,

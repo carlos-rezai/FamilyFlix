@@ -16,7 +16,7 @@ import { okResponse } from '@/test-support/fakeResponse/fakeResponse';
 import { stubScrollMetrics } from '@/test-support/stubScrollMetrics/stubScrollMetrics';
 
 /**
- * 47 — Manage library, Phase 1: "the list, read-only" (issue #407); 85 —
+ * 47 — Manage library, Phase 1: "the list, read-only" (issue #407); 85,
  * Library tree, Phase 1 (issue #794): the organism now draws the **Library
  * tree** off `GET /api/library-tree`, and a retired `?tab=` URL still opens
  * it.
@@ -107,11 +107,9 @@ describe('ManageLibraryPage', () => {
 });
 
 /**
- * 85 — Library tree, Phase 5: "one title's ⋯ menu" (issue #798).
- *
- * Manage library passes `MaintainerLayout` its `backToTop`: the existing
- * **Back-to-top** Fab over the sheet once it is past the **Scroll
- * threshold**, a long tree's way home.
+ * 85, Library tree, Phase 5 (issue #798): Manage library passes
+ * `MaintainerLayout` its `backToTop`: the existing **Back-to-top** Fab over the
+ * sheet once it is past the **Scroll threshold**, a long tree's way home.
  */
 describe('ManageLibraryPage — Back to top', () => {
   stubScrollMetrics(6390);

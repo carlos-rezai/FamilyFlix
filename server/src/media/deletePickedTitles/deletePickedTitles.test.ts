@@ -1,14 +1,13 @@
 // @vitest-environment node
 //
-// 85 — Library tree, Phase 6: "Select and the Bulk bar" (issue #799).
-//
-// The bulk **Delete** domain unit: every title of a **Pick** (a `TitlePick`,
-// `{ movieIds, seriesIds }`) deleted as the single route does it: its
-// **Left-out videos** recorded, then **row first, then bytes, best-effort**,
-// the row gone before its **Media folder** is removed, a removal that fails
-// swallowed. A linked original in a Library folder is never touched, and a
-// title whose Library folder can't be reached is still deleted. It answers
-// the **Library tree** as it now stands, `media/libraryTree`'s read.
+// 85, Library tree, Phase 6 (issue #799): the bulk **Delete** domain unit:
+// every title of a **Pick** (a `TitlePick`, `{ movieIds, seriesIds }`) deleted
+// as the single route does it: its **Left-out videos** recorded, then **row
+// first, then bytes, best-effort**, the row gone before its **Media folder** is
+// removed, a removal that fails swallowed. A linked original in a Library
+// folder is never touched, and a title whose Library folder can't be reached is
+// still deleted. It answers the **Library tree** as it now stands,
+// `media/libraryTree`'s read.
 //
 // Over a real `:memory:` library, a sandboxed media root and a sandboxed
 // Library folder, `clearPickedDetails`' harness.

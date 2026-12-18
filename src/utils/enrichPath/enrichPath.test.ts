@@ -118,11 +118,9 @@ describe('parseEnrichQuery', () => {
 });
 
 /**
- * 85 — Library tree, Phase 5: "one title's ⋯ menu" (issue #798).
- *
- * `enrichPath` carries `from: 'manage'`, the Sync opened from Manage library:
- * written `from=manage` after the rest, and read back by `parseEnrichQuery`,
- * any other `from` ignored.
+ * 85, Library tree, Phase 5 (issue #798): `enrichPath` carries `from:
+ * 'manage'`, the Sync opened from Manage library: written `from=manage` after
+ * the rest, and read back by `parseEnrichQuery`, any other `from` ignored.
  */
 describe('enrichPath with from', () => {
   it('writes from=manage after a one-movie Sync started on arrival', () => {
@@ -162,12 +160,10 @@ describe('enrichPath with from', () => {
 });
 
 /**
- * 85 — Library tree, Phase 8: "Sync a Pick" (issue #801).
- *
- * `enrichPath` carries `picked`, the Sync the **Bulk bar**'s _Sync with TMDB_
- * opens on _Pick titles_: written `picked=1` before `from`, its **Pick**
- * travelling as location state, never in the URL. `parseEnrichQuery` reads
- * it back only when it is `1`.
+ * 85, Library tree, Phase 8 (issue #801): `enrichPath` carries `picked`, the
+ * Sync the **Bulk bar**'s _Sync with TMDB_ opens on _Pick titles_: written
+ * `picked=1` before `from`, its **Pick** travelling as location state, never in
+ * the URL. `parseEnrichQuery` reads it back only when it is `1`.
  */
 describe('enrichPath with picked', () => {
   it('writes picked=1 alone', () => {

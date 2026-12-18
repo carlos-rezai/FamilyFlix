@@ -20,17 +20,15 @@ import {
 } from '@/test-support/makeLibraryTitle/makeLibraryTitle';
 
 /**
- * 85 — Library tree, Phase 4: "Title files" (issue #797).
- *
- * `<LibraryTree mode="manage">`'s Title folders open onto what FamilyFlix
- * holds for them. Opening Manage library is still one read; a Title folder's
- * **Title files** are read (`GET /api/library-tree/movies/:id` or
- * `/series/:id`) once, on its first open, and not again. A movie opens onto
- * its video and poster rows; a series onto its poster row and its Season
- * folder rows, each with its episode count, which open onto its episodes.
- * Each row's icon follows what it is on disk: `FolderIcon`, `VideoIcon`,
- * `ImageIcon`. An open series and its open seasons keep their place in the
- * **Tree memory**.
+ * 85, Library tree, Phase 4 (issue #797): `<LibraryTree mode="manage">`'s Title
+ * folders open onto what FamilyFlix holds for them. Opening Manage library is
+ * still one read; a Title folder's **Title files** are read (`GET
+ * /api/library-tree/movies/:id` or `/series/:id`) once, on its first open, and
+ * not again. A movie opens onto its video and poster rows; a series onto its
+ * poster row and its Season folder rows, each with its episode count, which
+ * open onto its episodes. Each row's icon follows what it is on disk:
+ * `FolderIcon`, `VideoIcon`, `ImageIcon`. An open series and its open seasons
+ * keep their place in the **Tree memory**.
  *
  * The wire is a stubbed `fetch` answering by URL.
  */

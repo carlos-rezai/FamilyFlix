@@ -3,13 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { finishLabel, pickScopeLine, pickStartLabel } from './enrichmentView';
 
 /**
- * 85 — Library tree, Phase 8: "Sync a Pick" (issue #801).
- *
- * The _Pick titles_ scope card's line, from the prototype's `scopeDefs`:
- * _Choose them folder by folder_ with nothing picked, else _N titles picked
- * from your Library folders_. Start's label over a Pick, its `startLabel`:
- * _Sync N titles_, in the singular for one. A picked Sync opened from Manage
- * library finishes _Back to Manage library_, as one title's does.
+ * 85, Library tree, Phase 8 (issue #801): the _Pick titles_ scope card's line,
+ * from the prototype's `scopeDefs`: _Choose them folder by folder_ with nothing
+ * picked, else _N titles picked from your Library folders_. Start's label over
+ * a Pick, its `startLabel`: _Sync N titles_, in the singular for one. A picked
+ * Sync opened from Manage library finishes _Back to Manage library_, as one
+ * title's does.
  */
 describe('pickScopeLine — the Pick titles card’s line', () => {
   it('asks to choose them folder by folder with nothing picked', () => {

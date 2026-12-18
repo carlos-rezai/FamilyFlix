@@ -8,19 +8,17 @@ import {
 import { treeRows, type TreeRow } from './libraryTreeView';
 
 /**
- * 85 — Library tree, Phase 1: "the tree on Manage library, read-only"
- * (issue #794).
- *
- * `treeRows(tree, view)`, pure: the **Library tree** read → the rows drawn,
- * top to bottom. Each root a folder row at level 1 (its path, or _Added in
- * FamilyFlix_ over the Managed media directory's path; _N titles_ or _Not
- * scanned yet_; _Can’t be reached right now_), each open root its Title
- * folder rows at level 2 in the read's order (A to Z): the first 25, then
- * a _Show 50 more_ row with _N left_ while titles remain. An open root with
- * none is a note row, _Nothing in this folder._ or, never scanned, _Nothing
- * yet. Scan new folders on Library folders to read it._; a tree with no
- * roots is the one note row _No Library folders yet._ A row's `key` is what
- * `view.open` and `view.shown` hold: all collapsed on an empty `open`.
+ * 85, Library tree, Phase 1 (issue #794): `treeRows(tree, view)`, pure: the
+ * **Library tree** read → the rows drawn, top to bottom. Each root a folder row
+ * at level 1 (its path, or _Added in FamilyFlix_ over the Managed media
+ * directory's path; _N titles_ or _Not scanned yet_; _Can’t be reached right
+ * now_), each open root its Title folder rows at level 2 in the read's order (A
+ * to Z): the first 25, then a _Show 50 more_ row with _N left_ while titles
+ * remain. An open root with none is a note row, _Nothing in this folder._ or,
+ * never scanned, _Nothing yet. Scan new folders on Library folders to read
+ * it._; a tree with no roots is the one note row _No Library folders yet._ A
+ * row's `key` is what `view.open` and `view.shown` hold: all collapsed on an
+ * empty `open`.
  */
 
 const MOVIES = 'D:\\Movies';

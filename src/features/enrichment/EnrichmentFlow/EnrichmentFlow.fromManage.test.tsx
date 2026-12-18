@@ -22,13 +22,11 @@ import {
 } from '@/test-support/fakeResponse/fakeResponse';
 
 /**
- * 85 — Library tree, Phase 5: "one title's ⋯ menu" (issue #798).
- *
- * A title's ⋯ → _Sync with TMDB_ on Manage library opens the **Enrichment
- * flow** at `enrichPath({ movie | series, start: true, from: 'manage' })`:
- * **Started on arrival**, as from a title's page, but review's Finish reads
- * _Back to Manage library_ and goes one step back, onto the tree it was
- * opened from, never onto the title.
+ * 85, Library tree, Phase 5 (issue #798): a title's ⋯ → _Sync with TMDB_ on
+ * Manage library opens the **Enrichment flow** at `enrichPath({ movie | series,
+ * start: true, from: 'manage' })`: **Started on arrival**, as from a title's
+ * page, but review's Finish reads _Back to Manage library_ and goes one step
+ * back, onto the tree it was opened from, never onto the title.
  *
  * The seam is `fetch` and the router, `EnrichmentFlow`'s own suites'
  * harness. Polling is real time, 500 ms a poll.

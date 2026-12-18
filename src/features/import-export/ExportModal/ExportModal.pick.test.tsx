@@ -31,16 +31,14 @@ import {
 } from '@/test-support/makeLibraryTitle/makeLibraryTitle';
 
 /**
- * 85 — Library tree, Phase 9: "Export a Pick" (issue #802).
- *
- * The **Export dialog** gains _What to export_ between _Folder name_ and
- * _Include_: _The whole library_ / _Choose titles…_ as two `ChoiceCard`s,
- * the whole library chosen on open. _Choose titles…_ opens
- * `<LibraryTree mode="pick">` under the cards, scrolling within 300px, its
- * toolbar wrapping as drawn. The dialog is 600px wide and scrolls. While
- * picking, the label row reads _N titles_ of the **Pick** and the button
- * _Export N titles_, and the export posts the Pick as `StartExport.pick`;
- * the whole library posts none.
+ * 85, Library tree, Phase 9 (issue #802): the **Export dialog** gains _What to
+ * export_ between _Folder name_ and _Include_: _The whole library_ / _Choose
+ * titles…_ as two `ChoiceCard`s, the whole library chosen on open. _Choose
+ * titles…_ opens `<LibraryTree mode="pick">` under the cards, scrolling within
+ * 300px, its toolbar wrapping as drawn. The dialog is 600px wide and scrolls.
+ * While picking, the label row reads _N titles_ of the **Pick** and the button
+ * _Export N titles_, and the export posts the Pick as `StartExport.pick`; the
+ * whole library posts none.
  *
  * The dialog owns `useExport` and holds the Pick; `fetch` is stubbed by
  * url: the **Export summary**, the tree's read and the export's `POST`.

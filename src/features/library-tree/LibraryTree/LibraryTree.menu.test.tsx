@@ -26,13 +26,12 @@ import {
 } from '@/test-support/makeLibraryTitle/makeLibraryTitle';
 
 /**
- * 85 — Library tree, Phase 5: "one title's ⋯ menu" (issue #798).
- *
- * `<LibraryTree mode="manage">` draws one ⋯ per Title folder, _More actions
- * for “Heat”_, holding _Edit details_, _Sync with TMDB_, _Clear details_
- * and _Delete…_ in that order, each with its hint; _Clear details_ is
- * disabled for a title with _No details_. A Library folder row has no menu;
- * the toolbar's _Library folders_ link reaches `onOpenFolders`.
+ * 85, Library tree, Phase 5 (issue #798): `<LibraryTree mode="manage">` draws
+ * one ⋯ per Title folder, _More actions for “Heat”_, holding _Edit details_,
+ * _Sync with TMDB_, _Clear details_ and _Delete…_ in that order, each with its
+ * hint; _Clear details_ is disabled for a title with _No details_. A Library
+ * folder row has no menu; the toolbar's _Library folders_ link reaches
+ * `onOpenFolders`.
  *
  * _Edit details_ and _Sync with TMDB_ hand the title to the host's `onEdit`
  * and `onSync`. _Clear details_ opens the **Clear dialog** and _Delete…_ the

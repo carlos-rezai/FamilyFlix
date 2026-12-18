@@ -25,20 +25,17 @@ import {
 } from '@/test-support/makeLibraryTitle/makeLibraryTitle';
 
 /**
- * 85 — Library tree, Phase 1: "the tree on Manage library, read-only"
- * (issue #794).
- *
- * The **Manage library page**'s organism at `/settings/library`: the
- * maintainer header — Back through `useGoBack('/settings')`, _Manage
- * library_ and the new lede — over `<LibraryTree mode="manage">`, its one
- * read `GET /api/library-tree`. **Blank until it lands**; on arrival every
- * Library folder row is drawn and every one is closed. A folder row's press
- * opens it onto its Title folder rows: the title, its year or **Year
- * range**, `★ 7.4` by the **Shown rating**'s **Score label** (nothing when
- * unrated, _Fill in ratings from TMDB_ honoured), its folder name, the
- * Linked / Copied badge, its counts, its **Details state** and, unreachable,
- * the danger line. The tabs and `?tab=` are retired: a `?tab=` URL still
- * opens the tree.
+ * 85, Library tree, Phase 1 (issue #794): the **Manage library page**'s
+ * organism at `/settings/library`: the maintainer header (Back through
+ * `useGoBack('/settings')`, _Manage library_ and the new lede) over
+ * `<LibraryTree mode="manage">`, its one read `GET /api/library-tree`. **Blank
+ * until it lands**; on arrival every Library folder row is drawn and every one
+ * is closed. A folder row's press opens it onto its Title folder rows: the
+ * title, its year or **Year range**, `★ 7.4` by the **Shown rating**'s **Score
+ * label** (nothing when unrated, _Fill in ratings from TMDB_ honoured), its
+ * folder name, the Linked / Copied badge, its counts, its **Details state**
+ * and, unreachable, the danger line. The tabs and `?tab=` are retired: a
+ * `?tab=` URL still opens the tree.
  *
  * The wire is a stubbed `fetch` answering `GET /api/library-tree`.
  */

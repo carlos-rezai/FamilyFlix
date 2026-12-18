@@ -15,17 +15,15 @@ import {
 } from '@/test-support/makeLibraryTitle/makeLibraryTitle';
 
 /**
- * 85 — Library tree, Phase 2: "finding a title" (issue #795).
- *
- * `<LibraryTree mode="manage">`'s toolbar, two rows over the tree: _Search
- * titles_ (the title alone, case folded, the hit marked, settled by
- * **Settled text** so the tree redraws only once the typing stops), the
- * _All N_ / _Movies N_ / _Series N_ pill, the Genre filter (_All Genres_
- * then every held genre A to Z), the _No details N_ and _Can’t be reached N_
- * chips (counted over the whole library), the summary, _Clear filters_
- * whenever a filter is on, _Expand folders_ and _Collapse all_. Under a
- * filter every root without a match hides and every root with one opens,
- * unless closed under it; nothing matching draws _No titles match. Clear
+ * 85, Library tree, Phase 2 (issue #795): `<LibraryTree mode="manage">`'s
+ * toolbar, two rows over the tree: _Search titles_ (the title alone, case
+ * folded, the hit marked, settled by **Settled text** so the tree redraws only
+ * once the typing stops), the _All N_ / _Movies N_ / _Series N_ pill, the Genre
+ * filter (_All Genres_ then every held genre A to Z), the _No details N_ and
+ * _Can’t be reached N_ chips (counted over the whole library), the summary,
+ * _Clear filters_ whenever a filter is on, _Expand folders_ and _Collapse all_.
+ * Under a filter every root without a match hides and every root with one
+ * opens, unless closed under it; nothing matching draws _No titles match. Clear
  * the filters to see every folder._
  *
  * The wire is a stubbed `fetch` answering `GET /api/library-tree`.

@@ -22,13 +22,11 @@ import {
 } from '@/test-support/makeLibraryTitle/makeLibraryTitle';
 
 /**
- * 85 — Library tree, Phase 6: "Select and the Bulk bar" (issue #799).
- *
- * `<LibraryTree mode="manage">`'s toolbar toggle **Select** (`aria-pressed`)
- * puts a `Checkbox` on every Library folder and Title folder row drawn,
- * never a Season folder or a file, and reads _Done_; _Done_ drops the
- * **Pick**. A title's tick picks it; a folder's tick picks its titles that
- * match the filter, tri-state over them.
+ * 85, Library tree, Phase 6 (issue #799): `<LibraryTree mode="manage">`'s
+ * toolbar toggle **Select** (`aria-pressed`) puts a `Checkbox` on every Library
+ * folder and Title folder row drawn, never a Season folder or a file, and reads
+ * _Done_; _Done_ drops the **Pick**. A title's tick picks it; a folder's tick
+ * picks its titles that match the filter, tri-state over them.
  *
  * Once one title is picked the **Bulk bar** (the region _Selection_) is
  * drawn under the tree: _2 titles picked_, _1 movie · 1 series_, _Clear

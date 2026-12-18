@@ -16,17 +16,14 @@ import {
 } from '@/test-support/makeLibraryTitle/makeLibraryTitle';
 
 /**
- * 85 — Library tree, Phase 3: "keyboard, accessibility and Tree memory"
- * (issue #796).
- *
- * `<LibraryTree mode="manage">` by keyboard and screen reader: the tree is
- * one Tab stop with a roving focus, the row last focused holding it. ↓ / ↑
- * move among the visible rows, → opens a closed row or goes to its first
- * child, ← closes an open row or goes to its parent, Home / End go to the
- * first and last visible row, Enter and Space do the row's press, and Tab
- * leaves the tree. `role="tree"`, each row a `treeitem` at its
- * `aria-level`, `aria-expanded` on the rows that open: since phase 4
- * (issue #797) Title folders too.
+ * 85, Library tree, Phase 3 (issue #796): `<LibraryTree mode="manage">` by
+ * keyboard and screen reader: the tree is one Tab stop with a roving focus, the
+ * row last focused holding it. ↓ / ↑ move among the visible rows, → opens a
+ * closed row or goes to its first child, ← closes an open row or goes to its
+ * parent, Home / End go to the first and last visible row, Enter and Space do
+ * the row's press, and Tab leaves the tree. `role="tree"`, each row a
+ * `treeitem` at its `aria-level`, `aria-expanded` on the rows that open: since
+ * phase 4 (issue #797) Title folders too.
  *
  * The wire is a stubbed `fetch` answering `GET /api/library-tree`.
  */

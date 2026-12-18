@@ -1,17 +1,14 @@
 // @vitest-environment node
 //
-// 85 — Library tree, Phase 1: "the tree on Manage library, read-only"
-// (issue #794).
-//
-// The **Library tree**'s one read out of the route, `libraryTitleList` grown:
-// the roots — each listed **Library folder** in the order added, its reach
-// read once and its `scanned` flag, then _Added in FamilyFlix_ (the Managed
-// media directory) only when it holds a title — and every **Library title**
-// A to Z, both kinds together, each grown by `libraryFolderId`, `folderName`,
-// `genres`, `rating` and `tmdbScore`. A title sits under `libraryFolderId ??
-// its first linked video's folder`; one whose folder is no longer listed
-// falls to _Added in FamilyFlix_. The paths and **Linked files** are
-// `libraryTitleList`'s, carried over unchanged.
+// 85, Library tree, Phase 1 (issue #794): the **Library tree**'s one read out
+// of the route, `libraryTitleList` grown: the roots (each listed **Library
+// folder** in the order added, its reach read once and its `scanned` flag, then
+// _Added in FamilyFlix_, the Managed media directory, only when it holds a
+// title) and every **Library title** A to Z, both kinds together, each grown
+// by `libraryFolderId`, `folderName`, `genres`, `rating` and `tmdbScore`. A
+// title sits under `libraryFolderId ?? its first linked video's folder`; one
+// whose folder is no longer listed falls to _Added in FamilyFlix_. The paths
+// and **Linked files** are `libraryTitleList`'s, carried over unchanged.
 //
 // Over a real `:memory:` library, a sandboxed media root and a sandboxed
 // Library folder, the route suites' harness.

@@ -1,11 +1,10 @@
 // @vitest-environment node
 //
-// 85 — Library tree, Phase 8: "Sync a Pick" (issue #801).
-//
-// The `picked` **Enrichment scope**: `POST /api/enrichment`'s body names the
-// **Pick** as `movieIds` and `seriesIds`, split by table, for `picked` and
-// only for `picked`. Each list holds ids; together they name at least one
-// title. Whether the library holds them is the domain's to say.
+// 85, Library tree, Phase 8 (issue #801): the `picked` **Enrichment scope**:
+// `POST /api/enrichment`'s body names the **Pick** as `movieIds` and
+// `seriesIds`, split by table, for `picked` and only for `picked`. Each list
+// holds ids; together they name at least one title. Whether the library holds
+// them is the domain's to say.
 
 import { describe, expect, it } from 'vitest';
 

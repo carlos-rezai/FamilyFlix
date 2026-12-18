@@ -1,11 +1,9 @@
 // @vitest-environment node
 //
-// 85 — Library tree, Phase 9: "Export a Pick" (issue #802).
-//
-// `POST /api/export`'s body may name a **Pick**: `pick`, a `TitlePick` of
-// `movieIds` and `seriesIds`, split by table, together naming at least one
-// title. Absent, the Export is the whole library as today. Whether the
-// library holds the ids is the route's to say.
+// 85, Library tree, Phase 9 (issue #802): `POST /api/export`'s body may name a
+// **Pick**: `pick`, a `TitlePick` of `movieIds` and `seriesIds`, split by
+// table, together naming at least one title. Absent, the Export is the whole
+// library as today. Whether the library holds the ids is the route's to say.
 
 import { describe, expect, it } from 'vitest';
 

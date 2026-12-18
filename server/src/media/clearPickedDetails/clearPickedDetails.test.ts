@@ -1,14 +1,12 @@
 // @vitest-environment node
 //
-// 85 — Library tree, Phase 5: "one title's ⋯ menu" (issue #798).
-//
-// The bulk **Clear details** domain unit: every title of a **Pick** (a
-// `TitlePick`, `{ movieIds, seriesIds }`) cleared as the single route did
-// it, **row first, then bytes, best-effort**: the row's clear commits, then
-// each Stored path it let go is removed from managed storage, a removal that
-// fails swallowed. A title whose Library folder can't be reached is still
-// cleared, and a linked original is never touched. It answers the **Library
-// tree** as it now stands, `media/libraryTree`'s read.
+// 85, Library tree, Phase 5 (issue #798): the bulk **Clear details** domain
+// unit: every title of a **Pick** (a `TitlePick`, `{ movieIds, seriesIds }`)
+// cleared as the single route did it, **row first, then bytes, best-effort**:
+// the row's clear commits, then each Stored path it let go is removed from
+// managed storage, a removal that fails swallowed. A title whose Library folder
+// can't be reached is still cleared, and a linked original is never touched. It
+// answers the **Library tree** as it now stands, `media/libraryTree`'s read.
 //
 // Over a real `:memory:` library, a sandboxed media root and a sandboxed
 // Library folder, `libraryTree`'s harness.

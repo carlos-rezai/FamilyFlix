@@ -13,16 +13,14 @@ import {
 } from './libraryTreeView';
 
 /**
- * 85 — Library tree, Phase 4: "Title files" (issue #797).
- *
- * A Title folder opens onto what FamilyFlix holds for it, the **Title
- * files** read once on its first open and handed to `treeRows` in
- * `view.files`, by the Title folder row's key. An open movie draws its file
- * rows at level 3; an open series draws its poster's row, then a Season
- * folder row at level 3 for each season (keyed `s:<series id>:<number>`,
- * named by its folder, _N episodes_), which opens onto its episodes' file
- * rows at level 4. A Title folder open before its files land draws nothing
- * under it yet.
+ * 85, Library tree, Phase 4 (issue #797): a Title folder opens onto what
+ * FamilyFlix holds for it, the **Title files** read once on its first open and
+ * handed to `treeRows` in `view.files`, by the Title folder row's key. An open
+ * movie draws its file rows at level 3; an open series draws its poster's row,
+ * then a Season folder row at level 3 for each season (keyed `s:<series
+ * id>:<number>`, named by its folder, _N episodes_), which opens onto its
+ * episodes' file rows at level 4. A Title folder open before its files land
+ * draws nothing under it yet.
  *
  * `treeKeyMove` reads Title and Season folders as rows that open: → opens
  * a closed one or goes to its first child, ← closes an open one. A file row

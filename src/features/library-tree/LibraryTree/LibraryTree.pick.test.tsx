@@ -22,14 +22,13 @@ import {
 } from '@/test-support/makeLibraryTitle/makeLibraryTitle';
 
 /**
- * 85 — Library tree, Phase 8: "Sync a Pick" (issue #801).
- *
- * `<LibraryTree mode="pick">`: a `Checkbox` on every Library folder and
- * Title folder row drawn from arrival, no _Select_ to press. **The host
- * holds the Pick**: the tree draws the ticks of the `pick` it is handed, and
- * a tick, a folder's tick or the bar's _Clear selection_ hands the Pick it
- * would make to `onPick`, ticking nothing of itself. Once one title is
- * picked the bar counts the Pick and offers only _Clear selection_.
+ * 85, Library tree, Phase 8 (issue #801): `<LibraryTree mode="pick">`: a
+ * `Checkbox` on every Library folder and Title folder row drawn from arrival,
+ * no _Select_ to press. **The host holds the Pick**: the tree draws the ticks
+ * of the `pick` it is handed, and a tick, a folder's tick or the bar's _Clear
+ * selection_ hands the Pick it would make to `onPick`, ticking nothing of
+ * itself. Once one title is picked the bar counts the Pick and offers only
+ * _Clear selection_.
  *
  * The wire is a stubbed `fetch` answering `GET /api/library-tree`.
  */

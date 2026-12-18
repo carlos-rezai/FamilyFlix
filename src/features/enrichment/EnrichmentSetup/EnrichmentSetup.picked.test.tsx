@@ -23,14 +23,12 @@ import {
 } from '@/test-support/makeLibraryTitle/makeLibraryTitle';
 
 /**
- * 85 — Library tree, Phase 8: "Sync a Pick" (issue #801).
- *
- * The **Setup step**'s fourth scope card, _Pick titles_: _Choose them folder
- * by folder_ with nothing picked, else _N titles picked from your Library
- * folders_. Chosen, it draws `<LibraryTree mode="pick">` under the cards,
- * scrolling within 440px, over the `pick` the setup is handed, its ticks
- * reaching `onPick`. Start reads _Sync N titles_ and is disabled with none
- * picked.
+ * 85, Library tree, Phase 8 (issue #801): the **Setup step**'s fourth scope
+ * card, _Pick titles_: _Choose them folder by folder_ with nothing picked, else
+ * _N titles picked from your Library folders_. Chosen, it draws `<LibraryTree
+ * mode="pick">` under the cards, scrolling within 440px, over the `pick` the
+ * setup is handed, its ticks reaching `onPick`. Start reads _Sync N titles_ and
+ * is disabled with none picked.
  *
  * Driven through its props; the tree's own read is a stubbed `fetch`.
  */

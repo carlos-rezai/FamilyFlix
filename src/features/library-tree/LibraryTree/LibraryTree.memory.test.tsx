@@ -16,15 +16,12 @@ import {
 } from '@/test-support/makeLibraryTitle/makeLibraryTitle';
 
 /**
- * 85 — Library tree, Phase 3: "keyboard, accessibility and Tree memory"
- * (issue #796).
- *
- * The **Tree memory**: the search, kind, genre, chips, open roots and page
- * sizes kept per history entry, keyed by `location.key` as
- * `useRestoredScroll` keeps the scroll. A remount on the same entry (Back
- * from a title's page) finds the tree as it was left; a new entry (a new
- * visit from Settings) starts clean, all collapsed. Never the URL, never
- * `sessionStorage`.
+ * 85, Library tree, Phase 3 (issue #796): the **Tree memory**: the search,
+ * kind, genre, chips, open roots and page sizes kept per history entry, keyed
+ * by `location.key` as `useRestoredScroll` keeps the scroll. A remount on the
+ * same entry (Back from a title's page) finds the tree as it was left; a new
+ * entry (a new visit from Settings) starts clean, all collapsed. Never the URL,
+ * never `sessionStorage`.
  *
  * The wire is a stubbed `fetch` answering `GET /api/library-tree`.
  */
@@ -249,11 +246,9 @@ describe('LibraryTree — Tree memory on a new entry', () => {
 });
 
 /**
- * 85 — Library tree, Phase 6: "Select and the Bulk bar" (issue #799).
- *
- * **Select** and its **Pick** join the Tree memory: Back finds Select on
- * and the same titles ticked; a new visit starts with Select off and
- * nothing picked.
+ * 85, Library tree, Phase 6 (issue #799): **Select** and its **Pick** join the
+ * Tree memory: Back finds Select on and the same titles ticked; a new visit
+ * starts with Select off and nothing picked.
  */
 describe('LibraryTree — Tree memory keeps Select and its Pick', () => {
   const tick = (title: string) =>

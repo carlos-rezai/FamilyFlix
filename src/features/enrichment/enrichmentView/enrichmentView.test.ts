@@ -379,7 +379,7 @@ describe('finishLabel — review’s Finish', () => {
   });
 });
 
-// 85 — Library tree, Phase 5 (issue #798): a one-title Sync opened from
+// 85, Library tree, Phase 5 (issue #798): a one-title Sync opened from
 // Manage library (`from: 'manage'`) returns to the tree, not to the title.
 describe('finishLabel — a Sync opened from Manage library', () => {
   it('reads Back to Manage library for a movie', () => {
