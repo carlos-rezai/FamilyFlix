@@ -410,20 +410,26 @@ describe('clearView', () => {
   });
 });
 
+/**
+ * 85, Library tree, the refactor (issue #804): `titlePaths` is where the
+ * tree's presses go: `edit` the **Movie form**'s edit, `page` the title's own
+ * page (the peek's press), `sync` the Sync from the tree, **Started on
+ * arrival** with `from=manage`, so its _Finish_ goes back onto the tree.
+ */
 describe('titlePaths', () => {
-  it('answers a film’s edit, page and Sync', () => {
+  it('answers a film’s edit, page and Sync from the tree', () => {
     expect(titlePaths(makeLibraryMovie({ id: 'm 7' }))).toEqual({
       edit: '/add?movie=m+7',
       page: '/movie/m%207',
-      sync: '/enrich?movie=m+7&start=1',
+      sync: '/enrich?movie=m+7&start=1&from=manage',
     });
   });
 
-  it('answers a show’s edit, page and Sync', () => {
+  it('answers a show’s edit, page and Sync from the tree', () => {
     expect(titlePaths(makeLibrarySeries({ id: 's1' }))).toEqual({
       edit: '/add?series=s1',
       page: '/series/s1',
-      sync: '/enrich?series=s1&start=1',
+      sync: '/enrich?series=s1&start=1&from=manage',
     });
   });
 });
