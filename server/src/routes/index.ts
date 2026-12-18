@@ -14,10 +14,7 @@ import express, { type Request, type Response, type Router } from 'express';
 import type { LibraryStorage, SeriesUpdate } from '../library';
 import { clashSentence } from '../library/folders/folderOverlap/folderOverlap';
 import { yearSpan } from '../library/series/yearSpan/yearSpan';
-import {
-  episodeVideos,
-  titleVideos,
-} from '../library/leftOut/titleVideos/titleVideos';
+import { episodeVideos } from '../library/leftOut/titleVideos/titleVideos';
 import {
   admitFolder,
   type FolderRefusal,
@@ -66,6 +63,7 @@ import type { Media } from '../media/createMedia/createMedia';
 import { libraryTree } from '../media/libraryTree/libraryTree';
 import { clearPickedDetails } from '../media/clearPickedDetails/clearPickedDetails';
 import { deletePickedTitles } from '../media/deletePickedTitles/deletePickedTitles';
+import { deleteTitle } from '../media/deleteTitle/deleteTitle';
 import { titleFiles } from '../media/titleFiles/titleFiles';
 import { readableFolder } from '../media/readableFolder/readableFolder';
 import { spaceUsed } from '../media/spaceUsed/spaceUsed';
@@ -1096,16 +1094,11 @@ export function createApiRouter(
     }
   );
 
-  // The series' **Delete dialog** confirm — the movie delete's shape. `204`
+  // The series' **Delete dialog** confirm, the movie delete's shape. `204`
   // with nothing in it; the lookup and the JSON 404 are `seriesOr404`'s. The
-  // recorded **Media folder** is read before the row goes, as the movie's is.
-  // **Row first, then bytes, best-effort**: the cascade takes the episodes,
-  // genres and subtitles, then `removeTitleFolder` takes the Series folder
-  // and swallows its own failure.
-  //
-  // The title's **Left-out videos** are recorded first, so a scan won't add it
-  // again, and every **Original** stays where it lies; the route reads no
-  // query.
+  // delete itself is `media/`'s `deleteTitle`: the **Left-out videos**
+  // recorded, then **row first, then bytes, best-effort**, every **Original**
+  // left where it lies. The route reads no query.
   router.delete(
     '/series/:id',
     (req: Request<{ id: string }>, res: Response) => {
@@ -1113,13 +1106,7 @@ export function createApiRouter(
       if (!series) {
         return;
       }
-      storage.leaveOut(titleVideos(storage, 'series', series.id));
-
-      const folder = storage.mediaFolderOf('series', series.id);
-      storage.deleteSeries(series.id);
-      if (folder !== null) {
-        media.removeTitleFolder(folder);
-      }
+      deleteTitle(storage, media, 'series', series.id);
       res.status(204).end();
     }
   );
@@ -2256,27 +2243,16 @@ export function createApiRouter(
   // a delete reconciles on absence. The lookup and the JSON 404 are
   // `movieOr404`'s, shared with every per-movie route, so a second delete of
   // the same id answers exactly what a stepped-forward detail page reads. The
-  // row goes first and the cascade takes its genre tags and subtitles with it;
-  // then the **Movie folder**, through the one `Media` method that removes a
-  // whole one. **Row first, then bytes, best-effort**: `removeTitleFolder`
-  // swallows its own failure, so a video the stream route still has open
-  // leaves a stranded folder and this `204`, never a ghost row and a `500`.
-  //
-  // The title's **Left-out videos** are recorded first, so a scan won't add it
-  // again, and every **Original** stays where it lies; the route reads no
-  // query.
+  // delete itself is `media/`'s `deleteTitle`: the **Left-out videos**
+  // recorded, then **row first, then bytes, best-effort**, so a video the
+  // stream route still has open leaves a stranded folder and this `204`,
+  // never a ghost row and a `500`. The route reads no query.
   router.delete('/movies/:id', (req: Request<{ id: string }>, res) => {
     const movie = movieOr404(storage, req.params.id, res);
     if (!movie) {
       return;
     }
-    storage.leaveOut(titleVideos(storage, 'movie', movie.id));
-
-    const folder = storage.mediaFolderOf('movie', movie.id);
-    storage.deleteMovie(movie.id);
-    if (folder !== null) {
-      media.removeTitleFolder(folder);
-    }
+    deleteTitle(storage, media, 'movie', movie.id);
     res.status(204).end();
   });
 
