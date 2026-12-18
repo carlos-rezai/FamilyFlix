@@ -6,7 +6,13 @@ import type {
   TitlePick,
   TreeFile,
 } from '@/types';
-import { shownRating, spellCount, toScoreLabel } from '@/utils';
+import {
+  isPicked,
+  pickedTitles,
+  shownRating,
+  spellCount,
+  toScoreLabel,
+} from '@/utils';
 
 /** What the **Library tree** has opened and paged, each by a row's `key`. */
 export interface TreeView {
@@ -551,10 +557,6 @@ export function treeKeyMove(
   }
 }
 
-/** Whether `pick` holds `title`, by its table. */
-export const isPicked = (title: LibraryTitle, pick: TitlePick): boolean =>
-  (title.kind === 'movie' ? pick.movieIds : pick.seriesIds).includes(title.id);
-
 /** A root's titles that match `filter`. */
 const matchingIn = (
   tree: LibraryTree,
@@ -610,24 +612,6 @@ export function tickFolder(
   return { movieIds: [...movies], seriesIds: [...series] };
 }
 
-/** Pure: the Pick after one title's tick is pressed. */
-export function tickTitle(title: LibraryTitle, pick: TitlePick): TitlePick {
-  const key = title.kind === 'movie' ? 'movieIds' : 'seriesIds';
-  const ids = pick[key];
-  return {
-    ...pick,
-    [key]: ids.includes(title.id)
-      ? ids.filter((id) => id !== title.id)
-      : [...ids, title.id],
-  };
-}
-
-/** Pure: the titles the tree holds that `pick` picks, in the tree's order. */
-export const pickedTitles = (
-  tree: LibraryTree,
-  pick: TitlePick
-): LibraryTitle[] => tree.titles.filter((title) => isPicked(title, pick));
-
 /** The **Bulk bar**'s words. */
 export interface BulkBarView {
   /** _37 titles picked_. */
@@ -653,19 +637,6 @@ export function bulkBarView(tree: LibraryTree, pick: TitlePick): BulkBarView {
     clearDisabled: titles.every((title) => title.details === 'none'),
   };
 }
-
-/** Nothing picked. */
-export const NO_PICK: TitlePick = { movieIds: [], seriesIds: [] };
-
-/** Pure: titles → the **Pick** of them, split by table. */
-export const pickOf = (titles: readonly LibraryTitle[]): TitlePick => ({
-  movieIds: titles.flatMap((title) =>
-    title.kind === 'movie' ? [title.id] : []
-  ),
-  seriesIds: titles.flatMap((title) =>
-    title.kind === 'series' ? [title.id] : []
-  ),
-});
 
 /** A row's tick under **Select**: its state and its accessible name. */
 export interface RowTick {

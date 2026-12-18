@@ -60,3 +60,12 @@ export { kindFilter, type KindFilter } from './kindFilter/kindFilter';
 export { allTitlesLabel } from './allTitlesLabel/allTitlesLabel';
 export { genreChain } from './genreChain/genreChain';
 export { spellCount } from './spellCount/spellCount';
+export {
+  isPicked,
+  NO_PICK,
+  parseTitlePick,
+  pickedTitles,
+  pickOf,
+  pickSize,
+  tickTitle,
+} from './titlePick/titlePick';

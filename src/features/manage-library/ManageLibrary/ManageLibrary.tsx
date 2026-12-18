@@ -3,10 +3,9 @@ import { useNavigate } from 'react-router-dom';
 import { PageHeader } from '@/components';
 import { LibraryTree } from '@/features/library-tree/LibraryTree/LibraryTree';
 import { titlePaths } from '@/features/library-tree/libraryTitleView/libraryTitleView';
-import { pickOf } from '@/features/library-tree/libraryTreeView/libraryTreeView';
 import { useGoBack } from '@/hooks/useGoBack/useGoBack';
 import type { LibraryTitle } from '@/types';
-import { enrichPath } from '@/utils';
+import { enrichPath, pickOf } from '@/utils';
 
 /**
  * The **Manage library page**'s organism: the maintainer header (Back onto

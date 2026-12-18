@@ -23,6 +23,12 @@ import type {
   TitlePick,
 } from '@/types';
 import {
+  NO_PICK,
+  pickOf,
+  pickedTitles,
+  tickTitle as tickedTitle,
+} from '@/utils';
+import {
   clearPickedDetails,
   deletePickedTitles,
   fetchLibraryTree,
@@ -30,15 +36,11 @@ import {
 } from '../api/api';
 import {
   NO_FILTER,
-  NO_PICK,
   bulkBarView,
   folderKey,
   isFiltering,
-  pickOf,
-  pickedTitles,
   rowTicks,
   tickFolder as tickedFolder,
-  tickTitle as tickedTitle,
   treeCounts,
   treeGenres,
   treeRows,
