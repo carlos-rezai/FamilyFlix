@@ -137,9 +137,9 @@ export async function fetchSubtitleCues(
 
 /**
  * The `EpisodeRead` the player opens an episode with — the episode, its
- * series' id and title, and the next episode. `fetchMovie`'s contract: a 404
- * resolves `null`, anything else not ok rejects. It stays with the player,
- * its one caller.
+ * series' id and title, and the episodes before and after it. `fetchMovie`'s
+ * contract: a 404 resolves `null`, anything else not ok rejects. It stays with
+ * the player, its one caller.
  */
 export async function fetchEpisode(id: string): Promise<EpisodeRead | null> {
   const endpoint = routeOf({ kind: 'episode', id });

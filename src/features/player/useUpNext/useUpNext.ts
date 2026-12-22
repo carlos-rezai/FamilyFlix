@@ -38,8 +38,8 @@ export interface UpNext {
 }
 
 /**
- * **Up next**: the player's one addition for an **Episode**, its rules in one
- * place.
+ * **Up next**: what the player does at an **Episode**'s end, its rules in one
+ * place. Moving on at any other moment is **Episode skip**'s (`useEpisodeSkip`).
  *
  * - The card shows while there is a **Next episode**, the family has not
  *   cancelled it, and 15 seconds or less of the file remain — counted rounded

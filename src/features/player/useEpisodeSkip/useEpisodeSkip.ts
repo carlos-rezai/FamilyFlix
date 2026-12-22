@@ -23,9 +23,10 @@ export interface EpisodeSkip {
  * **Episode skip**: a **Sideways move** to a **Neighbour episode**, at any
  * moment of this one.
  *
- * It writes nothing: the episode left keeps its position, and only _Play now_
- * marks one watched. It reads nothing of **Up next** either, so a _Cancel_ on
- * the card doesn't reach it.
+ * It writes nothing: what becomes of the episode left is the **Watch
+ * reporter**'s on the way out, its position kept or, past the **Finish
+ * threshold**, watched. It reads nothing of **Up next** either, so a _Cancel_
+ * on the card doesn't reach it.
  */
 export function useEpisodeSkip({
   episode,
