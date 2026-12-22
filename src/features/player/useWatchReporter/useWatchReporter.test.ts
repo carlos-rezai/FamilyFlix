@@ -369,3 +369,119 @@ describe('useWatchReporter — when a save fails', () => {
     expect(writtenValues()).toEqual([30, 60]);
   });
 });
+
+/**
+ * 86 — Episode skip, Phase 5: "the way out" (issue #810).
+ *
+ * Past the **Finish threshold**, leaving is finishing for anything watched at
+ * all in this sitting: something was already written, or it moved 5 seconds or
+ * more since it started playing. How long ago the last write was says nothing
+ * about it, because a pause, a tick and a settled seek are all writes. The
+ * reporter is shared, so each of these holds for a film and an episode alike.
+ */
+describe.each<{ kind: 'movie' | 'episode' }>([
+  { kind: 'movie' },
+  { kind: 'episode' },
+])('useWatchReporter — the way out of the credits ($kind)', ({ kind }) => {
+  const base: WatchReporterOptions = { ...BASE, playable: { kind, id: 'p1' } };
+
+  /** Whose routes the writes went to, one entry per distinct title. */
+  function addressed(): string[] {
+    const titles = fetchMock.mock.calls.map(([input]) => {
+      const url = String(input);
+      return url.slice(0, url.lastIndexOf('/'));
+    });
+    return [...new Set(titles)];
+  }
+
+  const address = kind === 'movie' ? '/api/movies/p1' : '/api/episodes/p1';
+
+  it('marks it watched when it is paused in the credits and then left', () => {
+    const { rerender, unmount } = renderReporter(base);
+
+    rerender({ ...base, position: 1720, playing: false });
+    unmount();
+
+    expect(writes()).toEqual([
+      { route: 'resume', value: 1720, keepalive: undefined },
+      { route: 'watched', value: true, keepalive: true },
+    ]);
+    expect(addressed()).toEqual([address]);
+  });
+
+  it('marks it watched when it is left in the credits just after a tick', () => {
+    const { rerender, unmount } = renderReporter(base);
+
+    rerender({ ...base, position: 1720 });
+    elapse(10);
+    rerender({ ...base, position: 1722 });
+    unmount();
+
+    expect(writes()).toEqual([
+      { route: 'resume', value: 1720, keepalive: undefined },
+      { route: 'watched', value: true, keepalive: true },
+    ]);
+  });
+
+  it('marks it watched when the last write was just short of the credits', () => {
+    // Written at 1708, left at 1711: one second of credits, three since the
+    // write, and half an hour watched.
+    const { rerender, unmount } = renderReporter(base);
+
+    rerender({ ...base, position: 1708 });
+    elapse(10);
+    rerender({ ...base, position: 1711 });
+    unmount();
+
+    expect(writes()).toEqual([
+      { route: 'resume', value: 1708, keepalive: undefined },
+      { route: 'watched', value: true, keepalive: true },
+    ]);
+  });
+
+  it('writes nothing when it is opened in the credits and left at once', () => {
+    const { rerender, unmount } = renderReporter({ ...base, position: 1720 });
+
+    rerender({ ...base, position: 1723 });
+    elapse(3);
+    unmount();
+
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('writes nothing when it is opened in the credits, paused at once and left', () => {
+    // The pause is under the **Tick threshold**, so it wrote nothing, and a
+    // pause that wrote nothing is not a sitting.
+    const { rerender, unmount } = renderReporter({ ...base, position: 1720 });
+
+    rerender({ ...base, position: 1722, playing: false });
+    unmount();
+
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('writes no second position when it is paused before the credits and left', () => {
+    const { rerender, unmount } = renderReporter(base);
+
+    rerender({ ...base, position: 900, playing: false });
+    unmount();
+
+    expect(writes()).toEqual([
+      { route: 'resume', value: 900, keepalive: undefined },
+    ]);
+  });
+
+  it('marks it watched once when it was written, ran to its end and was left', () => {
+    const { rerender, unmount } = renderReporter(base);
+
+    rerender({ ...base, position: 1790 });
+    elapse(10);
+    rerender({ ...base, position: DURATION, playing: false, ended: true });
+    unmount();
+
+    expect(writes()).toEqual([
+      { route: 'resume', value: 1790, keepalive: undefined },
+      { route: 'watched', value: true, keepalive: undefined },
+    ]);
+  });
+});
