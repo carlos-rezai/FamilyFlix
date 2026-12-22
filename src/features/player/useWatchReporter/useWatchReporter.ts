@@ -69,6 +69,9 @@ export interface WatchReporter {
  * `ended`, or past the **Finish threshold** on the way out, the film posts to
  * `/watched` instead, whose `markWatched` zeroes the resume position and drops
  * the film off the shelf. Credits should not leave a film in-progress forever.
+ * On the way out that asks only whether the film was watched at all in this
+ * sitting, never how long ago the last write was: a pause in the credits is a
+ * write, and leaving after it is still finishing.
  *
  * **Nothing here can interrupt the film.** Every write is made and forgotten —
  * no retry, no state, no rejection reaching the element. A backend hiccup is
@@ -83,6 +86,9 @@ export function useWatchReporter(options: WatchReporterOptions): WatchReporter {
    * was only ever opened.
    */
   const measuredFrom = useRef<number | null>(null);
+
+  /** Whether this sitting has stored a position, and so was a sitting at all. */
+  const written = useRef(false);
 
   /** Whether the film has already been marked watched, so it is marked once. */
   const finished = useRef(false);
@@ -111,6 +117,7 @@ export function useWatchReporter(options: WatchReporterOptions): WatchReporter {
         return;
       }
       measuredFrom.current = seconds;
+      written.current = true;
       void saveResume(latest.current.playable, seconds, { keepalive }).catch(
         () => undefined
       );
@@ -172,21 +179,21 @@ export function useWatchReporter(options: WatchReporterOptions): WatchReporter {
   // the player mid-film and the screen goes with it, so this one asks for
   // `keepalive`.
   //
-  // The threshold governs the whole exit rather than only the resume half. A
-  // film that has not moved has nothing to report — and that includes not
-  // reporting it *finished*, because being past 95% on a screen nobody watched
-  // is where the film was opened, not where it was left.
+  // Past the **Finish threshold** the film is finished if it was watched at all
+  // in this sitting: something was written, or it moved far enough since it
+  // started playing. Being past 95% on a screen nobody watched is where the
+  // film was opened, not where it was left, so that still writes nothing.
   useEffect(() => {
     return () => {
       const { position: leftAt, duration: runs } = latest.current;
-      if (!worthWriting(leftAt)) {
+      const inCredits = runs > 0 && leftAt >= runs * FINISH_FRACTION;
+      if (!inCredits) {
+        writePosition(leftAt, true);
         return;
       }
-      if (runs > 0 && leftAt >= runs * FINISH_FRACTION) {
+      if (written.current || worthWriting(leftAt)) {
         writeFinished(true);
-        return;
       }
-      writePosition(leftAt, true);
     };
   }, [worthWriting, writePosition, writeFinished]);
 
