@@ -12,6 +12,7 @@ import { SubtitleOverlay } from '../SubtitleOverlay/SubtitleOverlay';
 import { UpNextCard } from '../UpNextCard/UpNextCard';
 import { useAudioTracks } from '../useAudioTracks/useAudioTracks';
 import { useControlsVisibility } from '../useControlsVisibility/useControlsVisibility';
+import { useEpisodeSkip } from '../useEpisodeSkip/useEpisodeSkip';
 import { useFullscreen } from '../useFullscreen/useFullscreen';
 import {
   useOpeningReads,
@@ -352,6 +353,12 @@ export function Player({
     leave,
   });
 
+  // **Episode skip**: the neighbours of this episode, at any moment of it.
+  const { previousEpisode, nextEpisode } = useEpisodeSkip({
+    episode,
+    navigate,
+  });
+
   // The keyboard, handed the same handlers the chrome below is handed — which
   // is what makes a key and its button one behaviour rather than two. C is
   // `null` for a film with no **Subtitles**, so the key is absent exactly as
@@ -438,6 +445,9 @@ export function Player({
         subtitleTrack={track}
         onChooseSubtitle={chooseSubtitle}
         onSubtitleMenuChange={setSubtitleMenuOpen}
+        hasEpisodeSkip={kind === 'episode'}
+        onPreviousEpisode={previousEpisode}
+        onNextEpisode={nextEpisode}
       />
     </Stage>
   );

@@ -1,8 +1,10 @@
 import {
   ChevronLeftIcon,
   FullscreenIcon,
+  NextIcon,
   PauseIcon,
   PlayIcon,
+  PreviousIcon,
   SkipBackIcon,
   SkipForwardIcon,
   SubtitlesIcon,
@@ -103,6 +105,19 @@ export interface PlayerControlsProps {
   onChooseSubtitle: (subtitle: Subtitle | null) => void;
   /** Told when the picker's menu opens or shuts, so the screen can hold the chrome up. */
   onSubtitleMenuChange: (open: boolean) => void;
+  /**
+   * Whether an episode is playing: **Episode skip**'s pair is drawn for one
+   * and absent for a movie. Known from the first frame, before any read.
+   */
+  hasEpisodeSkip: boolean;
+  /**
+   * Play the episode before this one, or `null` where there is none to go to:
+   * the button is then disabled rather than absent, so nothing moves under the
+   * pointer from one press to the next.
+   */
+  onPreviousEpisode: (() => void) | null;
+  /** Play the episode after this one, or `null`, as above. */
+  onNextEpisode: (() => void) | null;
 }
 
 /**
@@ -167,6 +182,9 @@ export function PlayerControls({
   subtitleTrack,
   onChooseSubtitle,
   onSubtitleMenuChange,
+  hasEpisodeSkip,
+  onPreviousEpisode,
+  onNextEpisode,
 }: PlayerControlsProps) {
   return (
     <>
@@ -216,6 +234,28 @@ export function PlayerControls({
               >
                 <SkipForwardIcon size={22} />
               </ChromeIconButton>
+              {hasEpisodeSkip ? (
+                <>
+                  <ChromeIconButton
+                    label="Previous episode"
+                    title="Previous episode"
+                    size={44}
+                    disabled={onPreviousEpisode === null}
+                    onClick={() => onPreviousEpisode?.()}
+                  >
+                    <PreviousIcon size={22} />
+                  </ChromeIconButton>
+                  <ChromeIconButton
+                    label="Next episode"
+                    title="Next episode"
+                    size={44}
+                    disabled={onNextEpisode === null}
+                    onClick={() => onNextEpisode?.()}
+                  >
+                    <NextIcon size={22} />
+                  </ChromeIconButton>
+                </>
+              ) : null}
               <VolumeSlider
                 volume={volume}
                 muted={muted}

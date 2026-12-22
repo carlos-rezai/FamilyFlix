@@ -231,6 +231,9 @@ describe('PlayerControls — the transport row', () => {
           subtitleTrack={null}
           onChooseSubtitle={vi.fn()}
           onSubtitleMenuChange={vi.fn()}
+          hasEpisodeSkip={false}
+          onPreviousEpisode={null}
+          onNextEpisode={null}
         />
       </ThemeProvider>
     );

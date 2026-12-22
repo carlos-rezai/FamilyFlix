@@ -37,6 +37,8 @@ export { CheckIcon } from './Icon/CheckIcon';
 export { SearchIcon } from './Icon/SearchIcon';
 export { SkipBackIcon } from './Icon/SkipBackIcon';
 export { SkipForwardIcon } from './Icon/SkipForwardIcon';
+export { PreviousIcon } from './Icon/PreviousIcon';
+export { NextIcon } from './Icon/NextIcon';
 export { VolumeIcon } from './Icon/VolumeIcon';
 export { VolumeMutedIcon } from './Icon/VolumeMutedIcon';
 export { SpeechBubbleIcon } from './Icon/SpeechBubbleIcon';
