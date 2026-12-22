@@ -53,6 +53,8 @@ function renderKeys(overrides: Partial<Keys> = {}) {
     initialProps: {
       volume: VOLUME,
       onNextAudioTrack: null,
+      onPreviousEpisode: null,
+      onNextEpisode: null,
       ...handlers,
       ...overrides,
     } as Keys,
@@ -174,6 +176,8 @@ describe('usePlayerKeys', () => {
       onToggleMute: view.onToggleMute,
       onToggleSubtitles: view.onToggleSubtitles,
       onNextAudioTrack: null,
+      onPreviousEpisode: null,
+      onNextEpisode: null,
       onToggleFullscreen: view.onToggleFullscreen,
       onLeave: view.onLeave,
     });
@@ -384,4 +388,151 @@ describe('usePlayerKeys — the next audio track', () => {
     expect(first).not.toHaveBeenCalled();
     expect(later).toHaveBeenCalledTimes(1);
   });
+});
+
+/**
+ * 86, Episode skip, Phase 4: "the keys" (issue #809).
+ *
+ * N and P are the pair of **Episode skip** buttons, handed the same handlers
+ * and `null` where a button has nowhere to go. These two alone ignore a held
+ * key's repeats, so leaning on N moves one episode. Each "does nothing" below
+ * ends on a press that does something, so silence is never the whole proof.
+ */
+describe('usePlayerKeys: the episode skip', () => {
+  /** The map with both ways open. */
+  function renderSkip() {
+    const onPreviousEpisode = vi.fn();
+    const onNextEpisode = vi.fn();
+    const view = renderKeys({ onPreviousEpisode, onNextEpisode });
+    return { ...view, onPreviousEpisode, onNextEpisode };
+  }
+
+  /** Press a key on `element`, focused, inside the page. */
+  function pressOn(element: HTMLElement, key: string): void {
+    element.focus();
+    act(() => {
+      fireEvent.keyDown(element, { key });
+    });
+  }
+
+  it.each(['n', 'N'])('moves to the next episode on %s', (key) => {
+    const { onPreviousEpisode, onNextEpisode } = renderSkip();
+
+    press(key);
+
+    expect(onNextEpisode).toHaveBeenCalledTimes(1);
+    expect(onPreviousEpisode).not.toHaveBeenCalled();
+  });
+
+  it.each(['p', 'P'])('moves to the previous episode on %s', (key) => {
+    const { onPreviousEpisode, onNextEpisode } = renderSkip();
+
+    press(key);
+
+    expect(onPreviousEpisode).toHaveBeenCalledTimes(1);
+    expect(onNextEpisode).not.toHaveBeenCalled();
+  });
+
+  it('does nothing on either while there is nowhere to go, and moves once there is', () => {
+    const { rerender, ...handlers } = renderKeys();
+
+    for (const key of ['n', 'N', 'p', 'P']) {
+      expect(() => press(key)).not.toThrow();
+    }
+    expect(calls(handlers)).toEqual([]);
+
+    const onPreviousEpisode = vi.fn();
+    const onNextEpisode = vi.fn();
+    rerender({
+      volume: VOLUME,
+      onNextAudioTrack: null,
+      ...handlers,
+      onPreviousEpisode,
+      onNextEpisode,
+    } as Keys);
+    press('n');
+    press('p');
+
+    expect(onNextEpisode).toHaveBeenCalledTimes(1);
+    expect(onPreviousEpisode).toHaveBeenCalledTimes(1);
+  });
+
+  it('moves one episode however long the key is held', () => {
+    const { onPreviousEpisode, onNextEpisode } = renderSkip();
+
+    for (const key of ['n', 'p']) {
+      press(key);
+      press(key, { repeat: true });
+      press(key, { repeat: true });
+    }
+
+    expect(onNextEpisode).toHaveBeenCalledTimes(1);
+    expect(onPreviousEpisode).toHaveBeenCalledTimes(1);
+  });
+
+  it('still moves the film and the volume on a held arrow', () => {
+    const { onNextEpisode, onSkip, onVolumeChange } = renderSkip();
+
+    for (const key of ['n', 'ArrowRight', 'ArrowUp']) {
+      press(key);
+      press(key, { repeat: true });
+    }
+
+    expect(onSkip).toHaveBeenCalledTimes(2);
+    expect(onVolumeChange).toHaveBeenCalledTimes(2);
+    expect(onNextEpisode).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays out of a text field', () => {
+    const { onPreviousEpisode, onNextEpisode } = renderSkip();
+    const field = document.createElement('input');
+    document.body.appendChild(field);
+
+    pressOn(field, 'n');
+    pressOn(field, 'p');
+    expect(onNextEpisode).not.toHaveBeenCalled();
+    expect(onPreviousEpisode).not.toHaveBeenCalled();
+
+    press('n');
+    press('p');
+    expect(onNextEpisode).toHaveBeenCalledTimes(1);
+    expect(onPreviousEpisode).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays out of an open menu', () => {
+    // The Audio picker's and the Subtitle picker's are both a `menu`.
+    const { onPreviousEpisode, onNextEpisode } = renderSkip();
+    const menu = document.createElement('div');
+    menu.setAttribute('role', 'menu');
+    const row = document.createElement('button');
+    menu.appendChild(row);
+    document.body.appendChild(menu);
+
+    pressOn(row, 'n');
+    pressOn(row, 'p');
+    expect(onNextEpisode).not.toHaveBeenCalled();
+    expect(onPreviousEpisode).not.toHaveBeenCalled();
+
+    press('n');
+    press('p');
+    expect(onNextEpisode).toHaveBeenCalledTimes(1);
+    expect(onPreviousEpisode).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['ctrlKey', 'altKey', 'metaKey'])(
+    'leaves both to the browser with %s held',
+    (modifier) => {
+      const { onPreviousEpisode, onNextEpisode } = renderSkip();
+
+      press('n', { [modifier]: true });
+      press('p', { [modifier]: true });
+      expect(onNextEpisode).not.toHaveBeenCalled();
+      expect(onPreviousEpisode).not.toHaveBeenCalled();
+
+      press('n');
+      press('p');
+      expect(onNextEpisode).toHaveBeenCalledTimes(1);
+      expect(onPreviousEpisode).toHaveBeenCalledTimes(1);
+    }
+  );
 });

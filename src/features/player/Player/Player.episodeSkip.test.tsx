@@ -28,8 +28,8 @@ import { makeSettings } from '@/test-support/makeSettings/makeSettings';
 import { stubMediaElement } from '@/test-support/stubMediaElement/stubMediaElement';
 
 /**
- * 86, Episode skip, Phases 2 and 3: "Next, end to end" (issue #807) and
- * "Previous" (issue #808).
+ * 86, Episode skip, Phases 2 to 4: "Next, end to end" (issue #807),
+ * "Previous" (issue #808) and "the keys" (issue #809).
  *
  * Either button makes a **Sideways move** to the **Neighbour episode** at any
  * moment: mid-episode, after _Cancel_ on the **Up next card**, and from the
@@ -412,5 +412,49 @@ describe('Player: the pair and the episode’s read', () => {
       screen.queryByRole('button', { name: 'Previous episode' })
     ).toBeNull();
     expect(screen.queryByRole('button', { name: 'Next episode' })).toBeNull();
+  });
+});
+
+describe('Player: the episode skip’s keys', () => {
+  stubMediaElement();
+
+  function press(key: string) {
+    act(() => {
+      fireEvent.keyDown(window, { key });
+    });
+  }
+
+  it.each([
+    ['n', 's2e5'],
+    ['p', 's2e3'],
+  ])('moves on %s as its button does, to %s', async (key, id) => {
+    const { container } = renderScreen();
+    const video = await runningOn(container, '/api/episodes/s2e4/stream');
+    moveTo(video, 600);
+
+    press(key);
+    await expectMovedTo(container, id);
+    await settle();
+
+    expect(written()).toContain('/api/episodes/s2e4/resume');
+    expect(written().filter((url) => url.endsWith('/watched'))).toEqual([]);
+  });
+
+  it('answers for an episode, and does nothing on either for a movie', async () => {
+    const episode = renderScreen();
+    await runningOn(episode.container, '/api/episodes/s2e4/stream');
+    press('n');
+    await expectOnS02E05(episode.container);
+    episode.unmount();
+
+    const movie = renderScreen('/movie/m1/play');
+    const video = await runningOn(movie.container, '/api/movies/m1/stream');
+    press('n');
+    press('p');
+    await settle();
+
+    expect(pathname()).toBe('/movie/m1/play');
+    expect(movie.container.querySelector('video')).toBe(video);
+    expect(video.paused).toBe(false);
   });
 });
