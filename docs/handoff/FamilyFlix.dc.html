@@ -813,6 +813,7 @@
         seriesProgress(sid){ const eps=this.allEpisodes(sid); const w=eps.filter(e=>e.watched).length; return {total:eps.length,watched:w}; }
         nextEpisodeOf(sid){ const eps=this.allEpisodes(sid); return eps.find(e=>e.progress>0&&e.progress<100) || eps.find(e=>!e.watched) || eps[0] || null; }
         episodeAfter(ep){ if(!ep) return null; const eps=this.allEpisodes(ep.sid); const i=eps.findIndex(e=>e.key===ep.key); return i>=0&&i<eps.length-1?eps[i+1]:null; }
+        episodeBefore(ep){ if(!ep) return null; const eps=this.allEpisodes(ep.sid); const i=eps.findIndex(e=>e.key===ep.key); return i>0?eps[i-1]:null; }
         seriesView(s){
           const pr=this.seriesProgress(s.id);
           return {id:s.id,title:s.title,
@@ -838,6 +839,13 @@
           this.setState(st=>{ const cur=st.playingEp; const patch={...st.epState}; if(cur) patch[cur.key]={watched:true,progress:0}; return {epState:patch}; });
           if(nx) setTimeout(()=>this.playEpisode(nx,true),0); else this.setState({screen:'season',playingEp:null,playing:false}); }
         cancelAutoNext(){ this.setState({autoNextCancelled:true}); }
+        // Episode skip: a press marks nothing itself. The episode left keeps its position, as on any way out:
+        // watched only past the Finish threshold (95%), and untouched when it moved under 5 seconds.
+        skipToEpisode(to){ const cur=this.state.playingEp; if(!cur||!to) return;
+          const dur=this.durationOf(); const ct=this.state.currentTime; const pct=dur?ct/dur*100:0;
+          const opened=cur.progress>0&&cur.progress<100 ? dur*cur.progress/100 : 0;
+          if(Math.abs(ct-opened)>=5) this.setState(st=>({epState:{...st.epState,[cur.key]:pct>=95?{watched:true,progress:0}:{watched:false,progress:pct}}}));
+          setTimeout(()=>this.playEpisode(to,true),0); }
 
         // ---- tmdb enrichment ----
         enrichFieldDefs = ['Synopsis','Poster','Backdrop','Runtime','Year','Genres','Director','Cast','Original title','TMDB score'];
@@ -1063,6 +1071,8 @@
           const pep=s.playingEp;
           const pseries=pep?this.seriesById(pep.sid):null;
           const nextEp=pep?this.episodeAfter(pep):null;
+          const previousEp=pep?this.episodeBefore(pep):null;
+          const episodeSkipBtn=(on)=>({display:'grid',placeItems:'center',width:'44px',height:'44px',background:'transparent',border:'none',borderRadius:'99px',color:'#fff',cursor:on?'pointer':'default',opacity:on?1:.5,'--hbg':on?'rgba(255,255,255,.12)':'transparent'});
           const playerTitle=pep&&pseries ? (pseries.title+'  \u00b7  S'+String(pep.season).padStart(2,'0')+'E'+String(pep.number).padStart(2,'0')+'  \u00b7  '+pep.title) : detail.title;
           const playerPoster=pep ? {position:'absolute',inset:0,background:'linear-gradient(155deg, '+pep.g1+' 0%, '+pep.g2+' 100%)'} : detail.posterStyle;
 
@@ -1293,6 +1303,9 @@
               nextEpTitle: nextEp ? nextEp.title : '',
               nextThumbStyle: nextEp ? {flex:'1 1 0',minWidth:0,aspectRatio:'16 / 9',overflow:'hidden',borderRadius:'7px',background:'linear-gradient(150deg, '+nextEp.g1+' 0%, '+nextEp.g2+' 100%)'} : {},
               onPlayNext:()=>this.playNextEpisode(), onCancelNext:()=>this.cancelAutoNext(),
+              hasEpisodeSkip:!!pep, previousEpDisabled:!previousEp, nextEpDisabled:!nextEp,
+              previousEpStyle:episodeSkipBtn(!!previousEp), nextEpStyle:episodeSkipBtn(!!nextEp),
+              onPreviousEpisode:()=>this.skipToEpisode(previousEp), onNextEpisode:()=>this.skipToEpisode(nextEp),
               showBigPlay:!s.playing && !s.playNotice, showSubtitle:s.subsOn && hasSubs && !s.playNotice,
               showBuffering:s.playNotice==='buffering', showUnavailable:['missing-file','cannot-play','could-not-start','unreachable'].includes(s.playNotice),
               noticeTitle:notice.title, noticeBody:notice.body,

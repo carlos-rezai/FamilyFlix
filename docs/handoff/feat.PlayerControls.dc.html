@@ -474,6 +474,46 @@
                 />
               </svg>
             </button>
+            <!-- Episode skip: an episode's row only, absent for a movie. Previous and Next episode walk the show in series order. At the show's first and last episode, and until the episode has loaded, the button with nowhere to go is disabled at IconButton's own opacity .5, never absent, so nothing moves under the pointer (unlike CC and the Audio picker, absent for a whole film). -->
+            <sc-if
+              value="{{ p.hasEpisodeSkip }}"
+              hint-placeholder-val="{{ false }}"
+            >
+              <button
+                onClick="{{ p.onPreviousEpisode }}"
+                title="Previous episode"
+                aria-label="Previous episode"
+                disabled="{{ p.previousEpDisabled }}"
+                style="{{ p.previousEpStyle }}"
+                style-hover="background:var(--hbg)"
+              >
+                <svg
+                  width="22"
+                  height="22"
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                >
+                  <path d="M18 5L8 12l10 7zM5 5h2v14H5z" />
+                </svg>
+              </button>
+              <button
+                onClick="{{ p.onNextEpisode }}"
+                title="Next episode"
+                aria-label="Next episode"
+                disabled="{{ p.nextEpDisabled }}"
+                style="{{ p.nextEpStyle }}"
+                style-hover="background:var(--hbg)"
+              >
+                <svg
+                  width="22"
+                  height="22"
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                >
+                  <path d="M6 5l10 7-10 7zM17 5h2v14h-2z" />
+                </svg>
+              </button>
+            </sc-if>
             <div
               style="
                 display: flex;
