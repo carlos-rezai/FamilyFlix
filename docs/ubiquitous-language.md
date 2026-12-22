@@ -1502,6 +1502,17 @@ library, Library folders, Sync and the Export dialog.
 - A **Pick** names titles, never folders: a root's tick adds the root's matching titles, and a later filter does not change what was picked (new, log 85).
 - A **Library tree** has one **Tree mode**, and one **Tree memory** per history entry (new, log 85).
 
+## Episode skip
+
+Design log 86: step 68, initiative `episode-skip`. Changing episode without
+leaving the player.
+
+| Term                         | Definition                                                                                                                                                                                                                                                                                                                             | Aliases to avoid                                     |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| **Episode skip** (new)       | The player's _Previous episode_ and _Next episode_ buttons, after _Forward 10s_ in the transport row, and their keys `p` and `n` (`useEpisodeSkip`): each a **Sideways move** to a **Neighbour episode**. Drawn for every **Episode**, disabled where there is no neighbour, absent for a **Movie**. Marks nothing **Watched** itself. | skip (alone), track skip, previous/next track        |
+| **Neighbour episodes** (new) | The **Episode** before and the one after the one playing, in series order: season, then number, across seasons, watched or not, Season 0 first. `previous` and `next` on the player's episode read, each an `EpisodeRef` or `null`.                                                                                                    | adjacent episodes, siblings, next episode (for this) |
+| **Up next card** (updated)   | Since log 86 it names the **Neighbour episode** after this one, not the **Next episode** _Resume_ plays; its _Cancel_ stops the auto-play and leaves **Episode skip** working.                                                                                                                                                         |                                                      |
+
 ## Relationships
 
 - Under **Lead genre only** a title with genres is in exactly one **Genre row** per tab, its **Lead genre**'s; a title with none is in the **Other row**, as before (new, log 81).
@@ -1724,6 +1735,7 @@ library, Library folders, Sync and the Export dialog.
 - A form slot holds **Folder art** only while no file was picked into it by hand; a pick fills at most one Poster, one Backdrop, one Season poster per season and one Still per episode (new, log 76).
 - A series has at most one **Frame fill** waiting; it takes at most one **Frame still** per Episode with no Still, and a Still that lands meanwhile wins (new, log 76).
 - A **Poster** has exactly one stored picture, within its **Art box**, drawn by both its **Poster card** and its detail poster frame; there is no second, card-sized copy (new, log 77).
+- An **Episode** has at most two **Neighbour episodes**, always of its own **Series**; each is the other's inverse, so _Previous episode_ undoes _Next episode_ (new, log 86).
 
 ## Example dialogue
 
@@ -3655,3 +3667,11 @@ Hard` gets found and `Die Hard\extras` doesn't become a second film."
   titles ticked in a **Library tree**; a **Genre pick** (issue 758) opens a
   Genre page; `Pick<T, K>` is TypeScript's utility type, which is why the
   wire shape is `TitlePick`. Say **Pick** only for ticked titles.
+- **"Next episode" names two things (new):** the glossary's **Next episode**
+  is what _Resume_ plays (`nextEpisodeOf`: part-watched first, specials
+  last); the player's _Next episode_ button and the **Up next card** play the
+  **Neighbour episode** after this one, watched or not. Say **Neighbour
+  episode** in prose for the player's.
+- **"Skip" is not "Episode skip" (new):** in the player a bare skip is the
+  ±10s move (`onSkip`, `SKIP_SECONDS`), and in an import review **Skip**
+  settles a **Problem**. Say **Episode skip** in full.
