@@ -1,6 +1,6 @@
 import { Artwork } from '@/primitives';
 import { useImageFallback } from '@/hooks/useImageFallback/useImageFallback';
-import type { NextEpisodeRef } from '@/types';
+import type { EpisodeRef } from '@/types';
 import { formatEpisodeTag, gradientFromId, imageUrl } from '@/utils';
 import {
   Actions,
@@ -16,7 +16,7 @@ import {
 
 export interface UpNextCardProps {
   /** The **Next episode**, as the episode read names it. */
-  next: NextEpisodeRef;
+  next: EpisodeRef;
   /** The whole seconds left in this file, already rounded up by the caller. */
   secondsLeft: number;
   onPlayNow: () => void;

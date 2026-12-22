@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { saveEpisodeWatched } from '@/api/saveEpisodeWatched/saveEpisodeWatched';
-import type { EpisodeRead, NextEpisodeRef } from '@/types';
+import type { EpisodeRead, EpisodeRef } from '@/types';
 import { episodePlayPath } from '@/utils';
 
 /** How close to the end of an episode the **Up next card** appears. */
@@ -26,7 +26,7 @@ export interface UpNextOptions {
 /** What the screen draws from, and the card's two answers. */
 export interface UpNext {
   /** The episode the card offers, or `null` — none, or cancelled. */
-  upNext: NextEpisodeRef | null;
+  upNext: EpisodeRef | null;
   /** The whole seconds left in the file, rounded up. */
   secondsLeft: number;
   /** Whether the card is on screen. */

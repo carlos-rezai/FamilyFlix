@@ -2,6 +2,7 @@ import type { SqliteDatabase } from '../../../db';
 import type {
   Episode,
   EpisodeRead,
+  EpisodeRef,
   Genre,
   Series,
   SeasonSummary,
@@ -51,6 +52,12 @@ export interface EpisodeRow {
   created_at: string;
   updated_at: string;
 }
+
+/** The columns a **Neighbour episode** is named by. */
+type EpisodeRefRow = Pick<
+  EpisodeRow,
+  'id' | 'season_number' | 'episode_number' | 'title' | 'still_path'
+>;
 
 interface SeasonPosterRow {
   season_number: number;
@@ -111,6 +118,19 @@ const mapRowToEpisode = (row: EpisodeRow, subtitles: Subtitle[]): Episode => {
   };
 };
 
+const mapRowToEpisodeRef = (
+  row: EpisodeRefRow | undefined
+): EpisodeRef | null =>
+  row === undefined
+    ? null
+    : {
+        id: row.id,
+        season: row.season_number,
+        number: row.episode_number,
+        title: row.title,
+        stillPath: row.still_path,
+      };
+
 export interface SeriesReader {
   /** One series, assembled, or `null` for an unknown id. */
   getSeries(id: string): Series | null;
@@ -118,8 +138,8 @@ export interface SeriesReader {
   getEpisode(id: string): Episode | null;
   /**
    * The player's read of one episode: the episode, its series' id and title,
-   * and the next episode its series holds in season, then episode order —
-   * watched or not — or `null` for an unknown id.
+   * and the previous and next episodes its series holds in season, then
+   * episode order, watched or not; or `null` for an unknown id.
    */
   getEpisodeRead(id: string): EpisodeRead | null;
   /** A series' episodes in season, then episode order; `[]` for none. */
@@ -167,6 +187,13 @@ export function createSeriesReader(db: SqliteDatabase): SeriesReader {
     FROM episode_subtitles
     WHERE episode_id = ?
     ORDER BY position
+  `);
+  const selectPreviousEpisode = db.prepare(`
+    SELECT id, season_number, episode_number, title, still_path FROM episodes
+    WHERE series_id = ?
+      AND (season_number < ? OR (season_number = ? AND episode_number < ?))
+    ORDER BY season_number DESC, episode_number DESC
+    LIMIT 1
   `);
   const selectNextEpisode = db.prepare(`
     SELECT id, season_number, episode_number, title, still_path FROM episodes
@@ -267,30 +294,21 @@ export function createSeriesReader(db: SqliteDatabase): SeriesReader {
         return null;
       }
       const series = selectSeries.get(row.series_id) as SeriesRow;
-      const next = selectNextEpisode.get(
+      const place = [
         row.series_id,
         row.season_number,
         row.season_number,
-        row.episode_number
-      ) as
-        | Pick<
-            EpisodeRow,
-            'id' | 'season_number' | 'episode_number' | 'title' | 'still_path'
-          >
-        | undefined;
+        row.episode_number,
+      ];
       return {
         episode: assembleEpisode(row),
         series: { id: series.id, title: series.title },
-        next:
-          next === undefined
-            ? null
-            : {
-                id: next.id,
-                season: next.season_number,
-                number: next.episode_number,
-                title: next.title,
-                stillPath: next.still_path,
-              },
+        previous: mapRowToEpisodeRef(
+          selectPreviousEpisode.get(...place) as EpisodeRefRow | undefined
+        ),
+        next: mapRowToEpisodeRef(
+          selectNextEpisode.get(...place) as EpisodeRefRow | undefined
+        ),
       };
     },
 

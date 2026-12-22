@@ -73,7 +73,7 @@ export type {
   SeasonSummary,
   NewSeries,
   NewEpisode,
-  NextEpisodeRef,
+  EpisodeRef,
   EpisodeRead,
   Playable,
   StoredVideo,

@@ -13,7 +13,7 @@ export interface EpisodeSkipOptions {
 
 /** Each side's handler, or `null` where there is nowhere to go. */
 export interface EpisodeSkip {
-  /** _Previous episode_: always `null` for now, no read carries one yet. */
+  /** _Previous episode_: play the episode before this one. */
   previousEpisode: (() => void) | null;
   /** _Next episode_: play the episode after this one. */
   nextEpisode: (() => void) | null;
@@ -31,16 +31,14 @@ export function useEpisodeSkip({
   episode,
   navigate,
 }: EpisodeSkipOptions): EpisodeSkip {
+  const previousId = episode?.previous?.id ?? null;
   const nextId = episode?.next?.id ?? null;
 
-  return useMemo(
-    () => ({
-      previousEpisode: null,
-      nextEpisode:
-        nextId === null
-          ? null
-          : () => navigate(episodePlayPath(nextId), { replace: true }),
-    }),
-    [nextId, navigate]
-  );
+  return useMemo(() => {
+    const moveTo = (id: string | null) =>
+      id === null
+        ? null
+        : () => navigate(episodePlayPath(id), { replace: true });
+    return { previousEpisode: moveTo(previousId), nextEpisode: moveTo(nextId) };
+  }, [previousId, nextId, navigate]);
 }

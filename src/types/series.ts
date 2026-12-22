@@ -201,8 +201,8 @@ export interface NewEpisode {
   stillPath?: string;
 }
 
-/** The episode after one, in its own series — what _Up next_ names. */
-export interface NextEpisodeRef {
+/** A **Neighbour episode**: the one before or after another, in its series. */
+export interface EpisodeRef {
   id: string;
   season: number;
   number: number;
@@ -215,12 +215,14 @@ export interface NextEpisodeRef {
 /**
  * `GET /api/episodes/:id` — what the player opens an episode with: the
  * episode, its series' id and title for the title line and the Landing, and
- * the next episode the library holds, or `null` after the show's last.
+ * the previous and next episodes the library holds, `null` before the show's
+ * first and after its last.
  */
 export interface EpisodeRead {
   episode: Episode;
   series: { id: string; title: string };
-  next: NextEpisodeRef | null;
+  previous: EpisodeRef | null;
+  next: EpisodeRef | null;
 }
 
 /** What the player is given: a movie or an episode, by id. */
