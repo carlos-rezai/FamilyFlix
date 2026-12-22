@@ -72,6 +72,9 @@ function renderControls(
         subtitleTrack={null}
         onChooseSubtitle={vi.fn()}
         onSubtitleMenuChange={vi.fn()}
+        hasEpisodeSkip={false}
+        onPreviousEpisode={null}
+        onNextEpisode={null}
         {...overrides}
       />
     </ThemeProvider>
@@ -813,5 +816,101 @@ describe('PlayerControls: the Subtitle picker', () => {
 
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(onSubtitleMenuChange).toHaveBeenLastCalledWith(false);
+  });
+});
+
+/**
+ * 86, Episode skip, Phase 2 (issue #807).
+ *
+ * _Previous episode_ and _Next episode_, an episode's row only: between
+ * _Forward 10s_ and the volume, and disabled rather than absent where there is
+ * nowhere to go, so nothing moves under the pointer.
+ */
+describe('PlayerControls: Episode skip', () => {
+  const NAMES = ['Previous episode', 'Next episode'] as const;
+
+  const button = (name: string) =>
+    screen.getByRole<HTMLButtonElement>('button', { name });
+
+  function renderPair(
+    overrides: Partial<Parameters<typeof PlayerControls>[0]> = {}
+  ) {
+    const onPreviousEpisode = vi.fn<() => void>();
+    const onNextEpisode = vi.fn<() => void>();
+    const view = renderControls({
+      hasEpisodeSkip: true,
+      onPreviousEpisode,
+      onNextEpisode,
+      ...overrides,
+    });
+    return { ...view, onPreviousEpisode, onNextEpisode };
+  }
+
+  it('stands after Forward 10s and before the volume, Previous first', () => {
+    renderPair();
+    const row = [
+      button('Forward 10s'),
+      button('Previous episode'),
+      button('Next episode'),
+      button('Mute'),
+    ];
+
+    for (let i = 1; i < row.length; i += 1) {
+      expect(comesBefore(row[i - 1], row[i])).toBe(true);
+    }
+  });
+
+  it('is drawn for an episode and absent for a movie', () => {
+    const episode = renderPair();
+    NAMES.forEach((name) => expect(button(name)).toBeDefined());
+    episode.unmount();
+
+    renderPair({ hasEpisodeSkip: false });
+
+    NAMES.forEach((name) =>
+      expect(screen.queryByRole('button', { name })).toBeNull()
+    );
+  });
+
+  it.each(NAMES)('names and tooltips %s alike', (name) => {
+    renderPair();
+
+    expect(button(name).getAttribute('title')).toBe(name);
+  });
+
+  it.each([
+    ['Previous episode', 'M18 5L8 12l10 7zM5 5h2v14H5z'],
+    ['Next episode', 'M6 5l10 7-10 7zM17 5h2v14h-2z'],
+  ])('draws %s as the prototype does, 22px in a 44px button', (name, d) => {
+    renderPair();
+    const icon = button(name).querySelector('svg');
+
+    expect(icon?.getAttribute('width')).toBe('22');
+    expect(icon?.getAttribute('fill')).toBe('currentColor');
+    expect(icon?.querySelector('path')?.getAttribute('d')).toBe(d);
+    expect(getComputedStyle(button(name)).width).toBe('44px');
+  });
+
+  it('calls each button’s own handler', () => {
+    const { onPreviousEpisode, onNextEpisode } = renderPair();
+
+    fireEvent.click(button('Next episode'));
+    expect(onNextEpisode).toHaveBeenCalledTimes(1);
+    expect(onPreviousEpisode).not.toHaveBeenCalled();
+
+    fireEvent.click(button('Previous episode'));
+    expect(onPreviousEpisode).toHaveBeenCalledTimes(1);
+    expect(onNextEpisode).toHaveBeenCalledTimes(1);
+  });
+
+  it('draws a button with no handler disabled, and leaves the other alone', () => {
+    const first = renderPair({ onPreviousEpisode: null });
+    expect(button('Previous episode').disabled).toBe(true);
+    expect(button('Next episode').disabled).toBe(false);
+    first.unmount();
+
+    renderPair({ onNextEpisode: null });
+    expect(button('Previous episode').disabled).toBe(false);
+    expect(button('Next episode').disabled).toBe(true);
   });
 });
