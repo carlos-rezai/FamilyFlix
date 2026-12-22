@@ -367,7 +367,13 @@ describe('usePlayerKeys — the next audio track', () => {
     expect(calls(handlers)).toEqual([]);
 
     const onNextAudioTrack = vi.fn();
-    rerender({ volume: VOLUME, ...handlers, onNextAudioTrack } as Keys);
+    rerender({
+      volume: VOLUME,
+      ...handlers,
+      onNextAudioTrack,
+      onPreviousEpisode: null,
+      onNextEpisode: null,
+    } as Keys);
     press('a');
 
     expect(onNextAudioTrack).toHaveBeenCalledTimes(1);
@@ -382,6 +388,8 @@ describe('usePlayerKeys — the next audio track', () => {
       volume: VOLUME,
       ...handlers,
       onNextAudioTrack: later,
+      onPreviousEpisode: null,
+      onNextEpisode: null,
     } as Keys);
     press('a');
 

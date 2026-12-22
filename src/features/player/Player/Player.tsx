@@ -371,6 +371,8 @@ export function Player({
     onToggleMute: toggleMute,
     onToggleSubtitles: track === null ? null : toggleSubtitles,
     onNextAudioTrack: hasAudioTracks ? nextAudioTrack : null,
+    onPreviousEpisode: previousEpisode,
+    onNextEpisode: nextEpisode,
     onToggleFullscreen: toggleFullscreen,
     onLeave: leave,
   });

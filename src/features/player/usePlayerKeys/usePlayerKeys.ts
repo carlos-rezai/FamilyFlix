@@ -31,6 +31,13 @@ export interface PlayerKeys {
    * absent exactly as the button is.
    */
   onNextAudioTrack: (() => void) | null;
+  /**
+   * Move to the previous **Neighbour episode** (P). `null` where the button
+   * has nowhere to go, and for a movie.
+   */
+  onPreviousEpisode: (() => void) | null;
+  /** Move to the next **Neighbour episode** (N), `null` as the previous is. */
+  onNextEpisode: (() => void) | null;
   /** Fill the screen, or come back out of it — F. */
   onToggleFullscreen: () => void;
   /** Leave the player, back to the film's page — Escape. */
@@ -76,7 +83,8 @@ function isBrowserShortcut(event: KeyboardEvent): boolean {
 
 /**
  * The player's keyboard: Space and K play and pause, ←/→ move the film ±10s,
- * ↑/↓ change the volume, M mutes, C toggles captions, F fills the screen and
+ * ↑/↓ change the volume, M mutes, C toggles captions, A moves to the next audio
+ * track, N and P move to the next and previous episode, F fills the screen and
  * Escape leaves.
  *
  * **It holds no state and moves nothing itself.** It is handed the same
@@ -118,6 +126,8 @@ export function usePlayerKeys(keys: PlayerKeys): void {
         onToggleMute,
         onToggleSubtitles,
         onNextAudioTrack,
+        onPreviousEpisode,
+        onNextEpisode,
         onToggleFullscreen,
         onLeave,
       } = latest.current;
@@ -161,6 +171,20 @@ export function usePlayerKeys(keys: PlayerKeys): void {
         case 'a':
         case 'A':
           onNextAudioTrack?.();
+          return;
+        // These two alone ignore a held key's repeats: leaning on N moves one
+        // episode, where leaning on an arrow keeps moving the film.
+        case 'n':
+        case 'N':
+          if (!event.repeat) {
+            onNextEpisode?.();
+          }
+          return;
+        case 'p':
+        case 'P':
+          if (!event.repeat) {
+            onPreviousEpisode?.();
+          }
           return;
         case 'f':
         case 'F':
