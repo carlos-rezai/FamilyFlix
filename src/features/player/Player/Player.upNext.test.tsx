@@ -81,6 +81,7 @@ function read(
   return {
     episode: makeEpisode(episode),
     series: { id: 'harbor', title: 'Harbor & Vine' },
+    previous: null,
     next,
   };
 }

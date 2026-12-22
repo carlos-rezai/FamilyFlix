@@ -104,6 +104,7 @@ function makeRead(episode: Partial<Episode> = {}): EpisodeRead {
   return {
     episode: makeEpisode(episode),
     series: { id: 'harbor', title: 'Harbor & Vine' },
+    previous: null,
     next: {
       id: 'e25',
       season: 2,

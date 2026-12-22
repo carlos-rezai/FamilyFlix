@@ -97,6 +97,7 @@ const READS: Record<string, EpisodeRead> = {
   e24: {
     episode: makeEpisode({ id: 'e24' }),
     series: { id: 'harbor', title: 'Harbor & Vine' },
+    previous: null,
     next: {
       id: 'e25',
       season: 2,
@@ -108,6 +109,7 @@ const READS: Record<string, EpisodeRead> = {
   e25: {
     episode: makeEpisode({ id: 'e25', number: 5, title: 'Low Tide' }),
     series: { id: 'harbor', title: 'Harbor & Vine' },
+    previous: null,
     next: {
       id: 'e26',
       season: 2,
@@ -119,6 +121,7 @@ const READS: Record<string, EpisodeRead> = {
   e26: {
     episode: makeEpisode({ id: 'e26', number: 6, title: 'Dry Dock' }),
     series: { id: 'harbor', title: 'Harbor & Vine' },
+    previous: null,
     next: null,
   },
 };

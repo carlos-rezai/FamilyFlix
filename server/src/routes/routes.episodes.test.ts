@@ -7,7 +7,7 @@
 // episode with, and the episode's half of the two parallel wires.
 //
 // - `GET /api/episodes/:id` → `200 EpisodeRead` — the episode, its series' id
-//   and title, and the next episode as `{ id, season, number, title }` or
+//   and title, and the previous and next episodes, each as an `EpisodeRef` or
 //   `null`; `404` when the library holds no such episode.
 // - `/api/episodes/:id/{playback,stream,subtitles/:sid,resume}` answer as the
 //   movie routes do — the same handlers over a lookup of the **Stored path** —
@@ -294,6 +294,30 @@ describe('GET /api/episodes/:id', () => {
     const { body } = await getEpisode(api.baseUrl, ids.S02E04);
 
     expect(body.next).toBeNull();
+  });
+
+  it('answers the previous episode, across seasons, as its id, numbers and title', async () => {
+    const api = freshApi();
+    const { ids } = seedHarbor(api);
+
+    const { body } = await getEpisode(api.baseUrl, ids.S02E01);
+
+    expect(body.previous).toEqual({
+      id: ids.S01E02,
+      season: 1,
+      number: 2,
+      title: 'Low Tide',
+      stillPath: null,
+    });
+  });
+
+  it('answers a null previous for the show’s first episode', async () => {
+    const api = freshApi();
+    const { ids } = seedHarbor(api);
+
+    const { body } = await getEpisode(api.baseUrl, ids.S01E01);
+
+    expect(body.previous).toBeNull();
   });
 
   it('answers 404 with a JSON error for an episode the library does not hold', async () => {

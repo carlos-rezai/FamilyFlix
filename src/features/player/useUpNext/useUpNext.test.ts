@@ -10,6 +10,7 @@ import { useUpNext, type UpNextOptions } from './useUpNext';
 const S01E01: EpisodeRead = {
   episode: makeEpisode(1, 1),
   series: { id: 'harbor', title: 'Harbor & Vine' },
+  previous: null,
   next: {
     id: 's1e2',
     season: 1,
@@ -23,6 +24,7 @@ const S01E01: EpisodeRead = {
 const S01E02: EpisodeRead = {
   episode: makeEpisode(1, 2),
   series: { id: 'harbor', title: 'Harbor & Vine' },
+  previous: null,
   next: null,
 };
 

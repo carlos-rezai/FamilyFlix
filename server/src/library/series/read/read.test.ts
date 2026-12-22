@@ -482,6 +482,86 @@ describe('series read: getEpisodeRead', () => {
     expect(storage.getEpisodeRead(ids.S02E04)?.next).toBeNull();
   });
 
+  it('answers the previous episode in the season as its id, numbers, title and still', () => {
+    const storage = freshStorage();
+    const ids = seedWithGap(storage);
+    storage.enrichEpisode(ids.S01E01, {
+      stillPath: 'harbor-vine-2019/season-01/S01E01-still.jpg',
+    });
+
+    expect(storage.getEpisodeRead(ids.S01E02)?.previous).toEqual({
+      id: ids.S01E01,
+      season: 1,
+      number: 1,
+      title: null,
+      stillPath: 'harbor-vine-2019/season-01/S01E01-still.jpg',
+    });
+  });
+
+  it('answers the last episode of the season before a season’s first', () => {
+    const storage = freshStorage();
+    const ids = seedWithGap(storage);
+
+    expect(storage.getEpisodeRead(ids.S02E01)?.previous).toEqual({
+      id: ids.S01E02,
+      season: 1,
+      number: 2,
+      title: 'Low Tide',
+      stillPath: null,
+    });
+  });
+
+  it('answers the previous episode the library holds, across a gap in the numbers', () => {
+    const storage = freshStorage();
+    const ids = seedWithGap(storage);
+
+    expect(storage.getEpisodeRead(ids.S02E04)?.previous?.id).toBe(ids.S02E01);
+  });
+
+  it('answers the previous episode whether or not the family has watched it', () => {
+    const storage = freshStorage();
+    const ids = seedWithGap(storage);
+    storage.setEpisodeWatched(ids.S01E01, true);
+
+    expect(storage.getEpisodeRead(ids.S01E02)?.previous?.id).toBe(ids.S01E01);
+  });
+
+  it('answers a null previous at the show’s first episode, another show’s beside it', () => {
+    const storage = freshStorage();
+    const ids = seedWithGap(storage);
+    const other = storage.addSeries({ title: 'Aardvark Street' });
+    storage.addEpisode(other.id, {
+      season: 0,
+      number: 1,
+      videoPath: 'aardvark/s0e1.mp4',
+    });
+
+    expect(storage.getEpisodeRead(ids.S01E01)?.previous).toBeNull();
+  });
+
+  it('walks the show both ways as exact inverses, from Season 0 to its last', () => {
+    const storage = freshStorage();
+    const ids = seedWithGap(storage);
+    const seriesId = storage.getEpisodeRead(ids.S01E01)?.series.id ?? '';
+    for (const number of [2, 1]) {
+      ids[`S00E0${number}`] = storage.addEpisode(seriesId, {
+        season: 0,
+        number,
+        videoPath: `harbor-vine-2019/season-00/e${number}.mp4`,
+      }).id;
+    }
+    const walk = ['S00E01', 'S00E02', 'S01E01', 'S01E02', 'S02E01', 'S02E04'];
+
+    expect(
+      walk.map((code) => {
+        const read = storage.getEpisodeRead(ids[code]);
+        return [tag(read?.previous ?? null), code, tag(read?.next ?? null)];
+      })
+    ).toEqual(
+      walk.map((code, at) => [walk[at - 1] ?? null, code, walk[at + 1] ?? null])
+    );
+  });
+
   it('answers null for an id it does not hold, a movie’s among them', () => {
     const storage = freshStorage();
     const movie = storage.addMovie({

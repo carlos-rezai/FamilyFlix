@@ -180,6 +180,7 @@ function makeRead(): EpisodeRead {
       resumePositionSeconds: 0,
     },
     series: { id: 'harbor', title: 'Harbor & Vine' },
+    previous: null,
     next: null,
   };
 }

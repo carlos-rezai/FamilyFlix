@@ -112,6 +112,7 @@ function readsOf(shelf: Shelf): Record<string, EpisodeRead> {
     e24: {
       episode: makeEpisode({ id: 'e24', subtitles: shelf.e24 }),
       series: { id: 'harbor', title: 'Harbor & Vine' },
+      previous: null,
       next: {
         id: 'e25',
         season: 2,
@@ -128,6 +129,7 @@ function readsOf(shelf: Shelf): Record<string, EpisodeRead> {
         subtitles: shelf.e25,
       }),
       series: { id: 'harbor', title: 'Harbor & Vine' },
+      previous: null,
       next: {
         id: 'e26',
         season: 2,
@@ -144,6 +146,7 @@ function readsOf(shelf: Shelf): Record<string, EpisodeRead> {
         subtitles: shelf.e26,
       }),
       series: { id: 'harbor', title: 'Harbor & Vine' },
+      previous: null,
       next: null,
     },
   };
