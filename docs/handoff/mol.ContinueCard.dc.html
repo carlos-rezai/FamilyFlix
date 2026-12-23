@@ -17,6 +17,13 @@
           style-active="transform:translateY(-1px);transition-duration:70ms"
         >
           <div style="{{ gradientStyle }}">
+            <sc-if value="{{ isPlaylist }}" hint-placeholder-val="{{ false }}">
+              <div style="{{ collageStyle }}">
+                <sc-for list="{{ collage }}" as="t" hint-placeholder-count="4">
+                  <div style="{{ t.style }}"></div>
+                </sc-for>
+              </div>
+            </sc-if>
             <sc-if value="{{ noPoster }}" hint-placeholder-val="{{ true }}"
               ><span aria-hidden="true" style="{{ wordmarkStyle }}"
                 ><span style="{{ wordFamily }}">Family</span
@@ -25,6 +32,19 @@
             >
           </div>
           <div style="{{ scrimStyle }}"></div>
+          <!-- Playlists (step 71): a started playlist is a Continue card with the collage in the
+               art and a PLAYLIST tag top-left, the heading of the card its name. -->
+          <sc-if value="{{ isPlaylist }}" hint-placeholder-val="{{ false }}">
+            <div style="{{ tagStyle }}">
+              <dc-import
+                name="prim.Icon"
+                icon="playlist"
+                size="14"
+                hint-size="14px,14px"
+              ></dc-import>
+              <span>Playlist</span>
+            </div>
+          </sc-if>
           <div style="{{ textWrap }}">
             <div style="{{ titleStyle }}">{{ title }}</div>
             <div style="{{ resumeStyle }}">{{ resumeLabel }}</div>
@@ -81,6 +101,7 @@
         renderVals(){
           const m=this.props.movie||{title:'Comet Season',g1:'#1f2a3a',g2:'#3a6a8a',resumeLabel:'Resume · 1:13 of 1:55',progress:64};
           const editing = !!this.props.editing;
+          const isPlaylist = !!m.playlist; const parts=(m.collage||[]).slice(0,4);
           const progress=Math.max(0,Math.min(100,m.progress??0));
           // posterUrl: the movie's poster, or for an episode its series'.
           // A layer over the gradient at cover, anchored center 25% so a 2:3
@@ -89,7 +110,12 @@
           const posterUrl=m.posterUrl??null;
           const gradient=`linear-gradient(155deg, ${m.g1||'#1f2a3a'} 0%, ${m.g2||'#3a6a8a'} 100%)`;
           return {
-            editing, notEditing:!editing, onOpen:editing ? (()=>{}) : this.props.onOpen, removeLabel:'Remove \u201c' + m.title + '\u201d from Continue Watching', onRemoveClick:(ev)=>{ if (ev && ev.stopPropagation) ev.stopPropagation(); if (this.props.onRemove) this.props.onRemove(); }, removeStyle:{position:'absolute',top:'12px',right:'12px',zIndex:3,width:'40px',height:'40px',padding:0,borderRadius:'999px',background:'rgba(18,14,10,.72)',border:'1px solid rgba(255,255,255,.28)',color:'#fff',backdropFilter:'blur(4px)',display:'grid',placeItems:'center',cursor:'pointer',pointerEvents:'auto',transition:'background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out)'}, title:m.title, resumeLabel:m.resumeLabel, noPoster:!posterUrl,
+            isPlaylist, noPoster: !isPlaylist && !posterUrl,
+            // The Playlist card's collage (log 89 Q27): 1 whole, 2 side by side, 3 with the last across the foot, 4 a 2x2.
+            collage: parts.map((t,i)=>({style:{background:'linear-gradient(155deg, '+t.g1+' 0%, '+t.g2+' 100%)',gridColumn:parts.length===3&&i===2?'1 / span 2':'auto',borderRight:i%2===0&&parts.length>1&&!(parts.length===3&&i===2)?'1px solid rgba(0,0,0,.4)':'none',borderBottom:parts.length>2&&i<2?'1px solid rgba(0,0,0,.4)':'none'}})),
+            collageStyle:{position:'absolute',inset:0,display:'grid',gridTemplateColumns:parts.length<=1?'1fr':'1fr 1fr',gridTemplateRows:parts.length>2?'1fr 1fr':'1fr'},
+            tagStyle:{position:'absolute',top:'12px',left:'12px',display:'inline-flex',alignItems:'center',gap:'6px',height:'26px',padding:'0 10px',borderRadius:'999px',background:'rgba(18,14,10,.72)',border:'1px solid rgba(255,255,255,.22)',color:'#fff',fontFamily:'var(--font-sans)',fontSize:'11px',fontWeight:700,letterSpacing:'.9px',textTransform:'uppercase'},
+            editing, notEditing:!editing, onOpen:editing ? (()=>{}) : this.props.onOpen, removeLabel:'Remove \u201c' + m.title + '\u201d from Continue Watching', onRemoveClick:(ev)=>{ if (ev && ev.stopPropagation) ev.stopPropagation(); if (this.props.onRemove) this.props.onRemove(); }, removeStyle:{position:'absolute',top:'12px',right:'12px',zIndex:3,width:'40px',height:'40px',padding:0,borderRadius:'999px',background:'rgba(18,14,10,.72)',border:'1px solid rgba(255,255,255,.28)',color:'#fff',backdropFilter:'blur(4px)',display:'grid',placeItems:'center',cursor:'pointer',pointerEvents:'auto',transition:'background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out)'}, title:m.title, resumeLabel:m.resumeLabel,
             rootStyle:{width:'100%',cursor:editing?'default':'pointer'},
             posterHover:{transform:'translateY(-4px)',boxShadow:'0 14px 34px rgba(0,0,0,.5)',borderColor:'var(--color-accent-line)'},
             posterStyle:{pointerEvents:editing?'none':'auto',position:'relative',width:'100%',aspectRatio:'16 / 10',borderRadius:'var(--poster-radius)',overflow:'hidden',border:'1px solid var(--color-border-soft)',boxShadow:'0 6px 20px rgba(0,0,0,.35)',transition:'transform var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out)'},

@@ -136,6 +136,17 @@
             <span style="flex: 1"></span>
             <!-- Watched edit (step 70): Watched ▾ opens the two season actions, each always worded for
                  what it does; the old button changed its own label. -->
+            <!-- Playlists (step 71): add this season to a playlist -->
+            <dc-import
+              name="mol.PlaylistButton"
+              variant="pill"
+              in-count="{{ sn.pl.inCount }}"
+              open="{{ sn.pl.open }}"
+              items="{{ sn.pl.items }}"
+              on-toggle="{{ sn.pl.onToggle }}"
+              on-close="{{ sn.pl.onClose }}"
+              hint-size="130px,38px"
+            ></dc-import>
             <div style="position: relative; flex: 0 0 auto">
               <button
                 type="button"

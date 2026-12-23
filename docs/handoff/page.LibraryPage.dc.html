@@ -103,36 +103,47 @@
               margin-left: auto;
             "
           >
-            <dc-import
-              name="mol.FilterDropdown"
-              label="Genre"
-              value="{{ lib.genreLabel }}"
-              options="{{ lib.genreOptions }}"
-              open="{{ lib.genreOpen }}"
-              on-toggle="{{ lib.onToggleGenre }}"
-              menu-width="200"
-              hint-size="170px,46px"
-            ></dc-import>
-            <dc-import
-              name="mol.FilterDropdown"
-              value="{{ lib.ratingLabel }}"
-              options="{{ lib.ratingOptions }}"
-              open="{{ lib.ratingOpen }}"
-              on-toggle="{{ lib.onToggleRating }}"
-              leading-star="{{ true }}"
-              menu-width="190"
-              hint-size="150px,46px"
-            ></dc-import>
-            <dc-import
-              name="mol.FilterDropdown"
-              label="Sort"
-              value="{{ lib.sortLabel }}"
-              options="{{ lib.sortOptions }}"
-              open="{{ lib.sortOpen }}"
-              on-toggle="{{ lib.onToggleSort }}"
-              menu-width="220"
-              hint-size="190px,46px"
-            ></dc-import>
+            <!-- Playlists (step 71): Genre, Rating and Sort filter titles, so they are not drawn on
+                 the Playlists tab; the search stays and looks at playlist names. -->
+            <sc-if
+              value="{{ lib.showFilters }}"
+              hint-placeholder-val="{{ true }}"
+            >
+              <div
+                style="display: flex; align-items: center; gap: var(--space-5)"
+              >
+                <dc-import
+                  name="mol.FilterDropdown"
+                  label="Genre"
+                  value="{{ lib.genreLabel }}"
+                  options="{{ lib.genreOptions }}"
+                  open="{{ lib.genreOpen }}"
+                  on-toggle="{{ lib.onToggleGenre }}"
+                  menu-width="200"
+                  hint-size="170px,46px"
+                ></dc-import>
+                <dc-import
+                  name="mol.FilterDropdown"
+                  value="{{ lib.ratingLabel }}"
+                  options="{{ lib.ratingOptions }}"
+                  open="{{ lib.ratingOpen }}"
+                  on-toggle="{{ lib.onToggleRating }}"
+                  leading-star="{{ true }}"
+                  menu-width="190"
+                  hint-size="150px,46px"
+                ></dc-import>
+                <dc-import
+                  name="mol.FilterDropdown"
+                  label="Sort"
+                  value="{{ lib.sortLabel }}"
+                  options="{{ lib.sortOptions }}"
+                  open="{{ lib.sortOpen }}"
+                  on-toggle="{{ lib.onToggleSort }}"
+                  menu-width="220"
+                  hint-size="190px,46px"
+                ></dc-import>
+              </div>
+            </sc-if>
 
             <div style="position: relative; flex: 0 0 auto">
               <button
@@ -177,6 +188,16 @@
             padding: var(--space-6) 0 var(--space-8);
           "
         >
+          <sc-if
+            value="{{ lib.isPlaylistsTab }}"
+            hint-placeholder-val="{{ false }}"
+          >
+            <dc-import
+              name="feat.PlaylistGrid"
+              pg="{{ lib.playlistGrid }}"
+              hint-size="100%,600px"
+            ></dc-import>
+          </sc-if>
           <sc-if
             value="{{ lib.isSeriesTab }}"
             hint-placeholder-val="{{ false }}"

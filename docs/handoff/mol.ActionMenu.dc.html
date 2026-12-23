@@ -38,14 +38,38 @@
           <div role="menu" style="{{ panelStyle }}">
             <sc-for list="{{ items }}" as="it" hint-placeholder-count="3">
               <div
-                role="menuitem"
+                role="{{ it.role }}"
+                aria-checked="{{ it.ariaChecked }}"
                 tabindex="0"
                 onClick="{{ it.onSelect }}"
                 style="{{ it.style }}"
                 style-hover="background:var(--color-surface-3)"
                 style-focus-visible="outline:none;background:var(--color-surface-3);box-shadow:inset 0 0 0 2px var(--color-focus-ring)"
               >
-                {{ it.label }}
+                <span style="flex: 1; overflow: hidden; text-overflow: ellipsis"
+                  >{{ it.label }}</span
+                >
+                <sc-if
+                  value="{{ it.checked }}"
+                  hint-placeholder-val="{{ false }}"
+                >
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    aria-hidden="true"
+                    style="flex: 0 0 auto; color: var(--color-accent)"
+                  >
+                    <path
+                      d="M5 12.5l4.5 4.5L19 7.5"
+                      stroke="currentColor"
+                      stroke-width="2.6"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    />
+                  </svg>
+                </sc-if>
               </div>
             </sc-for>
           </div>
@@ -55,15 +79,15 @@
     <script
       type="text/x-dc"
       data-dc-script
-      data-props='{"$preview":{"width":260,"height":160},"open":{"editor":"boolean","default":true,"tsType":"boolean"},"items":{"editor":null,"tsType":"Array&lt;{ label: string; tone?: &apos;danger&apos;; onSelect: () =&gt; void }&gt;"},"align":{"editor":"enum","default":"right","options":["left","right"],"tsType":"&apos;left&apos; | &apos;right&apos;"},"width":{"editor":"int","default":240,"min":160,"max":360,"tsType":"number"},"onClose":{"editor":null,"tsType":"() =&gt; void"}}'
+      data-props='{"$preview":{"width":260,"height":160},"open":{"editor":"boolean","default":true,"tsType":"boolean"},"items":{"editor":null,"tsType":"Array&lt;{ label: string; tone?: &apos;danger&apos;; checkable?: boolean; checked?: boolean; divider?: boolean; onSelect: () =&gt; void }&gt;"},"align":{"editor":"enum","default":"right","options":["left","right"],"tsType":"&apos;left&apos; | &apos;right&apos;"},"width":{"editor":"int","default":240,"min":160,"max":360,"tsType":"number"},"onClose":{"editor":null,"tsType":"() =&gt; void"}}'
     >
       class Component extends DCLogic {
         renderVals(){
           const right = (this.props.align || 'right') === 'right';
           const items = (this.props.items || []).map(it => ({
-            label: it.label,
+            label: it.label, checked: !!it.checked, role: it.checkable ? 'menuitemcheckbox' : 'menuitem', ariaChecked: it.checkable ? (it.checked ? 'true' : 'false') : undefined,
             onSelect: it.onSelect || (()=>{}),
-            style: { padding:'10px 12px', borderRadius:'8px', cursor:'pointer', fontFamily:'var(--font-sans)', fontSize:'15px',
+            style: { display:'flex', alignItems:'center', gap:'12px', padding:'10px 12px', borderRadius:'8px', cursor:'pointer', marginTop: it.divider ? '6px' : 0, borderTop: it.divider ? '1px solid var(--color-border-soft)' : 'none', borderTopLeftRadius: it.divider ? 0 : '8px', borderTopRightRadius: it.divider ? 0 : '8px', paddingTop: it.divider ? '14px' : '10px', fontFamily:'var(--font-sans)', fontSize:'15px',
               color: it.tone === 'danger' ? 'var(--color-danger)' : 'var(--color-text)', whiteSpace:'nowrap' }
           }));
           return {

@@ -466,6 +466,17 @@
                   </svg>
                 </sc-if>
               </button>
+              <!-- Playlists (step 71): add this film to a playlist -->
+              <dc-import
+                name="mol.PlaylistButton"
+                variant="round"
+                in-count="{{ detail.pl.inCount }}"
+                open="{{ detail.pl.open }}"
+                items="{{ detail.pl.items }}"
+                on-toggle="{{ detail.pl.onToggle }}"
+                on-close="{{ detail.pl.onClose }}"
+                hint-size="58px,58px"
+              ></dc-import>
             </div>
 
             <!-- SYNOPSIS -->

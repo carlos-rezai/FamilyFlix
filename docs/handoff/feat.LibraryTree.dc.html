@@ -771,7 +771,7 @@
     <script
       type="text/x-dc"
       data-dc-script
-      data-props='{"$preview":{"width":900,"height":780},"mode":{"editor":"enum","default":"manage","options":["manage","pick","peek"],"section":"Tree","tsType":"&apos;manage&apos; | &apos;pick&apos; | &apos;peek&apos;"},"preset":{"editor":"enum","default":"overview","options":["overview","open","search","attention","selecting","picked"],"section":"Tree","tsType":"string"},"height":{"editor":"int","default":0,"min":0,"max":900,"unit":"px","section":"Tree","tsType":"number"},"onSelection":{"editor":null,"tsType":"(count: number) =&gt; void"},"seed":{"editor":null,"tsType":"string"},"onEdit":{"editor":null,"tsType":"(title: LibraryTitle) =&gt; void"},"onSync":{"editor":null,"tsType":"(title: LibraryTitle) =&gt; void"},"onSyncMany":{"editor":null,"tsType":"(ids: string[]) =&gt; void"},"onOpenFolders":{"editor":null,"tsType":"() =&gt; void"},"onOpenTitle":{"editor":null,"tsType":"(title: LibraryTitle) =&gt; void"}}'
+      data-props='{"$preview":{"width":900,"height":780},"mode":{"editor":"enum","default":"manage","options":["manage","pick","peek","playlist"],"section":"Tree","tsType":"&apos;manage&apos; | &apos;pick&apos; | &apos;peek&apos; | &apos;playlist&apos;"},"preset":{"editor":"enum","default":"overview","options":["overview","open","search","attention","selecting","picked"],"section":"Tree","tsType":"string"},"height":{"editor":"int","default":0,"min":0,"max":900,"unit":"px","section":"Tree","tsType":"number"},"onSelection":{"editor":null,"tsType":"(count: number) =&gt; void"},"seed":{"editor":null,"tsType":"string"},"library":{"editor":null,"tsType":"LibraryTitle[]"},"folderList":{"editor":null,"tsType":"LibraryFolder[]"},"disabledIds":{"editor":null,"tsType":"string[]"},"onEdit":{"editor":null,"tsType":"(title: LibraryTitle) =&gt; void"},"onSync":{"editor":null,"tsType":"(title: LibraryTitle) =&gt; void"},"onSyncMany":{"editor":null,"tsType":"(ids: string[]) =&gt; void"},"onOpenFolders":{"editor":null,"tsType":"() =&gt; void"},"onOpenTitle":{"editor":null,"tsType":"(title: LibraryTitle) =&gt; void"}}'
     >
       class Component extends DCLogic {
         state = {
@@ -785,6 +785,10 @@
         };
 
         componentDidMount(){
+          // Playlists (step 71): the picker hands in the household's own titles and folders.
+          if (this.props.library) this.setState({ titles:this.props.library });
+          // All folders start collapsed, as in every mode (log 89 Q40).
+          if (this.mode() === 'playlist') return;
           this.applyPreset();
           if (this.props.seed) { const sel = {}; String(this.props.seed).split(',').forEach(id=>{ if (id) sel[id] = true; }); this.setState({ sel }, ()=>this.emitSel()); }
           this._esc = (e)=>{ if (e.key === 'Escape') { if (this.state.modal && !this.state.modal.busy) this.setState({ modal:null }); else this.closeAll(); } };
@@ -794,6 +798,7 @@
 
         // ---------- mock data: a deterministic household of ~1,400 titles ----------
         folders(){
+          if (this.props && this.props.folderList) return this.props.folderList;
           return [
             { id:'f1', path:'E:\\Movies', mix:'movie', total:530 },
             { id:'f2', path:'E:\\Series', mix:'series', total:214 },
@@ -810,6 +815,7 @@
           return ()=>{ a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
         }
         build(){
+          if (this.props && this.props.library) return this.props.library;
           const A = ['Lantern','River','Paper','Silver','Midnight','Tiny','Golden','Hidden','Wild','Quiet','Northern','Little','Brave','Secret','Sunny','Crooked','Blue','Blossom'];
           const B = ['Keeper','Garden','Express','Island','Orchestra','Harbor','Circus','Mountain','Kingdom','Library','Bakery','Voyage','Lighthouse','Carnival','Workshop','Parade'];
           const G = ['Animation','Family','Adventure','Comedy','Documentary','Fantasy','Drama','Music'];
@@ -877,6 +883,16 @@
           }
           this.setState({ expanded });
         }
+        // Playlist mode: a title that has just joined the playlist leaves the picked set.
+        componentDidUpdate(){
+          if (this.mode() !== 'playlist') return;
+          const k = (this.props.disabledIds || []).join(',');
+          if (k === this._dk) return; this._dk = k;
+          const d = {}; (this.props.disabledIds || []).forEach(i=>{ d[i] = true; });
+          const sel = { ...this.state.sel }; let ch = false;
+          Object.keys(sel).forEach(i=>{ if (d[i]) { delete sel[i]; ch = true; } });
+          if (ch) this.setState({ sel }, ()=>this.emitSel());
+        }
         emitSel(){ if (this.props.onSelection) { const ids = Object.keys(this.state.sel); this.props.onSelection(ids.length, ids); } }
         payload(t){ return { id:t.id, title:t.title, year:t.year, endYear:t.endYear || null, kind:t.kind, genres:t.genres, details:t.details, files:t.files || 0, seasons:t.seasons || [], folderName:t.folderName }; }
 
@@ -923,7 +939,8 @@
           const s = this.state, mode = this.mode();
           const q = s.search.trim().toLowerCase();
           const filtering = !!(q || s.kind !== 'all' || s.genre || s.attn.none || s.attn.unreach);
-          const selecting = mode === 'pick' || (mode === 'manage' && s.selecting);
+          const selecting = mode === 'pick' || mode === 'playlist' || (mode === 'manage' && s.selecting);
+          const inPl = {}; (this.props.disabledIds || []).forEach(i=>{ inPl[i] = true; });
           const by = {}; s.titles.forEach(t=>{ if (this.match(t, q)) (by[t.f] = by[t.f] || []).push(t); });
           const all = {}; s.titles.forEach(t=>{ all[t.f] = (all[t.f] || 0) + 1; });
           const rows = []; let matches = 0;
@@ -935,8 +952,9 @@
             const open = (f.id in s.expanded) ? s.expanded[f.id] : filtering;
             const group = [];
             const total = all[f.id] || 0;
-            const fsel = this.countOf(list.map(t=>t.id));
-            const fstate = fsel === 0 ? 'false' : fsel === list.length ? 'true' : 'mixed';
+            const pickable = list.filter(t=>!inPl[t.id]);
+            const fsel = this.countOf(pickable.map(t=>t.id));
+            const fstate = fsel === 0 ? 'false' : fsel === pickable.length ? 'true' : 'mixed';
             const warns = [];
             group.push({
               id:'f:' + f.id, kind:'folder', level:1, open, expandable:true, fi,
@@ -944,8 +962,8 @@
               meta: f.fresh ? 'Not scanned yet' : filtering ? list.length + ' of ' + this.plural(total, 'title') : this.plural(total, 'title'),
               warn: f.unreachable ? 'Can’t be reached right now' : '',
               warnTone: 'danger',
-              checkable: selecting && list.length > 0, checkState: fstate, checkLabel: 'Pick all ' + list.length + ' titles in ' + f.path,
-              onCheck: ()=>this.toggleMany(list.map(t=>t.id)),
+              checkable: selecting && pickable.length > 0, checkState: fstate, checkLabel: 'Pick all ' + pickable.length + ' titles in ' + f.path,
+              onCheck: ()=>this.toggleMany(pickable.map(t=>t.id)),
               menu: null,
               menuLabel:'More actions for ' + f.path,
               onToggle: ()=>this.setState(st=>({ expanded:{ ...st.expanded, [f.id]:!open }, openMenu:null }))
@@ -958,15 +976,15 @@
                 const hit = q ? t.title.toLowerCase().indexOf(q) : -1;
                 const dot = dots[t.details];
                 group.push({
-                  id:'t:' + t.id, kind:'title', level:2, open:topen, expandable:mode !== 'peek', t,
+                  id:'t:' + t.id, kind:'title', level:2, open:topen, expandable:mode !== 'peek' && mode !== 'playlist', t,
                   pre: hit < 0 ? t.title : t.title.slice(0, hit), hit: hit < 0 ? '' : t.title.slice(hit, hit + q.length), post: hit < 0 ? '' : t.title.slice(hit + q.length),
                   year: t.kind === 'movie' ? (t.year ? String(t.year) : '') : (t.year ? t.year + '–' + (t.endYear ? t.endYear : '') : ''),
                   rating: t.rating == null ? '' : (t.rating / 10).toFixed(1), // the Score label, out of ten (log 85 Q11)
-                  sub: t.folderName, badge: t.linkedFiles === null ? 'Copied' : 'Linked',
+                  sub: t.folderName, badge: inPl[t.id] ? 'In playlist' : mode === 'playlist' ? '' : t.linkedFiles === null ? 'Copied' : 'Linked',
                   meta: t.kind === 'movie' ? this.plural(t.files, 'file') : this.plural(t.seasons.length, 'season') + ' · ' + this.plural(t.seasons.reduce((a, b)=>a + b.episodes, 0), 'episode'),
                   stateLabel: dot[0], dotColor: dot[1],
                   warn: t.linkedFiles === 'unreachable' ? 'Can’t be reached right now' : '', warnTone:'danger',
-                  checkable: selecting, checkState: s.sel[t.id] ? 'true' : 'false', checkLabel: 'Pick “' + t.title + '”',
+                  checkable: selecting && !inPl[t.id], checkState: s.sel[t.id] ? 'true' : 'false', checkLabel: 'Pick “' + t.title + '”',
                   onCheck: ()=>this.toggleMany(ids),
                   menu: mode === 'manage' ? [
                     { label:'Edit details', hint:'Change the title, year and poster by hand', onSelect:()=>{ this.setState({ openMenu:null }); if (this.props.onEdit) this.props.onEdit(this.payload(t)); else this.toast('Opens the ' + (t.kind === 'movie' ? 'movie' : 'series') + ' form for “' + t.title + '”.'); } },
@@ -976,7 +994,7 @@
                     { label:'Delete…', hint:'Take it out of FamilyFlix', danger:true, onSelect:()=>this.setState({ openMenu:null, modal:{ kind:'delete', ids:[t.id], busy:false } }) }
                   ] : null,
                   menuLabel:'More actions for “' + t.title + '”',
-                  onToggle: ()=>{ if (mode === 'peek') { if (this.props.onOpenTitle) this.props.onOpenTitle(this.payload(t)); } else this.setState(st=>({ expanded:{ ...st.expanded, [t.id]:!topen }, openMenu:null })); }
+                  onToggle: ()=>{ if (mode === 'playlist') { if (!inPl[t.id]) this.toggleMany(ids); } else if (mode === 'peek') { if (this.props.onOpenTitle) this.props.onOpenTitle(this.payload(t)); } else this.setState(st=>({ expanded:{ ...st.expanded, [t.id]:!topen }, openMenu:null })); }
                 });
                 if (topen) {
                   const base = t.title.replace(/[:?"*<>|\\/]/g, '') + (t.year ? ' (' + t.year + ')' : '');
@@ -1111,7 +1129,7 @@
               rowStyle:{ position:'relative', paddingTop:'6px', paddingBottom:'6px', zIndex: menuOpen ? 30 : 'auto', display:'flex', alignItems:'center', gap:'8px', boxSizing:'border-box', minHeight:mini + 'px', paddingLeft:pl + 'px', paddingRight:'8px', marginTop: r.first && r.gap ? '8px' : 0,
                 background: guide + bg, borderLeft:'1px solid var(--color-border-soft)', borderRight:'1px solid var(--color-border-soft)',
                 borderTop: r.kind === 'folder' ? '1px solid var(--color-border-soft)' : '1px solid var(--color-border-soft)', borderBottom: r.last ? '1px solid var(--color-border-soft)' : 'none', borderRadius:rad },
-              hasCheck, spacer: !!(selecting && !r.checkable && (r.kind === 'season' || r.kind === 'file' || r.kind === 'more' || r.kind === 'note' || (r.kind === 'folder'))),
+              hasCheck, spacer: !!(selecting && !r.checkable && (r.kind === 'season' || r.kind === 'file' || r.kind === 'more' || r.kind === 'note' || r.kind === 'title' || (r.kind === 'folder'))),
               checkState: r.checkState || 'false', checkLabel: r.checkLabel || '', onCheck: r.onCheck,
                             tabIndex: focusable && r.id === focusId ? 0 : -1,
               onMain: r.onMain || r.onToggle, onFocusRow:()=>{ if (s.focusId !== r.id) this.setState({ focusId:r.id }); },
@@ -1140,7 +1158,7 @@
           const picked = Object.keys(s.sel).length;
           const selList = this.selectedTitles();
           const fa = this.facts(selList);
-          const showBar = (mode === 'pick' || (mode === 'manage' && s.selecting)) && picked > 0;
+          const showBar = (mode === 'pick' || mode === 'playlist' || (mode === 'manage' && s.selecting)) && picked > 0;
           const noneAll = selList.length > 0 && selList.every(t=>t.details === 'none');
           const attnNoneN = s.titles.filter(t=>t.details === 'none').length, attnUnN = s.titles.filter(t=>t.linkedFiles === 'unreachable').length;
           const h = this.props.height || 0;

@@ -348,6 +348,38 @@
               /></svg
             >Back
           </button>
+          <!-- Playlists (step 71): while a playlist plays, its name and place lead the title -->
+          <sc-if
+            value="{{ p.playlistLabel }}"
+            hint-placeholder-val="{{ false }}"
+          >
+            <div
+              style="
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+                height: 24px;
+                padding: 0 10px;
+                margin: 0 4px;
+                border-radius: 999px;
+                background: rgba(18, 14, 10, 0.72);
+                border: 1px solid rgba(255, 255, 255, 0.22);
+                color: #fff;
+                font-family: var(--font-sans);
+                font-size: 12px;
+                font-weight: 600;
+                letter-spacing: 0.4px;
+              "
+            >
+              <dc-import
+                name="prim.Icon"
+                icon="playlist"
+                size="14"
+                hint-size="14px,14px"
+              ></dc-import>
+              <span>{{ p.playlistLabel }}</span>
+            </div>
+          </sc-if>
           <div
             style="
               font-family: var(--font-serif);
@@ -474,15 +506,15 @@
                 />
               </svg>
             </button>
-            <!-- Episode skip: an episode's row only, absent for a movie. Previous and Next episode walk the show in series order. At the show's first and last episode, and until the episode has loaded, the button with nowhere to go is disabled at IconButton's own opacity .5, never absent, so nothing moves under the pointer (unlike CC and the Audio picker, absent for a whole film). -->
+            <!-- Episode skip: an episode's row, and any title's while a playlist plays (Previous / Next in playlist, over its queue, log 89 Q18); absent for a movie by itself. Previous and Next episode walk the show in series order. At the show's first and last episode, and until the episode has loaded, the button with nowhere to go is disabled at IconButton's own opacity .5, never absent, so nothing moves under the pointer (unlike CC and the Audio picker, absent for a whole film). -->
             <sc-if
               value="{{ p.hasEpisodeSkip }}"
               hint-placeholder-val="{{ false }}"
             >
               <button
                 onClick="{{ p.onPreviousEpisode }}"
-                title="Previous episode"
-                aria-label="Previous episode"
+                title="{{ p.previousTitle }}"
+                aria-label="{{ p.previousTitle }}"
                 disabled="{{ p.previousEpDisabled }}"
                 style="{{ p.previousEpStyle }}"
                 style-hover="background:var(--hbg)"
@@ -498,8 +530,8 @@
               </button>
               <button
                 onClick="{{ p.onNextEpisode }}"
-                title="Next episode"
-                aria-label="Next episode"
+                title="{{ p.nextTitle }}"
+                aria-label="{{ p.nextTitle }}"
                 disabled="{{ p.nextEpDisabled }}"
                 style="{{ p.nextEpStyle }}"
                 style-hover="background:var(--hbg)"

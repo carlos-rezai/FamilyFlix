@@ -151,6 +151,53 @@
           </div>
         </sc-if>
 
+        <!-- ============================= PLAYLIST (page.PlaylistPage, step 71) ============================= -->
+        <sc-if value="{{ isPlaylist }}" hint-placeholder-val="{{ false }}">
+          <dc-import
+            name="page.PlaylistPage"
+            pl="{{ playlistModel }}"
+            style="position: absolute; inset: 0"
+            hint-size="100%,100%"
+          ></dc-import>
+        </sc-if>
+        <sc-if value="{{ plAddModel.open }}" hint-placeholder-val="{{ false }}">
+          <dc-import
+            name="feat.PlaylistAddModal"
+            m="{{ plAddModel }}"
+            style="position: absolute; inset: 0; z-index: 90"
+            hint-size="100%,100%"
+          ></dc-import>
+        </sc-if>
+        <sc-if
+          value="{{ plConfirmModel.open }}"
+          hint-placeholder-val="{{ false }}"
+        >
+          <dc-import
+            name="mol.ConfirmDialog"
+            open="{{ plConfirmModel.open }}"
+            heading="{{ plConfirmModel.heading }}"
+            body="{{ plConfirmModel.body }}"
+            confirm-label="Delete"
+            on-confirm="{{ plConfirmModel.onConfirm }}"
+            on-cancel="{{ plConfirmModel.onCancel }}"
+            style="position: absolute; inset: 0; z-index: 90"
+            hint-size="100%,100%"
+          ></dc-import>
+        </sc-if>
+        <sc-if value="{{ plNameOpen }}" hint-placeholder-val="{{ false }}">
+          <dc-import
+            name="mol.PlaylistNameModal"
+            mode="{{ plNameModel.mode }}"
+            value="{{ plNameModel.value }}"
+            error="{{ plNameModel.error }}"
+            open="{{ plNameModel.open }}"
+            on-input="{{ plNameModel.onInput }}"
+            on-confirm="{{ plNameModel.onConfirm }}"
+            on-cancel="{{ plNameModel.onCancel }}"
+            style="position: absolute; inset: 0; z-index: 90"
+            hint-size="100%,100%"
+          ></dc-import>
+        </sc-if>
         <!-- ============================= EXPORT MODAL (feat.ExportModal) ============================= -->
         <sc-if value="{{ exportOpen }}" hint-placeholder-val="{{ false }}">
           <dc-import
@@ -316,7 +363,13 @@
           screen:'browse', selectedId:null,
           search:'', genre:'All Genres', sort:'recent', ratingFilter:'',
           fRating:0, fRatingHover:null,
-          openDrop:null, gearOpen:false, editMenuOpen:false, watchMenu:null, overrides:{}, continueEditing:false, continueHidden:{}, favorites:[4,12,16],
+          openDrop:null, gearOpen:false, editMenuOpen:false, watchMenu:null, overrides:{},
+          // Playlists (step 71): the household's playlists, in the order made. An item is a movie {k:'m',id}, a whole series {k:'s',sid}
+          // or one season {k:'n',sid,n}; `cursor` {item,key} names the entry the playlist is on: its item, since an episode can be in the queue twice (its series and its season), and the film or episode. It holds no seconds: those are the title's own Resume position (log 89 Q10).
+          playlists:[
+            {id:'p1',name:'Friday family night',loop:false,cursor:{item:'m:10',key:'m:10'},items:[{k:'m',id:4},{k:'m',id:10},{k:'n',sid:'s1',n:1}]},
+            {id:'p2',name:'Rainy-day weekend',loop:true,cursor:null,items:[{k:'s',sid:'s2'},{k:'m',id:2}]}],
+          plSeq:3, plId:null, plMenu:null, plNameModal:null, plNameValue:'', plNameError:'', plAddOpen:false, plAddQuery:'', plAddTab:'movies', plAddLimit:25, plTreeSel:[], plEditing:false, plConfirmDel:null, plPlay:null, continueEditing:false, continueHidden:{}, favorites:[4,12,16],
           genreView:null, genreOther:false, genreKind:'movies', genreSearch:'', genreSecond:null, genreThird:null, detailReturn:'browse',
           rowViews:{movies:'genre',series:'all'},
           playing:true, currentTime:0, subsOn:false, subTrack:0, subtitleMenuOpen:false, subtitleChoice:undefined, muted:false, volume:0.8, controlsVisible:true, playNotice:null, audioTrack:0, audioMenuOpen:false,
@@ -363,7 +416,9 @@
               if(s.playing && s.currentTime<dur) patch.currentTime=Math.min(dur,s.currentTime+0.25);
               // Chrome never idles away behind a notice — Back stays reachable.
               if(s.playing && !s.playNotice && !s.audioMenuOpen && !s.subtitleMenuOpen && Date.now()-this.lastMove>3000 && s.controlsVisible) patch.controlsVisible=false;
-              if(s.playingEp && s.playing && dur>0 && s.currentTime>=dur-0.3){ this.playNextEpisode(); return; }
+              // Playlists (step 71): the end of a title moves the playlist on (or, with the card Cancelled, stops there).
+              if(s.plPlay && s.playing && !s.playNotice && dur>0 && s.currentTime>=dur-0.3 && !this._plBusy){ if(s.autoNextCancelled){ this.setState({playing:false}); } else { this.plAdvance(1,'finished'); } return; }
+              if(!s.plPlay && s.playingEp && s.playing && dur>0 && s.currentTime>=dur-0.3){ this.playNextEpisode(); return; }
               if(Object.keys(patch).length) this.setState(patch);
             } else if(s.screen==='enrich' && s.enStep==='running'){
               const done=Math.min(s.enTotal, s.enDone + (1+Math.floor(Math.random()*3)));
@@ -451,7 +506,7 @@
 
         // ---- nav ----
         openDetail(id){ this.setState(s=>({screen:'detail',selectedId:id,openDrop:null,gearOpen:false,editMenuOpen:false,detailReturn:s.screen==='genre'?'genre':'browse'})); }
-        backFromDetail(){ this.setState(s=>({...(s.detailReturn==='browse'?{tab:'movies'}:{}),screen:s.detailReturn==='genre'?'genre':s.detailReturn==='settings'?'settings':s.detailReturn==='folders'?'folders':'browse',detailReturn:(s.detailReturn==='settings'||s.detailReturn==='folders')?'browse':s.detailReturn,playing:false,editMenuOpen:false})); }
+        backFromDetail(){ this.setState(s=>({...(s.detailReturn==='browse'?{tab:'movies'}:{}),screen:s.detailReturn==='playlist'?'playlist':s.detailReturn==='genre'?'genre':s.detailReturn==='settings'?'settings':s.detailReturn==='folders'?'folders':'browse',detailReturn:(s.detailReturn==='settings'||s.detailReturn==='folders')?'browse':s.detailReturn,playing:false,editMenuOpen:false})); }
         goBrowse(){ this.setState({screen:'browse',mgrKeep:false,fldKeep:false,foldersVia:null,playing:false,gearOpen:false,openDrop:null,editMenuOpen:false,impStep:'setup',impProgress:0,addContext:null}); }
         goAdd(){ this.resetForm(); this.setState({screen:'add',gearOpen:false,addContext:'settings',resolveId:null}); }
         // Link is chosen on every visit to either start, never remembered (log 41 Q11).
@@ -711,7 +766,12 @@
         // A switch keeps the position and the play/pause state: the buffering circle while the stream restarts on the chosen track, then on from where it was.
         chooseAudio(i){ this.lastMove=Date.now(); if(i===this.state.audioTrack){ this.setState({audioMenuOpen:false}); return; } const wasPlaying=this.state.playing; clearTimeout(this._bufferTimer);
           this.setState({audioTrack:i,audioMenuOpen:false,playing:false,playNotice:'buffering'}); this._bufferTimer=setTimeout(()=>this.setState({playNotice:null,playing:wasPlaying}), 900); }
-        exitPlayer(){ clearTimeout(this._bufferTimer); this.setState({audioMenuOpen:false,subtitleMenuOpen:false}); if(this.state.playingEp){ this.setState({screen:'season',playing:false,playingEp:null,playNotice:null}); return; } this.setState({screen:'detail',playing:false,playNotice:null}); }
+        exitPlayer(){ clearTimeout(this._bufferTimer); this.setState({audioMenuOpen:false,subtitleMenuOpen:false}); const now=this.plNow(); if(now){ const ct=this.state.currentTime, dur=this.durationOf(); this.plSave(now.cur,ct,dur);
+          // Leaving past the Finish threshold is finishing: the cursor goes to the next entry, or the playlist is finished. Under 5 seconds of movement it stays where it was (log 89 Q12).
+          if(dur>0&&ct/dur>=0.95){ if(!now.next){ this.plFinish(now.pl); return; } this.plSet(now.pl.id,{cursor:this.plCursorOf(now.next)}); }
+          else if(this.plMoved(ct)) this.plSet(now.pl.id,{cursor:this.plCursorOf(now.cur)});
+          // The app goes one step back through history, so a Continue card's Back is the home (log 89 Q22).
+          this.setState({screen:'playlist',plId:now.pl.id,plPlay:null,playingEp:null,playing:false,playNotice:null}); return; } if(this.state.playingEp){ this.setState({screen:'season',playing:false,playingEp:null,playNotice:null}); return; } this.setState({screen:'detail',playing:false,playNotice:null}); }
         onSeekClick(e){ const r=e.currentTarget.getBoundingClientRect(); const p=(e.clientX-r.left)/r.width; this.lastMove=Date.now(); this.setState({currentTime:Math.max(0,Math.min(1,p))*this.durationOf(),controlsVisible:true}); }
         onVolClick(e){ const r=e.currentTarget.getBoundingClientRect(); const p=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)); this.setState({volume:p,muted:p===0}); }
 
@@ -791,6 +851,115 @@
             this.rawMovies=[...this.rawMovies,{id,title,year:parseInt(s.fYear,10)||null,genres:[...s.fGenres],runtime:null,st:'unwatched',prog:0,g1:'#2a3540',g2:'#5f93a8',syn:s.fDescription,added:0}];
             this.setState({selectedId:id,detailReturn:'settings',addContext:null,fEnrich:false,screen:'enrich',enReturn:'detail',enStep:'setup',enSingleTitle:title,enSingleKind:'movie',enSeriesId:null,enScope:'single'},()=>this.startEnrich()); } }
 
+        // ---- playlists (step 71) ----
+        // One writer for a playlist (plSet), one expansion into what plays (plPlayables / plQueue), one player session (plPlay).
+        plById(id){ return this.state.playlists.find(p=>p.id===id)||null; }
+        plKey(it){ return it.k==='m'?'m:'+it.id:it.k==='s'?'s:'+it.sid:'n:'+it.sid+':'+it.n; }
+        plAlive(it){ if(it.k==='m') return !!this.rawMovies.find(m=>m.id===it.id); const x=this.seriesById(it.sid); return !!x&&(it.k==='s'||x.seasons.length>=it.n); }
+        plItems(pl){ return pl.items.filter(it=>this.plAlive(it)); }
+        plHas(pl,it){ const k=this.plKey(it); return pl.items.some(x=>this.plKey(x)===k); }
+        plDur(min){ const t=Math.round(min||0), h=Math.floor(t/60), m=t%60; return [h>0?h+'h':'',m>0?m+'m':''].filter(Boolean).join(' '); } // '5h 10m'; '' when no runtime is known
+        plPlayables(it){ const item=this.plKey(it);
+          if(it.k==='m'){ const m=this.rawMovies.find(x=>x.id===it.id); return m?[{item,key:'m:'+m.id,kind:'movie',at:m.runtime?m.runtime*60*(m.prog||0)/100:0,id:m.id,runtime:m.runtime||0,title:m.title,short:m.title,label:'Movie',g1:m.g1,g2:m.g2}]:[]; }
+          const x=this.seriesById(it.sid); if(!x) return [];
+          const eps=it.k==='s'?this.allEpisodes(it.sid):this.episodesOf(it.sid,it.n);
+          return eps.map(e=>{ const code='S'+String(e.season).padStart(2,'0')+'E'+String(e.number).padStart(2,'0'); return {item,key:e.key,kind:'ep',ep:e,at:(e.runtime||0)*60*(e.progress||0)/100,runtime:e.runtime||0,title:x.title+' \u00b7 '+code,short:x.title+' \u00b7 '+e.title,label:code,g1:x.g1,g2:x.g2}; });
+        }
+        // `at` on an entry is the title's own Resume position in seconds, taken whether or not it is Watched (log 89 Q11).
+        plCursorOf(x){ return {item:x.item,key:x.key}; }
+        plIndexOf(q,c){ return c?q.findIndex(x=>x.item===c.item&&x.key===c.key):-1; }
+        plWord(x){ return x.at>0?'Resume':'Up next'; }
+        plMoved(ct){ return Math.abs(ct-(this._plAt||0))>=5; }
+        plQueueOf(items){ return items.reduce((a,it)=>a.concat(this.plPlayables(it)),[]); }
+        plQueue(pl){ return this.plQueueOf(this.plItems(pl)); }
+        plItemInfo(it){
+          if(it.k==='m'){ const m=this.rawMovies.find(x=>x.id===it.id); return {title:m.title,tag:'Movie',sub:[m.year,this.plDur(m.runtime)].filter(Boolean).join(' \u00b7 '),g1:m.g1,g2:m.g2,minutes:m.runtime||0}; }
+          const x=this.seriesById(it.sid);
+          if(it.k==='s'){ const n=x.seasons.reduce((a,b)=>a+b,0); return {title:x.title,tag:'Series',sub:[x.seasons.length+' season'+(x.seasons.length===1?'':'s'),n+' episode'+(n===1?'':'s'),this.plDur(n*(x.runtime||0))].filter(Boolean).join(' \u00b7 '),g1:x.g1,g2:x.g2,minutes:n*(x.runtime||0)}; }
+          const c=x.seasons[it.n-1]||0; return {title:x.title,tag:'Season '+it.n,sub:[c+' episode'+(c===1?'':'s'),this.plDur(c*(x.runtime||0))].filter(Boolean).join(' \u00b7 '),g1:x.g1,g2:x.g2,minutes:c*(x.runtime||0)};
+        }
+        plTitleOf(it){ const i=this.plAlive(it)?this.plItemInfo(it):{title:'a title'}; return it.k==='n'?i.title+' \u00b7 Season '+it.n:i.title; }
+        plMeta(pl){ const its=this.plItems(pl); if(!its.length) return 'Empty'; return [its.length+' title'+(its.length===1?'':'s'),this.plDur(its.reduce((a,it)=>a+this.plItemInfo(it).minutes,0))].filter(Boolean).join(' \u00b7 '); }
+        plCollage(pl){ return this.plItems(pl).slice(0,4).map(it=>{ const i=this.plItemInfo(it); return {g1:i.g1,g2:i.g2}; }); }
+        plSet(id,patch){ this.setState(s=>({playlists:s.playlists.map(p=>p.id===id?{...p,...(typeof patch==='function'?patch(p):patch)}:p)})); }
+        // New items for a playlist; the cursor stays only while the entry it names is still in the queue.
+        plWith(p,items){ const q=this.plQueueOf(items.filter(it=>this.plAlive(it))); return {items,cursor:this.plIndexOf(q,p.cursor)>=0?p.cursor:null}; }
+        plSnap(pl){ return {items:pl.items,cursor:pl.cursor}; }
+        plNote(msg,pl,snap,openAfter){ this.pushSnack(Object.assign({variant:'info',message:msg,dismissible:true,duration:7000},snap?{actionLabel:'Undo',action:()=>this.plSet(pl.id,snap)}:{})); }
+        // The Playlist button's menu: a checkable item per playlist, then New playlist\u2026
+        plAddMenu(it){ return this.state.playlists.map(p=>({label:p.name,checkable:true,checked:this.plHas(p,it),onSelect:()=>this.plToggle(p.id,it)})).concat([{label:'New playlist\u2026',divider:true,onSelect:()=>this.openPlName('create',null,it)}]); }
+        plBtn(it,key){ const s=this.state; return {inCount:s.playlists.filter(p=>this.plHas(p,it)).length,open:s.plMenu===key,items:this.plAddMenu(it),onToggle:()=>this.setState(t=>({plMenu:t.plMenu===key?null:key})),onClose:()=>this.setState({plMenu:null})}; }
+        plToggle(id,it){ const pl=this.plById(id); if(!pl) return; const had=this.plHas(pl,it); const k=this.plKey(it); const snap=this.plSnap(pl);
+          this.setState({plMenu:null}); this.plSet(id,p=>this.plWith(p,had?p.items.filter(x=>this.plKey(x)!==k):p.items.concat([it])));
+          this.plNote((had?'Removed \u201c':'Added \u201c')+this.plTitleOf(it)+'\u201d '+(had?'from':'to')+' \u201c'+pl.name+'\u201d.',pl,snap); }
+        plRemove(id,key){ const pl=this.plById(id); if(!pl) return; const it=pl.items.find(x=>this.plKey(x)===key); if(!it) return; const snap=this.plSnap(pl);
+          this.setState({plMenu:null}); this.plSet(id,p=>this.plWith(p,p.items.filter(x=>this.plKey(x)!==key)));
+          this.plNote('Removed \u201c'+this.plTitleOf(it)+'\u201d from \u201c'+pl.name+'\u201d.',pl,snap); }
+        plMove(id,key,dir){ this.setState({plMenu:null}); this.plSet(id,p=>{ const a=p.items.slice(); const i=a.findIndex(x=>this.plKey(x)===key); const j=i+dir; if(i<0||j<0||j>=a.length) return {}; const t=a[i]; a[i]=a[j]; a[j]=t; return {items:a}; }); }
+        plAddRaw(id,it){ const k=this.plKey(it); this.plSet(id,p=>this.plWith(p,this.plHas(p,it)?p.items.filter(x=>this.plKey(x)!==k):p.items.concat([it]))); }
+        plToggleLoop(id){ this.plSet(id,p=>({loop:!p.loop})); }
+        openPlaylist(id){ this.setState({screen:'playlist',plId:id,plMenu:null,openDrop:null,gearOpen:false}); }
+        backFromPlaylist(){ this.setState({screen:'browse',tab:'playlists',plMenu:null}); }
+        openPlaylistItem(it){ this.setState(t=>it.k==='m'?{screen:'detail',selectedId:it.id,detailReturn:'playlist',plMenu:null,editMenuOpen:false}:it.k==='s'?{screen:'series',seriesId:it.sid,seriesReturn:'playlist',plMenu:null,watchMenu:null}:{screen:'season',seriesId:it.sid,seasonN:it.n,seriesReturn:'playlist',plMenu:null,watchMenu:null}); }
+        openPlName(mode,id,then){ const pl=id?this.plById(id):null; this.setState({plMenu:null,plNameModal:{mode,id,then:then||null},plNameValue:pl?pl.name:'',plNameError:''}); }
+        closePlName(){ this.setState({plNameModal:null,plNameError:''}); }
+        confirmPlName(){ const s=this.state; const m=s.plNameModal; if(!m) return; const name=s.plNameValue.trim();
+          if(!name){ this.setState({plNameError:'Give the playlist a name.'}); return; }
+          if(s.playlists.some(p=>p.id!==m.id&&p.name.toLowerCase()===name.toLowerCase())){ this.setState({plNameError:'You already have a playlist called that.'}); return; }
+          if(m.mode==='rename'){ this.plSet(m.id,{name}); this.setState({plNameModal:null,plNameError:''}); return; }
+          const id='p'+s.plSeq; const it=m.then;
+          this.setState(t=>({plSeq:t.plSeq+1,playlists:[...t.playlists,{id,name,loop:false,cursor:null,items:it?[it]:[]}],plNameModal:null,plNameError:''}));
+          if(it) this.pushSnack({variant:'info',message:'Added \u201c'+this.plTitleOf(it)+'\u201d to \u201c'+name+'\u201d.',actionLabel:'Open',action:()=>this.openPlaylist(id),dismissible:true,duration:7000});
+          else this.openPlaylist(id); }
+        // Delete asks first (plAskDelete), from the page menu and from a card in the Playlists edit mode; plDelete does it, with Undo.
+        plAskDelete(id){ this.setState({plMenu:null,plConfirmDel:id}); }
+        plDelete(id){ this.setState({plConfirmDel:null,plEditing:this.state.plEditing&&this.state.playlists.length>1}); const s=this.state; const i=s.playlists.findIndex(p=>p.id===id); if(i<0) return; const pl=s.playlists[i]; const on=s.screen==='playlist';
+          this.setState({plMenu:null,screen:on?'browse':s.screen,tab:on?'playlists':s.tab,playlists:s.playlists.filter(p=>p.id!==id)});
+          this.pushSnack({variant:'info',message:'Deleted \u201c'+pl.name+'\u201d.',actionLabel:'Undo',dismissible:true,duration:7000,action:()=>this.setState(t=>{ const a=t.playlists.slice(); a.splice(Math.min(i,a.length),0,pl); return {playlists:a}; })}); }
+        openPlAdd(){ this.setState({plAddOpen:true,plAddQuery:'',plAddTab:'movies',plAddLimit:25,plTreeSel:[],plMenu:null}); }
+        // The Folders tab: the household's library as the Library tree's own shape (E:\Movies, E:\Series, E:\Kids). Ids are 'm:<id>' and 's:<id>'.
+        plTreeData(){
+          const kids={m:[12,17,4],s:['s2']};
+          const fOf=(k,id)=>kids[k].indexOf(id)>=0?'f3':(k==='m'?'f1':'f2');
+          const titles=this.rawMovies.map(m=>({id:'m:'+m.id,f:fOf('m',m.id),kind:'movie',title:m.title,year:m.year||null,endYear:null,folderName:m.title+(m.year?' ('+m.year+')':''),linkedFiles:'folder',details:'synced',rating:null,genres:m.genres||[],files:1,seasons:[]}))
+            .concat(this.rawSeries.map(x=>({id:'s:'+x.id,f:fOf('s',x.id),kind:'series',title:x.title,year:x.ys||null,endYear:x.ye||null,folderName:x.title+(x.ys?' ('+x.ys+')':''),linkedFiles:'folder',details:'synced',rating:x.rating==null?null:x.rating,genres:x.genres||[],files:0,seasons:x.seasons.map((e,i)=>({n:i+1,episodes:e}))})))
+            .sort((a,b)=>a.title.localeCompare(b.title));
+          const n=(f)=>titles.filter(t=>t.f===f).length;
+          return {titles,folders:[{id:'f1',path:'E:\\Movies',mix:'movie',total:n('f1')},{id:'f2',path:'E:\\Series',mix:'series',total:n('f2')},{id:'f3',path:'E:\\Kids',mix:'both',total:n('f3')}]};
+        }
+        plAddPicked(){ const s=this.state; const pl=this.plById(s.plId); if(!pl) return;
+          const its=s.plTreeSel.map(i=>i.indexOf('m:')===0?{k:'m',id:parseInt(i.slice(2),10)}:{k:'s',sid:i.slice(2)}).filter(it=>this.plAlive(it)&&!this.plHas(pl,it));
+          if(!its.length) return; its.sort((a,b)=>this.plItemInfo(a).title.localeCompare(this.plItemInfo(b).title)); const snap=this.plSnap(pl);
+          this.plSet(pl.id,p=>this.plWith(p,p.items.concat(its))); this.setState({plTreeSel:[]});
+          this.plNote('Added '+its.length+' title'+(its.length===1?'':'s')+' to \u201c'+pl.name+'\u201d.',pl,snap); }
+        // ---- playing a playlist ----
+        // The session is plPlay {id, i}: i indexes the playlist's queue. The player, the Up next card and Episode skip read it, so a
+        // playlist plays through titles, a series' episodes and back to the first when it loops. Leaving keeps each title's own place.
+        plSave(p,ct,dur){ const pct=dur?ct/dur*100:0;
+          if(p.kind==='movie'){ const m=this.rawMovies.find(x=>x.id===p.id); if(!m) return;
+            if(pct>=95){ m.prog=0; this.setState(s=>({overrides:{...s.overrides,[m.id]:'watched'}})); }
+            else if(this.plMoved(ct)){ m.st='progress'; m.prog=Math.round(pct); this.setState(s=>{ const o={...s.overrides}; delete o[m.id]; return {overrides:o}; }); } }
+          else { const e=p.ep; if(pct>=95) this.setState(s=>({epState:{...s.epState,[e.key]:{watched:true,progress:0}}})); else if(this.plMoved(ct)) this.setState(s=>({epState:{...s.epState,[e.key]:{watched:false,progress:pct}}})); } }
+        plNow(){ const s=this.state; if(!s.plPlay) return null; const pl=this.plById(s.plPlay.id); if(!pl) return null; const q=this.plQueue(pl); const i=Math.min(s.plPlay.i,q.length-1); if(i<0) return null;
+          return {pl,q,i,cur:q[i],prev:i>0?q[i-1]:(pl.loop?q[q.length-1]:null),next:i<q.length-1?q[i+1]:(pl.loop?q[0]:null)}; }
+        startPlayable(p,at){ this._plAt=at; const go=()=>{ setTimeout(()=>this.setState({currentTime:at}),0); setTimeout(()=>{ this._plBusy=false; },500); };
+          if(p.kind==='movie') this.setState({selectedId:p.id},()=>{ this.playMovie(); go(); }); else { this.playEpisode(p.ep,true); go(); } }
+        playPlaylist(id,from){ const pl=this.plById(id); if(!pl) return; const q=this.plQueue(pl); if(!q.length) return;
+          const i=from!=null?from:Math.max(0,this.plIndexOf(q,pl.cursor));
+          this.unhideContinue('p:'+id); this._plBusy=true;
+          this.setState({plPlay:{id,i},plMenu:null,autoNextCancelled:false},()=>this.startPlayable(q[i],q[i].at)); }
+        // dir +1: Next / the end of a title; -1: Previous. A press moves on; the title left keeps its place (watched past 95%).
+        plAdvance(dir,why){ const now=this.plNow(); if(!now||this._plBusy) return; const {pl,q,i,cur}=now; this._plBusy=true;
+          const dur=this.durationOf(); this.plSave(cur,why==='finished'?dur:this.state.currentTime,dur);
+          const target=dir>0?now.next:now.prev;
+          if(!target){ if(dir>0) this.plFinish(pl); this._plBusy=false; return; }
+          const j=dir>0?(i<q.length-1?i+1:0):(i>0?i-1:q.length-1);
+          this.plSet(pl.id,{cursor:this.plCursorOf(target)});
+          this.setState({plPlay:{id:pl.id,i:j},autoNextCancelled:false},()=>this.startPlayable(q[j],q[j].key===cur.key?0:q[j].at)); } // onto the same title again: from its start (log 89 Q17)
+        plFinish(pl){ this.plSet(pl.id,{cursor:null}); clearTimeout(this._bufferTimer);
+          this.setState({screen:'playlist',plId:pl.id,plPlay:null,playingEp:null,playing:false,playNotice:null});
+          this.pushSnack({variant:'info',message:'Finished \u201c'+pl.name+'\u201d.',dismissible:true,duration:5000}); }
+
         // ---- series ----
         seriesById(id){ return this.rawSeries.find(x=>x.id===id)||null; }
         episodesOf(sid, seasonN){
@@ -834,14 +1003,14 @@
           this.pushSnack({variant:'info',message:'Removed \u201c'+name+'\u201d from Continue Watching.',actionLabel:'Undo',action:()=>this.unhideContinue(key),dismissible:true,duration:7000,continueRemoval:true}); }
         // Another tab, another Row view or another screen ends the edit and takes its snackbars off (log 87 Q17, Q34).
         continuePlace(){ const s=this.state; return [s.screen,s.tab,s.rowViews.movies,s.rowViews.series].join('|'); }
-        componentDidUpdate(){ const on=this.watchPlace(); if(on!==this._watchAt){ this._watchAt=on; if(this.state.snackbars.some(n=>n.watchUndo)) this.retractWatchUndo(); }
+        componentDidUpdate(){ if(this._scr!==this.state.screen){ this._scr=this.state.screen; if(this.state.plMenu||this.state.plEditing) this.setState({plMenu:null,plEditing:false}); } const on=this.watchPlace(); if(on!==this._watchAt){ this._watchAt=on; if(this.state.snackbars.some(n=>n.watchUndo)) this.retractWatchUndo(); }
           const at=this.continuePlace(); if(at===this._continueAt) return; this._continueAt=at;
           this.setState(s=>({continueEditing:false,snackbars:s.snackbars.filter(n=>!n.continueRemoval)})); }
         unhideContinue(key){ this.setState(s=>{ if(!s.continueHidden[key]) return null; const h={...s.continueHidden}; delete h[key]; return {continueHidden:h}; }); }
-        setTab(t){ this.setState({tab:t,search:'',openDrop:null,gearOpen:false}); }
+        setTab(t){ this.setState({tab:t,plEditing:false,search:'',openDrop:null,gearOpen:false}); }
         openSeries(id){ this.setState(s=>({screen:'series',watchMenu:null,seriesId:id,seriesReturn:s.screen==='genre'?'genre':null,gearOpen:false,openDrop:null})); }
         openSeason(n){ this.setState({screen:'season',seasonN:n,watchMenu:null}); }
-        backFromSeries(){ this.setState(s=>s.seriesReturn==='folders'?{watchMenu:null,screen:'folders',seriesReturn:null}:s.seriesReturn==='settings'?{screen:'settings',seriesReturn:null}:s.seriesReturn==='genre'?{screen:'genre',seriesReturn:null}:{screen:'browse',tab:'series'}); }
+        backFromSeries(){ this.setState(s=>s.seriesReturn==='folders'?{watchMenu:null,screen:'folders',seriesReturn:null}:s.seriesReturn==='settings'?{screen:'settings',seriesReturn:null}:s.seriesReturn==='genre'?{screen:'genre',seriesReturn:null}:s.seriesReturn==='playlist'?{screen:'playlist',seriesReturn:null}:{screen:'browse',tab:'series'}); }
         backFromSeason(){ this.setState({screen:'series',watchMenu:null}); }
         // The round button. On an episode in progress the press costs its place, so it takes the menu's path and offers
         // Undo; on an empty ring or a filled disc it is silent, and still takes a standing Undo off.
@@ -1072,6 +1241,21 @@
               resumeLabel:'Resume · '+this.fmtClock(e.runtime*60*e.progress/100)+' of '+this.fmtClock(e.runtime*60)},
             open:()=>this.playEpisode(e), remove:()=>this.removeFromContinue('s:'+x.id, x.title+' \u00b7 S'+String(e.season).padStart(2,'0')+'E'+String(e.number).padStart(2,'0'))}); }); });
 
+          // Playlists (step 71): a started playlist is a Continue card on both tabs' rows, first, since it is what is being watched.
+          // A search narrows them by name; a rating band leaves them out, since a playlist has no rating (log 89 Q51).
+          const plq=s.search.trim().toLowerCase(); const plNamed=p=>!plq||p.name.toLowerCase().includes(plq);
+          const plContinue=s.playlists.filter(pl=>pl.cursor!=null&&!s.ratingFilter&&plNamed(pl)&&!s.continueHidden['p:'+pl.id]).map(pl=>{ const q=this.plQueue(pl); const i=this.plIndexOf(q,pl.cursor); if(i<0) return null; const cur=q[i]; const dur=(cur.runtime||0)*60;
+            const frac=(i+(dur?Math.min(1,cur.at/dur):0))/q.length;
+            return {continueCard:{playlist:true,title:pl.name,collage:this.plCollage(pl),g1:'#2a2620',g2:'#5e4c38',progress:Math.round(frac*100),
+              resumeLabel:(i+1)+' of '+q.length+' \u00b7 '+this.plWord(cur)+' '+(cur.kind==='ep'?cur.label:cur.title)},
+              open:()=>this.playPlaylist(pl.id), remove:()=>this.removeFromContinue('p:'+pl.id,pl.name)}; }).filter(Boolean);
+          continueList.unshift(...plContinue); episodeContinueList.unshift(...plContinue);
+          const plShown=s.playlists.filter(plNamed);
+          const playlistGrid={onNew:()=>this.openPlName('create',null,null),hasCards:plShown.length>0,isEmpty:s.playlists.length===0,noResults:s.playlists.length>0&&plShown.length===0,query:s.search,
+            countLabel:s.playlists.length+' playlist'+(s.playlists.length===1?'':'s'),
+            editing:s.plEditing&&plShown.length>0, onToggleEdit:()=>this.setState(t=>({plEditing:!t.plEditing})),
+            cards:plShown.map(pl=>({card:{name:pl.name,meta:this.plMeta(pl),loop:pl.loop,collage:this.plCollage(pl)},open:()=>this.openPlaylist(pl.id),remove:()=>this.plAskDelete(pl.id)}))};
+
           // detail / player
           const m=this.cur();
           let detail={posterStyle:{},genres:[]};
@@ -1121,9 +1305,12 @@
           const notice = this.noticeCopy[s.playNotice] || {title:'', body:''};
           const pep=s.playingEp;
           const pseries=pep?this.seriesById(pep.sid):null;
+          const plx=this.plNow();
           const nextEp=pep?this.episodeAfter(pep):null;
           const previousEp=pep?this.episodeBefore(pep):null;
           const episodeSkipBtn=(on)=>({display:'grid',placeItems:'center',width:'44px',height:'44px',background:'transparent',border:'none',borderRadius:'99px',color:'#fff',cursor:on?'pointer':'default',opacity:on?1:.5,'--hbg':on?'rgba(255,255,255,.12)':'transparent'});
+          const nextView = plx ? (plx.next?{label:plx.next.label,title:plx.next.short,g1:plx.next.g1,g2:plx.next.g2}:null) : (nextEp?{label:'S'+String(nextEp.season).padStart(2,'0')+'E'+String(nextEp.number).padStart(2,'0'),title:nextEp.title,g1:nextEp.g1,g2:nextEp.g2}:null);
+          const skipPrev = plx ? plx.prev : previousEp, skipNext = plx ? plx.next : nextEp;
           const playerTitle=pep&&pseries ? (pseries.title+'  \u00b7  S'+String(pep.season).padStart(2,'0')+'E'+String(pep.number).padStart(2,'0')+'  \u00b7  '+pep.title) : detail.title;
           const playerPoster=pep ? {position:'absolute',inset:0,background:'linear-gradient(155deg, '+pep.g1+' 0%, '+pep.g2+' 100%)'} : detail.posterStyle;
 
@@ -1210,7 +1397,7 @@
             }; });
 
           return {
-            rootStyle, isBrowse:s.screen==='browse', isDetail:s.screen==='detail', isPlayer:s.screen==='player', isAdd:s.screen==='add', isImport:s.screen==='import', isGenre:s.screen==='genre', isSettings:s.screen==='settings', isCodecs:s.screen==='codecs', isFolders:s.screen==='folders', isManage:s.screen==='manage', manageMounted:s.screen==='manage'||s.mgrKeep, manageHidden:s.screen!=='manage', manageWrap:{position:'absolute',inset:0,visibility:s.screen==='manage'?'visible':'hidden',pointerEvents:s.screen==='manage'?'auto':'none'}, onManageBack:()=>this.goSettings(), onManageEdit:(t)=>this.manageEdit(t), onManageSync:(t)=>this.manageSync(t), onManageSyncMany:(ids)=>this.manageSyncMany(ids), onManageFolders:()=>this.manageFolders(), isEnrich:s.screen==='enrich', isSeries:s.screen==='series', isSeason:s.screen==='season',
+            rootStyle, isBrowse:s.screen==='browse', isPlaylist:s.screen==='playlist', isDetail:s.screen==='detail', isPlayer:s.screen==='player', isAdd:s.screen==='add', isImport:s.screen==='import', isGenre:s.screen==='genre', isSettings:s.screen==='settings', isCodecs:s.screen==='codecs', isFolders:s.screen==='folders', isManage:s.screen==='manage', manageMounted:s.screen==='manage'||s.mgrKeep, manageHidden:s.screen!=='manage', manageWrap:{position:'absolute',inset:0,visibility:s.screen==='manage'?'visible':'hidden',pointerEvents:s.screen==='manage'?'auto':'none'}, onManageBack:()=>this.goSettings(), onManageEdit:(t)=>this.manageEdit(t), onManageSync:(t)=>this.manageSync(t), onManageSyncMany:(ids)=>this.manageSyncMany(ids), onManageFolders:()=>this.manageFolders(), isEnrich:s.screen==='enrich', isSeries:s.screen==='series', isSeason:s.screen==='season',
             snackbars: s.snackbars.map(n=>({ ...n, onDismiss:()=>this.dismissSnack(n.id) })), hasSnackbars: s.snackbars.length>0,
             goBrowse:()=>this.goBrowse(), backFromDetail:()=>this.backFromDetail(),
             genreView:s.genreView, genrePageList:this.genrePageViews(), genreNoResults:this.genrePageMovies().length===0,
@@ -1244,10 +1431,10 @@
             showContinue:continueList.length>0, continueList, showFavorites:favoritesList.length>0, favoritesList, genreRows:rows, noResults:moviesNoResults,
             libModel:{
               search:s.search, onSearch:(e)=>this.onSearch(e),
-              isMoviesTab:s.tab==='movies', isSeriesTab:s.tab==='series',
-              tabOptions:[{value:'movies',label:'Movies'},{value:'series',label:'Series'}], tab:s.tab, onTab:(t)=>this.setTab(t),
+              isMoviesTab:s.tab==='movies', isSeriesTab:s.tab==='series', isPlaylistsTab:s.tab==='playlists', showFilters:s.tab!=='playlists', playlistGrid,
+              tabOptions:[{value:'movies',label:'Movies'},{value:'series',label:'Series'},{value:'playlists',label:'Playlists'}], tab:s.tab, onTab:(t)=>this.setTab(t),
 
-              searchPlaceholder:s.tab==='series'?'Search your series':'Search your movies',
+              searchPlaceholder:s.tab==='series'?'Search your series':s.tab==='playlists'?'Search your playlists':'Search your movies',
               seriesList, seriesCountLabel:seriesList.length+' series · '+totalEpisodes+' episodes', seriesNoResults,
               // The Row view: set from the Genre dropdown's View rows; the body each tab draws under it.
               isMoviesByGenre:movieRowView==='genre', isMoviesAll:movieRowView==='all',
@@ -1317,7 +1504,7 @@
               showVideoQuality:s.settingsShowQuality, onToggleShowQuality:()=>this.toggleShowQuality(),
               leadGenreOnly:s.settingsLeadGenreOnly, onToggleLeadGenreOnly:()=>this.toggleLeadGenreOnly(),
               halfStarBands:s.settingsHalfStarBands, onToggleHalfStarBands:()=>this.toggleHalfStarBands(),
-              startTab:s.settingsStartTab, startTabOptions:[{value:'movies',label:'Movies'},{value:'series',label:'Series'}], onStartTab:(t)=>this.setStartTab(t),
+              startTab:s.settingsStartTab, startTabOptions:[{value:'movies',label:'Movies'},{value:'series',label:'Series'},{value:'playlists',label:'Playlists'}], onStartTab:(t)=>this.setStartTab(t),
               subLang:s.settingsSubLang, subLangOpen:s.openDrop==='subLang', onToggleSubLang:()=>this.setState(st=>({openDrop:st.openDrop==='subLang'?null:'subLang'})),
               subLangOptions:['English','Spanish','French','German'].map(l=>({label:l,selected:l===s.settingsSubLang,onSelect:()=>this.setSubLang(l)})),
               audioLang:s.settingsAudioLang, audioLangOpen:s.openDrop==='audioLang', onToggleAudioLang:()=>this.setState(st=>({openDrop:st.openDrop==='audioLang'?null:'audioLang'})),
@@ -1332,9 +1519,62 @@
               lastCheckedLabel:s.lastChecked?('Last checked '+s.lastChecked):'',
               lastChecked:s.lastChecked, onUpdate:()=>this.runUpdate(), onCheckUpdates:()=>this.checkForUpdates(),
             },
+
+            // Playlists (step 71): the page, its two dialogs.
+            playlistModel:(()=>{
+              const pl=this.plById(s.plId); if(!pl) return {found:false,missing:true,name:'',items:[],hasItems:false,empty:false,menuItems:[],onBack:()=>this.backFromPlaylist()}; // e.g. Open on a notice whose playlist has since been deleted
+              const its=this.plItems(pl); const q=this.plQueue(pl); const ci=this.plIndexOf(q,pl.cursor); const cur=ci>=0?q[ci]:null;
+              const upKey=cur?cur.item:(its[0]?this.plKey(its[0]):null);
+              const col=this.plCollage(pl)[0]||{g1:'#2a2620',g2:'#5e4c38'};
+              return {
+                found:true, missing:false, name:pl.name, meta:this.plMeta(pl), hasItems:its.length>0, empty:its.length===0,
+                backdropStyle:{position:'absolute',inset:0,background:'linear-gradient(155deg, '+col.g1+' 0%, '+col.g2+' 100%)'},
+                playLabel: cur ? 'Resume \u00b7 '+(ci+1)+' of '+q.length : 'Play',
+                onPlay:()=>this.playPlaylist(pl.id), onBack:()=>this.backFromPlaylist(), onAdd:()=>this.openPlAdd(),
+                loopPressed:pl.loop?'true':'false', loopTip:pl.loop?'Looping: starts over after the last title':'Loop: start over after the last title', onToggleLoop:()=>this.plToggleLoop(pl.id),
+                loopStyle:{display:'inline-flex',alignItems:'center',gap:'8px',height:'44px',padding:'0 18px',background:pl.loop?'var(--color-accent-soft)':'transparent',border:'1px solid '+(pl.loop?'var(--color-accent-line)':'var(--color-border)'),borderRadius:'999px',color:pl.loop?'var(--color-accent)':'var(--color-text-dim)',fontFamily:'var(--font-sans)',fontSize:'15px',fontWeight:500,cursor:'pointer'},
+                menuOpen:s.plMenu==='page', onToggleMenu:()=>this.setState(t=>({plMenu:t.plMenu==='page'?null:'page'})), onCloseMenu:()=>this.setState({plMenu:null}),
+                menuItems:[{label:'Rename',onSelect:()=>this.openPlName('rename',pl.id,null)},{label:'Delete playlist',tone:'danger',onSelect:()=>this.plAskDelete(pl.id)}],
+                footnote: pl.loop ? 'Loop is on: after the last title it starts again from the first.' : 'It plays top to bottom and stops after the last title.',
+                items: its.map((it,idx)=>{ const key=this.plKey(it); const info=this.plItemInfo(it); const up=key===upKey;
+                  const upLabel = !up?'' : cur ? this.plWord(cur)+(cur.kind==='ep'?' \u00b7 '+cur.label:'') : 'Up next';
+                  const menu=[]; if(idx>0) menu.push({label:'Move up',onSelect:()=>this.plMove(pl.id,key,-1)}); if(idx<its.length-1) menu.push({label:'Move down',onSelect:()=>this.plMove(pl.id,key,1)});
+                  menu.push({label:'Remove from playlist',tone:'danger',onSelect:()=>this.plRemove(pl.id,key)});
+                  return {row:{position:idx+1,title:info.title,sub:info.sub,tag:info.tag,g1:info.g1,g2:info.g2,upNext:up,upNextLabel:upLabel||'Up next'},
+                    menuOpen:s.plMenu==='item:'+key, menuItems:menu, open:()=>this.openPlaylistItem(it), toggleMenu:()=>this.setState(t=>({plMenu:t.plMenu==='item:'+key?null:'item:'+key})), closeMenu:()=>this.setState({plMenu:null})}; })
+              };
+            })(),
+            plConfirmModel:(()=>{ const pl=s.plConfirmDel?this.plById(s.plConfirmDel):null; return {open:!!pl, heading:pl?'Delete \u201c'+pl.name+'\u201d?':'', body:'The playlist is deleted. The titles in it stay in your library and keep their watch history.', onConfirm:()=>this.plDelete(s.plConfirmDel), onCancel:()=>this.setState({plConfirmDel:null})}; })(),
+            plNameOpen:!!s.plNameModal,
+            plNameModel:{ mode:s.plNameModal?s.plNameModal.mode:'create', value:s.plNameValue, error:s.plNameError, open:!!s.plNameModal,
+              onInput:(e)=>this.setState({plNameValue:e.target.value,plNameError:''}), onConfirm:()=>this.confirmPlName(), onCancel:()=>this.closePlName() },
+            plAddModel:(()=>{
+              const pl=this.plById(s.plId); const q=s.plAddQuery.trim().toLowerCase();
+              const mk=(it,title,sub,g1,g2)=>{ const has=pl&&this.plHas(pl,it); return {title,sub,thumbStyle:{flex:'0 0 auto',width:'72px',aspectRatio:'16 / 9',borderRadius:'6px',background:'linear-gradient(150deg, '+g1+' 0%, '+g2+' 100%)',border:'1px solid var(--color-border-soft)'},
+                pressed:has?'true':'false', btnLabel:has?'\u2713 Added':'Add', ariaLabel:(has?'Remove ':'Add ')+title+(has?' from ':' to ')+(pl?pl.name:'playlist'),
+                btnStyle:{flex:'0 0 auto',minWidth:'92px',height:'36px',padding:'0 14px',borderRadius:'999px',cursor:'pointer',fontFamily:'var(--font-sans)',fontSize:'14px',fontWeight:600,background:has?'var(--color-accent-soft)':'transparent',border:'1px solid '+(has?'var(--color-accent-line)':'var(--color-border)'),color:has?'var(--color-accent)':'var(--color-text-dim)'},
+                onToggle:()=>this.plAddRaw(pl.id,it)}; };
+              const az=(a,b)=>a.title.localeCompare(b.title);
+              const all = s.plAddTab==='series'
+                ? this.rawSeries.filter(x=>!q||x.title.toLowerCase().includes(q)).sort(az).map(x=>{ const i=this.plItemInfo({k:'s',sid:x.id}); return mk({k:'s',sid:x.id},x.title,i.sub,x.g1,x.g2); })
+                : this.rawMovies.filter(x=>!q||x.title.toLowerCase().includes(q)).sort(az).map(x=>mk({k:'m',id:x.id},x.title,this.plItemInfo({k:'m',id:x.id}).sub,x.g1,x.g2));
+              // The Library tree's numbers: the first 25, then 50 more a press (log 89 Q39).
+              const rows=all.slice(0,s.plAddLimit), left=all.length-rows.length;
+              return {open:s.plAddOpen&&!!pl, heading:pl?'Add titles to \u201c'+pl.name+'\u201d':'Add titles', countLabel:pl?this.plMeta(pl):'', query:s.plAddQuery, placeholder:s.plAddTab==='series'?'Search your series':'Search your movies',
+                tabOptions:[{value:'movies',label:'Movies'},{value:'series',label:'Series'},{value:'folders',label:'Folders'}], tab:s.plAddTab, rows, noRows:rows.length===0,
+                hasMore:left>0, moreLabel:'Show '+Math.min(50,left)+' more', moreMeta:left.toLocaleString('en-US')+' left', onMore:()=>this.setState(t=>({plAddLimit:t.plAddLimit+50})),
+                isFlat:s.plAddTab!=='folders', isFolders:s.plAddTab==='folders',
+                treeLibrary:s.plAddTab==='folders'?this.plTreeData().titles:[], treeFolders:s.plAddTab==='folders'?this.plTreeData().folders:[],
+                treeDisabled:pl?pl.items.filter(it=>it.k!=='n').map(it=>this.plKey(it)):[],
+                onTreeSelection:(n,ids)=>this.setState({plTreeSel:ids||[]}),
+                hasPicks:s.plAddTab==='folders'&&s.plTreeSel.length>0, noPicks:!(s.plAddTab==='folders'&&s.plTreeSel.length>0),
+                addLabel:'Add '+s.plTreeSel.length+' title'+(s.plTreeSel.length===1?'':'s'), onAddPicked:()=>this.plAddPicked(),
+                footNote:s.plAddTab==='folders'?'Tick a folder to pick every title in it.':'A season is added from its own page.',
+                onQuery:(e)=>this.setState({plAddQuery:e.target.value,plAddLimit:25}), onTab:(t)=>this.setState({plAddTab:t,plAddQuery:'',plAddLimit:25,plTreeSel:[]}), onClose:()=>this.setState({plAddOpen:false,plTreeSel:[]}), stop:(ev)=>{ if(ev&&ev.stopPropagation) ev.stopPropagation(); }};
+            })(),
             // detail
             detail, toggleWatched:()=>this.toggleWatched(), toggleFavorite:()=>this.toggleFavorite(), playMovie:()=>this.playMovie(), toggleEditMenu:()=>this.toggleEditMenu(), editMenuOpen:s.editMenuOpen, editMovie:()=>this.editMovie(),
-            detailModel:{...detail, editMenuOpen:s.editMenuOpen, onBack:()=>this.backFromDetail(), onPlay:()=>this.playMovie(), onToggleWatched:()=>this.toggleWatched(), onToggleFavorite:()=>this.toggleFavorite(), onToggleEditMenu:()=>this.toggleEditMenu(), onEdit:()=>this.editMovie(), onFetchTmdb:()=>this.enrichOne()},
+            detailModel:{...detail, pl:this.plBtn({k:'m',id:s.selectedId},'add:m:'+s.selectedId), editMenuOpen:s.editMenuOpen, onBack:()=>this.backFromDetail(), onPlay:()=>this.playMovie(), onToggleWatched:()=>this.toggleWatched(), onToggleFavorite:()=>this.toggleFavorite(), onToggleEditMenu:()=>this.toggleEditMenu(), onEdit:()=>this.editMovie(), onFetchTmdb:()=>this.enrichOne()},
             // player
             playerModel:{
               posterStyle:playerPoster, title:playerTitle,
@@ -1349,15 +1589,16 @@
               playPauseIcon:playIcon, volumeIcon:volIcon, subBtnStyle:subBtn, hasSubs,
               hasSubtitlePicker, subtitleItems, subtitleMenuOpen:s.subtitleMenuOpen,
               hasAudioTracks, audioTracks, audioMenuOpen:s.audioMenuOpen, audioBtnStyle:audioBtn, toggleAudioMenu:()=>this.toggleAudioMenu(),
-              showNextEp:!!nextEp && !s.autoNextCancelled && dur>0 && (dur-ct)<=15,
+              showNextEp:!!nextView && !s.autoNextCancelled && dur>0 && (dur-ct)<=15,
               nextCountdown:Math.max(0,Math.ceil(dur-ct)),
-              nextEpLabel: nextEp ? ('S'+String(nextEp.season).padStart(2,'0')+'E'+String(nextEp.number).padStart(2,'0')) : '',
-              nextEpTitle: nextEp ? nextEp.title : '',
-              nextThumbStyle: nextEp ? {flex:'1 1 0',minWidth:0,aspectRatio:'16 / 9',overflow:'hidden',borderRadius:'7px',background:'linear-gradient(150deg, '+nextEp.g1+' 0%, '+nextEp.g2+' 100%)'} : {},
-              onPlayNext:()=>this.playNextEpisode(), onCancelNext:()=>this.cancelAutoNext(),
-              hasEpisodeSkip:!!pep, previousEpDisabled:!previousEp, nextEpDisabled:!nextEp,
-              previousEpStyle:episodeSkipBtn(!!previousEp), nextEpStyle:episodeSkipBtn(!!nextEp),
-              onPreviousEpisode:()=>this.skipToEpisode(previousEp), onNextEpisode:()=>this.skipToEpisode(nextEp),
+              nextEpLabel: nextView ? nextView.label : '',
+              nextEpTitle: nextView ? nextView.title : '',
+              nextThumbStyle: nextView ? {flex:'1 1 0',minWidth:0,aspectRatio:'16 / 9',overflow:'hidden',borderRadius:'7px',background:'linear-gradient(150deg, '+nextView.g1+' 0%, '+nextView.g2+' 100%)'} : {},
+              onPlayNext:()=>plx?this.plAdvance(1,'finished'):this.playNextEpisode(), onCancelNext:()=>this.cancelAutoNext(),
+              hasEpisodeSkip:!!pep||!!plx, previousEpDisabled:!skipPrev, nextEpDisabled:!skipNext,
+              previousEpStyle:episodeSkipBtn(!!skipPrev), nextEpStyle:episodeSkipBtn(!!skipNext),
+              onPreviousEpisode:()=>plx?this.plAdvance(-1,'skip'):this.skipToEpisode(previousEp), onNextEpisode:()=>plx?this.plAdvance(1,'skip'):this.skipToEpisode(nextEp),
+              playlistLabel: plx ? plx.pl.name+' \u00b7 '+(plx.i+1)+' of '+plx.q.length : '', previousTitle: plx?'Previous in playlist':'Previous episode', nextTitle: plx?'Next in playlist':'Next episode',
               showBigPlay:!s.playing && !s.playNotice, showSubtitle:s.subsOn && hasSubs && !s.playNotice,
               showBuffering:s.playNotice==='buffering', showUnavailable:['missing-file','cannot-play','could-not-start','unreachable'].includes(s.playNotice),
               noticeTitle:notice.title, noticeBody:notice.body,
@@ -1487,6 +1728,7 @@
                 markItems:[
                   {label:'Mark series as watched',onSelect:()=>this.setWatch(this.allEpisodes(x.id),'watched',{done:'Marked # watched.',nothing:'Every episode is already watched.'})},
                   {label:'Reset all seasons',tone:'danger',onSelect:()=>this.setWatch(this.allEpisodes(x.id),'reset',{done:'Reset #.',nothing:'Nothing to reset.'})}],
+                pl:this.plBtn({k:'s',sid:x.id},'add:s:'+x.id),
                 watchedIconStyle:{display:'grid',placeItems:'center',width:'58px',height:'58px',flex:'0 0 auto',background:(pr.total>0&&pr.watched>=pr.total)?'var(--color-accent-soft)':'transparent',border:'1px solid '+((pr.total>0&&pr.watched>=pr.total)?'var(--color-accent-line)':'var(--color-border)'),borderRadius:'50%',color:(pr.total>0&&pr.watched>=pr.total)?accent:'var(--color-text-dim)',cursor:'pointer'},
                 isFavorite:isFav, favTip:isFav?'In Favorites \u2014 click to remove':'Add to Favorites',
                 onToggleFavorite:()=>this.toggleSeriesFav(x.id),
@@ -1512,6 +1754,7 @@
                 markItems:[
                   {label:'Mark season as watched',onSelect:()=>this.setWatch(eps,'watched',{done:'Marked # watched.',nothing:'Every episode is already watched.'})},
                   {label:'Reset season',tone:'danger',onSelect:()=>this.setWatch(eps,'reset',{done:'Reset #.',nothing:'Nothing to reset.'})}],
+                pl:this.plBtn({k:'n',sid:x.id,n},'add:n:'+x.id+':'+n),
                 episodes:eps.map(e=>({data:{...e,resumeLabel:'Resume \u00b7 '+this.fmtClock(e.runtime*60*e.progress/100)+' of '+this.fmtClock(e.runtime*60)},
                   open:()=>this.playEpisode(e), toggleWatched:(ev)=>{ if(ev&&ev.stopPropagation)ev.stopPropagation(); this.toggleEpWatched(e); },
                   menuOpen:s.watchMenu===e.key, menuItems:this.episodeMenuItems(e), toggleMenu:()=>this.toggleWatchMenu(e.key), closeMenu:()=>this.closeWatchMenu()})),

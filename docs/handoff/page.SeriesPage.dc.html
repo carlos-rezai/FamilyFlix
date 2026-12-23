@@ -424,6 +424,17 @@
                     ></path>
                   </svg>
                 </button>
+                <!-- Playlists (step 71): add the whole series to a playlist -->
+                <dc-import
+                  name="mol.PlaylistButton"
+                  variant="round"
+                  in-count="{{ sr.pl.inCount }}"
+                  open="{{ sr.pl.open }}"
+                  items="{{ sr.pl.items }}"
+                  on-toggle="{{ sr.pl.onToggle }}"
+                  on-close="{{ sr.pl.onClose }}"
+                  hint-size="58px,58px"
+                ></dc-import>
                 <span
                   style="
                     font-family: var(--font-sans);
