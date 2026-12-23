@@ -2,16 +2,12 @@ import { refusalSentence } from '@/api/refusalSentence/refusalSentence';
 import type {
   NewPlaylist,
   Playlist,
-  PlaylistDetail,
   PlaylistItemRef,
   PlaylistItemsAnswer,
   PlaylistSummary,
 } from '@/types';
 
 const PLAYLISTS_ENDPOINT = '/api/playlists';
-
-const playlistEndpoint = (id: string) =>
-  `${PLAYLISTS_ENDPOINT}/${encodeURIComponent(id)}`;
 
 /** Every playlist, in the order made. Rejects on anything but a 2xx. */
 export async function fetchPlaylists(): Promise<PlaylistSummary[]> {
@@ -22,30 +18,12 @@ export async function fetchPlaylists(): Promise<PlaylistSummary[]> {
   return (await response.json()) as PlaylistSummary[];
 }
 
-/**
- * One playlist, or `null` when it isn't there: an outcome the **Playlist
- * page** has words for, as `fetchMovie`'s 404 is.
- */
-export async function fetchPlaylist(
-  id: string
-): Promise<PlaylistDetail | null> {
-  const endpoint = playlistEndpoint(id);
-  const response = await fetch(endpoint);
-  if (response.status === 404) {
-    return null;
-  }
-  if (!response.ok) {
-    throw new Error(`GET ${endpoint} failed: ${response.status}`);
-  }
-  return (await response.json()) as PlaylistDetail;
-}
-
 /** Write a playlist's whole list of items. Rejects on anything but a 2xx. */
 export async function savePlaylistItems(
   id: string,
   items: PlaylistItemRef[]
 ): Promise<PlaylistItemsAnswer> {
-  const endpoint = `${playlistEndpoint(id)}/items`;
+  const endpoint = `${PLAYLISTS_ENDPOINT}/${encodeURIComponent(id)}/items`;
   const response = await fetch(endpoint, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },

@@ -110,6 +110,7 @@ export type {
   PlaylistItemRef,
   PlaylistItemsAnswer,
   PlaylistSummary,
+  QueueEntry,
 } from './playlists';
 export type {
   PlaybackPath,

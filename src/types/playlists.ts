@@ -1,3 +1,5 @@
+import type { EpisodeRef, Playable } from './series';
+
 /**
  * One **Playlist item**: a movie, a whole series or a single season, in a
  * playlist at most once. `playlistItemKey` names it.
@@ -75,10 +77,27 @@ export interface PlaylistItem {
   art: PlaylistArt;
 }
 
-/** One playlist in full: what the **Playlist page** reads. */
+/** One film or episode of the **Playlist queue**. */
+export interface QueueEntry {
+  /** The key of the item that holds it, so an episode in two is told apart. */
+  itemKey: string;
+  playable: Playable;
+  /** The movie's title, or its series'. */
+  title: string;
+  /** `null` for a movie. */
+  episode: EpisodeRef | null;
+  resumePositionSeconds: number;
+  runtimeMinutes: number | null;
+  /** Its item's. */
+  art: PlaylistArt;
+}
+
+/** One playlist in full: what the **Playlist page** and the player read. */
 export interface PlaylistDetail extends PlaylistSummary {
   /** In playing order, but for a season with no episodes left. */
   items: PlaylistItem[];
+  /** The **Playlist queue**, worked out on every read. */
+  queue: QueueEntry[];
 }
 
 /** What writing a playlist's items answers: it as it was, and as it is. */

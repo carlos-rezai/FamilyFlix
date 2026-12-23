@@ -1,5 +1,6 @@
 import { useNavigate, useParams } from 'react-router-dom';
 
+import { fetchPlaylist } from '@/api/fetchPlaylist/fetchPlaylist';
 import {
   BackButton,
   DetailBackdrop,
@@ -10,8 +11,12 @@ import {
 import { useBrowseLoad } from '@/hooks/useBrowseLoad/useBrowseLoad';
 import { useGoBack } from '@/hooks/useGoBack/useGoBack';
 import { Button } from '@/primitives';
-import { gradientFromId, imageUrl, playlistsTabPath } from '@/utils';
-import { fetchPlaylist } from '../api/api';
+import {
+  gradientFromId,
+  imageUrl,
+  playlistPlayPath,
+  playlistsTabPath,
+} from '@/utils';
 import { playlistItemRow } from '../playlistItemRow/playlistItemRow';
 import { playlistMeta } from '../playlistMeta/playlistMeta';
 import {
@@ -32,8 +37,9 @@ const LANDING = playlistsTabPath();
  * The **Playlist page**'s organism (`page.PlaylistPage`): the playlist's name
  * over its meta line, then a row per title in playing order, each opening the
  * title's page, over the first title's **Detail backdrop**; or the empty words
- * while it holds nothing. One that isn't there says so and leads back to the
- * tab.
+ * while it holds nothing. _Play_, beside the name, runs the **Playlist queue**
+ * from the top, and is absent while the queue is empty. One that isn't there
+ * says so and leads back to the tab.
  */
 export function PlaylistDetail() {
   const { id = '' } = useParams<{ id: string }>();
@@ -82,6 +88,7 @@ function PlaylistBody({ id }: { id: string }) {
   }
 
   const [first] = data.items;
+  const [opening] = data.queue;
 
   return (
     <>
@@ -92,7 +99,21 @@ function PlaylistBody({ id }: { id: string }) {
         />
       )}
       <Column>
-        <PageHeader eyebrow="Playlist" heading={data.playlist.name} />
+        <PageHeader
+          eyebrow="Playlist"
+          heading={data.playlist.name}
+          end={
+            opening === undefined ? undefined : (
+              <Button
+                label="Play"
+                icon="play"
+                onClick={() =>
+                  navigate(playlistPlayPath(data.playlist.id, opening))
+                }
+              />
+            )
+          }
+        />
         <Meta>{playlistMeta(data)}</Meta>
         {data.items.length === 0 ? (
           <Empty>

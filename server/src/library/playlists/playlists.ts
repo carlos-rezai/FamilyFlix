@@ -12,6 +12,10 @@ import type {
 } from '@/types';
 import { playlistItemKey } from '@/utils/playlistItemKey/playlistItemKey';
 import type { SqliteDatabase } from '../../db';
+import {
+  playlistQueue,
+  type QueueEpisode,
+} from './playlistQueue/playlistQueue';
 
 /** What asking for a new **Playlist** came to; only `made` wrote anything. */
 export type PlaylistMaking =
@@ -55,12 +59,36 @@ type ItemRow = {
   season_count: number | null;
   episode_count: number | null;
   runtime_minutes: number | null;
+  /** A movie's; `null` for a series or a season. */
+  resume_position_seconds: number | null;
   poster_path: string | null;
   backdrop_path: string | null;
 } & (
   | { movie_id: string; series_id: null; season_number: null }
   | { movie_id: null; series_id: string; season_number: number | null }
 );
+
+interface EpisodeRow {
+  id: string;
+  season_number: number;
+  episode_number: number;
+  title: string | null;
+  still_path: string | null;
+  resume_position_seconds: number;
+  runtime_minutes: number | null;
+}
+
+function toQueueEpisode(row: EpisodeRow): QueueEpisode {
+  return {
+    id: row.id,
+    season: row.season_number,
+    number: row.episode_number,
+    title: row.title,
+    stillPath: row.still_path,
+    resumePositionSeconds: row.resume_position_seconds,
+    runtimeMinutes: row.runtime_minutes,
+  };
+}
 
 function toItem(row: ItemRow): PlaylistItemRef {
   if (row.movie_id !== null) {
@@ -139,6 +167,7 @@ export function createPlaylists(db: SqliteDatabase): PlaylistsRepository {
        CASE WHEN i.series_id IS NULL THEN m.runtime_minutes
          ELSE (SELECT SUM(e.runtime_minutes) ${ofItem})
        END AS runtime_minutes,
+       m.resume_position_seconds,
        COALESCE(m.poster_path, p.poster_path, s.poster_path) AS poster_path,
        COALESCE(m.backdrop_path, s.backdrop_path) AS backdrop_path
      FROM playlist_items i
@@ -147,6 +176,15 @@ export function createPlaylists(db: SqliteDatabase): PlaylistsRepository {
      LEFT JOIN season_posters p
        ON p.series_id = i.series_id AND p.season_number = i.season_number
      WHERE i.playlist_id = ? ORDER BY i.position`
+  );
+  // Series order; the queue moves a whole series' specials last.
+  const selectEpisodes = db.prepare(
+    `SELECT id, season_number, episode_number, title, still_path,
+       resume_position_seconds, runtime_minutes
+     FROM episodes
+     WHERE series_id = @seriesId
+       AND (@season IS NULL OR season_number = @season)
+     ORDER BY season_number, episode_number`
   );
   const selectNames = db.prepare('SELECT name FROM playlists');
   const selectMovie = db.prepare('SELECT 1 FROM movies WHERE id = ?');
@@ -163,8 +201,25 @@ export function createPlaylists(db: SqliteDatabase): PlaylistsRepository {
     'DELETE FROM playlist_items WHERE playlist_id = ?'
   );
 
-  function toDetail(row: PlaylistRow): PlaylistDetail {
-    const stored = (selectItems.all(row.id) as ItemRow[]).map(toListItem);
+  const itemRows = (id: string) => selectItems.all(id) as ItemRow[];
+
+  function episodesOf(row: ItemRow): QueueEpisode[] {
+    if (row.series_id === null) {
+      return [];
+    }
+    const episodes = selectEpisodes.all({
+      seriesId: row.series_id,
+      season: row.season_number,
+    }) as EpisodeRow[];
+    return episodes.map(toQueueEpisode);
+  }
+
+  /** All of the detail but the queue, which the list has no use for. */
+  function toListing(
+    row: PlaylistRow,
+    rows: ItemRow[]
+  ): Omit<PlaylistDetail, 'queue'> {
+    const stored = rows.map(toListItem);
     const items = stored.filter(isShown);
     return {
       playlist: {
@@ -190,8 +245,25 @@ export function createPlaylists(db: SqliteDatabase): PlaylistsRepository {
     };
   }
 
+  function toDetail(row: PlaylistRow): PlaylistDetail {
+    const rows = itemRows(row.id);
+    return {
+      ...toListing(row, rows),
+      queue: playlistQueue(
+        rows.map((itemRow) => ({
+          item: toListItem(itemRow),
+          resumePositionSeconds: itemRow.resume_position_seconds ?? 0,
+          episodes: episodesOf(itemRow),
+        }))
+      ),
+    };
+  }
+
   function toSummary(row: PlaylistRow): PlaylistSummary {
-    const { playlist, titleCount, runtimeMinutes, collage } = toDetail(row);
+    const { playlist, titleCount, runtimeMinutes, collage } = toListing(
+      row,
+      itemRows(row.id)
+    );
     return { playlist, titleCount, runtimeMinutes, collage };
   }
 

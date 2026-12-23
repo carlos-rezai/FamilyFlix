@@ -427,6 +427,22 @@ describe('Player in a playlist: Previous and Next', () => {
     expect(pathname()).not.toBe('/episode/s2e1/play');
   });
 
+  // Issue #843 draws the queue's own card; until then there is none at all.
+  it('offers no Up next card mid-queue, though the show’s next is the queue’s too', async () => {
+    renderAt(S01E01);
+    await chip('2 of 4');
+    const video = await runningOn(S01E01_STREAM);
+
+    video.currentTime = 2630;
+    emit(video, 'timeupdate');
+    await settle();
+    expect(screen.queryByRole('button', { name: 'Play now' })).toBeNull();
+
+    emit(video, 'ended');
+    await settle();
+    expect(pathname()).toBe('/episode/s1e1/play');
+  });
+
   it('offers no Up next card at the end of the queue, though the show goes on', async () => {
     answerWith({
       '/api/playlists/p1': () => okResponse(detailOf(QUEUE.slice(0, 3))),

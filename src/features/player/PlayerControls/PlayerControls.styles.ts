@@ -74,6 +74,24 @@ export const BackPill = styled.button`
   }
 `;
 
+/** The playlist playing and the place in it, before the title. */
+export const PlaylistChip = styled.div`
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 10px;
+  margin: 0 4px;
+  border-radius: ${({ theme }) => theme.radius.pill};
+  background: rgba(18, 14, 10, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #fff;
+  font-family: ${({ theme }) => theme.fonts.sans};
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+`;
+
 /** The film's name, so a parent can see they opened the right one. */
 export const Title = styled.div`
   font-family: ${({ theme }) => theme.fonts.serif};

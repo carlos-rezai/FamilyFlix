@@ -32,11 +32,11 @@ export interface PlayerKeys {
    */
   onNextAudioTrack: (() => void) | null;
   /**
-   * Move to the previous **Neighbour episode** (P). `null` where the button
-   * has nowhere to go, and for a movie.
+   * Move to the previous **Neighbour** (P). `null` where the button has nowhere
+   * to go, and for a movie by itself.
    */
   onPreviousEpisode: (() => void) | null;
-  /** Move to the next **Neighbour episode** (N), `null` as the previous is. */
+  /** Move to the next **Neighbour** (N), `null` as the previous is. */
   onNextEpisode: (() => void) | null;
   /** Fill the screen, or come back out of it — F. */
   onToggleFullscreen: () => void;

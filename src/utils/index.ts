@@ -50,6 +50,11 @@ export { moviePath } from './moviePath/moviePath';
 export { seriesPath } from './seriesPath/seriesPath';
 export { seriesTabPath } from './seriesTabPath/seriesTabPath';
 export { playlistPath } from './playlistPath/playlistPath';
+export {
+  parsePlaylistPlace,
+  playlistPlayPath,
+  type PlaylistPlace,
+} from './playlistPlayPath/playlistPlayPath';
 export { playlistsTabPath } from './playlistsTabPath/playlistsTabPath';
 export { genrePath } from './genrePath/genrePath';
 export { genreLessPath } from './genreLessPath/genreLessPath';

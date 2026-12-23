@@ -20,6 +20,7 @@ import {
 } from '../useOpeningReads/useOpeningReads';
 import { usePlayback } from '../usePlayback/usePlayback';
 import { usePlayerKeys } from '../usePlayerKeys/usePlayerKeys';
+import type { PlaylistQueue } from '../usePlaylistQueue/usePlaylistQueue';
 import { useSubtitles } from '../useSubtitles/useSubtitles';
 import { useUpNext } from '../useUpNext/useUpNext';
 import { useWatchReporter } from '../useWatchReporter/useWatchReporter';
@@ -35,6 +36,10 @@ import { Centre, Picture, PictureLayer, Stage } from './Player.styles';
  */
 interface PlayerProps {
   playable: Playable;
+  /** The playlist it is played in, held by the surface; `null` outside one. */
+  queue: PlaylistQueue | null;
+  /** Open at the beginning, whatever the **Resume position**. */
+  fromStart: boolean;
   /**
    * What fills the screen: the **Fullscreen surface** around this player,
    * which outlives it, so the next episode plays on still in fullscreen.
@@ -168,6 +173,8 @@ function noticeFor(
  */
 export function Player({
   playable,
+  queue,
+  fromStart,
   surfaceRef,
   audioChoice,
   onAudioChoice,
@@ -238,7 +245,7 @@ export function Player({
   } = usePlayback({
     videoRef,
     read: playback,
-    startAt: openAt(record),
+    startAt: fromStart ? 0 : openAt(record),
     streamSrc: streamUrl(playable),
     startVolume,
     audioTrack,
@@ -327,14 +334,15 @@ export function Player({
   // there is no history to step back through, because the player was
   // deep-linked or reloaded, and the only sensible place to arrive otherwise.
   //
-  // An episode's Landing is its season page, known once its read has landed.
-  const leave = useGoBack(
+  // An episode's Landing is its season page, known once its read has landed;
+  // in a playlist it is the Playlist page, whatever the title.
+  const ownLanding =
     kind === 'movie'
       ? moviePath(id)
       : episode === undefined
         ? '/'
-        : seasonPath(episode.series.id, episode.episode.season)
-  );
+        : seasonPath(episode.series.id, episode.episode.season);
+  const leave = useGoBack(queue?.landing ?? ownLanding);
 
   // The surface around the player — chrome, subtitle box and picture together,
   // never the bare element — and the caller's, not this stage, so it survives
@@ -343,9 +351,11 @@ export function Player({
 
   // **Up next**: the card in an episode's last 15 seconds and what the end of
   // its file does — the rules are the hook's; the screen draws its answer.
+  // Both follow the show, so in a playlist neither is offered an episode: the
+  // show's next one would walk the family out of the queue.
   const navigate = useNavigate();
   const { upNext, secondsLeft, showUpNext, playNow, cancel } = useUpNext({
-    episode,
+    episode: queue === null ? episode : undefined,
     position,
     duration,
     ended,
@@ -359,6 +369,12 @@ export function Player({
     navigate,
   });
 
+  // The one pair of **Neighbours** the skip buttons and their keys are handed:
+  // the queue's in a playlist, for a movie too, and the episode's otherwise.
+  const playPrevious =
+    queue === null ? previousEpisode : (queue.previous?.play ?? null);
+  const playNext = queue === null ? nextEpisode : (queue.next?.play ?? null);
+
   // The keyboard, handed the same handlers the chrome below is handed — which
   // is what makes a key and its button one behaviour rather than two. C is
   // `null` for a film with no **Subtitles**, so the key is absent exactly as
@@ -371,8 +387,8 @@ export function Player({
     onToggleMute: toggleMute,
     onToggleSubtitles: track === null ? null : toggleSubtitles,
     onNextAudioTrack: hasAudioTracks ? nextAudioTrack : null,
-    onPreviousEpisode: previousEpisode,
-    onNextEpisode: nextEpisode,
+    onPreviousEpisode: playPrevious,
+    onNextEpisode: playNext,
     onToggleFullscreen: toggleFullscreen,
     onLeave: leave,
   });
@@ -447,9 +463,11 @@ export function Player({
         subtitleTrack={track}
         onChooseSubtitle={chooseSubtitle}
         onSubtitleMenuChange={setSubtitleMenuOpen}
-        hasEpisodeSkip={kind === 'episode'}
-        onPreviousEpisode={previousEpisode}
-        onNextEpisode={nextEpisode}
+        hasEpisodeSkip={kind === 'episode' || queue !== null}
+        inPlaylist={queue !== null}
+        playlistLabel={queue?.label ?? null}
+        onPreviousEpisode={playPrevious}
+        onNextEpisode={playNext}
       />
     </Stage>
   );

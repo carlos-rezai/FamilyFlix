@@ -4,7 +4,7 @@ import {
   episodeEntry,
   movieEntry,
 } from '@/test-support/makeQueueEntry/makeQueueEntry';
-import { playlistPlayPath } from './playlistPlayPath';
+import { parsePlaylistPlace, playlistPlayPath } from './playlistPlayPath';
 
 /**
  * 89, Playlists, Phase 5 (issue #842): the player on one entry of a
@@ -42,4 +42,25 @@ describe('playlistPlayPath', () => {
       query: { playlist: 'p&1 #', item: 'movie:a/b c' },
     });
   });
+});
+
+describe('parsePlaylistPlace', () => {
+  it('reads back what playlistPlayPath wrote', () => {
+    const [, query] = playlistPlayPath(
+      'p&1 #',
+      episodeEntry('season:harbor:1', 1, 2)
+    ).split('?');
+
+    expect(parsePlaylistPlace(new URLSearchParams(query))).toEqual({
+      playlistId: 'p&1 #',
+      itemKey: 'season:harbor:1',
+    });
+  });
+
+  it.each(['', 'playlist=p1', 'item=movie:heat', 'playlist=&item=movie:heat'])(
+    'is null for a query that names no place: "%s"',
+    (query) => {
+      expect(parsePlaylistPlace(new URLSearchParams(query))).toBeNull();
+    }
+  );
 });

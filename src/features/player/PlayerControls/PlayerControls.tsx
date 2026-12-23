@@ -4,6 +4,7 @@ import {
   NextIcon,
   PauseIcon,
   PlayIcon,
+  PlaylistIcon,
   PreviousIcon,
   SkipBackIcon,
   SkipForwardIcon,
@@ -18,6 +19,7 @@ import { VolumeSlider } from '../VolumeSlider/VolumeSlider';
 import {
   BackPill,
   BottomBar,
+  PlaylistChip,
   RowSpacer,
   SubtitleButton,
   Title,
@@ -106,17 +108,28 @@ export interface PlayerControlsProps {
   /** Told when the picker's menu opens or shuts, so the screen can hold the chrome up. */
   onSubtitleMenuChange: (open: boolean) => void;
   /**
-   * Whether an episode is playing: **Episode skip**'s pair is drawn for one
-   * and absent for a movie. Known from the first frame, before any read.
+   * Whether **Episode skip**'s pair is drawn: for an episode, and for any title
+   * played in a playlist, but not for a movie by itself. Known from the first
+   * frame, before any read.
    */
   hasEpisodeSkip: boolean;
   /**
-   * Play the episode before this one, or `null` where there is none to go to:
-   * the button is then disabled rather than absent, so nothing moves under the
+   * Whether the title is played in a playlist: the pair is then named for the
+   * **Playlist queue** it walks.
+   */
+  inPlaylist?: boolean;
+  /**
+   * The playlist and the place in it, _Friday family night · 3 of 9_, on a chip
+   * before the title; `null` draws none.
+   */
+  playlistLabel?: string | null;
+  /**
+   * Play the title before this one, or `null` where there is none to go to: the
+   * button is then disabled rather than absent, so nothing moves under the
    * pointer from one press to the next.
    */
   onPreviousEpisode: (() => void) | null;
-  /** Play the episode after this one, or `null`, as above. */
+  /** Play the title after this one, or `null`, as above. */
   onNextEpisode: (() => void) | null;
 }
 
@@ -154,8 +167,8 @@ const BOTTOM_DRIFT = '12px';
  * absent rather than disabled for one that does not, which is why fullscreen
  * sits after it and is drawn for every film.
  *
- * **Episode skip**'s pair is the exception: absent for a movie, but disabled at
- * the show's first or last episode. CC is missing for a whole film, while this
+ * **Episode skip**'s pair is the exception: absent for a movie by itself, but
+ * disabled at the first or last episode of the show, or title of the playlist. CC is missing for a whole film, while this
  * pair changes from one press to the next, and a button that came and went would
  * move the other under the pointer.
  */
@@ -188,9 +201,16 @@ export function PlayerControls({
   onChooseSubtitle,
   onSubtitleMenuChange,
   hasEpisodeSkip,
+  inPlaylist = false,
+  playlistLabel = null,
   onPreviousEpisode,
   onNextEpisode,
 }: PlayerControlsProps) {
+  const previousLabel = inPlaylist
+    ? 'Previous in playlist'
+    : 'Previous episode';
+  const nextLabel = inPlaylist ? 'Next in playlist' : 'Next episode';
+
   return (
     <>
       <TopBar $visible={visible} $drift={TOP_DRIFT} aria-hidden={!visible}>
@@ -200,6 +220,12 @@ export function PlayerControls({
             Back
           </BackPill>
         ) : null}
+        {playlistLabel === null ? null : (
+          <PlaylistChip>
+            <PlaylistIcon size={14} />
+            <span>{playlistLabel}</span>
+          </PlaylistChip>
+        )}
         <Title>{title}</Title>
       </TopBar>
 
@@ -242,8 +268,8 @@ export function PlayerControls({
               {hasEpisodeSkip ? (
                 <>
                   <ChromeIconButton
-                    label="Previous episode"
-                    title="Previous episode"
+                    label={previousLabel}
+                    title={previousLabel}
                     size={44}
                     disabled={onPreviousEpisode === null}
                     onClick={() => onPreviousEpisode?.()}
@@ -251,8 +277,8 @@ export function PlayerControls({
                     <PreviousIcon size={22} />
                   </ChromeIconButton>
                   <ChromeIconButton
-                    label="Next episode"
-                    title="Next episode"
+                    label={nextLabel}
+                    title={nextLabel}
                     size={44}
                     disabled={onNextEpisode === null}
                     onClick={() => onNextEpisode?.()}
