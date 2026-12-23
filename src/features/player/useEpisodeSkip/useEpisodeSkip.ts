@@ -1,14 +1,17 @@
 import { useMemo } from 'react';
 
 import type { EpisodeRead } from '@/types';
-import { episodePlayPath } from '@/utils';
+import {
+  moveToEpisode,
+  type SidewaysNavigate,
+} from '../moveToEpisode/moveToEpisode';
 
 /** What the rules read: the episode playing, and the way to another. */
 export interface EpisodeSkipOptions {
   /** The episode's read, or absent for a film and until the read lands. */
   episode: EpisodeRead | undefined;
-  /** The router's navigate: moving on is a `replace`. */
-  navigate: (to: string, options: { replace: true }) => void;
+  /** The router's navigate. */
+  navigate: SidewaysNavigate;
 }
 
 /** Each side's handler, or `null` where there is nowhere to go. */
@@ -37,9 +40,7 @@ export function useEpisodeSkip({
 
   return useMemo(() => {
     const moveTo = (id: string | null) =>
-      id === null
-        ? null
-        : () => navigate(episodePlayPath(id), { replace: true });
+      id === null ? null : () => moveToEpisode(navigate, id);
     return { previousEpisode: moveTo(previousId), nextEpisode: moveTo(nextId) };
   }, [previousId, nextId, navigate]);
 }

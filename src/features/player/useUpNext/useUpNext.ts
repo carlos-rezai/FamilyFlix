@@ -2,7 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { saveEpisodeWatched } from '@/api/saveEpisodeWatched/saveEpisodeWatched';
 import type { EpisodeRead, EpisodeRef } from '@/types';
-import { episodePlayPath } from '@/utils';
+import {
+  moveToEpisode,
+  type SidewaysNavigate,
+} from '../moveToEpisode/moveToEpisode';
 
 /** How close to the end of an episode the **Up next card** appears. */
 const UP_NEXT_SECONDS = 15;
@@ -17,8 +20,8 @@ export interface UpNextOptions {
   duration: number;
   /** Whether the file has reached its end. */
   ended: boolean;
-  /** The router's navigate: moving on is a `replace`. */
-  navigate: (to: string, options: { replace: true }) => void;
+  /** The router's navigate. */
+  navigate: SidewaysNavigate;
   /** The player's one way out, by the **Back rule**. */
   leave: () => void;
 }
@@ -52,8 +55,7 @@ export interface UpNext {
  *   episode leaves, to the season page by the **Back rule**; a cancelled one
  *   stays where it is.
  *
- * Moving on is always a **Sideways move** — a `replace` — so a run of episodes
- * leaves one entry behind, and Back reaches the season page.
+ * Moving on is always a **Sideways move** (`moveToEpisode`).
  *
  * Only the moment the file ends decides; a change of mind after it does not.
  * The effect is keyed on `ended` alone and reads everything else through a ref
@@ -84,7 +86,7 @@ export function useUpNext({
     secondsLeft <= UP_NEXT_SECONDS;
 
   const playNext = useCallback(
-    (nextId: string) => navigate(episodePlayPath(nextId), { replace: true }),
+    (nextId: string) => moveToEpisode(navigate, nextId),
     [navigate]
   );
 
