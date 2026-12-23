@@ -1,17 +1,18 @@
-// @vitest-environment node
-//
-// 22 — Series (TV), Phase 2: the series page (issue #191).
-//
-// The **Next episode** — what _Resume_ / _Play_ on the series page and the
-// season page plays: over an episode list already in season, then episode
-// order, the first part-watched episode, else the first unwatched, else the
-// first. Answered once, on the server, for a series and for each season; there
-// is no client copy. An empty list has no next episode.
-
 import { describe, expect, it } from 'vitest';
 
 import type { Episode, WatchStatus } from '@/types';
 import { nextEpisodeOf } from './nextEpisodeOf';
+
+/**
+ * 22, Series (TV), Phase 2: the series page (issue #191).
+ *
+ * The **Next episode**, what _Resume_ / _Play_ on the series page and the
+ * season page plays: over an episode list already in season, then episode
+ * order, the first part-watched episode, else the first unwatched, else the
+ * first. One rule for both build targets (issue #834): the server answers it
+ * on the read, for a series and for each season, and a mark redraws with it.
+ * An empty list has no next episode.
+ */
 
 /** One episode in the state the family left it — `status` derived the movie's way. */
 function episode(

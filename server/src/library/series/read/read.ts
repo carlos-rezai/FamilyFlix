@@ -10,8 +10,8 @@ import type {
   Subtitle,
   VideoQuality,
 } from '@/types';
+import { nextEpisodeOf } from '@/utils/nextEpisodeOf/nextEpisodeOf';
 import { deriveStatus } from '@/utils/watchState/watchState';
-import { nextEpisodeOf } from '../nextEpisodeOf/nextEpisodeOf';
 import type { GenreRow, SubtitleRow } from '../../read/read';
 import { seriesQualitySql } from '../seriesQualitySql/seriesQualitySql';
 

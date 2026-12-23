@@ -1081,8 +1081,8 @@ export function createApiRouter(
   });
 
   // The series page in one read: the series, its seasons with their episodes
-  // and **Next episode**, and the series' own — derived on the server, so the
-  // screen has no copy of `nextEpisodeOf`. A movie's id is not a series: 404.
+  // and **Next episode**, and the series' own: `nextEpisodeOf`, the one rule a
+  // mark on screen redraws with. A movie's id is not a series: 404.
   router.get(
     '/series/:id',
     async (req: Request<{ id: string }>, res: Response) => {

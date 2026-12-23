@@ -1,4 +1,5 @@
 import type { Episode, Series, SeriesDetail, WatchStatus } from '@/types';
+import { nextEpisodeOf } from '@/utils/nextEpisodeOf/nextEpisodeOf';
 
 /**
  * Build a complete `Series` record for a test — _Harbor & Vine_, 2019–2023,
@@ -60,8 +61,7 @@ export function makeEpisode(
 /**
  * The series page's read for a test: one season per entry of `seasons`, each
  * a list of its episodes' statuses in order. Each season's **Next episode**,
- * and the series', are the first not watched — the rule the server's
- * `nextEpisodeOf` answers for these shapes — or the first, when all are.
+ * and the series', are `nextEpisodeOf`'s, as the server answers them.
  */
 export function makeSeriesDetail(
   seasons: WatchStatus[][] = [['unwatched', 'unwatched']],
@@ -74,22 +74,13 @@ export function makeSeriesDetail(
     return {
       number: index + 1,
       episodes,
-      next: nextOf(episodes),
+      next: nextEpisodeOf(episodes),
       posterPath: null,
     };
   });
   return {
     series: makeSeries(series),
     seasons: summaries,
-    next: nextOf(summaries.flatMap((season) => season.episodes)),
+    next: nextEpisodeOf(summaries.flatMap((season) => season.episodes)),
   };
-}
-
-function nextOf(episodes: Episode[]): Episode | null {
-  return (
-    episodes.find((episode) => episode.status === 'in-progress') ??
-    episodes.find((episode) => !episode.watched) ??
-    episodes[0] ??
-    null
-  );
 }
