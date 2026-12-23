@@ -47,6 +47,15 @@ export interface SeriesWatch {
     as: WatchMark
   ): EpisodeWatchState[] | null;
   /**
+   * What an _Undo_ writes: each named episode's **Watch state** set exactly as
+   * given, its stamp included, in one transaction. Answers `false`, with
+   * nothing written, when the series does not hold every id.
+   */
+  restoreEpisodes(
+    seriesId: string,
+    states: readonly EpisodeWatchState[]
+  ): boolean;
+  /**
    * The movie's `setContinueRemoved` over a series: one stamp of the show's
    * own, its episodes untouched. Answers whether the library holds the series;
    * a movie's id is not one.
@@ -96,6 +105,9 @@ export function createSeriesWatch(db: SqliteDatabase): SeriesWatch {
   const updateReset = db.prepare(
     'UPDATE episodes SET watched = 0, resume_position_seconds = 0 WHERE id = ?'
   );
+  const updateWatchState = db.prepare(
+    'UPDATE episodes SET watched = ?, resume_position_seconds = ?, last_watched_at = ? WHERE id = ?'
+  );
   const selectWatchStates = db.prepare<[string], WatchStateRow>(
     `SELECT id, watched, resume_position_seconds, last_watched_at
        FROM episodes WHERE series_id = ?
@@ -118,17 +130,26 @@ export function createSeriesWatch(db: SqliteDatabase): SeriesWatch {
     reset: (id) => updateReset.run(id),
   };
 
+  /** The rows of the episodes named, or `null` unless the series holds all. */
+  function heldRows(
+    seriesId: string,
+    ids: readonly string[]
+  ): WatchStateRow[] | null {
+    const named = new Set(ids);
+    const held = selectWatchStates
+      .all(seriesId)
+      .filter((row) => named.has(row.id));
+    return held.length === named.size ? held : null;
+  }
+
   const markEpisodes = db.transaction(
     (
       seriesId: string,
       ids: readonly string[],
       as: WatchMark
     ): EpisodeWatchState[] | null => {
-      const named = new Set(ids);
-      const held = selectWatchStates
-        .all(seriesId)
-        .filter((row) => named.has(row.id));
-      if (held.length !== named.size) {
+      const held = heldRows(seriesId, ids);
+      if (held === null) {
         return null;
       }
       const before = held
@@ -147,8 +168,27 @@ export function createSeriesWatch(db: SqliteDatabase): SeriesWatch {
     }
   );
 
+  const restoreEpisodes = db.transaction(
+    (seriesId: string, states: readonly EpisodeWatchState[]): boolean => {
+      const ids = states.map((state) => state.id);
+      if (heldRows(seriesId, ids) === null) {
+        return false;
+      }
+      for (const state of states) {
+        updateWatchState.run(
+          state.watched ? 1 : 0,
+          state.resumePositionSeconds,
+          state.lastWatchedAt,
+          state.id
+        );
+      }
+      return true;
+    }
+  );
+
   return {
     markEpisodes,
+    restoreEpisodes,
 
     setEpisodeResumePosition: (id, seconds) => {
       updateResumePosition.run(seconds, now(), id);

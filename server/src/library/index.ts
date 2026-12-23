@@ -340,6 +340,14 @@ export interface LibraryStorage {
     as: WatchMark
   ): EpisodeWatchState[] | null;
   /**
+   * What an _Undo_ writes: each **Watch state** set exactly as given, all of
+   * them or none. Answers whether the series holds every id.
+   */
+  restoreEpisodes(
+    seriesId: string,
+    states: readonly EpisodeWatchState[]
+  ): boolean;
+  /**
    * {@link setContinueRemoved} over a series: any of its episodes watched later
    * brings it back. Answers whether the library holds the series; a movie's id
    * is not one.
@@ -746,6 +754,7 @@ export function createSqliteStorage(dbPath: string): LibraryStorage {
     setSeasonWatched: onTitle(seriesWatch.setSeasonWatched),
     setSeriesWatched: onTitle(seriesWatch.setSeriesWatched),
     markEpisodes: onTitle(seriesWatch.markEpisodes),
+    restoreEpisodes: onTitle(seriesWatch.restoreEpisodes),
     // Not `onTitle`, as `setContinueRemoved` isn't.
     setSeriesContinueRemoved: seriesWatch.setSeriesContinueRemoved,
     setFavorite: onTitle(curation.setFavorite),

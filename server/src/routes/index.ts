@@ -111,6 +111,7 @@ import {
   problemIdsBody,
   sheetChoicesBody,
 } from './importBody/importBody';
+import { watchStatesBody } from './watchStatesBody/watchStatesBody';
 import {
   DEFAULT_MOVIE_SORT,
   LIBRARY_TABS,
@@ -898,7 +899,8 @@ export function createApiRouter(
       () => undefined
     );
 
-  router.use(express.json());
+  // The default limit holds about 800 **Watch states**; a long show has more.
+  router.use(express.json({ limit: '1mb' }));
 
   /**
    * One title's **Delete facts**, for its detail read's Delete dialog, off
@@ -1627,6 +1629,27 @@ export function createApiRouter(
         return;
       }
       res.json({ before });
+    }
+  );
+
+  // An _Undo_: the **Watch states** a mark answered, each stored exactly and
+  // echoed. Any other shape is a 400; a series that does not hold every id a
+  // JSON 404 (a movie's id among them) with nothing written.
+  router.post(
+    '/series/:id/watch-states',
+    (req: Request<{ id: string }>, res: Response) => {
+      const states = watchStatesBody(req.body);
+      if (!states.ok) {
+        res.status(400).json({ error: states.error });
+        return;
+      }
+      if (!storage.restoreEpisodes(req.params.id, states.value)) {
+        res.status(404).json({
+          error: `Unknown series, or not all its episodes: ${req.params.id}`,
+        });
+        return;
+      }
+      res.json({ states: states.value });
     }
   );
 

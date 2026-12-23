@@ -1,4 +1,4 @@
-import type { Episode, WatchMark } from '@/types';
+import type { Episode, EpisodeWatchState, WatchMark } from '@/types';
 import type { HeldSeries } from '../useSeriesRead/useSeriesRead';
 
 /**
@@ -26,6 +26,19 @@ export function markedAs(episode: Episode, as: WatchMark): Episode {
   return as === 'reset'
     ? marked({ ...episode, resumePositionSeconds: 0 }, false)
     : marked(episode, as === 'watched');
+}
+
+/** One episode with its **Watch state** set to `state`, its Status following. */
+export function withWatchState(
+  episode: Episode,
+  state: EpisodeWatchState
+): Episode {
+  const { watched, resumePositionSeconds, lastWatchedAt } = state;
+  return {
+    ...marked({ ...episode, resumePositionSeconds }, watched),
+    resumePositionSeconds,
+    lastWatchedAt,
+  };
 }
 
 /**
