@@ -14,6 +14,7 @@ import { createSqliteStorage } from '../library';
 import { closeTracked, track } from '../test-support/freshStorage/freshStorage';
 import { newMovie } from '../test-support/newMovie/newMovie';
 import { sandboxRoot } from '../test-support/sandboxRoot/sandboxRoot';
+import { undoMigrationsFrom } from '../test-support/undoMigrationsFrom/undoMigrationsFrom';
 
 // Registered after the helpers' own hooks, so it runs first: Windows will not
 // remove a sandbox holding an open database file.
@@ -32,7 +33,7 @@ const columnsOf = (db: SqliteDatabase, table: string): ColumnInfo[] =>
 
 /**
  * A library written before migration 19: one movie and one series, then the
- * columns dropped (where they are there) and the version wound back to 18.
+ * migrations undone from 19 and the version wound back to 18.
  */
 function atVersion18(dbPath: string): void {
   const storage = createSqliteStorage(dbPath);
@@ -40,13 +41,7 @@ function atVersion18(dbPath: string): void {
   try {
     storage.addMovie(newMovie({ title: 'Northwind' }));
     storage.addSeries({ title: 'Harbor & Vine' });
-    for (const table of TABLES) {
-      if (columnsOf(db, table).some((c) => c.name === 'continue_removed_at')) {
-        db.prepare(
-          `ALTER TABLE ${table} DROP COLUMN continue_removed_at`
-        ).run();
-      }
-    }
+    undoMigrationsFrom(db, 19);
     db.pragma('user_version = 18');
   } finally {
     db.close();
@@ -76,7 +71,9 @@ describe('db: migration 19, when a title was removed from Continue', () => {
 
     const db = track(openDatabase(dbPath));
 
-    expect(Number(db.pragma('user_version', { simple: true }))).toBe(19);
+    expect(
+      Number(db.pragma('user_version', { simple: true }))
+    ).toBeGreaterThanOrEqual(19);
     expect(
       db.prepare('SELECT title, continue_removed_at FROM movies').all()
     ).toEqual([{ title: 'Northwind', continue_removed_at: null }]);

@@ -25,6 +25,7 @@ import { join } from 'node:path';
 
 import { openDatabase } from '.';
 import { createSqliteStorage } from '../library';
+import { undoMigrationsFrom } from '../test-support/undoMigrationsFrom/undoMigrationsFrom';
 
 // The exact 12-genre pool seeded by migration #1 (canonical source:
 // docs/handoff/FamilyFlix.dc.html `genrePool`).
@@ -274,81 +275,12 @@ function dropMigration12(db: TestDb): void {
  */
 function dropMigration14(db: TestDb): void {
   // Every wind-back to before #14 is also one to before #15.
-  dropMigration15(db);
+  undoMigrationsFrom(db, 15);
   if (
     tableNames(db).includes('episodes') &&
     columnNames(db, 'episodes').includes('still_source')
   ) {
     db.prepare('ALTER TABLE episodes DROP COLUMN still_source').run();
-  }
-}
-
-/**
- * What migration #15 added, dropped: the `left_out_videos` table, only where
- * it exists, so every wind-back reads the same before #15 is written as after.
- */
-function dropMigration15(db: TestDb): void {
-  // Every wind-back to before #15 is also one to before #16.
-  dropMigration16(db);
-  db.prepare('DROP TABLE IF EXISTS left_out_videos').run();
-}
-
-/**
- * What migration #16 added, dropped: `library_folders.scanned_at`, only where
- * it exists, so every wind-back reads the same before #16 is written as after.
- */
-function dropMigration16(db: TestDb): void {
-  // Every wind-back to before #16 is also one to before #17.
-  dropMigration17(db);
-  if (
-    tableNames(db).includes('library_folders') &&
-    columnNames(db, 'library_folders').includes('scanned_at')
-  ) {
-    db.prepare('ALTER TABLE library_folders DROP COLUMN scanned_at').run();
-  }
-}
-
-/**
- * What migration #17 added, dropped: `video_quality` on movies and episodes,
- * only where it exists, so every wind-back reads the same before #17 is
- * written as after.
- */
-function dropMigration17(db: TestDb): void {
-  // Every wind-back to before #17 is also one to before #18.
-  dropMigration18(db);
-  for (const table of ['movies', 'episodes']) {
-    if (
-      tableNames(db).includes(table) &&
-      columnNames(db, table).includes('video_quality')
-    ) {
-      db.prepare(`ALTER TABLE ${table} DROP COLUMN video_quality`).run();
-    }
-  }
-}
-
-/**
- * What migration #18 added, dropped: the `fill_records` table, only where it
- * exists, so every wind-back reads the same before #18 is written as after.
- */
-function dropMigration18(db: TestDb): void {
-  // Every wind-back to before #18 is also one to before #19.
-  dropMigration19(db);
-  db.prepare('DROP TABLE IF EXISTS fill_records').run();
-}
-
-/**
- * What migration #19 added, dropped: `continue_removed_at` on movies and
- * series, only where it exists, so every wind-back reads the same before #19
- * is written as after.
- */
-function dropMigration19(db: TestDb): void {
-  for (const table of ['movies', 'series']) {
-    if (
-      tableNames(db).includes(table) &&
-      columnNames(db, table).includes('continue_removed_at')
-    ) {
-      db.prepare(`ALTER TABLE ${table} DROP COLUMN continue_removed_at`).run();
-    }
   }
 }
 
@@ -477,7 +409,7 @@ function windBackToV4(path: string): void {
  */
 function dropMigration6(db: TestDb): void {
   // Every wind-back to before #6 is also one to before #17.
-  dropMigration17(db);
+  undoMigrationsFrom(db, 17);
   for (const table of ['movies', 'series']) {
     if (
       tableNames(db).includes(table) &&

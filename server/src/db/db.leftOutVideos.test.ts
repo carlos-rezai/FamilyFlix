@@ -15,6 +15,7 @@ import { openDatabase, type SqliteDatabase } from '.';
 import { createSqliteStorage } from '../library';
 import { closeTracked, track } from '../test-support/freshStorage/freshStorage';
 import { sandboxRoot } from '../test-support/sandboxRoot/sandboxRoot';
+import { undoMigrationsFrom } from '../test-support/undoMigrationsFrom/undoMigrationsFrom';
 
 // Registered after the helpers' own hooks, so it runs first: Windows will not
 // remove a sandbox holding an open database file.
@@ -28,30 +29,14 @@ function tableNames(db: SqliteDatabase): string[] {
   ).map((row) => row.name);
 }
 
-/** A database written before migration 15: its table dropped, its version wound back. */
+/** A database written before migration 15: it undone, its version wound back. */
 function atVersion14(dbPath: string): void {
   const db = openDatabase(dbPath);
   try {
     db.prepare(
       'INSERT INTO library_folders (id, path, added_at) VALUES (?, ?, ?)'
     ).run('films', 'E:\\Movies', '2026-10-24T12:00:00.000Z');
-    db.prepare('DROP TABLE IF EXISTS left_out_videos').run();
-    // Migration 16's column too, so the wind-back reads as a version-14 one.
-    db.prepare('ALTER TABLE library_folders DROP COLUMN scanned_at').run();
-    // And migration 17's.
-    db.prepare('ALTER TABLE movies DROP COLUMN video_quality').run();
-    db.prepare('ALTER TABLE episodes DROP COLUMN video_quality').run();
-    // And migration 18's.
-    db.prepare('DROP TABLE IF EXISTS fill_records').run();
-    // And migration 19's, where they are there.
-    for (const table of ['movies', 'series']) {
-      const columns = db.pragma(`table_info(${table})`) as { name: string }[];
-      if (columns.some((c) => c.name === 'continue_removed_at')) {
-        db.prepare(
-          `ALTER TABLE ${table} DROP COLUMN continue_removed_at`
-        ).run();
-      }
-    }
+    undoMigrationsFrom(db, 15);
     db.pragma('user_version = 14');
   } finally {
     db.close();
