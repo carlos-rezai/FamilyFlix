@@ -5,32 +5,28 @@ import { LoadMessage } from '@/components';
 import { allTitlesLabel, moviePath } from '@/utils';
 import { saveFavorite } from '@/api/saveFavorite/saveFavorite';
 import { useCardPreferences } from '@/App/useCardPreferences/useCardPreferences';
-import { fetchMovieGrid, saveContinueRemoved } from '../../api/api';
+import { fetchMovieGrid } from '../../api/api';
 import { LibraryGrid } from '../../LibraryGrid/LibraryGrid';
 import { RetryableFailure } from '../../RetryableFailure/RetryableFailure';
 import { SkeletonGrid } from '../../SkeletonGrid/SkeletonGrid';
 import { useBrowseLoad } from '../../useBrowseLoad/useBrowseLoad';
-import { useContinueRemoval } from '../../useContinueRemoval/useContinueRemoval';
 import { useSettledLibraryQuery } from '../../useSettledLibraryQuery/useSettledLibraryQuery';
 import { useOptimisticSave } from '../../useOptimisticSave/useOptimisticSave';
 import { withFavoriteInList } from '../../withFavorite/withFavorite';
 import { view } from '../../view/view';
 import { ContinueRow } from '../ContinueRow/ContinueRow';
-import { continueView } from '../continueView/continueView';
 import { FavoritesRow } from '../FavoritesRow/FavoritesRow';
 import {
   FAVORITES_LIMIT,
   shelvedFavorites,
 } from '../shelvedFavorites/shelvedFavorites';
+import { useMovieContinueRow } from '../useMovieContinueRow/useMovieContinueRow';
 import { LibraryGridHeading } from '../../LibraryGridHeading/LibraryGridHeading';
 
 /** `N movies`, or `1 movie`. */
 function movieCountLabel(count: number): string {
   return `${count} ${count === 1 ? 'movie' : 'movies'}`;
 }
-
-/** A film's Continue card carries the film's own id. */
-const ownId = (cardId: string) => cardId;
 
 /**
  * Movies under the **All** **Row view**: `SeriesGrid`'s shape in films over
@@ -39,7 +35,7 @@ const ownId = (cardId: string) => cardId;
  * and the **Library grid**. A card opens the film's page; a heart saves through
  * `saveFavorite`, filled at once and put back if refused, and the shelf follows
  * it because it is read off the same loaded movies. A removal from the Continue
- * row, and its reload, are {@link useContinueRemoval}'s. A skeleton grid holds the
+ * row, and its reload, are {@link useMovieContinueRow}'s. A skeleton grid holds the
  * place until the payload lands; a search or filter that keeps nothing is a
  * no-results face, and an empty library is worded as one, as `MovieRows` has it.
  */
@@ -76,16 +72,7 @@ export function MovieGrid() {
     () => shelvedFavorites(cards).slice(0, FAVORITES_LIMIT),
     [cards]
   );
-  const continueCards = useMemo(
-    () => data?.continueWatching.map(continueView) ?? [],
-    [data]
-  );
-  const continueRemoval = useContinueRemoval({
-    cards: continueCards,
-    titleIdOf: ownId,
-    save: saveContinueRemoved,
-    reload: retry,
-  });
+  const continueRow = useMovieContinueRow(data?.continueWatching, retry);
 
   if (status === 'error') {
     return (
@@ -133,9 +120,9 @@ export function MovieGrid() {
   return (
     <section>
       <ContinueRow
-        movies={continueRemoval.cards}
+        movies={continueRow.cards}
         onOpenMovie={openMovie}
-        onRemove={continueRemoval.remove}
+        onRemove={continueRow.remove}
       />
       <FavoritesRow
         movies={favoriteCards}

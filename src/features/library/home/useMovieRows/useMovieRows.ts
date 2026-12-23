@@ -9,20 +9,18 @@ import type {
   PosterCardMovie,
 } from '@/types';
 import { saveFavorite } from '@/api/saveFavorite/saveFavorite';
-import { fetchHomePayload, saveContinueRemoved } from '../../api/api';
-import { continueView } from '../continueView/continueView';
+import { fetchHomePayload } from '../../api/api';
 import { toGenreRow } from '../toGenreRow/toGenreRow';
+import { useMovieContinueRow } from '../useMovieContinueRow/useMovieContinueRow';
 import { view } from '../../view/view';
-import { useContinueRemoval } from '../../useContinueRemoval/useContinueRemoval';
 import { useRowsLoad } from '../../useRowsLoad/useRowsLoad';
 import { useSettledLibraryQuery } from '../../useSettledLibraryQuery/useSettledLibraryQuery';
 import { withFavorite, withShelved } from '../../withFavorite/withFavorite';
 import { useCardPreferences } from '@/App/useCardPreferences/useCardPreferences';
 
-/** The home's sections as the screen renders them. */
+/** The home's poster sections as the screen renders them. */
 interface HomeSections {
   rows: GenreRowModel[];
-  continueWatching: ContinueCardMovie[];
   favorites: PosterCardMovie[];
   other: GenreRowModel | null;
 }
@@ -40,7 +38,7 @@ const NO_PAYLOAD: HomePayload = {
 };
 
 /**
- * The held payload drawn as its sections, under the **Card preferences**.
+ * The held payload drawn as its poster sections, under the **Card preferences**.
  * The shelf holds poster cards, so its movies take the same narrowing a genre
  * row's do — `view`, not a mapper of its own.
  */
@@ -50,7 +48,6 @@ function toSections(
 ): HomeSections {
   return {
     rows: payload.rows.map((row) => toGenreRow(row, preferences)),
-    continueWatching: payload.continueWatching.map(continueView),
     favorites: payload.favorites.map((movie) => view(movie, preferences)),
     other:
       payload.other === null ? null : toGenreRow(payload.other, preferences),
@@ -80,9 +77,6 @@ function withHeart(
     other: payload.other === null ? null : withFavorite(other, id, favorite)[0],
   };
 }
-
-/** A film's Continue card carries the film's own id. */
-const ownId = (cardId: string) => cardId;
 
 /** Where the load is: never both loading and errored, never rows without `ready`. */
 export type MovieRowsStatus = 'loading' | 'ready' | 'error';
@@ -133,7 +127,7 @@ export interface UseMovieRowsResult {
  * The favorite heart, and the reload a confirmed one earns so the shelf
  * settles in the server's sort and cap, are {@link useRowsLoad}'s; this hook
  * hands it the payload's `withHeart`. A removal from the Continue Watching
- * row, and its reload, are {@link useContinueRemoval}'s.
+ * row, and its reload, are {@link useMovieContinueRow}'s.
  */
 export function useMovieRows(): UseMovieRowsResult {
   const { settled, query } = useSettledLibraryQuery();
@@ -154,27 +148,22 @@ export function useMovieRows(): UseMovieRowsResult {
   // The held records drawn per render under the preference, so a flip in
   // Settings redraws what is loaded without reading the home again.
   const preferences = useCardPreferences();
-  const { rows, continueWatching, favorites, other } = useMemo(
+  const { rows, favorites, other } = useMemo(
     () => toSections(held, preferences),
     [held, preferences]
   );
 
-  const continueRemoval = useContinueRemoval({
-    cards: continueWatching,
-    titleIdOf: ownId,
-    save: saveContinueRemoved,
-    reload: retry,
-  });
+  const continueRow = useMovieContinueRow(held.continueWatching, retry);
 
   return {
     status,
     query,
     rows,
-    continueWatching: continueRemoval.cards,
+    continueWatching: continueRow.cards,
     favorites,
     other,
     retry,
     toggleFavorite,
-    removeFromContinue: continueRemoval.remove,
+    removeFromContinue: continueRow.remove,
   };
 }

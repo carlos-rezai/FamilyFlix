@@ -56,7 +56,7 @@ const wrapper = ({ children }: { children: ReactNode }) => (
   </ThemeProvider>
 );
 
-function renderRow(films: typeof FILMS | undefined = FILMS) {
+function renderRow(films: typeof FILMS | undefined) {
   const reload = vi.fn();
   const { result } = renderHook(() => useMovieContinueRow(films, reload), {
     wrapper,
@@ -66,7 +66,7 @@ function renderRow(films: typeof FILMS | undefined = FILMS) {
 
 describe('useMovieContinueRow', () => {
   it('answers the films’ cards, in the order read', () => {
-    const { row } = renderRow();
+    const { row } = renderRow(FILMS);
 
     expect(row.current.cards.map(({ id, title }) => [id, title])).toEqual([
       ['m1', 'Die Hard'],
@@ -82,7 +82,7 @@ describe('useMovieContinueRow', () => {
   });
 
   it('removes a film through its own route, then reads the body again', async () => {
-    const { row, reload } = renderRow();
+    const { row, reload } = renderRow(FILMS);
 
     act(() => row.current.remove('m1'));
 
@@ -95,7 +95,7 @@ describe('useMovieContinueRow', () => {
   });
 
   it('undoes it through the same route', async () => {
-    const { row, reload } = renderRow();
+    const { row, reload } = renderRow(FILMS);
     act(() => row.current.remove('m1'));
 
     fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
