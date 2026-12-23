@@ -4,7 +4,7 @@ import { Circle } from './CircleToggle.styles';
 
 export interface CircleToggleProps {
   /**
-   * Whether the flag is set — the filled face, and `aria-pressed` unless the
+   * Whether the flag is set: the filled face, and `aria-pressed` unless the
    * circle opens a menu.
    */
   on: boolean;

@@ -11,12 +11,12 @@ function isWatchedEcho(echoed: unknown): echoed is boolean {
 }
 
 /**
- * Saves one episode's watched flag and answers with the value that was stored
- * — `saveWatched`'s shape over the episode's route. Rejects if the save did
- * not succeed, the season page's cue to put the box back.
+ * Saves one episode's watched flag and answers with the value that was stored:
+ * `saveWatched`'s shape over the episode's route. Rejects if the save did not
+ * succeed, the season page's cue to put the mark back.
  *
- * It sits in `api/` because two features save it: the season page's watched
- * box and the player's _Play now_.
+ * It sits in `api/` because two features save it: the season page's **Watched
+ * button** and the player's _Play now_.
  */
 export function saveEpisodeWatched(
   id: string,

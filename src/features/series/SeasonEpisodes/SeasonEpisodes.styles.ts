@@ -46,7 +46,7 @@ export const Spacer = styled.span`
   flex: 1;
 `;
 
-/** The **Watched ▾** pill — a **Control**, signalling with colour. */
+/** The **Watched ▾** pill: a **Control**, signalling with colour. */
 export const WatchedPill = styled.button`
   display: inline-flex;
   align-items: center;

@@ -7,8 +7,9 @@ import { heldFetch } from './heldFetch';
  * 53, Loading states (issue #490).
  *
  * The claims the busy suites lean on: a request stays open until `respond`
- * answers it, the latest or the one numbered, a read `pass` answers is answered at once, the calls can be
- * read off the mock, and the `fetch` found is back once the block is over.
+ * answers it, the latest or the one numbered; a read `pass` answers is answered
+ * at once; the calls can be read off the mock; and the `fetch` found is back
+ * once the block is over.
  */
 const realFetch = globalThis.fetch;
 const LIST = okResponse(['Coco']);

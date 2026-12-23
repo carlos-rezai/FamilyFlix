@@ -49,11 +49,12 @@ import { stubImage } from '@/test-support/stubImage/stubImage';
  * seasons_ cards.
  *
  * Its writes flip on screen at once and flip back on refusal: the **Watched
- * button** through the shared `saveEpisodeWatched` (`POST /api/episodes/:id/watched`),
- * the menus through `POST /api/series/:id/watch-marks`. Both follow the movie's
- * rule on screen too: watched forgets the resume position.
+ * button** through the shared `saveEpisodeWatched`
+ * (`POST /api/episodes/:id/watched`), the menus through
+ * `POST /api/series/:id/watch-marks`. Both follow the movie's rule on screen
+ * too: watched forgets the resume position.
  *
- * The cards are a **Sideways move** — a `replace` — so _Back to series_ is one
+ * The cards are a **Sideways move**, a `replace`, so _Back to series_ is one
  * step to the series page however many seasons were looked at, and the page's
  * **Landing** is the series page. An unknown season is the not-found face.
  */
@@ -426,7 +427,7 @@ describe('SeasonEpisodes — the episode rows', () => {
   );
 });
 
-describe('SeasonEpisodes — the Watched button', () => {
+describe('SeasonEpisodes: the Watched button', () => {
   it('marks the episode the moment the button is pressed, and counts it', async () => {
     serve(harbor());
 
@@ -717,7 +718,7 @@ describe('SeasonEpisodes: the Watched menu', () => {
  * 88, Watched edit, Phase 5 (issue #830): each other season is the **Season
  * card** the **Series page** draws, in place of a name pill.
  */
-describe('SeasonEpisodes — Other seasons', () => {
+describe('SeasonEpisodes: Other seasons', () => {
   it('draws a card for every other season, in order, and none for this one', async () => {
     serve(harbor());
 

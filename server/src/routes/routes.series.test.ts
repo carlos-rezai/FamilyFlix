@@ -416,8 +416,8 @@ describe('POST /api/series/:id/favorite', () => {
   });
 });
 
-// 22 — Series (TV), Phase 3 (issue #193): one episode's mark, on the movie's
-// watched rule — watched forgets the resume position, unwatched clears
+// 22, Series (TV), Phase 3 (issue #193): one episode's mark, on the movie's
+// watched rule: watched forgets the resume position, unwatched clears
 // `watched` alone and keeps it. `POST /api/episodes/:id/watched { value }` is
 // the route the **Watched button** and the player's _Play now_ both write
 // through.

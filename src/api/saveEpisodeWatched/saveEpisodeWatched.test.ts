@@ -7,10 +7,10 @@ import {
 } from '@/test-support/fakeResponse/fakeResponse';
 
 /**
- * 22 — Series (TV), Phase 3 (issue #193): one episode's watched mark on the
- * wire — `POST /api/episodes/:id/watched { value }`, a **Single-signal write**
+ * 22, Series (TV), Phase 3 (issue #193): one episode's watched mark on the
+ * wire, `POST /api/episodes/:id/watched { value }`, a **Single-signal write**
  * on `saveWatched`'s shape. It sits in `api/` because two features save it:
- * the season page's watched box and the player's _Play now_.
+ * the season page's **Watched button** and the player's _Play now_.
  */
 
 let fetchMock: ReturnType<

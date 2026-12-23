@@ -33,8 +33,8 @@ const withFavorite = (held: HeldSeries, isFavorite: boolean): HeldSeries => ({
 });
 
 /**
- * The series page's read — `useSeriesRead`'s load, mapped by `seriesView` per
- * render — and its edits: the heart, on `useOptimisticEdit`, and the
+ * The series page's read, `useSeriesRead`'s load mapped by `seriesView` per
+ * render, and its edits: the heart, on `useOptimisticEdit`, and the
  * **Watched menu**'s two marks over the whole show, `useWatchedEdit`'s. Each
  * is shown at once and put back on refusal.
  */

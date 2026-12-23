@@ -20,9 +20,9 @@ import {
  * label**, then the **Watched button**.
  *
  * The props are the prototype's: `episode { season, number, title, airDate,
- * status, progress, resumeLabel, g1, g2 }` — `title`, `airDate` and
+ * status, progress, resumeLabel, g1, g2 }`, with `title`, `airDate` and
  * `resumeLabel` nullable, since the mapper has already decided what is
- * missing — plus `onOpen` and `onToggleWatched`.
+ * missing; and `onOpen` and `onToggleWatched`.
  *
  * The row is a **Card** on `PosterCard`'s pattern: `role="button"`, one tab
  * stop named for its code and title, opened by a click, Enter or Space. The
@@ -380,7 +380,7 @@ describe('EpisodeRow: the Watched button', () => {
  * The two vocabularies, read through the cascade `resolvedStyle` runs, since
  * jsdom computes no `:hover`, `:active` or `:focus-visible`. The row is a
  * **Card** — `cardLift` and `cardFocus`, not the file's own −2px lift and fill
- * change; the button is a **Control** — `controlStates('scale(.92)')`.
+ * change; the button is a **Control**: `controlStates('scale(.92)')`.
  */
 describe('EpisodeRow — hover, press and keyboard focus', () => {
   const c = theme.colors;
