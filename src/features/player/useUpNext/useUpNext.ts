@@ -1,86 +1,85 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { saveEpisodeWatched } from '@/api/saveEpisodeWatched/saveEpisodeWatched';
-import type { EpisodeRead, EpisodeRef } from '@/types';
-import {
-  moveToEpisode,
-  type SidewaysNavigate,
-} from '../moveToEpisode/moveToEpisode';
+import { saveWatched } from '@/api/saveWatched/saveWatched';
+import type { Playable } from '@/types';
+import type { Neighbour } from '../usePlaylistQueue/usePlaylistQueue';
 
-/** How close to the end of an episode the **Up next card** appears. */
+/** How close to the end of a title the **Up next card** appears. */
 const UP_NEXT_SECONDS = 15;
 
-/** What the rules read: the episode playing, and where its file is. */
+/** What the rules read: the title playing, what follows, where its file is. */
 export interface UpNextOptions {
+  /** The movie or the episode playing. */
+  playable: Playable;
   /**
-   * The episode's read, the **Neighbour episode** after it included, or absent
-   * for a film.
+   * The **Neighbour** after it: `null` when nothing follows, `undefined` while
+   * that isn't known yet.
    */
-  episode: EpisodeRead | undefined;
+  next: Neighbour | null | undefined;
   /** The **Absolute position**. */
   position: number;
   /** How long the file runs, from the **Playback read**. */
   duration: number;
   /** Whether the file has reached its end. */
   ended: boolean;
-  /** The router's navigate. */
-  navigate: SidewaysNavigate;
-  /** The player's one way out, by the **Back rule**. */
-  leave: () => void;
+  /**
+   * What the end of the file does when nothing follows; `null` for a movie
+   * opened by itself, which stays at its end.
+   */
+  onLast: (() => void) | null;
 }
 
 /** What the screen draws from, and the card's two answers. */
 export interface UpNext {
-  /** The episode the card offers, or `null` — none, or cancelled. */
-  upNext: EpisodeRef | null;
+  /** What the card offers, or `null`: nothing, not known yet, or cancelled. */
+  upNext: Neighbour | null;
   /** The whole seconds left in the file, rounded up. */
   secondsLeft: number;
   /** Whether the card is on screen. */
   showUpNext: boolean;
-  /** _Play now_: this episode marked watched, then the next one. */
+  /** _Play now_: this title marked watched, then the next one. */
   playNow: () => void;
-  /** _Cancel_: no card and no auto-play, for this episode only. */
+  /** _Cancel_: no card and no auto-play, for this title only. */
   cancel: () => void;
 }
 
 /**
- * **Up next**: what the player does at an **Episode**'s end, its rules in one
- * place. Moving on at any other moment is **Episode skip**'s (`useEpisodeSkip`).
+ * **Up next**: what the player does at a title's end, its rules in one place.
+ * Moving on at any other moment is the skip pair's.
  *
- * - The card shows while there is a **Neighbour episode** after this one, the
- *   family has not cancelled it, and 15 seconds or less of the file remain,
- *   counted rounded up, so the last fraction of a second still reads 1.
- * - _Play now_ marks this episode watched and moves on. The write is
+ * - The card shows while there is a **Neighbour** after this title, the family
+ *   has not cancelled it, and 15 seconds or less of the file remain, counted
+ *   rounded up, so the last fraction of a second still reads 1.
+ * - _Play now_ marks this title watched and moves on. The write is
  *   best-effort: the family has already moved on, and a refused one leaves
  *   nothing on this screen to put back.
- * - _Cancel_ holds for the episode it was pressed on, and no other.
- * - At the end of the file, a next episode not cancelled plays; no next
- *   episode leaves, to the season page by the **Back rule**; a cancelled one
- *   stays where it is.
- *
- * Moving on is always a **Sideways move** (`moveToEpisode`).
+ * - _Cancel_ holds for the title it was pressed on, and no other.
+ * - At the end of the file, a next title not cancelled plays; with none,
+ *   `onLast` decides; a cancelled one stays where it is.
  *
  * Only the moment the file ends decides; a change of mind after it does not.
- * The effect is keyed on `ended` alone and reads everything else through a ref
- * to the latest values, rather than listing them and re-deciding on each.
+ * A file that ends before what follows is known decides once it is, unless the
+ * family seeks back first. So the effect is keyed on those two alone and reads
+ * everything else through a ref to the latest values.
  */
 export function useUpNext({
-  episode,
+  playable,
+  next,
   position,
   duration,
   ended,
-  navigate,
-  leave,
+  onLast,
 }: UpNextOptions): UpNext {
-  const episodeId = episode?.episode.id ?? null;
-  const next = episode?.next ?? null;
+  const { kind, id } = playable;
+  const titleKey = `${kind}:${id}`;
 
-  // Cancelled *for this episode*: held against its id, so the next episode
-  // arrives uncancelled whether or not the screen is remounted for it.
+  // Cancelled *for this title*: held against its key, so the next one arrives
+  // uncancelled whether or not the screen is remounted for it.
   const [cancelledFor, setCancelledFor] = useState<string | null>(null);
-  const cancelled = episodeId !== null && cancelledFor === episodeId;
+  const cancelled = cancelledFor === titleKey;
 
-  const upNext = cancelled ? null : next;
+  const upNext = cancelled ? null : (next ?? null);
   const secondsLeft = Math.ceil(duration - position);
   const showUpNext =
     upNext !== null &&
@@ -88,37 +87,34 @@ export function useUpNext({
     secondsLeft > 0 &&
     secondsLeft <= UP_NEXT_SECONDS;
 
-  const playNext = useCallback(
-    (nextId: string) => moveToEpisode(navigate, nextId),
-    [navigate]
-  );
-
   const playNow = useCallback(() => {
-    if (episodeId === null || upNext === null) {
+    if (upNext === null) {
       return;
     }
-    saveEpisodeWatched(episodeId, true).catch(() => undefined);
-    playNext(upNext.id);
-  }, [episodeId, upNext, playNext]);
+    const save = kind === 'episode' ? saveEpisodeWatched : saveWatched;
+    save(id, true).catch(() => undefined);
+    upNext.play();
+  }, [kind, id, upNext]);
 
-  const cancel = useCallback(() => setCancelledFor(episodeId), [episodeId]);
+  const cancel = useCallback(() => setCancelledFor(titleKey), [titleKey]);
 
-  const latest = useRef({ episode, next, cancelled, playNext, leave });
-  latest.current = { episode, next, cancelled, playNext, leave };
+  const latest = useRef({ next, cancelled, onLast });
+  latest.current = { next, cancelled, onLast };
 
+  const known = next !== undefined;
   useEffect(() => {
-    const now = latest.current;
-    if (!ended || now.episode === undefined) {
+    if (!ended || !known) {
       return;
     }
-    if (now.next === null) {
-      now.leave();
+    const now = latest.current;
+    if (!now.next) {
+      now.onLast?.();
       return;
     }
     if (!now.cancelled) {
-      now.playNext(now.next.id);
+      now.next.play();
     }
-  }, [ended]);
+  }, [ended, known]);
 
   return { upNext, secondsLeft, showUpNext, playNow, cancel };
 }

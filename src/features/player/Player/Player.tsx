@@ -2,9 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import { useNavigate } from 'react-router-dom';
 
+import { useSnackbar } from '@/App/useSnackbar/useSnackbar';
 import { useGoBack } from '@/hooks/useGoBack/useGoBack';
 import type { Episode, EpisodeRead, Movie, Playable } from '@/types';
 import { formatEpisodeTag, moviePath, seasonPath } from '@/utils';
+import {
+  moveToEpisode,
+  type SidewaysNavigate,
+} from '../moveToEpisode/moveToEpisode';
 import { PlayerControls } from '../PlayerControls/PlayerControls';
 import { PlayerNotice } from '../PlayerNotice/PlayerNotice';
 import type { PlayerNoticeKind } from '../PlayerNotice/PlayerNotice';
@@ -20,7 +25,10 @@ import {
 } from '../useOpeningReads/useOpeningReads';
 import { usePlayback } from '../usePlayback/usePlayback';
 import { usePlayerKeys } from '../usePlayerKeys/usePlayerKeys';
-import type { PlaylistQueue } from '../usePlaylistQueue/usePlaylistQueue';
+import type {
+  Neighbour,
+  PlaylistQueue,
+} from '../usePlaylistQueue/usePlaylistQueue';
 import { useSubtitles } from '../useSubtitles/useSubtitles';
 import { useUpNext } from '../useUpNext/useUpNext';
 import { useWatchReporter } from '../useWatchReporter/useWatchReporter';
@@ -87,6 +95,27 @@ function episodeTitle({ series, episode }: EpisodeRead): string {
   return [series.title, code, episode.title]
     .filter((part) => part !== null && part !== '')
     .join(' · ');
+}
+
+/**
+ * What follows an episode in its own show: `null` after the last one,
+ * `undefined` until its read lands.
+ */
+function nextInShow(
+  episode: EpisodeRead | undefined,
+  navigate: SidewaysNavigate
+): Neighbour | null | undefined {
+  const next = episode?.next;
+  if (!next) {
+    return next;
+  }
+  return {
+    code: formatEpisodeTag(next),
+    title: next.title,
+    artPath: next.stillPath,
+    gradientId: next.id,
+    play: () => moveToEpisode(navigate, next.id),
+  };
 }
 
 /**
@@ -349,18 +378,31 @@ export function Player({
   // the remount a move to the next episode is.
   const { toggleFullscreen } = useFullscreen(surfaceRef);
 
-  // **Up next**: the card in an episode's last 15 seconds and what the end of
-  // its file does — the rules are the hook's; the screen draws its answer.
-  // Both follow the show, so in a playlist neither is offered an episode: the
-  // show's next one would walk the family out of the queue.
+  // After the last title of a playlist: said once, then the one way out.
+  const { notify } = useSnackbar();
+  const finishPlaylist = () => {
+    if (queue !== null && queue.name !== null) {
+      notify({ variant: 'info', message: `Finished “${queue.name}”.` });
+    }
+    leave();
+  };
+
+  // **Up next**: the card in a title's last 15 seconds and what the end of its
+  // file does. The rules are the hook's; the screen draws its answer. In a
+  // playlist it is fed the queue's **Neighbour** alone, for a movie too: the
+  // show's next episode would walk the family out of the queue. By itself, an
+  // episode follows its show and leaves after the last one, and a movie stays
+  // at its end.
   const navigate = useNavigate();
+  const ownNext = kind === 'movie' ? null : nextInShow(episode, navigate);
+  const ownLast = kind === 'movie' ? null : leave;
   const { upNext, secondsLeft, showUpNext, playNow, cancel } = useUpNext({
-    episode: queue === null ? episode : undefined,
+    playable,
+    next: queue === null ? ownNext : queue.next,
     position,
     duration,
     ended,
-    navigate,
-    leave,
+    onLast: queue === null ? ownLast : finishPlaylist,
   });
 
   // **Episode skip**: the neighbours of this episode, at any moment of it.

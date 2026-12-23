@@ -284,7 +284,7 @@ function heldPlaylist() {
 }
 
 /** The player's address, its query read as the player reads it. */
-function address() {
+function address(): Record<string, string | null> {
   return {
     path: pathname(),
     ...Object.fromEntries(new URLSearchParams(search() ?? '')),

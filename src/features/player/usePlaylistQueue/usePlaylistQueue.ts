@@ -3,22 +3,36 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 
 import { fetchPlaylist } from '@/api/fetchPlaylist/fetchPlaylist';
 import type { Playable, PlaylistDetail, QueueEntry } from '@/types';
-import { parsePlaylistPlace, playlistPath, playlistPlayPath } from '@/utils';
+import {
+  formatEpisodeTag,
+  parsePlaylistPlace,
+  playlistPath,
+  playlistPlayPath,
+} from '@/utils';
 
-/** What plays before or after the title playing. */
+/** What plays before or after the title playing, and what the card draws. */
 export interface Neighbour {
+  /** _S01E04_, or _Movie_. */
+  code: string;
+  title: string | null;
+  /** A movie's backdrop or an episode's **Still**; `null` draws the gradient. */
+  artPath: string | null;
+  /** The id its gradient is derived from: its own. */
+  gradientId: string;
   /** The **Sideways move** onto it. */
   play: () => void;
 }
 
 /** The playlist a title is played in, as the player reads it. */
 export interface PlaylistQueue {
+  /** The playlist's name; `null` until the read lands. */
+  name: string | null;
   /** _Friday family night · 3 of 9_; `null` until the read lands. */
   label: string | null;
   /** `null` at the queue's start, and until the read lands. */
   previous: Neighbour | null;
-  /** `null` at the queue's end, and until the read lands. */
-  next: Neighbour | null;
+  /** `null` at the queue's end, `undefined` until the read lands. */
+  next: Neighbour | null | undefined;
   /** The player's **Landing** in a playlist: the **Playlist page**. */
   landing: string;
 }
@@ -27,6 +41,29 @@ export interface PlaylistQueue {
 export interface PlaylistMoveState {
   /** The move is onto the title already playing: open it at its beginning. */
   fromStart: true;
+}
+
+/** What the **Up next card** draws of an entry. */
+function drawnFrom({
+  playable,
+  title,
+  episode,
+  art,
+}: QueueEntry): Omit<Neighbour, 'play'> {
+  if (episode === null) {
+    return {
+      code: 'Movie',
+      title,
+      artPath: art.backdropPath,
+      gradientId: playable.id,
+    };
+  }
+  return {
+    code: formatEpisodeTag(episode),
+    title: episode.title ? `${title} · ${episode.title}` : title,
+    artPath: episode.stillPath,
+    gradientId: playable.id,
+  };
 }
 
 const isSame = (a: Playable, b: Playable) => a.kind === b.kind && a.id === b.id;
@@ -73,7 +110,13 @@ export function usePlaylistQueue(playable: Playable): PlaylistQueue | null {
   }
   const landing = playlistPath(place.playlistId);
   if (read === null || read.playlistId !== place.playlistId) {
-    return { label: null, previous: null, next: null, landing };
+    return {
+      name: null,
+      label: null,
+      previous: null,
+      next: undefined,
+      landing,
+    };
   }
   if (read.detail === null) {
     return null;
@@ -99,6 +142,7 @@ export function usePlaylistQueue(playable: Playable): PlaylistQueue | null {
       ? { fromStart: true }
       : undefined;
     return {
+      ...drawnFrom(entry),
       play: () =>
         navigate(playlistPlayPath(place.playlistId, entry), {
           replace: true,
@@ -108,6 +152,7 @@ export function usePlaylistQueue(playable: Playable): PlaylistQueue | null {
   };
 
   return {
+    name: playlist.name,
     label: `${playlist.name} · ${index + 1} of ${queue.length}`,
     previous: neighbour(queue[index - 1]),
     next: neighbour(queue[index + 1]),

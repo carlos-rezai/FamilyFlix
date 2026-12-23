@@ -1,7 +1,7 @@
 import { Artwork } from '@/primitives';
 import { useImageFallback } from '@/hooks/useImageFallback/useImageFallback';
-import type { EpisodeRef } from '@/types';
-import { formatEpisodeTag, gradientFromId, imageUrl } from '@/utils';
+import { gradientFromId, imageUrl } from '@/utils';
+import type { Neighbour } from '../usePlaylistQueue/usePlaylistQueue';
 import {
   Actions,
   Body,
@@ -15,8 +15,8 @@ import {
 } from './UpNextCard.styles';
 
 export interface UpNextCardProps {
-  /** The **Neighbour episode** after this one, as the read names it. */
-  next: EpisodeRef;
+  /** The **Neighbour** after this title, an episode or a movie. */
+  next: Neighbour;
   /** The whole seconds left in this file, already rounded up by the caller. */
   secondsLeft: number;
   onPlayNow: () => void;
@@ -27,10 +27,10 @@ export interface UpNextCardProps {
  * The **Up next card**, drawn 1:1 from the `showNextEp` block of
  * `feat.PlayerControls.dc.html`.
  *
- * Presentational: it is told the next episode and the seconds left, and hands
- * the two presses back. The thumbnail is the next episode's **Still**, drawn as
- * an image edge to edge over its gradient, and the gradient alone when it has
- * none. When it is shown, and what a press does, are the `Player`'s.
+ * Presentational: it is told what follows and the seconds left, and hands the
+ * two presses back. The thumbnail is the **Neighbour**'s art, an episode's
+ * **Still** or a movie's backdrop, drawn as an image edge to edge over its
+ * gradient, and the gradient alone when it has none. When it is shown, and what a press does, are the `Player`'s.
  */
 export function UpNextCard({
   next,
@@ -38,20 +38,19 @@ export function UpNextCard({
   onPlayNow,
   onCancel,
 }: UpNextCardProps) {
-  const { g1, g2 } = gradientFromId(next.id);
-  const nextStillUrl = imageUrl(next.stillPath);
-  const { url: stillUrl, onError } = useImageFallback(nextStillUrl);
+  const { g1, g2 } = gradientFromId(next.gradientId);
+  const { url: artUrl, onError } = useImageFallback(imageUrl(next.artPath));
 
   return (
     <Card>
       <Thumb $g1={g1} $g2={g2} aria-hidden="true">
-        {stillUrl ? (
-          <Artwork image url={stillUrl} g1={g1} g2={g2} onError={onError} />
+        {artUrl ? (
+          <Artwork image url={artUrl} g1={g1} g2={g2} onError={onError} />
         ) : null}
       </Thumb>
       <Body>
         <Label>{`Up next · in ${secondsLeft}s`}</Label>
-        <Code>{formatEpisodeTag(next)}</Code>
+        <Code>{next.code}</Code>
         {next.title === null ? null : <Title>{next.title}</Title>}
         <Actions>
           <PlayNow type="button" onClick={onPlayNow}>
