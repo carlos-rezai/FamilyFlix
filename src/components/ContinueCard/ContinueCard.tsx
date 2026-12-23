@@ -1,4 +1,4 @@
-import type { KeyboardEvent, MouseEvent } from 'react';
+import type { KeyboardEvent, MouseEvent, Ref } from 'react';
 
 import { CloseIcon, PlayIcon, ProgressBar } from '@/primitives';
 import type { ContinueCardMovie } from '@/types';
@@ -25,6 +25,8 @@ export interface ContinueCardProps {
   editing?: boolean;
   /** Take the title out of the row. Only raised while `editing`. */
   onRemove?: () => void;
+  /** _Remove_ itself, for the row to focus. */
+  removeRef?: Ref<HTMLButtonElement>;
 }
 
 /**
@@ -49,6 +51,7 @@ export function ContinueCard({
   onOpen,
   editing = false,
   onRemove,
+  removeRef,
 }: ContinueCardProps) {
   const { url: posterUrl, onError } = useImageFallback(movie.posterUrl);
 
@@ -61,6 +64,11 @@ export function ContinueCard({
   const handleRemoveKey = (event: KeyboardEvent<HTMLButtonElement>) => {
     if (ACTIVATION_KEYS.includes(event.key)) {
       event.stopPropagation();
+    }
+    // The next card's Remove takes the focus under a key still held, and each
+    // repeat would click it: one press removes one title.
+    if (event.key === 'Enter' && event.repeat) {
+      event.preventDefault();
     }
   };
 
@@ -95,6 +103,7 @@ export function ContinueCard({
         </TrackWrap>
         {editing ? (
           <RemoveButton
+            ref={removeRef}
             label={`Remove “${movie.title}” from Continue Watching`}
             title="Remove from Continue Watching"
             size={40}

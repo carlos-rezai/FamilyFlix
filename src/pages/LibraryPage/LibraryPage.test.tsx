@@ -12,6 +12,7 @@ import { MemoryRouter } from 'react-router-dom';
 
 import LibraryPage from './LibraryPage';
 import { DisplayPreferenceProvider } from '@/App/DisplayPreferenceProvider/DisplayPreferenceProvider';
+import { SnackbarProvider } from '@/App/SnackbarProvider/SnackbarProvider';
 import { theme } from '@/styles/theme';
 import type {
   HomePayload,
@@ -116,9 +117,11 @@ function mountPage(url = '/') {
   return render(
     <MemoryRouter initialEntries={[url]}>
       <ThemeProvider theme={theme}>
-        <DisplayPreferenceProvider>
-          <LibraryPage />
-        </DisplayPreferenceProvider>
+        <SnackbarProvider>
+          <DisplayPreferenceProvider>
+            <LibraryPage />
+          </DisplayPreferenceProvider>
+        </SnackbarProvider>
       </ThemeProvider>
     </MemoryRouter>
   );
@@ -885,9 +888,11 @@ describe('LibraryPage: the Row view in the Genre pill', () => {
     const view = render(
       <MemoryRouter initialEntries={[url]}>
         <ThemeProvider theme={theme}>
-          <DisplayPreferenceProvider>
-            <LibraryPage />
-          </DisplayPreferenceProvider>
+          <SnackbarProvider>
+            <DisplayPreferenceProvider>
+              <LibraryPage />
+            </DisplayPreferenceProvider>
+          </SnackbarProvider>
         </ThemeProvider>
       </MemoryRouter>
     );
