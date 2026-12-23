@@ -2716,6 +2716,21 @@ export function createApiRouter(
     }
   });
 
+  // Turn a **Playlist**'s **Loop** on or off: exactly a boolean or `400`, an
+  // unknown playlist a `404`, and the echo.
+  router.post('/playlists/:id/loop', (req: Request<{ id: string }>, res) => {
+    const { value } = req.body as { value?: unknown };
+    if (typeof value !== 'boolean') {
+      res.status(400).json({ error: 'Body must be { value: boolean }' });
+      return;
+    }
+    if (!storage.savePlaylistLoop(req.params.id, value)) {
+      res.status(404).json({ error: `No playlist ${req.params.id}` });
+      return;
+    }
+    res.json({ value });
+  });
+
   // Move a **Playlist**'s **Playlist cursor**, or clear it with `null`, and
   // stamp when it was last played: `400` for a body that is not one, `404` for
   // an unknown playlist, with nothing written on either.

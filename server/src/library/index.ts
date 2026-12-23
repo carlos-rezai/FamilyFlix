@@ -653,6 +653,8 @@ export interface LibraryStorage {
    * library doesn't hold is refused.
    */
   savePlaylistItems(id: string, items: PlaylistItemRef[]): PlaylistItemsSaving;
+  /** Turn a playlist's **Loop** on or off: `false` for an id not held. */
+  savePlaylistLoop(id: string, loop: boolean): boolean;
   /**
    * Put a playlist's **Playlist cursor** on an entry, or clear it, and stamp
    * when it was last played: `false` for an id not held.
@@ -853,6 +855,7 @@ export function createSqliteStorage(dbPath: string): LibraryStorage {
     getPlaylist: playlists.getPlaylist,
     addPlaylist: playlists.addPlaylist,
     savePlaylistItems: playlists.savePlaylistItems,
+    savePlaylistLoop: playlists.savePlaylistLoop,
     savePlaylistCursor: playlists.savePlaylistCursor,
     reset() {
       resetDatabase(db);

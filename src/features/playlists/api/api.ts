@@ -1,3 +1,4 @@
+import { postValue } from '@/api/postValue/postValue';
 import { refusalSentence } from '@/api/refusalSentence/refusalSentence';
 import type {
   NewPlaylist,
@@ -33,6 +34,18 @@ export async function savePlaylistItems(
     throw new Error(`PUT ${endpoint} failed: ${response.status}`);
   }
   return (await response.json()) as PlaylistItemsAnswer;
+}
+
+/**
+ * Turn a playlist's **Loop** on or off, answering with what the route stored.
+ * Rejects if the save did not succeed.
+ */
+export function savePlaylistLoop(id: string, loop: boolean): Promise<boolean> {
+  return postValue(
+    `${PLAYLISTS_ENDPOINT}/${encodeURIComponent(id)}/loop`,
+    loop,
+    (echoed): echoed is boolean => typeof echoed === 'boolean'
+  );
 }
 
 /** What making a playlist came to: it, or the sentence its name is refused by. */

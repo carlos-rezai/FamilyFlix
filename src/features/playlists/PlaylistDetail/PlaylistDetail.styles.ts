@@ -1,5 +1,7 @@
 import styled from 'styled-components';
 
+import { controlStates } from '@/styles/interactionStates/interactionStates';
+
 /**
  * One centred column at the **Page measure**, the Season page's: it holds
  * itself off the sides by the room the pinned Back button needs.
@@ -20,11 +22,47 @@ export const Column = styled.div`
   overflow-wrap: anywhere;
 `;
 
-export const Meta = styled.div`
+/** The meta line, and the playlist's controls at its end. */
+export const MetaRow = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   margin: 0 0 22px;
+`;
+
+export const Meta = styled.div`
   font-family: ${({ theme }) => theme.fonts.sans};
   font-size: 15px;
   color: ${({ theme }) => theme.colors.textFaint};
+`;
+
+/** The **Loop** switch. `$on` is its accent. */
+export const LoopPill = styled.button<{ $on: boolean }>`
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 18px;
+  background: ${({ theme, $on }) =>
+    $on ? theme.colors.accentSoft : 'transparent'};
+  border: 1px solid
+    ${({ theme, $on }) => ($on ? theme.colors.accentLine : theme.colors.border)};
+  border-radius: ${({ theme }) => theme.radius.pill};
+  color: ${({ theme, $on }) =>
+    $on ? theme.colors.accent : theme.colors.textDim};
+  font-family: ${({ theme }) => theme.fonts.sans};
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+
+  ${controlStates('scale(.98)')}
+
+  &:hover:not(:disabled) {
+    border-color: ${({ theme }) => theme.colors.accentLine};
+    color: ${({ theme }) => theme.colors.accent};
+  }
 `;
 
 /** The items in playing order. */
@@ -35,6 +73,14 @@ export const Items = styled.ol`
   margin: 0;
   padding: 0;
   list-style: none;
+`;
+
+/** What happens after the last title. */
+export const Footnote = styled.div`
+  margin-top: 14px;
+  font-family: ${({ theme }) => theme.fonts.sans};
+  font-size: 14px;
+  color: ${({ theme }) => theme.colors.textFaint};
 `;
 
 export const Empty = styled.div`

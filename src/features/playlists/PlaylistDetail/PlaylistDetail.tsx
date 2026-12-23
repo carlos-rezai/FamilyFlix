@@ -1,6 +1,5 @@
 import { useNavigate, useParams } from 'react-router-dom';
 
-import { fetchPlaylist } from '@/api/fetchPlaylist/fetchPlaylist';
 import {
   BackButton,
   DetailBackdrop,
@@ -8,9 +7,8 @@ import {
   PageHeader,
   PlaylistItemRow,
 } from '@/components';
-import { useBrowseLoad } from '@/hooks/useBrowseLoad/useBrowseLoad';
 import { useGoBack } from '@/hooks/useGoBack/useGoBack';
-import { Button } from '@/primitives';
+import { Button, RepeatIcon } from '@/primitives';
 import {
   gradientFromId,
   imageUrl,
@@ -20,14 +18,31 @@ import {
 import { playlistCurrent } from '../playlistCurrent/playlistCurrent';
 import { playlistItemRow } from '../playlistItemRow/playlistItemRow';
 import { playlistMeta } from '../playlistMeta/playlistMeta';
+import { usePlaylistDetail } from '../usePlaylistDetail/usePlaylistDetail';
 import {
   Column,
   Empty,
   EmptyBody,
   EmptyTitle,
+  Footnote,
   Items,
+  LoopPill,
   Meta,
+  MetaRow,
 } from './PlaylistDetail.styles';
+
+/** The **Loop** pill's `title`, and the sentence under the items. */
+const LOOP_WORDS = {
+  on: {
+    tip: 'Looping: starts over after the last title',
+    footnote:
+      'Loop is on: after the last title it starts again from the first.',
+  },
+  off: {
+    tip: 'Loop: start over after the last title',
+    footnote: 'It plays top to bottom and stops after the last title.',
+  },
+};
 
 const BACK_LABEL = 'Back to playlists';
 
@@ -40,8 +55,9 @@ const LANDING = playlistsTabPath();
  * title's page, over the first title's **Detail backdrop**; or the empty words
  * while it holds nothing. _Play_, beside the name, runs the **Playlist queue**
  * from the top, or _Resume · 3 of 9_ from its **Playlist cursor**, and is
- * absent while the queue is empty. The row the playlist is on says so. One
- * that isn't there says so and leads back to the tab.
+ * absent while the queue is empty. The row the playlist is on says so.
+ * The **Loop** pill turns Loop on and off, and the sentence under the rows says
+ * what it does. One that isn't there says so and leads back to the tab.
  */
 export function PlaylistDetail() {
   const { id = '' } = useParams<{ id: string }>();
@@ -60,7 +76,7 @@ export function PlaylistDetail() {
 /** The playlist in whichever state its read is in. */
 function PlaylistBody({ id }: { id: string }) {
   const navigate = useNavigate();
-  const { status, data, retry } = useBrowseLoad(() => fetchPlaylist(id), id);
+  const { status, data, retry, toggleLoop } = usePlaylistDetail(id);
 
   if (status === 'loading') {
     return null;
@@ -91,6 +107,8 @@ function PlaylistBody({ id }: { id: string }) {
 
   const [first] = data.items;
   const current = playlistCurrent(data);
+  const { loop } = data.playlist;
+  const loopWords = loop ? LOOP_WORDS.on : LOOP_WORDS.off;
 
   return (
     <>
@@ -116,7 +134,19 @@ function PlaylistBody({ id }: { id: string }) {
             )
           }
         />
-        <Meta>{playlistMeta(data)}</Meta>
+        <MetaRow>
+          <Meta>{playlistMeta(data)}</Meta>
+          <LoopPill
+            type="button"
+            $on={loop}
+            aria-pressed={loop}
+            title={loopWords.tip}
+            onClick={toggleLoop}
+          >
+            <RepeatIcon size={16} />
+            <span>Loop</span>
+          </LoopPill>
+        </MetaRow>
         {data.items.length === 0 ? (
           <Empty>
             <EmptyTitle>Nothing in this playlist yet</EmptyTitle>
@@ -126,20 +156,23 @@ function PlaylistBody({ id }: { id: string }) {
             </EmptyBody>
           </Empty>
         ) : (
-          <Items>
-            {data.items.map((item, index) => {
-              const { row, path } = playlistItemRow(
-                item,
-                index,
-                item.key === current?.entry.itemKey ? current.rowLabel : null
-              );
-              return (
-                <li key={item.key}>
-                  <PlaylistItemRow item={row} onOpen={() => navigate(path)} />
-                </li>
-              );
-            })}
-          </Items>
+          <>
+            <Items>
+              {data.items.map((item, index) => {
+                const { row, path } = playlistItemRow(
+                  item,
+                  index,
+                  item.key === current?.entry.itemKey ? current.rowLabel : null
+                );
+                return (
+                  <li key={item.key}>
+                    <PlaylistItemRow item={row} onOpen={() => navigate(path)} />
+                  </li>
+                );
+              })}
+            </Items>
+            <Footnote>{loopWords.footnote}</Footnote>
+          </>
         )}
       </Column>
     </>

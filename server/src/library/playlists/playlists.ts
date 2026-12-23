@@ -40,6 +40,8 @@ export interface PlaylistsRepository {
   addPlaylist(input: NewPlaylist): PlaylistMaking;
   /** The whole list, in order, in place of the one it had. */
   savePlaylistItems(id: string, items: PlaylistItemRef[]): PlaylistItemsSaving;
+  /** Turns **Loop** on or off; `false` for a playlist not held. */
+  savePlaylistLoop(id: string, loop: boolean): boolean;
   /** Stamps last played at too; `false` for a playlist not held. */
   savePlaylistCursor(id: string, cursor: PlaylistCursor | null): boolean;
 }
@@ -204,6 +206,7 @@ export function createPlaylists(db: SqliteDatabase): PlaylistsRepository {
     'DELETE FROM playlist_items WHERE playlist_id = ?'
   );
 
+  const updateLoop = db.prepare('UPDATE playlists SET loop = ? WHERE id = ?');
   const updateCursor = db.prepare(
     `UPDATE playlists
      SET cursor_item_key = ?, cursor_episode_id = ?, last_played_at = ?
@@ -345,6 +348,9 @@ export function createPlaylists(db: SqliteDatabase): PlaylistsRepository {
     },
     savePlaylistItems(id, items) {
       return savePlaylistItems(id, items);
+    },
+    savePlaylistLoop(id, loop) {
+      return updateLoop.run(loop ? 1 : 0, id).changes > 0;
     },
     savePlaylistCursor(id, cursor) {
       const { changes } = updateCursor.run(

@@ -37,9 +37,9 @@ export interface PlaylistQueue {
   name: string | null;
   /** _Friday family night · 3 of 9_; `null` until the read lands. */
   label: string | null;
-  /** `null` at the queue's start, and until the read lands. */
+  /** `null` at the queue's start without **Loop**, and until the read lands. */
   previous: Neighbour | null;
-  /** `null` at the queue's end, `undefined` until the read lands. */
+  /** `null` at the queue's end without **Loop**, `undefined` until the read lands. */
   next: Neighbour | null | undefined;
   /** The player's **Landing** in a playlist: the **Playlist page**. */
   landing: string;
@@ -51,7 +51,7 @@ export interface PlaylistQueue {
   /**
    * The title is finished: its file ended with no move to follow, or it was
    * left past the **Finish threshold**. The cursor goes onto the next entry, or
-   * clears after the last, unless a move has decided it.
+   * clears after the last without **Loop**, unless a move has decided it.
    */
   onFinished: (options?: PostOptions) => void;
 }
@@ -102,6 +102,19 @@ function drawnFrom({
     artPath: episode.stillPath,
     gradientId: playable.id,
   };
+}
+
+/**
+ * The entry at `index`, one step past either end at most: with **Loop** on the
+ * two ends meet, so a queue of one leads onto itself.
+ */
+function entryAt(
+  { playlist, queue }: PlaylistDetail,
+  index: number
+): QueueEntry | undefined {
+  return playlist.loop
+    ? queue[(index + queue.length) % queue.length]
+    : queue[index];
 }
 
 /** Best-effort, as every write the player makes: never the film's to wait on. */
@@ -220,7 +233,7 @@ export function usePlaylistQueue(playable: Playable): PlaylistQueue | null {
     if (detail === null || current === undefined || visit.decided) {
       return;
     }
-    const after = detail.queue[index + 1];
+    const after = entryAt(detail, index + 1);
     decide(after === undefined ? null : playlistCursorOf(after), options);
   };
   const landing = playlistPath(place.playlistId);
@@ -265,8 +278,8 @@ export function usePlaylistQueue(playable: Playable): PlaylistQueue | null {
   return {
     name: playlist.name,
     label: `${playlist.name} · ${index + 1} of ${queue.length}`,
-    previous: neighbour(queue[index - 1]),
-    next: neighbour(queue[index + 1]),
+    previous: neighbour(entryAt(detail, index - 1)),
+    next: neighbour(entryAt(detail, index + 1)),
     landing,
     onWatched,
     onFinished,

@@ -317,6 +317,8 @@ export interface PlaylistCardPlaylist {
   name: string;
   /** _3 titles · 5h 10m_, or _Empty_. */
   meta: string;
+  /** Its **Loop** is on. */
+  loop: boolean;
   /** The first four titles', in playing order; empty for an empty playlist. */
   collage: PosterCollageTile[];
 }

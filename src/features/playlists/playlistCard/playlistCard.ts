@@ -7,6 +7,7 @@ export function playlistCard(summary: PlaylistSummary): PlaylistCardPlaylist {
   return {
     name: summary.playlist.name,
     meta: playlistMeta(summary),
+    loop: summary.playlist.loop,
     collage: summary.collage.map(({ titleId, posterPath }) => ({
       posterUrl: imageUrl(posterPath),
       ...gradientFromId(titleId),

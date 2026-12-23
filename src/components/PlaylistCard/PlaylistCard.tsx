@@ -28,7 +28,7 @@ export interface PlaylistCardProps {
  * `PosterCard` precedent.
  */
 export function PlaylistCard({ playlist, onOpen }: PlaylistCardProps) {
-  const { name, meta, collage } = playlist;
+  const { name, meta, loop, collage } = playlist;
 
   return (
     <Root
@@ -48,7 +48,7 @@ export function PlaylistCard({ playlist, onOpen }: PlaylistCardProps) {
         )}
         <Scrim />
         <TagCorner>
-          <PlaylistTag />
+          <PlaylistTag loop={loop} />
         </TagCorner>
         <Words>
           <Name>{name}</Name>
