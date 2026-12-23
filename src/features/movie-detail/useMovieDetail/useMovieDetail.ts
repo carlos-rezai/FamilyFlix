@@ -4,7 +4,12 @@ import type { Movie, MovieDetailModel, WatchState } from '@/types';
 import { fetchMovie } from '@/api/fetchMovie/fetchMovie';
 import { saveFavorite } from '@/api/saveFavorite/saveFavorite';
 import { saveWatched } from '@/api/saveWatched/saveWatched';
-import { toRatingUnits } from '@/utils';
+import {
+  toRatingUnits,
+  watchStateOf,
+  withWatchMark,
+  withWatchState,
+} from '@/utils';
 import { restoreWatchState, saveRating } from '../api/api';
 import { detailView } from '../detailView/detailView';
 import { useOptimisticEdit } from '@/hooks/useOptimisticEdit/useOptimisticEdit';
@@ -59,41 +64,6 @@ export type UseMovieDetailResult = MovieDetailState & {
    */
   rate: (percent: number | null) => void;
 };
-
-/**
- * The record marked by the movie's watched rule: watched forgets the resume
- * position — the repository's convention — and unwatched keeps it, so the
- * button must not keep offering a 52:00 the server has already discarded.
- */
-function withWatched(movie: Movie, watched: boolean): Movie {
-  if (watched) {
-    return {
-      ...movie,
-      watched: true,
-      resumePositionSeconds: 0,
-      status: 'watched',
-    };
-  }
-  return {
-    ...movie,
-    watched: false,
-    status: movie.resumePositionSeconds > 0 ? 'in-progress' : 'unwatched',
-  };
-}
-
-/** The record's **Watch state**: what a watched mark costs. */
-function watchStateOf(movie: Movie): WatchState {
-  const { watched, resumePositionSeconds, lastWatchedAt } = movie;
-  return { watched, resumePositionSeconds, lastWatchedAt };
-}
-
-/** The record with its **Watch state** set to `state`, its Status following. */
-function withWatchState(movie: Movie, state: WatchState): Movie {
-  return {
-    ...withWatched({ ...movie, ...state }, state.watched),
-    resumePositionSeconds: state.resumePositionSeconds,
-  };
-}
 
 /** The record with the favorite flag set. */
 function withFavorite(movie: Movie, isFavorite: boolean): Movie {
@@ -213,7 +183,7 @@ export function useMovieDetail(id: string): UseMovieDetailResult {
         capture: () => null,
         apply: withWatchState,
         // Told, not captured: `edit` holds the record from before the mark.
-        restore: (current) => withWatched(current, true),
+        restore: (current) => withWatchMark(current, 'watched'),
         save: (movieId, state) =>
           restoreWatchState(movieId, state).then(() => state),
       });
@@ -240,7 +210,8 @@ export function useMovieDetail(id: string): UseMovieDetailResult {
     edit({
       next: !movie.watched,
       capture: watchStateOf,
-      apply: withWatched,
+      apply: (current, watched) =>
+        withWatchMark(current, watched ? 'watched' : 'unwatched'),
       restore: withWatchState,
       save: async (movieId, watched) => {
         const saved = await saveWatched(movieId, watched);
