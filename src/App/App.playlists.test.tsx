@@ -1,12 +1,14 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 
 import App from './App';
+import type { LibraryTab } from '@/types';
 import {
   LocationProbe,
   pathname,
+  url,
 } from '@/test-support/LocationProbe/LocationProbe';
 import {
   createdResponse,
@@ -15,28 +17,37 @@ import {
 import {
   emptyPlaylistDetailJson,
   makePlaylist,
+  playlistSummaryJson,
 } from '@/test-support/makePlaylist/makePlaylist';
 import { makeSettings } from '@/test-support/makeSettings/makeSettings';
 
 /**
  * 89, Playlists, Phase 2 (issue #837): the Playlists tab and the **Playlist
  * page** through the real route table, from the third pill to a made
- * playlist's page.
+ * playlist's page. Issue #838: the header's search over the names, and
+ * _Start on: Playlists_.
  */
 
+/** What `GET /api/settings` answers as the **Start tab**. */
+let startTab: LibraryTab;
+/** What `GET /api/playlists` answers. */
+let listed: unknown[];
+
 beforeEach(() => {
+  startTab = 'movies';
+  listed = [];
   vi.stubGlobal(
     'fetch',
     vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (url === '/api/settings') {
-        return Promise.resolve(okResponse(makeSettings()));
+        return Promise.resolve(okResponse(makeSettings({ startTab })));
       }
       if (url === '/api/playlists') {
         return Promise.resolve(
           init?.method === 'POST'
             ? createdResponse(makePlaylist({ id: 'made', name: 'Friday' }))
-            : okResponse([])
+            : okResponse(listed)
         );
       }
       if (url === '/api/playlists/made') {
@@ -113,5 +124,65 @@ describe('App: the Playlists tab', () => {
     ).toBeDefined();
     expect(screen.getByText('Nothing in this playlist yet')).toBeDefined();
     expect(pathname()).toBe('/playlist/made');
+  });
+});
+
+describe('App: a search on the Playlists tab', () => {
+  it('narrows the cards as it settles, says when none matches, and gives them back', async () => {
+    listed = [
+      playlistSummaryJson('sun', 'Sunday'),
+      playlistSummaryJson('fri', 'Friday family night'),
+    ];
+    renderApp('/?tab=playlists');
+    const sunday = () => screen.queryByRole('button', { name: /“Sunday”/ });
+    const friday = () => screen.queryByRole('button', { name: /“Friday/ });
+    await screen.findByRole('button', { name: /“Sunday”/ });
+    const box = screen.getByRole('textbox', { name: 'Search your playlists' });
+
+    await userEvent.type(box, 'friday');
+    await waitFor(() => expect(sunday()).toBeNull());
+    expect(friday()).not.toBeNull();
+
+    await userEvent.type(box, 'zebra');
+    expect(
+      await screen.findByText('No playlist matches “fridayzebra”.')
+    ).toBeDefined();
+    expect(friday()).toBeNull();
+
+    await userEvent.clear(box);
+    await waitFor(() => expect(sunday()).not.toBeNull());
+    expect(friday()).not.toBeNull();
+  });
+});
+
+describe('App: Start on Playlists', () => {
+  it('opens on the Playlists tab with no playlist made', async () => {
+    startTab = 'playlists';
+    renderApp('/');
+
+    expect(await screen.findByText('No playlists yet')).toBeDefined();
+    expect(url()).toBe('/?tab=playlists');
+    expect(
+      within(await tabs())
+        .getByRole('button', { name: 'Playlists' })
+        .getAttribute('aria-pressed')
+    ).toBe('true');
+  });
+
+  it('offers in Settings the very tabs the library draws', async () => {
+    const names = (group: HTMLElement) =>
+      within(group)
+        .getAllByRole('button')
+        .map((button) => button.textContent);
+    const library = renderApp('/?tab=playlists');
+    const drawn = names(await tabs());
+    library.unmount();
+
+    renderApp('/settings');
+
+    expect(
+      names(await screen.findByRole('group', { name: 'Start on' }))
+    ).toEqual(drawn);
+    expect(drawn).toContain('Playlists');
   });
 });

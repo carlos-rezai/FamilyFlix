@@ -331,11 +331,14 @@ describe('DisplaySection — Fill in ratings from TMDB, the Toggle', () => {
  * until it lands**. A refused save puts the old pill back; no snackbar on
  * either outcome. The row knows nothing of the library, so an empty one
  * draws it all the same.
+ *
+ * 89, Playlists, Phase 2 (issue #838): Playlists is a third pill, and the
+ * line names it.
  */
 const START_ROUTE = '/api/settings/start-tab';
 const START_TITLE = 'Start on';
 const START_LINE =
-  'Which shelf FamilyFlix opens on. You can still switch between Movies and Series at the top of the library.';
+  'Which shelf FamilyFlix opens on. You can still switch between Movies, Series and Playlists at the top of the library.';
 
 /** Wraps the shared stub so the start-tab route answers, or refuses. */
 function answerStartTab(outcome: 'keep' | 'refuse') {
@@ -370,10 +373,11 @@ function postedStartTabs(): unknown[] {
     );
 }
 
-const pill = (name: 'Movies' | 'Series') =>
-  screen.findByRole('button', { name });
+type StartPill = 'Movies' | 'Series' | 'Playlists';
 
-const pressed = async (name: 'Movies' | 'Series') =>
+const pill = (name: StartPill) => screen.findByRole('button', { name });
+
+const pressed = async (name: StartPill) =>
   (await pill(name)).getAttribute('aria-pressed');
 
 describe('DisplaySection: Start on, the copy', () => {
@@ -438,6 +442,18 @@ describe('DisplaySection: Start on, the Pill tabs', () => {
     expect(await pressed('Series')).toBe('true');
     expect(await pressed('Movies')).toBe('false');
     await waitFor(() => expect(postedStartTabs()).toEqual(['series']));
+  });
+
+  it('posts Playlists when its pill is pressed, and keeps it pressed', async () => {
+    answerStartTab('keep');
+    const user = userEvent.setup();
+    renderSection();
+
+    await user.click(await pill('Playlists'));
+
+    await waitFor(() => expect(postedStartTabs()).toEqual(['playlists']));
+    expect(await pressed('Playlists')).toBe('true');
+    expect(await pressed('Movies')).toBe('false');
   });
 
   it('presses the old pill again when the save is refused', async () => {

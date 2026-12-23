@@ -304,6 +304,31 @@ describe('GenrePage — without a tab', () => {
   });
 });
 
+// 89, Playlists, Phase 2 (issue #838): a playlist has no genre, so the tab
+// that is no kind of title reads as Movies.
+describe('GenrePage — under ?tab=playlists', () => {
+  it('is the movie page: the movie read, cards to the movie', async () => {
+    renderPage('/genre/Action?tab=playlists');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Northwind' }));
+
+    await waitFor(() => expect(pathname()).toBe('/movie/a1'));
+    expect(requests().map((url) => url.split('?')[0])).toEqual([
+      '/api/genre/Action',
+    ]);
+  });
+
+  it('steps Back to the Movies tab when nothing is behind it', async () => {
+    renderPage('/genre/Action?tab=playlists');
+    await screen.findByRole('button', { name: 'Northwind' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+
+    await waitFor(() => expect(pathname()).toBe('/'));
+    expect(search()).toBe('');
+  });
+});
+
 // 80, Second genre, Phase 3 (issue #753): under the Series tab the **Then
 // pill** reads the series `next` route, and switching tabs reads that tab's
 // **Next genres** again.

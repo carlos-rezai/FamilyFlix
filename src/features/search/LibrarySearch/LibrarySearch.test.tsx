@@ -235,3 +235,33 @@ describe('LibrarySearch — the Series tab', () => {
     ).toBeNull();
   });
 });
+
+/**
+ * 89, Playlists, Phase 2 (issue #838): the Playlists tab keeps the box, which
+ * looks at playlist names.
+ */
+describe('LibrarySearch — the Playlists tab', () => {
+  const playlistsBox = () =>
+    screen.getByRole('textbox', {
+      name: 'Search your playlists',
+    }) as HTMLInputElement;
+
+  it('reads Search your playlists there, filled from the URL', () => {
+    renderSearch(['/?tab=playlists&q=friday']);
+
+    expect(playlistsBox().placeholder).toBe('Search your playlists');
+    expect(playlistsBox().value).toBe('friday');
+    expect(screen.getAllByRole('textbox')).toHaveLength(1);
+  });
+
+  it('writes the settled term beside the tab', () => {
+    renderSearch(['/?tab=playlists']);
+
+    fireEvent.change(playlistsBox(), { target: { value: 'friday' } });
+    wait(DEBOUNCE_MS);
+
+    const written = new URLSearchParams(String(currentUrl()).split('?')[1]);
+    expect(written.get('q')).toBe('friday');
+    expect(written.get('tab')).toBe('playlists');
+  });
+});

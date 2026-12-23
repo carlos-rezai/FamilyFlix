@@ -26,6 +26,9 @@ import {
  * 89, Playlists, Phase 2 (issue #837): the Playlists tab's body. The cards in
  * the order made, or the empty state; and _New playlist_, whose dialog says
  * what is wrong with a name and whose made playlist opens its page.
+ *
+ * Issue #838: the search on the URL narrows the cards by name, and one that
+ * finds none says so.
  */
 
 const BLANK = 'Give the playlist a name.';
@@ -61,9 +64,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function renderGrid() {
+function renderGrid(entry = '/?tab=playlists') {
   return render(
-    <MemoryRouter initialEntries={['/?tab=playlists']}>
+    <MemoryRouter initialEntries={[entry]}>
       <ThemeProvider theme={theme}>
         <SnackbarProvider>
           <PlaylistGrid />
@@ -150,6 +153,44 @@ describe('PlaylistGrid: the cards', () => {
       await user.tab();
       expect(document.activeElement).toBe(card);
     }
+  });
+});
+
+describe('PlaylistGrid: a search', () => {
+  beforeEach(() => {
+    listed = [
+      playlistSummaryJson('sun', 'Sunday'),
+      playlistSummaryJson('fri', 'Friday family night', 3),
+      playlistSummaryJson('fam', 'Family Christmas', 1),
+    ];
+  });
+
+  it('narrows the cards to the names holding the term, whatever the case, in their order', async () => {
+    renderGrid('/?tab=playlists&q=fAMily');
+
+    await screen.findByRole('button', { name: /Friday family night/ });
+    expect(cards().map((card) => card.getAttribute('aria-label'))).toEqual([
+      'Playlist “Friday family night”, 3 titles',
+      'Playlist “Family Christmas”, 1 title',
+    ]);
+  });
+
+  it('says none matches, not that none is made, and still offers New playlist', async () => {
+    renderGrid('/?tab=playlists&q=zebra');
+
+    expect(await screen.findByText('Nothing here')).toBeDefined();
+    expect(screen.getByText('No playlist matches “zebra”.')).toBeDefined();
+    expect(screen.queryByRole('button', { name: /^Playlist “/ })).toBeNull();
+    expect(screen.queryByText('No playlists yet')).toBeNull();
+    expect(screen.getByRole('button', { name: 'New playlist' })).toBeDefined();
+  });
+
+  it('with none made, says that none is made rather than that none matches', async () => {
+    listed = [];
+    renderGrid('/?tab=playlists&q=zebra');
+
+    expect(await screen.findByText('No playlists yet')).toBeDefined();
+    expect(screen.queryByText(/No playlist matches/)).toBeNull();
   });
 });
 

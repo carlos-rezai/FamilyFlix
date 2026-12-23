@@ -107,6 +107,21 @@ describe('StartTabGate', () => {
     expect(drawnAt.every((at) => at === '/?tab=series')).toBe(true);
   });
 
+  // 89, Playlists, Phase 2 (issue #838).
+  it('with Playlists stored, first draws its children on the Playlists tab, never on bare /', async () => {
+    const answer = servePending();
+
+    renderGate();
+    await act(async () => {
+      answer(okResponse(makeSettings({ startTab: 'playlists' })));
+    });
+
+    expect(await screen.findByText('browse home')).toBeDefined();
+    expect(url()).toBe('/?tab=playlists');
+    expect(drawnAt.length).toBeGreaterThan(0);
+    expect(drawnAt.every((at) => at === '/?tab=playlists')).toBe(true);
+  });
+
   it('draws its children on bare / once a refused read settles', async () => {
     const answer = servePending();
 

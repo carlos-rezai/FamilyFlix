@@ -1713,6 +1713,17 @@ describe('POST /api/settings/start-tab', () => {
     expect((await readSettings(baseUrl)).startTab).toBe('series');
   });
 
+  // 89, Playlists, Phase 2 (issue #838): the third Library tab is stored too.
+  it('stores playlists, echoed and on the next GET', async () => {
+    const { baseUrl } = freshApi();
+
+    const response = await postStartTab(baseUrl, { value: 'playlists' });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ value: 'playlists' });
+    expect((await readSettings(baseUrl)).startTab).toBe('playlists');
+  });
+
   it('shows movies on the next GET after series', async () => {
     const { baseUrl } = freshApi();
     await postStartTab(baseUrl, { value: 'series' });

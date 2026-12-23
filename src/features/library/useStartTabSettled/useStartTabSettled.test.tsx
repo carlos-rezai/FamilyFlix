@@ -164,6 +164,22 @@ describe('useStartTabSettled: on the Launch entry', () => {
     expect(url()).toBe('/?tab=series');
   });
 
+  // 89, Playlists, Phase 2 (issue #838): the third **Library tab**.
+  it('lands on the Playlists tab by a replace, with no entry behind it', async () => {
+    serveStartTab('playlists');
+
+    renderAt('/');
+
+    await waitFor(() => {
+      expect(allowed()).toBe('true');
+    });
+    expect(url()).toBe('/?tab=playlists');
+    expect(navigationType()).toBe('REPLACE');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(url()).toBe('/?tab=playlists');
+  });
+
   it('is on the Series tab by the time it answers true', async () => {
     // The browse home may not draw a single Movies frame first.
     const answer = servePending();
