@@ -11,6 +11,42 @@ Newest entry first.
 
 ---
 
+## 2026-12-22: Episode skip, the build (issues 806 to 811)
+
+Six slices under `issue-loop`, `4185a4ec` to `93413294`: the prototype, four
+RED and GREEN pairs, then the end-to-end spec. Step 68 stays 🚧 until the
+refactor. **14387 tests pass across 1059 files** (one skipped);
+`tsc -b --force` is clean and `npm run e2e` passes its four specs.
+
+### What shipped
+
+- **806**: the pair in `feat.PlayerControls.dc.html`, `episodeBefore` and
+  `skipToEpisode` in `FamilyFlix.dc.html`, and `COMPONENT-SPEC.md`.
+- **807**: `PreviousIcon` and `NextIcon`, `useEpisodeSkip`, the pair in the
+  transport row, _Next episode_ working off the `next` already on the wire.
+- **808**: `NextEpisodeRef` renamed `EpisodeRef`, `selectPreviousEpisode`,
+  `previous` on `GET /api/episodes/:id`; _Previous episode_ works.
+- **809**: `n` and `p` in `usePlayerKeys`.
+- **810**: the way out past the **Finish threshold**, in `useWatchReporter`.
+- **811**: `e2e/specs/episodeSkip.spec.ts`. Tidewater's two episodes, Next,
+  Previous, one Back to the Season page, each episode paused once seen
+  playing, so Up next can't do the button's work.
+
+### What a later session should know
+
+- **_Next episode_ never means _Play now_.** It marks nothing watched; the
+  way out decides, as it does for Back.
+- **Previous crosses into Season 0**, because it is Next's exact inverse.
+- **The pair is disabled, not absent**, unlike CC and the Audio picker: an
+  absent Previous would slide in under the pointer after the first Next.
+- **`n` and `p` alone ignore a held key's repeats.**
+- **810 changes movies too**: a film paused in its credits, or left within
+  5 seconds of a **Watch tick**, used to stay part-watched.
+- **Accepted**: Next near the end of an episode under 5 minutes can leave it
+  part-watched on **Continue Watching**.
+
+---
+
 ## 2026-12-18: Library tree, the refactor (issue 804)
 
 Thirty-one commits against `docs/refactor-plans/85-library-tree-refactor.md`,

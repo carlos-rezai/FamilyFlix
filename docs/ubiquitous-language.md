@@ -1507,11 +1507,13 @@ library, Library folders, Sync and the Export dialog.
 Design log 86: step 68, initiative `episode-skip`. Changing episode without
 leaving the player.
 
-| Term                         | Definition                                                                                                                                                                                                                                                                                                                             | Aliases to avoid                                     |
-| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| **Episode skip** (new)       | The player's _Previous episode_ and _Next episode_ buttons, after _Forward 10s_ in the transport row, and their keys `p` and `n` (`useEpisodeSkip`): each a **Sideways move** to a **Neighbour episode**. Drawn for every **Episode**, disabled where there is no neighbour, absent for a **Movie**. Marks nothing **Watched** itself. | skip (alone), track skip, previous/next track        |
-| **Neighbour episodes** (new) | The **Episode** before and the one after the one playing, in series order: season, then number, across seasons, watched or not, Season 0 first. `previous` and `next` on the player's episode read, each an `EpisodeRef` or `null`.                                                                                                    | adjacent episodes, siblings, next episode (for this) |
-| **Up next card** (updated)   | Since log 86 it names the **Neighbour episode** after this one, not the **Next episode** _Resume_ plays; its _Cancel_ stops the auto-play and leaves **Episode skip** working.                                                                                                                                                         |                                                      |
+| Term                           | Definition                                                                                                                                                                                                                                                                                                                             | Aliases to avoid                                     |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| **Episode skip** (new)         | The player's _Previous episode_ and _Next episode_ buttons, after _Forward 10s_ in the transport row, and their keys `p` and `n` (`useEpisodeSkip`): each a **Sideways move** to a **Neighbour episode**. Drawn for every **Episode**, disabled where there is no neighbour, absent for a **Movie**. Marks nothing **Watched** itself. | skip (alone), track skip, previous/next track        |
+| **Neighbour episodes** (new)   | The **Episode** before and the one after the one playing, in series order: season, then number, across seasons, watched or not, Season 0 first. `previous` and `next` on the player's episode read, each an `EpisodeRef` or `null`.                                                                                                    | adjacent episodes, siblings, next episode (for this) |
+| **Up next card** (updated)     | Since log 86 it names the **Neighbour episode** after this one, not the **Next episode** _Resume_ plays; its _Cancel_ stops the auto-play and leaves **Episode skip** working.                                                                                                                                                         |                                                      |
+| **Finish threshold** (updated) | Since log 86, on the way out past 95% a title is **Watched** if it was watched at all in this sitting: a **Watch tick** already written, or 5 seconds moved since it started playing. How long ago the last tick was doesn't matter. Opened there and left at once, nothing is written.                                                |                                                      |
+| **Sideways move** (updated)    | Since log 86 **Episode skip** is its third caller. In the player every one goes through `moveToEpisode`.                                                                                                                                                                                                                               |                                                      |
 
 ## Relationships
 
@@ -3326,8 +3328,9 @@ Hard` gets found and `Die Hard\extras` doesn't become a second film."
   with a third shape is two rules", when it kept the **Fresh homes** as
   pushes. The **Sideways move** is a third shape all the same, named rather
   than hidden: arriving pushes, leaving steps, moving within a screen
-  replaces. Two callers — _Other seasons_ and the **Up next card** — and a
-  third would need the same argument.
+  replaces. Two callers at first, _Other seasons_ and the **Up next card**,
+  and a third would need the same argument: **Episode skip** made it (log 86
+  Q8). A fourth would too.
 - **The prototype's _Cancel_ auto-played anyway (new):** the container's timer
   plays the next episode at the end whether or not the **Up next card** was
   cancelled. That is the simulation; log 22 Q45 makes _Cancel_ cancel.

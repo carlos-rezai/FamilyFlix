@@ -259,6 +259,15 @@ electron/.ffmpeg/ffmpeg.exe -i release/smoke.mp4 -c:v libx265 -c:a copy release/
       _Scan all folders_ and rate it: its row of
       `<sandbox>\_meta\familyflix-library.csv` reads `720p` in the _Quality_
       cell after _Runtime_.
+- [ ] Episode skip, on a show of two seasons: open an episode of season 1
+      midway, go fullscreen, and pick an audio track and subtitles by hand
+      where it has them. Press _Next episode_: the next one plays, still in
+      fullscreen, with both picks. _Previous episode_ gives back the place.
+      `n` and `p` do the same, and holding `n` moves one episode. The last of
+      season 1 goes on to the first of season 2. _Previous episode_ is
+      disabled at the show's first episode and _Next episode_ at its last.
+      One Back reaches the Season page. Pause an episode in its credits and
+      leave: it is ticked watched. A movie draws neither button.
 
 ## 6. The slot over the default
 
