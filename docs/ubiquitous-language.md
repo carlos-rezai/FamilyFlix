@@ -1528,8 +1528,31 @@ Continue Watching row without finishing them.
 | **Continue Watching row** (updated) | Since log 87, the **In-progress** titles not **Removed from Continue**: `continueOnly` on the movie query, once `inProgressOnly`.                                                                                                                                                                                                                                                                                                                |                              |
 | **Continue card** (updated)         | Since log 87, a `div` with the button role, as the **Poster card** is, because in **Continue edit** it holds a button of its own.                                                                                                                                                                                                                                                                                                                |                              |
 
+## Watched edit
+
+Design log 88: step 70, initiative `watched-edit`. Marks that read at a glance,
+cover more than one episode, and can be taken back.
+
+| Term                      | Definition                                                                                                                                                                                                                              | Aliases to avoid                   |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| **Watch state** (new)     | What playing or marking leaves on a **Movie** or **Episode**, as one value: **Watched**, **Resume position** and **Last watched at**. What Undo puts back. `WatchState` in code; **Status** is derived from its first two.              | watch trio, progress, snapshot     |
+| **Watch mark** (new)      | What a press asks of one or more **Episodes** of one **Series**: `watched`, `unwatched` or `reset`. Only an episode whose **Status** or **Resume position** it would alter is changed; `watched` never touches one already **Watched**. | flag, toggle, bulk action          |
+| **Watched button** (new)  | The round 36px **Control** on an **Episode row**, drawing its **Status**: an empty ring, a ring filled to the **Resume position**, or a filled disc with a check. One press flips **Watched**. `WatchedButton` in code.                 | checkbox, tick box, watched box    |
+| **Episode menu** (new)    | The ⋯ **Menu** on an **Episode row**: _Mark as watched_ or _Mark as unwatched_, _Mark everything up to here as watched_, and, while **In-progress**, _Start over_.                                                                      | row menu, context menu             |
+| **Watched menu** (new)    | The **Menu** that marks or resets a whole **Season** or **Series**: opened by the **Watched ▾** pill on the **Season page** and by the check circle on the **Series page**.                                                             | mark menu, bulk menu               |
+| **Watched reset** (new)   | The `reset` **Watch mark** over a **Season** or **Series**: every episode unwatched with no **Resume position**. _Reset season_ and _Reset all seasons_ on screen; **Last watched at** stays.                                           | reset (alone), clear, unwatch all  |
+| **Start over** (new)      | The `reset` **Watch mark** on one **In-progress** episode. It plays nothing.                                                                                                                                                            | restart, replay                    |
+| **Up to here** (new)      | The regular **Episodes** of a **Series** up to and including one, across **Seasons**, Season 0 left out; from a special, the specials up to it. `episodesUpTo` in code.                                                                 | previous episodes, watched through |
+| **Undo notice** (new)     | An **Actionable snackbar** offering _Undo_ that its own screen takes off, after 7s or on leaving. `useUndoNotice` in code, for a **Watch mark**, a movie's check and a removal in **Continue edit**.                                    | undo toast, timed snackbar         |
+| **Episode row** (updated) | Since log 88 it ends in the **Watched button** and the **Episode menu**, in place of the watched box.                                                                                                                                   |                                    |
+| **Season page** (updated) | Since log 88 the count line ends in **Watched ▾**, in place of _Mark season watched_, and _Other seasons_ are **Season cards**, not pills.                                                                                              |                                    |
+| **Series page** (updated) | Since log 88 its check circle opens the **Watched menu**; the accent wash still says every episode is watched.                                                                                                                          |                                    |
+
 ## Relationships
 
+- A **Watch mark** covers episodes of exactly one **Series**, in one request that writes all of them or none, and is answered with the changed episodes' earlier **Watch states** (new, log 88).
+- Every **Watch mark** from a **Menu** raises an **Undo notice**; the **Watched button** and the **Movie detail page**'s check raise one only when the press costs a **Resume position** (new, log 88).
+- At most one **Watch mark** can be undone at a time: a new mark on the page takes the last **Undo notice** off (new, log 88).
 - Under **Lead genre only** a title with genres is in exactly one **Genre row** per tab, its **Lead genre**'s; a title with none is in the **Other row**, as before (new, log 81).
 - A star strip and its **Score label** read the same **Points**: each star fills `starFill` of itself and the label prints the same value, so a strip can never fill past the number beside it (new, log 82).
 
@@ -1752,7 +1775,7 @@ Continue Watching row without finishing them.
 - A **Poster** has exactly one stored picture, within its **Art box**, drawn by both its **Poster card** and its detail poster frame; there is no second, card-sized copy (new, log 77).
 - An **Episode** has at most two **Neighbour episodes**, always of its own **Series**; each is the other's inverse, so _Previous episode_ undoes _Next episode_ (new, log 86).
 - A title is **Removed from Continue** until it is watched again; a removal touches no **Resume position**, no **Watched** flag and no **Last watched at**, and removing an **Episode continue card** removes its whole **Series** (new, log 87).
-- Each removal raises one **Actionable snackbar** with _Undo_, which `useContinueRemoval` takes off itself after 7s or when its body unmounts; the **Snackbar stack**'s own timing rule is unchanged (new, log 87).
+- Each removal raises one **Undo notice**, which goes after 7s or when its body unmounts; the **Snackbar stack**'s own timing rule is unchanged (new, log 87).
 
 ## Example dialogue
 
@@ -2609,6 +2632,17 @@ Hard` gets found and `Die Hard\extras` doesn't become a second film."
 > **Dev:** "And when he watches S02E05 next month?"
 > **Domain expert:** "The first **Watch tick** brings the show back, and its card
 > is S02E04 again, the earliest part-watched one."
+
+> **Dev:** "Mum has seen the first two seasons elsewhere and is halfway through
+> S02E08. What does _Mark everything up to here_ on it change?"
+> **Domain expert:** "Every regular episode through S02E08 that isn't **Watched**
+> yet. The specials aren't **Up to here**, so they stay as they are."
+> **Dev:** "And if she meant S02E07?"
+> **Domain expert:** "_Undo_. Each changed episode gets its **Watch state** back,
+> S02E08's **Resume position** included."
+> **Dev:** "Is a **Watched reset** the same as marking unwatched?"
+> **Domain expert:** "No. Unwatched clears the flag and leaves a position alone.
+> A reset clears both."
 
 ## Flagged ambiguities
 
@@ -3709,3 +3743,11 @@ Hard` gets found and `Die Hard\extras` doesn't become a second film."
 - **"In-progress" is not "in the row" (new):** until log 87 the two were the
   same set. **In-progress** is a **Status**; the **Continue Watching row** holds
   those not **Removed from Continue**.
+- **"Reset" is two things (new):** a **Factory reset** erases the library; a
+  **Watched reset** clears a season's or a show's marks and can be undone. Say
+  either in full; a bare _Reset_ is only a button's word.
+- **"Mark" and "state" (new):** a **Watch mark** is what a press asks for, a
+  **Watch state** what is stored. A **Watch tick** is neither: it is the
+  player's write.
+- **"Start over" doesn't play (new):** it clears an episode's **Resume
+  position** and stays on the **Season page**.

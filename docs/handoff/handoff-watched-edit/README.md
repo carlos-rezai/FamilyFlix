@@ -1,5 +1,15 @@
 # Watched edit: handoff
 
+> **Grilled in [design log 88](../../design-logs/88-watched-edit.md)
+> (2026-12-23).** Where this proposal and the log differ, the log wins. The
+> main differences: the menus are the existing `Menu`, not a new `ActionMenu`;
+> one `watch-marks` route replaces the season and series ones, and a
+> `watch-states` route is Undo; marking watched does stamp **Last watched at**;
+> _up to here_ leaves the specials out; a press that costs a **Resume position**
+> offers Undo, on the round button and on the Movie detail page's check; a new
+> mark takes the last Undo off. Phase 1 carries the prototype as the log amends
+> it.
+
 Initiative `watched-edit`, proposed step 70. A **Claude Design** handoff, written
 before the `grill-me`. It is a proposal: everything under _Open questions_ is the
 grill's to settle, and the rules in the first sections are what the prototype does
