@@ -16,7 +16,7 @@ import { useUndoNotice } from '@/hooks/useUndoNotice/useUndoNotice';
 import { withWatchMark, withWatchState } from '@/utils';
 import { saveWatchMark, saveWatchStates } from '../api/api';
 import { episodesUpTo } from '../episodesUpTo/episodesUpTo';
-import { patchEpisodes, restoreEpisodes } from '../markEpisodes/markEpisodes';
+import { patchEpisodes, restoreEpisodes } from '../patchEpisodes/patchEpisodes';
 import type { HeldSeries } from '../useSeriesRead/useSeriesRead';
 
 export interface UseWatchedEditResult {

@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { makeSeriesDetail } from '@/test-support/makeSeriesDetail/makeSeriesDetail';
 import { withWatchMark } from '@/utils';
 import type { HeldSeries } from '../useSeriesRead/useSeriesRead';
-import { patchEpisodes } from './markEpisodes';
+import { patchEpisodes } from './patchEpisodes';
 
 /**
  * What both series pages draw before a save answers: the held read patched
