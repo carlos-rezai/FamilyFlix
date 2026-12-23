@@ -28,6 +28,10 @@ export interface UseWatchedEditResult {
   toggleEpisode: (episodeId: string) => void;
   /** What one episode's **Episode menu** offers, in order. */
   menuItemsFor: (episodeId: string) => EpisodeMenuItem[];
+  /** The **Watched menu**: mark every episode of season `number` watched. */
+  markAll: (number: number) => void;
+  /** The **Watched reset** over season `number`. */
+  resetAll: (number: number) => void;
 }
 
 /** The **Watch mark** a watched flag stands for. */
@@ -44,18 +48,24 @@ const markedMessage: Record<WatchMark, (count: number) => string> = {
   reset: (count) => `Cleared the progress of ${episodes(count)}.`,
 };
 
+/** What it says of a **Watched reset**, where **Start over** clears progress. */
+const resetMessage = (count: number) => `Reset ${episodes(count)}.`;
+
+const ALL_WATCHED = 'Every episode is already watched.';
+const NOTHING_TO_RESET = 'Nothing to reset.';
 const NOTHING_UP_TO_HERE = 'Everything up to here is already watched.';
 
 /**
- * The marks made from one episode, over the held series read: each shown at
- * once and, if the save is refused, what it marked put back in silence. The **Episode
- * menu**'s go through the series' marks route and, once stored, raise an **Undo
+ * The marks made from one episode or over a whole season, on the held series
+ * read: each shown at once and, if the save is refused, what it marked put back
+ * in silence. The **Episode menu**'s and the **Watched menu**'s go through the series' marks route and, once stored, raise an **Undo
  * notice**; so does the **Watched button**'s over an episode in progress, whose
  * **Resume position** it costs. Its other presses go through the episode's own
  * route, in silence.
  *
- * Marking everything **Up to here** is about the episodes not yet **Watched**;
- * with none, a plain notice says so and nothing is sent.
+ * A mark over many is about the episodes it would change: marking **Up to here**
+ * or a season, those not yet **Watched**; a **Watched reset**, those **Watched**
+ * or holding a position. With none, a plain notice says so and nothing is sent.
  *
  * Every press takes the standing notice off, and only the latest may raise one:
  * an older mark's earlier states no longer describe the screen.
@@ -133,18 +143,31 @@ export function useWatchedEdit(
 
   /** A mark that can be undone, through the series' marks route. */
   const markWithUndo = useCallback(
-    (targets: Episode[], as: WatchMark) => {
+    (
+      targets: Episode[],
+      as: WatchMark,
+      message: (count: number) => string = markedMessage[as]
+    ) => {
       const pressed = press();
       mark(targets, as, async (seriesId) => {
         const ids = targets.map((episode) => episode.id);
         const before = await saveWatchMark(seriesId, ids, as);
         if (before.length > 0 && pressed === latestPress.current) {
-          raise(markedMessage[as](before.length), () => undo(before, as));
+          raise(message(before.length), () => undo(before, as));
         }
         return as;
       });
     },
     [press, mark, raise, undo]
+  );
+
+  /** A press with nothing to change: a plain notice, and nothing is sent. */
+  const sayNothingToDo = useCallback(
+    (message: string) => {
+      press();
+      notify({ variant: 'info', message });
+    },
+    [press, notify]
   );
 
   const markUpTo = useCallback(
@@ -153,13 +176,53 @@ export function useWatchedEdit(
         (episode) => !episode.watched
       );
       if (unwatched.length === 0) {
-        press();
-        notify({ variant: 'info', message: NOTHING_UP_TO_HERE });
+        sayNothingToDo(NOTHING_UP_TO_HERE);
         return;
       }
       markWithUndo(unwatched, 'watched');
     },
-    [detail, press, notify, markWithUndo]
+    [detail, sayNothingToDo, markWithUndo]
+  );
+
+  const seasonEpisodes = useCallback(
+    (number: number) =>
+      detail?.seasons.find((season) => season.number === number)?.episodes ??
+      [],
+    [detail]
+  );
+
+  const markAll = useCallback(
+    (number: number) => {
+      const all = seasonEpisodes(number);
+      if (all.length === 0) {
+        return;
+      }
+      const unwatched = all.filter((episode) => !episode.watched);
+      if (unwatched.length === 0) {
+        sayNothingToDo(ALL_WATCHED);
+        return;
+      }
+      markWithUndo(unwatched, 'watched');
+    },
+    [seasonEpisodes, sayNothingToDo, markWithUndo]
+  );
+
+  const resetAll = useCallback(
+    (number: number) => {
+      const all = seasonEpisodes(number);
+      if (all.length === 0) {
+        return;
+      }
+      const touched = all.filter(
+        (episode) => episode.watched || episode.resumePositionSeconds > 0
+      );
+      if (touched.length === 0) {
+        sayNothingToDo(NOTHING_TO_RESET);
+        return;
+      }
+      markWithUndo(touched, 'reset', resetMessage);
+    },
+    [seasonEpisodes, sayNothingToDo, markWithUndo]
   );
 
   const toggleEpisode = useCallback(
@@ -207,5 +270,5 @@ export function useWatchedEdit(
     [episodeOf, markWithUndo, markUpTo]
   );
 
-  return { toggleEpisode, menuItemsFor };
+  return { toggleEpisode, menuItemsFor, markAll, resetAll };
 }

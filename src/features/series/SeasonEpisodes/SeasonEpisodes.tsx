@@ -4,6 +4,7 @@ import {
   BackButton,
   DetailBackdrop,
   EpisodeRow,
+  MenuItem,
   PageHeader,
 } from '@/components';
 import { Button } from '@/primitives';
@@ -16,7 +17,9 @@ import {
   CountRow,
   CountText,
   Spacer,
-  ToggleAllButton,
+  WatchedMenu,
+  WatchedPill,
+  Caret,
   EpisodeList,
   OtherSeasons,
   OtherSeasonsHeading,
@@ -36,13 +39,13 @@ const SKELETON_ROWS = 4;
  * The season page's organism — `page.SeasonPage` over the series read:
  * the series' **Detail backdrop**, as the **Series page** draws it, under
  * _Back to series_, the show's title over _Season N_, the _Resume E04_ /
- * _Play E01_ button, the count line with _Mark season watched_, one **Episode
+ * _Play E01_ button, the count line with the **Watched menu**, one **Episode
  * row** per episode, and the _Other seasons_ pills. Everything it draws was
  * decided by `seasonView`.
  *
- * The **Watched button**, the **Episode menu** and the season button mark at once and put back on
- * refusal. The pills are a **Sideways move** — a `replace` — so Back is one step to the
- * series page, which is also the page's **Landing**. The play button and a
+ * The **Watched button**, the **Episode menu** and the **Watched menu** mark at
+ * once and put back on refusal. The pills are a **Sideways move** — a `replace`
+ * — so Back is one step to the series page, which is also the page's **Landing**. The play button and a
  * row open the player on their episode, as a push.
  *
  * The backdrop is drawn once decoded (`useDecodedArt`), as the **Series page**
@@ -152,9 +155,23 @@ function SeasonBody() {
           <CountText aria-hidden="true">·</CountText>
           <CountText>{season.watchedLabel}</CountText>
           <Spacer />
-          <ToggleAllButton type="button" onClick={view.toggleSeason}>
-            {season.toggleAllLabel}
-          </ToggleAllButton>
+          <WatchedMenu
+            trigger={(props) => (
+              <WatchedPill type="button" {...props}>
+                Watched<Caret aria-hidden="true">▾</Caret>
+              </WatchedPill>
+            )}
+          >
+            <MenuItem onSelect={() => view.markAll(season.seasonNumber)}>
+              Mark season as watched
+            </MenuItem>
+            <MenuItem
+              danger
+              onSelect={() => view.resetAll(season.seasonNumber)}
+            >
+              Reset season
+            </MenuItem>
+          </WatchedMenu>
         </CountRow>
 
         <EpisodeList>

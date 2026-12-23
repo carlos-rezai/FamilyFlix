@@ -318,12 +318,6 @@ export interface LibraryStorage {
    */
   setEpisodeWatched(id: string, value: boolean): boolean;
   /**
-   * {@link setEpisodeWatched} over every episode of one season. Answers
-   * whether the series holds that season — `false` for an unknown series, a
-   * movie's id among them, or a season with no episodes.
-   */
-  setSeasonWatched(seriesId: string, season: number, value: boolean): boolean;
-  /**
    * {@link setEpisodeWatched} over every episode of the series. Answers
    * whether the series holds an episode — `false` for an unknown series, a
    * movie's id among them, or a series with none.
@@ -751,7 +745,6 @@ export function createSqliteStorage(dbPath: string): LibraryStorage {
     ),
     setEpisodeResumePoint: onEpisode(seriesWatch.setEpisodeResumePoint),
     setEpisodeWatched: onEpisode(seriesWatch.setEpisodeWatched),
-    setSeasonWatched: onTitle(seriesWatch.setSeasonWatched),
     setSeriesWatched: onTitle(seriesWatch.setSeriesWatched),
     markEpisodes: onTitle(seriesWatch.markEpisodes),
     restoreEpisodes: onTitle(seriesWatch.restoreEpisodes),

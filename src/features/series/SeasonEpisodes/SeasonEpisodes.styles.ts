@@ -1,6 +1,7 @@
 import styled from 'styled-components';
 
-import { LoadMessage } from '@/components';
+import { LoadMessage, Menu } from '@/components';
+import { Panel } from '@/components/Menu/Menu.styles';
 import { Skeleton } from '@/primitives';
 import { controlStates } from '@/styles/interactionStates/interactionStates';
 
@@ -46,13 +47,26 @@ export const Spacer = styled.span`
   flex: 1;
 `;
 
-/** _Mark season watched_ — a **Control**, signalling with colour. */
-export const ToggleAllButton = styled.button`
+/** The **Watched menu**: 240px at least, 6px under its pill. */
+export const WatchedMenu = styled(Menu)`
+  flex: 0 0 auto;
+
+  ${Panel} {
+    top: calc(100% + 6px);
+    min-width: 240px;
+  }
+`;
+
+/** The **Watched ▾** pill — a **Control**, signalling with colour. */
+export const WatchedPill = styled.button`
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   height: 38px;
   padding: 0 16px;
   background: transparent;
   border: 1px solid ${({ theme }) => theme.colors.border};
-  border-radius: 9px;
+  border-radius: ${({ theme }) => theme.radius.pill};
   color: ${({ theme }) => theme.colors.textDim};
   font-family: ${({ theme }) => theme.fonts.sans};
   font-size: 14px;
@@ -62,9 +76,14 @@ export const ToggleAllButton = styled.button`
   ${controlStates('scale(.98)')}
 
   &:hover:not(:disabled) {
-    border-color: ${({ theme }) => theme.colors.textFaint};
-    color: ${({ theme }) => theme.colors.text};
+    border-color: ${({ theme }) => theme.colors.accentLine};
+    color: ${({ theme }) => theme.colors.accent};
   }
+`;
+
+/** The pill's ▾. */
+export const Caret = styled.span`
+  color: ${({ theme }) => theme.colors.textFaint};
 `;
 
 export const EpisodeList = styled.div`

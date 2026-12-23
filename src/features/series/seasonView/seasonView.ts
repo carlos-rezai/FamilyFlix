@@ -118,7 +118,6 @@ export function seasonView(
   const { g1, g2 } = gradientFromId(series.id);
   const total = season.episodes.length;
   const watched = season.episodes.filter((episode) => episode.watched).length;
-  const allWatched = total > 0 && watched === total;
 
   return {
     seriesId: series.id,
@@ -132,10 +131,6 @@ export function seasonView(
     playEpisodeId: playEpisodeOf(season)?.id ?? null,
     countLabel: `${total} ${total === 1 ? 'episode' : 'episodes'}`,
     watchedLabel: `${watched} watched`,
-    allWatched,
-    toggleAllLabel: allWatched
-      ? 'Mark season unwatched'
-      : 'Mark season watched',
     episodes: season.episodes.map((episode) => toEpisodeModel(episode, g1, g2)),
     otherSeasons: detail.seasons
       .filter((candidate) => candidate.number !== season.number)

@@ -306,9 +306,6 @@ export interface SeasonPageModel {
   countLabel: string;
   /** `3 watched`. */
   watchedLabel: string;
-  allWatched: boolean;
-  /** _Mark season watched_ / _Mark season unwatched_. */
-  toggleAllLabel: string;
   episodes: SeasonEpisodeModel[];
   otherSeasons: OtherSeasonModel[];
 }

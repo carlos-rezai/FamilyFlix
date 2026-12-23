@@ -589,7 +589,7 @@ describe('SeasonEpisodes: the Watched menu', () => {
     openWatchedMenu();
 
     expect(pill().getAttribute('aria-expanded')).toBe('true');
-    expect(resolvedStyle(screen.getByRole('menu')).right).toBe('0px');
+    expect(resolvedStyle(screen.getByRole('menu')).right).toBe('0');
   });
 
   it.each<[string, WatchStatus]>([
