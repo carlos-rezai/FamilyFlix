@@ -16,6 +16,7 @@ import {
   HeartIcon,
   HeartOutlineIcon,
 } from '@/primitives';
+import { AddToPlaylist } from '@/features/playlists/AddToPlaylist/AddToPlaylist';
 import { useDecodedArt } from '@/hooks/useDecodedArt/useDecodedArt';
 import { useImageFallback } from '@/hooks/useImageFallback/useImageFallback';
 import { episodePlayPath, seasonPath } from '@/utils';
@@ -67,9 +68,10 @@ const FAVORITE_TIP = {
  *
  * Under the hero, the Seasons grid: one Season card per season, each opening
  * its season page. Beside the button, two circles: the check, which opens the
- * **Watched menu** over the whole show, then the series' heart. Each edit is
- * shown at once, put back if the save is refused. The button opens the player
- * on the episode it names, as a push.
+ * **Watched menu** over the whole show, then the series' heart; after them the
+ * **Playlist button**, for the whole show. Each edit is shown at once, put back
+ * if the save is refused. The play button opens the player on the episode it
+ * names, as a push.
  *
  * The backdrop is drawn once decoded (`useDecodedArt`): the gradient alone
  * until then, then the whole picture, never in bands; one warmed from its card
@@ -206,6 +208,10 @@ export function SeriesDetail() {
                   <HeartOutlineIcon size={HEART_SIZE} />
                 )}
               </CircleToggle>
+              <AddToPlaylist
+                item={{ kind: 'series', seriesId: series.id }}
+                title={series.title}
+              />
               <Progress>{series.progressLabel}</Progress>
             </ActionRow>
 

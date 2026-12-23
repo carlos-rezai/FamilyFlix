@@ -5,6 +5,7 @@ import {
   MenuItem,
   PlaylistButton,
   PlaylistNameModal,
+  type PlaylistButtonProps,
 } from '@/components';
 import { useActionNotice } from '@/hooks/useActionNotice/useActionNotice';
 import type { PlaylistItemRef } from '@/types';
@@ -17,6 +18,8 @@ export interface AddToPlaylistProps {
   item: PlaylistItemRef;
   /** The title as a notice names it. */
   title: string;
+  /** The button's shape; `round` by default. */
+  variant?: PlaylistButtonProps['variant'];
 }
 
 /**
@@ -25,7 +28,11 @@ export interface AddToPlaylistProps {
  * playlist…_, which makes one holding it and stays on the page, its notice
  * offering _Open_.
  */
-export function AddToPlaylist({ item, title }: AddToPlaylistProps) {
+export function AddToPlaylist({
+  item,
+  title,
+  variant = 'round',
+}: AddToPlaylistProps) {
   const navigate = useNavigate();
   const { ticks, press, addMade } = usePlaylistPresses(item);
   const { raise } = useActionNotice('Open');
@@ -42,7 +49,7 @@ export function AddToPlaylist({ item, title }: AddToPlaylistProps) {
   return (
     <>
       <PlaylistButton
-        variant="round"
+        variant={variant}
         inCount={ticks.filter(({ holds }) => holds).length}
       >
         {ticks.map((tick) => (

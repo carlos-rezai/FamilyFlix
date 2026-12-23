@@ -9,6 +9,7 @@ import {
   SeasonCard,
 } from '@/components';
 import { Button } from '@/primitives';
+import { AddToPlaylist } from '@/features/playlists/AddToPlaylist/AddToPlaylist';
 import { useDecodedArt } from '@/hooks/useDecodedArt/useDecodedArt';
 import { useGoBack } from '@/hooks/useGoBack/useGoBack';
 import { episodePlayPath, range, seasonPath, seriesPath } from '@/utils';
@@ -39,9 +40,9 @@ const SKELETON_ROWS = 4;
  * The season page's organism — `page.SeasonPage` over the series read:
  * the series' **Detail backdrop**, as the **Series page** draws it, under
  * _Back to series_, the show's title over _Season N_, the _Resume E04_ /
- * _Play E01_ button, the count line with the **Watched menu**, one **Episode
- * row** per episode, and the _Other seasons_ cards. Everything it draws was
- * decided by `seasonView`.
+ * _Play E01_ button, the count line with the season's **Playlist
+ * button** and the **Watched menu**, one **Episode row** per episode, and the
+ * _Other seasons_ cards. Everything it draws was decided by `seasonView`.
  *
  * The **Watched button**, the **Episode menu** and the **Watched menu** mark at
  * once and put back on refusal. The cards are a **Sideways move**, a
@@ -156,6 +157,15 @@ function SeasonBody() {
           <CountText aria-hidden="true">·</CountText>
           <CountText>{season.watchedLabel}</CountText>
           <Spacer />
+          <AddToPlaylist
+            variant="pill"
+            item={{
+              kind: 'season',
+              seriesId: season.seriesId,
+              season: season.seasonNumber,
+            }}
+            title={`${season.seriesTitle} · ${season.seasonLabel}`}
+          />
           <WatchedMenu
             shieldsPage
             trigger={(props) => (

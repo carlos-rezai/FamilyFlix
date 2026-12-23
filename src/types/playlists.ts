@@ -22,7 +22,7 @@ export interface Playlist {
   id: string;
   name: string;
   loop: boolean;
-  /** In playing order. */
+  /** In playing order, a season with no episodes left included. */
   items: PlaylistItemRef[];
   /** `null` until it is played. */
   cursor: PlaylistCursor | null;
@@ -49,6 +49,7 @@ export interface PlaylistArt {
 /** A playlist as the tab's card and the **Playlist page** read it. */
 export interface PlaylistSummary {
   playlist: Playlist;
+  /** The titles shown: a season with no episodes left is not. */
   titleCount: number;
   /** The known runtimes added up; `null` when none is known. */
   runtimeMinutes: number | null;
@@ -76,7 +77,7 @@ export interface PlaylistItem {
 
 /** One playlist in full: what the **Playlist page** reads. */
 export interface PlaylistDetail extends PlaylistSummary {
-  /** In playing order. */
+  /** In playing order, but for a season with no episodes left. */
   items: PlaylistItem[];
 }
 

@@ -93,6 +93,13 @@ function toListItem(row: ItemRow): PlaylistItem {
   };
 }
 
+/**
+ * Whether the reads show an item: all but a season with no episodes left, which
+ * stays in the stored list and is back when an episode is.
+ */
+const isShown = ({ ref, episodeCount }: PlaylistItem): boolean =>
+  ref.kind !== 'season' || episodeCount !== 0;
+
 /** The known runtimes added up, or `null` when none is known. */
 function totalRuntime(items: PlaylistItem[]): number | null {
   const known = items.flatMap(({ runtimeMinutes }) => runtimeMinutes ?? []);
@@ -157,13 +164,14 @@ export function createPlaylists(db: SqliteDatabase): PlaylistsRepository {
   );
 
   function toDetail(row: PlaylistRow): PlaylistDetail {
-    const items = (selectItems.all(row.id) as ItemRow[]).map(toListItem);
+    const stored = (selectItems.all(row.id) as ItemRow[]).map(toListItem);
+    const items = stored.filter(isShown);
     return {
       playlist: {
         id: row.id,
         name: row.name,
         loop: row.loop === 1,
-        items: items.map(({ ref }) => ref),
+        items: stored.map(({ ref }) => ref),
         cursor:
           row.cursor_item_key === null
             ? null

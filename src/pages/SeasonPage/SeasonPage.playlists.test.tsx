@@ -150,6 +150,15 @@ describe('SeasonPage: the Playlist button', () => {
     expect(pathname()).toBe('/series/harbor/season/2');
   });
 
+  it('shuts on a press outside, which does nothing else', async () => {
+    await userEvent.click(await loadPage());
+
+    await userEvent.click(screen.getByRole('button', { name: /^S01/ }));
+
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(pathname()).toBe('/series/harbor/season/2');
+  });
+
   it('is used by keyboard, focus coming back to it, and Watched is next', async () => {
     const button = await loadPage();
     const user = userEvent.setup();
