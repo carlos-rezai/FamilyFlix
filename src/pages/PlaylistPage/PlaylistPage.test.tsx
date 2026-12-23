@@ -45,7 +45,8 @@ import { gradientFromId } from '@/utils';
  * _Play_ runs the **Playlist queue** from the top. Phase 6 (issue #844): a
  * started playlist says _Resume_ and plays from its cursor, and the row it is on
  * says so. Phase 7 (issue #846): the **Loop** switch, and the sentence under the
- * items that says what it does.
+ * items that says what it does. Phase 8 (issue #847): each row has its ⋯, whose
+ * own suite is `PlaylistPage.edit.test.tsx`.
  */
 
 const SUNDAY = playlistDetailJson(
@@ -287,7 +288,7 @@ describe('PlaylistPage: the rows', () => {
     expect(navigationType()).toBe('PUSH');
   });
 
-  it('reaches Back, Loop, then each row in order, by Tab, and opens one on Enter', async () => {
+  it('reaches Back, Loop, then each row and its ⋯ in order, by Tab, and opens one on Enter', async () => {
     await renderMixed();
     const user = userEvent.setup();
 
@@ -302,7 +303,13 @@ describe('PlaylistPage: the rows', () => {
     for (const name of [SEASON, HEAT, SERIES, RONIN]) {
       await user.tab();
       expect(document.activeElement).toBe(row(name));
+      await user.tab();
+      expect(document.activeElement?.getAttribute('aria-label')).toMatch(
+        /^More for /
+      );
     }
+    await user.tab({ shift: true });
+    expect(document.activeElement).toBe(row(RONIN));
     await user.keyboard('{Enter}');
 
     await waitFor(() => expect(url()).toBe('/movie/m2'));

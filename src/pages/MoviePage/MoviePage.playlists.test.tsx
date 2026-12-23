@@ -32,6 +32,8 @@ import type { NewPlaylist, Playlist, PlaylistItemRef } from '@/types';
  * the film or takes it out at once, the saves going out one at a time, each
  * with the whole list; and _New playlist…_ makes one holding it, whose notice
  * offers _Open_. Driven at the page, so which unit reads and saves is free.
+ * Phase 8 (issue #847): an add and a remove each say so, offering _Undo_, whose
+ * own suite is `MoviePage.playlistUndo.test.tsx`.
  */
 
 const NONE = 'Add to playlist';
@@ -249,7 +251,7 @@ describe('MoviePage: the Playlist button', () => {
 });
 
 describe('MoviePage: a press on a playlist', () => {
-  it('adds the film at the end at once, offering no Undo', async () => {
+  it('adds the film at the end at once, offering Undo once saved', async () => {
     await loadPage();
 
     await press('Sunday');
@@ -261,10 +263,11 @@ describe('MoviePage: a press on a playlist', () => {
     await saves[0].accept();
 
     expect(says()).toBe('In 3 playlists');
-    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+    expect(await screen.findByText('Added “Heat” to “Sunday”.')).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeDefined();
   });
 
-  it('takes the film out at once, leaving the others in their order', async () => {
+  it('takes the film out at once, the others in their order, offering Undo once saved', async () => {
     await loadPage();
 
     await press('Friday');
@@ -276,7 +279,10 @@ describe('MoviePage: a press on a playlist', () => {
     await saves[0].accept();
 
     expect(says()).toBe('In 1 playlist');
-    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+    expect(
+      await screen.findByText('Removed “Heat” from “Friday”.')
+    ).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeDefined();
   });
 
   it('sends one save at a time, in the order pressed, each shown at once', async () => {

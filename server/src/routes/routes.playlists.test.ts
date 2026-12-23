@@ -13,7 +13,8 @@
 // (issue #842): the detail answers the **Playlist queue**, worked out on every
 // read. Phase 6 (issue #844): `POST /api/playlists/:id/cursor` keeps the place,
 // and stamps when it was last played. Phase 7 (issue #846):
-// `POST /api/playlists/:id/loop` keeps the **Loop** switch.
+// `POST /api/playlists/:id/loop` keeps the **Loop** switch. Phase 8 (issue
+// #847): `PUT /api/playlists/:id` puts a whole playlist back, for an _Undo_.
 
 import express from 'express';
 import { mkdirSync } from 'node:fs';
@@ -1323,5 +1324,222 @@ describe('POST /api/playlists/:id/loop', () => {
     await expectRefusal(await postLoop(baseUrl, 'gone', { value: true }), 404);
 
     expect((await readDetail(baseUrl, friday.id)).playlist).toEqual(friday);
+  });
+});
+
+describe('PUT /api/playlists/:id', () => {
+  const putBack = (baseUrl: string, id: string, body: unknown) =>
+    fetch(`${baseUrl}/api/playlists/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+
+  const post = async (url: string, value: unknown) => {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ value }),
+    });
+    expect(response.status).toBe(200);
+  };
+
+  /** Puts a playlist back, which must be accepted, and answers it. */
+  async function restore(baseUrl: string, whole: Playlist): Promise<Playlist> {
+    const response = await putBack(baseUrl, whole.id, whole);
+    expect(response.status).toBe(200);
+    return (await response.json()) as Playlist;
+  }
+
+  /** Whether the playlist's cursor is in its queue. */
+  const started = ({ playlist: { cursor }, queue }: PlaylistDetailRead) =>
+    queue.some(
+      ({ itemKey, playable }) =>
+        itemKey === cursor?.itemKey &&
+        (playable.kind === 'episode' ? playable.id : null) === cursor.episodeId
+    );
+
+  /**
+   * _Friday_, looping: _Ronin_, season 1 of _Harbor & Vine_, _Heat_ and season
+   * 2, on the second episode of season 1; beside it _Sunday_, of _Heat_.
+   */
+  async function startedFriday() {
+    const { storage, baseUrl } = freshApi();
+    const [heat, ronin, amelie] = seedFilms(storage);
+    const seriesId = seedHarbor(storage);
+    const first: PlaylistItemRef = { kind: 'season', seriesId, season: 1 };
+    const second: PlaylistItemRef = { kind: 'season', seriesId, season: 2 };
+    const { id } = await make(baseUrl, 'Friday', [ronin, first, heat, second]);
+    const sunday = await make(baseUrl, 'Sunday', [heat]);
+    const { queue } = await readDetail(baseUrl, id);
+    const { itemKey, playable } = queue[2];
+    await post(`${baseUrl}/api/playlists/${id}/loop`, true);
+    await post(`${baseUrl}/api/playlists/${id}/cursor`, {
+      itemKey,
+      episodeId: playable.id,
+    });
+
+    /** Writes the items, and answers the playlist as it was. */
+    const edit = async (items: PlaylistItemRef[]): Promise<Playlist> => {
+      const response = await putItems(baseUrl, id, { items });
+      expect(response.status).toBe(200);
+      return ((await response.json()) as { before: Playlist }).before;
+    };
+    const read = () => readDetail(baseUrl, id);
+    const friday = await read();
+    return {
+      storage,
+      baseUrl,
+      id,
+      seriesId,
+      heat,
+      ronin,
+      amelie,
+      first,
+      second,
+      sunday,
+      friday,
+      edit,
+      read,
+    };
+  }
+
+  it('puts back the order and the place, and starts it again', async () => {
+    const { baseUrl, heat, ronin, second, friday, edit, read } =
+      await startedFriday();
+    expect(started(friday)).toBe(true);
+    const before = await edit([second, heat, ronin]);
+    expect(started(await read())).toBe(false);
+
+    const answered = await restore(baseUrl, before);
+
+    expect(answered).toEqual(friday.playlist);
+    expect(await read()).toEqual(friday);
+    expect(started(await read())).toBe(true);
+  });
+
+  it('puts back Loop and when it was last played', async () => {
+    const { baseUrl, id, friday, read } = await startedFriday();
+    await post(`${baseUrl}/api/playlists/${id}/loop`, false);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await post(`${baseUrl}/api/playlists/${id}/cursor`, null);
+
+    await restore(baseUrl, friday.playlist);
+
+    expect((await read()).playlist).toEqual(friday.playlist);
+  });
+
+  it('leaves every other playlist alone', async () => {
+    const { baseUrl, sunday, edit } = await startedFriday();
+
+    await restore(baseUrl, await edit([]));
+
+    expect((await readDetail(baseUrl, sunday.id)).playlist).toEqual(sunday);
+  });
+
+  it('leaves out a movie deleted meanwhile', async () => {
+    const { storage, baseUrl, heat, ronin, first, second, edit, read } =
+      await startedFriday();
+    const before = await edit([heat]);
+    storage.deleteMovie((ronin as { movieId: string }).movieId);
+
+    const answered = await restore(baseUrl, before);
+
+    expect(answered.items).toEqual([first, heat, second]);
+    const after = await read();
+    expect(after.playlist).toEqual(answered);
+    expect(started(after)).toBe(true);
+  });
+
+  it('leaves out the seasons of a series deleted meanwhile, no longer started', async () => {
+    const { storage, baseUrl, seriesId, heat, ronin, edit, read } =
+      await startedFriday();
+    const before = await edit([heat]);
+    storage.deleteSeries(seriesId);
+
+    const answered = await restore(baseUrl, before);
+
+    expect(answered.items).toEqual([ronin, heat]);
+    const after = await read();
+    expect(after.playlist).toEqual(answered);
+    expect(started(after)).toBe(false);
+  });
+
+  it('keeps a season with no episodes left, still hidden', async () => {
+    const { storage, baseUrl, seriesId, heat, friday, second, edit, read } =
+      await startedFriday();
+    emptySeason(storage, seriesId, 2);
+    const before = await edit([heat]);
+
+    await restore(baseUrl, before);
+
+    const after = await read();
+    expect(after.playlist.items).toEqual(friday.playlist.items);
+    expect(after.items.map(({ ref }) => ref)).not.toContainEqual(second);
+  });
+
+  it('refuses an id that isn’t its own with a 400 and writes nothing', async () => {
+    const { baseUrl, id, sunday, friday, read } = await startedFriday();
+
+    await expectRefusal(
+      await putBack(baseUrl, id, { ...friday.playlist, id: sunday.id }),
+      400
+    );
+
+    expect(await read()).toEqual(friday);
+    expect((await readDetail(baseUrl, sunday.id)).playlist).toEqual(sunday);
+  });
+
+  it.each(['Sunday', 'SUNDAY', ' sunday '])(
+    'refuses the name “%s”, taken since, with a 409 and writes nothing',
+    async (name) => {
+      const { baseUrl, id, heat, friday, read } = await startedFriday();
+
+      await expectRefusal(
+        await putBack(baseUrl, id, {
+          ...friday.playlist,
+          name,
+          items: [heat],
+          cursor: null,
+        }),
+        409
+      );
+
+      expect(await read()).toEqual(friday);
+    }
+  );
+
+  it.each<[string, (whole: Playlist) => unknown]>([
+    ['a body that is a list', () => []],
+    ['no id', (whole) => ({ ...whole, id: undefined })],
+    ['no name', (whole) => ({ ...whole, name: undefined })],
+    ['a blank name', (whole) => ({ ...whole, name: ' \t ' })],
+    ['a Loop that is text', (whole) => ({ ...whole, loop: 'true' })],
+    ['no items', (whole) => ({ ...whole, items: undefined })],
+    ['an item that is not one', (whole) => ({ ...whole, items: ['heat'] })],
+    [
+      'an item named twice',
+      (whole) => ({ ...whole, items: [...whole.items, whole.items[0]] }),
+    ],
+    ['no cursor', (whole) => ({ ...whole, cursor: undefined })],
+    ['a cursor that is text', (whole) => ({ ...whole, cursor: 'movie:m1' })],
+    [
+      'a last played at that is a number',
+      (whole) => ({ ...whole, lastPlayedAt: 7 }),
+    ],
+    [
+      'a removed from Continue at that is a number',
+      (whole) => ({ ...whole, continueRemovedAt: 7 }),
+    ],
+    ['no created at', (whole) => ({ ...whole, createdAt: undefined })],
+  ])('refuses %s with a 400 and writes nothing', async (_, spoil) => {
+    const { baseUrl, id, friday, read } = await startedFriday();
+
+    await expectRefusal(
+      await putBack(baseUrl, id, spoil(friday.playlist)),
+      400
+    );
+
+    expect(await read()).toEqual(friday);
   });
 });

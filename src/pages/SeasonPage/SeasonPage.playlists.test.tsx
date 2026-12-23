@@ -23,6 +23,7 @@ import type { PlaylistItemRef } from '@/types';
  * _Playlists ▾_ pill on the **Season page**, for the season on screen: not for
  * its show, nor for another season, though a **Sideways move** goes from one
  * to the other. The presses themselves are `MoviePage.playlists.test.tsx`'s.
+ * Phase 8 (issue #847): the **Undo notice** names the show and the season.
  */
 
 const HARBOR: PlaylistItemRef = { kind: 'series', seriesId: 'harbor' };
@@ -32,19 +33,18 @@ const season = (number: number): PlaylistItemRef => ({
   season: number,
 });
 
+const PLAYLISTS = [
+  makePlaylist({ id: 'fri', name: 'Friday', items: [HARBOR, season(2)] }),
+  makePlaylist({ id: 'sun', name: 'Sunday', items: [HARBOR, season(1)] }),
+  makePlaylist({ id: 'xmas', name: 'Christmas', items: [season(1)] }),
+];
+
 let api: ReturnType<typeof fakePlaylistsApi>;
 
 beforeEach(() => {
-  api = fakePlaylistsApi(
-    [
-      makePlaylist({ id: 'fri', name: 'Friday', items: [HARBOR, season(2)] }),
-      makePlaylist({ id: 'sun', name: 'Sunday', items: [HARBOR, season(1)] }),
-      makePlaylist({ id: 'xmas', name: 'Christmas', items: [season(1)] }),
-    ],
-    {
-      '/api/series/harbor': makeSeriesDetail([['unwatched'], ['unwatched']]),
-    }
-  );
+  api = fakePlaylistsApi(PLAYLISTS, {
+    '/api/series/harbor': makeSeriesDetail([['unwatched'], ['unwatched']]),
+  });
   vi.stubGlobal('fetch', vi.fn(api.fetch));
 });
 
@@ -135,6 +135,33 @@ describe('SeasonPage: the Playlist button', () => {
       expect(api.saves).toEqual([{ id: 'fri', items: [HARBOR] }])
     );
   });
+
+  it.each([
+    [
+      'Sunday',
+      'Added “Harbor & Vine · Season 2” to “Sunday”.',
+      'In 2 playlists',
+    ],
+    [
+      'Friday',
+      'Removed “Harbor & Vine · Season 2” from “Friday”.',
+      'Add to playlist',
+    ],
+  ])(
+    'names the season in the notice of a press on %s, whose Undo puts the playlist back',
+    async (name, words, pressed) => {
+      const before = PLAYLISTS.find((playlist) => playlist.name === name);
+      await userEvent.click(await loadPage());
+      await userEvent.click(row(name));
+      expect(await screen.findByText(words)).toBeDefined();
+      expect(screen.getByRole('button', { name: pressed })).toBeDefined();
+
+      await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+
+      await screen.findByRole('button', { name: 'In 1 playlist' });
+      expect(api.restores).toEqual([before]);
+    }
+  );
 
   it('makes a playlist holding the season, named by its show and number', async () => {
     await userEvent.click(await loadPage());

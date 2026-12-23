@@ -21,7 +21,8 @@ import type { PlaylistItemRef } from '@/types';
  * 89, Playlists, Phase 4 (issue #841): the round **Playlist button** on the
  * **Series page**, for the whole show. A playlist holding only one of its
  * seasons doesn't tick it. The presses themselves are
- * `MoviePage.playlists.test.tsx`'s.
+ * `MoviePage.playlists.test.tsx`'s. Phase 8 (issue #847): an add and a remove
+ * raise an **Undo notice**.
  */
 
 const HARBOR: PlaylistItemRef = { kind: 'series', seriesId: 'harbor' };
@@ -32,18 +33,17 @@ const SEASON_2: PlaylistItemRef = {
 };
 const HEAT: PlaylistItemRef = { kind: 'movie', movieId: 'm1' };
 
+const PLAYLISTS = [
+  makePlaylist({ id: 'fri', name: 'Friday', items: [SEASON_2, HARBOR] }),
+  makePlaylist({ id: 'sun', name: 'Sunday', items: [SEASON_2, HEAT] }),
+];
+
 let api: ReturnType<typeof fakePlaylistsApi>;
 
 beforeEach(() => {
-  api = fakePlaylistsApi(
-    [
-      makePlaylist({ id: 'fri', name: 'Friday', items: [SEASON_2, HARBOR] }),
-      makePlaylist({ id: 'sun', name: 'Sunday', items: [SEASON_2, HEAT] }),
-    ],
-    {
-      '/api/series/harbor': makeSeriesDetail([['unwatched'], ['unwatched']]),
-    }
-  );
+  api = fakePlaylistsApi(PLAYLISTS, {
+    '/api/series/harbor': makeSeriesDetail([['unwatched'], ['unwatched']]),
+  });
   vi.stubGlobal('fetch', vi.fn(api.fetch));
 });
 
@@ -106,6 +106,25 @@ describe('SeriesPage: the Playlist button', () => {
       expect(api.saves).toEqual([{ id: 'fri', items: [SEASON_2] }])
     );
   });
+
+  it.each([
+    ['Sunday', 'Added “Harbor & Vine” to “Sunday”.', 'In 2 playlists'],
+    ['Friday', 'Removed “Harbor & Vine” from “Friday”.', 'Add to playlist'],
+  ])(
+    'names the show in the notice of a press on %s, whose Undo puts the playlist back',
+    async (name, words, pressed) => {
+      const before = PLAYLISTS.find((playlist) => playlist.name === name);
+      await userEvent.click(await loadPage());
+      await userEvent.click(row(name));
+      expect(await screen.findByText(words)).toBeDefined();
+      expect(screen.getByRole('button', { name: pressed })).toBeDefined();
+
+      await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+
+      await screen.findByRole('button', { name: 'In 1 playlist' });
+      expect(api.restores).toEqual([before]);
+    }
+  );
 
   it('makes a playlist holding the show, named by its title', async () => {
     await userEvent.click(await loadPage());
