@@ -1,9 +1,9 @@
-import type { KeyboardEvent, MouseEvent } from 'react';
+import type { MouseEvent } from 'react';
 
 import { Artwork, PlayIcon, ProgressBar } from '@/primitives';
 import type { EpisodeRowEpisode } from '@/types';
 import { useImageFallback } from '@/hooks/useImageFallback/useImageFallback';
-import { formatEpisodeTag } from '@/utils';
+import { formatEpisodeTag, openOnKey, stopActivationKey } from '@/utils';
 import {
   Root,
   Thumb,
@@ -27,8 +27,6 @@ export interface EpisodeRowProps {
   onToggleWatched: () => void;
 }
 
-const ACTIVATION_KEYS = ['Enter', ' '];
-
 /**
  * One episode on the season page — `mol.EpisodeRow` 1:1. The 16:9 thumbnail
  * — its **Still** when a Sync stored one, over the series' gradient — with a hover play glyph and the resume bar, the
@@ -48,21 +46,9 @@ export function EpisodeRow({
     !episode.watched && episode.progress > 0 && episode.progress < 100;
   const { url: stillUrl, onError } = useImageFallback(episode.stillUrl);
 
-  const handleOpenKey = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (!ACTIVATION_KEYS.includes(event.key)) return;
-    event.preventDefault();
-    onOpen();
-  };
-
   const handleToggle = (event: MouseEvent<HTMLButtonElement>) => {
     event.stopPropagation();
     onToggleWatched();
-  };
-
-  // The box sits inside the row's key handler: an activation key on it must
-  // not bubble up and open the episode as well.
-  const handleToggleKey = (event: KeyboardEvent<HTMLButtonElement>) => {
-    if (ACTIVATION_KEYS.includes(event.key)) event.stopPropagation();
   };
 
   const tip = episode.watched ? 'Watched, click to unmark' : 'Mark as watched';
@@ -73,7 +59,7 @@ export function EpisodeRow({
       tabIndex={0}
       aria-label={`${code} ${title}`}
       onClick={onOpen}
-      onKeyDown={handleOpenKey}
+      onKeyDown={openOnKey(onOpen)}
     >
       <Thumb $g1={episode.g1} $g2={episode.g2}>
         {stillUrl ? (
@@ -113,7 +99,7 @@ export function EpisodeRow({
         aria-pressed={episode.watched}
         $watched={episode.watched}
         onClick={handleToggle}
-        onKeyDown={handleToggleKey}
+        onKeyDown={stopActivationKey}
       >
         {episode.watched ? '✓' : ''}
       </WatchedBox>

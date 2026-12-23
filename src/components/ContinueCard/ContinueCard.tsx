@@ -3,7 +3,7 @@ import type { KeyboardEvent, MouseEvent, Ref } from 'react';
 import { CloseIcon, PlayIcon, ProgressBar } from '@/primitives';
 import type { ContinueCardMovie } from '@/types';
 import { useImageFallback } from '@/hooks/useImageFallback/useImageFallback';
-import { ACTIVATION_KEYS, openOnKey } from '@/utils';
+import { openOnKey, stopActivationKey } from '@/utils';
 import {
   Root,
   Tile,
@@ -60,11 +60,8 @@ export function ContinueCard({
     onRemove?.();
   };
 
-  // The browser still makes the button's own click of the key.
   const handleRemoveKey = (event: KeyboardEvent<HTMLButtonElement>) => {
-    if (ACTIVATION_KEYS.includes(event.key)) {
-      event.stopPropagation();
-    }
+    stopActivationKey(event);
     // The next card's Remove takes the focus under a key still held, and each
     // repeat would click it: one press removes one title.
     if (event.key === 'Enter' && event.repeat) {

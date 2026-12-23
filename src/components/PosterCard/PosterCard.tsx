@@ -1,4 +1,4 @@
-import type { KeyboardEvent, MouseEvent } from 'react';
+import type { MouseEvent } from 'react';
 
 import {
   Artwork,
@@ -11,7 +11,7 @@ import {
 } from '@/primitives';
 import type { PosterCardMovie } from '@/types';
 import { useImageFallback } from '@/hooks/useImageFallback/useImageFallback';
-import { ACTIVATION_KEYS, openOnKey, tmdbMarks } from '@/utils';
+import { openOnKey, stopActivationKey, tmdbMarks } from '@/utils';
 import {
   Root,
   Poster,
@@ -75,20 +75,6 @@ export function PosterCard({
     onToggleFavorite();
   };
 
-  /**
-   * The heart sits inside the card's own key handler, so an activation key
-   * pressed on it would bubble up and open the movie as well as toggling the
-   * favorite. Stopping it here is the keyboard twin of the click handler above
-   * — and only for the activation keys, so anything the carousel might want
-   * still passes through. The browser still synthesises the heart's own click,
-   * which is what actually toggles the flag.
-   */
-  const handleFavoriteKey = (event: KeyboardEvent<HTMLButtonElement>) => {
-    if (ACTIVATION_KEYS.includes(event.key)) {
-      event.stopPropagation();
-    }
-  };
-
   return (
     <Root
       role="button"
@@ -117,7 +103,7 @@ export function PosterCard({
           pressed={movie.favorite}
           $favorite={movie.favorite}
           onClick={handleFavorite}
-          onKeyDown={handleFavoriteKey}
+          onKeyDown={stopActivationKey}
         >
           {movie.favorite ? (
             <HeartIcon size={18} />
