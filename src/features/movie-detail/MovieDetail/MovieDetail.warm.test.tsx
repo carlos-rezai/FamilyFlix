@@ -4,6 +4,7 @@ import { ThemeProvider } from 'styled-components';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 import { MovieDetail } from './MovieDetail';
+import { SnackbarProvider } from '@/App/SnackbarProvider/SnackbarProvider';
 import { theme } from '@/styles/theme';
 import type { Movie } from '@/types';
 import { warmArt } from '@/api/warmArt/warmArt';
@@ -65,9 +66,11 @@ describe('MovieDetail — the backdrop drawn once decoded', () => {
     return render(
       <MemoryRouter initialEntries={['/movie/m1']}>
         <ThemeProvider theme={theme}>
-          <Routes>
-            <Route path="/movie/:id" element={<MovieDetail />} />
-          </Routes>
+          <SnackbarProvider>
+            <Routes>
+              <Route path="/movie/:id" element={<MovieDetail />} />
+            </Routes>
+          </SnackbarProvider>
         </ThemeProvider>
       </MemoryRouter>
     );

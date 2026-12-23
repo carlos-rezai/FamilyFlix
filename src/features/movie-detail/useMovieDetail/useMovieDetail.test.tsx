@@ -1,7 +1,11 @@
+import type { ReactNode } from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
+import { ThemeProvider } from 'styled-components';
 
 import { useMovieDetail } from './useMovieDetail';
+import { SnackbarProvider } from '@/App/SnackbarProvider/SnackbarProvider';
+import { theme } from '@/styles/theme';
 import type { Movie } from '@/types';
 import { makeMovie } from '@/test-support/makeMovie/makeMovie';
 import {
@@ -59,9 +63,18 @@ function serve(movie: Movie) {
   });
 }
 
+/** The app's **Snackbar stack**, which the hook raises its notice on. */
+function Stack({ children }: { children: ReactNode }) {
+  return (
+    <ThemeProvider theme={theme}>
+      <SnackbarProvider>{children}</SnackbarProvider>
+    </ThemeProvider>
+  );
+}
+
 /** Mount the hook for one id and wait for the initial load to settle. */
 async function loadMovie(id = 'm1') {
-  const view = renderHook(() => useMovieDetail(id));
+  const view = renderHook(() => useMovieDetail(id), { wrapper: Stack });
   await waitFor(() => expect(view.result.current.status).not.toBe('loading'));
   return view;
 }
@@ -133,7 +146,9 @@ describe('useMovieDetail — loading one movie', () => {
   it('starts out loading, holding no movie', () => {
     fetchMock.mockReturnValueOnce(new Promise<Response>(() => undefined));
 
-    const { result } = renderHook(() => useMovieDetail('m1'));
+    const { result } = renderHook(() => useMovieDetail('m1'), {
+      wrapper: Stack,
+    });
 
     expect(result.current.status).toBe('loading');
     expect(result.current.movie).toBeNull();
@@ -215,7 +230,9 @@ describe('useMovieDetail — the load states', () => {
         })
     );
 
-    const { result } = renderHook(() => useMovieDetail('m1'));
+    const { result } = renderHook(() => useMovieDetail('m1'), {
+      wrapper: Stack,
+    });
     expect(result.current.status).toBe('loading');
 
     serve(NORTHWIND);
@@ -549,7 +566,9 @@ describe('useMovieDetail — the rating', () => {
 
   it('does nothing at all before the movie is ready', async () => {
     fetchMock.mockImplementation(() => new Promise<Response>(() => undefined));
-    const { result } = renderHook(() => useMovieDetail('m1'));
+    const { result } = renderHook(() => useMovieDetail('m1'), {
+      wrapper: Stack,
+    });
     expect(result.current.status).toBe('loading');
 
     act(() => result.current.rate(80));

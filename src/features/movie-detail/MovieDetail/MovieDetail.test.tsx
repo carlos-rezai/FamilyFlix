@@ -17,6 +17,7 @@ import {
 } from 'react-router-dom';
 
 import { MovieDetail } from './MovieDetail';
+import { SnackbarProvider } from '@/App/SnackbarProvider/SnackbarProvider';
 import { theme } from '@/styles/theme';
 import type { Movie } from '@/types';
 import {
@@ -189,14 +190,16 @@ function renderDetail(
       initialIndex={initialEntries.length - 1}
     >
       <ThemeProvider theme={theme}>
-        <Routes>
-          <Route path="/" element={<h1>Your library</h1>} />
-          <Route path="/movie/:id" element={<MovieDetail />} />
-          {/* Stand-ins for the two placeholder screens, so this test can see
+        <SnackbarProvider>
+          <Routes>
+            <Route path="/" element={<h1>Your library</h1>} />
+            <Route path="/movie/:id" element={<MovieDetail />} />
+            {/* Stand-ins for the two placeholder screens, so this test can see
               where a control sent the router without depending on their copy. */}
-          <Route path="/movie/:id/play" element={<h1>Player</h1>} />
-          <Route path="/add" element={<h1>Add a movie</h1>} />
-        </Routes>
+            <Route path="/movie/:id/play" element={<h1>Player</h1>} />
+            <Route path="/add" element={<h1>Add a movie</h1>} />
+          </Routes>
+        </SnackbarProvider>
       </ThemeProvider>
       <LocationProbe />
       <ForwardProbe />
@@ -1341,9 +1344,11 @@ describe('MovieDetail — TMDB’s rating as the picker’s placeholder', () => 
       <DisplayPreferenceContext.Provider value={preference}>
         <MemoryRouter initialEntries={['/movie/m1']}>
           <ThemeProvider theme={theme}>
-            <Routes>
-              <Route path="/movie/:id" element={<MovieDetail />} />
-            </Routes>
+            <SnackbarProvider>
+              <Routes>
+                <Route path="/movie/:id" element={<MovieDetail />} />
+              </Routes>
+            </SnackbarProvider>
           </ThemeProvider>
         </MemoryRouter>
       </DisplayPreferenceContext.Provider>

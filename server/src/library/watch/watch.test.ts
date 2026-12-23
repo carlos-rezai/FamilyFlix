@@ -345,3 +345,57 @@ describe('library: setContinueRemoved', () => {
     expect(inTheRow(storage)).toEqual([other.id]);
   });
 });
+
+// --- restoreWatchState ---------------------------------------------------------
+//
+// 88, Watched edit, Phase 6 (issue #831): what a film's _Undo_ writes.
+
+describe('library: restoreWatchState', () => {
+  const JUNE_1 = '2020-06-01T00:00:00.000Z';
+
+  it.each([
+    [
+      'in progress',
+      { watched: false, resumePositionSeconds: 600, lastWatchedAt: JUNE_1 },
+    ],
+    [
+      'never watched',
+      { watched: false, resumePositionSeconds: 0, lastWatchedAt: null },
+    ],
+    [
+      'watched, with a position kept',
+      { watched: true, resumePositionSeconds: 300, lastWatchedAt: JUNE_1 },
+    ],
+  ])('sets a film %s exactly, the stamp included', (_label, state) => {
+    const storage = freshStorage();
+    const { id } = storage.addMovie(newMovie({ resumePositionSeconds: 90 }));
+    storage.markWatched(id);
+
+    storage.restoreWatchState(id, state);
+
+    expect(storage.getMovie(id)).toMatchObject(state);
+  });
+
+  it('puts back all a mark took, on that film alone', () => {
+    const storage = freshStorage();
+    const { id } = storage.addMovie(newMovie());
+    const other = storage.addMovie(newMovie({ title: 'Ironclad' }));
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(JUNE_1));
+    storage.setResumePosition(id, 742);
+    const before = storage.getMovie(id);
+    vi.setSystemTime(new Date('2020-06-02T00:00:00.000Z'));
+    storage.markWatched(id);
+    storage.markWatched(other.id);
+    const otherBefore = storage.getMovie(other.id);
+
+    storage.restoreWatchState(id, {
+      watched: false,
+      resumePositionSeconds: 742,
+      lastWatchedAt: JUNE_1,
+    });
+
+    expect(storage.getMovie(id)).toEqual(before);
+    expect(storage.getMovie(other.id)).toEqual(otherBefore);
+  });
+});

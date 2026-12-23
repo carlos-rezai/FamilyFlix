@@ -501,3 +501,22 @@ describe('LibraryStorage.onChange: an Undo over several episodes', () => {
     expect(listener).toHaveBeenCalledWith([folderId], [series.id]);
   });
 });
+
+// 88, Watched edit, Phase 6 (issue #831): a film's _Undo_, one change as well.
+describe('LibraryStorage.onChange: an Undo on a film', () => {
+  it('is one change, naming the film and its folder once', () => {
+    const { storage, folderId, film } = world();
+    storage.markWatched(film.id);
+    const listener = vi.fn();
+    storage.onChange(listener);
+
+    storage.restoreWatchState(film.id, {
+      watched: false,
+      resumePositionSeconds: 600,
+      lastWatchedAt: '2020-06-01T00:00:00.000Z',
+    });
+
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(listener).toHaveBeenCalledWith([folderId], [film.id]);
+  });
+});

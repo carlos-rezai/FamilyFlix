@@ -10,6 +10,7 @@ import {
 } from 'react-router-dom';
 
 import MoviePage from './MoviePage';
+import { SnackbarProvider } from '@/App/SnackbarProvider/SnackbarProvider';
 import { theme } from '@/styles/theme';
 import {
   LocationProbe,
@@ -50,14 +51,19 @@ function renderAt(
 ) {
   return render(
     <ThemeProvider theme={theme}>
-      <MemoryRouter initialEntries={initialEntries} initialIndex={initialIndex}>
-        <LocationProbe />
-        <Routes>
-          <Route path="/" element={<span>Browse home</span>} />
-          <Route path="/genre/:name" element={<span>Genre screen</span>} />
-          <Route path="/movie/:id" element={<MoviePage />} />
-        </Routes>
-      </MemoryRouter>
+      <SnackbarProvider>
+        <MemoryRouter
+          initialEntries={initialEntries}
+          initialIndex={initialIndex}
+        >
+          <LocationProbe />
+          <Routes>
+            <Route path="/" element={<span>Browse home</span>} />
+            <Route path="/genre/:name" element={<span>Genre screen</span>} />
+            <Route path="/movie/:id" element={<MoviePage />} />
+          </Routes>
+        </MemoryRouter>
+      </SnackbarProvider>
     </ThemeProvider>
   );
 }
@@ -136,15 +142,20 @@ function Nav() {
 function renderWithHistory() {
   return render(
     <ThemeProvider theme={theme}>
-      <MemoryRouter initialEntries={['/', '/movie/m1']} initialIndex={1}>
-        <LocationProbe />
-        <Nav />
-        <Routes>
-          <Route path="/" element={<span>Browse home</span>} />
-          <Route path="/movie/:id" element={<MoviePage />} />
-          <Route path="/movie/:id/play" element={<span>Player screen</span>} />
-        </Routes>
-      </MemoryRouter>
+      <SnackbarProvider>
+        <MemoryRouter initialEntries={['/', '/movie/m1']} initialIndex={1}>
+          <LocationProbe />
+          <Nav />
+          <Routes>
+            <Route path="/" element={<span>Browse home</span>} />
+            <Route path="/movie/:id" element={<MoviePage />} />
+            <Route
+              path="/movie/:id/play"
+              element={<span>Player screen</span>}
+            />
+          </Routes>
+        </MemoryRouter>
+      </SnackbarProvider>
     </ThemeProvider>
   );
 }

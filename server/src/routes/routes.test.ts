@@ -82,6 +82,7 @@ import type {
   HomePayload,
   Movie,
   MovieSort,
+  WatchState,
 } from '@/types';
 import { createLayoutFill } from '../import-export/createLayoutFill/createLayoutFill';
 
@@ -620,6 +621,92 @@ describe('POST /api/movies/:id/watched', () => {
     const body = (await response.json()) as { error?: unknown };
     expect(typeof body.error).toBe('string');
     expect(body.error).not.toBe('');
+  });
+});
+
+// 88, Watched edit, Phase 6 (issue #831): the **Watch state** a film's _Undo_
+// posts back, stored exactly and echoed.
+describe('POST /api/movies/:id/watch-state', () => {
+  function postWatchState(baseUrl: string, id: string, body: unknown) {
+    return fetch(`${baseUrl}/api/movies/${id}/watch-state`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  }
+
+  /** On a day long past: a stamp no write today would make. */
+  const IN_PROGRESS: WatchState = {
+    watched: false,
+    resumePositionSeconds: 600,
+    lastWatchedAt: '2020-06-01T00:00:00.000Z',
+  };
+
+  it.each<[string, WatchState]>([
+    ['in progress', IN_PROGRESS],
+    [
+      'watched, with no stamp',
+      { watched: true, resumePositionSeconds: 0, lastWatchedAt: null },
+    ],
+  ])('stores a state %s exactly and echoes it', async (_label, state) => {
+    const { storage, baseUrl } = freshApi();
+    const { id } = addFullMovie(storage);
+    storage.markWatched(id);
+
+    const response = await postWatchState(baseUrl, id, state);
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual(state);
+    expect(storage.getMovie(id)).toMatchObject(state);
+  });
+
+  it.each<[string, unknown]>([
+    ['an empty body', {}],
+    ['a list', [IN_PROGRESS]],
+    ['a flag that is not a boolean', { ...IN_PROGRESS, watched: 1 }],
+    [
+      'seconds that are not whole',
+      { ...IN_PROGRESS, resumePositionSeconds: 1.5 },
+    ],
+    ['seconds below 0', { ...IN_PROGRESS, resumePositionSeconds: -1 }],
+    [
+      'seconds that are not a number',
+      { ...IN_PROGRESS, resumePositionSeconds: '600' },
+    ],
+    [
+      'a stamp that is not an ISO string',
+      { ...IN_PROGRESS, lastWatchedAt: 'yesterday' },
+    ],
+    ['no stamp', { watched: false, resumePositionSeconds: 600 }],
+  ])('answers 400 for %s, and stores nothing', async (_label, body) => {
+    const { storage, baseUrl } = freshApi();
+    const { id } = addFullMovie(storage);
+    const before = storage.getMovie(id);
+
+    const response = await postWatchState(baseUrl, id, body);
+
+    expect(response.status).toBe(400);
+    const { error } = (await response.json()) as { error?: unknown };
+    expect(typeof error).toBe('string');
+    expect(storage.getMovie(id)).toEqual(before);
+  });
+
+  it.each<[string, (storage: LibraryStorage) => string]>([
+    ['a film the library does not hold', () => 'no-such-movie'],
+    [
+      'a series’ id',
+      (storage) => storage.addSeries({ title: 'The Long Tide' }).id,
+    ],
+  ])('answers 404 for %s', async (_label, idIn) => {
+    const { storage, baseUrl } = freshApi();
+
+    const response = await postWatchState(baseUrl, idIn(storage), IN_PROGRESS);
+
+    expect(response.status).toBe(404);
+    // The route's own answer, not the server's for a path it doesn't know.
+    expect(response.headers.get('content-type')).toMatch(/json/);
+    const { error } = (await response.json()) as { error?: unknown };
+    expect(typeof error).toBe('string');
   });
 });
 
