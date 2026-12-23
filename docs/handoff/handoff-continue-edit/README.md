@@ -1,5 +1,13 @@
 # Continue edit: handoff
 
+> **Grilled in [design log 87](../../design-logs/87-continue-edit.md)
+> (2026-12-23).** Where this proposal and the log differ, the log wins. The
+> main differences: the state is **Removed from Continue**
+> (`continue_removed_at`), not "taken out"; the wire is one `POST { value }`
+> per kind, not `POST` / `DELETE`; a series card removes the whole series;
+> `ContinueRow` owns the edit mode; the snackbar goes when its screen does.
+> Phase 1 carries the prototype as the log amends it.
+
 Initiative `continue-edit`, proposed step 69. A **Claude Design** handoff, written
 before the `grill-me`. It is a proposal: everything under _Open questions_ is the
 grill's to settle, and the rules in the first sections are what the prototype does

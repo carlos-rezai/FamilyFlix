@@ -1515,6 +1515,19 @@ leaving the player.
 | **Finish threshold** (updated) | Since log 86, on the way out past 95% a title is **Watched** if it was watched at all in this sitting: a **Watch tick** already written, or 5 seconds moved since it started playing. How long ago the last tick was doesn't matter. Opened there and left at once, nothing is written.                                                |                                                      |
 | **Sideways move** (updated)    | Since log 86 **Episode skip** is its third caller. In the player every one goes through `moveToEpisode`.                                                                                                                                                                                                                               |                                                      |
 
+## Continue edit
+
+Design log 87: step 69, initiative `continue-edit`. Taking titles out of the
+Continue Watching row without finishing them.
+
+| Term                                | Definition                                                                                                                                                                                                                                                                                                                                                               | Aliases to avoid             |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------- |
+| **Continue edit** (new)             | The **Continue Watching row**'s edit mode, both tabs: the **Row edit button** turns every **Continue card**'s play badge into _Remove_ and the card inert, until _Done_. One boolean in `ContinueRow`, never stored; changing tab or **Row view**, or leaving Browse, ends it.                                                                                           | manage mode, select mode     |
+| **Row edit button** (new)           | The 36px pill right after a row's heading: a pencil and _Edit_, or _Done_ alone on `accent`. `RowEditButton` in code; only the Continue Watching row has one.                                                                                                                                                                                                            | edit icon, pencil button     |
+| **Removed from Continue** (new)     | A **Movie** or **Series** with `continue_removed_at` set and no later **Last watched at** (for a Series, the latest of its **Episodes**'). Only the **Continue Watching row** leaves it out: it stays **In-progress** and keeps its **Resume position**, and its next **Watch tick** brings it back. Written by a **Single-signal write**; not in the **Library sheet**. | taken out, hidden, dismissed |
+| **Continue Watching row** (updated) | Since log 87, the **In-progress** titles not **Removed from Continue**: `continueOnly` on the movie query, once `inProgressOnly`.                                                                                                                                                                                                                                        |                              |
+| **Continue card** (updated)         | Since log 87, a `div` with the button role, as the **Poster card** is, because in **Continue edit** it holds a button of its own.                                                                                                                                                                                                                                        |                              |
+
 ## Relationships
 
 - Under **Lead genre only** a title with genres is in exactly one **Genre row** per tab, its **Lead genre**'s; a title with none is in the **Other row**, as before (new, log 81).
@@ -1641,7 +1654,7 @@ leaving the player.
 
 - A **Back-to-top** is made of a **FAB**, and a **FAB** is made of an `IconButton` — three rungs, none skipped. Only the middle one is presentational to the last prop; the top one owns the **Scroll threshold**, the listener and the press.
 - **Back-to-top** belongs to the **Chrome**, not to the **Browse home**'s feature: `MainLayout` lends it the body's ref the way it already lends the same ref to scroll restoration, and holds no state for either.
-- The **FAB** and the **Snackbar stack** share the bottom-right corner, and the stack is above; a **Snackbar notice** covers the **FAB** while it is up, as the prototype draws both. Nothing raises a notice on the home today.
+- The **FAB** and the **Snackbar stack** share the bottom-right corner, and the stack is above; a **Snackbar notice** covers the **FAB** while it is up, as the prototype draws both. Since log 87 the home raises one per title **Removed from Continue**.
 
 - Every screen leaves by the **Back rule**, and the **Back rule** is one hook: `useGoBack(fallback)`. A **Leaving** is a **History step** unless it is a **Fresh home**; a **Landing** is taken only when there is no history to step through.
 - The **Player** lands on its **Movie detail page**; Bulk import lands on the **Settings hub**; the **Movie form** lands where its **Form context** came from — the **Review step**, the movie, or Settings. Three callers pass a **Landing**; the rest take the library.
@@ -1738,6 +1751,8 @@ leaving the player.
 - A series has at most one **Frame fill** waiting; it takes at most one **Frame still** per Episode with no Still, and a Still that lands meanwhile wins (new, log 76).
 - A **Poster** has exactly one stored picture, within its **Art box**, drawn by both its **Poster card** and its detail poster frame; there is no second, card-sized copy (new, log 77).
 - An **Episode** has at most two **Neighbour episodes**, always of its own **Series**; each is the other's inverse, so _Previous episode_ undoes _Next episode_ (new, log 86).
+- A title is **Removed from Continue** until it is watched again; a removal touches no **Resume position**, no **Watched** flag and no **Last watched at**, and removing an **Episode continue card** removes its whole **Series** (new, log 87).
+- Each removal raises one **Actionable snackbar** with _Undo_, which `useContinueRemoval` takes off itself after 7s or when its body unmounts; the **Snackbar stack**'s own timing rule is unchanged (new, log 87).
 
 ## Example dialogue
 
@@ -2586,6 +2601,14 @@ Hard` gets found and `Die Hard\extras` doesn't become a second film."
 > **Domain expert:** "It stays. Folder art only fills a slot that is empty or still holds the pick's own file."
 > **Dev:** "No TMDB key, and the folder has no Stills."
 > **Domain expert:** "The save answers at once, and the **Frame fill** takes a **Frame still** for each episode behind it."
+
+> **Dev:** "Dad presses _Remove_ on _Harbor & Vine · S02E04_. Is that the
+> episode or the show?"
+> **Domain expert:** "The show. It's **Removed from Continue**, or S02E05 would
+> just take its place. S02E04 keeps its **Resume position**."
+> **Dev:** "And when he watches S02E05 next month?"
+> **Domain expert:** "The first **Watch tick** brings the show back, and its card
+> is S02E04 again, the earliest part-watched one."
 
 ## Flagged ambiguities
 
@@ -3678,3 +3701,10 @@ Hard` gets found and `Die Hard\extras` doesn't become a second film."
 - **"Skip" is not "Episode skip" (new):** in the player a bare skip is the
   ±10s move (`onSkip`, `SKIP_SECONDS`), and in an import review **Skip**
   settles a **Problem**. Say **Episode skip** in full.
+- **"Remove" now also empties a row (new):** since log 87 a **Continue card**'s
+  _Remove_ takes a title out of one row and nothing else. Say **Removed from
+  Continue** in full; "remove a movie" still means nothing here, a **Delete**
+  takes it out of the library, and **Take out** is the **Missing check**'s.
+- **"In-progress" is not "in the row" (new):** until log 87 the two were the
+  same set. **In-progress** is a **Status**; the **Continue Watching row** holds
+  those not **Removed from Continue**.
