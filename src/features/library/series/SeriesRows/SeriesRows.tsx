@@ -38,6 +38,7 @@ export function SeriesRows() {
     other,
     retry,
     toggleFavorite,
+    removeFromContinue,
   } = useSeriesRows();
   const navigate = useNavigate();
 
@@ -98,6 +99,7 @@ export function SeriesRows() {
       <ContinueRow
         movies={continueWatching}
         onOpenMovie={(id) => navigate(episodePlayPath(id))}
+        onRemove={removeFromContinue}
       />
       <FavoritesRow
         movies={favorites}

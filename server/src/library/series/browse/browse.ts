@@ -53,6 +53,16 @@ const FULLY_WATCHED =
   's.id IN (SELECT series_id FROM episodes GROUP BY series_id HAVING MIN(watched) = 1)';
 
 /**
+ * Not **Removed from Continue**: never removed, or any episode watched since,
+ * whichever one the card draws. The movie's clause a level up: a `NULL` Last
+ * watched at is later than nothing.
+ */
+const NOT_REMOVED = `(s.continue_removed_at IS NULL OR EXISTS (
+        SELECT 1 FROM episodes w
+        WHERE w.series_id = s.id AND w.last_watched_at > s.continue_removed_at
+      ))`;
+
+/**
  * Each **Sort order** over the `series s` alias, the movie's five read for
  * series: `unwatched-first` puts every series not fully watched ahead of the
  * fully watched ones, A–Z inside each group.
@@ -174,12 +184,14 @@ export function createSeriesBrowse(
   leadGenreOnly: () => boolean
 ): SeriesBrowse {
   // Continue Watching: per series, its earliest part-watched episode — not
-  // watched, a resume position — most recently watched first, at most 15.
+  // watched, a resume position — most recently watched first, at most 15. A
+  // removed series is out before the limit, so the next one comes in.
   const continueEpisodesSql = (where: string) => `
     SELECT e.*, s.title AS series_title, s.poster_path AS series_poster_path
     FROM episodes e
     JOIN series s ON s.id = e.series_id
     WHERE e.watched = 0 AND e.resume_position_seconds > 0
+      AND ${NOT_REMOVED}
       AND NOT EXISTS (
         SELECT 1 FROM episodes p
         WHERE p.series_id = e.series_id

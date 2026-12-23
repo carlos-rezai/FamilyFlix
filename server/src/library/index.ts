@@ -328,6 +328,12 @@ export interface LibraryStorage {
    */
   setSeriesWatched(seriesId: string, value: boolean): boolean;
   /**
+   * {@link setContinueRemoved} over a series: any of its episodes watched later
+   * brings it back. Answers whether the library holds the series; a movie's id
+   * is not one.
+   */
+  setSeriesContinueRemoved(seriesId: string, removed: boolean): boolean;
+  /**
    * Toggle the favorite flag, surfaced through the partial `is_favorite` index
    * that powers the Favorites row.
    */
@@ -727,6 +733,8 @@ export function createSqliteStorage(dbPath: string): LibraryStorage {
     setEpisodeWatched: onEpisode(seriesWatch.setEpisodeWatched),
     setSeasonWatched: onTitle(seriesWatch.setSeasonWatched),
     setSeriesWatched: onTitle(seriesWatch.setSeriesWatched),
+    // Not `onTitle`, as `setContinueRemoved` isn't.
+    setSeriesContinueRemoved: seriesWatch.setSeriesContinueRemoved,
     setFavorite: onTitle(curation.setFavorite),
     setRating: onTitle(curation.setRating),
     settings: settingsRepository.settings,

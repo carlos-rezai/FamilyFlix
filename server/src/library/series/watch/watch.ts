@@ -4,7 +4,8 @@ import type { SqliteDatabase } from '../../../db';
  * The series' watch-tracking slice: the movie's `watch/` rules over the
  * `episodes` table — the hot resume-position write, the watched toggle on one
  * episode, and the same toggle over a whole season or a whole series. A series carries no watch
- * state of its own; it is derived from its episodes on every read.
+ * state of its own; it is derived from its episodes on every read. The one stamp
+ * it does carry takes it out of the Continue Watching row.
  */
 export interface SeriesWatch {
   /** `setResumePosition` over an **Episode**: the position, stamped. */
@@ -33,6 +34,12 @@ export interface SeriesWatch {
    * series with none.
    */
   setSeriesWatched(seriesId: string, value: boolean): boolean;
+  /**
+   * The movie's `setContinueRemoved` over a series: one stamp of the show's
+   * own, its episodes untouched. Answers whether the library holds the series;
+   * a movie's id is not one.
+   */
+  setSeriesContinueRemoved(seriesId: string, removed: boolean): boolean;
 }
 
 export function createSeriesWatch(db: SqliteDatabase): SeriesWatch {
@@ -60,16 +67,19 @@ export function createSeriesWatch(db: SqliteDatabase): SeriesWatch {
   const updateMarkSeriesUnwatched = db.prepare(
     'UPDATE episodes SET watched = 0 WHERE series_id = ?'
   );
+  const updateContinueRemoved = db.prepare(
+    'UPDATE series SET continue_removed_at = ? WHERE id = ?'
+  );
 
-  /** The stamp every writer here shares — an ISO string, as the movie's
+  /** The clock every stamp here is read from — an ISO string, as the movie's
    *  `watch/` generates it, never SQLite's `datetime('now')`. */
-  function watchedNow(): string {
+  function now(): string {
     return new Date().toISOString();
   }
 
   return {
     setEpisodeResumePosition: (id, seconds) => {
-      updateResumePosition.run(seconds, watchedNow(), id);
+      updateResumePosition.run(seconds, now(), id);
     },
 
     setEpisodeResumePoint: (id, seconds) => {
@@ -79,24 +89,27 @@ export function createSeriesWatch(db: SqliteDatabase): SeriesWatch {
     // Watched forgets the resume position; unwatched keeps it and the stamp,
     // so correcting a mis-tap reshuffles nothing — the movie's rule.
     setEpisodeWatched: (id, value) =>
-      (value
-        ? updateMarkWatched.run(watchedNow(), id)
-        : updateMarkUnwatched.run(id)
-      ).changes > 0,
+      (value ? updateMarkWatched.run(now(), id) : updateMarkUnwatched.run(id))
+        .changes > 0,
 
     // A season is held only while it has an episode, so no row touched is an
     // unknown season.
     setSeasonWatched: (seriesId, season, value) =>
       (value
-        ? updateMarkSeasonWatched.run(watchedNow(), seriesId, season)
+        ? updateMarkSeasonWatched.run(now(), seriesId, season)
         : updateMarkSeasonUnwatched.run(seriesId, season)
       ).changes > 0,
 
     // The season's rule a level up: no row touched is no episode to mark.
     setSeriesWatched: (seriesId, value) =>
       (value
-        ? updateMarkSeriesWatched.run(watchedNow(), seriesId)
+        ? updateMarkSeriesWatched.run(now(), seriesId)
         : updateMarkSeriesUnwatched.run(seriesId)
       ).changes > 0,
+
+    // The one column, `updated_at` left alone: the movie's rule. No watch
+    // clears it, since the row's own clause compares it with Last watched at.
+    setSeriesContinueRemoved: (seriesId, removed) =>
+      updateContinueRemoved.run(removed ? now() : null, seriesId).changes > 0,
   };
 }

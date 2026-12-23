@@ -153,7 +153,11 @@ export async function fetchMovieGrid(
 const continueRemovedEndpoint = (id: string) =>
   `/api/movies/${encodeURIComponent(id)}/continue-removed`;
 
-/** What the continue-removed route accepts as an echo of what it stored. */
+/** Where one series' is saved. */
+const seriesContinueRemovedEndpoint = (id: string) =>
+  `/api/series/${encodeURIComponent(id)}/continue-removed`;
+
+/** What a continue-removed route accepts as an echo of what it stored. */
 function isRemovedEcho(echoed: unknown): echoed is boolean {
   return typeof echoed === 'boolean';
 }
@@ -168,6 +172,14 @@ export function saveContinueRemoved(
   removed: boolean
 ): Promise<boolean> {
   return postValue(continueRemovedEndpoint(id), removed, isRemovedEcho);
+}
+
+/** {@link saveContinueRemoved} over a series, by the series' own id. */
+export function saveSeriesContinueRemoved(
+  id: string,
+  removed: boolean
+): Promise<boolean> {
+  return postValue(seriesContinueRemovedEndpoint(id), removed, isRemovedEcho);
 }
 
 /** Series under **By genre**: the rows, Other, the favorites and Continue. */

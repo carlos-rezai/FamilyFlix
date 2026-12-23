@@ -22,8 +22,8 @@ export interface ContinueRowProps {
   movies: ContinueCardMovie[];
   /** Open one movie's detail page. */
   onOpenMovie?: (id: string) => void;
-  /** Take one card's title out of the row. Omitted, the row offers no edit. */
-  onRemove?: (id: string) => void;
+  /** Take one card's title out of the row. */
+  onRemove: (id: string) => void;
 }
 
 /**
@@ -46,8 +46,7 @@ export function ContinueRow({
   onOpenMovie,
   onRemove,
 }: ContinueRowProps) {
-  const [editMode, setEditMode] = useState(false);
-  const editing = editMode && onRemove !== undefined;
+  const [editing, setEditing] = useState(false);
 
   if (movies.length === 0) {
     return null;
@@ -56,7 +55,7 @@ export function ContinueRow({
   const items: ContinueCarouselItem[] = movies.map((movie) => ({
     movie,
     onOpen: () => onOpenMovie?.(movie.id),
-    onRemove: () => onRemove?.(movie.id),
+    onRemove: () => onRemove(movie.id),
   }));
 
   return (
@@ -64,20 +63,18 @@ export function ContinueRow({
       title={TITLE}
       titleSize={TITLE_SIZE}
       beside={
-        onRemove && (
-          <>
-            <RowEditButton
-              editing={editing}
-              rowName={TITLE}
-              onClick={() => setEditMode(!editing)}
-            />
-            {editing && (
-              <Hint role="status">
-                Remove titles from this row. Your progress is kept.
-              </Hint>
-            )}
-          </>
-        )
+        <>
+          <RowEditButton
+            editing={editing}
+            rowName={TITLE}
+            onClick={() => setEditing(!editing)}
+          />
+          {editing && (
+            <Hint role="status">
+              Remove titles from this row. Your progress is kept.
+            </Hint>
+          )}
+        </>
       }
     >
       <CardCarousel items={items} variant="continue" editing={editing} />
