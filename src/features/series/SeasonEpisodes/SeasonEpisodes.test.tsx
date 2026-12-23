@@ -46,14 +46,14 @@ import { stubImage } from '@/test-support/stubImage/stubImage';
  * show's title over _Season 2_, the _Resume E04_ / _Play E01_ button (inert
  * until episode playback exists), the `8 episodes · 3 watched` count line,
  * the **Watched menu**, one **Episode row** per episode, and the _Other
- * seasons_ pills.
+ * seasons_ cards.
  *
  * Its writes flip on screen at once and flip back on refusal: the **Watched
  * button** through the shared `saveEpisodeWatched` (`POST /api/episodes/:id/watched`),
  * the menus through `POST /api/series/:id/watch-marks`. Both follow the movie's
  * rule on screen too: watched forgets the resume position.
  *
- * The pills are a **Sideways move** — a `replace` — so _Back to series_ is one
+ * The cards are a **Sideways move** — a `replace` — so _Back to series_ is one
  * step to the series page however many seasons were looked at, and the page's
  * **Landing** is the series page. An unknown season is the not-found face.
  */
@@ -243,6 +243,12 @@ function watchedButtonOf(code: string): HTMLElement {
     name: `Watched · ${code}`,
   });
 }
+
+/** A season's **Season card** under _Other seasons_, by its `S03` numeral. */
+const seasonCard = (number: number) =>
+  screen.getByRole('button', {
+    name: new RegExp(`^S0${number}.*\\bSeason ${number}\\b`),
+  });
 
 /** Every row's Watched button state, in order. */
 function pressedStates(): (string | null)[] {
@@ -707,17 +713,117 @@ describe('SeasonEpisodes: the Watched menu', () => {
   });
 });
 
+/**
+ * 88 (Watched edit), Phase 5 (issue #830): each other season is the **Season
+ * card** the **Series page** draws, in place of a name pill.
+ */
 describe('SeasonEpisodes — Other seasons', () => {
-  it('draws a pill for every other season, and none for this one', async () => {
+  it('draws a card for every other season, in order, and none for this one', async () => {
     serve(harbor());
 
     renderSeason();
     await findSeasonHeading();
 
     expect(screen.getByText('Other seasons')).toBeDefined();
-    expect(screen.getByRole('button', { name: 'Season 1' })).toBeDefined();
-    expect(screen.getByRole('button', { name: 'Season 3' })).toBeDefined();
-    expect(screen.queryByRole('button', { name: 'Season 2' })).toBeNull();
+    expect(
+      screen
+        .getAllByText(/^Season \d+$/, { selector: 'button *' })
+        .map((label) => label.textContent)
+    ).toEqual(['Season 1', 'Season 3']);
+    expect(seasonCard(1)).toBeDefined();
+    expect(seasonCard(3)).toBeDefined();
+  });
+
+  it('draws each card’s poster and how much of its season is watched', async () => {
+    const first = uniform(1, 2, 'watched');
+    const third = uniform(3, 4);
+    third.episodes[0] = makeEpisode(3, 1, 'watched');
+    third.episodes[1] = makeEpisode(3, 2, 'in-progress');
+    serve(
+      harbor([
+        { ...first, posterPath: 'harbor-2019/S01-poster.jpg' },
+        midSeason(),
+        third,
+      ])
+    );
+
+    renderSeason();
+    await findSeasonHeading();
+
+    const done = seasonCard(1);
+    expect(done.innerHTML).toContain('/api/images/harbor-2019/S01-poster.jpg');
+    expect(within(done).getByText('2 episodes')).toBeDefined();
+    expect(within(done).getByRole('img', { name: 'Watched' })).toBeDefined();
+
+    // The part-watched second episode is not counted.
+    const going = seasonCard(3);
+    expect(within(going).getByText('1 of 4 watched')).toBeDefined();
+    expect(
+      within(going).getByRole('progressbar').getAttribute('aria-valuenow')
+    ).toBe('25');
+  });
+
+  it('lays the cards out smaller than the Series page’s, as drawn', async () => {
+    serve(harbor());
+
+    renderSeason();
+    await findSeasonHeading();
+
+    const grid = seasonCard(1).parentElement;
+    if (grid === null) throw new Error('the card sits in no grid');
+    const style = resolvedStyle(grid);
+    expect(style.display).toBe('grid');
+    expect(style['grid-template-columns']).toBe(
+      'repeat(auto-fill,minmax(160px,200px))'
+    );
+  });
+
+  it('counts a mark that reaches an earlier season at once, and its Undo', async () => {
+    const before: EpisodeWatchState[] = ['s1e1', 's1e2', 's2e1'].map((id) => ({
+      id,
+      watched: false,
+      resumePositionSeconds: 0,
+      lastWatchedAt: null,
+    }));
+    serve(harbor([uniform(1, 2), uniform(2, 3)]), { before });
+    renderSeason();
+    await findSeasonHeading();
+    expect(
+      within(seasonCard(1)).queryByRole('img', { name: 'Watched' })
+    ).toBeNull();
+
+    fireEvent.click(
+      within(episodeRow('S02E01')).getByRole('button', {
+        name: 'More for S02E01',
+      })
+    );
+    fireEvent.click(
+      screen.getByRole('menuitem', {
+        name: 'Mark everything up to here as watched',
+      })
+    );
+
+    expect(
+      within(seasonCard(1)).getByRole('img', { name: 'Watched' })
+    ).toBeDefined();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+
+    expect(
+      within(seasonCard(1)).queryByRole('img', { name: 'Watched' })
+    ).toBeNull();
+  });
+
+  it('counts a mark made on the season just left', async () => {
+    serve(harbor());
+    renderSeason();
+    await findSeasonHeading();
+
+    fireEvent.click(watchedButtonOf('S02E05'));
+    fireEvent.click(seasonCard(3));
+    await findSeasonHeading('Season 3');
+
+    expect(within(seasonCard(2)).getByText('4 of 8 watched')).toBeDefined();
   });
 
   it('draws no Other seasons for a series of one season', async () => {
@@ -734,7 +840,7 @@ describe('SeasonEpisodes — Other seasons', () => {
 
     renderSeason();
     await findSeasonHeading();
-    fireEvent.click(screen.getByRole('button', { name: 'Season 3' }));
+    fireEvent.click(seasonCard(3));
 
     expect(await findSeasonHeading('Season 3')).toBeDefined();
     expect(pathname()).toBe('/series/harbor/season/3');
@@ -746,9 +852,9 @@ describe('SeasonEpisodes — Other seasons', () => {
 
     renderSeason(['/series/harbor', '/series/harbor/season/2']);
     await findSeasonHeading();
-    fireEvent.click(screen.getByRole('button', { name: 'Season 3' }));
+    fireEvent.click(seasonCard(3));
     await findSeasonHeading('Season 3');
-    fireEvent.click(screen.getByRole('button', { name: 'Season 1' }));
+    fireEvent.click(seasonCard(1));
     await findSeasonHeading('Season 1');
 
     fireEvent.click(screen.getByRole('button', { name: 'Back to series' }));
@@ -1025,11 +1131,11 @@ describe('SeasonEpisodes: the Undo notice', () => {
   it('stays over a Sideways move, and still undoes the season left', async () => {
     await pressRing();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Season 3' }));
+    fireEvent.click(seasonCard(3));
     await findSeasonHeading('Season 3');
     expect(screen.getByText(MARKED)).toBeDefined();
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Season 2' }));
+    fireEvent.click(seasonCard(2));
     await findSeasonHeading('Season 2');
 
     expect(screen.getByText('Resume · 11:00 of 44:00')).toBeDefined();

@@ -23,7 +23,8 @@ import { stubScrollMetrics } from '@/test-support/stubScrollMetrics/stubScrollMe
  * 22 — Series (TV), Phase 3 (issue #193): `/series/:id/season/:n`,
  * composition only — `SeriesPage`'s precedent over the `SeasonEpisodes`
  * organism. What this file tests is that the page composes it at its route and
- * that its **Landing** is the series page; `SeasonEpisodes` owns the rest.
+ * that its **Landing** is the series page, and that its scroller starts another
+ * season at the top (88, issue #830); `SeasonEpisodes` owns the rest.
  */
 
 const DETAIL: SeriesDetail = {
@@ -127,5 +128,43 @@ describe('SeasonPage', () => {
     );
 
     await waitFor(() => expect(pathname()).toBe('/series/harbor'));
+  });
+
+  it('opens another season at its top from its Season card', async () => {
+    const [first] = DETAIL.seasons;
+    const second = {
+      ...first,
+      number: 2,
+      episodes: first.episodes.map((episode) => ({
+        ...episode,
+        id: 's2e1',
+        season: 2,
+      })),
+    };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve(okResponse({ ...DETAIL, seasons: [first, second] }))
+      )
+    );
+    const { container } = renderAt(['/series/harbor/season/1']);
+    await screen.findByRole('heading', { level: 1, name: 'Season 1' });
+    /** The page's own scroll container, which holds its Back. */
+    const scroller = () => {
+      const back = screen.getByRole('button', { name: 'Back to series' });
+      const element = back.parentElement;
+      if (element === null || !container.contains(element)) {
+        throw new Error('the page has no scroller');
+      }
+      return element;
+    };
+    scroller().scrollTop = 1200;
+    fireEvent.scroll(scroller());
+
+    fireEvent.click(screen.getByRole('button', { name: /^S02\s*Season 2\b/ }));
+
+    await screen.findByRole('heading', { level: 1, name: 'Season 2' });
+    expect(pathname()).toBe('/series/harbor/season/2');
+    expect(scroller().scrollTop).toBe(0);
   });
 });

@@ -20,7 +20,7 @@ import { gradientFromId } from '@/utils';
  * carries the series' title over _Season N_, the _Resume E04_ / _Play E01_
  * label off the season's server-derived **Next episode**, the `8 episodes` and
  * `3 watched` halves of the count line, one **Episode row** model per episode,
- * and the _Other seasons_ pills.
+ * and the _Other seasons_ cards (88, issue #830).
  */
 
 function makeSeries(overrides: Partial<Series> = {}): Series {
@@ -336,16 +336,32 @@ describe('seasonView — the backdrop', () => {
 });
 
 describe('seasonView — Other seasons', () => {
-  it('lists every other season, in order, by number and label', () => {
+  it('answers a Season card for every season but the open one, in order', () => {
     const detail = detailOf([
-      season(1, [makeEpisode(1, 1)]),
+      {
+        ...season(1, [inState(1, 1, 'watched'), inState(1, 2, 'in-progress')]),
+        posterPath: 'harbor-2019/S01-poster.jpg',
+      },
       midSeason(),
       season(3, [makeEpisode(3, 1)]),
     ]);
+    const gradient = gradientFromId('harbor');
 
     expect(viewOf(detail, 2).otherSeasons).toEqual([
-      { number: 1, label: 'Season 1' },
-      { number: 3, label: 'Season 3' },
+      {
+        number: 1,
+        episodeCount: 2,
+        watchedCount: 1,
+        posterUrl: '/api/images/harbor-2019/S01-poster.jpg',
+        ...gradient,
+      },
+      {
+        number: 3,
+        episodeCount: 1,
+        watchedCount: 0,
+        posterUrl: null,
+        ...gradient,
+      },
     ]);
   });
 
