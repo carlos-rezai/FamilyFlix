@@ -9,7 +9,7 @@ import { fetchMovieGrid } from '../../api/api';
 import { LibraryGrid } from '../../LibraryGrid/LibraryGrid';
 import { RetryableFailure } from '../../RetryableFailure/RetryableFailure';
 import { SkeletonGrid } from '../../SkeletonGrid/SkeletonGrid';
-import { useBrowseLoad } from '../../useBrowseLoad/useBrowseLoad';
+import { useBrowseLoad } from '@/hooks/useBrowseLoad/useBrowseLoad';
 import { useSettledLibraryQuery } from '../../useSettledLibraryQuery/useSettledLibraryQuery';
 import { useOptimisticSave } from '../../useOptimisticSave/useOptimisticSave';
 import { withFavoriteInList } from '../../withFavorite/withFavorite';

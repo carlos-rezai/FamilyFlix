@@ -14,7 +14,7 @@ import {
   FAVORITES_LIMIT,
   shelvedFavorites,
 } from '../../home/shelvedFavorites/shelvedFavorites';
-import { useBrowseLoad } from '../../useBrowseLoad/useBrowseLoad';
+import { useBrowseLoad } from '@/hooks/useBrowseLoad/useBrowseLoad';
 import { useSettledLibraryQuery } from '../../useSettledLibraryQuery/useSettledLibraryQuery';
 import { useOptimisticSave } from '../../useOptimisticSave/useOptimisticSave';
 import { withFavoriteInList } from '../../withFavorite/withFavorite';

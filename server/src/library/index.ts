@@ -20,8 +20,10 @@ import type {
   MovieQuery,
   NewEpisode,
   NewMovie,
+  NewPlaylist,
   NewSeries,
   NewSubtitle,
+  PlaylistSummary,
   Series,
   SeriesDetail,
   SeriesHomePayload,
@@ -78,9 +80,11 @@ import {
 } from './unmeasuredVideos/unmeasuredVideos';
 import { createHeldArt } from './heldArt/heldArt';
 import { createFillRecords, type FillRecord } from './fillRecords/fillRecords';
+import { createPlaylists, type PlaylistMaking } from './playlists/playlists';
 
 export type { MovieEnrichment, TitleSource } from './enrich/enrich';
 export type { FolderRemoval, StoredLibraryFolder } from './folders/folders';
+export type { PlaylistMaking } from './playlists/playlists';
 export type { HeldTitle } from './holding/holding';
 export type { LeftOutVideo } from './leftOut/leftOut';
 export type { FileStamp, FillRecord } from './fillRecords/fillRecords';
@@ -627,6 +631,16 @@ export interface LibraryStorage {
    * let go, or `null` for an id not held as a series.
    */
   clearSeriesDetails(id: string): string[] | null;
+  /** Every **Playlist**, in the order made. */
+  listPlaylists(): PlaylistSummary[];
+  /** One **Playlist**, or `null` for an id not held. */
+  getPlaylist(id: string): PlaylistSummary | null;
+  /**
+   * Make a **Playlist** in one transaction. An item naming a title the
+   * library doesn't hold, or a name in use whatever its case, writes nothing
+   * and says which.
+   */
+  addPlaylist(input: NewPlaylist): PlaylistMaking;
   /**
    * **Factory reset**'s erase: every row of every table but the **Genre
    * pool**, in one transaction — all or nothing. The same kind of seam
@@ -705,6 +719,7 @@ export function createSqliteStorage(dbPath: string): LibraryStorage {
   const unmeasured = createUnmeasuredVideos(db);
   const held = createHeldArt(db);
   const fills = createFillRecords(db);
+  const playlists = createPlaylists(db);
   const { touch, folderOfTitle, onTitle, beforeTitle, onEpisode } = changes;
 
   return {
@@ -816,6 +831,10 @@ export function createSqliteStorage(dbPath: string): LibraryStorage {
     libraryTitles: titles.libraryTitles,
     clearMovieDetails: onTitle(titles.clearMovieDetails),
     clearSeriesDetails: onTitle(titles.clearSeriesDetails),
+    // Not wrapped as a title's change: no playlist is in the Library sheet.
+    listPlaylists: playlists.listPlaylists,
+    getPlaylist: playlists.getPlaylist,
+    addPlaylist: playlists.addPlaylist,
     reset() {
       resetDatabase(db);
     },

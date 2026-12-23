@@ -1,12 +1,12 @@
-import { DEFAULT_MOVIE_SORT, type LibraryTab, type MovieSort } from '@/types';
+import { DEFAULT_MOVIE_SORT, type TitleTab, type MovieSort } from '@/types';
 import { toGenreQueryParams } from '../toGenreQueryParams/toGenreQueryParams';
 
 /** What a Genre page route carries beside its path. */
 export interface GenreRouteOptions {
   /** The **Carried sort**; the default when omitted, which writes nothing. */
   sort?: MovieSort;
-  /** The **Library tab** the page serves. */
-  tab: LibraryTab;
+  /** The **Title tab** the page serves. */
+  tab: TitleTab;
 }
 
 /**

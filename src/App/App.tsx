@@ -7,6 +7,7 @@ import LibraryPage from '@/pages/LibraryPage/LibraryPage';
 import MoviePage from '@/pages/MoviePage/MoviePage';
 import SeriesPage from '@/pages/SeriesPage/SeriesPage';
 import SeasonPage from '@/pages/SeasonPage/SeasonPage';
+import PlaylistPage from '@/pages/PlaylistPage/PlaylistPage';
 import PlayerPage from '@/pages/PlayerPage/PlayerPage';
 import AddMoviePage from '@/pages/AddMoviePage/AddMoviePage';
 import GenrePage from '@/pages/GenrePage/GenrePage';
@@ -38,7 +39,7 @@ import { SoftwareUpdateNotice } from '@/features/software-update/SoftwareUpdateN
  * destinations), the player at `/movie/:id/play` (and on an episode at
  * `/episode/:id/play`), the movie form at `/add` (with `?movie=<id>` to edit),
  * the series page at `/series/:id` and the season page at
- * `/series/:id/season/:n`, the Settings hub at `/settings` and the **Codecs
+ * `/series/:id/season/:n`, the **Playlist page** at `/playlist/:id`, the Settings hub at `/settings` and the **Codecs
  * page** at `/settings/codecs`, the **Library folders page** at
  * `/settings/folders`, the **Manage library page** at `/settings/library`,
  * the bulk importer at `/import` and the TMDB
@@ -71,6 +72,7 @@ export default function App() {
                 <Route path="/movie/:id" element={<MoviePage />} />
                 <Route path="/series/:id" element={<SeriesPage />} />
                 <Route path="/series/:id/season/:n" element={<SeasonPage />} />
+                <Route path="/playlist/:id" element={<PlaylistPage />} />
                 <Route path="/add" element={<AddMoviePage />} />
                 <Route path="/genre/:name" element={<GenrePage />} />
                 <Route

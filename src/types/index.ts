@@ -84,6 +84,7 @@ export type {
 export type {
   MovieSort,
   LibraryTab,
+  TitleTab,
   RowView,
   ListSort,
   MovieQuery,
@@ -99,6 +100,13 @@ export type {
   MovieGridPayload,
 } from './browse';
 export type { NewSubtitle, NewMovie, MoviePatch } from './write';
+export type {
+  NewPlaylist,
+  Playlist,
+  PlaylistCursor,
+  PlaylistItemRef,
+  PlaylistSummary,
+} from './playlists';
 export type {
   PlaybackPath,
   PlaybackRead,
@@ -173,6 +181,7 @@ export type {
   CardPreferences,
   ScoreScale,
   PosterCardMovie,
+  PlaylistCardPlaylist,
   RatingSource,
   ContinueCardMovie,
   MovieDetailModel,

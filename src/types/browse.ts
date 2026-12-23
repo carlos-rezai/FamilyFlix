@@ -46,18 +46,23 @@ export const MOVIE_SORTS = [
 export type MovieSort = (typeof MOVIE_SORTS)[number];
 
 /**
- * The **Library tabs**: the two halves of the library, Movies then Series,
- * spelled once. The **Library tabs** switch draws them, and the **Start tab**
+ * The **Library tabs**: Movies, Series, then Playlists, spelled once. The **Library tabs** switch draws them, and the **Start tab**
  * is chosen from them; `LibraryTab` is derived from the list, the
  * `MOVIE_SORTS` precedent.
  */
-export const LIBRARY_TABS = ['movies', 'series'] as const;
+export const LIBRARY_TABS = ['movies', 'series', 'playlists'] as const;
 
 /** One of the tabs in {@link LIBRARY_TABS}. */
 export type LibraryTab = (typeof LIBRARY_TABS)[number];
 
 /**
- * Every **Row view** a **Library tab** can be shown in: **All** (`'all'`) and
+ * A **Title tab**: a **Library tab** that is a kind of title. What a **Genre
+ * page**, a **Row view** and a genre list are chosen by.
+ */
+export type TitleTab = Exclude<LibraryTab, 'playlists'>;
+
+/**
+ * Every **Row view** a **Title tab** can be shown in: **All** (`'all'`) and
  * **By genre** (`'genre'`), each chosen by one of the Genre pill's **View
  * rows**. `RowView` is derived from the list, the `MOVIE_SORTS` precedent.
  */

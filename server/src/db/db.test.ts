@@ -44,10 +44,10 @@ const EXPECTED_GENRES = [
   'Crime',
 ];
 
-// The version a fresh database migrates to: migration 19, the
-// `continue_removed_at` columns (issue #816). Every "at the latest version"
+// The version a fresh database migrates to: migration 20, the playlists
+// (issue #837). Every "at the latest version"
 // assertion reads it, so the next migration moves one number rather than ten.
-const LATEST_VERSION = 19;
+const LATEST_VERSION = 20;
 
 // What migration #5 adds, by table: the three columns a Sync writes on a movie
 // and a series, and the episode's still. Additive, nullable, nothing seeded.

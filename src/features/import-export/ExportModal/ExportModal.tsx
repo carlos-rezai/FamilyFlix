@@ -136,7 +136,13 @@ export function ExportModal({ open, onClose }: ExportModalProps) {
 
   if (result !== null) {
     return (
-      <Modal open={open} bare wide title="Export ready" onClose={onClose}>
+      <Modal
+        open={open}
+        bare
+        size="wide"
+        title="Export ready"
+        onClose={onClose}
+      >
         <Done>
           <TickCircle>
             <CheckIcon size={32} />
@@ -162,7 +168,7 @@ export function ExportModal({ open, onClose }: ExportModalProps) {
       title="Export library"
       subtitle="Save your whole collection: details, artwork and all."
       icon={<DownloadIcon size={22} />}
-      wide
+      size="wide"
       onClose={onClose}
     >
       <div>

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useHalfStarBands } from '@/App/useHalfStarBands/useHalfStarBands';
 import { FilterDropdown } from '@/components';
 import { useLibraryTab } from '@/hooks/useLibraryTab/useLibraryTab';
+import { useTitleTab } from '@/hooks/useTitleTab/useTitleTab';
 import { useRowView } from '@/hooks/useRowView/useRowView';
 import { allTitlesLabel, genrePath } from '@/utils';
 
@@ -55,13 +56,21 @@ import { useLibraryQuery } from '../useLibraryQuery/useLibraryQuery';
  * No pill's vocabulary lives here. Each one is a pure builder from the domain
  * data and the current selection to `FilterOption[]`, in its own folder with
  * its own test, and this component is what puts them side by side.
+ *
+ * The Playlists tab draws none of the three: a playlist has no genre, rating
+ * or sort.
  */
 export function LibraryFilters() {
+  return useLibraryTab() === 'playlists' ? null : <TitleFilters />;
+}
+
+/** The three pills, over a **Title tab**. */
+function TitleFilters() {
   const { query, setSort, setRatingBand } = useLibraryQuery();
   const rating = ratingLabel(query.ratingBand);
   const navigate = useNavigate();
   const genres = useGenreList();
-  const tab = useLibraryTab();
+  const tab = useTitleTab();
   const allTitles = allTitlesLabel(tab);
   const { rowView, setRowView } = useRowView();
   const halfStarBands = useHalfStarBands();

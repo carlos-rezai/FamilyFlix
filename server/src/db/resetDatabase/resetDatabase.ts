@@ -2,12 +2,14 @@ import type { SqliteDatabase } from '..';
 
 /**
  * Every table **Factory reset** erases, child-first so no foreign key is left
- * pointing at a row already gone: the joins, subtitles and Season posters
- * before the titles they hang off, the episodes before their series, and the
- * titles and the **Fill records** before the **Library folders** they were
- * found in.
+ * pointing at a row already gone: the **Playlist items** before their
+ * playlists, the joins, subtitles and Season posters before the titles they
+ * hang off, the episodes before their series, and the titles and the **Fill
+ * records** before the **Library folders** they were found in.
  */
 export const ERASED_TABLES = [
+  'playlist_items',
+  'playlists',
   'movie_genres',
   'subtitles',
   'series_genres',

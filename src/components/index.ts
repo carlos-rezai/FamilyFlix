@@ -48,6 +48,14 @@ export {
   type SnackbarProps,
   type SnackbarVariant,
 } from './Snackbar/Snackbar';
+export {
+  PlaylistCard,
+  type PlaylistCardProps,
+} from './PlaylistCard/PlaylistCard';
+export {
+  PlaylistNameModal,
+  type PlaylistNameModalProps,
+} from './PlaylistNameModal/PlaylistNameModal';
 export { Fab, type FabProps, type FabIcon } from './Fab/Fab';
 export { BackToTop, type BackToTopProps } from './BackToTop/BackToTop';
 export { CreditsRow, type CreditsRowProps } from './CreditsRow/CreditsRow';

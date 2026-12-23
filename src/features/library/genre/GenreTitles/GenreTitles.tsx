@@ -9,7 +9,7 @@ import { useParams, useSearchParams } from 'react-router-dom';
 
 import type {
   GenreQuery,
-  LibraryTab,
+  TitleTab,
   Movie,
   PosterCardMovie,
   Series,
@@ -17,7 +17,7 @@ import type {
 import { parseGenreQuery, toGenreQueryParams } from '@/utils';
 import { saveFavorite } from '@/api/saveFavorite/saveFavorite';
 import { saveSeriesFavorite } from '@/api/saveSeriesFavorite/saveSeriesFavorite';
-import { useLibraryTab } from '@/hooks/useLibraryTab/useLibraryTab';
+import { useTitleTab } from '@/hooks/useTitleTab/useTitleTab';
 import {
   fetchGenreLessPayload,
   fetchGenrePayload,
@@ -26,7 +26,7 @@ import {
 } from '../../api/api';
 import { seriesCardView } from '../../series/seriesCardView/seriesCardView';
 import { otherRowTitle } from '../../otherRowTitle/otherRowTitle';
-import { useBrowseLoad } from '../../useBrowseLoad/useBrowseLoad';
+import { useBrowseLoad } from '@/hooks/useBrowseLoad/useBrowseLoad';
 import { useOptimisticSave } from '../../useOptimisticSave/useOptimisticSave';
 import { view } from '../../view/view';
 import { withFavoriteInList } from '../../withFavorite/withFavorite';
@@ -44,7 +44,7 @@ const NO_GENRE: HeldGenre = {
 };
 
 /**
- * One load, whichever **Library tab** asked it: the movie read fills `movies`,
+ * One load, whichever **Title tab** asked it: the movie read fills `movies`,
  * the series read `series`, the other list left empty.
  */
 interface HeldGenre {
@@ -55,7 +55,7 @@ interface HeldGenre {
 
 /** One genre's titles under the tab: the movie reads, or the series reads. */
 async function loadGenre(
-  tab: LibraryTab,
+  tab: TitleTab,
   mode: GenrePageMode,
   genre: string,
   query: GenreQuery
@@ -82,8 +82,8 @@ export type GenreTitlesStatus = 'loading' | 'ready' | 'error';
 
 export interface GenreTitlesValue {
   status: GenreTitlesStatus;
-  /** The **Library tab** the page serves: a card opens a movie or a series. */
-  tab: LibraryTab;
+  /** The **Title tab** the page serves: a card opens a movie or a series. */
+  tab: TitleTab;
   /**
    * The genre this screen is. It comes from the path rather than the payload,
    * so the header can name it on the very first render instead of waiting on a
@@ -127,7 +127,7 @@ export interface GenreTitlesProviderProps {
 
 /**
  * The **Genre page**'s one load, held above both halves of it, for either
- * **Library tab**.
+ * **Title tab**.
  *
  * The tab is read off the URL as the home reads it. Under Movies it loads
  * `GET /api/genre/:name`, or `/api/genre-less` in the `other` mode headed
@@ -161,7 +161,7 @@ export function GenreTitlesProvider({
 }: GenreTitlesProviderProps) {
   const { name } = useParams<{ name: string }>();
   const [searchParams] = useSearchParams();
-  const tab = useLibraryTab();
+  const tab = useTitleTab();
 
   // The name arrives decoded from the router, which is what lets a genre with a
   // space in it ("Science Fiction") survive the round-trip through the URL.

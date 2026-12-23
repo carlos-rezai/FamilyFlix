@@ -3,7 +3,7 @@ import { useCallback, useRef } from 'react';
 import {
   useBrowseLoad,
   type BrowseLoadStatus,
-} from '../useBrowseLoad/useBrowseLoad';
+} from '@/hooks/useBrowseLoad/useBrowseLoad';
 import { useOptimisticSave } from '../useOptimisticSave/useOptimisticSave';
 
 /** One title's favorite value set everywhere a payload carries it. */

@@ -18,15 +18,36 @@ export const Scrim = styled.div`
   padding: 24px;
 `;
 
+export type ModalSize = 'narrow' | 'default' | 'wide' | 'picker';
+
+const SIZES = {
+  narrow: css`
+    width: 440px;
+  `,
+  default: css`
+    width: 520px;
+  `,
+  wide: css`
+    width: 600px;
+    max-height: 100%;
+    overflow-y: auto;
+    overflow-x: hidden;
+  `,
+  picker: css`
+    width: 680px;
+    height: 620px;
+    max-height: 100%;
+  `,
+} satisfies Record<ModalSize, ReturnType<typeof css>>;
+
 /**
- * The card itself: the prototype's 520px sheet on `surface-2`, or `$wide` its
- * 600px one that scrolls within the viewport. It takes focus as it opens
+ * The card itself: the prototype's sheet on `surface-2`, at one of its four
+ * {@link SIZES}. It takes focus as it opens
  * (`tabIndex=-1`) and draws no ring for it: the prototype shows none, and the
  * card is where focus starts, not a control.
  */
-export const Card = styled.div<{ $wide: boolean }>`
+export const Card = styled.div<{ $size: ModalSize }>`
   outline: none;
-  width: 520px;
   max-width: 100%;
   background: ${({ theme }) => theme.colors.surface2};
   border: 1px solid ${({ theme }) => theme.colors.border};
@@ -36,15 +57,7 @@ export const Card = styled.div<{ $wide: boolean }>`
   position: relative;
   animation: ffPop 0.2s ease;
 
-  ${({ $wide }) =>
-    $wide
-      ? css`
-          width: 600px;
-          max-height: 100%;
-          overflow-y: auto;
-          overflow-x: hidden;
-        `
-      : null}
+  ${({ $size }) => SIZES[$size]}
 `;
 
 export const Header = styled.div`

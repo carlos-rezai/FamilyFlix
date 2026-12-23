@@ -4,6 +4,7 @@ import {
   useRef,
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
+  type RefObject,
 } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -19,6 +20,7 @@ import {
   CloseButton,
   Body,
   Face,
+  type ModalSize,
 } from './Modal.styles';
 import { DialogLoader } from '../DialogLoader/DialogLoader';
 
@@ -60,10 +62,16 @@ export interface ModalProps {
    */
   loader?: string;
   /**
-   * The 600px card, scrolling within the viewport, where the prototype draws
-   * one (the **Export dialog**); otherwise 520px.
+   * The card's width: `narrow` 440px, `default` 520px, `wide` the 600px one
+   * that scrolls within the viewport (the **Export dialog**), or `picker`,
+   * 680 by 620px.
    */
-  wide?: boolean;
+  size?: ModalSize;
+  /**
+   * What takes focus as the card opens, in place of the card itself: a dialog
+   * that is one field to fill in. Named only where a reflexive Enter is safe.
+   */
+  initialFocus?: RefObject<HTMLElement | null>;
   /** The card's body, below the header — or, `bare`, the whole card. */
   children: ReactNode;
 }
@@ -99,7 +107,8 @@ const focusablesIn = (card: HTMLElement) =>
  * it is the half that is easy to half-implement. Three ways out — the ✕,
  * Escape, a press on the scrim — and each one asks the caller to close through
  * `onClose`; a press inside the card is not a way out. On open, focus moves to
- * the card itself and to no button, so a reflexive Enter does nothing. Tab is
+ * the card itself and to no button, so a reflexive Enter does nothing, unless
+ * the caller names an `initialFocus`. Tab is
  * held inside: off the last focusable it wraps to the first, and Shift+Tab off
  * the first wraps to the last, so focus never reaches the scrimmed page. On
  * close, focus goes back to whatever had it before the card opened. Bespoke
@@ -115,7 +124,8 @@ export function Modal({
   bare = false,
   locked = false,
   loader,
-  wide = false,
+  size = 'default',
+  initialFocus,
   children,
 }: ModalProps) {
   const titleId = useId();
@@ -133,14 +143,14 @@ export function Modal({
     }
 
     const previous = document.activeElement;
-    cardRef.current?.focus();
+    (initialFocus?.current ?? cardRef.current)?.focus();
 
     return () => {
       if (previous instanceof HTMLElement) {
         previous.focus();
       }
     };
-  }, [open]);
+  }, [open, initialFocus]);
 
   // A loader hides the button that had focus; focus goes to the card, where
   // the ring finds nothing to move to.
@@ -220,7 +230,7 @@ export function Modal({
         aria-label={bare ? title : undefined}
         aria-labelledby={bare ? undefined : titleId}
         tabIndex={-1}
-        $wide={wide}
+        $size={size}
         aria-busy={busy ? 'true' : undefined}
       >
         <Face $hidden={busy}>

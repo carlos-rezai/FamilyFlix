@@ -5,8 +5,8 @@ import { Root, Title, Body, Action } from './LoadMessage.styles';
 export interface LoadMessageProps {
   /** What happened, in a few words. */
   title: string;
-  /** One line under it, saying what that means. */
-  body: string;
+  /** One line under it, saying what that means; none where the title says it. */
+  body?: string;
   /**
    * The way forward, when there is one. Omitted rather than disabled when
    * there isn't: an empty library offers nothing to retry, and a 404 offers
@@ -38,7 +38,7 @@ export function LoadMessage({
   return (
     <Root className={className}>
       <Title>{title}</Title>
-      <Body>{body}</Body>
+      {body === undefined ? null : <Body>{body}</Body>}
       {action === undefined ? null : <Action>{action}</Action>}
     </Root>
   );

@@ -304,3 +304,10 @@ export interface SeasonPageModel {
   /** The _Other seasons_ grid, a card per season but this one, in order. */
   otherSeasons: SeasonCardSeason[];
 }
+
+/** The view model a `PlaylistCard` renders from. */
+export interface PlaylistCardPlaylist {
+  name: string;
+  /** _3 titles_, or _Empty_. */
+  meta: string;
+}

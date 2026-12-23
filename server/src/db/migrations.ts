@@ -467,4 +467,35 @@ export const migrations: readonly Migration[] = [
       `);
     },
   },
+  {
+    // The **Playlist** and its items. An item is exactly one of a movie and a
+    // series, a season only of a series, and goes with its playlist and with
+    // its title. The cursor has no foreign key: one the library no longer
+    // holds simply isn't in the queue.
+    version: 20,
+    up(db) {
+      db.exec(`
+        CREATE TABLE playlists (
+          id TEXT PRIMARY KEY,
+          name TEXT NOT NULL,
+          loop INTEGER NOT NULL DEFAULT 0,
+          cursor_item_key TEXT,
+          cursor_episode_id TEXT,
+          last_played_at TEXT,
+          continue_removed_at TEXT,
+          created_at TEXT NOT NULL
+        );
+        CREATE TABLE playlist_items (
+          playlist_id TEXT NOT NULL REFERENCES playlists(id) ON DELETE CASCADE,
+          position INTEGER NOT NULL,
+          movie_id TEXT REFERENCES movies(id) ON DELETE CASCADE,
+          series_id TEXT REFERENCES series(id) ON DELETE CASCADE,
+          season_number INTEGER,
+          PRIMARY KEY (playlist_id, position),
+          CHECK ((movie_id IS NULL) <> (series_id IS NULL)),
+          CHECK (season_number IS NULL OR series_id IS NOT NULL)
+        );
+      `);
+    },
+  },
 ];

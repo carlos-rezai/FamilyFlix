@@ -77,6 +77,7 @@ import { derivedVideoFacts } from '../playback/derivedVideoFacts/derivedVideoFac
 import { genreChain } from '@/utils/genreChain/genreChain';
 import { exportBody } from './exportBody/exportBody';
 import { pickBody } from './pickBody/pickBody';
+import { playlistBody } from './playlistBody/playlistBody';
 import { isRatingValue, MAX_RATING } from './isRatingValue/isRatingValue';
 import {
   collectUploads,
@@ -2646,6 +2647,45 @@ export function createApiRouter(
       return;
     }
     res.json(await importer.readFilmFolder(video));
+  });
+
+  // The **Playlists**, in the order made.
+  router.get('/playlists', (_req: Request, res: Response) => {
+    res.json(storage.listPlaylists());
+  });
+
+  // Make a **Playlist**: `400` for a body that is not one or a blank name,
+  // `404` for a title the library doesn't hold, `409` for a name in use, with
+  // nothing written on any of them. The `409`'s sentence is the name
+  // dialog's.
+  router.post('/playlists', (req: Request, res: Response) => {
+    const read = playlistBody(req.body);
+    if (!read.ok) {
+      res.status(400).json({ error: read.error });
+      return;
+    }
+    const making = storage.addPlaylist(read.value);
+    switch (making.kind) {
+      case 'unknown-title':
+        res.status(404).json({ error: 'No such title in the library' });
+        return;
+      case 'name-taken':
+        res
+          .status(409)
+          .json({ error: 'You already have a playlist called that.' });
+        return;
+      case 'made':
+        res.status(201).json(making.playlist);
+    }
+  });
+
+  router.get('/playlists/:id', (req: Request<{ id: string }>, res) => {
+    const playlist = storage.getPlaylist(req.params.id);
+    if (playlist === null) {
+      res.status(404).json({ error: `No playlist ${req.params.id}` });
+      return;
+    }
+    res.json(playlist);
   });
 
   // The listed **Library folder** a path lies under, or `null` — what the

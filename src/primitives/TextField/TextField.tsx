@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 
 import { Field, IconSlot, Input } from './TextField.styles';
 
@@ -39,6 +39,8 @@ export interface TextFieldProps {
    * more — and a required prop is the only way that cannot be forgotten.
    */
   'aria-label': string;
+  /** The input itself, for a caller that puts focus on it. */
+  ref?: Ref<HTMLInputElement>;
 }
 
 /**
@@ -63,6 +65,7 @@ export function TextField({
   mono = false,
   onChange,
   'aria-label': ariaLabel,
+  ref,
 }: TextFieldProps) {
   return (
     <Field $hasIcon={Boolean(icon)} $height={height} $rounded={rounded}>
@@ -70,6 +73,7 @@ export function TextField({
           unless it is given a title, so the field's name stays the label. */}
       {icon ? <IconSlot>{icon}</IconSlot> : null}
       <Input
+        ref={ref}
         $mono={mono}
         type="text"
         value={value}
