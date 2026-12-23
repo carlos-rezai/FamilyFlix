@@ -55,9 +55,9 @@ export function watchStateBody(body: unknown): BodyRead<WatchState> {
 }
 
 /**
- * A series' _Undo_'s body → the **Watch states** to put back: a non-empty list, every
- * entry whole, refused otherwise. Whether the series holds each id is the
- * library's to say.
+ * A series' _Undo_'s body → the **Watch states** to put back: a non-empty
+ * list, every entry whole, refused otherwise. Whether the series holds each id
+ * is the library's to say.
  */
 export function watchStatesBody(body: unknown): BodyRead<EpisodeWatchState[]> {
   const { states } = (

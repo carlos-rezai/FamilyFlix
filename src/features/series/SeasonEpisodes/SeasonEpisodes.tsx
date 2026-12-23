@@ -44,9 +44,10 @@ const SKELETON_ROWS = 4;
  * decided by `seasonView`.
  *
  * The **Watched button**, the **Episode menu** and the **Watched menu** mark at
- * once and put back on refusal. The cards are a **Sideways move** — a `replace`
- * — so Back is one step to the series page, which is also the page's **Landing**. The play button and a
- * row open the player on their episode, as a push.
+ * once and put back on refusal. The cards are a **Sideways move**, a
+ * `replace`, so Back is one step to the series page, which is also the page's
+ * **Landing**. The play button and a row open the player on their episode, as
+ * a push.
  *
  * The backdrop is drawn once decoded (`useDecodedArt`), as the **Series page**
  * draws it: the gradient alone until then, then the whole picture.

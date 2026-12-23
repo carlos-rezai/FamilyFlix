@@ -34,10 +34,11 @@ export interface EpisodeRowProps {
 }
 
 /**
- * One episode on the season page — `mol.EpisodeRow` 1:1. The 16:9 thumbnail
- * — its **Still** when a Sync stored one, over the series' gradient — with a hover play glyph and the resume bar, the
- * `S02E04` code and title over the air date and the **Resume label**, then the
- * **Watched button** and the ⋯ of its **Episode menu**. The row is a **Card**
+ * One episode on the season page: `mol.EpisodeRow` 1:1. The 16:9 thumbnail
+ * (its **Still** when a Sync stored one, over the series' gradient) with a
+ * hover play glyph and the resume bar, the `S02E04` code and title over the
+ * air date and the **Resume label**, then the **Watched button** and the ⋯ of
+ * its **Episode menu**. The row is a **Card**
  * (`cardLift`, `cardFocus`) and one tab stop; the two buttons are tab stops of
  * their own that never open the episode. While the menu is open the row holds
  * its lift off and stands above its neighbours. Bar and ring both follow the
