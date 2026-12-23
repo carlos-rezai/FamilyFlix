@@ -143,8 +143,9 @@ async function loadEdit(detail: SeriesDetail = harbor()) {
       if (item === undefined) throw new Error(`${id} offers no "${label}"`);
       act(() => item.onSelect());
     },
-    markAll: (season: number) => act(() => result.current.edit.markAll(season)),
-    resetAll: (season: number) =>
+    markAll: (season?: number) =>
+      act(() => result.current.edit.markAll(season)),
+    resetAll: (season?: number) =>
       act(() => result.current.edit.resetAll(season)),
     /** The page unmounting: Back, or the player. */
     leave: () => rerender(tree(false)),
@@ -960,6 +961,150 @@ describe('useWatchedEdit: nothing in the season to change', () => {
       page[press](3);
 
       expect(notices()).toEqual([]);
+      expect(writes()).toEqual([]);
+    }
+  );
+});
+
+/** The route's answers to a mark and a reset of the whole of `longHarbor`. */
+const S00E02_BEFORE: EpisodeWatchState = {
+  ...stateOf('s0e2'),
+  resumePositionSeconds: 600,
+};
+const S02E01_BEFORE: EpisodeWatchState = {
+  id: 's2e1',
+  watched: false,
+  resumePositionSeconds: 600,
+  lastWatchedAt: JUNE_2,
+};
+const MARK_SHOW_BEFORE = [
+  S00E02_BEFORE,
+  stateOf('s0e3'),
+  ...MARK_SEASON_BEFORE,
+  S02E01_BEFORE,
+  stateOf('s2e2'),
+];
+const RESET_SHOW_BEFORE = [
+  { ...stateOf('s0e1'), watched: true },
+  S00E02_BEFORE,
+  ...RESET_SEASON_BEFORE,
+  S02E01_BEFORE,
+];
+
+/** Phase 4 (issue #829): the same two marks with no season, over the show. */
+describe('useWatchedEdit: a whole show', () => {
+  it('marks every unwatched episode at once, the specials too', async () => {
+    const { markAll, detail, episode } = await loadEdit(longHarbor());
+    const secondViewing = episode('s1e4');
+
+    markAll();
+
+    const all = detail()?.seasons.flatMap((season) => season.episodes) ?? [];
+    expect(all).toHaveLength(9);
+    expect(all.every((each) => each.status === 'watched')).toBe(true);
+    expect(episode('s1e4')).toEqual(secondViewing);
+    expect(writes()).toEqual([
+      {
+        url: '/api/series/harbor/watch-marks',
+        body: {
+          ids: ['s0e2', 's0e3', 's1e2', 's1e3', 's2e1', 's2e2'],
+          as: 'watched',
+        },
+      },
+    ]);
+  });
+
+  it('resets every mark and position at once, and offers the first regular episode', async () => {
+    const { resetAll, detail } = await loadEdit(longHarbor());
+
+    resetAll();
+
+    const all = detail()?.seasons.flatMap((season) => season.episodes) ?? [];
+    expect(all).toHaveLength(9);
+    for (const each of all) {
+      expect(each).toMatchObject({
+        status: 'unwatched',
+        resumePositionSeconds: 0,
+      });
+    }
+    expect(detail()?.next?.id).toBe('s1e1');
+    expect(writes()).toEqual([
+      {
+        url: '/api/series/harbor/watch-marks',
+        body: {
+          ids: ['s0e1', 's0e2', 's1e1', 's1e2', 's1e4', 's2e1'],
+          as: 'reset',
+        },
+      },
+    ]);
+  });
+
+  it.each([
+    ['markAll', MARK_SHOW_BEFORE, 'Marked 6 episodes watched.'],
+    ['resetAll', RESET_SHOW_BEFORE, 'Reset 6 episodes.'],
+  ] as const)(
+    '%s counts what changed, and Undo gives back every position and stamp',
+    async (press, before, message) => {
+      const page = await loadEdit(longHarbor());
+      const old = page.detail();
+      page[press]();
+      await answer(0, okResponse({ before }));
+      expect(notices()).toEqual([message]);
+
+      pressUndo();
+
+      expect(page.detail()).toEqual(old);
+      expect(page.episode('s2e1')).toMatchObject({
+        resumePositionSeconds: 600,
+        lastWatchedAt: JUNE_2,
+      });
+      expect(writes()[1]).toEqual({
+        url: '/api/series/harbor/watch-states',
+        body: { states: before },
+      });
+    }
+  );
+
+  it.each(['markAll', 'resetAll'] as const)(
+    '%s puts every episode back when it is refused, and says nothing',
+    async (press) => {
+      const page = await loadEdit(longHarbor());
+      const old = page.detail();
+
+      page[press]();
+      expect(page.detail()).not.toEqual(old);
+      await answer(0, serverErrorResponse());
+
+      expect(page.detail()).toEqual(old);
+      expect(notices()).toEqual([]);
+    }
+  );
+
+  it('a second mark takes its Undo off', async () => {
+    const page = await loadEdit(longHarbor());
+    page.markAll();
+    await answer(0, okResponse({ before: MARK_SHOW_BEFORE }));
+    expect(notices()).toEqual(['Marked 6 episodes watched.']);
+
+    page.resetAll();
+
+    expect(notices()).toEqual([]);
+  });
+
+  it.each([
+    ['markAll', 'watched', EVERY_WATCHED],
+    ['resetAll', 'unwatched', NOTHING_TO_RESET],
+  ] as const)(
+    '%s over a show already %s says so with no Undo and sends nothing',
+    async (press, status, message) => {
+      const page = await loadEdit(
+        makeSeriesDetail([[status, status], [status]])
+      );
+
+      page[press]();
+
+      expect(notices()).toEqual([message]);
+      expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
       expect(writes()).toEqual([]);
     }
   );

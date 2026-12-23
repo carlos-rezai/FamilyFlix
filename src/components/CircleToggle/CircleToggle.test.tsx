@@ -2,7 +2,12 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { ThemeProvider } from 'styled-components';
 
-import { CircleToggle, type CircleToggleProps } from '@/components';
+import {
+  CircleToggle,
+  Menu,
+  MenuItem,
+  type CircleToggleProps,
+} from '@/components';
 import { theme } from '@/styles/theme';
 import {
   normCss,
@@ -94,5 +99,68 @@ describe('CircleToggle', () => {
         resolvedStyle(circle(), { focusVisible: true })['box-shadow']
       ).toBe(normCss(`0 0 0 3px ${theme.colors.focusRing}`));
     });
+  });
+});
+
+/**
+ * 88 (Watched edit), Phase 4 (issue #829): the series page's check opens the
+ * **Watched menu**. A circle that opens a menu says so, and no longer claims
+ * to be a toggle; its fill still shows the state.
+ */
+describe('CircleToggle as a menu’s trigger', () => {
+  function renderTrigger(on = false) {
+    return render(
+      <ThemeProvider theme={theme}>
+        <Menu
+          trigger={(props) => (
+            <CircleToggle on={on} label="Watched" {...props}>
+              <span />
+            </CircleToggle>
+          )}
+        >
+          <MenuItem onSelect={() => undefined}>Mark series as watched</MenuItem>
+        </Menu>
+      </ThemeProvider>
+    );
+  }
+  const trigger = () => screen.getByRole('button', { name: 'Watched' });
+
+  it('says it opens a menu, and whether that menu is open', () => {
+    renderTrigger();
+    expect(trigger().getAttribute('aria-haspopup')).toBe('menu');
+    expect(trigger().getAttribute('aria-expanded')).toBe('false');
+
+    fireEvent.click(trigger());
+
+    expect(trigger().getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByRole('menu')).toBeDefined();
+  });
+
+  it.each([false, true])(
+    'carries no aria-pressed while on is %s, and keeps its fill',
+    (on) => {
+      renderTrigger(on);
+
+      expect(trigger().getAttribute('aria-pressed')).toBeNull();
+      expect(
+        getComputedStyle(trigger()).backgroundColor !== 'rgba(0, 0, 0, 0)'
+      ).toBe(on);
+    }
+  );
+
+  it('takes focus back when the menu shuts', () => {
+    renderTrigger();
+    fireEvent.click(trigger());
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+
+    expect(document.activeElement).toBe(trigger());
+  });
+
+  it('claims no popup as a toggle', () => {
+    renderCircle();
+
+    expect(circle().getAttribute('aria-haspopup')).toBeNull();
+    expect(circle().getAttribute('aria-expanded')).toBeNull();
   });
 });

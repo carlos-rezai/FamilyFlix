@@ -1,6 +1,10 @@
+import type { ReactNode } from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
+import { ThemeProvider } from 'styled-components';
 
+import { SnackbarProvider } from '@/App/SnackbarProvider/SnackbarProvider';
+import { theme } from '@/styles/theme';
 import {
   okResponse,
   serverErrorResponse,
@@ -33,8 +37,15 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/** The app's **Snackbar stack**, which the marks raise their notices on. */
+const wrapper = ({ children }: { children: ReactNode }) => (
+  <ThemeProvider theme={theme}>
+    <SnackbarProvider>{children}</SnackbarProvider>
+  </ThemeProvider>
+);
+
 async function loadHarbor() {
-  const view = renderHook(() => useSeriesDetail('harbor'));
+  const view = renderHook(() => useSeriesDetail('harbor'), { wrapper });
   await waitFor(() => expect(view.result.current.status).toBe('ready'));
   return view;
 }
@@ -87,59 +98,5 @@ describe('useSeriesDetail', () => {
     await act(async () => answerSave(okResponse({ value: true })));
 
     expect(result.current.series?.isFavorite).toBe(true);
-  });
-});
-
-describe('useSeriesDetail — the watched circle', () => {
-  it('marks every episode watched at once, and names the next Play again', async () => {
-    const { result } = await loadHarbor();
-
-    act(() => result.current.toggleWatched());
-
-    expect(result.current.series).toMatchObject({
-      isWatched: true,
-      progressLabel: 'All 2 episodes watched',
-      playLabel: 'Play S01E01',
-    });
-    const [url, init] = fetchMock.mock.calls[1];
-    expect(String(url)).toBe('/api/series/harbor/watched');
-    expect(JSON.parse(String(init?.body))).toEqual({ value: true });
-  });
-
-  it('marks every episode unwatched when all already are', async () => {
-    fetchMock.mockImplementation((_input, init) =>
-      init?.method === 'POST'
-        ? new Promise<Response>((resolve) => (answerSave = resolve))
-        : Promise.resolve(
-            okResponse(makeSeriesDetail([['watched', 'watched']]))
-          )
-    );
-    const { result } = await loadHarbor();
-    expect(result.current.series?.isWatched).toBe(true);
-
-    act(() => result.current.toggleWatched());
-
-    expect(result.current.series).toMatchObject({
-      isWatched: false,
-      progressLabel: 'Not started',
-    });
-    expect(JSON.parse(String(fetchMock.mock.calls[1][1]?.body))).toEqual({
-      value: false,
-    });
-  });
-
-  it('puts every episode back when the save is refused', async () => {
-    const { result } = await loadHarbor();
-    act(() => result.current.toggleWatched());
-
-    await act(async () => answerSave(serverErrorResponse()));
-
-    await waitFor(() =>
-      expect(result.current.series).toMatchObject({
-        isWatched: false,
-        progressLabel: '1 of 2 episodes watched',
-        playLabel: 'Play S01E02',
-      })
-    );
   });
 });

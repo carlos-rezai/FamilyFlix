@@ -10,9 +10,11 @@ import { ThemeProvider } from 'styled-components';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 import { SeriesDetail } from './SeriesDetail';
+import { SnackbarProvider } from '@/App/SnackbarProvider/SnackbarProvider';
 import { theme } from '@/styles/theme';
 import type {
   Episode,
+  EpisodeWatchState,
   SeasonSummary,
   Series,
   SeriesDetail as SeriesDetailPayload,
@@ -32,6 +34,7 @@ import { paintedBackgrounds } from '@/test-support/paintedBackgrounds/paintedBac
 import { comesBefore } from '@/test-support/comesBefore/comesBefore';
 import { DisplayPreferenceContext } from '@/App/useDisplayPreference/useDisplayPreference';
 import { makeDisplayPreferenceApi } from '@/test-support/makeDisplayPreferenceApi/makeDisplayPreferenceApi';
+import { resolvedStyle } from '@/test-support/resolvedStyle/resolvedStyle';
 import { stubImage } from '@/test-support/stubImage/stubImage';
 
 /**
@@ -205,11 +208,14 @@ function renderDetail(id = 'harbor') {
   return render(
     <MemoryRouter initialEntries={[`/series/${id}`]}>
       <ThemeProvider theme={theme}>
-        <Routes>
-          <Route path="/" element={<h1>Your library</h1>} />
-          <Route path="/series/:id" element={<SeriesDetail />} />
-          <Route path="/episode/:id/play" element={<h1>Player</h1>} />
-        </Routes>
+        <SnackbarProvider>
+          <Routes>
+            <Route path="/" element={<h1>Your library</h1>} />
+            <Route path="/series/:id" element={<SeriesDetail />} />
+            <Route path="/series/:id/season/:n" element={<h1>Season</h1>} />
+            <Route path="/episode/:id/play" element={<h1>Player</h1>} />
+          </Routes>
+        </SnackbarProvider>
       </ThemeProvider>
       <LocationProbe />
     </MemoryRouter>
@@ -541,14 +547,27 @@ describe('SeriesDetail — the Seasons grid', () => {
   });
 });
 
-/** Answer the read with `detail`; answer every write with its echo, or refuse it. */
-function serveWithSaves(detail: SeriesDetailPayload, refuse = false) {
+/**
+ * Answer the read with `detail`; answer every write with its echo, or refuse
+ * it. A **Watch mark** is answered with `before`, what it changed.
+ */
+function serveWithSaves(
+  detail: SeriesDetailPayload,
+  refuse = false,
+  before: EpisodeWatchState[] = []
+) {
   fetchMock.mockImplementation((input, init) => {
     const url = String(input);
     const method = (init?.method ?? 'GET').toUpperCase();
     if (method !== 'GET') {
       if (refuse) {
         return Promise.resolve(serverErrorResponse());
+      }
+      if (url.endsWith('/watch-marks')) {
+        return Promise.resolve(okResponse({ before }));
+      }
+      if (url.endsWith('/watch-states')) {
+        return Promise.resolve(okResponse(JSON.parse(String(init?.body))));
       }
       const body = JSON.parse(String(init?.body)) as { value: unknown };
       return Promise.resolve(okResponse({ value: body.value }));
@@ -569,74 +588,208 @@ function savedWrites() {
 }
 
 /**
- * The watched circle beside Play — the movie page's tick, over every episode
- * the series holds: `POST /api/series/:id/watched { value }`. It fills before
- * the save is confirmed and is put back if the save is refused, the heart's
- * bargain.
+ * 88 (Watched edit), Phase 4 (issue #829): the check beside Play opens the
+ * **Watched menu** over the whole show. Which episodes each item changes is
+ * `useWatchedEdit`'s suite's to prove.
  */
-describe('SeriesDetail — the watched circle', () => {
-  const MARK = 'Mark as watched';
-  const UNMARK = 'Watched, click to unmark';
+describe('SeriesDetail: the Watched menu', () => {
+  const MARK = 'Mark series as watched';
+  const RESET = 'Reset all seasons';
+  const check = () => screen.getByRole('button', { name: 'Watched' });
+  const item = (name: string) => screen.getByRole('menuitem', { name });
 
-  it('draws the circle, then the heart, beside the button', async () => {
+  function choose(label: string) {
+    fireEvent.click(check());
+    fireEvent.click(item(label));
+  }
+
+  /** Every episode of both seasons watched. */
+  const finished = (): SeriesDetailPayload => ({
+    series: makeSeries({ watched: true }),
+    seasons: [makeSeason(1, 10, 10), makeSeason(2, 12, 12)],
+    next: makeEpisode(1, 1, 'watched'),
+  });
+
+  /** What marking `midway` watched changes: S02E04, part-way, and on. */
+  const MIDWAY_BEFORE: EpisodeWatchState[] = Array.from(
+    { length: 9 },
+    (_, index) => ({
+      id: `s2e${index + 4}`,
+      watched: false,
+      resumePositionSeconds: index === 0 ? 600 : 0,
+      lastWatchedAt: index === 0 ? '2026-06-01T00:00:00.000Z' : null,
+    })
+  );
+
+  it('hangs from the check, between Play and the heart, left-aligned', async () => {
     serveWithSaves(unstarted());
-
     renderDetail();
     await findTitle('Harbor & Vine');
 
-    const tick = screen.getByRole('button', { name: MARK });
-    expect(tick.getAttribute('aria-pressed')).toBe('false');
+    expect(check().getAttribute('title')).toBe('Watched');
+    expect(check().getAttribute('aria-haspopup')).toBe('menu');
+    expect(check().getAttribute('aria-expanded')).toBe('false');
+    expect(check().getAttribute('aria-pressed')).toBeNull();
+    expect(
+      comesBefore(screen.getByRole('button', { name: 'Play S01E01' }), check())
+    ).toBe(true);
     expect(
       comesBefore(
-        tick,
+        check(),
         screen.getByRole('button', { name: /add to favorites/i })
       )
     ).toBe(true);
+
+    fireEvent.click(check());
+
+    expect(check().getAttribute('aria-expanded')).toBe('true');
+    expect(resolvedStyle(screen.getByRole('menu')).left).toBe('0');
   });
 
-  it('arrives filled for a finished show', async () => {
-    serveWithSaves({
-      series: makeSeries({ watched: true }),
-      seasons: [makeSeason(1, 10, 10), makeSeason(2, 12, 12)],
-      next: makeEpisode(1, 1, 'watched'),
-    });
+  it.each([
+    ['nobody has started', unstarted],
+    ['part-way through', midway],
+    ['finished', finished],
+  ])('offers the same two items over a show %s', async (_label, detail) => {
+    serveWithSaves(detail());
+    renderDetail();
+    await findTitle('Harbor & Vine');
 
+    fireEvent.click(check());
+
+    expect(
+      screen.getAllByRole('menuitem').map((row) => row.textContent)
+    ).toEqual([MARK, RESET]);
+  });
+
+  it('draws Reset all seasons alone as the Danger row', async () => {
+    serveWithSaves(unstarted());
+    renderDetail();
+    await findTitle('Harbor & Vine');
+
+    fireEvent.click(check());
+
+    // The `danger` token, then the `text` token, as jsdom reports them.
+    expect(getComputedStyle(item(RESET)).color).toBe('rgb(201, 122, 106)');
+    expect(getComputedStyle(item(MARK)).color).toBe('rgb(243, 236, 224)');
+  });
+
+  it.each([
+    ['fills the check over a finished show', finished, true],
+    ['leaves the check bare over a show part-way through', midway, false],
+  ])('%s', async (_label, detail, filled) => {
+    serveWithSaves(detail());
     renderDetail();
     await findTitle('Harbor & Vine');
 
     expect(
-      screen.getByRole('button', { name: UNMARK }).getAttribute('aria-pressed')
-    ).toBe('true');
+      getComputedStyle(check()).backgroundColor !== 'rgba(0, 0, 0, 0)'
+    ).toBe(filled);
   });
 
-  it('marks the whole series the moment it is pressed, and saves it', async () => {
-    serveWithSaves(unstarted());
-
-    renderDetail('harbor');
+  it('marks the whole show at once, and brings it back on Undo', async () => {
+    serveWithSaves(midway(), false, MIDWAY_BEFORE);
+    renderDetail();
     await findTitle('Harbor & Vine');
-    fireEvent.click(screen.getByRole('button', { name: MARK }));
 
-    expect(screen.getByRole('button', { name: UNMARK })).toBeDefined();
+    choose(MARK);
+
     expect(screen.getByText('All 22 episodes watched')).toBeDefined();
-    await waitFor(() => expect(savedWrites()).toHaveLength(1));
-    expect(savedWrites()[0]).toEqual({
-      url: '/api/series/harbor/watched',
-      body: { value: true },
+    expect(savedWrites()).toEqual([
+      {
+        url: '/api/series/harbor/watch-marks',
+        body: { ids: MIDWAY_BEFORE.map((state) => state.id), as: 'watched' },
+      },
+    ]);
+
+    const notice = within(await screen.findByRole('status'));
+    expect(notice.getByText('Marked 9 episodes watched.')).toBeDefined();
+    fireEvent.click(notice.getByRole('button', { name: 'Undo' }));
+
+    expect(screen.getByText('13 of 22 episodes watched')).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Resume S02E04' })).toBeDefined();
+    expect(savedWrites()[1]).toEqual({
+      url: '/api/series/harbor/watch-states',
+      body: { states: MIDWAY_BEFORE },
     });
   });
 
-  it('puts the circle back when the save is refused', async () => {
-    serveWithSaves(unstarted(), true);
-
+  it('resets the show at once, asking no dialog, and offers the first regular episode', async () => {
+    serveWithSaves({
+      series: makeSeries(),
+      seasons: [makeSeason(0, 2), makeSeason(1, 3, 2)],
+      next: makeEpisode(1, 3),
+    });
     renderDetail();
     await findTitle('Harbor & Vine');
-    fireEvent.click(screen.getByRole('button', { name: MARK }));
 
-    await waitFor(() => expect(savedWrites()).toHaveLength(1));
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: MARK })).toBeDefined()
-    );
-    expect(screen.getByText('Not started')).toBeDefined();
+    choose(RESET);
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Play S01E01' })).toBeDefined();
+    expect(savedWrites()).toEqual([
+      {
+        url: '/api/series/harbor/watch-marks',
+        body: { ids: ['s1e1', 's1e2'], as: 'reset' },
+      },
+    ]);
+  });
+
+  it('puts the show back when the mark is refused, and says nothing', async () => {
+    serveWithSaves(midway(), true);
+    renderDetail();
+    await findTitle('Harbor & Vine');
+
+    choose(MARK);
+    expect(screen.getByText('All 22 episodes watched')).toBeDefined();
+
+    expect(await screen.findByText('13 of 22 episodes watched')).toBeDefined();
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it.each([
+    [MARK, finished, 'Every episode is already watched.'],
+    [RESET, unstarted, 'Nothing to reset.'],
+  ])(
+    '%s with nothing to do says so, and sends nothing',
+    async (label, detail, message) => {
+      serveWithSaves(detail());
+      renderDetail();
+      await findTitle('Harbor & Vine');
+
+      choose(label);
+
+      expect(screen.getByText(message)).toBeDefined();
+      expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+      expect(writes()).toEqual([]);
+    }
+  );
+
+  it.each([MARK, RESET])(
+    '%s says nothing and sends nothing on a show with no episodes',
+    async (label) => {
+      serveWithSaves({ series: makeSeries(), seasons: [], next: null });
+      renderDetail();
+      await findTitle('Harbor & Vine');
+
+      choose(label);
+
+      expect(screen.queryByRole('status')).toBeNull();
+      expect(writes()).toEqual([]);
+    }
+  );
+
+  it('takes the Undo off with the page', async () => {
+    serveWithSaves(midway(), false, MIDWAY_BEFORE);
+    renderDetail();
+    await findTitle('Harbor & Vine');
+    choose(MARK);
+    expect(await screen.findByText('Marked 9 episodes watched.')).toBeDefined();
+
+    fireEvent.click(screen.getByRole('button', { name: /season 2/i }));
+
+    expect(screen.getByRole('heading', { name: 'Season' })).toBeDefined();
+    expect(screen.queryByText('Marked 9 episodes watched.')).toBeNull();
   });
 });
 

@@ -4,6 +4,7 @@ import { ThemeProvider } from 'styled-components';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 import { SeriesDetail } from './SeriesDetail';
+import { SnackbarProvider } from '@/App/SnackbarProvider/SnackbarProvider';
 import { theme } from '@/styles/theme';
 import type { SeriesDetail as SeriesDetailPayload } from '@/types';
 import { warmArt } from '@/api/warmArt/warmArt';
@@ -73,9 +74,11 @@ describe('SeriesDetail — the backdrop drawn once decoded', () => {
     return render(
       <MemoryRouter initialEntries={['/series/harbor']}>
         <ThemeProvider theme={theme}>
-          <Routes>
-            <Route path="/series/:id" element={<SeriesDetail />} />
-          </Routes>
+          <SnackbarProvider>
+            <Routes>
+              <Route path="/series/:id" element={<SeriesDetail />} />
+            </Routes>
+          </SnackbarProvider>
         </ThemeProvider>
       </MemoryRouter>
     );
