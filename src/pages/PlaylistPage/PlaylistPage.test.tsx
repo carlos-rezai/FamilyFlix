@@ -32,7 +32,7 @@ import {
   paintedBackgrounds,
   paintedColour,
 } from '@/test-support/paintedBackgrounds/paintedBackgrounds';
-import type { QueueEntry } from '@/types';
+import type { PlaylistCursor, QueueEntry } from '@/types';
 import { gradientFromId } from '@/utils';
 
 /**
@@ -41,7 +41,9 @@ import { gradientFromId } from '@/utils';
  * message that leads back to the tab. Issue #839: one that holds movies lists
  * them by title. Issue #840: each row's picture, length and kind, over the
  * first title's backdrop; a row opens its title's page. Phase 5 (issue #842):
- * _Play_ runs the **Playlist queue** from the top.
+ * _Play_ runs the **Playlist queue** from the top. Phase 6 (issue #844): a
+ * started playlist says _Resume_ and plays from its cursor, and the row it is on
+ * says so.
  */
 
 const SUNDAY = playlistDetailJson(
@@ -343,6 +345,156 @@ describe('PlaylistPage: Play', () => {
 
     expect(screen.getByRole('button', { name: /Ronin/ })).toBeDefined();
     expect(playButton()).toBeNull();
+  });
+});
+
+describe('PlaylistPage: where the playlist is', () => {
+  const SEASON_2 = 'season:s1:2';
+  const SERIES = 'series:s1';
+
+  /** _Mixed_'s queue, by place: S02E01, _Heat_, S02E01 again, S03E04, _Ronin_. */
+  const ENTRIES: QueueEntry[] = [
+    episodeEntry(SEASON_2, 2, 1),
+    movieEntry('m1', 'Heat'),
+    episodeEntry(SERIES, 2, 1),
+    episodeEntry(SERIES, 3, 4),
+    movieEntry('m2', 'Ronin'),
+  ];
+
+  /** The queue with `place`, counted from 1, left at 11:00. */
+  const leftAt = (place: number) =>
+    ENTRIES.map((entry, i) =>
+      i === place - 1 ? { ...entry, resumePositionSeconds: 660 } : entry
+    );
+
+  async function renderOn(cursor: PlaylistCursor | null, queue = ENTRIES) {
+    mixed = { ...MIXED, playlist: { ...MIXED.playlist, cursor }, queue };
+    renderAt(['/playlist/mix']);
+    await screen.findByRole('heading', { level: 1, name: 'Mixed' });
+  }
+
+  const plays = () =>
+    screen
+      .queryAllByRole('button', { name: /^(Play|Resume)/ })
+      .map((button) => button.textContent);
+
+  /** Every row's current line, `null` for a row with none. */
+  const lines = () =>
+    screen
+      .getAllByRole('listitem')
+      .map(
+        (row) =>
+          within(row).queryByText(/^(Resume|Up next)/)?.textContent ?? null
+      );
+
+  const FILM: PlaylistCursor = { itemKey: 'movie:m1', episodeId: null };
+  const IN_SERIES: PlaylistCursor = { itemKey: SERIES, episodeId: 's3e4' };
+
+  it.each<[string, PlaylistCursor, string, string, object]>([
+    [
+      'a film',
+      FILM,
+      'Resume · 2 of 5',
+      '/movie/m1/play',
+      { playlist: 'mix', item: 'movie:m1' },
+    ],
+    [
+      'an episode',
+      IN_SERIES,
+      'Resume · 4 of 5',
+      '/episode/s3e4/play',
+      { playlist: 'mix', item: SERIES },
+    ],
+    [
+      'an episode the queue holds twice',
+      { itemKey: SERIES, episodeId: 's2e1' },
+      'Resume · 3 of 5',
+      '/episode/s2e1/play',
+      { playlist: 'mix', item: SERIES },
+    ],
+  ])(
+    'resumes %s from the button, which counts its place',
+    async (_, cursor, label, path, query) => {
+      await renderOn(cursor);
+      expect(plays()).toEqual([label]);
+
+      await userEvent.click(screen.getByRole('button', { name: label }));
+
+      await waitFor(() => expect(pathname()).toBe(path));
+      expect(Object.fromEntries(new URLSearchParams(search() ?? ''))).toEqual(
+        query
+      );
+      expect(navigationType()).toBe('PUSH');
+    }
+  );
+
+  it.each<
+    [string, PlaylistCursor, QueueEntry[] | undefined, Array<string | null>]
+  >([
+    ['a film under way', FILM, leftAt(2), [null, 'Resume', null, null]],
+    ['a film to start', FILM, undefined, [null, 'Up next', null, null]],
+    [
+      'a series’ episode under way',
+      IN_SERIES,
+      leftAt(4),
+      [null, null, 'Resume · S03E04', null],
+    ],
+    [
+      'a series’ episode to start',
+      IN_SERIES,
+      undefined,
+      [null, null, 'Up next · S03E04', null],
+    ],
+    [
+      'a season’s episode, held by a series too',
+      { itemKey: SEASON_2, episodeId: 's2e1' },
+      leftAt(1),
+      ['Resume · S02E01', null, null, null],
+    ],
+  ])(
+    'says so on the row of %s, and on no other',
+    async (_, cursor, queue, expected) => {
+      await renderOn(cursor, queue);
+
+      expect(lines()).toEqual(expected);
+    }
+  );
+
+  /** Cursors that name nothing in the queue: a playlist not started. */
+  const NOT_STARTED: [string, PlaylistCursor | null][] = [
+    ['no cursor', null],
+    ['a title taken out', { itemKey: 'movie:gone', episodeId: null }],
+    ['an episode that is gone', { itemKey: SERIES, episodeId: 'gone' }],
+    [
+      'an episode held by another title alone',
+      { itemKey: SEASON_2, episodeId: 's3e4' },
+    ],
+  ];
+
+  it.each(NOT_STARTED)(
+    'reads as not started on %s: Play, from the first',
+    async (_, cursor) => {
+      await renderOn(cursor, leftAt(1));
+
+      expect(plays()).toEqual(['Play']);
+      expect(lines()).toEqual(['Up next', null, null, null]);
+      await userEvent.click(screen.getByRole('button', { name: 'Play' }));
+      await waitFor(() => expect(pathname()).toBe('/episode/s2e1/play'));
+      expect(new URLSearchParams(search() ?? '').get('item')).toBe(SEASON_2);
+    }
+  );
+
+  it('says Up next on the first row that has something to play', async () => {
+    await renderOn(null, ENTRIES.slice(1));
+
+    expect(lines()).toEqual([null, 'Up next', null, null]);
+  });
+
+  it('says nothing on any row when the titles hold nothing to play', async () => {
+    await renderOn(FILM, []);
+
+    expect(plays()).toEqual([]);
+    expect(lines()).toEqual([null, null, null, null]);
   });
 });
 

@@ -5,14 +5,15 @@ import { ThemeProvider } from 'styled-components';
 
 import { PlaylistItemRow } from './PlaylistItemRow';
 import { theme } from '@/styles/theme';
+import { comesBefore } from '@/test-support/comesBefore/comesBefore';
 import { paintedBackgrounds } from '@/test-support/paintedBackgrounds/paintedBackgrounds';
 
 /**
  * 89, Playlists, Phase 3 (issue #840): `mol.PlaylistItemRow`, one title of a
  * playlist: its position, its picture (the **Backdrop**, else the gradient),
  * the title over its line, and its kind. The row is one control that opens
- * the title's page. Its ⋯ and the line of the row the playlist is on come
- * later.
+ * the title's page. Its ⋯ comes later. Phase 6 (issue #844): the row the
+ * playlist is on has a third line, which says so.
  */
 
 const BACKDROP = '/api/images/heat/backdrop.jpg';
@@ -25,6 +26,7 @@ const HEAT = {
   backdropUrl: BACKDROP as string | null,
   g1: 'rgb(1, 2, 3)',
   g2: 'rgb(4, 5, 6)',
+  currentLabel: null as string | null,
 };
 
 function renderRow(
@@ -48,6 +50,17 @@ describe('PlaylistItemRow', () => {
     for (const words of ['3', 'Heat', '1995 · 2h 50m', 'Movie']) {
       expect(screen.getByText(words)).toBeDefined();
     }
+  });
+
+  it('draws the line of the row the playlist is on, under the title’s own', () => {
+    renderRow({ currentLabel: 'Resume · S01E04' });
+
+    expect(
+      comesBefore(
+        screen.getByText('1995 · 2h 50m'),
+        screen.getByText('Resume · S01E04')
+      )
+    ).toBe(true);
   });
 
   it('draws the backdrop as its picture', () => {

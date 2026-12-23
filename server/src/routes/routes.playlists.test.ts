@@ -11,7 +11,8 @@
 // each row draws. Phase 4 (issue #841): a series and a season follow the
 // library's episodes, and a season with none left is hidden, not lost. Phase 5
 // (issue #842): the detail answers the **Playlist queue**, worked out on every
-// read.
+// read. Phase 6 (issue #844): `POST /api/playlists/:id/cursor` keeps the place,
+// and stamps when it was last played.
 
 import express from 'express';
 import { mkdirSync } from 'node:fs';
@@ -34,7 +35,12 @@ import { idleLayoutFill } from '../test-support/idleLayoutFill/idleLayoutFill';
 import { idleFrameFill } from '../test-support/idleFrameFill/idleFrameFill';
 import { idleLibrarySheet } from '../test-support/idleLibrarySheet/idleLibrarySheet';
 import { newMovie } from '../test-support/newMovie/newMovie';
-import type { Playlist, PlaylistItemRef, QueueEntry } from '@/types';
+import type {
+  Playlist,
+  PlaylistCursor,
+  PlaylistItemRef,
+  QueueEntry,
+} from '@/types';
 import { createLayoutFill } from '../import-export/createLayoutFill/createLayoutFill';
 
 const storages: LibraryStorage[] = [];
@@ -1121,5 +1127,131 @@ describe('GET /api/playlists/:id: its queue', () => {
       detail: PlaylistDetailRead;
     };
     expect(order(detail)).toEqual([[`movie:${movieId}`, null]]);
+  });
+});
+
+describe('POST /api/playlists/:id/cursor', () => {
+  const postCursor = (baseUrl: string, id: string, body: unknown) =>
+    fetch(`${baseUrl}/api/playlists/${id}/cursor`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+
+  /** Writes a cursor that must be accepted, and checks it is echoed. */
+  async function putOn(
+    baseUrl: string,
+    id: string,
+    value: PlaylistCursor | null
+  ) {
+    const response = await postCursor(baseUrl, id, { value });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ value });
+  }
+
+  /** _Friday_, of _Heat_ and season 1 of _Harbor & Vine_, never played. */
+  async function madeFriday() {
+    const { storage, baseUrl } = freshApi();
+    const movieId = seedHeat(storage);
+    const seriesId = seedHarbor(storage);
+    const { id } = await make(baseUrl, 'Friday', [
+      { kind: 'movie', movieId },
+      { kind: 'season', seriesId, season: 1 },
+    ]);
+    const stored = async () => (await readDetail(baseUrl, id)).playlist;
+    const [heat, episode] = (await readDetail(baseUrl, id)).queue.map(
+      ({ itemKey, playable }): PlaylistCursor => ({
+        itemKey,
+        episodeId: playable.kind === 'episode' ? playable.id : null,
+      })
+    );
+    return { baseUrl, id, heat, episode, stored };
+  }
+
+  it('keeps a film, then an episode, then nothing, answering each', async () => {
+    const { baseUrl, id, heat, episode, stored } = await madeFriday();
+
+    for (const value of [heat, episode, null]) {
+      await putOn(baseUrl, id, value);
+      expect((await stored()).cursor).toEqual(value);
+    }
+  });
+
+  it('stamps last played at on every write, a clearing one too', async () => {
+    const { baseUrl, id, heat, stored } = await madeFriday();
+    expect((await stored()).lastPlayedAt).toBeNull();
+
+    let last = '';
+    for (const value of [heat, null]) {
+      // A stamp is to the millisecond, so the second is made in a later one.
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      const before = new Date().toISOString();
+      await putOn(baseUrl, id, value);
+      const after = new Date().toISOString();
+
+      const { lastPlayedAt } = await stored();
+      expect(lastPlayedAt).toEqual(expect.any(String));
+      expect(lastPlayedAt! >= before && lastPlayedAt! <= after).toBe(true);
+      expect(lastPlayedAt! > last).toBe(true);
+      last = lastPlayedAt!;
+    }
+  });
+
+  it('leaves the rest of the playlist, and every other, alone', async () => {
+    const { baseUrl, id, heat, stored } = await madeFriday();
+    const sunday = await make(baseUrl, 'Sunday');
+    const before = await stored();
+
+    await putOn(baseUrl, id, heat);
+
+    expect(await stored()).toEqual({
+      ...before,
+      cursor: heat,
+      lastPlayedAt: expect.any(String) as string,
+    });
+    expect((await readDetail(baseUrl, sunday.id)).playlist).toEqual(sunday);
+  });
+
+  it.each([
+    ['no value', {}],
+    ['a body that is a list', []],
+    ['a value that is text', { value: 'movie:heat' }],
+    ['a value that is a list', { value: [] }],
+    ['no item key', { value: { episodeId: null } }],
+    ['an empty item key', { value: { itemKey: '', episodeId: null } }],
+    [
+      'an item key that is not text',
+      { value: { itemKey: 7, episodeId: null } },
+    ],
+    ['no episode', { value: { itemKey: 'movie:heat' } }],
+    [
+      'an empty episode',
+      { value: { itemKey: 'series:harbor', episodeId: '' } },
+    ],
+    [
+      'an episode that is not text',
+      { value: { itemKey: 'series:harbor', episodeId: 7 } },
+    ],
+  ])('refuses %s with a 400 and writes nothing', async (_, body) => {
+    const { baseUrl, id, heat, stored } = await madeFriday();
+    await putOn(baseUrl, id, heat);
+    const before = await stored();
+
+    await expectRefusal(await postCursor(baseUrl, id, body), 400);
+
+    expect(await stored()).toEqual(before);
+  });
+
+  it('answers 404 for a playlist that isn’t there, and writes nothing', async () => {
+    const { baseUrl, id, heat, stored } = await madeFriday();
+    await putOn(baseUrl, id, heat);
+    const before = await stored();
+
+    await expectRefusal(
+      await postCursor(baseUrl, 'gone', { value: null }),
+      404
+    );
+
+    expect(await stored()).toEqual(before);
   });
 });

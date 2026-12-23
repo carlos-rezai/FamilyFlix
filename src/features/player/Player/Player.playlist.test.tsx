@@ -13,7 +13,12 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import PlayerPage from '@/pages/PlayerPage/PlayerPage';
 import { SnackbarProvider } from '@/App/SnackbarProvider/SnackbarProvider';
 import { theme } from '@/styles/theme';
-import type { AudioTrack, PlaybackRead, QueueEntry } from '@/types';
+import type {
+  AudioTrack,
+  PlaybackRead,
+  PlaylistCursor,
+  QueueEntry,
+} from '@/types';
 import { comesBefore } from '@/test-support/comesBefore/comesBefore';
 import {
   LocationProbe,
@@ -61,6 +66,10 @@ import { gradientFromId } from '@/utils';
  * Issue #843: the **Up next card** takes the queue's **Neighbours**, a movie's
  * too, and the end of a file starts the next title. After the last one the
  * playlist is _Finished_, and the player goes back by the **Back rule**.
+ *
+ * Issue #844: the player writes the **Playlist cursor**, on a title's first
+ * stored **Watch tick** and on every move, and a title opens at its **Resume
+ * position** whether or not it is Watched.
  *
  * Rendered through `PlayerPage`, so that a press is a real change of route.
  */
@@ -941,6 +950,285 @@ describe('Player in a playlist: where a title opens', () => {
     await chip('3 of 3');
     const video = await runningOn(S01E01_STREAM);
     expect(video.currentTime).toBe(660);
+  });
+});
+
+describe('Player in a playlist: the cursor', () => {
+  stubMediaElement();
+
+  /** Every cursor written to the playlist, in the order sent. */
+  const cursors = (): Array<PlaylistCursor | null> =>
+    fetchMock.mock.calls
+      .filter(([input]) => String(input).endsWith('/cursor'))
+      .map(([input, init]) => {
+        expect(String(input)).toBe('/api/playlists/p1/cursor');
+        expect(init?.method).toBe('POST');
+        return (
+          JSON.parse(String(init?.body)) as { value: PlaylistCursor | null }
+        ).value;
+      });
+
+  const ON_HEAT: PlaylistCursor = { itemKey: 'movie:heat', episodeId: null };
+  const ON_S01E01: PlaylistCursor = { itemKey: SEASON_1, episodeId: 's1e1' };
+  const ON_S01E02: PlaylistCursor = { itemKey: SEASON_1, episodeId: 's1e2' };
+  const ON_RONIN: PlaylistCursor = { itemKey: 'movie:ronin', episodeId: null };
+
+  /** Watches to `seconds` and pauses there, which stores a **Watch tick**. */
+  async function watchTo(video: HTMLVideoElement, seconds: number) {
+    moveTo(video, seconds);
+    act(() => video.pause());
+    await settle();
+  }
+
+  it.each([
+    ['a movie', HEAT, HEAT_STREAM, '1 of 4', ON_HEAT],
+    ['an episode', S01E02, S01E02_STREAM, '3 of 4', ON_S01E02],
+  ])(
+    'comes onto %s with its first stored tick, once',
+    async (_, entry, stream, place, cursor) => {
+      renderAt(entry);
+      await chip(place);
+      const video = await runningOn(stream);
+      expect(cursors()).toEqual([]);
+
+      await watchTo(video, 600);
+      expect(cursors()).toEqual([cursor]);
+
+      await act(() => video.play());
+      await watchTo(video, 700);
+      expect(cursors()).toEqual([cursor]);
+    }
+  );
+
+  it('is not written when the playlist is left within 5 seconds', async () => {
+    renderAt('/playlist/p1', HEAT);
+    await chip('1 of 4');
+    const video = await runningOn(HEAT_STREAM);
+    moveTo(video, 3);
+
+    fireEvent.click(button('Back'));
+    await waitFor(() => expect(url()).toBe('/playlist/p1'));
+    await settle();
+
+    expect(cursors()).toEqual([]);
+  });
+
+  it('goes to the target of every Next and Previous', async () => {
+    renderAt(HEAT);
+    await runningOn(HEAT_STREAM);
+
+    fireEvent.click(next());
+    await runningOn(S01E01_STREAM);
+    press('n');
+    await runningOn(S01E02_STREAM);
+    fireEvent.click(next());
+    await runningOn(RONIN_STREAM);
+    fireEvent.click(previous());
+    await runningOn(S01E02_STREAM);
+    press('p');
+    await runningOn(S01E01_STREAM);
+
+    expect(cursors()).toEqual([
+      ON_S01E01,
+      ON_S01E02,
+      ON_RONIN,
+      ON_S01E02,
+      ON_S01E01,
+    ]);
+  });
+
+  it('names the item, so an episode held twice is told apart', async () => {
+    answerWith({
+      '/api/playlists/p1': () =>
+        okResponse(
+          detailOf([
+            episodeEntry('series:harbor', 1, 1),
+            episodeEntry(SEASON_1, 1, 1),
+          ])
+        ),
+    });
+    renderAt(inPlaylist('/episode/s1e1/play', 'series:harbor'));
+    await chip('1 of 2');
+    await runningOn(S01E01_STREAM);
+
+    fireEvent.click(next());
+    await chip('2 of 2');
+
+    expect(cursors()).toEqual([ON_S01E01]);
+  });
+
+  it('stays on the target when the title left is stored only after the move', async () => {
+    renderAt(HEAT);
+    const video = await runningOn(HEAT_STREAM);
+    const usual = fetchMock.getMockImplementation()!;
+    let store: () => void = () => undefined;
+    fetchMock.mockImplementation((input, init) =>
+      String(input) === '/api/movies/heat/resume'
+        ? new Promise<Response>((resolve) => {
+            store = () => resolve(okResponse({ value: 600 }));
+          })
+        : usual(input, init)
+    );
+    await watchTo(video, 600);
+
+    fireEvent.click(next());
+    await runningOn(S01E01_STREAM);
+    store();
+    await settle();
+
+    expect(cursors()).toEqual([ON_S01E01]);
+  });
+
+  it.each([
+    ['a movie', HEAT, HEAT_STREAM, S01E01_STREAM, ON_S01E01],
+    ['an episode', S01E02, S01E02_STREAM, RONIN_STREAM, ON_RONIN],
+  ])(
+    'goes to the next title on Play now, from %s',
+    async (_, entry, stream, nextStream, cursor) => {
+      renderAt(entry);
+      const video = await runningOn(stream);
+      moveTo(video, 2630);
+
+      fireEvent.click(await playNow());
+      await runningOn(nextStream);
+
+      expect(cursors()).toEqual([cursor]);
+    }
+  );
+
+  it('goes to the next title at the end of each file, and clears after the last', async () => {
+    renderAt('/playlist/p1', HEAT);
+    await runningOn(HEAT_STREAM);
+    const expected: Array<PlaylistCursor | null> = [];
+
+    for (const [stream, cursor] of [
+      [S01E01_STREAM, ON_S01E01],
+      [S01E02_STREAM, ON_S01E02],
+      [RONIN_STREAM, ON_RONIN],
+    ] as const) {
+      endFile();
+      await runningOn(stream);
+      expected.push(cursor);
+      expect(cursors()).toEqual(expected);
+    }
+
+    endFile();
+    await waitFor(() => expect(url()).toBe('/playlist/p1'));
+    await settle();
+    expect(cursors()).toEqual([...expected, null]);
+  });
+
+  it.each([
+    ['outside a playlist', '/movie/heat/play'],
+    ['in a playlist that is gone', HEAT],
+  ])('is never written %s', async (_, entry) => {
+    answerWith({
+      '/api/playlists/p1': () => notFoundResponse('Playlist not found'),
+    });
+    renderAt(entry);
+    const video = await runningOn(HEAT_STREAM);
+    await watchTo(video, 600);
+
+    endFile();
+    await settle();
+
+    expect(cursors()).toEqual([]);
+  });
+});
+
+describe('Player in a playlist: a Watched title', () => {
+  stubMediaElement();
+
+  /** _Heat_ and S01E01, both Watched, and left at 11:00 since. */
+  function watchedAgain() {
+    answerWith({
+      '/api/movies/heat': () =>
+        okResponse(
+          makeMovie({
+            id: 'heat',
+            title: 'Heat',
+            watched: true,
+            status: 'watched',
+            resumePositionSeconds: 660,
+          })
+        ),
+      '/api/episodes/s1e1': () =>
+        okResponse(
+          makeEpisodeRead({
+            ...makeEpisode(1, 1, 'watched'),
+            resumePositionSeconds: 660,
+          })
+        ),
+    });
+  }
+
+  it.each([
+    ['a movie', HEAT, HEAT_STREAM],
+    ['an episode', S01E01, S01E01_STREAM],
+  ])('opens %s at its Resume position', async (_, entry, stream) => {
+    watchedAgain();
+    renderAt(entry);
+
+    const video = await runningOn(stream);
+
+    expect(video.currentTime).toBe(660);
+  });
+
+  it.each([
+    ['a movie', '/movie/heat/play', HEAT_STREAM],
+    ['an episode', '/episode/s1e1/play', S01E01_STREAM],
+  ])(
+    'still opens %s at its beginning outside a playlist',
+    async (_, entry, stream) => {
+      watchedAgain();
+      renderAt(entry);
+
+      const video = await runningOn(stream);
+
+      expect(video.currentTime).toBe(0);
+    }
+  );
+
+  it('keeps the playlist and the place in the film over a reload', async () => {
+    /** Where the last Watch tick left _Heat_. */
+    const storedAt = (): number =>
+      fetchMock.mock.calls
+        .filter(([input]) => String(input) === '/api/movies/heat/resume')
+        .map(
+          ([, init]) =>
+            (JSON.parse(String(init?.body)) as { value: number }).value
+        )
+        .at(-1) ?? 0;
+    answerWith({
+      '/api/movies/heat': () =>
+        okResponse(
+          makeMovie({
+            id: 'heat',
+            title: 'Heat',
+            watched: true,
+            status: 'watched',
+            resumePositionSeconds: storedAt(),
+          })
+        ),
+    });
+    const { unmount } = renderAt(HEAT);
+    const before = await runningOn(HEAT_STREAM);
+    moveTo(before, 600);
+    act(() => before.pause());
+    await settle();
+    const at = url();
+    unmount();
+
+    renderAt(at ?? '');
+    const video = await runningOn(HEAT_STREAM);
+
+    expect(await chip('1 of 4')).toBeDefined();
+    expect(address()).toEqual({
+      path: '/movie/heat/play',
+      playlist: 'p1',
+      item: 'movie:heat',
+    });
+    expect(video.currentTime).toBe(600);
   });
 });
 

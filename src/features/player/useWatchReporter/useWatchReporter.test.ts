@@ -3,7 +3,10 @@ import { act, renderHook } from '@testing-library/react';
 
 import { useWatchReporter } from './useWatchReporter';
 import type { WatchReporterOptions } from './useWatchReporter';
-import { okResponse } from '@/test-support/fakeResponse/fakeResponse';
+import {
+  okResponse,
+  serverErrorResponse,
+} from '@/test-support/fakeResponse/fakeResponse';
 
 /**
  * 10 — Video player, Phase 5: "watching writes" (issue #87).
@@ -39,6 +42,7 @@ const BASE: WatchReporterOptions = {
   playing: true,
   ended: false,
   duration: DURATION,
+  onWatched: () => undefined,
 };
 
 let fetchMock: ReturnType<
@@ -483,5 +487,90 @@ describe.each<{ kind: 'movie' | 'episode' }>([
       { route: 'resume', value: 1790, keepalive: undefined },
       { route: 'watched', value: true, keepalive: undefined },
     ]);
+  });
+});
+
+/**
+ * 89, Playlists, Phase 6 (issue #844).
+ *
+ * The reporter says once that the title is being watched: when its first
+ * **Watch tick** is stored. A playlist's cursor comes onto the title then.
+ */
+describe('useWatchReporter: the first stored tick', () => {
+  /** Let the write in flight be answered. */
+  const answered = () => act(async () => undefined);
+
+  function renderWatched() {
+    const onWatched = vi.fn();
+    const base = { ...BASE, onWatched };
+    return { onWatched, base, ...renderReporter(base) };
+  }
+
+  it('is told of once, however many ticks follow', async () => {
+    const { onWatched, base, rerender } = renderWatched();
+
+    for (const position of [30, 60, 90]) {
+      rerender({ ...base, position });
+      elapse(10);
+      await answered();
+      expect(onWatched).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it('is told of when a pause or a settled seek is what stored it', async () => {
+    const paused = renderWatched();
+    paused.rerender({ ...paused.base, position: 45, playing: false });
+    await answered();
+    expect(paused.onWatched).toHaveBeenCalledTimes(1);
+
+    const sought = renderWatched();
+    act(() => sought.result.current.reportSeek(1200));
+    await answered();
+    expect(sought.onWatched).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits for the server to have stored it', async () => {
+    let store: (response: Response) => void = () => undefined;
+    fetchMock.mockReturnValue(
+      new Promise<Response>((resolve) => {
+        store = resolve;
+      })
+    );
+    const { onWatched, base, rerender } = renderWatched();
+    rerender({ ...base, position: 30 });
+    elapse(10);
+    await answered();
+    expect(onWatched).not.toHaveBeenCalled();
+
+    store(okResponse({ value: 30 }));
+    await answered();
+
+    expect(onWatched).toHaveBeenCalledTimes(1);
+  });
+
+  it('is the next one when the server refused the first', async () => {
+    fetchMock.mockResolvedValueOnce(serverErrorResponse());
+    const { onWatched, base, rerender } = renderWatched();
+    rerender({ ...base, position: 30 });
+    elapse(10);
+    await answered();
+    expect(onWatched).not.toHaveBeenCalled();
+
+    rerender({ ...base, position: 60 });
+    elapse(10);
+    await answered();
+
+    expect(onWatched).toHaveBeenCalledTimes(1);
+  });
+
+  it('is told of nothing when the title is left within 5 seconds', async () => {
+    const { onWatched, base, rerender, unmount } = renderWatched();
+
+    rerender({ ...base, position: 3 });
+    elapse(3);
+    unmount();
+    await answered();
+
+    expect(onWatched).not.toHaveBeenCalled();
   });
 });
