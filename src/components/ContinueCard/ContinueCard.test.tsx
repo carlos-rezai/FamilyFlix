@@ -92,23 +92,30 @@ describe('ContinueCard — opening it without a mouse', () => {
     expect(document.activeElement).toBe(tile);
   });
 
-  it('is a real button, so Enter and Space open the movie', () => {
+  // Continue edit (issue #815): the card is about to hold a Remove button, and
+  // a button can't hold a button, so the root carries the role by hand.
+  it('is no native button, so it can hold one', () => {
+    renderCard();
+
+    expect(
+      screen.getByRole('button', { name: 'Comet Season' }).closest('button')
+    ).toBeNull();
+  });
+
+  it.each([
+    ['Enter', 'Enter'],
+    ['Space', ' '],
+  ])('opens the movie on %s, without scrolling the page', (_name, key) => {
     const onOpen = vi.fn();
     renderCard({ onOpen });
-    const tile = screen.getByRole('button', { name: 'Comet Season' });
 
-    // The tile holds no other control, so it can be a button outright and let
-    // the platform do the keyboard work: browsers synthesise a click from Enter
-    // and from Space on a button, which is strictly better than re-implementing
-    // that by hand. jsdom does not simulate that synthesis, so the assertion
-    // that carries the guarantee is that this really is a button rather than a
-    // div wearing a role — and that the click it would synthesise opens the
-    // movie.
-    expect(tile.tagName).toBe('BUTTON');
-    expect(tile.hasAttribute('disabled')).toBe(false);
+    const defaultRuns = fireEvent.keyDown(
+      screen.getByRole('button', { name: 'Comet Season' }),
+      { key }
+    );
 
-    fireEvent.click(tile);
     expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(defaultRuns).toBe(false);
   });
 });
 
@@ -129,7 +136,7 @@ describe('ContinueCard — hover, press and keyboard focus', () => {
     return screen.getByRole('button', { name: movie.title });
   }
 
-  /** The 16:10 tile — the button's one child. */
+  /** The 16:10 tile, the card's one child. */
   function tile(): Element {
     const first = card().firstElementChild;
     if (first === null) throw new Error('the card has no tile');
