@@ -32,8 +32,7 @@ import { makeSettings } from '@/test-support/makeSettings/makeSettings';
 import { stubMediaElement } from '@/test-support/stubMediaElement/stubMediaElement';
 
 /**
- * 86, Episode skip, Phases 2 to 4: "Next, end to end" (issue #807),
- * "Previous" (issue #808) and "the keys" (issue #809).
+ * 86, Episode skip, Phases 2 to 4 (issues #807 to #809).
  *
  * Either button makes a **Sideways move** to the **Neighbour episode** at any
  * moment: mid-episode, after _Cancel_ on the **Up next card**, and from the

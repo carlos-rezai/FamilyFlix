@@ -371,7 +371,7 @@ describe('useWatchReporter — when a save fails', () => {
 });
 
 /**
- * 86 — Episode skip, Phase 5: "the way out" (issue #810).
+ * 86, Episode skip, Phase 5 (issue #810).
  *
  * Past the **Finish threshold**, leaving is finishing for anything watched at
  * all in this sitting: something was already written, or it moved 5 seconds or
@@ -382,7 +382,7 @@ describe('useWatchReporter — when a save fails', () => {
 describe.each<{ kind: 'movie' | 'episode' }>([
   { kind: 'movie' },
   { kind: 'episode' },
-])('useWatchReporter — the way out of the credits ($kind)', ({ kind }) => {
+])('useWatchReporter: the way out of the credits ($kind)', ({ kind }) => {
   const base: WatchReporterOptions = { ...BASE, playable: { kind, id: 'p1' } };
 
   /** Whose routes the writes went to, one entry per distinct title. */

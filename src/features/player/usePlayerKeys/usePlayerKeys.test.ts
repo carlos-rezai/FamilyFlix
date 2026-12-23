@@ -399,7 +399,7 @@ describe('usePlayerKeys — the next audio track', () => {
 });
 
 /**
- * 86, Episode skip, Phase 4: "the keys" (issue #809).
+ * 86, Episode skip, Phase 4 (issue #809).
  *
  * N and P are the pair of **Episode skip** buttons, handed the same handlers
  * and `null` where a button has nowhere to go. These two alone ignore a held
