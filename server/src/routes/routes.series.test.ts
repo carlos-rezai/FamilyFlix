@@ -1243,3 +1243,141 @@ describe('GET /api/series/:id — the Source file', () => {
     ]);
   });
 });
+
+// 88, Watched edit, Phase 3 (issue #825): a **Watch mark** over the episodes
+// it names, answered with the changed ones' earlier **Watch states**.
+describe('POST /api/series/:id/watch-marks', () => {
+  const marksUrl = (baseUrl: string, id: string) =>
+    `${baseUrl}/api/series/${id}/watch-marks`;
+
+  /** Harbor & Vine with S01E02 ten minutes in; the ids of S01E01 and S01E02. */
+  function seedStarted(storage: LibraryStorage) {
+    const id = seedTwoSeasons(storage);
+    const first = episodeId(storage, id, 1, 1);
+    const second = episodeId(storage, id, 1, 2);
+    storage.setEpisodeResumePosition(second, 600);
+    return { id, first, second };
+  }
+
+  it.each([
+    ['watched', true, 0, 'watched'],
+    ['reset', false, 0, 'unwatched'],
+  ] as const)(
+    'marks an episode in progress %s and answers its earlier state',
+    async (as, watched, resumePositionSeconds, status) => {
+      const { storage, baseUrl } = freshApi();
+      const { id, second } = seedStarted(storage);
+      const { lastWatchedAt } = await readEpisode(baseUrl, id, 1, 2);
+      expect(lastWatchedAt).not.toBeNull();
+
+      const answer = await postJson(marksUrl(baseUrl, id), {
+        ids: [second],
+        as,
+      });
+
+      expect(answer.status).toBe(200);
+      expect(answer.body).toEqual({
+        before: [
+          {
+            id: second,
+            watched: false,
+            resumePositionSeconds: 600,
+            lastWatchedAt,
+          },
+        ],
+      });
+      expect(await readEpisode(baseUrl, id, 1, 2)).toMatchObject({
+        watched,
+        resumePositionSeconds,
+        status,
+      });
+    }
+  );
+
+  it('marks an episode unwatched', async () => {
+    const { storage, baseUrl } = freshApi();
+    const { id, first } = seedStarted(storage);
+    storage.setEpisodeWatched(first, true);
+
+    const { status } = await postJson(marksUrl(baseUrl, id), {
+      ids: [first],
+      as: 'unwatched',
+    });
+
+    expect(status).toBe(200);
+    expect((await readEpisode(baseUrl, id, 1, 1)).watched).toBe(false);
+  });
+
+  it('answers an empty before when nothing changed', async () => {
+    const { storage, baseUrl } = freshApi();
+    const { id, first } = seedStarted(storage);
+
+    const { status, body } = await postJson(marksUrl(baseUrl, id), {
+      ids: [first],
+      as: 'unwatched',
+    });
+
+    expect(status).toBe(200);
+    expect(body).toEqual({ before: [] });
+  });
+
+  it.each([
+    ['no ids', () => ({ as: 'watched' })],
+    ['an empty list', () => ({ ids: [], as: 'watched' })],
+    ['ids that are not a list', (id: string) => ({ ids: id, as: 'watched' })],
+    [
+      'an id that is not a string',
+      (id: string) => ({ ids: [id, 7], as: 'watched' }),
+    ],
+    ['no mark', (id: string) => ({ ids: [id] })],
+    ['an unknown mark', (id: string) => ({ ids: [id], as: 'finished' })],
+    ['a boolean mark', (id: string) => ({ ids: [id], as: true })],
+  ])('answers 400 for %s, and marks nothing', async (_label, bodyFor) => {
+    const { storage, baseUrl } = freshApi();
+    const { id, first } = seedStarted(storage);
+
+    const { status, body } = await postJson(
+      marksUrl(baseUrl, id),
+      bodyFor(first)
+    );
+
+    expect(status).toBe(400);
+    expect(typeof body.error).toBe('string');
+    expect((await readEpisode(baseUrl, id, 1, 1)).watched).toBe(false);
+  });
+
+  it('answers 404 for a series the library does not hold, and for a movie’s id', async () => {
+    const { storage, baseUrl } = freshApi();
+    const { id, first } = seedStarted(storage);
+    const movie = storage.addMovie({
+      title: 'Die Hard',
+      videoPath: 'die-hard/dh.mp4',
+    });
+
+    for (const unknown of ['no-such-series', movie.id]) {
+      const { status, body } = await postJson(marksUrl(baseUrl, unknown), {
+        ids: [first],
+        as: 'watched',
+      });
+      expect(status).toBe(404);
+      expect(typeof body.error).toBe('string');
+    }
+    expect((await readEpisode(baseUrl, id, 1, 1)).watched).toBe(false);
+  });
+
+  it('answers 404 for another series’ episode, with nothing written to either', async () => {
+    const { storage, baseUrl } = freshApi();
+    const { id, first } = seedStarted(storage);
+    const other = seedStarted(storage);
+
+    const { status, body } = await postJson(marksUrl(baseUrl, id), {
+      ids: [first, other.first],
+      as: 'watched',
+    });
+
+    expect(status).toBe(404);
+    expect(typeof body.error).toBe('string');
+    expect((await readEpisode(baseUrl, id, 1, 1)).watched).toBe(false);
+    expect((await readEpisode(baseUrl, other.id, 1, 1)).watched).toBe(false);
+  });
+});

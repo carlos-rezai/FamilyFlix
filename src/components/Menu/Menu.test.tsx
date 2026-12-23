@@ -5,6 +5,7 @@ import { ThemeProvider } from 'styled-components';
 import { Menu, MenuItem } from '@/components';
 import { theme } from '@/styles/theme';
 import { comesBefore } from '@/test-support/comesBefore/comesBefore';
+import { resolvedStyle } from '@/test-support/resolvedStyle/resolvedStyle';
 
 /**
  * A menu with one item, opened by a plain button. The trigger is deliberately
@@ -713,5 +714,36 @@ describe('MenuItem — disabled', () => {
     expect(onSelect).toHaveBeenCalledWith('Third');
     expect(screen.queryByRole('menu')).toBeNull();
     expect(document.activeElement).toBe(control);
+  });
+});
+
+/** 88 (Watched edit), Phase 3 (issue #825): which edge the panel hangs from. */
+describe('Menu: align', () => {
+  function openPanel(align?: 'left' | 'right') {
+    const view = render(
+      <ThemeProvider theme={theme}>
+        <Menu
+          align={align}
+          trigger={(props) => <button {...props}>Options</button>}
+        >
+          <MenuItem onSelect={() => undefined}>Edit details</MenuItem>
+        </Menu>
+      </ThemeProvider>
+    );
+    openMenu();
+    const { left, right } = resolvedStyle(screen.getByRole('menu'));
+    view.unmount();
+    return { left, right };
+  }
+
+  it('hangs from the trigger’s right edge unless it is asked for the left', () => {
+    const byDefault = openPanel();
+    expect(byDefault.right).toBe('0');
+    expect(byDefault.left).toBeUndefined();
+    expect(openPanel('right')).toEqual(byDefault);
+
+    const left = openPanel('left');
+    expect(left.left).toBe('0');
+    expect(left.right).not.toBe('0');
   });
 });

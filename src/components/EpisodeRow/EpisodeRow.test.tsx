@@ -32,6 +32,7 @@ import {
  */
 
 type Episode = ComponentProps<typeof EpisodeRow>['episode'];
+type MenuItems = ComponentProps<typeof EpisodeRow>['menuItems'];
 
 const G1 = '#1f2a3a';
 const G2 = '#3a6a8a';
@@ -56,6 +57,7 @@ function renderRow(
     episode?: Partial<Episode>;
     onOpen?: () => void;
     onToggleWatched?: () => void;
+    menuItems?: MenuItems;
   } = {}
 ) {
   return render(
@@ -64,6 +66,11 @@ function renderRow(
         episode={makeEpisode(overrides.episode)}
         onOpen={overrides.onOpen ?? (() => undefined)}
         onToggleWatched={overrides.onToggleWatched ?? (() => undefined)}
+        menuItems={
+          overrides.menuItems ?? [
+            { label: 'Mark as watched', onSelect: () => undefined },
+          ]
+        }
       />
     </ThemeProvider>
   );
@@ -472,5 +479,145 @@ describe('EpisodeRow: a still that fails to load', () => {
     failStill(container);
 
     expect(within(thumbnail()).getByRole('progressbar')).toBeDefined();
+  });
+});
+
+/**
+ * 88 (Watched edit), Phase 3 (issue #825): the **Episode menu**, a ⋯ after the
+ * Watched button. The row draws the `menuItems` it is given; which items an
+ * episode offers is the feature's to decide.
+ */
+describe('EpisodeRow: the Episode menu', () => {
+  const more = () => screen.getByRole('button', { name: 'More for S02E04' });
+  const item = (name = 'Mark as watched') =>
+    screen.getByRole('menuitem', { name });
+
+  /** Opens it the way a keyboard user does: focus the ⋯, then press it. */
+  function openMenu() {
+    more().focus();
+    fireEvent.click(more());
+  }
+
+  it('is a ⋯ of its own tab stop that says it opens a menu, shut at first', () => {
+    renderRow();
+
+    expect(within(row()).getByRole('button', { name: 'More for S02E04' })).toBe(
+      more()
+    );
+    expect(more().tabIndex).toBe(0);
+    expect(more().getAttribute('title')).toBe('More for this episode');
+    expect(more().getAttribute('aria-haspopup')).toBe('menu');
+    expect(more().getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByRole('menu')).toBeNull();
+  });
+
+  it('opens on the items it was given, in order, and opens no episode', () => {
+    const onOpen = vi.fn();
+    renderRow({
+      onOpen,
+      menuItems: [
+        { label: 'Mark as watched', onSelect: () => undefined },
+        { label: 'Start over (clear progress)', onSelect: () => undefined },
+      ],
+    });
+
+    openMenu();
+
+    expect(more().getAttribute('aria-expanded')).toBe('true');
+    expect(
+      screen.getAllByRole('menuitem').map((entry) => entry.textContent)
+    ).toEqual(['Mark as watched', 'Start over (clear progress)']);
+    expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  it('does the item’s own work, shuts, and gives focus back to the ⋯', () => {
+    const onOpen = vi.fn();
+    const onToggleWatched = vi.fn();
+    const onSelect = vi.fn();
+    renderRow({
+      onOpen,
+      onToggleWatched,
+      menuItems: [{ label: 'Mark as watched', onSelect }],
+    });
+    openMenu();
+
+    fireEvent.click(item());
+
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    expect(onToggleWatched).not.toHaveBeenCalled();
+    expect(onOpen).not.toHaveBeenCalled();
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(document.activeElement).toBe(more());
+  });
+
+  it.each([
+    ['Enter', 'Enter'],
+    ['Space', ' '],
+  ])(
+    'keeps %s from the row on the ⋯ and on an item, and the key still presses them',
+    (_label, key) => {
+      const onOpen = vi.fn();
+      renderRow({ onOpen });
+
+      // `false` would mean the key's default, the button's own press, is gone.
+      expect(fireEvent.keyDown(more(), { key })).toBe(true);
+      openMenu();
+      expect(fireEvent.keyDown(item(), { key })).toBe(true);
+
+      expect(onOpen).not.toHaveBeenCalled();
+    }
+  );
+
+  it('opens no episode when the panel is pressed beside its items', () => {
+    const onOpen = vi.fn();
+    renderRow({ onOpen });
+    openMenu();
+
+    fireEvent.click(screen.getByRole('menu'));
+
+    expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  it('shuts on Escape and gives focus back to the ⋯', () => {
+    renderRow();
+    openMenu();
+    expect(document.activeElement).toBe(item());
+
+    fireEvent.keyDown(item(), { key: 'Escape' });
+
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(document.activeElement).toBe(more());
+  });
+
+  it('holds the row’s lift off while it is open, and gives it back once shut', () => {
+    renderRow();
+    openMenu();
+
+    const resting = resolvedStyle(row());
+    const hover = resolvedStyle(row(), { hover: true });
+    const press = resolvedStyle(row(), { hover: true, active: true });
+    expect(hover.transform ?? 'none').toBe('none');
+    expect(press.transform ?? 'none').toBe('none');
+    expect(hover['box-shadow']).toBe(resting['box-shadow']);
+
+    fireEvent.keyDown(item(), { key: 'Escape' });
+
+    expect(resolvedStyle(row(), { hover: true }).transform).toBe(
+      normCss('translateY(-4px)')
+    );
+  });
+
+  it('stands above its neighbours while it is open, and only then', () => {
+    renderRow();
+    const height = () => Number(resolvedStyle(row())['z-index'] ?? 0);
+    const shut = height();
+
+    openMenu();
+
+    expect(resolvedStyle(row()).position).toBe('relative');
+    expect(height()).toBeGreaterThan(shut);
+
+    fireEvent.keyDown(item(), { key: 'Escape' });
+    expect(height()).toBe(shut);
   });
 });

@@ -8,6 +8,7 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import type { EpisodeWatchState, WatchMark } from '@/types';
 import type { LibraryStorage } from '../..';
 import { freshStorage } from '../../../test-support/freshStorage/freshStorage';
 
@@ -346,3 +347,180 @@ describe('series watch: setSeriesContinueRemoved', () => {
 function statuses(storage: LibraryStorage, seriesId: string) {
   return storage.listEpisodes(seriesId).map((episode) => episode.status);
 }
+
+// 88, Watched edit, Phase 3 (issue #825): a **Watch mark** over the episodes a
+// press names, answered with the changed ones' earlier **Watch states**.
+describe('series watch: markEpisodes', () => {
+  const JUNE_1 = '2026-06-01T00:00:00.000Z';
+  const JUNE_9 = '2026-06-09T00:00:00.000Z';
+
+  /** One episode's stored **Watch state**, as the mark answers it. */
+  function stateOf(
+    storage: LibraryStorage,
+    seriesId: string,
+    id: string
+  ): EpisodeWatchState {
+    const episode = byId(storage, seriesId, id);
+    if (episode === undefined) throw new Error(`no episode ${id}`);
+    const { watched, resumePositionSeconds, lastWatchedAt } = episode;
+    return { id, watched, resumePositionSeconds, lastWatchedAt };
+  }
+
+  /**
+   * Harbor & Vine, all of it touched on June 1: S01E01 watched, S01E02 in
+   * progress, S02E01 watched with a position kept, S02E02 never started.
+   */
+  function seedMixed(storage: LibraryStorage) {
+    const { seriesId, episodes } = seedHarbor(storage);
+    const ids = episodes.map((episode) => episode.id);
+    at(JUNE_1, () => {
+      storage.setEpisodeWatched(ids[0], true);
+      storage.setEpisodeResumePosition(ids[1], 600);
+      storage.setEpisodeWatched(ids[2], true);
+      storage.setEpisodeResumePosition(ids[2], 300);
+    });
+    const states = () => ids.map((id) => stateOf(storage, seriesId, id));
+    return { seriesId, ids, states };
+  }
+
+  /** The mark made on June 9, and what it answered. */
+  function markOn9th(
+    storage: LibraryStorage,
+    seriesId: string,
+    ids: string[],
+    as: WatchMark
+  ): EpisodeWatchState[] | null {
+    let before: EpisodeWatchState[] | null = null;
+    at(JUNE_9, () => {
+      before = storage.markEpisodes(seriesId, ids, as);
+    });
+    return before;
+  }
+
+  it('watched sets the flag, clears the position and stamps, on those not watched', () => {
+    const storage = freshStorage();
+    const { seriesId, ids, states } = seedMixed(storage);
+    const old = states();
+
+    const before = markOn9th(storage, seriesId, ids, 'watched');
+
+    const marked = {
+      watched: true,
+      resumePositionSeconds: 0,
+      lastWatchedAt: JUNE_9,
+    };
+    expect(before).toEqual([old[1], old[3]]);
+    // Those already watched keep even their stamp and their position.
+    expect(states()).toEqual([
+      old[0],
+      { id: ids[1], ...marked },
+      old[2],
+      { id: ids[3], ...marked },
+    ]);
+  });
+
+  it('unwatched clears the flag alone, on the watched ones, and stamps nothing', () => {
+    const storage = freshStorage();
+    const { seriesId, ids, states } = seedMixed(storage);
+    const old = states();
+
+    const before = markOn9th(storage, seriesId, ids, 'unwatched');
+
+    expect(before).toEqual([old[0], old[2]]);
+    expect(states()).toEqual([
+      { ...old[0], watched: false },
+      old[1],
+      { ...old[2], watched: false },
+      old[3],
+    ]);
+  });
+
+  it('reset clears the flag and the position, on any with either, and stamps nothing', () => {
+    const storage = freshStorage();
+    const { seriesId, ids, states } = seedMixed(storage);
+    const old = states();
+
+    const before = markOn9th(storage, seriesId, ids, 'reset');
+
+    const cleared = { watched: false, resumePositionSeconds: 0 };
+    expect(before).toEqual([old[0], old[1], old[2]]);
+    expect(states()).toEqual([
+      { ...old[0], ...cleared },
+      { ...old[1], ...cleared },
+      { ...old[2], ...cleared },
+      old[3],
+    ]);
+  });
+
+  it('touches only the episodes it is given', () => {
+    const storage = freshStorage();
+    const { seriesId, ids, states } = seedMixed(storage);
+    const old = states();
+
+    markOn9th(storage, seriesId, [ids[1]], 'reset');
+
+    expect(states()).toEqual([
+      old[0],
+      { ...old[1], resumePositionSeconds: 0 },
+      old[2],
+      old[3],
+    ]);
+  });
+
+  it('answers an empty list when every episode already is as asked', () => {
+    const storage = freshStorage();
+    const { seriesId, ids, states } = seedMixed(storage);
+    const old = states();
+
+    expect(markOn9th(storage, seriesId, [ids[0]], 'watched')).toEqual([]);
+    expect(states()).toEqual(old);
+  });
+
+  it('counts an id named twice once', () => {
+    const storage = freshStorage();
+    const { seriesId, ids, states } = seedMixed(storage);
+    const old = states();
+
+    expect(markOn9th(storage, seriesId, [ids[1], ids[1]], 'watched')).toEqual([
+      old[1],
+    ]);
+  });
+
+  it('answers null and writes nothing when the series does not hold every id', () => {
+    const storage = freshStorage();
+    const { seriesId, ids, states } = seedMixed(storage);
+    const other = seedMixed(storage);
+    const movie = storage.addMovie({
+      title: 'Die Hard',
+      videoPath: 'die-hard/dh.mp4',
+    });
+    const old = states();
+    const otherOld = other.states();
+
+    // The foreign id last, so an episode of the show is there to be written.
+    for (const foreign of ['no-such-episode', other.ids[1], movie.id]) {
+      expect(
+        markOn9th(storage, seriesId, [ids[1], foreign], 'watched')
+      ).toBeNull();
+    }
+
+    expect(states()).toEqual(old);
+    expect(other.states()).toEqual(otherOld);
+  });
+
+  it('answers null for an unknown series and for a movie’s id', () => {
+    const storage = freshStorage();
+    const { ids, states } = seedMixed(storage);
+    const movie = storage.addMovie({
+      title: 'Die Hard',
+      videoPath: 'die-hard/dh.mp4',
+    });
+    const old = states();
+
+    expect(markOn9th(storage, 'no-such-series', [ids[1]], 'watched')).toBe(
+      null
+    );
+    expect(markOn9th(storage, movie.id, [ids[1]], 'watched')).toBeNull();
+    expect(states()).toEqual(old);
+  });
+});

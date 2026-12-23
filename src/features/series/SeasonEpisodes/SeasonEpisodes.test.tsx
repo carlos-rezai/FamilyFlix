@@ -174,6 +174,9 @@ function serve(detail: SeriesDetail, { refuse = false } = {}) {
       if (refuse) {
         return Promise.resolve(serverErrorResponse());
       }
+      if (url.endsWith('/watch-marks')) {
+        return Promise.resolve(okResponse({ before: [] }));
+      }
       const body = JSON.parse(String(init?.body)) as { value: unknown };
       return Promise.resolve(okResponse({ value: body.value }));
     }
@@ -795,5 +798,81 @@ describe('SeasonEpisodes — the Detail backdrop', () => {
     expect(layer).toBeTruthy();
     const order = layer?.compareDocumentPosition(heading) ?? 0;
     expect(order & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
+
+/**
+ * 88 (Watched edit), Phase 3 (issue #825): the **Episode menu** on a row,
+ * wired to the page. What each mark does on screen is `useWatchedEdit`'s
+ * suite's to prove, and the ⋯ itself `EpisodeRow`'s.
+ */
+describe('SeasonEpisodes: the Episode menu', () => {
+  /** Opens one row's ⋯ and presses the item. */
+  function choose(code: string, label: string) {
+    fireEvent.click(
+      within(episodeRow(code)).getByRole('button', { name: `More for ${code}` })
+    );
+    fireEvent.click(screen.getByRole('menuitem', { name: label }));
+  }
+
+  it('marks an episode watched from its menu, at once', async () => {
+    serve(harbor());
+    renderSeason();
+    await findSeasonHeading();
+
+    choose('S02E05', 'Mark as watched');
+
+    expect(watchedButtonOf('S02E05').getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByText('4 watched')).toBeDefined();
+    expect(writes()).toEqual([
+      {
+        url: '/api/series/harbor/watch-marks',
+        method: 'POST',
+        body: { ids: ['s2e5'], as: 'watched' },
+      },
+    ]);
+  });
+
+  it('marks a watched episode unwatched from its menu', async () => {
+    serve(harbor());
+    renderSeason();
+    await findSeasonHeading();
+
+    choose('S02E01', 'Mark as unwatched');
+
+    expect(watchedButtonOf('S02E01').getAttribute('aria-pressed')).toBe(
+      'false'
+    );
+    expect(screen.getByText('2 watched')).toBeDefined();
+  });
+
+  it('starts an episode over: its Resume line goes, and nothing plays', async () => {
+    serve(harbor());
+    renderSeason();
+    await findSeasonHeading();
+    expect(screen.getByText('Resume · 11:00 of 44:00')).toBeDefined();
+
+    choose('S02E04', 'Start over (clear progress)');
+
+    expect(screen.queryByText('Resume · 11:00 of 44:00')).toBeNull();
+    expect(screen.queryByRole('progressbar')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Play E04' })).toBeDefined();
+    expect(pathname()).toBe('/series/harbor/season/2');
+    expect(writes().map((write) => write.body)).toEqual([
+      { ids: ['s2e4'], as: 'reset' },
+    ]);
+  });
+
+  it('puts the row back when the mark is refused, and says nothing', async () => {
+    serve(harbor(), { refuse: true });
+    renderSeason();
+    await findSeasonHeading();
+
+    choose('S02E04', 'Start over (clear progress)');
+    expect(screen.queryByText('Resume · 11:00 of 44:00')).toBeNull();
+
+    expect(await screen.findByText('Resume · 11:00 of 44:00')).toBeDefined();
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });

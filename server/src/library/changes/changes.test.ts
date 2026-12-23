@@ -455,3 +455,25 @@ describe('LibraryStorage.onChange: the titles a write touched', () => {
     expect(listener).toHaveBeenCalledWith([folderId], [film.id]);
   });
 });
+
+// 88, Watched edit, Phase 3 (issue #825): a press over many episodes is one
+// change to the title, so its sheet is rewritten once.
+describe('LibraryStorage.onChange: a Watch mark over several episodes', () => {
+  it('is one change, naming the series and its folder once', () => {
+    const { storage, folderId, series, episode } = world();
+    const second = storage.addEpisode(series.id, {
+      season: 1,
+      number: 2,
+      videoPath: 'Harbor (2020)/Season 01/Harbor S01E02.mkv',
+      videoFolderId: folderId,
+      sourceFile: 'Season 01/Harbor S01E02.mkv',
+    });
+    const listener = vi.fn();
+    storage.onChange(listener);
+
+    storage.markEpisodes(series.id, [episode.id, second.id], 'watched');
+
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(listener).toHaveBeenCalledWith([folderId], [series.id]);
+  });
+});
