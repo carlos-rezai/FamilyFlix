@@ -11,7 +11,7 @@ import {
 } from '@/primitives';
 import type { PosterCardMovie } from '@/types';
 import { useImageFallback } from '@/hooks/useImageFallback/useImageFallback';
-import { tmdbMarks } from '@/utils';
+import { ACTIVATION_KEYS, openOnKey, tmdbMarks } from '@/utils';
 import {
   Root,
   Poster,
@@ -38,14 +38,6 @@ export interface PosterCardProps {
   onWarm?: () => void;
 }
 
-/**
- * The keys that activate a button, and therefore the keys this card treats as
- * "open me". Anything else is left to bubble — the carousel this card sits in
- * scrolls on arrow keys, and a card that swallowed every keypress would break
- * that.
- */
-const ACTIVATION_KEYS = ['Enter', ' '];
-
 /** The heart's square, small enough to sit in the poster corner unobtrusively. */
 const FAVORITE_SIZE = 34;
 
@@ -63,13 +55,11 @@ const FAVORITE_SIZE = 34;
  * focus. Its poster is a **Lazy poster**: asked for only as the card nears
  * the viewport, down a grid or along a row.
  *
- * Unlike `ContinueCard`, this one cannot simply become a `<button>`: the
- * favorite heart inside it is already a button, and a button inside a button is
- * invalid markup that browsers resolve unpredictably. So the card takes the
- * explicit path instead — a button role, a tab stop, a label naming the movie,
- * and a hand-written key handler. The two cards being treated differently is
- * the honest reflection of a real difference between them, not an inconsistency
- * to iron out.
+ * The card can't be a `<button>`: the favorite heart inside it is already one,
+ * and a button inside a button is invalid markup that browsers resolve
+ * unpredictably. So its root is a `div` with the button role, a tab stop, a
+ * label naming the movie, and `openOnKey` for the keyboard, as `ContinueCard`'s
+ * is.
  */
 export function PosterCard({
   movie,
@@ -79,16 +69,6 @@ export function PosterCard({
 }: PosterCardProps) {
   const inProgress = !movie.watched && movie.progress > 0;
   const { url: posterUrl, onError } = useImageFallback(movie.posterUrl);
-
-  const handleOpenKey = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (!ACTIVATION_KEYS.includes(event.key)) {
-      return;
-    }
-    // Space scrolls the page by default, which is the wrong thing to happen
-    // when someone is activating a card.
-    event.preventDefault();
-    onOpen();
-  };
 
   const handleFavorite = (event: MouseEvent<HTMLButtonElement>) => {
     event.stopPropagation();
@@ -115,7 +95,7 @@ export function PosterCard({
       tabIndex={0}
       aria-label={movie.title}
       onClick={onOpen}
-      onKeyDown={handleOpenKey}
+      onKeyDown={openOnKey(onOpen)}
       onPointerEnter={onWarm}
       onFocus={onWarm}
     >

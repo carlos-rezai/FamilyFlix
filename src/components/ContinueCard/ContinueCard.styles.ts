@@ -7,27 +7,11 @@ import {
 } from '@/styles/interactionStates/interactionStates';
 
 /**
- * The whole tile is one control, so it is a real `<button>` rather than a div
- * with a click handler: that is what makes it a tab stop and what gets Enter
- * and Space handled by the browser instead of by us. The tile holds nothing
- * else interactive, so there is no nested-control problem to work around.
- *
- * Everything above `width` is undoing the UA's button styling, so the rendered
- * pixels are the same as the div's were: buttons come with a border, a padded
- * grey background, a centred text alignment that would shift the title and
- * resume label inside their absolutely-positioned wrapper, and their own font.
- * The keyboard outline is the Card's, rounded to the tile's radius; the lift
- * is the tile's, so the card signals with elevation and never fades.
+ * The focusable root carries the Card's keyboard outline, rounded to the
+ * tile's radius; the lift is the tile's, so the card signals with elevation
+ * and never fades.
  */
-export const Root = styled.button`
-  appearance: none;
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  color: inherit;
-  text-align: left;
-  display: block;
+export const Root = styled.div`
   width: 100%;
   cursor: pointer;
   border-radius: ${({ theme }) => theme.radius.md};

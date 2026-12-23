@@ -29,6 +29,7 @@ export {
   type EntryLocation,
 } from './isLaunchEntry/isLaunchEntry';
 export { libraryTabOptions } from './libraryTabOptions/libraryTabOptions';
+export { ACTIVATION_KEYS, openOnKey } from './openOnKey/openOnKey';
 export { range } from './range/range';
 export { inTrackOrder } from './inTrackOrder/inTrackOrder';
 export {

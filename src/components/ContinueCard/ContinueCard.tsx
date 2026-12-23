@@ -1,6 +1,7 @@
 import { PlayIcon, ProgressBar } from '@/primitives';
 import type { ContinueCardMovie } from '@/types';
 import { useImageFallback } from '@/hooks/useImageFallback/useImageFallback';
+import { openOnKey } from '@/utils';
 import {
   Root,
   Tile,
@@ -27,16 +28,24 @@ export interface ContinueCardProps {
  * `onOpen`. Presentational — the label and percent arrive ready-made on the
  * `ContinueCardMovie`.
  *
- * The tile is a single button (see `Root`), labelled with the movie's title
- * rather than by its contents: read as content it would announce as "Comet
- * Season Resume · 1:13 of 1:55", and the resume label is progress information
- * for the eye, not part of what the control is called.
+ * The root is a `div` with the button role, a tab stop and `openOnKey`, as
+ * `PosterCard`'s is, because a `<button>` can't hold another button. It is
+ * labelled with the movie's title rather than by its contents: read as content
+ * it would announce as "Comet Season Resume · 1:13 of 1:55", and the resume
+ * label is progress information for the eye, not part of what the control is
+ * called.
  */
 export function ContinueCard({ movie, onOpen }: ContinueCardProps) {
   const { url: posterUrl, onError } = useImageFallback(movie.posterUrl);
 
   return (
-    <Root type="button" aria-label={movie.title} onClick={onOpen}>
+    <Root
+      role="button"
+      tabIndex={0}
+      aria-label={movie.title}
+      onClick={onOpen}
+      onKeyDown={openOnKey(onOpen)}
+    >
       <Tile>
         <Art
           url={posterUrl}
