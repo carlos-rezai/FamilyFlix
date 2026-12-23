@@ -50,6 +50,14 @@ describe('Modal: size', () => {
     expect(resolvedStyle(dialog()).width).toBe(width);
   });
 
+  it('draws a picker card 620px high, or as high as the window allows', () => {
+    render(<Host size="picker" />);
+
+    const { height, 'max-height': maxHeight } = resolvedStyle(dialog());
+    expect(height).toBe('620px');
+    expect(maxHeight).toBe('100%');
+  });
+
   it('draws the default card when no size is given', () => {
     render(<Host />);
 

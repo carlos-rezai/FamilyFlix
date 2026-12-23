@@ -47,7 +47,8 @@ import { gradientFromId } from '@/utils';
  * says so. Phase 7 (issue #846): the **Loop** switch, and the sentence under the
  * items that says what it does. Phase 8 (issue #847): each row has its ⋯, whose
  * own suite is `PlaylistPage.edit.test.tsx`. Phase 9 (issue #848): the page has
- * a ⋯ of its own, whose suite is `PlaylistPage.rename.test.tsx`.
+ * a ⋯ of its own, whose suite is `PlaylistPage.rename.test.tsx`. Phase 10 (issue
+ * #850): _Add titles_, whose suite is `PlaylistPage.add.test.tsx`.
  */
 
 const SUNDAY = playlistDetailJson(
@@ -168,13 +169,17 @@ describe('PlaylistPage: an empty playlist', () => {
     renderAt(['/playlist/fri']);
     await screen.findByRole('heading', { level: 1 });
 
-    expect(screen.getAllByRole('button').map((button) => button.title)).toEqual(
-      [
-        'Back to playlists',
-        'More for this playlist',
-        'Loop: start over after the last title',
-      ]
-    );
+    expect(
+      screen
+        .getAllByRole('button')
+        .map((button) => button.title || button.textContent)
+    ).toEqual([
+      'Back to playlists',
+      'More for this playlist',
+      'Loop: start over after the last title',
+      'Add titles',
+      'Add titles',
+    ]);
   });
 
   it('goes back to the tab when it was opened by its address', async () => {
@@ -293,7 +298,7 @@ describe('PlaylistPage: the rows', () => {
     expect(navigationType()).toBe('PUSH');
   });
 
-  it('reaches Back, the page’s ⋯, Loop, then each row and its ⋯ in order, by Tab, and opens one on Enter', async () => {
+  it('reaches Back, the page’s ⋯, Loop, Add titles, then each row and its ⋯ in order, by Tab, and opens one on Enter', async () => {
     await renderMixed();
     const user = userEvent.setup();
 
@@ -308,6 +313,10 @@ describe('PlaylistPage: the rows', () => {
     await user.tab();
     expect(document.activeElement).toBe(
       screen.getByRole('button', { name: 'Loop' })
+    );
+    await user.tab();
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Add titles' })
     );
     for (const name of [SEASON, HEAT, SERIES, RONIN]) {
       await user.tab();
