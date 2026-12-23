@@ -21,6 +21,11 @@ import {
   makePlaylist,
   playlistSummaryJson,
 } from '@/test-support/makePlaylist/makePlaylist';
+import {
+  paintedBackgrounds,
+  paintedColour,
+} from '@/test-support/paintedBackgrounds/paintedBackgrounds';
+import { gradientFromId } from '@/utils';
 
 /**
  * 89, Playlists, Phase 2 (issue #837): the Playlists tab's body. The cards in
@@ -29,6 +34,8 @@ import {
  *
  * Issue #838: the search on the URL narrows the cards by name, and one that
  * finds none says so.
+ *
+ * Issue #840: a card draws its titles' posters and says how long it is.
  */
 
 const BLANK = 'Give the playlist a name.';
@@ -120,6 +127,49 @@ describe('PlaylistGrid: the cards', () => {
     ]);
     expect(screen.getByText('3 playlists')).toBeDefined();
     expect(screen.queryByText('No playlists yet')).toBeNull();
+  });
+
+  it('draws each card’s own collage, and its length when one is known', async () => {
+    const art = (id: string, posterPath: string | null) => ({
+      titleId: id,
+      posterPath,
+      backdropPath: `${id}/backdrop.jpg`,
+    });
+    listed = [
+      {
+        ...playlistSummaryJson('fri', 'Friday family night', 3),
+        runtimeMinutes: 310,
+        collage: [
+          art('m1', 'heat 1995/poster.jpg'),
+          art('m2', null),
+          art('m3', 'ronin/poster.jpg'),
+        ],
+      },
+      {
+        ...playlistSummaryJson('xmas', 'Christmas', 1),
+        collage: [art('m4', 'amelie/poster.jpg')],
+      },
+    ];
+    renderGrid();
+
+    const friday = await screen.findByRole('button', {
+      name: 'Playlist “Friday family night”, 3 titles · 5h 10m',
+    });
+    const christmas = screen.getByRole('button', {
+      name: 'Playlist “Christmas”, 1 title',
+    });
+    const posters = (card: HTMLElement) =>
+      Array.from(card.querySelectorAll('img')).map((img) =>
+        img.getAttribute('src')
+      );
+    expect(posters(friday)).toEqual([
+      '/api/images/heat%201995/poster.jpg',
+      '/api/images/ronin/poster.jpg',
+    ]);
+    expect(paintedBackgrounds(friday).join('\n')).toContain(
+      paintedColour(gradientFromId('m2').g1)
+    );
+    expect(posters(christmas)).toEqual(['/api/images/amelie/poster.jpg']);
   });
 
   it('counts a single playlist as one', async () => {

@@ -14,9 +14,11 @@ import {
   createdResponse,
   okResponse,
 } from '@/test-support/fakeResponse/fakeResponse';
+import { makeMovie } from '@/test-support/makeMovie/makeMovie';
 import {
   emptyPlaylistDetailJson,
   makePlaylist,
+  playlistDetailJson,
   playlistSummaryJson,
 } from '@/test-support/makePlaylist/makePlaylist';
 import { makeSettings } from '@/test-support/makeSettings/makeSettings';
@@ -25,7 +27,7 @@ import { makeSettings } from '@/test-support/makeSettings/makeSettings';
  * 89, Playlists, Phase 2 (issue #837): the Playlists tab and the **Playlist
  * page** through the real route table, from the third pill to a made
  * playlist's page. Issue #838: the header's search over the names, and
- * _Start on: Playlists_.
+ * _Start on: Playlists_. Issue #840: a row opens its film, and Back returns.
  */
 
 /** What `GET /api/settings` answers as the **Start tab**. */
@@ -54,6 +56,23 @@ beforeEach(() => {
         return Promise.resolve(
           okResponse(emptyPlaylistDetailJson('made', 'Friday'))
         );
+      }
+      if (url === '/api/playlists/sun') {
+        return Promise.resolve(
+          okResponse(
+            playlistDetailJson(
+              makePlaylist({
+                id: 'sun',
+                name: 'Sunday',
+                items: [{ kind: 'movie', movieId: 'm1' }],
+              }),
+              ['Heat']
+            )
+          )
+        );
+      }
+      if (url === '/api/movies/m1') {
+        return Promise.resolve(okResponse(makeMovie({ title: 'Heat' })));
       }
       if (url.includes('/api/home')) {
         return Promise.resolve(
@@ -124,6 +143,25 @@ describe('App: the Playlists tab', () => {
     ).toBeDefined();
     expect(screen.getByText('Nothing in this playlist yet')).toBeDefined();
     expect(pathname()).toBe('/playlist/made');
+  });
+});
+
+describe('App: a title opened from its playlist', () => {
+  it('opens the film from its row, and Back returns to the playlist', async () => {
+    renderApp('/playlist/sun');
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: /Heat.*Movie/ })
+    );
+    await screen.findByRole('heading', { level: 1, name: 'Heat' });
+    expect(pathname()).toBe('/movie/m1');
+
+    await userEvent.click(screen.getByRole('button', { name: /^Back\b/ }));
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Sunday' })
+    ).toBeDefined();
+    expect(pathname()).toBe('/playlist/sun');
   });
 });
 

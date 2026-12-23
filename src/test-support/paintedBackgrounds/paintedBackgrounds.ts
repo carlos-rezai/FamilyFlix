@@ -15,3 +15,10 @@ export function paintedBackgrounds(root: Element): string[] {
       .join(' | ');
   });
 }
+
+/** A colour as `paintedBackgrounds` spells it: an `hsl()` read back as `rgb()`. */
+export function paintedColour(colour: string): string {
+  const probe = document.createElement('span');
+  probe.style.backgroundColor = colour;
+  return window.getComputedStyle(probe).backgroundColor;
+}

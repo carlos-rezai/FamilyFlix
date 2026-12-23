@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest';
 
-import { paintedBackgrounds } from './paintedBackgrounds';
+import { paintedBackgrounds, paintedColour } from './paintedBackgrounds';
 
 function build(html: string): Element {
   document.body.innerHTML = html;
@@ -46,6 +46,20 @@ describe('paintedBackgrounds', () => {
     expect(painted).toHaveLength(4);
     ['rgb(1, 1, 1)', 'rgb(2, 2, 2)', 'rgb(3, 3, 3)', 'rgb(4, 4, 4)'].forEach(
       (colour, i) => expect(painted[i]).toContain(colour)
+    );
+  });
+});
+
+describe('paintedColour', () => {
+  it('spells an hsl colour as a painted gradient does', () => {
+    const colour = 'hsl(195, 30%, 20%)';
+    const root = build(
+      `<div style="background-image: linear-gradient(${colour}, red)"></div>`
+    );
+
+    expect(paintedColour(colour)).toMatch(/^rgb\(/);
+    expect(paintedBackgrounds(root).join('\n')).toContain(
+      paintedColour(colour)
     );
   });
 });

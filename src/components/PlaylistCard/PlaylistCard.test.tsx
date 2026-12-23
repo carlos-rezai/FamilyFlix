@@ -1,21 +1,33 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ThemeProvider } from 'styled-components';
 
 import { PlaylistCard } from './PlaylistCard';
 import { theme } from '@/styles/theme';
+import { paintedBackgrounds } from '@/test-support/paintedBackgrounds/paintedBackgrounds';
 
 /**
  * 89, Playlists, Phase 2 (issue #837): `mol.PlaylistCard`'s name and count.
- * The whole card is one control, named _Playlist “{name}”, {meta}_.
+ * The whole card is one control, named _Playlist “{name}”, {meta}_. Issue
+ * #840: its **Poster collage** and the **Playlist tag**.
  */
 
-function renderCard(onOpen: () => void = () => undefined) {
+const HEAT = {
+  posterUrl: '/api/images/heat/poster.jpg',
+  g1: 'rgb(1, 1, 1)',
+  g2: 'rgb(2, 2, 2)',
+};
+const RONIN = { posterUrl: null, g1: 'rgb(3, 3, 3)', g2: 'rgb(4, 4, 4)' };
+
+function renderCard(
+  onOpen: () => void = () => undefined,
+  collage: Array<{ posterUrl: string | null; g1: string; g2: string }> = []
+) {
   return render(
     <ThemeProvider theme={theme}>
       <PlaylistCard
-        playlist={{ name: 'Friday', meta: '3 titles' }}
+        playlist={{ name: 'Friday', meta: '3 titles', collage }}
         onOpen={onOpen}
       />
     </ThemeProvider>
@@ -31,6 +43,24 @@ describe('PlaylistCard', () => {
 
     expect(screen.getByText('Friday')).toBeDefined();
     expect(screen.getByText('3 titles')).toBeDefined();
+  });
+
+  it('draws its titles’ collage: a poster, or the gradient of one without', () => {
+    renderCard(undefined, [HEAT, RONIN]);
+
+    expect(card().querySelector(`img[src="${HEAT.posterUrl}"]`)).not.toBeNull();
+    expect(paintedBackgrounds(card()).join('\n')).toMatch(
+      /linear-gradient\([^,]*, rgb\(3, 3, 3\)/
+    );
+  });
+
+  it.each([
+    ['with titles', [HEAT]],
+    ['with none', []],
+  ])('carries the Playlist tag %s', (_, collage) => {
+    renderCard(undefined, collage);
+
+    expect(within(card()).getByText(/^playlist$/i)).toBeDefined();
   });
 
   it('opens on a press', async () => {

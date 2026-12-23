@@ -6,7 +6,9 @@
 // season, once each; and a refusal writes nothing. Over a real listener and a
 // real `:memory:` library, `routes.watchMarks`' harness. Phase 3 (issue #839):
 // the detail lists its items by title, and `PUT /api/playlists/:id/items`
-// writes the whole list or nothing.
+// writes the whole list or nothing. Issue #840: both reads add up the known
+// runtimes and answer the first four titles' art, and the detail says what
+// each row draws.
 
 import express from 'express';
 import { mkdirSync } from 'node:fs';
@@ -96,15 +98,33 @@ function freshApi(): { storage: LibraryStorage; baseUrl: string } {
   return { storage, baseUrl: `http://127.0.0.1:${port}` };
 }
 
+/** A title's art, as a collage tile and a row's picture draw it. */
+interface ArtRead {
+  titleId: string;
+  posterPath: string | null;
+  backdropPath: string | null;
+}
+
 /** What a read answers of one playlist, as far as this phase draws it. */
 interface PlaylistRead {
   playlist: Playlist;
   titleCount: number;
+  runtimeMinutes: number | null;
+  collage: ArtRead[];
 }
 
 /** The detail, as far as this phase draws it. */
 interface PlaylistDetailRead extends PlaylistRead {
-  items: Array<{ key: string; title: string }>;
+  items: Array<{
+    key: string;
+    ref: PlaylistItemRef;
+    title: string;
+    year: number | null;
+    seasonCount: number | null;
+    episodeCount: number | null;
+    runtimeMinutes: number | null;
+    art: ArtRead;
+  }>;
 }
 
 async function listPlaylists(baseUrl: string): Promise<PlaylistRead[]> {
@@ -567,5 +587,233 @@ describe('PUT /api/playlists/:id/items', () => {
       await putItems(baseUrl, 'gone', { items: [heat] }),
       404
     );
+  });
+});
+
+/**
+ * _Harbor & Vine_: two seasons and a special. Season 1 runs 40 and 45 minutes,
+ * season 2 runs 50 and an unknown, the special 20. Only season 2 has a poster
+ * of its own.
+ */
+function seedHarbor(storage: LibraryStorage): string {
+  const { id } = storage.addSeries({
+    title: 'Harbor & Vine',
+    year: 2019,
+    posterPath: 'harbor/poster.jpg',
+    backdropPath: 'harbor/backdrop.jpg',
+  });
+  const episodes: Array<[number, number, number | undefined]> = [
+    [1, 1, 40],
+    [1, 2, 45],
+    [2, 1, 50],
+    [2, 2, undefined],
+    [0, 1, 20],
+  ];
+  for (const [season, number, runtimeMinutes] of episodes) {
+    storage.addEpisode(id, {
+      season,
+      number,
+      videoPath: `harbor/season-0${season}/e${number}.mp4`,
+      runtimeMinutes,
+    });
+  }
+  storage.setSeasonPoster(id, 2, 'harbor/s02-poster.jpg');
+  return id;
+}
+
+/** _Heat_, of 170 minutes, with its art. */
+function seedHeat(storage: LibraryStorage): string {
+  return storage.addMovie(
+    newMovie({
+      title: 'Heat',
+      year: 1995,
+      runtimeMinutes: 170,
+      posterPath: 'heat/poster.jpg',
+      backdropPath: 'heat/backdrop.jpg',
+    })
+  ).id;
+}
+
+describe('the playlist reads: how long it is', () => {
+  /** The length both reads answer of a playlist of these items. */
+  async function lengthOf(
+    api: ReturnType<typeof freshApi>,
+    items: PlaylistItemRef[]
+  ): Promise<number | null> {
+    const { id } = await make(api.baseUrl, 'Friday', items);
+    const detail = await readDetail(api.baseUrl, id);
+    const [summary] = await listPlaylists(api.baseUrl);
+    expect(summary.runtimeMinutes).toBe(detail.runtimeMinutes);
+    return detail.runtimeMinutes;
+  }
+
+  it('adds up a film, a whole series with its specials, and a season', async () => {
+    const api = freshApi();
+    const seriesId = seedHarbor(api.storage);
+    const movieId = seedHeat(api.storage);
+
+    expect(
+      await lengthOf(api, [
+        { kind: 'movie', movieId },
+        { kind: 'series', seriesId },
+        { kind: 'season', seriesId, season: 1 },
+      ])
+    ).toBe(170 + 155 + 85);
+  });
+
+  it('leaves an unknown runtime out of the sum', async () => {
+    const api = freshApi();
+    const movieId = seedHeat(api.storage);
+    const [unknown] = seedFilms(api.storage);
+
+    expect(await lengthOf(api, [unknown, { kind: 'movie', movieId }])).toBe(
+      170
+    );
+  });
+
+  it('answers null when none is known, and when it is empty', async () => {
+    const api = freshApi();
+
+    expect(await lengthOf(api, seedFilms(api.storage))).toBeNull();
+    const { id } = await make(api.baseUrl, 'Empty');
+    expect((await readDetail(api.baseUrl, id)).runtimeMinutes).toBeNull();
+  });
+});
+
+describe('the playlist reads: the collage', () => {
+  it('answers the first four titles’ art, in the playlist’s order', async () => {
+    const { storage, baseUrl } = freshApi();
+    const films = seedFilms(storage);
+    const movieId = seedHeat(storage);
+    const { id } = await make(baseUrl, 'Friday', [
+      films[2],
+      { kind: 'movie', movieId },
+      films[0],
+      films[1],
+      { kind: 'series', seriesId: seedHarbor(storage) },
+    ]);
+
+    const { collage } = await readDetail(baseUrl, id);
+
+    const bare = (film: PlaylistItemRef) => ({
+      titleId: (film as { movieId: string }).movieId,
+      posterPath: null,
+      backdropPath: null,
+    });
+    expect(collage).toEqual([
+      bare(films[2]),
+      {
+        titleId: movieId,
+        posterPath: 'heat/poster.jpg',
+        backdropPath: 'heat/backdrop.jpg',
+      },
+      bare(films[0]),
+      bare(films[1]),
+    ]);
+    expect((await listPlaylists(baseUrl))[0].collage).toEqual(collage);
+  });
+
+  it('answers a season’s own poster, or its series’ when it has none', async () => {
+    const { storage, baseUrl } = freshApi();
+    const seriesId = seedHarbor(storage);
+    const { id } = await make(baseUrl, 'Friday', [
+      { kind: 'season', seriesId, season: 2 },
+      { kind: 'season', seriesId, season: 1 },
+      { kind: 'series', seriesId },
+    ]);
+
+    const { collage } = await readDetail(baseUrl, id);
+
+    const art = (posterPath: string) => ({
+      titleId: seriesId,
+      posterPath,
+      backdropPath: 'harbor/backdrop.jpg',
+    });
+    expect(collage).toEqual([
+      art('harbor/s02-poster.jpg'),
+      art('harbor/poster.jpg'),
+      art('harbor/poster.jpg'),
+    ]);
+  });
+
+  it('answers none for an empty playlist', async () => {
+    const { baseUrl } = freshApi();
+    const { id } = await make(baseUrl, 'Friday');
+
+    expect((await readDetail(baseUrl, id)).collage).toEqual([]);
+  });
+});
+
+describe('GET /api/playlists/:id: what each row draws', () => {
+  it('answers a movie’s year, length and art', async () => {
+    const { storage, baseUrl } = freshApi();
+    const movieId = seedHeat(storage);
+    const { id } = await make(baseUrl, 'Friday', [{ kind: 'movie', movieId }]);
+
+    expect((await readDetail(baseUrl, id)).items).toEqual([
+      {
+        key: `movie:${movieId}`,
+        ref: { kind: 'movie', movieId },
+        title: 'Heat',
+        year: 1995,
+        seasonCount: null,
+        episodeCount: null,
+        runtimeMinutes: 170,
+        art: {
+          titleId: movieId,
+          posterPath: 'heat/poster.jpg',
+          backdropPath: 'heat/backdrop.jpg',
+        },
+      },
+    ]);
+  });
+
+  it('answers null for what isn’t known of a movie', async () => {
+    const { storage, baseUrl } = freshApi();
+    const { id } = await make(baseUrl, 'Friday', seedFilms(storage));
+
+    const [heat] = (await readDetail(baseUrl, id)).items;
+
+    expect(heat).toMatchObject({ year: null, runtimeMinutes: null });
+  });
+
+  it('counts a series’ seasons and episodes, and a season’s own episodes', async () => {
+    const { storage, baseUrl } = freshApi();
+    const seriesId = storage.addSeries({ title: 'Tidewater' }).id;
+    const other = seedHarbor(storage);
+    for (const [season, number] of [
+      [1, 1],
+      [1, 2],
+      [1, 3],
+      [2, 1],
+    ]) {
+      storage.addEpisode(seriesId, {
+        season,
+        number,
+        videoPath: `tidewater/season-0${season}/e${number}.mp4`,
+        runtimeMinutes: 30,
+      });
+    }
+    const refs: PlaylistItemRef[] = [
+      { kind: 'series', seriesId },
+      { kind: 'season', seriesId, season: 1 },
+      { kind: 'season', seriesId: other, season: 2 },
+    ];
+    const { id } = await make(baseUrl, 'Friday', refs);
+
+    const { items } = await readDetail(baseUrl, id);
+
+    expect(items.map(({ ref }) => ref)).toEqual(refs);
+    expect(
+      items.map(({ seasonCount, episodeCount, runtimeMinutes }) => [
+        seasonCount,
+        episodeCount,
+        runtimeMinutes,
+      ])
+    ).toEqual([
+      [2, 4, 120],
+      [null, 3, 90],
+      [null, 2, 50],
+    ]);
   });
 });

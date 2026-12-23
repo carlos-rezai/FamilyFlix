@@ -1,4 +1,4 @@
-import type { Playlist } from '@/types';
+import type { Playlist, PlaylistItem } from '@/types';
 import { playlistItemKey } from '@/utils/playlistItemKey/playlistItemKey';
 
 /** A **Playlist** as stored: _Friday family night_, empty and never played. */
@@ -40,10 +40,15 @@ export function playlistSummaryJson(id: string, name: string, titleCount = 0) {
 
 /**
  * A playlist as `GET /api/playlists/:id` answers it, its items titled by
- * `titles` in turn: all of a row but its title is unknown, and the queue is
- * left empty.
+ * `titles` in turn: all of a row but its title is unknown, save what `facts`
+ * says of it in the same order, and the queue is left empty. Its length is
+ * unknown whatever the rows'.
  */
-export function playlistDetailJson(playlist: Playlist, titles: string[]) {
+export function playlistDetailJson(
+  playlist: Playlist,
+  titles: string[],
+  facts: Array<Partial<PlaylistItem>> = []
+) {
   const items = playlist.items.map((ref, i) => ({
     key: playlistItemKey(ref),
     ref,
@@ -57,6 +62,7 @@ export function playlistDetailJson(playlist: Playlist, titles: string[]) {
       posterPath: null,
       backdropPath: null,
     },
+    ...facts[i],
   }));
   return {
     playlist,

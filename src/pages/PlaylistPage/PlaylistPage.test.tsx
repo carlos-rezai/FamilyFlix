@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ThemeProvider } from 'styled-components';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -11,19 +11,29 @@ import {
   notFoundResponse,
   okResponse,
 } from '@/test-support/fakeResponse/fakeResponse';
-import { LocationProbe, url } from '@/test-support/LocationProbe/LocationProbe';
+import {
+  LocationProbe,
+  navigationType,
+  url,
+} from '@/test-support/LocationProbe/LocationProbe';
 import { comesBefore } from '@/test-support/comesBefore/comesBefore';
 import {
   emptyPlaylistDetailJson,
   makePlaylist,
   playlistDetailJson,
 } from '@/test-support/makePlaylist/makePlaylist';
+import {
+  paintedBackgrounds,
+  paintedColour,
+} from '@/test-support/paintedBackgrounds/paintedBackgrounds';
+import { gradientFromId } from '@/utils';
 
 /**
  * 89, Playlists, Phase 2 (issue #837): `/playlist/:id`, a playlist with no
  * titles: its name and the empty words; or, for one that isn't there, the
  * message that leads back to the tab. Issue #839: one that holds movies lists
- * them by title.
+ * them by title. Issue #840: each row's picture, length and kind, over the
+ * first title's backdrop; a row opens its title's page.
  */
 
 const SUNDAY = playlistDetailJson(
@@ -35,7 +45,57 @@ const SUNDAY = playlistDetailJson(
   ['Ronin', 'Heat', 'Amelie']
 );
 
+/** _Mixed_: a season, a film, a whole series, and a film little is known of. */
+const MIXED = {
+  ...playlistDetailJson(
+    makePlaylist({
+      id: 'mix',
+      name: 'Mixed',
+      items: [
+        { kind: 'season', seriesId: 's1', season: 2 },
+        { kind: 'movie', movieId: 'm1' },
+        { kind: 'series', seriesId: 's1' },
+        { kind: 'movie', movieId: 'm2' },
+      ],
+    }),
+    ['Harbor & Vine', 'Heat', 'Harbor & Vine', 'Ronin'],
+    [
+      {
+        episodeCount: 8,
+        runtimeMinutes: 384,
+        art: {
+          titleId: 's1',
+          posterPath: 'harbor/s02.jpg',
+          backdropPath: 'harbor/backdrop.jpg',
+        },
+      },
+      {
+        year: 1995,
+        runtimeMinutes: 170,
+        art: {
+          titleId: 'm1',
+          posterPath: 'heat/poster.jpg',
+          backdropPath: 'heat/backdrop.jpg',
+        },
+      },
+      { seasonCount: 3, episodeCount: 24, runtimeMinutes: 1152 },
+      {
+        art: {
+          titleId: 'm2',
+          posterPath: 'ronin/poster.jpg',
+          backdropPath: null,
+        },
+      },
+    ]
+  ),
+  runtimeMinutes: 1706,
+};
+
+/** What `/api/playlists/mix` answers. */
+let mixed: typeof MIXED;
+
 beforeEach(() => {
+  mixed = MIXED;
   vi.stubGlobal(
     'fetch',
     vi.fn((input: RequestInfo | URL) =>
@@ -44,7 +104,9 @@ beforeEach(() => {
           ? okResponse(emptyPlaylistDetailJson('fri', 'Friday family night'))
           : String(input) === '/api/playlists/sun'
             ? okResponse(SUNDAY)
-            : notFoundResponse('Playlist not found')
+            : String(input) === '/api/playlists/mix'
+              ? okResponse(mixed)
+              : notFoundResponse('Playlist not found')
       )
     )
   );
@@ -121,6 +183,138 @@ describe('PlaylistPage: a playlist of movies', () => {
     expect(comesBefore(ronin, heat)).toBe(true);
     expect(comesBefore(heat, screen.getByText('Amelie'))).toBe(true);
     expect(screen.queryByText('Nothing in this playlist yet')).toBeNull();
+  });
+});
+
+describe('PlaylistPage: the rows', () => {
+  /** The rows' names, by which each is found: its title, then its kind. */
+  const SEASON = /Harbor & Vine.*Season 2/;
+  const HEAT = /Heat.*Movie/;
+  const SERIES = /Harbor & Vine.*Series/;
+  const RONIN = /Ronin.*Movie/;
+
+  const row = (name: RegExp) => screen.getByRole('button', { name });
+
+  async function renderMixed() {
+    const view = renderAt(['/playlist/mix']);
+    await screen.findByRole('heading', { level: 1, name: 'Mixed' });
+    return view;
+  }
+
+  it('numbers them in playing order, each with its line and kind', async () => {
+    await renderMixed();
+
+    const rows = [SEASON, HEAT, SERIES, RONIN].map(row);
+    rows.slice(1).forEach((each, i) => {
+      expect(comesBefore(rows[i], each)).toBe(true);
+    });
+    const [season, heat, series, ronin] = rows.map((each) => within(each));
+    expect(season.getByText('1')).toBeDefined();
+    expect(season.getByText('8 episodes · 6h 24m')).toBeDefined();
+    expect(season.getByText('Season 2')).toBeDefined();
+    expect(heat.getByText('2')).toBeDefined();
+    expect(heat.getByText('1995 · 2h 50m')).toBeDefined();
+    expect(heat.getByText('Movie')).toBeDefined();
+    expect(series.getByText('3')).toBeDefined();
+    expect(series.getByText('3 seasons · 24 episodes · 19h 12m')).toBeDefined();
+    expect(series.getByText('Series')).toBeDefined();
+    expect(ronin.getByText('4')).toBeDefined();
+  });
+
+  it('leaves what isn’t known out of a row’s line', async () => {
+    mixed = {
+      ...MIXED,
+      items: [
+        { ...MIXED.items[0], episodeCount: 1, runtimeMinutes: null },
+        { ...MIXED.items[1], runtimeMinutes: null },
+        { ...MIXED.items[2], seasonCount: 1, runtimeMinutes: null },
+        { ...MIXED.items[3], runtimeMinutes: 122 },
+      ],
+    };
+    await renderMixed();
+
+    expect(within(row(SEASON)).getByText('1 episode')).toBeDefined();
+    expect(within(row(HEAT)).getByText('1995')).toBeDefined();
+    expect(
+      within(row(SERIES)).getByText('1 season · 24 episodes')
+    ).toBeDefined();
+    expect(within(row(RONIN)).getByText('2h 2m')).toBeDefined();
+  });
+
+  it('draws each title’s backdrop, or its gradient, never its poster', async () => {
+    await renderMixed();
+
+    const pictures = (name: RegExp) =>
+      Array.from(row(name).querySelectorAll('img')).map((img) =>
+        img.getAttribute('src')
+      );
+    expect(pictures(SEASON)).toEqual(['/api/images/harbor/backdrop.jpg']);
+    expect(pictures(HEAT)).toEqual(['/api/images/heat/backdrop.jpg']);
+    expect(pictures(RONIN)).toEqual([]);
+    expect(paintedBackgrounds(row(RONIN)).join('\n')).toContain(
+      paintedColour(gradientFromId('m2').g1)
+    );
+  });
+
+  it('says how long the playlist is under its name', async () => {
+    await renderMixed();
+
+    expect(screen.getByText('4 titles · 28h 26m')).toBeDefined();
+  });
+
+  it.each([
+    ['a movie', HEAT, '/movie/m1'],
+    ['a series', SERIES, '/series/s1'],
+    ['a season', SEASON, '/series/s1/season/2'],
+  ])('opens %s’s own page from its row', async (_, name, path) => {
+    await renderMixed();
+
+    await userEvent.click(row(name));
+
+    await waitFor(() => expect(url()).toBe(path));
+    expect(navigationType()).toBe('PUSH');
+  });
+
+  it('reaches Back, then each row in order, by Tab, and opens one on Enter', async () => {
+    await renderMixed();
+    const user = userEvent.setup();
+
+    await user.tab();
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Back to playlists' })
+    );
+    for (const name of [SEASON, HEAT, SERIES, RONIN]) {
+      await user.tab();
+      expect(document.activeElement).toBe(row(name));
+    }
+    await user.keyboard('{Enter}');
+
+    await waitFor(() => expect(url()).toBe('/movie/m2'));
+  });
+});
+
+describe('PlaylistPage: the backdrop', () => {
+  /** Every background painted outside the rows and the page's controls. */
+  function behind(container: HTMLElement): string {
+    return Array.from(container.querySelectorAll('[aria-hidden="true"]'))
+      .filter((layer) => layer.closest('[role="button"], button, li') === null)
+      .flatMap(paintedBackgrounds)
+      .join('\n');
+  }
+
+  it('draws the first title’s backdrop behind the page, and no other’s', async () => {
+    const { container } = renderAt(['/playlist/mix']);
+    await screen.findByRole('heading', { level: 1 });
+
+    expect(behind(container)).toContain('/api/images/harbor/backdrop.jpg');
+    expect(behind(container)).not.toContain('/api/images/heat/backdrop.jpg');
+  });
+
+  it('draws the first title’s gradient when it has no backdrop', async () => {
+    const { container } = renderAt(['/playlist/sun']);
+    await screen.findByRole('heading', { level: 1 });
+
+    expect(behind(container)).toContain(paintedColour(gradientFromId('m3').g1));
   });
 });
 
