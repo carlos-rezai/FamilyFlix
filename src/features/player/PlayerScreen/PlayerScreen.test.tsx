@@ -5,8 +5,12 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 import PlayerPage from '@/pages/PlayerPage/PlayerPage';
 import { theme } from '@/styles/theme';
-import type { EpisodeRead, Playable } from '@/types';
+import type { Playable } from '@/types';
 import { makeMovie } from '@/test-support/makeMovie/makeMovie';
+import {
+  makeEpisodeRead,
+  makeEpisodeRef,
+} from '@/test-support/makeEpisodeRead/makeEpisodeRead';
 import { makeEpisode } from '@/test-support/makeSeriesDetail/makeSeriesDetail';
 import { okResponse } from '@/test-support/fakeResponse/fakeResponse';
 import { stubFullscreen } from '@/test-support/stubFullscreen/stubFullscreen';
@@ -94,17 +98,10 @@ describe('PlayerScreen: Next episode', () => {
   stubFullscreen();
 
   it('keeps the same surface, still filling the screen, after a press', async () => {
-    const S01E01: EpisodeRead = {
-      episode: makeEpisode(1, 1),
-      series: { id: 'harbor', title: 'Harbor & Vine' },
-      previous: null,
-      next: { id: 's1e2', season: 1, number: 2, title: null, stillPath: null },
-    };
-    const S01E02: EpisodeRead = {
-      ...S01E01,
-      episode: makeEpisode(1, 2),
-      next: null,
-    };
+    const S01E01 = makeEpisodeRead(makeEpisode(1, 1), {
+      next: makeEpisodeRef(1, 2),
+    });
+    const S01E02 = makeEpisodeRead(makeEpisode(1, 2));
     vi.stubGlobal(
       'fetch',
       vi.fn((input: RequestInfo | URL) => {

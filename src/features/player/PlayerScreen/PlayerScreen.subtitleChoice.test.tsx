@@ -25,6 +25,10 @@ import {
   LocationProbe,
   pathname,
 } from '@/test-support/LocationProbe/LocationProbe';
+import {
+  makeEpisodeRead,
+  makeEpisodeRef,
+} from '@/test-support/makeEpisodeRead/makeEpisodeRead';
 import { okResponse } from '@/test-support/fakeResponse/fakeResponse';
 import { stubMediaElement } from '@/test-support/stubMediaElement/stubMediaElement';
 import { makeSettings } from '@/test-support/makeSettings/makeSettings';
@@ -109,46 +113,26 @@ type Shelf = Record<'e24' | 'e25' | 'e26', Subtitle[]>;
 
 function readsOf(shelf: Shelf): Record<string, EpisodeRead> {
   return {
-    e24: {
-      episode: makeEpisode({ id: 'e24', subtitles: shelf.e24 }),
-      series: { id: 'harbor', title: 'Harbor & Vine' },
-      previous: null,
-      next: {
-        id: 'e25',
-        season: 2,
-        number: 5,
-        title: 'Low Tide',
-        stillPath: null,
-      },
-    },
-    e25: {
-      episode: makeEpisode({
+    e24: makeEpisodeRead(makeEpisode({ id: 'e24', subtitles: shelf.e24 }), {
+      next: makeEpisodeRef(2, 5, { id: 'e25', title: 'Low Tide' }),
+    }),
+    e25: makeEpisodeRead(
+      makeEpisode({
         id: 'e25',
         number: 5,
         title: 'Low Tide',
         subtitles: shelf.e25,
       }),
-      series: { id: 'harbor', title: 'Harbor & Vine' },
-      previous: null,
-      next: {
-        id: 'e26',
-        season: 2,
-        number: 6,
-        title: 'Dry Dock',
-        stillPath: null,
-      },
-    },
-    e26: {
-      episode: makeEpisode({
+      { next: makeEpisodeRef(2, 6, { id: 'e26', title: 'Dry Dock' }) }
+    ),
+    e26: makeEpisodeRead(
+      makeEpisode({
         id: 'e26',
         number: 6,
         title: 'Dry Dock',
         subtitles: shelf.e26,
-      }),
-      series: { id: 'harbor', title: 'Harbor & Vine' },
-      previous: null,
-      next: null,
-    },
+      })
+    ),
   };
 }
 

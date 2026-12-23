@@ -1,32 +1,21 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 
-import type { EpisodeRead } from '@/types';
 import { okResponse } from '@/test-support/fakeResponse/fakeResponse';
+import {
+  makeEpisodeRead,
+  makeEpisodeRef,
+} from '@/test-support/makeEpisodeRead/makeEpisodeRead';
 import { makeEpisode } from '@/test-support/makeSeriesDetail/makeSeriesDetail';
 import { useUpNext, type UpNextOptions } from './useUpNext';
 
 /** S01E01 playing, with S01E02 _Low Tide_ after it. */
-const S01E01: EpisodeRead = {
-  episode: makeEpisode(1, 1),
-  series: { id: 'harbor', title: 'Harbor & Vine' },
-  previous: null,
-  next: {
-    id: 's1e2',
-    season: 1,
-    number: 2,
-    title: 'Low Tide',
-    stillPath: null,
-  },
-};
+const S01E01 = makeEpisodeRead(makeEpisode(1, 1), {
+  next: makeEpisodeRef(1, 2, { title: 'Low Tide' }),
+});
 
 /** S01E02, the last the show holds. */
-const S01E02: EpisodeRead = {
-  episode: makeEpisode(1, 2),
-  series: { id: 'harbor', title: 'Harbor & Vine' },
-  previous: null,
-  next: null,
-};
+const S01E02 = makeEpisodeRead(makeEpisode(1, 2));
 
 /** A 30-minute file. */
 const DURATION = 1800;
@@ -129,11 +118,9 @@ describe('useUpNext — Play now and Cancel', () => {
   });
 
   it('holds a Cancel for the episode it was pressed on, and no other', () => {
-    const next: EpisodeRead = {
-      ...S01E01,
-      episode: makeEpisode(1, 2),
-      next: { id: 's1e3', season: 1, number: 3, title: null, stillPath: null },
-    };
+    const next = makeEpisodeRead(makeEpisode(1, 2), {
+      next: makeEpisodeRef(1, 3),
+    });
     const { result, rerender } = renderUpNext({ position: DURATION - 10 });
     act(() => result.current.cancel());
 

@@ -25,6 +25,10 @@ import {
   pathname,
 } from '@/test-support/LocationProbe/LocationProbe';
 import {
+  makeEpisodeRead,
+  makeEpisodeRef,
+} from '@/test-support/makeEpisodeRead/makeEpisodeRead';
+import {
   notFoundResponse,
   okResponse,
 } from '@/test-support/fakeResponse/fakeResponse';
@@ -101,18 +105,9 @@ function makeEpisode(overrides: Partial<Episode> = {}): Episode {
 }
 
 function makeRead(episode: Partial<Episode> = {}): EpisodeRead {
-  return {
-    episode: makeEpisode(episode),
-    series: { id: 'harbor', title: 'Harbor & Vine' },
-    previous: null,
-    next: {
-      id: 'e25',
-      season: 2,
-      number: 5,
-      title: 'Low Tide',
-      stillPath: null,
-    },
-  };
+  return makeEpisodeRead(makeEpisode(episode), {
+    next: makeEpisodeRef(2, 5, { id: 'e25', title: 'Low Tide' }),
+  });
 }
 
 let fetchMock: ReturnType<

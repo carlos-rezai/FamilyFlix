@@ -17,6 +17,10 @@ import {
   navigationType,
   pathname,
 } from '@/test-support/LocationProbe/LocationProbe';
+import {
+  makeEpisodeRead,
+  makeEpisodeRef,
+} from '@/test-support/makeEpisodeRead/makeEpisodeRead';
 import { okResponse } from '@/test-support/fakeResponse/fakeResponse';
 import { stubMediaElement } from '@/test-support/stubMediaElement/stubMediaElement';
 import { stubFullscreen } from '@/test-support/stubFullscreen/stubFullscreen';
@@ -74,40 +78,28 @@ function makeEpisode(overrides: Partial<Episode>): Episode {
   };
 }
 
-function read(
-  episode: Partial<Episode> & { id: string },
-  next: EpisodeRead['next']
-): EpisodeRead {
-  return {
-    episode: makeEpisode(episode),
-    series: { id: 'harbor', title: 'Harbor & Vine' },
-    previous: null,
-    next,
-  };
-}
-
 /** S02E04 → S02E05 → S02E06, the last of the run. */
 const RUN: Record<string, EpisodeRead> = {
-  e24: read(
-    { id: 'e24' },
-    { id: 'e25', season: 2, number: 5, title: 'Low Tide', stillPath: null }
+  e24: makeEpisodeRead(makeEpisode({ id: 'e24' }), {
+    next: makeEpisodeRef(2, 5, { id: 'e25', title: 'Low Tide' }),
+  }),
+  e25: makeEpisodeRead(
+    makeEpisode({ id: 'e25', number: 5, title: 'Low Tide' }),
+    { next: makeEpisodeRef(2, 6, { id: 'e26', title: 'Dry Dock' }) }
   ),
-  e25: read(
-    { id: 'e25', number: 5, title: 'Low Tide' },
-    { id: 'e26', season: 2, number: 6, title: 'Dry Dock', stillPath: null }
+  e26: makeEpisodeRead(
+    makeEpisode({ id: 'e26', number: 6, title: 'Dry Dock' })
   ),
-  e26: read({ id: 'e26', number: 6, title: 'Dry Dock' }, null),
 };
 
 /** The last episode of season 2, and the first of season 3 after it. */
 const ACROSS: Record<string, EpisodeRead> = {
-  e30: read(
-    { id: 'e30', number: 10, title: 'Slack Water' },
-    { id: 'e31', season: 3, number: 1, title: 'New Moorings', stillPath: null }
+  e30: makeEpisodeRead(
+    makeEpisode({ id: 'e30', number: 10, title: 'Slack Water' }),
+    { next: makeEpisodeRef(3, 1, { id: 'e31', title: 'New Moorings' }) }
   ),
-  e31: read(
-    { id: 'e31', season: 3, number: 1, title: 'New Moorings', stillPath: null },
-    null
+  e31: makeEpisodeRead(
+    makeEpisode({ id: 'e31', season: 3, number: 1, title: 'New Moorings' })
   ),
 };
 

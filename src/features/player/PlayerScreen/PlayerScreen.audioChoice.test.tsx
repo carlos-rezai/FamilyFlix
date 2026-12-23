@@ -24,6 +24,10 @@ import {
   LocationProbe,
   pathname,
 } from '@/test-support/LocationProbe/LocationProbe';
+import {
+  makeEpisodeRead,
+  makeEpisodeRef,
+} from '@/test-support/makeEpisodeRead/makeEpisodeRead';
 import { okResponse } from '@/test-support/fakeResponse/fakeResponse';
 import { stubMediaElement } from '@/test-support/stubMediaElement/stubMediaElement';
 import { makeSettings } from '@/test-support/makeSettings/makeSettings';
@@ -94,36 +98,16 @@ function makeEpisode(overrides: Partial<Episode>): Episode {
 }
 
 const READS: Record<string, EpisodeRead> = {
-  e24: {
-    episode: makeEpisode({ id: 'e24' }),
-    series: { id: 'harbor', title: 'Harbor & Vine' },
-    previous: null,
-    next: {
-      id: 'e25',
-      season: 2,
-      number: 5,
-      title: 'Low Tide',
-      stillPath: null,
-    },
-  },
-  e25: {
-    episode: makeEpisode({ id: 'e25', number: 5, title: 'Low Tide' }),
-    series: { id: 'harbor', title: 'Harbor & Vine' },
-    previous: null,
-    next: {
-      id: 'e26',
-      season: 2,
-      number: 6,
-      title: 'Dry Dock',
-      stillPath: null,
-    },
-  },
-  e26: {
-    episode: makeEpisode({ id: 'e26', number: 6, title: 'Dry Dock' }),
-    series: { id: 'harbor', title: 'Harbor & Vine' },
-    previous: null,
-    next: null,
-  },
+  e24: makeEpisodeRead(makeEpisode({ id: 'e24' }), {
+    next: makeEpisodeRef(2, 5, { id: 'e25', title: 'Low Tide' }),
+  }),
+  e25: makeEpisodeRead(
+    makeEpisode({ id: 'e25', number: 5, title: 'Low Tide' }),
+    { next: makeEpisodeRef(2, 6, { id: 'e26', title: 'Dry Dock' }) }
+  ),
+  e26: makeEpisodeRead(
+    makeEpisode({ id: 'e26', number: 6, title: 'Dry Dock' })
+  ),
 };
 
 let fetchMock: ReturnType<

@@ -15,6 +15,7 @@ import type {
   Subtitle,
 } from '@/types';
 import { makeMovie } from '@/test-support/makeMovie/makeMovie';
+import { makeEpisodeRead } from '@/test-support/makeEpisodeRead/makeEpisodeRead';
 import { makeEpisode } from '@/test-support/makeSeriesDetail/makeSeriesDetail';
 import {
   okResponse,
@@ -169,20 +170,15 @@ function answerWith({
 }
 
 function makeRead(): EpisodeRead {
-  return {
-    episode: {
-      ...makeEpisode(2, 4),
-      id: EPISODE_ID,
-      seriesId: 'harbor',
-      title: 'The Auction',
-      videoPath: 'harbor-vine-2019/season-02/S02E04.mkv',
-      watched: false,
-      resumePositionSeconds: 0,
-    },
-    series: { id: 'harbor', title: 'Harbor & Vine' },
-    previous: null,
-    next: null,
-  };
+  return makeEpisodeRead({
+    ...makeEpisode(2, 4),
+    id: EPISODE_ID,
+    seriesId: 'harbor',
+    title: 'The Auction',
+    videoPath: 'harbor-vine-2019/season-02/S02E04.mkv',
+    watched: false,
+    resumePositionSeconds: 0,
+  });
 }
 
 /** Every time the screen asked for the household's settings. */
