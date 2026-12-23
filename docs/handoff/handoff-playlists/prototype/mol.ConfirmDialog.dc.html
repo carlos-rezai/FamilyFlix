@@ -1,0 +1,158 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script src="./support.js"></script>
+  </head>
+  <body>
+    <x-dc>
+      <helmet>
+        <link rel="stylesheet" href="tokens.css" />
+        <style>
+          @keyframes ffFade {
+            from {
+              opacity: 0;
+            }
+            to {
+              opacity: 1;
+            }
+          }
+          @keyframes ffPop {
+            from {
+              opacity: 0;
+              transform: translateY(-4px) scale(0.98);
+            }
+            to {
+              opacity: 1;
+              transform: none;
+            }
+          }
+        </style>
+      </helmet>
+      <!-- Confirm dialog (Playlists, step 71): a small "are you sure" for one destructive press. A scrim,
+           the 440px panel of the name modal, a heading that names the thing, one line on what is and is
+           not lost, Cancel (ghost, first) and the confirm in the danger colour. Escape and the scrim
+           cancel; Enter confirms. Cancel takes the focus so a stray Enter cannot delete. -->
+      <sc-if value="{{ open }}" hint-placeholder-val="{{ false }}">
+        <div
+          onClick="{{ onCancel }}"
+          style="
+            position: absolute;
+            inset: 0;
+            z-index: 90;
+            display: grid;
+            place-items: center;
+            background: var(--color-scrim);
+            backdrop-filter: blur(4px);
+            animation: ffFade 0.18s ease;
+            padding: 24px;
+          "
+        >
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-label="{{ heading }}"
+            onClick="{{ stop }}"
+            onKeyDown="{{ onKey }}"
+            style="
+              width: 440px;
+              max-width: 100%;
+              background: var(--color-surface-2);
+              border: 1px solid var(--color-border);
+              border-radius: var(--radius-lg);
+              box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
+              animation: ffPop 0.2s ease;
+              padding: 28px;
+            "
+          >
+            <h2
+              style="
+                font-family: var(--font-serif);
+                font-weight: 600;
+                font-size: 24px;
+                line-height: 1.25;
+                color: var(--color-text);
+                margin: 0;
+              "
+            >
+              {{ heading }}
+            </h2>
+            <p
+              style="
+                font-family: var(--font-sans);
+                font-size: 15px;
+                line-height: 1.5;
+                color: var(--color-text-dim);
+                margin: 10px 0 24px;
+              "
+            >
+              {{ body }}
+            </p>
+            <div style="display: flex; justify-content: flex-end; gap: 12px">
+              <button
+                type="button"
+                autofocus
+                onClick="{{ onCancel }}"
+                style="
+                  height: 44px;
+                  padding: 0 20px;
+                  background: transparent;
+                  border: 1px solid var(--color-border);
+                  border-radius: var(--radius-md);
+                  color: var(--color-text);
+                  font-family: var(--font-sans);
+                  font-size: 15px;
+                  font-weight: 600;
+                  cursor: pointer;
+                "
+                style-hover="border-color:var(--color-accent-line)"
+                style-focus-visible="outline:none;box-shadow:0 0 0 3px var(--color-focus-ring)"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick="{{ onConfirm }}"
+                style="
+                  height: 44px;
+                  padding: 0 20px;
+                  background: var(--color-danger);
+                  border: 1px solid var(--color-danger);
+                  border-radius: var(--radius-md);
+                  color: #1a1109;
+                  font-family: var(--font-sans);
+                  font-size: 15px;
+                  font-weight: 700;
+                  cursor: pointer;
+                "
+                style-hover="filter:brightness(1.1)"
+                style-active="transform:scale(.97)"
+                style-focus-visible="outline:none;box-shadow:0 0 0 3px var(--color-focus-ring)"
+              >
+                {{ confirmLabel }}
+              </button>
+            </div>
+          </div>
+        </div>
+      </sc-if>
+    </x-dc>
+    <script
+      type="text/x-dc"
+      data-dc-script
+      data-props='{"$preview":{"width":640,"height":340},"open":{"editor":"boolean","default":true,"tsType":"boolean"},"heading":{"editor":"text","default":"Delete \u201cFriday family night\u201d?","tsType":"string"},"body":{"editor":"text","default":"The playlist is deleted. The titles in it stay in your library and keep their watch history.","tsType":"string"},"confirmLabel":{"editor":"text","default":"Delete","tsType":"string"},"onConfirm":{"editor":null,"tsType":"() =&gt; void"},"onCancel":{"editor":null,"tsType":"() =&gt; void"}}'
+    >
+      class Component extends DCLogic {
+        renderVals(){
+          return {
+            open:!!this.props.open,
+            heading:this.props.heading||'Are you sure?', body:this.props.body||'', confirmLabel:this.props.confirmLabel||'Delete',
+            onConfirm:this.props.onConfirm||(()=>{}), onCancel:this.props.onCancel||(()=>{}),
+            stop:(ev)=>{ if(ev&&ev.stopPropagation) ev.stopPropagation(); },
+            onKey:(ev)=>{ if(ev.key==='Escape'){ (this.props.onCancel||(()=>{}))(); } }
+          };
+        }
+      }
+    </script>
+  </body>
+</html>

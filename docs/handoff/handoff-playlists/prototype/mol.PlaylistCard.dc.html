@@ -1,0 +1,134 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script src="./support.js"></script>
+  </head>
+  <body>
+    <x-dc>
+      <helmet>
+        <link rel="stylesheet" href="tokens.css" />
+      </helmet>
+      <!-- Playlist card (Playlists, step 71): a Poster card's size and behaviour for a playlist.
+           The 2:3 frame holds a 2x2 collage of the first four titles' posters (a gradient each,
+           as every Poster card draws one), a scrim, the name and the meta line at the foot, and
+           a PLAYLIST tag top-left so it is never taken for a film. One or two titles fill the
+           frame with one poster each; none draws the Wordmark. A loop mark follows the tag when
+           the playlist loops. -->
+      <div
+        role="button"
+        tabindex="0"
+        aria-label="{{ ariaLabel }}"
+        onClick="{{ onOpen }}"
+        style="{{ rootStyle }}"
+        style-focus-visible="outline:2px solid var(--color-focus-ring);outline-offset:4px;border-radius:var(--poster-radius)"
+      >
+        <div
+          style="{{ posterStyle }}"
+          style-hover="transform:translateY(-4px);box-shadow:0 14px 34px rgba(0,0,0,.5);border-color:var(--color-accent-line)"
+          style-active="transform:translateY(-1px);transition-duration:70ms"
+        >
+          <div style="{{ collageStyle }}">
+            <sc-for list="{{ tiles }}" as="t" hint-placeholder-count="4">
+              <div style="{{ t.style }}"></div>
+            </sc-for>
+          </div>
+          <sc-if value="{{ empty }}" hint-placeholder-val="{{ false }}">
+            <div style="{{ emptyStyle }}">
+              <dc-import
+                name="prim.Icon"
+                icon="playlist"
+                size="44"
+                hint-size="44px,44px"
+              ></dc-import>
+            </div>
+          </sc-if>
+          <div style="{{ scrimStyle }}"></div>
+          <div style="{{ tagStyle }}">
+            <dc-import
+              name="prim.Icon"
+              icon="playlist"
+              size="14"
+              hint-size="14px,14px"
+            ></dc-import>
+            <span>Playlist</span>
+            <sc-if value="{{ loop }}" hint-placeholder-val="{{ false }}">
+              <dc-import
+                name="prim.Icon"
+                icon="repeat"
+                size="14"
+                hint-size="14px,14px"
+              ></dc-import>
+            </sc-if>
+          </div>
+          <!-- Delete (playlists edit, as Continue edit): in edit mode a round Delete sits top-right; the card stops opening and lifting. -->
+          <sc-if value="{{ editing }}" hint-placeholder-val="{{ false }}">
+            <button
+              type="button"
+              aria-label="{{ removeLabel }}"
+              title="Delete playlist"
+              onClick="{{ onRemoveClick }}"
+              style="{{ removeStyle }}"
+              style-hover="background:var(--color-danger);border-color:var(--color-danger);color:#1a1109"
+              style-active="transform:scale(.94);transition-duration:60ms"
+              style-focus-visible="outline:none;box-shadow:0 0 0 3px var(--color-focus-ring)"
+            >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                aria-hidden="true"
+              >
+                <path
+                  d="M4 7h16M10 7V5h4v2M6.5 7l1 12h9l1-12M10 11v5M14 11v5"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </button>
+          </sc-if>
+          <div style="{{ textWrap }}">
+            <div style="{{ nameStyle }}">{{ name }}</div>
+            <div style="{{ metaStyle }}">{{ meta }}</div>
+          </div>
+        </div>
+      </div>
+    </x-dc>
+    <script
+      type="text/x-dc"
+      data-dc-script
+      data-props='{"$preview":{"width":220,"height":340},"playlist":{"editor":null,"default":{"name":"Friday family night","meta":"4 titles · 7 h 12 min","loop":false,"collage":[{"g1":"#3a2d1f","g2":"#7a5226"},{"g1":"#243a36","g2":"#5e7a6a"},{"g1":"#1f3040","g2":"#436a86"},{"g1":"#43321f","g2":"#bd853f"}]},"tsType":"{ name: string; meta: string; loop: boolean; collage: Array&lt;{ g1: string; g2: string }&gt; }"},"editing":{"editor":"boolean","default":false,"tsType":"boolean"},"onRemove":{"editor":null,"tsType":"() =&gt; void"},"onOpen":{"editor":null,"tsType":"() =&gt; void"}}'
+    >
+      class Component extends DCLogic {
+        renderVals(){
+          const p=this.props.playlist||{name:'Friday family night',meta:'4 titles · 7 h 12 min',loop:false,collage:[{g1:'#3a2d1f',g2:'#7a5226'},{g1:'#243a36',g2:'#5e7a6a'},{g1:'#1f3040',g2:'#436a86'},{g1:'#43321f',g2:'#bd853f'}]};
+          const parts=(p.collage||[]).slice(0,4);
+          // 1 poster: whole frame; 2: side by side; 3: the third spans the foot; 4: a 2x2.
+          const cols = parts.length<=1 ? '1fr' : '1fr 1fr';
+          const rows = parts.length<=2 ? '1fr' : '1fr 1fr';
+          const tiles = parts.map((t,i)=>({style:{gridColumn: parts.length===3 && i===2 ? '1 / span 2' : 'auto', background:'linear-gradient(155deg, '+t.g1+' 0%, '+t.g2+' 100%)', borderRight:i%2===0&&parts.length>1?'1px solid rgba(0,0,0,.4)':'none', borderBottom:(rows!=='1fr'&&i<2)?'1px solid rgba(0,0,0,.4)':'none'}}));
+          return {
+            name:p.name, meta:p.meta, loop:!!p.loop, tiles, empty:parts.length===0,
+            ariaLabel:'Playlist \u201c'+p.name+'\u201d, '+p.meta,
+            editing:!!this.props.editing, onOpen:this.props.editing?(()=>{}):(this.props.onOpen||(()=>{})),
+            removeLabel:'Delete \u201c'+p.name+'\u201d', onRemoveClick:(ev)=>{ if(ev&&ev.stopPropagation) ev.stopPropagation(); if(this.props.onRemove) this.props.onRemove(); },
+            removeStyle:{position:'absolute',top:'12px',right:'12px',zIndex:3,width:'40px',height:'40px',padding:0,borderRadius:'999px',background:'rgba(18,14,10,.72)',border:'1px solid rgba(255,255,255,.28)',color:'#fff',backdropFilter:'blur(4px)',display:'grid',placeItems:'center',cursor:'pointer',pointerEvents:'auto',transition:'background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out)'},
+            rootStyle:{width:'100%',cursor:this.props.editing?'default':'pointer'},
+            posterStyle:{pointerEvents:this.props.editing?'none':'auto',position:'relative',width:'100%',aspectRatio:'2 / 3',borderRadius:'var(--poster-radius)',overflow:'hidden',background:'var(--color-surface-2)',border:'1px solid var(--color-border-soft)',boxShadow:'0 6px 20px rgba(0,0,0,.35)',transition:'transform var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out)'},
+            collageStyle:{position:'absolute',inset:0,display:'grid',gridTemplateColumns:cols,gridTemplateRows:rows},
+            emptyStyle:{position:'absolute',inset:0,display:'grid',placeItems:'center',color:'var(--color-text-faint)'},
+            scrimStyle:{position:'absolute',inset:0,background:'linear-gradient(180deg,rgba(0,0,0,0) 45%,rgba(0,0,0,.82) 100%)'},
+            tagStyle:{position:'absolute',top:'12px',left:'12px',display:'inline-flex',alignItems:'center',gap:'6px',height:'26px',padding:'0 10px',borderRadius:'999px',background:'rgba(18,14,10,.72)',border:'1px solid rgba(255,255,255,.22)',color:'#fff',fontFamily:'var(--font-sans)',fontSize:'11px',fontWeight:700,letterSpacing:'.9px',textTransform:'uppercase'},
+            textWrap:{position:'absolute',left:'14px',right:'14px',bottom:'14px'},
+            nameStyle:{fontFamily:'var(--font-serif)',fontWeight:600,fontSize:'18px',lineHeight:1.2,color:'#fff',textShadow:'0 1px 6px rgba(0,0,0,.6)',overflow:'hidden',display:'-webkit-box',WebkitLineClamp:2,WebkitBoxOrient:'vertical'},
+            metaStyle:{fontFamily:'var(--font-sans)',fontSize:'13px',color:'rgba(255,255,255,.82)',marginTop:'3px'}
+          };
+        }
+      }
+    </script>
+  </body>
+</html>

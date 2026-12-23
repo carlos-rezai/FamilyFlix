@@ -1,0 +1,1210 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Library tree</title>
+    <script src="./support.js"></script>
+  </head>
+  <body>
+    <x-dc>
+      <helmet>
+        <link rel="stylesheet" href="tokens.css" />
+        <style>
+          @keyframes ffPop {
+            from {
+              opacity: 0;
+              transform: translateY(4px) scale(0.98);
+            }
+            to {
+              opacity: 1;
+              transform: none;
+            }
+          }
+          @keyframes ffFade {
+            from {
+              opacity: 0;
+            }
+            to {
+              opacity: 1;
+            }
+          }
+          @keyframes ffSpin {
+            to {
+              transform: rotate(360deg);
+            }
+          }
+        </style>
+      </helmet>
+
+      <!-- The Library tree (step 67): Library folders → Title folders → Season folders as one
+           flat, windowed list of rows (role=tree), so a household with 20 linked folders of 500+
+           titles each can find and manage one title without a long list. Three modes:
+           manage (Settings → Manage library: row menus, Select, bulk bar), pick (a checkbox
+           on every row: Sync's Pick titles, Export's Choose titles) and peek (read-only:
+           the Library folders page). The toolbar is the overview's search and filters. -->
+      <div data-screen-label="Library tree" style="{{ rootStyle }}">
+        <!-- toolbar -->
+        <div style="position: relative; z-index: 24; margin-bottom: 14px">
+          <div
+            style="
+              display: flex;
+              align-items: center;
+              flex-wrap: wrap;
+              gap: 12px;
+              margin-bottom: 12px;
+            "
+          >
+            <div style="flex: 1 1 260px; min-width: 220px; display: flex">
+              <dc-import
+                name="mol.SearchBar"
+                value="{{ search }}"
+                placeholder="Search titles"
+                max-width="1000"
+                on-input="{{ onSearch }}"
+                hint-size="100%,46px"
+              ></dc-import>
+            </div>
+            <dc-import
+              name="mol.PillTabs"
+              label="Kind"
+              options="{{ kindOptions }}"
+              value="{{ kind }}"
+              on-change="{{ onKind }}"
+              hint-size="260px,46px"
+            ></dc-import>
+            <dc-import
+              name="mol.FilterDropdown"
+              label="Genre"
+              value="{{ genreLabel }}"
+              options="{{ genreOptions }}"
+              open="{{ genreOpen }}"
+              on-toggle="{{ onToggleGenre }}"
+              menu-width="200"
+              hint-size="170px,46px"
+            ></dc-import>
+          </div>
+          <div
+            style="
+              display: flex;
+              align-items: center;
+              flex-wrap: wrap;
+              gap: 8px 10px;
+            "
+          >
+            <sc-if
+              value="{{ showAttention }}"
+              hint-placeholder-val="{{ true }}"
+            >
+              <dc-import
+                name="prim.Chip"
+                label="{{ noDetailsLabel }}"
+                selected="{{ attnNone }}"
+                size="sm"
+                on-click="{{ onAttnNone }}"
+                hint-size="130px,32px"
+              ></dc-import>
+              <dc-import
+                name="prim.Chip"
+                label="{{ unreachLabel }}"
+                selected="{{ attnUnreach }}"
+                size="sm"
+                on-click="{{ onAttnUnreach }}"
+                hint-size="150px,32px"
+              ></dc-import>
+            </sc-if>
+            <span
+              style="
+                flex: 1 1 auto;
+                min-width: 8px;
+                font-family: var(--font-sans);
+                font-size: 13px;
+                color: var(--color-text-faint);
+              "
+              >{{ summary }}</span
+            >
+            <sc-if value="{{ filtering }}" hint-placeholder-val="{{ false }}">
+              <button
+                type="button"
+                onClick="{{ onClearFilters }}"
+                style="{{ linkBtn }}"
+                style-hover="color:var(--color-accent-hover)"
+                style-focus-visible="outline:none;box-shadow:0 0 0 3px var(--color-focus-ring)"
+              >
+                Clear filters
+              </button>
+            </sc-if>
+            <button
+              type="button"
+              onClick="{{ onExpandAll }}"
+              style="{{ linkBtn }}"
+              style-hover="color:var(--color-text)"
+              style-focus-visible="outline:none;box-shadow:0 0 0 3px var(--color-focus-ring)"
+            >
+              Expand folders
+            </button>
+            <button
+              type="button"
+              onClick="{{ onCollapseAll }}"
+              style="{{ linkBtn }}"
+              style-hover="color:var(--color-text)"
+              style-focus-visible="outline:none;box-shadow:0 0 0 3px var(--color-focus-ring)"
+            >
+              Collapse all
+            </button>
+            <sc-if value="{{ canSelect }}" hint-placeholder-val="{{ true }}">
+              <button
+                type="button"
+                onClick="{{ onOpenFolders }}"
+                style="{{ linkBtn }}"
+                style-hover="color:var(--color-text)"
+                style-focus-visible="outline:none;box-shadow:0 0 0 3px var(--color-focus-ring)"
+              >
+                Library folders
+              </button>
+            </sc-if>
+            <sc-if value="{{ canSelect }}" hint-placeholder-val="{{ true }}">
+              <button
+                type="button"
+                aria-pressed="{{ selecting }}"
+                onClick="{{ onToggleSelect }}"
+                style="{{ selectBtn }}"
+                style-hover="border-color:var(--color-accent-line)"
+                style-active="transform:scale(.97);transition-duration:60ms"
+                style-focus-visible="outline:none;box-shadow:0 0 0 3px var(--color-focus-ring)"
+              >
+                {{ selectLabel }}
+              </button>
+            </sc-if>
+          </div>
+        </div>
+
+        <!-- the tree -->
+        <div style="{{ scrollStyle }}">
+          <div
+            ref="{{ treeRef }}"
+            role="tree"
+            aria-label="Library folders and their titles"
+            aria-multiselectable="{{ selecting }}"
+            onKeyDown="{{ onKey }}"
+            style="position: relative; z-index: 22"
+          >
+            <sc-for list="{{ rows }}" as="r" hint-placeholder-count="8">
+              <div
+                role="treeitem"
+                aria-level="{{ r.level }}"
+                aria-expanded="{{ r.ariaExpanded }}"
+                aria-selected="{{ r.ariaSelected }}"
+                style="{{ r.rowStyle }}"
+                style-hover="box-shadow:inset 0 0 0 999px rgba(243,236,224,.04)"
+              >
+                <sc-if
+                  value="{{ r.hasCheck }}"
+                  hint-placeholder-val="{{ false }}"
+                >
+                  <dc-import
+                    name="prim.Checkbox"
+                    checked="{{ r.checkState }}"
+                    label="{{ r.checkLabel }}"
+                    on-change="{{ r.onCheck }}"
+                    hint-size="20px,20px"
+                  ></dc-import>
+                </sc-if>
+                <sc-if
+                  value="{{ r.spacer }}"
+                  hint-placeholder-val="{{ false }}"
+                >
+                  <span
+                    aria-hidden="true"
+                    style="flex: 0 0 auto; width: 20px"
+                  ></span>
+                </sc-if>
+
+                <!-- folder / title / season -->
+                <sc-if value="{{ r.isNode }}" hint-placeholder-val="{{ true }}">
+                  <button
+                    type="button"
+                    data-rid="{{ r.id }}"
+                    tabindex="{{ r.tabIndex }}"
+                    onClick="{{ r.onMain }}"
+                    onFocus="{{ r.onFocusRow }}"
+                    style="{{ r.mainStyle }}"
+                    style-focus-visible="outline:none;box-shadow:inset 0 0 0 2px var(--color-focus-ring)"
+                  >
+                    <span aria-hidden="true" style="{{ r.chevStyle }}">
+                      <dc-import
+                        name="prim.Icon"
+                        icon="chevron-right"
+                        size="16"
+                        hint-size="16px,16px"
+                      ></dc-import>
+                    </span>
+                    <span aria-hidden="true" style="{{ r.tileStyle }}">
+                      <dc-import
+                        name="prim.Icon"
+                        icon="{{ r.iconName }}"
+                        size="{{ r.iconSize }}"
+                        hint-size="18px,18px"
+                      ></dc-import>
+                    </span>
+                    <span style="flex: 1; min-width: 0; display: block">
+                      <span
+                        style="
+                          display: flex;
+                          align-items: baseline;
+                          gap: 8px;
+                          min-width: 0;
+                        "
+                      >
+                        <span style="{{ r.nameStyle }}"
+                          >{{ r.pre }}<mark style="{{ r.hitStyle }}"
+                            >{{ r.hit }}</mark
+                          >{{ r.post }}</span
+                        >
+                        <sc-if
+                          value="{{ r.hasYear }}"
+                          hint-placeholder-val="{{ false }}"
+                        >
+                          <span
+                            style="
+                              flex: 0 0 auto;
+                              font-family: var(--font-sans);
+                              font-size: 13px;
+                              color: var(--color-text-faint);
+                            "
+                            >{{ r.year }}</span
+                          >
+                        </sc-if>
+                        <sc-if
+                          value="{{ r.hasRating }}"
+                          hint-placeholder-val="{{ false }}"
+                        >
+                          <span
+                            style="
+                              flex: 0 0 auto;
+                              font-family: var(--font-sans);
+                              font-size: 12px;
+                              color: var(--color-text-faint);
+                            "
+                            >★ {{ r.rating }}</span
+                          >
+                        </sc-if>
+                      </span>
+                      <span
+                        style="
+                          display: flex;
+                          align-items: center;
+                          flex-wrap: wrap;
+                          gap: 4px 8px;
+                          margin-top: 3px;
+                          font-family: var(--font-sans);
+                          font-size: 12px;
+                          color: var(--color-text-faint);
+                        "
+                      >
+                        <sc-if
+                          value="{{ r.hasSub }}"
+                          hint-placeholder-val="{{ false }}"
+                        >
+                          <span
+                            style="
+                              font-family: var(--font-mono);
+                              font-size: 12px;
+                              overflow-wrap: anywhere;
+                            "
+                            >{{ r.sub }}</span
+                          >
+                        </sc-if>
+                        <sc-if
+                          value="{{ r.hasBadge }}"
+                          hint-placeholder-val="{{ false }}"
+                        >
+                          <span
+                            style="
+                              font-weight: 600;
+                              color: var(--color-text-dim);
+                              background: var(--color-surface-3);
+                              border: 1px solid var(--color-border);
+                              border-radius: var(--radius-pill);
+                              padding: 1px 8px;
+                            "
+                            >{{ r.badge }}</span
+                          >
+                        </sc-if>
+                        <span>{{ r.meta }}</span>
+                        <sc-if
+                          value="{{ r.hasState }}"
+                          hint-placeholder-val="{{ false }}"
+                        >
+                          <span
+                            style="
+                              display: inline-flex;
+                              align-items: center;
+                              gap: 6px;
+                              color: var(--color-text-dim);
+                            "
+                          >
+                            <span
+                              aria-hidden="true"
+                              style="{{ r.dotStyle }}"
+                            ></span
+                            >{{ r.stateLabel }}
+                          </span>
+                        </sc-if>
+                        <sc-if
+                          value="{{ r.hasWarn }}"
+                          hint-placeholder-val="{{ false }}"
+                        >
+                          <span style="{{ r.warnStyle }}">{{ r.warn }}</span>
+                        </sc-if>
+                      </span>
+                    </span>
+                  </button>
+                </sc-if>
+
+                <!-- show more: the folder's next page of titles -->
+                <sc-if
+                  value="{{ r.isMore }}"
+                  hint-placeholder-val="{{ false }}"
+                >
+                  <button
+                    type="button"
+                    data-rid="{{ r.id }}"
+                    tabindex="{{ r.tabIndex }}"
+                    onClick="{{ r.onMain }}"
+                    onFocus="{{ r.onFocusRow }}"
+                    style="{{ r.mainStyle }}"
+                    style-focus-visible="outline:none;box-shadow:inset 0 0 0 2px var(--color-focus-ring)"
+                  >
+                    <span
+                      style="
+                        font-family: var(--font-sans);
+                        font-size: 14px;
+                        font-weight: 600;
+                        color: var(--color-accent);
+                      "
+                      >{{ r.name }}</span
+                    >
+                    <span
+                      style="
+                        font-family: var(--font-sans);
+                        font-size: 13px;
+                        color: var(--color-text-faint);
+                      "
+                      >{{ r.meta }}</span
+                    >
+                  </button>
+                </sc-if>
+
+                <sc-if
+                  value="{{ r.isNote }}"
+                  hint-placeholder-val="{{ false }}"
+                >
+                  <span
+                    style="
+                      font-family: var(--font-sans);
+                      font-size: 14px;
+                      color: var(--color-text-faint);
+                    "
+                    >{{ r.name }}</span
+                  >
+                </sc-if>
+
+                <!-- the row's ⋯ menu -->
+                <sc-if
+                  value="{{ r.hasMenu }}"
+                  hint-placeholder-val="{{ false }}"
+                >
+                  <div style="position: relative; flex: 0 0 auto">
+                    <button
+                      type="button"
+                      aria-haspopup="menu"
+                      aria-expanded="{{ r.menuOpen }}"
+                      aria-label="{{ r.menuLabel }}"
+                      onClick="{{ r.onMenu }}"
+                      style="{{ r.menuBtn }}"
+                      style-hover="color:var(--color-text);background:var(--color-surface-3)"
+                      style-active="transform:scale(.94);transition-duration:60ms"
+                      style-focus-visible="outline:none;box-shadow:0 0 0 3px var(--color-focus-ring)"
+                    >
+                      <svg
+                        width="18"
+                        height="18"
+                        viewBox="0 0 24 24"
+                        fill="currentColor"
+                        aria-hidden="true"
+                        style="display: block"
+                      >
+                        <circle cx="5" cy="12" r="1.8" />
+                        <circle cx="12" cy="12" r="1.8" />
+                        <circle cx="19" cy="12" r="1.8" />
+                      </svg>
+                    </button>
+                    <sc-if
+                      value="{{ r.menuOpen }}"
+                      hint-placeholder-val="{{ false }}"
+                    >
+                      <div role="menu" style="{{ r.menuPanel }}">
+                        <sc-for
+                          list="{{ r.items }}"
+                          as="it"
+                          hint-placeholder-count="3"
+                        >
+                          <sc-if
+                            value="{{ it.isDivider }}"
+                            hint-placeholder-val="{{ false }}"
+                          >
+                            <div
+                              role="separator"
+                              style="
+                                height: 1px;
+                                background: var(--color-border-soft);
+                                margin: 4px 6px;
+                              "
+                            ></div>
+                          </sc-if>
+                          <sc-if
+                            value="{{ it.isItem }}"
+                            hint-placeholder-val="{{ true }}"
+                          >
+                            <button
+                              type="button"
+                              role="menuitem"
+                              disabled="{{ it.disabled }}"
+                              onClick="{{ it.onSelect }}"
+                              style="{{ it.style }}"
+                              style-hover="background:var(--color-surface-3)"
+                              style-focus-visible="outline:none;box-shadow:inset 0 0 0 2px var(--color-focus-ring)"
+                            >
+                              <span
+                                style="
+                                  display: block;
+                                  font-size: 15px;
+                                  font-weight: 500;
+                                "
+                                >{{ it.label }}</span
+                              >
+                              <span
+                                style="
+                                  display: block;
+                                  font-size: 12px;
+                                  color: var(--color-text-faint);
+                                  margin-top: 1px;
+                                "
+                                >{{ it.hint }}</span
+                              >
+                            </button>
+                          </sc-if>
+                        </sc-for>
+                      </div>
+                    </sc-if>
+                  </div>
+                </sc-if>
+              </div>
+            </sc-for>
+            <sc-if value="{{ empty }}" hint-placeholder-val="{{ false }}">
+              <div style="{{ emptyStyle }}">{{ emptyLine }}</div>
+            </sc-if>
+          </div>
+        </div>
+
+        <!-- the footer: bulk bar (manage) or the pick count (pick) -->
+        <sc-if value="{{ showBar }}" hint-placeholder-val="{{ false }}">
+          <div style="{{ barStyle }}" role="region" aria-label="Selection">
+            <span
+              style="
+                font-family: var(--font-sans);
+                font-size: 14px;
+                font-weight: 600;
+                color: var(--color-text);
+              "
+              >{{ barCount }}</span
+            >
+            <span
+              style="
+                flex: 1 1 auto;
+                font-family: var(--font-sans);
+                font-size: 13px;
+                color: var(--color-text-faint);
+              "
+              >{{ barDetail }}</span
+            >
+            <button
+              type="button"
+              onClick="{{ onClearSel }}"
+              style="{{ linkBtn }}"
+              style-hover="color:var(--color-text)"
+              style-focus-visible="outline:none;box-shadow:0 0 0 3px var(--color-focus-ring)"
+            >
+              Clear selection
+            </button>
+            <sc-if value="{{ isManage }}" hint-placeholder-val="{{ true }}">
+              <button
+                type="button"
+                onClick="{{ onBulkSync }}"
+                style="{{ smallBtn }}"
+                style-hover="border-color:var(--color-accent-line)"
+                style-active="transform:scale(.97);transition-duration:60ms"
+                style-focus-visible="outline:none;box-shadow:0 0 0 3px var(--color-focus-ring)"
+              >
+                Sync with TMDB
+              </button>
+              <button
+                type="button"
+                disabled="{{ clearDisabled }}"
+                onClick="{{ onBulkClear }}"
+                style="{{ clearBtn }}"
+                style-hover="border-color:var(--color-accent-line)"
+                style-active="transform:scale(.97);transition-duration:60ms"
+                style-focus-visible="outline:none;box-shadow:0 0 0 3px var(--color-focus-ring)"
+              >
+                Clear details
+              </button>
+              <button
+                type="button"
+                onClick="{{ onBulkDelete }}"
+                style="{{ dangerBtn }}"
+                style-active="transform:scale(.97);transition-duration:60ms"
+                style-focus-visible="outline:none;box-shadow:0 0 0 3px var(--color-focus-ring)"
+              >
+                Delete…
+              </button>
+            </sc-if>
+          </div>
+        </sc-if>
+
+        <!-- one backdrop closes any open menu or dropdown -->
+        <sc-if value="{{ anyOpen }}" hint-placeholder-val="{{ false }}">
+          <div
+            onClick="{{ closeAll }}"
+            style="position: fixed; inset: 0; z-index: 20"
+          ></div>
+        </sc-if>
+
+        <!-- Delete / Clear dialog (Modal, 520px) -->
+        <sc-if value="{{ hasModal }}" hint-placeholder-val="{{ false }}">
+          <div
+            onClick="{{ closeModal }}"
+            style="
+              position: fixed;
+              inset: 0;
+              z-index: 60;
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              padding: 24px;
+              background: var(--color-scrim);
+              animation: ffFade 0.18s var(--ease-out);
+            "
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="lt-modal-title"
+              onClick="{{ stop }}"
+              style="
+                width: 520px;
+                max-width: 100%;
+                max-height: 100%;
+                overflow-y: auto;
+                background: var(--color-surface);
+                border: 1px solid var(--color-border);
+                border-radius: var(--radius-lg);
+                padding: 24px;
+                animation: ffPop 0.18s var(--ease-out);
+              "
+            >
+              <div style="display: flex; gap: 14px; align-items: flex-start">
+                <span aria-hidden="true" style="{{ modal.tileStyle }}">
+                  <svg
+                    width="20"
+                    height="20"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    style="display: block"
+                  >
+                    <path
+                      d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"
+                      stroke="currentColor"
+                      stroke-width="1.9"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    />
+                  </svg>
+                </span>
+                <div style="flex: 1; min-width: 0">
+                  <h2
+                    id="lt-modal-title"
+                    style="
+                      margin: 0;
+                      font-family: var(--font-serif);
+                      font-weight: 600;
+                      font-size: 22px;
+                      color: var(--color-text);
+                    "
+                  >
+                    {{ modal.title }}
+                  </h2>
+                  <p
+                    style="
+                      margin: 6px 0 0;
+                      font-family: var(--font-sans);
+                      font-size: 14px;
+                      line-height: 1.45;
+                      color: var(--color-text-dim);
+                      text-wrap: pretty;
+                    "
+                  >
+                    {{ modal.subtitle }}
+                  </p>
+                </div>
+              </div>
+              <div
+                style="
+                  display: grid;
+                  grid-template-columns: repeat(2, minmax(0, 1fr));
+                  gap: 16px;
+                  margin-top: 20px;
+                "
+              >
+                <div>
+                  <div style="{{ modal.removedHead }}">Removed</div>
+                  <sc-for
+                    list="{{ modal.removed }}"
+                    as="line"
+                    hint-placeholder-count="3"
+                  >
+                    <div
+                      style="
+                        display: flex;
+                        gap: 8px;
+                        margin-top: 8px;
+                        font-family: var(--font-sans);
+                        font-size: 13px;
+                        color: var(--color-text-dim);
+                      "
+                    >
+                      <span
+                        aria-hidden="true"
+                        style="color: var(--color-danger)"
+                        >✕</span
+                      ><span>{{ line.text }}</span>
+                    </div>
+                  </sc-for>
+                </div>
+                <div>
+                  <div
+                    style="
+                      font-family: var(--font-sans);
+                      font-size: 12px;
+                      font-weight: 700;
+                      letter-spacing: 0.9px;
+                      text-transform: uppercase;
+                      color: var(--color-text-faint);
+                    "
+                  >
+                    Kept
+                  </div>
+                  <sc-for
+                    list="{{ modal.kept }}"
+                    as="line"
+                    hint-placeholder-count="3"
+                  >
+                    <div
+                      style="
+                        display: flex;
+                        gap: 8px;
+                        margin-top: 8px;
+                        font-family: var(--font-sans);
+                        font-size: 13px;
+                        color: var(--color-text-dim);
+                      "
+                    >
+                      <span
+                        aria-hidden="true"
+                        style="color: var(--color-success)"
+                        >✓</span
+                      ><span>{{ line.text }}</span>
+                    </div>
+                  </sc-for>
+                </div>
+              </div>
+              <div
+                style="
+                  display: flex;
+                  justify-content: flex-end;
+                  gap: 10px;
+                  margin-top: 24px;
+                "
+              >
+                <button
+                  type="button"
+                  disabled="{{ modal.busy }}"
+                  onClick="{{ closeModal }}"
+                  style="{{ smallBtn }}"
+                  style-hover="border-color:var(--color-accent-line)"
+                  style-focus-visible="outline:none;box-shadow:0 0 0 3px var(--color-focus-ring)"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled="{{ modal.busy }}"
+                  onClick="{{ onConfirm }}"
+                  style="{{ modal.confirmStyle }}"
+                  style-active="transform:scale(.97);transition-duration:60ms"
+                  style-focus-visible="outline:none;box-shadow:0 0 0 3px var(--color-focus-ring)"
+                >
+                  {{ modal.confirm }}
+                </button>
+              </div>
+            </div>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ hasToast }}" hint-placeholder-val="{{ false }}">
+          <div role="status" style="{{ toastStyle }}">{{ toastText }}</div>
+        </sc-if>
+      </div>
+    </x-dc>
+
+    <script
+      type="text/x-dc"
+      data-dc-script
+      data-props='{"$preview":{"width":900,"height":780},"mode":{"editor":"enum","default":"manage","options":["manage","pick","peek","playlist"],"section":"Tree","tsType":"&apos;manage&apos; | &apos;pick&apos; | &apos;peek&apos; | &apos;playlist&apos;"},"preset":{"editor":"enum","default":"overview","options":["overview","open","search","attention","selecting","picked"],"section":"Tree","tsType":"string"},"height":{"editor":"int","default":0,"min":0,"max":900,"unit":"px","section":"Tree","tsType":"number"},"onSelection":{"editor":null,"tsType":"(count: number) =&gt; void"},"seed":{"editor":null,"tsType":"string"},"library":{"editor":null,"tsType":"LibraryTitle[]"},"folderList":{"editor":null,"tsType":"LibraryFolder[]"},"disabledIds":{"editor":null,"tsType":"string[]"},"onEdit":{"editor":null,"tsType":"(title: LibraryTitle) =&gt; void"},"onSync":{"editor":null,"tsType":"(title: LibraryTitle) =&gt; void"},"onSyncMany":{"editor":null,"tsType":"(ids: string[]) =&gt; void"},"onOpenFolders":{"editor":null,"tsType":"() =&gt; void"},"onOpenTitle":{"editor":null,"tsType":"(title: LibraryTitle) =&gt; void"}}'
+    >
+      class Component extends DCLogic {
+        state = {
+          titles: this.build(),
+          search: '', kind: 'all', genre: '',
+          attn: { none: false, unreach: false },
+          openDrop: null, openMenu: null,
+          expanded: {}, limit: {},
+          selecting: false, sel: {},
+          focusId: null, modal: null, toast: null
+        };
+
+        componentDidMount(){
+          // Playlists (step 71): the picker hands in the household's own titles and folders.
+          if (this.props.library) this.setState({ titles:this.props.library });
+          if (this.mode() === 'playlist') { this.setState({ expanded:{ f1:true } }); return; }
+          this.applyPreset();
+          if (this.props.seed) { const sel = {}; String(this.props.seed).split(',').forEach(id=>{ if (id) sel[id] = true; }); this.setState({ sel }, ()=>this.emitSel()); }
+          this._esc = (e)=>{ if (e.key === 'Escape') { if (this.state.modal && !this.state.modal.busy) this.setState({ modal:null }); else this.closeAll(); } };
+          document.addEventListener('keydown', this._esc);
+        }
+        componentWillUnmount(){ clearTimeout(this.toastT); clearTimeout(this.busyT); document.removeEventListener('keydown', this._esc); }
+
+        // ---------- mock data: a deterministic household of ~1,400 titles ----------
+        folders(){
+          if (this.props && this.props.folderList) return this.props.folderList;
+          return [
+            { id:'f1', path:'E:\\Movies', mix:'movie', total:530 },
+            { id:'f2', path:'E:\\Series', mix:'series', total:214 },
+            { id:'f3', path:'E:\\Kids', mix:'both', total:346 },
+            { id:'f4', path:'D:\\Family videos', mix:'movie', total:48, bare:true },
+            { id:'f5', path:'F:\\Old drive', mix:'both', total:120, unreachable:true },
+            { id:'f6', path:'G:\\Anime', mix:'series', total:172 },
+            { id:'f7', path:'H:\\New downloads', mix:'both', total:0, fresh:true },
+            { id:'f0', path:'C:\\FamilyFlix\\Media', mix:'both', total:9, managed:true, label:'Added in FamilyFlix' }
+          ];
+        }
+        rng(seed){
+          let a = seed >>> 0;
+          return ()=>{ a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+        }
+        build(){
+          if (this.props && this.props.library) return this.props.library;
+          const A = ['Lantern','River','Paper','Silver','Midnight','Tiny','Golden','Hidden','Wild','Quiet','Northern','Little','Brave','Secret','Sunny','Crooked','Blue','Blossom'];
+          const B = ['Keeper','Garden','Express','Island','Orchestra','Harbor','Circus','Mountain','Kingdom','Library','Bakery','Voyage','Lighthouse','Carnival','Workshop','Parade'];
+          const G = ['Animation','Family','Adventure','Comedy','Documentary','Fantasy','Drama','Music'];
+          const head = {
+            f1: [['Coco',2017,'movie',0,false,'synced'],['Inside Out',2015,'movie',0,false,'synced'],['Paddington 2',2017,'movie',0,true,'synced'],['Spirited Away',2001,'movie',0,false,'synced'],['The Iron Giant',1999,'movie',0,false,'none'],['My Neighbor Totoro',1988,'movie',0,false,'own']],
+            f2: [['Bluey',2018,'series',[52,49,50],false,'synced'],['Planet Earth II',2016,'series',[6],false,'own'],['Hilda',2018,'series',[13,8],false,'none']],
+            f3: [['Avatar: The Last Airbender',2005,'series',[20,20,21],false,'synced']]
+          };
+          const out = []; let n = 0;
+          this.folders().forEach((f, fi)=>{
+            const r = this.rng(1000 + fi * 77);
+            const pick = (arr)=>arr[Math.floor(r() * arr.length)];
+            const used = {};
+            const mk = (title, year, kind, seasons, copied, details)=>{
+              n += 1;
+              const lf = f.unreachable ? 'unreachable' : (f.managed || copied) ? null : (r() < 0.74 ? 'folder' : r() < 0.7 ? 'videos' : 'shared');
+              const synced = details === 'synced';
+              const seasonList = kind === 'series' ? seasons.map((e, i)=>({ n:i + 1, episodes:e })) : [];
+              out.push({
+                id:'t' + n, f:f.id, kind, title, year, endYear: kind === 'series' && r() < 0.4 ? year + 2 + Math.floor(r() * 6) : null,
+                folderName: title.replace(/[:*?"<>|]/g, '') + (year ? ' (' + year + ')' : ''),
+                linkedFiles: lf, details,
+                rating: synced ? 40 + Math.floor(r() * 56) : null,
+                genres: details === 'none' ? [] : (r() < 0.5 ? [pick(G)] : [pick(G), pick(G)]),
+                files: kind === 'movie' ? (seasons || 1 + Math.floor(r() * 3)) : 0,
+                seasons: seasonList
+              });
+            };
+            (head[f.id] || []).forEach((h)=>{ used[h[0]] = true; mk(h[0], h[1], h[2], h[3] || 1 + Math.floor(r() * 3), h[4], h[5]); });
+            const need = f.total - (head[f.id] || []).length;
+            for (let i = 0; i < need; i++) {
+              let title = (r() < 0.55 ? 'The ' : '') + pick(A) + ' ' + pick(B);
+              while (used[title]) title += ' II';
+              used[title] = true;
+              const kind = f.mix === 'both' ? (r() < 0.62 ? 'movie' : 'series') : f.mix;
+              const x = r();
+              const details = f.bare ? (x < 0.5 ? 'none' : x < 0.9 ? 'own' : 'synced') : (x < 0.84 ? 'synced' : x < 0.93 ? 'own' : 'none');
+              const year = kind === 'movie' ? 1978 + Math.floor(r() * 46) : 1992 + Math.floor(r() * 32);
+              const seasons = kind === 'series' ? Array.from({ length: 1 + Math.floor(r() * 4) }, ()=>6 + Math.floor(r() * 21)) : 1 + Math.floor(r() * 4);
+              mk(title, f.bare && details === 'none' ? null : year, kind, seasons, !f.managed && r() < 0.12, details);
+            }
+          });
+          out.sort((a, b)=>a.title.localeCompare(b.title));
+          return out;
+        }
+
+        applyPreset(){
+          const p = this.props.preset || 'overview';
+          const mode = this.mode();
+          const find = (name)=>this.state.titles.find(t=>t.title === name);
+          if (p === 'overview') return;
+          if (p === 'search') return this.setState({ search:'bl' });
+          if (p === 'attention') return this.setState({ attn:{ none:true, unreach:false } });
+          const bluey = find('Bluey');
+          const expanded = {};
+          if (p === 'selecting') {
+            const sel = {}; this.state.titles.filter(t=>t.f === 'f1').slice(0, 6).forEach(t=>{ sel[t.id] = true; });
+            return this.setState({ selecting:true, sel });
+          }
+          if (p === 'picked' || mode === 'pick') {
+            const sel = {}; this.state.titles.filter(t=>t.f === 'f4').forEach(t=>{ sel[t.id] = true; });
+            this.state.titles.filter(t=>t.f === 'f1').slice(0, 6).forEach(t=>{ sel[t.id] = true; });
+            this.setState({ sel }, ()=>this.emitSel());
+            return;
+          }
+          this.setState({ expanded });
+        }
+        // Playlist mode: a title that has just joined the playlist leaves the picked set.
+        componentDidUpdate(){
+          if (this.mode() !== 'playlist') return;
+          const k = (this.props.disabledIds || []).join(',');
+          if (k === this._dk) return; this._dk = k;
+          const d = {}; (this.props.disabledIds || []).forEach(i=>{ d[i] = true; });
+          const sel = { ...this.state.sel }; let ch = false;
+          Object.keys(sel).forEach(i=>{ if (d[i]) { delete sel[i]; ch = true; } });
+          if (ch) this.setState({ sel }, ()=>this.emitSel());
+        }
+        emitSel(){ if (this.props.onSelection) { const ids = Object.keys(this.state.sel); this.props.onSelection(ids.length, ids); } }
+        payload(t){ return { id:t.id, title:t.title, year:t.year, endYear:t.endYear || null, kind:t.kind, genres:t.genres, details:t.details, files:t.files || 0, seasons:t.seasons || [], folderName:t.folderName }; }
+
+        // ---------- helpers ----------
+        mode(){ return this.props.mode || 'manage'; }
+        inBand(r, v){ if (r == null) return false; const p = r / 10; if (v === '10') return p >= 10; const lo = Number(v.split('-')[0]), hi = Number(v.split('-')[1]); return p >= lo && p < hi; }
+        match(t, q){
+          const s = this.state;
+          if (s.kind !== 'all' && t.kind !== s.kind) return false;
+          if (s.genre && t.genres.indexOf(s.genre) < 0) return false;
+          if (q && t.title.toLowerCase().indexOf(q) < 0) return false;
+          if (s.attn.none || s.attn.unreach) {
+            const a = (s.attn.none && t.details === 'none') || (s.attn.unreach && t.linkedFiles === 'unreachable');
+            if (!a) return false;
+          }
+          return true;
+        }
+        plural(n, w){ return n + ' ' + w + (n === 1 ? '' : 's'); }
+        toast(text, tone){ clearTimeout(this.toastT); this.setState({ toast:{ text, tone:tone || 'info' } }); this.toastT = setTimeout(()=>this.setState({ toast:null }), 3200); }
+        treeRef = (el)=>{ this.treeEl = el; };
+        closeAll = ()=>{ this.setState({ openDrop:null, openMenu:null }); };
+        focusRow(id){ setTimeout(()=>{ const root = this.treeEl || document; const el = root.querySelector('[data-rid="' + id + '"]'); if (el) el.focus(); }, 0); }
+        countOf(ids){ const sel = this.state.sel; let k = 0; ids.forEach(id=>{ if (sel[id]) k += 1; }); return k; }
+        toggleMany(ids){
+          this.setState(s=>{
+            const sel = { ...s.sel }; const all = ids.every(id=>sel[id]);
+            ids.forEach(id=>{ if (all) delete sel[id]; else sel[id] = true; });
+            return { sel };
+          }, ()=>this.emitSel());
+        }
+        selectedTitles(){ return this.state.titles.filter(t=>this.state.sel[t.id]); }
+        facts(list){
+          let movies = 0, series = 0, files = 0, linked = 0, copied = 0, bare = 0;
+          list.forEach(t=>{
+            if (t.kind === 'movie') { movies += 1; files += t.files; } else { series += 1; t.seasons.forEach(se=>{ files += se.episodes; }); }
+            if (t.linkedFiles === null) copied += 1; else linked += 1;
+            if (t.details === 'none') bare += 1;
+          });
+          return { movies, series, files, linked, copied, bare };
+        }
+
+        // ---------- the flat rows ----------
+        computeRows(){
+          const s = this.state, mode = this.mode();
+          const q = s.search.trim().toLowerCase();
+          const filtering = !!(q || s.kind !== 'all' || s.genre || s.attn.none || s.attn.unreach);
+          const selecting = mode === 'pick' || mode === 'playlist' || (mode === 'manage' && s.selecting);
+          const inPl = {}; (this.props.disabledIds || []).forEach(i=>{ inPl[i] = true; });
+          const by = {}; s.titles.forEach(t=>{ if (this.match(t, q)) (by[t.f] = by[t.f] || []).push(t); });
+          const all = {}; s.titles.forEach(t=>{ all[t.f] = (all[t.f] || 0) + 1; });
+          const rows = []; let matches = 0;
+          const dots = { synced:['Synced with TMDB','var(--color-success)'], own:['Your own details','var(--color-info)'], none:['No details','var(--color-warning)'] };
+          this.folders().forEach((f, fi)=>{
+            const list = by[f.id] || [];
+            matches += list.length;
+            if (filtering && list.length === 0) return;
+            const open = (f.id in s.expanded) ? s.expanded[f.id] : filtering;
+            const group = [];
+            const total = all[f.id] || 0;
+            const pickable = list.filter(t=>!inPl[t.id]);
+            const fsel = this.countOf(pickable.map(t=>t.id));
+            const fstate = fsel === 0 ? 'false' : fsel === pickable.length ? 'true' : 'mixed';
+            const warns = [];
+            group.push({
+              id:'f:' + f.id, kind:'folder', level:1, open, expandable:true, fi,
+              name: f.managed ? f.label : f.path, mono: !f.managed, sub: f.managed ? f.path : '',
+              meta: f.fresh ? 'Not scanned yet' : filtering ? list.length + ' of ' + this.plural(total, 'title') : this.plural(total, 'title'),
+              warn: f.unreachable ? 'Can’t be reached right now' : '',
+              warnTone: 'danger',
+              checkable: selecting && pickable.length > 0, checkState: fstate, checkLabel: 'Pick all ' + pickable.length + ' titles in ' + f.path,
+              onCheck: ()=>this.toggleMany(pickable.map(t=>t.id)),
+              menu: null,
+              menuLabel:'More actions for ' + f.path,
+              onToggle: ()=>this.setState(st=>({ expanded:{ ...st.expanded, [f.id]:!open }, openMenu:null }))
+            });
+            if (open) {
+              const lim = s.limit[f.id] || 25;
+              list.slice(0, lim).forEach(t=>{
+                const ids = [t.id];
+                const topen = !!s.expanded[t.id];
+                const hit = q ? t.title.toLowerCase().indexOf(q) : -1;
+                const dot = dots[t.details];
+                group.push({
+                  id:'t:' + t.id, kind:'title', level:2, open:topen, expandable:mode !== 'peek' && mode !== 'playlist', t,
+                  pre: hit < 0 ? t.title : t.title.slice(0, hit), hit: hit < 0 ? '' : t.title.slice(hit, hit + q.length), post: hit < 0 ? '' : t.title.slice(hit + q.length),
+                  year: t.kind === 'movie' ? (t.year ? String(t.year) : '') : (t.year ? t.year + '–' + (t.endYear ? t.endYear : '') : ''),
+                  rating: t.rating == null ? '' : (t.rating / 10).toFixed(1), // the Score label, out of ten (log 85 Q11)
+                  sub: t.folderName, badge: inPl[t.id] ? 'In playlist' : mode === 'playlist' ? '' : t.linkedFiles === null ? 'Copied' : 'Linked',
+                  meta: t.kind === 'movie' ? this.plural(t.files, 'file') : this.plural(t.seasons.length, 'season') + ' · ' + this.plural(t.seasons.reduce((a, b)=>a + b.episodes, 0), 'episode'),
+                  stateLabel: dot[0], dotColor: dot[1],
+                  warn: t.linkedFiles === 'unreachable' ? 'Can’t be reached right now' : '', warnTone:'danger',
+                  checkable: selecting && !inPl[t.id], checkState: s.sel[t.id] ? 'true' : 'false', checkLabel: 'Pick “' + t.title + '”',
+                  onCheck: ()=>this.toggleMany(ids),
+                  menu: mode === 'manage' ? [
+                    { label:'Edit details', hint:'Change the title, year and poster by hand', onSelect:()=>{ this.setState({ openMenu:null }); if (this.props.onEdit) this.props.onEdit(this.payload(t)); else this.toast('Opens the ' + (t.kind === 'movie' ? 'movie' : 'series') + ' form for “' + t.title + '”.'); } },
+                    { label:'Sync with TMDB', hint:'Fetch details and artwork again', onSelect:()=>{ this.setState({ openMenu:null }); if (this.props.onSync) this.props.onSync(this.payload(t)); else this.toast('Opens the Sync for “' + t.title + '”, started on arrival.'); } },
+                    { label:'Clear details', hint:'Back to its title, files and watch history', disabled:t.details === 'none', onSelect:()=>this.setState({ openMenu:null, modal:{ kind:'clear', ids:[t.id], busy:false } }) },
+                    { divider:true },
+                    { label:'Delete…', hint:'Take it out of FamilyFlix', danger:true, onSelect:()=>this.setState({ openMenu:null, modal:{ kind:'delete', ids:[t.id], busy:false } }) }
+                  ] : null,
+                  menuLabel:'More actions for “' + t.title + '”',
+                  onToggle: ()=>{ if (mode === 'playlist') { if (!inPl[t.id]) this.toggleMany(ids); } else if (mode === 'peek') { if (this.props.onOpenTitle) this.props.onOpenTitle(this.payload(t)); } else this.setState(st=>({ expanded:{ ...st.expanded, [t.id]:!topen }, openMenu:null })); }
+                });
+                if (topen) {
+                  const base = t.title.replace(/[:?"*<>|\\/]/g, '') + (t.year ? ' (' + t.year + ')' : '');
+                  const poster = t.details !== 'none';
+                  if (t.kind === 'movie') {
+                    for (let i = 1; i <= t.files; i++) group.push({ id:'x:' + t.id + ':' + i, kind:'file', fileKind:'video', level:3, name: base + (i > 1 ? ' - part ' + i : '') + '.mkv', meta:'' });
+                    if (poster) group.push({ id:'x:' + t.id + ':p', kind:'file', fileKind:'image', level:3, name:'poster.jpg', meta:'' });
+                  } else {
+                    if (poster) group.push({ id:'x:' + t.id + ':p', kind:'file', fileKind:'image', level:3, name:'poster.jpg', meta:'' });
+                    t.seasons.forEach(se=>{
+                      const sid = t.id + ':' + se.n, sopen = !!s.expanded[sid], sn = String(se.n).padStart(2, '0');
+                      group.push({ id:'s:' + sid, kind:'season', level:3, open:sopen, expandable:true, name:'Season ' + sn, meta:this.plural(se.episodes, 'episode'), onToggle:()=>this.setState(st=>({ expanded:{ ...st.expanded, [sid]:!sopen } })) });
+                      if (sopen) for (let e = 1; e <= se.episodes; e++) group.push({ id:'x:' + sid + ':' + e, kind:'file', fileKind:'video', level:4, name: t.title.replace(/[:?"*<>|\\/]/g, '') + ' - S' + sn + 'E' + String(e).padStart(2, '0') + '.mkv', meta:'' });
+                    });
+                  }
+                }
+              });
+              if (list.length > lim) {
+                const left = list.length - lim;
+                group.push({ id:'m:' + f.id, kind:'more', level:2, name:'Show ' + Math.min(50, left) + ' more', meta:left.toLocaleString('en-US') + ' left', onMain:()=>this.setState(st=>({ limit:{ ...st.limit, [f.id]:lim + 50 } })), focusable:true });
+              }
+              if (list.length === 0 && !filtering) group.push({ id:'n:' + f.id, kind:'note', level:2, name: f.fresh ? 'Nothing yet. Scan new folders on Library folders to read it.' : 'Nothing in this folder.' });
+            }
+            group[group.length - 1].last = true; group[0].first = true; group[0].gap = rows.length > 0;
+            group.forEach(g=>rows.push(g));
+          });
+          return { rows, matches, filtering, selecting };
+        }
+
+        onKey = (e)=>{
+          const k = e.key;
+          if (k === 'Escape') { this.closeAll(); return; }
+          const target = e.target; const rid = target && target.getAttribute ? target.getAttribute('data-rid') : null;
+          if (!rid) return;
+          const { rows } = this.computeRows();
+          const nav = rows.filter(r=>r.kind === 'folder' || r.kind === 'title' || r.kind === 'season' || r.kind === 'more');
+          const i = nav.findIndex(r=>r.id === rid); if (i < 0) return;
+          const cur = nav[i];
+          const go = (j)=>{ e.preventDefault(); if (nav[j]) this.focusRow(nav[j].id); };
+          if (k === 'ArrowDown') go(Math.min(nav.length - 1, i + 1));
+          else if (k === 'ArrowUp') go(Math.max(0, i - 1));
+          else if (k === 'Home') go(0);
+          else if (k === 'End') go(nav.length - 1);
+          else if (k === 'ArrowRight' && cur.expandable) { e.preventDefault(); if (!cur.open) cur.onToggle(); else go(i + 1); }
+          else if (k === 'ArrowLeft') {
+            e.preventDefault();
+            if (cur.expandable && cur.open) cur.onToggle();
+            else { for (let j = i - 1; j >= 0; j--) { if (nav[j].level < cur.level) { this.focusRow(nav[j].id); break; } } }
+          }
+        };
+
+        // ---------- dialogs ----------
+        confirm = ()=>{
+          const m = this.state.modal; if (!m || m.busy) return;
+          this.setState({ modal:{ ...m, busy:true } });
+          this.busyT = setTimeout(()=>{
+            const ids = {}; m.ids.forEach(id=>{ ids[id] = true; });
+            const one = m.ids.length === 1 ? this.state.titles.find(t=>t.id === m.ids[0]) : null;
+            if (m.kind === 'delete') {
+              this.setState(s=>{ const sel = { ...s.sel }; m.ids.forEach(id=>{ delete sel[id]; }); return { modal:null, titles:s.titles.filter(t=>!ids[t.id]), sel }; }, ()=>this.emitSel());
+              this.toast(one ? '“' + one.title + '” was deleted.' : this.plural(m.ids.length, 'title') + ' were deleted.', 'success');
+            } else {
+              this.setState(s=>({ modal:null, titles:s.titles.map(t=>ids[t.id] ? { ...t, details:'none', rating:null, genres:[] } : t) }));
+              this.toast(one ? 'Details cleared for “' + one.title + '”.' : 'Details cleared for ' + this.plural(m.ids.length, 'title') + '.', 'success');
+            }
+          }, 700);
+        };
+
+        modalView(){
+          const m = this.state.modal; if (!m) return {};
+          const list = this.state.titles.filter(t=>m.ids.indexOf(t.id) >= 0);
+          if (list.length === 0) return {};
+          const fa = this.facts(list);
+          const one = list.length === 1 ? list[0] : null;
+          const noun = one ? (one.kind === 'movie' ? 'movie' : 'series') : null;
+          const del = m.kind === 'delete';
+          // The real dialogs' words (deleteView / clearView), made plural (log 85 Q20).
+          const kept1 = { folder:'Its folder, in your library folder', videos:'Its video file(s), in your library folder', shared:'Its video file(s), which another title plays', unreachable:'Its files on ' + (one ? one.path || '' : '') + ' — they can’t be reached right now' };
+          let removed, kept;
+          if (del) {
+            removed = one
+              ? ['Its details, poster and artwork', 'Its watch history, rating and heart']
+              : ['Their details, poster and artwork', 'Their watch history, rating and heart'];
+            if (fa.copied > 0) removed.push(one ? 'FamilyFlix’s copy of its video and subtitles' : 'FamilyFlix’s copies of ' + this.plural(fa.copied, 'title'));
+            if (one) kept = [one.linkedFiles ? kept1[one.linkedFiles] : 'Nothing'];
+            else {
+              kept = [];
+              if (fa.linked > 0) kept.push('The files of ' + this.plural(fa.linked, 'linked title') + ', where they lie');
+              kept.push('Everything else in your Library folders');
+            }
+          } else {
+            removed = ['Year, synopsis, credits and genres', 'Poster, backdrop and artwork', 'Its TMDB match and score'];
+            kept = one ? ['Its title and files', 'Watch history, rating and heart'] : ['Their titles and files', 'Watch history, rating and heart'];
+          }
+          return {
+            title: del ? (one ? 'Delete “' + one.title + '”?' : 'Delete ' + this.plural(list.length, 'title') + '?') : (one ? 'Clear details?' : 'Clear details of ' + this.plural(list.length, 'title') + '?'),
+            subtitle: del ? (one ? 'This takes the ' + noun + ' out of FamilyFlix. It can’t be undone from here.' : 'This takes them out of FamilyFlix. It can’t be undone from here.')
+                          : (one ? 'The ' + noun + ' stays in your library under its title, with no details, until you edit it or sync it with TMDB.' : 'They stay in your library under their titles, with no details, until you edit them or sync them with TMDB.'),
+            removed: removed.map(text=>({ text })), kept: kept.map(text=>({ text })),
+            confirm: m.busy ? (del ? (one ? 'Deleting “' + one.title + '”' : 'Deleting ' + this.plural(list.length, 'title')) : 'Clearing…') : (del ? (one ? 'Delete ' + noun : 'Delete ' + list.length + ' titles') : 'Clear details'),
+            busy: !!m.busy,
+            tileStyle: { flex:'0 0 auto', width:'44px', height:'44px', borderRadius:'11px', display:'flex', alignItems:'center', justifyContent:'center', background: del ? 'rgba(201,122,106,.12)' : 'var(--color-accent-soft)', border:'1px solid ' + (del ? 'rgba(201,122,106,.32)' : 'var(--color-accent-line)'), color: del ? 'var(--color-danger)' : 'var(--color-accent)' },
+            removedHead: { fontFamily:'var(--font-sans)', fontSize:'12px', fontWeight:700, letterSpacing:'0.9px', textTransform:'uppercase', color: del ? 'var(--color-danger)' : 'var(--color-text-faint)' },
+            confirmStyle: { height:'44px', padding:'0 20px', borderRadius:'var(--radius-sm)', border:'none', fontFamily:'var(--font-sans)', fontSize:'15px', fontWeight:700, color:'#1a1109', cursor: m.busy ? 'default' : 'pointer', opacity: m.busy ? 0.7 : 1, background: del ? 'var(--color-danger)' : 'var(--color-accent)', transition:'transform var(--dur-fast) var(--ease-out)' }
+          };
+        }
+
+        renderVals(){
+          const s = this.state, mode = this.mode();
+          const { rows: raw, matches, filtering, selecting } = this.computeRows();
+          const nav = raw.filter(r=>r.kind === 'folder' || r.kind === 'title' || r.kind === 'more');
+          const focusId = s.focusId && nav.some(r=>r.id === s.focusId) ? s.focusId : (nav[0] ? nav[0].id : null);
+          const total = s.titles.length;
+          const counts = { all:total, movie:s.titles.filter(t=>t.kind === 'movie').length, series:s.titles.filter(t=>t.kind === 'series').length };
+          const GEN = ['Animation','Family','Adventure','Comedy','Documentary','Fantasy','Drama','Music'];
+                    const tabs = ['all','movie','series'].map(v=>({ value:v, label:(v === 'all' ? 'All' : v === 'movie' ? 'Movies' : 'Series') + ' ' + counts[v].toLocaleString('en-US') }));
+          const rows = raw.map(r=>{
+            const isNode = r.kind === 'folder' || r.kind === 'title' || r.kind === 'season' || r.kind === 'file';
+            const focusable = r.kind === 'folder' || r.kind === 'title' || r.kind === 'season' || r.kind === 'more';
+            const menuOpen = !!(s.openMenu && s.openMenu === r.id);
+            const hasMenu = !!r.menu;
+            const bg = r.kind === 'folder' ? 'var(--color-surface-2)' : 'var(--color-surface)';
+            const guide = r.level >= 3 ? 'linear-gradient(var(--color-border), var(--color-border)) 44px 0 / 1px 100% no-repeat, ' : '';
+            const rad = r.kind === 'folder' ? (r.last ? '12px' : '12px 12px 0 0') : r.last ? '0 0 12px 12px' : '0';
+            const pl = 8 + (r.level - 1) * 18;
+            const mini = r.kind === 'season' || r.kind === 'file' ? 44 : r.kind === 'more' || r.kind === 'note' ? 46 : 58;
+            const hasCheck = !!(selecting && r.checkable);
+            return {
+              id:r.id, level:r.level, isNode, isMore:r.kind === 'more', isNote:r.kind === 'note',
+              ariaExpanded: r.expandable ? String(!!r.open) : undefined,
+              ariaSelected: selecting && r.checkable ? String(r.checkState === 'true') : undefined,
+              rowStyle:{ position:'relative', paddingTop:'6px', paddingBottom:'6px', zIndex: menuOpen ? 30 : 'auto', display:'flex', alignItems:'center', gap:'8px', boxSizing:'border-box', minHeight:mini + 'px', paddingLeft:pl + 'px', paddingRight:'8px', marginTop: r.first && r.gap ? '8px' : 0,
+                background: guide + bg, borderLeft:'1px solid var(--color-border-soft)', borderRight:'1px solid var(--color-border-soft)',
+                borderTop: r.kind === 'folder' ? '1px solid var(--color-border-soft)' : '1px solid var(--color-border-soft)', borderBottom: r.last ? '1px solid var(--color-border-soft)' : 'none', borderRadius:rad },
+              hasCheck, spacer: !!(selecting && !r.checkable && (r.kind === 'season' || r.kind === 'file' || r.kind === 'more' || r.kind === 'note' || r.kind === 'title' || (r.kind === 'folder'))),
+              checkState: r.checkState || 'false', checkLabel: r.checkLabel || '', onCheck: r.onCheck,
+                            tabIndex: focusable && r.id === focusId ? 0 : -1,
+              onMain: r.onMain || r.onToggle, onFocusRow:()=>{ if (s.focusId !== r.id) this.setState({ focusId:r.id }); },
+              mainStyle:{ flex:'1 1 auto', minWidth:0, display:'flex', alignItems:'center', gap:'10px', minHeight:(mini - 12) + 'px', padding:'0 8px 0 4px', background:'transparent', border:'none', borderRadius:0, textAlign:'left', cursor: r.kind === 'file' ? 'default' : 'pointer', color:'inherit', font:'inherit', transition:'background var(--dur-fast) var(--ease-out)' },
+              chevStyle:{ flex:'0 0 auto', width:'16px', display:'flex', color:'var(--color-text-faint)', visibility: r.expandable ? 'visible' : 'hidden', transform: r.open ? 'rotate(90deg)' : 'none', transition:'transform var(--dur-fast) var(--ease-out)' },
+              tileStyle:{ flex:'0 0 auto', width: r.kind === 'folder' ? '32px' : r.kind === 'season' || r.kind === 'file' ? '24px' : '28px', height: r.kind === 'folder' ? '32px' : r.kind === 'season' || r.kind === 'file' ? '24px' : '28px', borderRadius:'8px', display:'flex', alignItems:'center', justifyContent:'center', background: r.kind === 'folder' ? 'var(--color-accent-soft)' : 'var(--color-surface-3)', color: r.kind === 'folder' ? 'var(--color-accent)' : r.kind === 'loose' ? 'var(--color-warning)' : 'var(--color-text-dim)' },
+              iconName: r.kind === 'file' ? (r.fileKind === 'image' ? 'image' : 'video') : 'folder', iconSize: r.kind === 'folder' ? 18 : 16,
+              nameStyle:{ minWidth:0, overflow:'hidden', textOverflow:'ellipsis', whiteSpace: r.kind === 'folder' && r.mono ? 'normal' : 'nowrap', overflowWrap:'anywhere', fontFamily: r.kind === 'folder' && r.mono ? 'var(--font-mono)' : 'var(--font-sans)', fontSize: r.kind === 'folder' ? '15px' : r.kind === 'season' || r.kind === 'file' ? '14px' : '15px', fontWeight: r.kind === 'season' || r.kind === 'file' ? 500 : 600, color: r.kind === 'season' || r.kind === 'file' ? 'var(--color-text-dim)' : 'var(--color-text)' },
+              hitStyle:{ background: r.hit ? 'var(--color-accent-soft)' : 'transparent', color:'inherit', borderRadius:'3px', padding:0, boxShadow: r.hit ? '0 0 0 1px var(--color-accent-line)' : 'none' },
+              name:r.name, pre: r.kind === 'title' ? r.pre : r.name, hit: r.kind === 'title' ? r.hit : '', post: r.kind === 'title' ? r.post : '',
+              hasYear: !!r.year, year:r.year, hasRating: !!r.rating, rating:r.rating,
+              hasSub: !!r.sub, sub:r.sub, hasBadge: !!r.badge, badge:r.badge, meta:r.meta,
+              hasState: r.kind === 'title', stateLabel:r.stateLabel, dotStyle:{ width:'7px', height:'7px', borderRadius:'50%', background:r.dotColor },
+              hasWarn: !!r.warn, warn:r.warn, warnStyle:{ fontWeight:600, color: r.warnTone === 'danger' ? 'var(--color-danger)' : 'var(--color-warning)' },
+              smallBtn:{ flex:'0 0 auto', height:'34px', padding:'0 14px', background:'var(--color-surface-3)', border:'1px solid var(--color-border)', borderRadius:'var(--radius-sm)', fontFamily:'var(--font-sans)', fontSize:'14px', fontWeight:600, color:'var(--color-text)', cursor:'pointer', transition:'border-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out)' },
+              hasMenu, menuOpen, menuLabel:r.menuLabel || '', onMenu:()=>this.setState({ openMenu: menuOpen ? null : r.id, openDrop:null }),
+              menuBtn:{ width:'34px', height:'34px', padding:0, display:'flex', alignItems:'center', justifyContent:'center', background:'transparent', border:'none', borderRadius:'var(--radius-sm)', color: menuOpen ? 'var(--color-text)' : 'var(--color-text-faint)', cursor:'pointer', transition:'background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out)' },
+              menuPanel:{ position:'absolute', top:'38px', right:0, zIndex:40, minWidth:'250px', padding:'6px', background:'var(--color-surface-2)', border:'1px solid var(--color-border)', borderRadius:'var(--radius-md)', boxShadow:'0 12px 32px rgba(0,0,0,.45)', animation:'ffPop .14s var(--ease-out)' },
+              items: (r.menu || []).map(it=>({
+                isDivider:!!it.divider, isItem:!it.divider, label:it.label, hint:it.hint, disabled:!!it.disabled, onSelect:it.onSelect,
+                style:{ display:'block', width:'100%', textAlign:'left', padding:'9px 12px', background:'transparent', border:'none', borderRadius:'var(--radius-sm)', fontFamily:'var(--font-sans)', color: it.danger ? 'var(--color-danger)' : 'var(--color-text)', opacity: it.disabled ? 0.4 : 1, cursor: it.disabled ? 'default' : 'pointer' }
+              }))
+            };
+          });
+
+          const picked = Object.keys(s.sel).length;
+          const selList = this.selectedTitles();
+          const fa = this.facts(selList);
+          const showBar = (mode === 'pick' || mode === 'playlist' || (mode === 'manage' && s.selecting)) && picked > 0;
+          const noneAll = selList.length > 0 && selList.every(t=>t.details === 'none');
+          const attnNoneN = s.titles.filter(t=>t.details === 'none').length, attnUnN = s.titles.filter(t=>t.linkedFiles === 'unreachable').length;
+          const h = this.props.height || 0;
+          const btn = { height:'34px', padding:'0 14px', background:'var(--color-surface-3)', border:'1px solid var(--color-border)', borderRadius:'var(--radius-sm)', fontFamily:'var(--font-sans)', fontSize:'14px', fontWeight:600, color:'var(--color-text)', cursor:'pointer', transition:'border-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out)' };
+          const base = this.state.titles;
+          return {
+            rootStyle:{ position:'relative', fontFamily:'var(--font-sans)', color:'var(--color-text)' },
+            search:s.search, kind:s.kind, kindOptions:tabs, filtering, showAttention:mode === 'manage', canSelect:mode === 'manage', selecting,
+            genreLabel:s.genre || 'All Genres', genreOpen:s.openDrop === 'genre',
+            genreOptions:[''].concat(GEN).map(g=>({ label:g || 'All Genres', selected:g === s.genre, onSelect:()=>this.setState({ genre:g, openDrop:null }) })),
+            onToggleGenre:()=>this.setState({ openDrop:s.openDrop === 'genre' ? null : 'genre', openMenu:null }),
+            onSearch:(e)=>this.setState({ search:e.target.value }), onKind:(v)=>this.setState({ kind:v }),
+            noDetailsLabel:'No details ' + attnNoneN.toLocaleString('en-US'), unreachLabel:'Can’t be reached ' + attnUnN.toLocaleString('en-US'),
+            attnNone:s.attn.none, attnUnreach:s.attn.unreach,
+            onAttnNone:()=>this.setState(st=>({ attn:{ ...st.attn, none:!st.attn.none } })), onAttnUnreach:()=>this.setState(st=>({ attn:{ ...st.attn, unreach:!st.attn.unreach } })),
+            summary: filtering ? matches + ' of ' + total.toLocaleString('en-US') + ' titles' : total.toLocaleString('en-US') + ' titles in ' + this.folders().filter(f=>!f.managed).length + ' folders',
+            onClearFilters:()=>this.setState({ search:'', kind:'all', genre:'', attn:{ none:false, unreach:false } }),
+            onExpandAll:()=>this.setState(st=>{ const ex = {}; this.folders().forEach(f=>{ ex[f.id] = true; }); return { expanded:{ ...st.expanded, ...ex } }; }),
+            onCollapseAll:()=>this.setState(()=>{ const ex = {}; this.folders().forEach(f=>{ ex[f.id] = false; }); return { expanded:ex, openMenu:null }; }),
+            onToggleSelect:()=>this.setState(st=>({ selecting:!st.selecting, sel:st.selecting ? {} : st.sel }), ()=>this.emitSel()),
+            selectLabel:s.selecting ? 'Done' : 'Select',
+            linkBtn:{ background:'transparent', border:'none', padding:'6px 4px', fontFamily:'var(--font-sans)', fontSize:'13px', fontWeight:600, color:'var(--color-accent)', cursor:'pointer', transition:'color var(--dur-fast) var(--ease-out)' },
+            selectBtn:{ ...btn, background: s.selecting ? 'var(--color-accent-soft)' : 'var(--color-surface-3)', borderColor: s.selecting ? 'var(--color-accent-line)' : 'var(--color-border)' },
+            smallBtn:btn, clearBtn:{ ...btn, opacity:noneAll ? 0.4 : 1, cursor:noneAll ? 'default' : 'pointer' }, clearDisabled:noneAll,
+            dangerBtn:{ ...btn, background:'transparent', borderColor:'rgba(201,122,106,.45)', color:'var(--color-danger)' },
+            scrollStyle: h > 0 ? { maxHeight:h + 'px', overflowY:'auto', paddingBottom:'2px' } : {},
+            treeRef:this.treeRef,
+            rows, onKey:this.onKey,
+            empty: rows.length === 0,
+            emptyLine: filtering ? 'No titles match. Clear the filters to see every folder.' : 'No Library folders yet.',
+            emptyStyle:{ padding:'48px 16px', textAlign:'center', fontFamily:'var(--font-sans)', fontSize:'15px', color:'var(--color-text-faint)', background:'var(--color-surface)', border:'1px solid var(--color-border-soft)', borderRadius:'var(--radius-md)' },
+            showBar, isManage:mode === 'manage',
+            barStyle:{ position:'sticky', bottom:'12px', zIndex:23, marginTop:'14px', display:'flex', alignItems:'center', flexWrap:'wrap', gap:'10px 12px', padding:'10px 14px', background:'var(--color-surface-2)', border:'1px solid var(--color-accent-line)', borderRadius:'var(--radius-md)', boxShadow:'0 10px 28px rgba(0,0,0,.4)' },
+            barCount: picked + (picked === 1 ? ' title picked' : ' titles picked'), barDetailIgnored:'',
+            barDetail: [fa.movies ? this.plural(fa.movies, 'movie') : '', fa.series ? fa.series + ' series' : ''].filter(Boolean).join(' · '),
+            onClearSel:()=>this.setState({ sel:{} }, ()=>this.emitSel()),
+            onBulkSync:()=>{ if (this.props.onSyncMany) this.props.onSyncMany(Object.keys(s.sel)); else this.toast('Opens the Sync for ' + this.plural(picked, 'picked title') + '.'); },
+            onOpenFolders:()=>{ if (this.props.onOpenFolders) this.props.onOpenFolders(); else this.toast('Opens Settings → Library folders.'); },
+            onBulkClear:()=>{ if (!noneAll) this.setState({ modal:{ kind:'clear', ids:selList.map(t=>t.id), busy:false } }); },
+            onBulkDelete:()=>this.setState({ modal:{ kind:'delete', ids:selList.map(t=>t.id), busy:false } }),
+            anyOpen: !!(s.openMenu || s.openDrop), closeAll:this.closeAll,
+            hasModal: !!s.modal && Object.keys(this.modalView()).length > 0, modal:this.modalView(), closeModal:()=>{ if (!(s.modal && s.modal.busy)) this.setState({ modal:null }); }, stop:(e)=>{ e.stopPropagation(); }, onConfirm:this.confirm,
+            hasToast: !!s.toast, toastText: s.toast ? s.toast.text : '',
+            toastStyle:{ position:'fixed', left:'50%', bottom:'28px', transform:'translateX(-50%)', zIndex:70, maxWidth:'calc(100% - 48px)', padding:'12px 18px', background:'var(--color-surface-3)', border:'1px solid ' + (s.toast && s.toast.tone === 'success' ? 'var(--color-success)' : 'var(--color-info)'), borderRadius:'var(--radius-md)', boxShadow:'0 10px 28px rgba(0,0,0,.45)', fontFamily:'var(--font-sans)', fontSize:'14px', color:'var(--color-text)', animation:'ffPop .18s var(--ease-out)' }
+          };
+        }
+      }
+    </script>
+  </body>
+</html>

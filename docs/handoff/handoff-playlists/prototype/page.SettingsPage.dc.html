@@ -1,0 +1,1455 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script src="./support.js"></script>
+  </head>
+  <body>
+    <x-dc>
+      <helmet>
+        <link rel="stylesheet" href="tokens.css" />
+      </helmet>
+      <div
+        data-screen-label="Settings"
+        style="height: 100%; overflow-y: auto; background: var(--color-bg-2)"
+      >
+        <div
+          style="
+            max-width: 780px;
+            margin: 0 auto;
+            padding: var(--space-6) var(--space-6) var(--space-8);
+          "
+        >
+          <div
+            style="
+              display: flex;
+              align-items: center;
+              gap: 16px;
+              margin-bottom: 6px;
+            "
+          >
+            <dc-import
+              name="prim.IconButton"
+              icon="back"
+              variant="outline"
+              size="42"
+              title="Back"
+              on-click="{{ settings.onBack }}"
+              hint-size="42px,42px"
+            ></dc-import>
+            <h1
+              style="
+                font-family: var(--font-serif);
+                font-weight: 600;
+                font-size: 30px;
+                color: var(--color-text);
+                margin: 0;
+                flex: 1;
+              "
+            >
+              Settings
+            </h1>
+          </div>
+          <p
+            style="
+              font-family: var(--font-sans);
+              font-size: 15px;
+              color: var(--color-text-faint);
+              margin: 0 0 30px 58px;
+            "
+          >
+            Manage your library, playback, and storage.
+          </p>
+
+          <!-- LIBRARY -->
+          <div
+            style="
+              font-family: var(--font-sans);
+              font-size: 12px;
+              font-weight: 700;
+              letter-spacing: 0.9px;
+              text-transform: uppercase;
+              color: var(--color-text-faint);
+              margin: 0 0 12px 2px;
+            "
+          >
+            Library
+          </div>
+          <div
+            style="
+              display: flex;
+              flex-direction: column;
+              gap: 8px;
+              margin-bottom: 32px;
+            "
+          >
+            <!-- Five rows: Add a title, Library folders (📁 — "The folders your
+                 movies and series are kept in.", onto /settings/folders),
+                 Manage library (☰ — "Edit, clear or delete any title in your
+                 library.", onto /settings/library, design log 47 Q4),
+                 Import from spreadsheet, Export to CSV -->
+            <sc-for
+              list="{{ settings.libraryActions }}"
+              as="a"
+              hint-placeholder-count="5"
+            >
+              <button
+                onClick="{{ a.onClick }}"
+                style="
+                  display: flex;
+                  align-items: center;
+                  gap: 14px;
+                  width: 100%;
+                  text-align: left;
+                  padding: 15px 16px;
+                  background: var(--color-surface);
+                  border: 1px solid var(--color-border-soft);
+                  border-radius: var(--radius-md);
+                  cursor: pointer;
+                "
+                style-hover="border-color:var(--color-accent-line);background:var(--color-surface-2)"
+              >
+                <span
+                  style="
+                    flex: 0 0 auto;
+                    display: grid;
+                    place-items: center;
+                    width: 38px;
+                    height: 38px;
+                    border-radius: 9px;
+                    background: var(--color-accent-soft);
+                    color: var(--color-accent);
+                    font-size: 18px;
+                    font-weight: 700;
+                  "
+                  >{{ a.glyph }}</span
+                >
+                <span style="flex: 1; min-width: 0">
+                  <span
+                    style="
+                      display: block;
+                      font-family: var(--font-sans);
+                      font-size: 16px;
+                      font-weight: 600;
+                      color: var(--color-text);
+                    "
+                    >{{ a.label }}</span
+                  >
+                  <span
+                    style="
+                      display: block;
+                      font-family: var(--font-sans);
+                      font-size: 13px;
+                      color: var(--color-text-faint);
+                      margin-top: 2px;
+                    "
+                    >{{ a.desc }}</span
+                  >
+                </span>
+                <span style="flex: 0 0 auto; color: var(--color-text-faint)"
+                  ><svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <path
+                      d="M9 5l7 7-7 7"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    /></svg
+                ></span>
+              </button>
+            </sc-for>
+          </div>
+
+          <!-- PLAYBACK -->
+          <div
+            style="
+              font-family: var(--font-sans);
+              font-size: 12px;
+              font-weight: 700;
+              letter-spacing: 0.9px;
+              text-transform: uppercase;
+              color: var(--color-text-faint);
+              margin: 0 0 12px 2px;
+            "
+          >
+            Playback
+          </div>
+          <div
+            style="
+              background: var(--color-surface);
+              border: 1px solid var(--color-border-soft);
+              border-radius: var(--radius-md);
+              padding: 20px;
+              margin-bottom: 32px;
+            "
+          >
+            <button
+              onClick="{{ settings.codecRow.onOpen }}"
+              style="
+                display: flex;
+                align-items: center;
+                gap: 14px;
+                width: 100%;
+                text-align: left;
+                padding: 4px 4px 0;
+                background: transparent;
+                border: none;
+                cursor: pointer;
+              "
+            >
+              <span
+                style="
+                  flex: 0 0 auto;
+                  display: grid;
+                  place-items: center;
+                  width: 38px;
+                  height: 38px;
+                  border-radius: 9px;
+                  background: var(--color-accent-soft);
+                  color: var(--color-accent);
+                "
+                ><svg width="19" height="19" viewBox="0 0 24 24" fill="none">
+                  <rect
+                    x="6"
+                    y="6"
+                    width="12"
+                    height="12"
+                    rx="2.5"
+                    stroke="currentColor"
+                    stroke-width="1.6"
+                  />
+                  <path
+                    d="M10 6V3M14 6V3M10 18v3M14 18v3M6 10H3M6 14H3M18 10h3M18 14h3"
+                    stroke="currentColor"
+                    stroke-width="1.6"
+                    stroke-linecap="round"
+                  /></svg
+              ></span>
+              <span style="flex: 1; min-width: 0">
+                <span
+                  style="
+                    display: block;
+                    font-family: var(--font-sans);
+                    font-size: 16px;
+                    font-weight: 600;
+                    color: var(--color-text);
+                  "
+                  >Codecs</span
+                >
+                <span
+                  style="
+                    display: block;
+                    font-family: var(--font-sans);
+                    font-size: 13px;
+                    color: var(--color-text-faint);
+                    margin-top: 2px;
+                  "
+                  >{{ settings.codecRow.summary }}</span
+                >
+              </span>
+              <span style="flex: 0 0 auto; color: var(--color-text-faint)"
+                ><svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                  <path
+                    d="M9 5l7 7-7 7"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  /></svg
+              ></span>
+            </button>
+
+            <div
+              style="
+                height: 1px;
+                background: var(--color-border-soft);
+                margin: 22px 0;
+              "
+            ></div>
+
+            <div
+              style="
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 16px;
+                padding: 12px 0 2px;
+              "
+            >
+              <div>
+                <div
+                  style="
+                    font-family: var(--font-sans);
+                    font-size: 15px;
+                    font-weight: 500;
+                    color: var(--color-text);
+                  "
+                >
+                  Preferred subtitle language
+                </div>
+                <div
+                  style="
+                    font-family: var(--font-sans);
+                    font-size: 13px;
+                    color: var(--color-text-faint);
+                    margin-top: 2px;
+                  "
+                >
+                  Which track to use whenever subtitles are shown.
+                </div>
+              </div>
+              <dc-import
+                name="mol.FilterDropdown"
+                value="{{ settings.subLang }}"
+                options="{{ settings.subLangOptions }}"
+                open="{{ settings.subLangOpen }}"
+                on-toggle="{{ settings.onToggleSubLang }}"
+                menu-width="200"
+                hint-size="160px,46px"
+              ></dc-import>
+            </div>
+
+            <div
+              style="
+                height: 1px;
+                background: var(--color-border-soft);
+                margin: 22px 0;
+              "
+            ></div>
+
+            <div
+              style="
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 16px;
+                padding: 12px 0 2px;
+              "
+            >
+              <div>
+                <div
+                  style="
+                    font-family: var(--font-sans);
+                    font-size: 15px;
+                    font-weight: 500;
+                    color: var(--color-text);
+                  "
+                >
+                  Preferred audio language
+                </div>
+                <div
+                  style="
+                    font-family: var(--font-sans);
+                    font-size: 13px;
+                    color: var(--color-text-faint);
+                    margin-top: 2px;
+                  "
+                >
+                  Which track to play when a movie has several.
+                </div>
+              </div>
+              <dc-import
+                name="mol.FilterDropdown"
+                value="{{ settings.audioLang }}"
+                options="{{ settings.audioLangOptions }}"
+                open="{{ settings.audioLangOpen }}"
+                on-toggle="{{ settings.onToggleAudioLang }}"
+                menu-width="200"
+                hint-size="160px,46px"
+              ></dc-import>
+            </div>
+          </div>
+
+          <!-- DISPLAY -->
+          <div
+            style="
+              font-family: var(--font-sans);
+              font-size: 12px;
+              font-weight: 700;
+              letter-spacing: 0.9px;
+              text-transform: uppercase;
+              color: var(--color-text-faint);
+              margin: 0 0 12px 2px;
+            "
+          >
+            Display
+          </div>
+          <div
+            style="
+              background: var(--color-surface);
+              border: 1px solid var(--color-border-soft);
+              border-radius: var(--radius-md);
+              padding: 20px;
+              margin-bottom: 32px;
+            "
+          >
+            <div
+              style="
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 16px;
+                padding: 12px 0 2px;
+              "
+            >
+              <div>
+                <div
+                  style="
+                    font-family: var(--font-sans);
+                    font-size: 15px;
+                    font-weight: 500;
+                    color: var(--color-text);
+                  "
+                >
+                  Ultrawide margins
+                </div>
+                <div
+                  style="
+                    font-family: var(--font-sans);
+                    font-size: 13px;
+                    color: var(--color-text-faint);
+                    margin-top: 2px;
+                  "
+                >
+                  Keep everything in the middle of a very wide screen, so the
+                  rows fit without turning your head. Smaller screens look the
+                  same either way.
+                </div>
+              </div>
+              <dc-import
+                name="prim.Toggle"
+                checked="{{ settings.ultrawideMargins }}"
+                on-toggle="{{ settings.onToggleUltrawide }}"
+                hint-size="46px,26px"
+              ></dc-import>
+            </div>
+
+            <div
+              style="
+                height: 1px;
+                background: var(--color-border-soft);
+                margin: 6px 0;
+              "
+            ></div>
+
+            <!-- Show video quality (design log 70): on by default. Off hides
+                 every poster's quality tag, nothing else (design log 73). In the app it
+                 follows Fill in ratings from TMDB and is not drawn until the
+                 settings read lands; no snackbar. -->
+            <div
+              style="
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 16px;
+                padding: 12px 0 2px;
+              "
+            >
+              <div>
+                <div
+                  style="
+                    font-family: var(--font-sans);
+                    font-size: 15px;
+                    font-weight: 500;
+                    color: var(--color-text);
+                  "
+                >
+                  Show video quality
+                </div>
+                <div
+                  style="
+                    font-family: var(--font-sans);
+                    font-size: 13px;
+                    color: var(--color-text-faint);
+                    margin-top: 2px;
+                  "
+                >
+                  Tag each poster with how sharp its video is: 4K, 1080p, 720p,
+                  480p or SD.
+                </div>
+              </div>
+              <dc-import
+                name="prim.Toggle"
+                checked="{{ settings.showVideoQuality }}"
+                on-toggle="{{ settings.onToggleShowQuality }}"
+                hint-size="46px,26px"
+              ></dc-import>
+            </div>
+
+            <div
+              style="
+                height: 1px;
+                background: var(--color-border-soft);
+                margin: 6px 0;
+              "
+            ></div>
+
+            <!-- First genre only (design log 81): off by default. On, each
+                 title shows only under its first genre, in one row and on one
+                 genre page. In the app it follows Show video quality and is
+                 not drawn until the settings read lands; no snackbar. -->
+            <div
+              style="
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 16px;
+                padding: 12px 0 2px;
+              "
+            >
+              <div>
+                <div
+                  style="
+                    font-family: var(--font-sans);
+                    font-size: 15px;
+                    font-weight: 500;
+                    color: var(--color-text);
+                  "
+                >
+                  First genre only
+                </div>
+                <div
+                  style="
+                    font-family: var(--font-sans);
+                    font-size: 13px;
+                    color: var(--color-text-faint);
+                    margin-top: 2px;
+                  "
+                >
+                  Show each title only under its first genre, so it sits in one
+                  row and on one genre page. Off, a title shows under every
+                  genre it's filed in.
+                </div>
+              </div>
+              <dc-import
+                name="prim.Toggle"
+                checked="{{ settings.leadGenreOnly }}"
+                on-toggle="{{ settings.onToggleLeadGenreOnly }}"
+                hint-size="46px,26px"
+              ></dc-import>
+            </div>
+
+            <div
+              style="
+                height: 1px;
+                background: var(--color-border-soft);
+                margin: 6px 0;
+              "
+            ></div>
+
+            <!-- Half-star rating filter (design log 83, Half-star bands): off
+                 by default. On, the Rating filter lists half-star chips (5,
+                 4.5 ... 0) where it otherwise lists whole stars (5, 4+ ...
+                 0+), and each Poster card prints its rating as a percent
+                 (87%) where it otherwise prints the score out of ten (8.7).
+                 One switch for Movies and Series. In the app it follows First
+                 genre only and is not drawn until the settings read lands;
+                 no snackbar. -->
+            <div
+              style="
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 16px;
+                padding: 12px 0 2px;
+              "
+            >
+              <div>
+                <div
+                  style="
+                    font-family: var(--font-sans);
+                    font-size: 15px;
+                    font-weight: 500;
+                    color: var(--color-text);
+                  "
+                >
+                  Half-star rating filter
+                </div>
+                <div
+                  style="
+                    font-family: var(--font-sans);
+                    font-size: 13px;
+                    color: var(--color-text-faint);
+                    margin-top: 2px;
+                  "
+                >
+                  Pick ratings by half stars, so 2.5 shows titles from 2.5 to
+                  2.9 stars, and show each poster's rating as a percent. Off,
+                  the filter picks whole stars and posters show the score out of
+                  ten.
+                </div>
+              </div>
+              <dc-import
+                name="prim.Toggle"
+                checked="{{ settings.halfStarBands }}"
+                on-toggle="{{ settings.onToggleHalfStarBands }}"
+                hint-size="46px,26px"
+              ></dc-import>
+            </div>
+
+            <div
+              style="
+                height: 1px;
+                background: var(--color-border-soft);
+                margin: 6px 0;
+              "
+            ></div>
+
+            <!-- Start on: which Library tab FamilyFlix opens on (design log
+                 49). Drawn whether or not the library holds a series; a
+                 press presses the pill and shows no snackbar. -->
+            <div
+              style="
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 16px;
+                padding: 12px 0 2px;
+              "
+            >
+              <div>
+                <div
+                  style="
+                    font-family: var(--font-sans);
+                    font-size: 15px;
+                    font-weight: 500;
+                    color: var(--color-text);
+                  "
+                >
+                  Start on
+                </div>
+                <div
+                  style="
+                    font-family: var(--font-sans);
+                    font-size: 13px;
+                    color: var(--color-text-faint);
+                    margin-top: 2px;
+                  "
+                >
+                  Which shelf FamilyFlix opens on. You can still switch between
+                  Movies, Series and Playlists at the top of the library.
+                </div>
+              </div>
+              <dc-import
+                name="mol.PillTabs"
+                label="Start on"
+                options="{{ settings.startTabOptions }}"
+                value="{{ settings.startTab }}"
+                on-change="{{ settings.onStartTab }}"
+                hint-size="300px,48px"
+              ></dc-import>
+            </div>
+          </div>
+
+          <!-- NETWORK -->
+          <div
+            style="
+              font-family: var(--font-sans);
+              font-size: 12px;
+              font-weight: 700;
+              letter-spacing: 0.9px;
+              text-transform: uppercase;
+              color: var(--color-text-faint);
+              margin: 0 0 12px 2px;
+            "
+          >
+            Network
+          </div>
+          <div
+            style="
+              background: var(--color-surface);
+              border: 1px solid var(--color-border-soft);
+              border-radius: var(--radius-md);
+              padding: 20px;
+              margin-bottom: 32px;
+            "
+          >
+            <div style="margin-bottom: 14px">
+              <div style="display: flex; align-items: center; gap: 9px">
+                <div
+                  style="
+                    font-family: var(--font-sans);
+                    font-size: 16px;
+                    font-weight: 600;
+                    color: var(--color-text);
+                  "
+                >
+                  The Movie Database (TMDB)
+                </div>
+                <span style="{{ settings.net.statusStyle }}"
+                  >{{ settings.net.statusLabel }}</span
+                >
+              </div>
+              <div
+                style="
+                  font-family: var(--font-sans);
+                  font-size: 13px;
+                  color: var(--color-text-faint);
+                  margin-top: 3px;
+                  max-width: 520px;
+                  line-height: 1.5;
+                  text-wrap: pretty;
+                "
+              >
+                The only part of FamilyFlix that goes online. Nothing is sent
+                about your household, just movie titles to look up posters and
+                synopses.
+              </div>
+            </div>
+
+            <div
+              style="
+                display: flex;
+                align-items: center;
+                gap: 10px;
+                margin-bottom: 8px;
+              "
+            >
+              <input
+                value="{{ settings.net.key }}"
+                onInput="{{ settings.net.onKey }}"
+                type="password"
+                placeholder="Paste your TMDB API key"
+                style="
+                  flex: 1;
+                  height: 46px;
+                  padding: 0 14px;
+                  background: var(--color-bg-2);
+                  border: 1px solid var(--color-border);
+                  border-radius: 9px;
+                  color: var(--color-text);
+                  font-family: var(--font-mono);
+                  font-size: 14px;
+                  letter-spacing: 2px;
+                  outline: none;
+                "
+              />
+              <dc-import
+                name="prim.Button"
+                label="{{ settings.net.testLabel }}"
+                variant="secondary"
+                size="md"
+                icon="none"
+                on-click="{{ settings.net.onTest }}"
+                hint-size="150px,50px"
+              ></dc-import>
+            </div>
+            <div
+              style="
+                font-family: var(--font-sans);
+                font-size: 13px;
+                color: var(--color-text-faint);
+                margin-bottom: 4px;
+              "
+            >
+              {{ settings.net.keyHint }}
+            </div>
+
+            <div
+              style="
+                height: 1px;
+                background: var(--color-border-soft);
+                margin: 20px 0 4px;
+              "
+            ></div>
+
+            <button
+              onClick="{{ settings.net.onSync }}"
+              style="
+                display: flex;
+                align-items: center;
+                gap: 14px;
+                width: 100%;
+                text-align: left;
+                padding: 15px 4px 4px;
+                background: transparent;
+                border: none;
+                cursor: pointer;
+              "
+            >
+              <span
+                style="
+                  flex: 0 0 auto;
+                  display: grid;
+                  place-items: center;
+                  width: 38px;
+                  height: 38px;
+                  border-radius: 9px;
+                  background: var(--color-accent-soft);
+                  color: var(--color-accent);
+                "
+                ><svg width="19" height="19" viewBox="0 0 24 24" fill="none">
+                  <path
+                    d="M20 11a8 8 0 10-2.3 5.7M20 5v6h-6"
+                    stroke="currentColor"
+                    stroke-width="1.9"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  /></svg
+              ></span>
+              <span style="flex: 1; min-width: 0">
+                <span
+                  style="
+                    display: block;
+                    font-family: var(--font-sans);
+                    font-size: 16px;
+                    font-weight: 600;
+                    color: var(--color-text);
+                  "
+                  >Sync metadata &amp; posters</span
+                >
+                <span
+                  style="
+                    display: block;
+                    font-family: var(--font-sans);
+                    font-size: 13px;
+                    color: var(--color-text-faint);
+                    margin-top: 2px;
+                  "
+                  >{{ settings.net.syncDesc }}</span
+                >
+              </span>
+              <span style="flex: 0 0 auto; color: var(--color-text-faint)"
+                ><svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                  <path
+                    d="M9 5l7 7-7 7"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  /></svg
+              ></span>
+            </button>
+          </div>
+
+          <!-- STORAGE -->
+          <div
+            style="
+              font-family: var(--font-sans);
+              font-size: 12px;
+              font-weight: 700;
+              letter-spacing: 0.9px;
+              text-transform: uppercase;
+              color: var(--color-text-faint);
+              margin: 0 0 12px 2px;
+            "
+          >
+            Storage
+          </div>
+          <div
+            style="
+              background: var(--color-surface);
+              border: 1px solid var(--color-border-soft);
+              border-radius: var(--radius-md);
+              padding: 20px;
+              margin-bottom: 32px;
+              display: flex;
+              flex-direction: column;
+              gap: 18px;
+            "
+          >
+            <div
+              style="
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 16px;
+              "
+            >
+              <div style="min-width: 0">
+                <div
+                  style="
+                    font-family: var(--font-sans);
+                    font-size: 16px;
+                    font-weight: 600;
+                    color: var(--color-text);
+                  "
+                >
+                  Managed media folder
+                </div>
+                <div
+                  style="
+                    font-family: var(--font-mono);
+                    font-size: 13px;
+                    color: var(--color-text-faint);
+                    margin-top: 4px;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                    white-space: nowrap;
+                  "
+                >
+                  {{ settings.mediaFolder }}
+                </div>
+              </div>
+              <button
+                style="
+                  flex: 0 0 auto;
+                  height: 40px;
+                  padding: 0 18px;
+                  background: var(--color-surface-3);
+                  border: 1px solid var(--color-border);
+                  border-radius: 8px;
+                  color: var(--color-text);
+                  font-family: var(--font-sans);
+                  font-size: 14px;
+                  font-weight: 600;
+                  cursor: pointer;
+                "
+                style-hover="background:var(--color-border)"
+              >
+                Open folder
+              </button>
+            </div>
+            <div
+              style="
+                display: flex;
+                align-items: center;
+                gap: 10px;
+                font-family: var(--font-sans);
+                font-size: 14px;
+                color: var(--color-text-dim);
+              "
+            >
+              <span style="font-weight: 700; color: var(--color-text)"
+                >{{ settings.spaceUsed }}</span
+              >of movies<span style="color: var(--color-text-faint)">·</span>{{
+              settings.titleCount }}
+            </div>
+
+            <div
+              style="
+                height: 1px;
+                background: var(--color-border-soft);
+                margin: 4px 0;
+              "
+            ></div>
+
+            <!-- Factory reset: a control, not a read — drawn before the report
+                 lands, and in a browser too. Reset… opens the Reset dialog. -->
+            <div
+              style="
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 16px;
+                padding: 12px 0 2px;
+              "
+            >
+              <div style="min-width: 0">
+                <div
+                  style="
+                    font-family: var(--font-sans);
+                    font-size: 15px;
+                    font-weight: 500;
+                    color: var(--color-text);
+                  "
+                >
+                  Factory reset
+                </div>
+                <div
+                  style="
+                    font-family: var(--font-sans);
+                    font-size: 13px;
+                    color: var(--color-text-faint);
+                    margin-top: 2px;
+                  "
+                >
+                  Erase every title, watch history and setting, and empty the
+                  media folder. Your own folders are not touched.
+                </div>
+              </div>
+              <button
+                onClick="{{ settings.reset.onOpen }}"
+                style="
+                  flex: 0 0 auto;
+                  height: 40px;
+                  padding: 0 18px;
+                  background: transparent;
+                  border: 1px solid var(--color-border);
+                  border-radius: 8px;
+                  color: var(--color-danger);
+                  font-family: var(--font-sans);
+                  font-size: 14px;
+                  font-weight: 600;
+                  cursor: pointer;
+                "
+                style-hover="background:rgba(201,122,106,.12);border-color:var(--color-danger)"
+              >
+                Reset…
+              </button>
+            </div>
+          </div>
+
+          <!-- ABOUT -->
+          <div
+            style="
+              font-family: var(--font-sans);
+              font-size: 12px;
+              font-weight: 700;
+              letter-spacing: 0.9px;
+              text-transform: uppercase;
+              color: var(--color-text-faint);
+              margin: 0 0 12px 2px;
+            "
+          >
+            About
+          </div>
+          <div
+            style="
+              background: var(--color-surface);
+              border: 1px solid var(--color-border-soft);
+              border-radius: var(--radius-md);
+              overflow: hidden;
+            "
+          >
+            <!-- software update row -->
+            <div
+              style="
+                display: flex;
+                align-items: center;
+                gap: 16px;
+                padding: 18px 20px;
+              "
+            >
+              <div
+                style="
+                  flex: 0 0 auto;
+                  display: grid;
+                  place-items: center;
+                  width: 42px;
+                  height: 42px;
+                  border-radius: 10px;
+                  background: var(--color-surface-2);
+                  border: 1px solid var(--color-border);
+                  color: var(--color-text-dim);
+                "
+              >
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                  <path
+                    d="M12 16V4m0 0L8 8m4-4l4 4M5 20h14"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </div>
+              <div style="flex: 1; min-width: 0">
+                <div
+                  style="
+                    font-family: var(--font-sans);
+                    font-size: 16px;
+                    font-weight: 600;
+                    color: var(--color-text);
+                  "
+                >
+                  Software update
+                </div>
+                <sc-if
+                  value="{{ settings.updateOffered }}"
+                  hint-placeholder-val="{{ true }}"
+                >
+                  <div
+                    style="
+                      font-family: var(--font-sans);
+                      font-size: 13px;
+                      color: var(--color-accent);
+                      margin-top: 2px;
+                    "
+                  >
+                    Version {{ settings.updateVersion }} is available to
+                    install.
+                  </div>
+                </sc-if>
+                <sc-if
+                  value="{{ settings.updating }}"
+                  hint-placeholder-val="{{ false }}"
+                >
+                  <div
+                    style="
+                      font-family: var(--font-sans);
+                      font-size: 13px;
+                      color: var(--color-text-dim);
+                      margin-top: 2px;
+                    "
+                  >
+                    Installing and restarting…
+                  </div>
+                </sc-if>
+                <sc-if
+                  value="{{ settings.updateIdleLine }}"
+                  hint-placeholder-val="{{ false }}"
+                >
+                  <div
+                    style="
+                      font-family: var(--font-sans);
+                      font-size: 13px;
+                      color: var(--color-text-faint);
+                      margin-top: 2px;
+                    "
+                  >
+                    You’re up to date. {{ settings.lastCheckedLabel }}
+                  </div>
+                </sc-if>
+              </div>
+              <sc-if
+                value="{{ settings.updateOffered }}"
+                hint-placeholder-val="{{ true }}"
+              >
+                <div style="flex: 0 0 auto">
+                  <dc-import
+                    name="prim.Button"
+                    label="Update now"
+                    variant="primary"
+                    size="md"
+                    icon="none"
+                    on-click="{{ settings.onUpdate }}"
+                    hint-size="120px,44px"
+                  ></dc-import>
+                </div>
+              </sc-if>
+              <sc-if
+                value="{{ settings.updating }}"
+                hint-placeholder-val="{{ false }}"
+              >
+                <div style="flex: 0 0 auto">
+                  <dc-import
+                    name="prim.Button"
+                    label="Updating…"
+                    variant="primary"
+                    size="md"
+                    icon="none"
+                    disabled="{{ true }}"
+                    hint-size="120px,44px"
+                  ></dc-import>
+                </div>
+              </sc-if>
+              <sc-if
+                value="{{ settings.updateChecking }}"
+                hint-placeholder-val="{{ false }}"
+              >
+                <div style="flex: 0 0 auto">
+                  <dc-import
+                    name="prim.Button"
+                    label="Checking…"
+                    variant="secondary"
+                    size="md"
+                    icon="none"
+                    disabled="{{ true }}"
+                    hint-size="150px,44px"
+                  ></dc-import>
+                </div>
+              </sc-if>
+              <sc-if
+                value="{{ settings.updateIdle }}"
+                hint-placeholder-val="{{ false }}"
+              >
+                <div style="flex: 0 0 auto">
+                  <dc-import
+                    name="prim.Button"
+                    label="Check for updates"
+                    variant="secondary"
+                    size="md"
+                    icon="none"
+                    on-click="{{ settings.onCheckUpdates }}"
+                    hint-size="150px,44px"
+                  ></dc-import>
+                </div>
+              </sc-if>
+            </div>
+
+            <div
+              style="height: 1px; background: var(--color-border-soft)"
+            ></div>
+
+            <!-- brand / version row -->
+            <div
+              style="
+                display: flex;
+                align-items: center;
+                gap: 12px;
+                padding: 16px 20px;
+              "
+            >
+              <div style="display: flex; align-items: baseline; gap: 1px">
+                <span
+                  style="
+                    font-family: var(--font-serif);
+                    font-weight: 700;
+                    font-size: 18px;
+                    color: var(--color-text);
+                  "
+                  >Family</span
+                ><span
+                  style="
+                    font-family: var(--font-serif);
+                    font-weight: 700;
+                    font-size: 18px;
+                    color: var(--color-accent);
+                  "
+                  >Flix</span
+                >
+              </div>
+              <span
+                style="
+                  font-family: var(--font-mono);
+                  font-size: 13px;
+                  color: var(--color-text-faint);
+                "
+                >{{ settings.version }}</span
+              >
+              <span style="flex: 1"></span>
+              <span
+                style="
+                  font-family: var(--font-sans);
+                  font-size: 13px;
+                  color: var(--color-text-faint);
+                "
+                >Offline · local-only · no account</span
+              >
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============================= RESET DIALOG (ResetDialog) =============================
+           On Modal: the scrim, the card, the icon tile, the heading and the ✕.
+           Focus lands on the card, not a button, so Enter alone erases nothing.
+           No type-to-confirm. -->
+      <sc-if
+        value="{{ settings.reset.open }}"
+        hint-placeholder-val="{{ false }}"
+      >
+        <div
+          onClick="{{ settings.reset.onClose }}"
+          style="
+            position: absolute;
+            inset: 0;
+            z-index: 90;
+            display: grid;
+            place-items: center;
+            background: var(--color-scrim);
+            backdrop-filter: blur(4px);
+            animation: ffFade 0.18s ease;
+            padding: 24px;
+          "
+        >
+          <div
+            onClick="{{ settings.reset.stopProp }}"
+            data-screen-label="Reset"
+            tabindex="-1"
+            style="
+              width: 520px;
+              max-width: 100%;
+              background: var(--color-surface-2);
+              border: 1px solid var(--color-border);
+              border-radius: var(--radius-lg);
+              box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
+              overflow: hidden;
+              animation: ffPop 0.2s ease;
+            "
+          >
+            <div style="padding: 28px 28px 0">
+              <div style="display: flex; align-items: flex-start; gap: 14px">
+                <div
+                  style="
+                    flex: 0 0 auto;
+                    width: 44px;
+                    height: 44px;
+                    border-radius: 12px;
+                    background: var(--color-accent-soft);
+                    border: 1px solid var(--color-accent-line);
+                    display: grid;
+                    place-items: center;
+                    color: var(--color-accent);
+                  "
+                >
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                    <path
+                      d="M12 3.5l9 16H3l9-16z"
+                      stroke="currentColor"
+                      stroke-width="1.8"
+                      stroke-linejoin="round"
+                    />
+                    <path
+                      d="M12 10v4"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                    />
+                    <circle cx="12" cy="17" r="1.1" fill="currentColor" />
+                  </svg>
+                </div>
+                <div style="flex: 1">
+                  <h2
+                    style="
+                      font-family: var(--font-serif);
+                      font-weight: 600;
+                      font-size: 24px;
+                      color: var(--color-text);
+                      margin: 0;
+                    "
+                  >
+                    Erase everything?
+                  </h2>
+                  <p
+                    style="
+                      font-family: var(--font-sans);
+                      font-size: 14px;
+                      color: var(--color-text-faint);
+                      margin: 4px 0 0;
+                    "
+                  >
+                    This can’t be undone.
+                  </p>
+                </div>
+                <button
+                  onClick="{{ settings.reset.onClose }}"
+                  style="
+                    flex: 0 0 auto;
+                    display: grid;
+                    place-items: center;
+                    width: 34px;
+                    height: 34px;
+                    background: transparent;
+                    border: none;
+                    border-radius: 8px;
+                    color: var(--color-text-faint);
+                    cursor: pointer;
+                    font-size: 16px;
+                  "
+                  style-hover="background:var(--color-surface-3);color:var(--color-text-dim)"
+                >
+                  ✕
+                </button>
+              </div>
+            </div>
+
+            <div
+              style="
+                padding: 22px 28px 28px;
+                display: flex;
+                flex-direction: column;
+                gap: 20px;
+              "
+            >
+              <div>
+                <div
+                  style="
+                    font-family: var(--font-sans);
+                    font-size: 13px;
+                    font-weight: 600;
+                    color: var(--color-text-dim);
+                    margin-bottom: 6px;
+                  "
+                >
+                  What goes
+                </div>
+                <ul
+                  style="
+                    margin: 0;
+                    padding-left: 20px;
+                    font-family: var(--font-sans);
+                    font-size: 14px;
+                    line-height: 1.6;
+                    color: var(--color-text-dim);
+                  "
+                >
+                  <li>
+                    Every title, with its watch history, ratings and hearts
+                  </li>
+                  <li>The library folders list</li>
+                  <li>Every setting, the TMDB key included</li>
+                  <li>Everything in the media folder</li>
+                  <li>An uploaded playback component</li>
+                </ul>
+              </div>
+              <div>
+                <div
+                  style="
+                    font-family: var(--font-sans);
+                    font-size: 13px;
+                    font-weight: 600;
+                    color: var(--color-text-dim);
+                    margin-bottom: 6px;
+                  "
+                >
+                  What stays
+                </div>
+                <ul
+                  style="
+                    margin: 0;
+                    padding-left: 20px;
+                    font-family: var(--font-sans);
+                    font-size: 14px;
+                    line-height: 1.6;
+                    color: var(--color-text-dim);
+                  "
+                >
+                  <li>Your library folders and every file in them</li>
+                  <li>
+                    Each library folder’s _meta sheet: scanning the folder again
+                    brings its titles back as they were (delete _meta first to
+                    start clean)
+                  </li>
+                  <li>Your exports</li>
+                  <li>FamilyFlix itself</li>
+                </ul>
+              </div>
+
+              <sc-if
+                value="{{ settings.reset.refused }}"
+                hint-placeholder-val="{{ false }}"
+              >
+                <div
+                  style="
+                    font-family: var(--font-sans);
+                    font-size: 13px;
+                    color: var(--color-danger);
+                  "
+                >
+                  {{ settings.reset.refusal }}
+                </div>
+              </sc-if>
+
+              <div
+                style="
+                  display: flex;
+                  align-items: center;
+                  gap: 12px;
+                  margin-top: 4px;
+                "
+              >
+                <dc-import
+                  name="prim.Button"
+                  label="{{ settings.reset.eraseLabel }}"
+                  variant="danger"
+                  size="md"
+                  icon="none"
+                  disabled="{{ settings.reset.resetting }}"
+                  on-click="{{ settings.reset.onErase }}"
+                  hint-size="170px,50px"
+                ></dc-import>
+                <dc-import
+                  name="prim.Button"
+                  label="Cancel"
+                  variant="secondary"
+                  size="md"
+                  icon="none"
+                  on-click="{{ settings.reset.onClose }}"
+                  hint-size="110px,50px"
+                ></dc-import>
+              </div>
+            </div>
+          </div>
+        </div>
+      </sc-if>
+    </x-dc>
+    <script
+      type="text/x-dc"
+      data-dc-script
+      data-props='{"$preview":{"width":900,"height":820},"settings":{"editor":null,"tsType":"SettingsModel"}}'
+    ></script>
+  </body>
+</html>

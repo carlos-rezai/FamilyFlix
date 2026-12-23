@@ -1,0 +1,266 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script src="./support.js"></script>
+  </head>
+  <body>
+    <x-dc>
+      <helmet>
+        <link rel="stylesheet" href="tokens.css" />
+      </helmet>
+      <!-- Playlist page (Playlists, step 71): one playlist, opened from the Playlists tab, a
+           Continue card or Settings: Back returns to where it was opened. The Season page's
+           shape: a sticky tinted backdrop, a back button, the name as the page title with PLAYLIST
+           as its eyebrow, the play button at the right, then a line of meta, the Loop toggle and
+           Add titles, and the items in playing order. A playlist with no items shows its empty
+           state instead of Play. -->
+      <div
+        data-screen-label="Playlist"
+        style="
+          position: relative;
+          height: 100%;
+          overflow-y: auto;
+          background: var(--color-bg);
+        "
+      >
+        <div
+          aria-hidden="true"
+          style="
+            position: sticky;
+            top: 0;
+            height: 100vh;
+            margin-bottom: -100vh;
+            overflow: hidden;
+          "
+        >
+          <div style="{{ pl.backdropStyle }}"></div>
+          <div
+            style="
+              position: absolute;
+              inset: 0;
+              background:
+                linear-gradient(
+                  180deg,
+                  rgba(20, 17, 13, 0.7) 0%,
+                  rgba(20, 17, 13, 0.88) 50%,
+                  var(--color-bg) 100%
+                ),
+                var(--color-accent-soft);
+            "
+          ></div>
+        </div>
+        <div
+          style="
+            position: relative;
+            z-index: 10;
+            max-width: 980px;
+            margin: 0 auto;
+            padding: var(--space-6) var(--space-6) var(--space-8);
+          "
+        >
+          <div
+            style="
+              display: flex;
+              align-items: center;
+              gap: 16px;
+              margin-bottom: 8px;
+            "
+          >
+            <dc-import
+              name="prim.IconButton"
+              icon="back"
+              variant="outline"
+              size="42"
+              title="Back to playlists"
+              on-click="{{ pl.onBack }}"
+              hint-size="42px,42px"
+            ></dc-import>
+            <div style="flex: 1; min-width: 0">
+              <div
+                style="
+                  font-family: var(--font-sans);
+                  font-size: 13px;
+                  font-weight: 600;
+                  letter-spacing: 0.4px;
+                  text-transform: uppercase;
+                  color: var(--color-text-faint);
+                "
+              >
+                Playlist
+              </div>
+              <h1
+                style="
+                  font-family: var(--font-serif);
+                  font-weight: 600;
+                  font-size: 30px;
+                  color: var(--color-text);
+                  margin: 2px 0 0;
+                  overflow: hidden;
+                  text-overflow: ellipsis;
+                  white-space: nowrap;
+                "
+              >
+                {{ pl.name }}
+              </h1>
+            </div>
+            <sc-if value="{{ pl.hasItems }}" hint-placeholder-val="{{ true }}">
+              <dc-import
+                name="prim.Button"
+                label="{{ pl.playLabel }}"
+                variant="primary"
+                size="md"
+                icon="play"
+                on-click="{{ pl.onPlay }}"
+                hint-size="220px,50px"
+              ></dc-import>
+            </sc-if>
+            <div style="position: relative; flex: 0 0 auto">
+              <dc-import
+                name="prim.IconButton"
+                icon="more"
+                size="42"
+                variant="outline"
+                active="{{ pl.menuOpen }}"
+                title="More for this playlist"
+                on-click="{{ pl.onToggleMenu }}"
+                hint-size="42px,42px"
+              ></dc-import>
+              <dc-import
+                name="mol.ActionMenu"
+                open="{{ pl.menuOpen }}"
+                items="{{ pl.menuItems }}"
+                align="right"
+                width="220"
+                on-close="{{ pl.onCloseMenu }}"
+              ></dc-import>
+            </div>
+          </div>
+          <div
+            style="
+              display: flex;
+              align-items: center;
+              gap: 12px;
+              margin: 0 0 22px 58px;
+              flex-wrap: wrap;
+            "
+          >
+            <span
+              style="
+                font-family: var(--font-sans);
+                font-size: 15px;
+                color: var(--color-text-faint);
+              "
+              >{{ pl.meta }}</span
+            >
+            <span style="flex: 1"></span>
+            <button
+              type="button"
+              aria-pressed="{{ pl.loopPressed }}"
+              title="{{ pl.loopTip }}"
+              onClick="{{ pl.onToggleLoop }}"
+              style="{{ pl.loopStyle }}"
+              style-hover="border-color:var(--color-accent-line);color:var(--color-accent)"
+              style-focus-visible="outline:none;box-shadow:0 0 0 3px var(--color-focus-ring)"
+            >
+              <dc-import
+                name="prim.Icon"
+                icon="repeat"
+                size="16"
+                hint-size="16px,16px"
+              ></dc-import>
+              <span>Loop</span>
+            </button>
+            <dc-import
+              name="prim.Button"
+              label="Add titles"
+              variant="secondary"
+              size="md"
+              icon="none"
+              on-click="{{ pl.onAdd }}"
+              hint-size="120px,44px"
+            ></dc-import>
+          </div>
+
+          <sc-if value="{{ pl.hasItems }}" hint-placeholder-val="{{ true }}">
+            <div
+              style="display: flex; flex-direction: column; gap: var(--space-3)"
+            >
+              <sc-for list="{{ pl.items }}" as="it" hint-placeholder-count="3">
+                <dc-import
+                  name="mol.PlaylistItemRow"
+                  item="{{ it.row }}"
+                  menu-open="{{ it.menuOpen }}"
+                  menu-items="{{ it.menuItems }}"
+                  on-open="{{ it.open }}"
+                  on-toggle-menu="{{ it.toggleMenu }}"
+                  on-close-menu="{{ it.closeMenu }}"
+                  hint-size="100%,96px"
+                ></dc-import>
+              </sc-for>
+            </div>
+            <div
+              style="
+                margin-top: 14px;
+                font-family: var(--font-sans);
+                font-size: 14px;
+                color: var(--color-text-faint);
+              "
+            >
+              {{ pl.footnote }}
+            </div>
+          </sc-if>
+          <sc-if value="{{ pl.empty }}" hint-placeholder-val="{{ false }}">
+            <div
+              style="
+                padding: 56px 24px;
+                text-align: center;
+                border: 1px dashed var(--color-border);
+                border-radius: var(--radius-lg);
+                background: var(--color-surface);
+              "
+            >
+              <div
+                style="
+                  font-family: var(--font-serif);
+                  font-size: 24px;
+                  color: var(--color-text-dim);
+                  margin-bottom: 8px;
+                "
+              >
+                Nothing in this playlist yet
+              </div>
+              <div
+                style="
+                  font-family: var(--font-sans);
+                  font-size: 15px;
+                  color: var(--color-text-faint);
+                  max-width: 440px;
+                  margin: 0 auto 20px;
+                "
+              >
+                Add movies, whole series or single seasons. They play in the
+                order you list them.
+              </div>
+              <dc-import
+                name="prim.Button"
+                label="Add titles"
+                variant="primary"
+                size="md"
+                icon="none"
+                on-click="{{ pl.onAdd }}"
+                hint-size="130px,50px"
+              ></dc-import>
+            </div>
+          </sc-if>
+        </div>
+      </div>
+    </x-dc>
+    <script
+      type="text/x-dc"
+      data-dc-script
+      data-props='{"$preview":{"width":1100,"height":800},"pl":{"editor":null,"tsType":"PlaylistPageModel"}}'
+    ></script>
+  </body>
+</html>
