@@ -34,7 +34,6 @@ import {
   Title,
   Genres,
   ActionRow,
-  WatchedMenu,
   Progress,
   SynopsisWrap,
   DetailMessage,
@@ -42,6 +41,7 @@ import {
   SeasonsHeading,
   SeasonsGrid,
 } from './SeriesDetail.styles';
+import { WatchedMenu } from '../watchedMenu.styles';
 
 /** The synopsis measure, from `page.SeriesPage.dc.html`. */
 const SYNOPSIS_LINES = 4;

@@ -18,7 +18,6 @@ import {
   CountRow,
   CountText,
   Spacer,
-  WatchedMenu,
   WatchedPill,
   Caret,
   EpisodeList,
@@ -28,6 +27,7 @@ import {
   SkeletonRow,
   Message,
 } from './SeasonEpisodes.styles';
+import { WatchedMenu } from '../watchedMenu.styles';
 
 /** Back's name here: it goes to the series, the page's **Landing**. */
 const BACK_LABEL = 'Back to series';

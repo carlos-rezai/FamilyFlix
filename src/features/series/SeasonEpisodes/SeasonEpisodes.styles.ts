@@ -1,7 +1,6 @@
 import styled from 'styled-components';
 
-import { LoadMessage, Menu } from '@/components';
-import { Panel } from '@/components/Menu/Menu.styles';
+import { LoadMessage } from '@/components';
 import { Skeleton } from '@/primitives';
 import { controlStates } from '@/styles/interactionStates/interactionStates';
 
@@ -45,16 +44,6 @@ export const CountText = styled.span`
 
 export const Spacer = styled.span`
   flex: 1;
-`;
-
-/** The **Watched menu**: 240px at least, 6px under its pill. */
-export const WatchedMenu = styled(Menu)`
-  flex: 0 0 auto;
-
-  ${Panel} {
-    top: calc(100% + 6px);
-    min-width: 240px;
-  }
 `;
 
 /** The **Watched ▾** pill — a **Control**, signalling with colour. */
