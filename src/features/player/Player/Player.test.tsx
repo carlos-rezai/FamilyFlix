@@ -10,6 +10,7 @@ import { ThemeProvider } from 'styled-components';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 import { PlayerScreen } from '../PlayerScreen/PlayerScreen';
+import { SnackbarProvider } from '@/App/SnackbarProvider/SnackbarProvider';
 import { theme } from '@/styles/theme';
 import { useGoBack } from '@/hooks/useGoBack/useGoBack';
 import type { Cue, Movie, PlaybackRead } from '@/types';
@@ -233,20 +234,22 @@ function watchWrites(): {
 function renderScreen() {
   return render(
     <ThemeProvider theme={theme}>
-      <MemoryRouter
-        initialEntries={['/movie/m1', '/movie/m1/play']}
-        initialIndex={1}
-      >
-        <LocationProbe />
-        <Routes>
-          <Route path="/" element={<span>Browse home</span>} />
-          <Route path="/movie/:id" element={<span>Movie page</span>} />
-          <Route
-            path="/movie/:id/play"
-            element={<PlayerScreen playable={{ kind: 'movie', id: 'm1' }} />}
-          />
-        </Routes>
-      </MemoryRouter>
+      <SnackbarProvider>
+        <MemoryRouter
+          initialEntries={['/movie/m1', '/movie/m1/play']}
+          initialIndex={1}
+        >
+          <LocationProbe />
+          <Routes>
+            <Route path="/" element={<span>Browse home</span>} />
+            <Route path="/movie/:id" element={<span>Movie page</span>} />
+            <Route
+              path="/movie/:id/play"
+              element={<PlayerScreen playable={{ kind: 'movie', id: 'm1' }} />}
+            />
+          </Routes>
+        </MemoryRouter>
+      </SnackbarProvider>
     </ThemeProvider>
   );
 }
@@ -2123,20 +2126,24 @@ describe('Player — leaving is a history step', () => {
   async function renderJourney(entries: string[]) {
     const view = render(
       <ThemeProvider theme={theme}>
-        <MemoryRouter
-          initialEntries={entries}
-          initialIndex={entries.length - 1}
-        >
-          <LocationProbe />
-          <Routes>
-            <Route path="/" element={<span>Browse home</span>} />
-            <Route path="/movie/:id" element={<MoviePageStub />} />
-            <Route
-              path="/movie/:id/play"
-              element={<PlayerScreen playable={{ kind: 'movie', id: 'm1' }} />}
-            />
-          </Routes>
-        </MemoryRouter>
+        <SnackbarProvider>
+          <MemoryRouter
+            initialEntries={entries}
+            initialIndex={entries.length - 1}
+          >
+            <LocationProbe />
+            <Routes>
+              <Route path="/" element={<span>Browse home</span>} />
+              <Route path="/movie/:id" element={<MoviePageStub />} />
+              <Route
+                path="/movie/:id/play"
+                element={
+                  <PlayerScreen playable={{ kind: 'movie', id: 'm1' }} />
+                }
+              />
+            </Routes>
+          </MemoryRouter>
+        </SnackbarProvider>
       </ThemeProvider>
     );
     await waitFor(() => picture(view.container));

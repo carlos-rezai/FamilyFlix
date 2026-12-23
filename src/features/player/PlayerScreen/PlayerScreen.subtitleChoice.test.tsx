@@ -11,6 +11,7 @@ import { ThemeProvider } from 'styled-components';
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 
 import PlayerPage from '@/pages/PlayerPage/PlayerPage';
+import { SnackbarProvider } from '@/App/SnackbarProvider/SnackbarProvider';
 import { theme } from '@/styles/theme';
 import type {
   Cue,
@@ -256,23 +257,25 @@ afterEach(() => {
 function renderScreen() {
   return render(
     <ThemeProvider theme={theme}>
-      <MemoryRouter
-        initialEntries={['/series/harbor/season/2', '/episode/e24/play']}
-        initialIndex={1}
-      >
-        <LocationProbe />
-        <Routes>
-          <Route
-            path="/series/:id/season/:n"
-            element={<Link to="/movie/m1/play">Play the film</Link>}
-          />
-          <Route path="/movie/:id/play" element={<PlayerPage />} />
-          <Route
-            path="/episode/:id/play"
-            element={<PlayerPage kind="episode" />}
-          />
-        </Routes>
-      </MemoryRouter>
+      <SnackbarProvider>
+        <MemoryRouter
+          initialEntries={['/series/harbor/season/2', '/episode/e24/play']}
+          initialIndex={1}
+        >
+          <LocationProbe />
+          <Routes>
+            <Route
+              path="/series/:id/season/:n"
+              element={<Link to="/movie/m1/play">Play the film</Link>}
+            />
+            <Route path="/movie/:id/play" element={<PlayerPage />} />
+            <Route
+              path="/episode/:id/play"
+              element={<PlayerPage kind="episode" />}
+            />
+          </Routes>
+        </MemoryRouter>
+      </SnackbarProvider>
     </ThemeProvider>
   );
 }

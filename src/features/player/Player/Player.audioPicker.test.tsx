@@ -11,6 +11,7 @@ import { ThemeProvider } from 'styled-components';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 import { PlayerScreen } from '../PlayerScreen/PlayerScreen';
+import { SnackbarProvider } from '@/App/SnackbarProvider/SnackbarProvider';
 import { theme } from '@/styles/theme';
 import type {
   AudioTrack,
@@ -196,20 +197,22 @@ afterEach(() => {
 function renderScreen() {
   return render(
     <ThemeProvider theme={theme}>
-      <MemoryRouter
-        initialEntries={['/', `/movie/${MOVIE_ID}/play`]}
-        initialIndex={1}
-      >
-        <Routes>
-          <Route path="/" element={<span>Browse home</span>} />
-          <Route
-            path="/movie/:id/play"
-            element={
-              <PlayerScreen playable={{ kind: 'movie', id: MOVIE_ID }} />
-            }
-          />
-        </Routes>
-      </MemoryRouter>
+      <SnackbarProvider>
+        <MemoryRouter
+          initialEntries={['/', `/movie/${MOVIE_ID}/play`]}
+          initialIndex={1}
+        >
+          <Routes>
+            <Route path="/" element={<span>Browse home</span>} />
+            <Route
+              path="/movie/:id/play"
+              element={
+                <PlayerScreen playable={{ kind: 'movie', id: MOVIE_ID }} />
+              }
+            />
+          </Routes>
+        </MemoryRouter>
+      </SnackbarProvider>
     </ThemeProvider>
   );
 }

@@ -4,6 +4,7 @@ import { ThemeProvider } from 'styled-components';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 import PlayerPage from './PlayerPage';
+import { SnackbarProvider } from '@/App/SnackbarProvider/SnackbarProvider';
 import { theme } from '@/styles/theme';
 import { makeMovie } from '@/test-support/makeMovie/makeMovie';
 import { okResponse } from '@/test-support/fakeResponse/fakeResponse';
@@ -29,15 +30,17 @@ afterEach(() => {
 function renderAt(entry: string, kind?: 'movie' | 'episode') {
   return render(
     <ThemeProvider theme={theme}>
-      <MemoryRouter initialEntries={[entry]}>
-        <Routes>
-          <Route path="/movie/:id/play" element={<PlayerPage />} />
-          <Route
-            path="/episode/:id/play"
-            element={<PlayerPage kind={kind} />}
-          />
-        </Routes>
-      </MemoryRouter>
+      <SnackbarProvider>
+        <MemoryRouter initialEntries={[entry]}>
+          <Routes>
+            <Route path="/movie/:id/play" element={<PlayerPage />} />
+            <Route
+              path="/episode/:id/play"
+              element={<PlayerPage kind={kind} />}
+            />
+          </Routes>
+        </MemoryRouter>
+      </SnackbarProvider>
     </ThemeProvider>
   );
 }

@@ -4,6 +4,7 @@ import { ThemeProvider } from 'styled-components';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 import { PlayerScreen } from '../PlayerScreen/PlayerScreen';
+import { SnackbarProvider } from '@/App/SnackbarProvider/SnackbarProvider';
 import { theme } from '@/styles/theme';
 import type { Movie } from '@/types';
 import {
@@ -87,19 +88,21 @@ function answerPlaybackWith(playback: () => Response): void {
 function renderScreen() {
   return render(
     <ThemeProvider theme={theme}>
-      <MemoryRouter
-        initialEntries={['/movie/m1', '/movie/m1/play']}
-        initialIndex={1}
-      >
-        <LocationProbe />
-        <Routes>
-          <Route path="/movie/:id" element={<span>Movie page</span>} />
-          <Route
-            path="/movie/:id/play"
-            element={<PlayerScreen playable={{ kind: 'movie', id: 'm1' }} />}
-          />
-        </Routes>
-      </MemoryRouter>
+      <SnackbarProvider>
+        <MemoryRouter
+          initialEntries={['/movie/m1', '/movie/m1/play']}
+          initialIndex={1}
+        >
+          <LocationProbe />
+          <Routes>
+            <Route path="/movie/:id" element={<span>Movie page</span>} />
+            <Route
+              path="/movie/:id/play"
+              element={<PlayerScreen playable={{ kind: 'movie', id: 'm1' }} />}
+            />
+          </Routes>
+        </MemoryRouter>
+      </SnackbarProvider>
     </ThemeProvider>
   );
 }

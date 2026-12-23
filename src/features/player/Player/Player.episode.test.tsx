@@ -10,6 +10,7 @@ import { ThemeProvider } from 'styled-components';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 import { PlayerScreen } from '../PlayerScreen/PlayerScreen';
+import { SnackbarProvider } from '@/App/SnackbarProvider/SnackbarProvider';
 import { theme } from '@/styles/theme';
 import type {
   Cue,
@@ -204,21 +205,26 @@ function renderScreen(
 ) {
   return render(
     <ThemeProvider theme={theme}>
-      <MemoryRouter initialEntries={entries} initialIndex={entries.length - 1}>
-        <LocationProbe />
-        <Routes>
-          <Route path="/" element={<span>Browse home</span>} />
-          <Route path="/series/:id" element={<span>Series page</span>} />
-          <Route
-            path="/series/:id/season/:n"
-            element={<span>Season page</span>}
-          />
-          <Route
-            path="/episode/:id/play"
-            element={<PlayerScreen playable={PLAYABLE} />}
-          />
-        </Routes>
-      </MemoryRouter>
+      <SnackbarProvider>
+        <MemoryRouter
+          initialEntries={entries}
+          initialIndex={entries.length - 1}
+        >
+          <LocationProbe />
+          <Routes>
+            <Route path="/" element={<span>Browse home</span>} />
+            <Route path="/series/:id" element={<span>Series page</span>} />
+            <Route
+              path="/series/:id/season/:n"
+              element={<span>Season page</span>}
+            />
+            <Route
+              path="/episode/:id/play"
+              element={<PlayerScreen playable={PLAYABLE} />}
+            />
+          </Routes>
+        </MemoryRouter>
+      </SnackbarProvider>
     </ThemeProvider>
   );
 }

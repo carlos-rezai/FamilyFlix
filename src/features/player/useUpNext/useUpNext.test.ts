@@ -2,20 +2,22 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 
 import { okResponse } from '@/test-support/fakeResponse/fakeResponse';
-import {
-  makeEpisodeRead,
-  makeEpisodeRef,
-} from '@/test-support/makeEpisodeRead/makeEpisodeRead';
-import { makeEpisode } from '@/test-support/makeSeriesDetail/makeSeriesDetail';
+import type { Playable } from '@/types';
+import type { Neighbour } from '../usePlaylistQueue/usePlaylistQueue';
 import { useUpNext, type UpNextOptions } from './useUpNext';
 
-/** S01E01 playing, with S01E02 _Low Tide_ after it. */
-const S01E01 = makeEpisodeRead(makeEpisode(1, 1), {
-  next: makeEpisodeRef(1, 2, { title: 'Low Tide' }),
-});
+/**
+ * **Up next**'s rules, over the one **Neighbour** after the title playing: the
+ * show's own next episode, or (89, Playlists, issue #843) the **Playlist
+ * queue**'s next entry, for a movie too.
+ *
+ * `next` is `null` when nothing follows, and `undefined` while that isn't known
+ * yet: an end of file waits for it. `onLast` is what the end does when nothing
+ * follows, `null` for a film opened by itself, which stays at its end.
+ */
 
-/** S01E02, the last the show holds. */
-const S01E02 = makeEpisodeRead(makeEpisode(1, 2));
+const S01E01: Playable = { kind: 'episode', id: 's1e1' };
+const HEAT: Playable = { kind: 'movie', id: 'heat' };
 
 /** A 30-minute file. */
 const DURATION = 1800;
@@ -25,14 +27,23 @@ let fetchMock: ReturnType<
     (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
   >
 >;
-let navigate: ReturnType<typeof vi.fn<UpNextOptions['navigate']>>;
-let leave: ReturnType<typeof vi.fn<() => void>>;
+let play: ReturnType<typeof vi.fn<() => void>>;
+let onLast: ReturnType<typeof vi.fn<() => void>>;
+/** What follows: S01E02 _Low Tide_. */
+let lowTide: Neighbour;
 
 beforeEach(() => {
   fetchMock = vi.fn(() => Promise.resolve(okResponse({ value: true })));
   vi.stubGlobal('fetch', fetchMock);
-  navigate = vi.fn<UpNextOptions['navigate']>();
-  leave = vi.fn<() => void>();
+  play = vi.fn<() => void>();
+  onLast = vi.fn<() => void>();
+  lowTide = {
+    code: 'S01E02',
+    title: 'Low Tide',
+    artPath: null,
+    gradientId: 's1e2',
+    play,
+  };
 });
 
 afterEach(() => {
@@ -42,30 +53,33 @@ afterEach(() => {
 function renderUpNext(over: Partial<UpNextOptions> = {}) {
   return renderHook((props: Partial<UpNextOptions>) =>
     useUpNext({
-      episode: S01E01,
+      playable: S01E01,
+      next: lowTide,
       position: 0,
       duration: DURATION,
       ended: false,
-      navigate,
-      leave,
+      onLast,
       ...over,
       ...props,
     })
   );
 }
 
-describe('useUpNext — the card', () => {
+describe('useUpNext: the card', () => {
   it('stays away until the last 15 seconds', () => {
     const { result } = renderUpNext({ position: DURATION - 16 });
 
     expect(result.current.showUpNext).toBe(false);
   });
 
-  it('shows the next episode inside the last 15 seconds', () => {
-    const { result } = renderUpNext({ position: DURATION - 15 });
+  it.each([
+    ['an episode', S01E01],
+    ['a movie', HEAT],
+  ])('shows what follows %s inside the last 15 seconds', (_, playable) => {
+    const { result } = renderUpNext({ playable, position: DURATION - 15 });
 
     expect(result.current.showUpNext).toBe(true);
-    expect(result.current.upNext).toEqual(S01E01.next);
+    expect(result.current.upNext).toEqual(lowTide);
     expect(result.current.secondsLeft).toBe(15);
   });
 
@@ -76,15 +90,13 @@ describe('useUpNext — the card', () => {
     expect(result.current.showUpNext).toBe(true);
   });
 
-  it('never shows for the last episode, or for a film', () => {
-    expect(
-      renderUpNext({ episode: S01E02, position: DURATION - 5 }).result.current
-        .showUpNext
-    ).toBe(false);
-    expect(
-      renderUpNext({ episode: undefined, position: DURATION - 5 }).result
-        .current.showUpNext
-    ).toBe(false);
+  it.each([
+    ['nothing follows', null],
+    ['what follows isn’t known yet', undefined],
+  ])('never shows when %s', (_, next) => {
+    const { result } = renderUpNext({ next, position: DURATION - 5 });
+
+    expect(result.current.showUpNext).toBe(false);
   });
 
   it('never shows before the file’s length is known', () => {
@@ -94,21 +106,23 @@ describe('useUpNext — the card', () => {
   });
 });
 
-describe('useUpNext — Play now and Cancel', () => {
-  it('Play now marks this episode watched and moves on sideways', () => {
-    const { result } = renderUpNext({ position: DURATION - 10 });
+describe('useUpNext: Play now and Cancel', () => {
+  it.each([
+    ['an episode', S01E01, '/api/episodes/s1e1/watched'],
+    ['a movie', HEAT, '/api/movies/heat/watched'],
+  ])('Play now marks %s watched and moves on', (_, playable, route) => {
+    const { result } = renderUpNext({ playable, position: DURATION - 10 });
 
     act(() => result.current.playNow());
 
+    expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0];
-    expect(String(url)).toBe('/api/episodes/s1e1/watched');
+    expect(String(url)).toBe(route);
     expect(JSON.parse(String(init?.body))).toEqual({ value: true });
-    expect(navigate).toHaveBeenCalledWith('/episode/s1e2/play', {
-      replace: true,
-    });
+    expect(play).toHaveBeenCalledTimes(1);
   });
 
-  it('Cancel hides the card for this episode', () => {
+  it('Cancel hides the card for this title', () => {
     const { result } = renderUpNext({ position: DURATION - 10 });
 
     act(() => result.current.cancel());
@@ -117,66 +131,98 @@ describe('useUpNext — Play now and Cancel', () => {
     expect(result.current.upNext).toBeNull();
   });
 
-  it('holds a Cancel for the episode it was pressed on, and no other', () => {
-    const next = makeEpisodeRead(makeEpisode(1, 2), {
-      next: makeEpisodeRef(1, 3),
-    });
+  it('holds a Cancel for the title it was pressed on, and no other', () => {
     const { result, rerender } = renderUpNext({ position: DURATION - 10 });
     act(() => result.current.cancel());
 
-    rerender({ episode: next });
+    rerender({
+      playable: { kind: 'episode', id: 's1e2' },
+      next: { ...lowTide, code: 'S01E03' },
+    });
 
     expect(result.current.showUpNext).toBe(true);
-    expect(result.current.upNext?.id).toBe('s1e3');
+    expect(result.current.upNext?.code).toBe('S01E03');
   });
 });
 
-describe('useUpNext — the end of the file', () => {
-  it('plays the next episode, sideways, when it was not cancelled', () => {
+describe('useUpNext: the end of the file', () => {
+  it('plays what follows when it was not cancelled', () => {
     const { rerender } = renderUpNext();
 
     rerender({ ended: true });
 
-    expect(navigate).toHaveBeenCalledWith('/episode/s1e2/play', {
-      replace: true,
-    });
-    expect(leave).not.toHaveBeenCalled();
+    expect(play).toHaveBeenCalledTimes(1);
+    expect(onLast).not.toHaveBeenCalled();
   });
 
-  it('leaves when there is no next episode', () => {
-    const { rerender } = renderUpNext({ episode: S01E02 });
+  it('does what the last title does when nothing follows', () => {
+    const { rerender } = renderUpNext({ next: null });
 
     rerender({ ended: true });
 
-    expect(leave).toHaveBeenCalledTimes(1);
-    expect(navigate).not.toHaveBeenCalled();
+    expect(onLast).toHaveBeenCalledTimes(1);
   });
 
-  it('stays where it is when the next episode was cancelled', () => {
+  it('stays where it is when what follows was cancelled', () => {
     const { result, rerender } = renderUpNext({ position: DURATION - 10 });
     act(() => result.current.cancel());
 
     rerender({ ended: true });
 
-    expect(navigate).not.toHaveBeenCalled();
-    expect(leave).not.toHaveBeenCalled();
+    expect(play).not.toHaveBeenCalled();
+    expect(onLast).not.toHaveBeenCalled();
   });
 
-  it('does nothing for a film', () => {
-    const { rerender } = renderUpNext({ episode: undefined });
+  it('does nothing for a film opened by itself', () => {
+    const { rerender } = renderUpNext({
+      playable: HEAT,
+      next: null,
+      onLast: null,
+    });
 
-    rerender({ ended: true });
+    expect(() => rerender({ ended: true })).not.toThrow();
 
-    expect(navigate).not.toHaveBeenCalled();
-    expect(leave).not.toHaveBeenCalled();
+    expect(play).not.toHaveBeenCalled();
   });
 
   it('decides once, at the moment the file ends', () => {
     const { rerender } = renderUpNext();
     rerender({ ended: true });
 
-    rerender({ ended: true, position: DURATION });
+    rerender({ ended: true, position: DURATION, next: { ...lowTide } });
 
-    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(play).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits until what follows is known, then plays it once', () => {
+    const { rerender } = renderUpNext({ next: undefined });
+    rerender({ ended: true });
+    expect(play).not.toHaveBeenCalled();
+    expect(onLast).not.toHaveBeenCalled();
+
+    rerender({ ended: true, next: lowTide });
+    rerender({ ended: true, next: { ...lowTide } });
+
+    expect(play).toHaveBeenCalledTimes(1);
+    expect(onLast).not.toHaveBeenCalled();
+  });
+
+  it('waits until it is known that nothing follows', () => {
+    const { rerender } = renderUpNext({ next: undefined });
+    rerender({ ended: true });
+
+    rerender({ ended: true, next: null });
+
+    expect(onLast).toHaveBeenCalledTimes(1);
+  });
+
+  it('forgets the end it was waiting on when the family seeks back', () => {
+    const { rerender } = renderUpNext({ next: undefined });
+    rerender({ ended: true });
+    rerender({ ended: false, position: 600 });
+
+    rerender({ ended: false, position: 600, next: lowTide });
+
+    expect(play).not.toHaveBeenCalled();
   });
 });

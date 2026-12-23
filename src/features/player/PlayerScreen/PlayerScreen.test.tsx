@@ -4,6 +4,7 @@ import { ThemeProvider } from 'styled-components';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 import PlayerPage from '@/pages/PlayerPage/PlayerPage';
+import { SnackbarProvider } from '@/App/SnackbarProvider/SnackbarProvider';
 import { theme } from '@/styles/theme';
 import type { Playable } from '@/types';
 import { makeMovie } from '@/test-support/makeMovie/makeMovie';
@@ -37,9 +38,11 @@ afterEach(() => {
 function screenFor(playable: Playable) {
   return (
     <ThemeProvider theme={theme}>
-      <MemoryRouter>
-        <PlayerScreen playable={playable} />
-      </MemoryRouter>
+      <SnackbarProvider>
+        <MemoryRouter>
+          <PlayerScreen playable={playable} />
+        </MemoryRouter>
+      </SnackbarProvider>
     </ThemeProvider>
   );
 }
@@ -121,14 +124,16 @@ describe('PlayerScreen: Next episode', () => {
     );
     const { container } = render(
       <ThemeProvider theme={theme}>
-        <MemoryRouter initialEntries={['/episode/s1e1/play']}>
-          <Routes>
-            <Route
-              path="/episode/:id/play"
-              element={<PlayerPage kind="episode" />}
-            />
-          </Routes>
-        </MemoryRouter>
+        <SnackbarProvider>
+          <MemoryRouter initialEntries={['/episode/s1e1/play']}>
+            <Routes>
+              <Route
+                path="/episode/:id/play"
+                element={<PlayerPage kind="episode" />}
+              />
+            </Routes>
+          </MemoryRouter>
+        </SnackbarProvider>
       </ThemeProvider>
     );
     await pictureOn(container, '/api/episodes/s1e1/stream');

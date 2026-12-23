@@ -11,6 +11,7 @@ import { ThemeProvider } from 'styled-components';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 import PlayerPage from '@/pages/PlayerPage/PlayerPage';
+import { SnackbarProvider } from '@/App/SnackbarProvider/SnackbarProvider';
 import { theme } from '@/styles/theme';
 import type { AudioTrack, PlaybackRead, QueueEntry } from '@/types';
 import { comesBefore } from '@/test-support/comesBefore/comesBefore';
@@ -42,7 +43,12 @@ import {
 import { makeEpisode } from '@/test-support/makeSeriesDetail/makeSeriesDetail';
 import { makeSettings } from '@/test-support/makeSettings/makeSettings';
 import { stubFullscreen } from '@/test-support/stubFullscreen/stubFullscreen';
+import {
+  paintedBackgrounds,
+  paintedColour,
+} from '@/test-support/paintedBackgrounds/paintedBackgrounds';
 import { stubMediaElement } from '@/test-support/stubMediaElement/stubMediaElement';
+import { gradientFromId } from '@/utils';
 
 /**
  * 89, Playlists, Phase 5 (issue #842): a title played in a **Playlist**.
@@ -51,6 +57,10 @@ import { stubMediaElement } from '@/test-support/stubMediaElement/stubMediaEleme
  * **Playlist queue** once per sitting, apart from the opening reads, and the
  * skip pair walks it, for a movie too. The chip names the playlist and the
  * place. A playlist that can't be read plays the title as if opened by itself.
+ *
+ * Issue #843: the **Up next card** takes the queue's **Neighbours**, a movie's
+ * too, and the end of a file starts the next title. After the last one the
+ * playlist is _Finished_, and the player goes back by the **Back rule**.
  *
  * Rendered through `PlayerPage`, so that a press is a real change of route.
  */
@@ -87,7 +97,7 @@ const detailOf = (queue: QueueEntry[]) => ({
 
 /**
  * Every read's answer by its url. S01E02 is followed in its own show by S02E01
- * _Low Tide_, which no queue here holds.
+ * _Low Tide_, the last of it, which no queue here holds.
  */
 function reads(): Record<string, () => Response | Promise<Response>> {
   const ok = (body: unknown) => () => okResponse(body);
@@ -105,10 +115,14 @@ function reads(): Record<string, () => Response | Promise<Response>> {
         next: makeEpisodeRef(2, 1, { title: 'Low Tide' }),
       })
     ),
+    '/api/episodes/s2e1': ok(
+      makeEpisodeRead(makeEpisode(2, 1), { previous: makeEpisodeRef(1, 2) })
+    ),
     '/api/movies/heat/playback': ok(PLAYBACK),
     '/api/movies/ronin/playback': ok(PLAYBACK),
     '/api/episodes/s1e1/playback': ok(PLAYBACK),
     '/api/episodes/s1e2/playback': ok(PLAYBACK),
+    '/api/episodes/s2e1/playback': ok(PLAYBACK),
   };
 }
 
@@ -162,21 +176,29 @@ type Entry = string | { pathname: string; search: string; state: unknown };
 function renderAt(...entries: Entry[]) {
   return render(
     <ThemeProvider theme={theme}>
-      <MemoryRouter initialEntries={entries} initialIndex={entries.length - 1}>
-        <LocationProbe />
-        <div data-testid="screen">
-          <Routes>
-            <Route path="/" element={<span>Library</span>} />
-            <Route path="/movie/:id" element={<span>Movie page</span>} />
-            <Route path="/playlist/:id" element={<span>Playlist page</span>} />
-            <Route path="/movie/:id/play" element={<PlayerPage />} />
-            <Route
-              path="/episode/:id/play"
-              element={<PlayerPage kind="episode" />}
-            />
-          </Routes>
-        </div>
-      </MemoryRouter>
+      <SnackbarProvider>
+        <MemoryRouter
+          initialEntries={entries}
+          initialIndex={entries.length - 1}
+        >
+          <LocationProbe />
+          <div data-testid="screen">
+            <Routes>
+              <Route path="/" element={<span>Library</span>} />
+              <Route path="/movie/:id" element={<span>Movie page</span>} />
+              <Route
+                path="/playlist/:id"
+                element={<span>Playlist page</span>}
+              />
+              <Route path="/movie/:id/play" element={<PlayerPage />} />
+              <Route
+                path="/episode/:id/play"
+                element={<PlayerPage kind="episode" />}
+              />
+            </Routes>
+          </div>
+        </MemoryRouter>
+      </SnackbarProvider>
     </ThemeProvider>
   );
 }
@@ -208,6 +230,7 @@ const HEAT_STREAM = '/api/movies/heat/stream';
 const RONIN_STREAM = '/api/movies/ronin/stream';
 const S01E01_STREAM = '/api/episodes/s1e1/stream';
 const S01E02_STREAM = '/api/episodes/s1e2/stream';
+const S02E01_STREAM = '/api/episodes/s2e1/stream';
 
 const button = (name: string) =>
   screen.getByRole<HTMLButtonElement>('button', { name });
@@ -228,6 +251,36 @@ function emit(video: HTMLVideoElement, type: string) {
   act(() => {
     video.dispatchEvent(new Event(type));
   });
+}
+
+function moveTo(video: HTMLVideoElement, seconds: number) {
+  video.currentTime = seconds;
+  emit(video, 'timeupdate');
+}
+
+/** The file on screen runs out. */
+function endFile() {
+  const video = picture();
+  if (video === null) {
+    throw new Error('no picture to end');
+  }
+  moveTo(video, PLAYBACK.durationSeconds);
+  emit(video, 'ended');
+}
+
+const playNow = () => screen.findByRole('button', { name: 'Play now' });
+const FINISHED = 'Finished “Friday family night”.';
+
+/** A read of the playlist that waits, and what lands it. */
+function heldPlaylist() {
+  let land: (response: Response) => void = () => undefined;
+  answerWith({
+    '/api/playlists/p1': () =>
+      new Promise<Response>((resolve) => {
+        land = resolve;
+      }),
+  });
+  return { land: (response: Response) => land(response) };
 }
 
 /** The player's address, its query read as the player reads it. */
@@ -427,22 +480,6 @@ describe('Player in a playlist: Previous and Next', () => {
     expect(pathname()).not.toBe('/episode/s2e1/play');
   });
 
-  // Issue #843 draws the queue's own card; until then there is none at all.
-  it('offers no Up next card mid-queue, though the show’s next is the queue’s too', async () => {
-    renderAt(S01E01);
-    await chip('2 of 4');
-    const video = await runningOn(S01E01_STREAM);
-
-    video.currentTime = 2630;
-    emit(video, 'timeupdate');
-    await settle();
-    expect(screen.queryByRole('button', { name: 'Play now' })).toBeNull();
-
-    emit(video, 'ended');
-    await settle();
-    expect(pathname()).toBe('/episode/s1e1/play');
-  });
-
   it('offers no Up next card at the end of the queue, though the show goes on', async () => {
     answerWith({
       '/api/playlists/p1': () => okResponse(detailOf(QUEUE.slice(0, 3))),
@@ -459,9 +496,280 @@ describe('Player in a playlist: Previous and Next', () => {
   });
 });
 
+describe('Player in a playlist: the Up next card', () => {
+  stubMediaElement();
+
+  /** _Heat_, then S01E01 _Arrival_, then _Ronin_, with art to draw. */
+  const DRAWN: QueueEntry[] = [
+    movieEntry('heat', 'Heat'),
+    episodeEntry(SEASON_1, 1, 1, {
+      episode: makeEpisodeRef(1, 1, {
+        title: 'Arrival',
+        stillPath: 'harbor/S01E01-still.jpg',
+      }),
+    }),
+    movieEntry('ronin', 'Ronin', {
+      art: {
+        titleId: 'ronin',
+        posterPath: 'ronin/poster.jpg',
+        backdropPath: 'ronin/backdrop.jpg',
+      },
+    }),
+  ];
+
+  /** The card: what holds its label and its two buttons. */
+  async function card() {
+    const actions = (await playNow()).parentElement;
+    const found = actions?.parentElement?.parentElement;
+    if (!found) {
+      throw new Error('Play now is in no card');
+    }
+    return found;
+  }
+
+  it.each([
+    [
+      'an episode after a movie',
+      HEAT,
+      HEAT_STREAM,
+      ['S01E01', 'Harbor & Vine · Arrival', 'harbor/S01E01-still.jpg'],
+    ],
+    [
+      'a movie after an episode',
+      S01E01,
+      S01E01_STREAM,
+      ['Movie', 'Ronin', 'ronin/backdrop.jpg'],
+    ],
+  ])(
+    'shows in the last 15 seconds, naming %s',
+    async (_, entry, stream, [code, title, art]) => {
+      answerWith({ '/api/playlists/p1': () => okResponse(detailOf(DRAWN)) });
+      renderAt(entry);
+      const video = await runningOn(stream);
+      moveTo(video, 2624);
+      await settle();
+      expect(screen.queryByText(/^Up next · in/)).toBeNull();
+
+      moveTo(video, 2625);
+
+      const drawn = within(await card());
+      expect(drawn.getByText('Up next · in 15s')).toBeDefined();
+      expect(drawn.getByText(code)).toBeDefined();
+      expect(drawn.getByText(title)).toBeDefined();
+      expect(
+        (await card()).querySelector('img')?.getAttribute('src')
+      ).toContain(art);
+    }
+  );
+
+  it('draws a movie with no art on its own gradient', async () => {
+    renderAt(S01E02);
+    const video = await runningOn(S01E02_STREAM);
+
+    moveTo(video, 2630);
+
+    const painted = paintedBackgrounds(await card()).join();
+    expect(painted).toContain(paintedColour(gradientFromId('ronin').g1));
+  });
+
+  it.each([
+    ['a movie', HEAT, HEAT_STREAM, '/api/movies/heat', S01E01_STREAM],
+    ['an episode', S01E02, S01E02_STREAM, '/api/episodes/s1e2', RONIN_STREAM],
+  ])(
+    'Play now marks %s left Watched and plays the next title',
+    async (_, entry, stream, api, nextStream) => {
+      // 200 seconds: the last 15 begin short of the Finish threshold, so the
+      // watched write can only be Play now's.
+      answerWith({
+        [`${api}/playback`]: () =>
+          okResponse({ ...PLAYBACK, durationSeconds: 200 }),
+      });
+      renderAt(entry);
+      const video = await runningOn(stream);
+      moveTo(video, 186);
+
+      fireEvent.click(await playNow());
+
+      await runningOn(nextStream);
+      expect(navigationType()).toBe('REPLACE');
+      expect(address().playlist).toBe('p1');
+      const marked = fetchMock.mock.calls
+        .filter(([input]) => String(input) === `${api}/watched`)
+        .map(([, init]) => JSON.parse(String(init?.body)));
+      expect(marked).toEqual([{ value: true }]);
+    }
+  );
+
+  it.each([
+    ['a movie', HEAT, HEAT_STREAM],
+    ['an episode', S01E02, S01E02_STREAM],
+  ])('Cancel leaves %s at its end', async (_, entry, stream) => {
+    renderAt('/', entry);
+    const video = await runningOn(stream);
+    const before = url();
+    moveTo(video, 2630);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('button', { name: 'Play now' })).toBeNull();
+    endFile();
+    await settle();
+
+    expect(url()).toBe(before);
+    expect(picture()).toBe(video);
+    expect(screen.queryByText(FINISHED)).toBeNull();
+    expect(next().disabled).toBe(false);
+  });
+});
+
+describe('Player in a playlist: the end of a file', () => {
+  stubMediaElement();
+
+  it('starts the next title by itself, film and episode alike', async () => {
+    renderAt(HEAT);
+    await runningOn(HEAT_STREAM);
+
+    const steps: [string, string, string][] = [
+      [S01E01_STREAM, '/episode/s1e1/play', SEASON_1],
+      [S01E02_STREAM, '/episode/s1e2/play', SEASON_1],
+      [RONIN_STREAM, '/movie/ronin/play', 'movie:ronin'],
+    ];
+    for (const [stream, path, item] of steps) {
+      endFile();
+      await runningOn(stream);
+      expect(address()).toEqual({ path, playlist: 'p1', item });
+      expect(navigationType()).toBe('REPLACE');
+    }
+    expect(screen.queryByText(FINISHED)).toBeNull();
+  });
+
+  it.each([
+    ['a movie', HEAT, HEAT_STREAM, S01E01_STREAM],
+    ['an episode', S01E02, S01E02_STREAM, RONIN_STREAM],
+  ])(
+    'waits for the queue’s read after %s, then moves on',
+    async (_, entry, stream, nextStream) => {
+      const { land } = heldPlaylist();
+      renderAt('/', entry);
+      await runningOn(stream);
+      const before = url();
+
+      endFile();
+      await settle();
+      expect(url()).toBe(before);
+
+      land(okResponse(detailOf(QUEUE)));
+
+      await runningOn(nextStream);
+      expect(address().playlist).toBe('p1');
+    }
+  );
+
+  it('waits for the read after the last title too, then finishes', async () => {
+    const { land } = heldPlaylist();
+    renderAt('/playlist/p1', RONIN);
+    await runningOn(RONIN_STREAM);
+    endFile();
+    await settle();
+    expect(pathname()).toBe('/movie/ronin/play');
+
+    land(okResponse(detailOf(QUEUE)));
+
+    expect(await screen.findByText(FINISHED)).toBeDefined();
+    await waitFor(() => expect(url()).toBe('/playlist/p1'));
+  });
+
+  it('moves an episode to its own next one when the read it waited for is refused', async () => {
+    const { land } = heldPlaylist();
+    renderAt('/', S01E02);
+    await runningOn(S01E02_STREAM);
+    endFile();
+    await settle();
+
+    land(serverErrorResponse());
+
+    await runningOn(S02E01_STREAM);
+    expect(url()).toBe('/episode/s2e1/play');
+    expect(screen.queryByText(FINISHED)).toBeNull();
+  });
+
+  it('leaves a movie at its end when the read it waited for is refused', async () => {
+    const { land } = heldPlaylist();
+    renderAt('/', HEAT);
+    await runningOn(HEAT_STREAM);
+    const before = url();
+    endFile();
+    await settle();
+
+    land(serverErrorResponse());
+    await settle();
+
+    expect(url()).toBe(before);
+    expect(screen.queryByText(FINISHED)).toBeNull();
+  });
+});
+
+describe('Player in a playlist: the last title’s end', () => {
+  stubMediaElement();
+
+  it.each([
+    ['the Playlist page', '/playlist/p1'],
+    ['the home', '/'],
+  ])(
+    'says Finished and steps back to %s, where Play was pressed',
+    async (_, from) => {
+      answerWith({
+        '/api/playlists/p1': () =>
+          okResponse(
+            detailOf([movieEntry('heat', 'Heat'), movieEntry('ronin', 'Ronin')])
+          ),
+      });
+      renderAt('/movie/heat', from, HEAT);
+      await runningOn(HEAT_STREAM);
+      endFile();
+      await runningOn(RONIN_STREAM);
+
+      endFile();
+
+      await waitFor(() => expect(url()).toBe(from));
+      expect(navigationType()).toBe('POP');
+      expect(screen.getAllByText(FINISHED)).toHaveLength(1);
+      expect(screen.getByRole('status').textContent).toContain(FINISHED);
+    }
+  );
+
+  it('finishes on an episode whose show goes on', async () => {
+    answerWith({
+      '/api/playlists/p1': () => okResponse(detailOf(QUEUE.slice(0, 3))),
+    });
+    renderAt('/playlist/p1', S01E02);
+    await runningOn(S01E02_STREAM);
+
+    endFile();
+
+    expect(await screen.findByText(FINISHED)).toBeDefined();
+    await waitFor(() => expect(url()).toBe('/playlist/p1'));
+  });
+
+  it('lands on the Playlist page when nothing is behind the player', async () => {
+    renderAt(RONIN);
+    await runningOn(RONIN_STREAM);
+
+    endFile();
+
+    await waitFor(() => expect(url()).toBe('/playlist/p1'));
+    expect(screen.getByText(FINISHED)).toBeDefined();
+  });
+});
+
 describe('Player in a playlist: one sitting', () => {
   stubMediaElement();
   stubFullscreen();
+
+  /** The two ways on to the next title that a sitting's choices outlive. */
+  const WAYS_ON: [string, () => void][] = [
+    ['Next', () => fireEvent.click(next())],
+    ['the end of the file', endFile],
+  ];
 
   it('reads the playlist once, however many titles are played', async () => {
     renderAt(HEAT);
@@ -474,92 +782,101 @@ describe('Player in a playlist: one sitting', () => {
     expect(playlistReads()).toHaveLength(1);
   });
 
-  it('stays in fullscreen from a film to an episode', async () => {
-    renderAt(HEAT);
-    await runningOn(HEAT_STREAM);
-    fireEvent.click(button('Fullscreen'));
-    await waitFor(() => expect(document.fullscreenElement).not.toBeNull());
-    const surface = document.fullscreenElement;
+  it.each(WAYS_ON)(
+    'stays in fullscreen from a film to an episode, by %s',
+    async (_, goOn) => {
+      renderAt(HEAT);
+      await runningOn(HEAT_STREAM);
+      fireEvent.click(button('Fullscreen'));
+      await waitFor(() => expect(document.fullscreenElement).not.toBeNull());
+      const surface = document.fullscreenElement;
 
-    fireEvent.click(next());
-    const video = await runningOn(S01E01_STREAM);
+      goOn();
+      const video = await runningOn(S01E01_STREAM);
 
-    expect(document.fullscreenElement).toBe(surface);
-    expect(surface?.contains(video)).toBe(true);
-  });
+      expect(document.fullscreenElement).toBe(surface);
+      expect(surface?.contains(video)).toBe(true);
+    }
+  );
 
-  it('opens the next title in the audio language picked in this one', async () => {
-    answerWith({
-      '/api/movies/heat/playback': () =>
-        okResponse({
-          ...PLAYBACK,
-          audioTracks: [track(0, 'English'), track(1, 'Spanish')],
-        }),
-      '/api/episodes/s1e1/playback': () =>
-        okResponse({
-          ...PLAYBACK,
-          audioTracks: [
-            track(0, 'English'),
-            track(1, 'French'),
-            track(2, 'Spanish'),
-          ],
-        }),
-    });
-    renderAt(HEAT);
-    await runningOn(HEAT_STREAM);
-    fireEvent.click(button('Audio'));
-    fireEvent.click(
-      within(screen.getByRole('menu')).getByRole('menuitem', {
-        name: 'Spanish',
-      })
-    );
-
-    fireEvent.click(next());
-
-    await runningOn(`${S01E01_STREAM}?a=2`);
-  });
-
-  it('opens the next title with subtitles on, in the language shown in this one', async () => {
-    const subtitle = (id: string, language: string, position: number) => ({
-      id,
-      language,
-      position,
-      path: `${id}.srt`,
-    });
-    const cues = (text: string) => () =>
-      okResponse([{ start: 0, end: 2640, text }]);
-    answerWith({
-      '/api/movies/heat': () =>
-        okResponse(
-          makeMovie({
-            id: 'heat',
-            title: 'Heat',
-            subtitles: [subtitle('heat-es', 'Spanish', 0)],
-          })
-        ),
-      '/api/movies/heat/subtitles/heat-es': cues('Heat, in Spanish.'),
-      '/api/episodes/s1e1': () =>
-        okResponse(
-          makeEpisodeRead({
-            ...makeEpisode(1, 1),
-            subtitles: [
-              subtitle('s1e1-en', 'English', 0),
-              subtitle('s1e1-es', 'Spanish', 1),
+  it.each(WAYS_ON)(
+    'opens the next title in the audio language picked in this one, by %s',
+    async (_, goOn) => {
+      answerWith({
+        '/api/movies/heat/playback': () =>
+          okResponse({
+            ...PLAYBACK,
+            audioTracks: [track(0, 'English'), track(1, 'Spanish')],
+          }),
+        '/api/episodes/s1e1/playback': () =>
+          okResponse({
+            ...PLAYBACK,
+            audioTracks: [
+              track(0, 'English'),
+              track(1, 'French'),
+              track(2, 'Spanish'),
             ],
-          })
-        ),
-      '/api/episodes/s1e1/subtitles/s1e1-en': cues('S01E01, in English.'),
-      '/api/episodes/s1e1/subtitles/s1e1-es': cues('S01E01, in Spanish.'),
-    });
-    renderAt(HEAT);
-    await runningOn(HEAT_STREAM);
-    press('c');
-    await screen.findByText('Heat, in Spanish.');
+          }),
+      });
+      renderAt(HEAT);
+      await runningOn(HEAT_STREAM);
+      fireEvent.click(button('Audio'));
+      fireEvent.click(
+        within(screen.getByRole('menu')).getByRole('menuitem', {
+          name: 'Spanish',
+        })
+      );
 
-    fireEvent.click(next());
+      goOn();
 
-    expect(await screen.findByText('S01E01, in Spanish.')).toBeDefined();
-  });
+      await runningOn(`${S01E01_STREAM}?a=2`);
+    }
+  );
+
+  it.each(WAYS_ON)(
+    'opens the next title with subtitles on, in the language shown in this one, by %s',
+    async (_, goOn) => {
+      const subtitle = (id: string, language: string, position: number) => ({
+        id,
+        language,
+        position,
+        path: `${id}.srt`,
+      });
+      const cues = (text: string) => () =>
+        okResponse([{ start: 0, end: 2640, text }]);
+      answerWith({
+        '/api/movies/heat': () =>
+          okResponse(
+            makeMovie({
+              id: 'heat',
+              title: 'Heat',
+              subtitles: [subtitle('heat-es', 'Spanish', 0)],
+            })
+          ),
+        '/api/movies/heat/subtitles/heat-es': cues('Heat, in Spanish.'),
+        '/api/episodes/s1e1': () =>
+          okResponse(
+            makeEpisodeRead({
+              ...makeEpisode(1, 1),
+              subtitles: [
+                subtitle('s1e1-en', 'English', 0),
+                subtitle('s1e1-es', 'Spanish', 1),
+              ],
+            })
+          ),
+        '/api/episodes/s1e1/subtitles/s1e1-en': cues('S01E01, in English.'),
+        '/api/episodes/s1e1/subtitles/s1e1-es': cues('S01E01, in Spanish.'),
+      });
+      renderAt(HEAT);
+      await runningOn(HEAT_STREAM);
+      press('c');
+      await screen.findByText('Heat, in Spanish.');
+
+      goOn();
+
+      expect(await screen.findByText('S01E01, in Spanish.')).toBeDefined();
+    }
+  );
 });
 
 describe('Player in a playlist: where a title opens', () => {
@@ -731,5 +1048,34 @@ describe('Player: outside a playlist', () => {
     expect(button('Next episode').disabled).toBe(false);
     expect(anyChip()).toBeNull();
     expect(playlistReads()).toEqual([]);
+  });
+
+  it('leaves a movie at its end, with no card and nothing said', async () => {
+    renderAt('/', '/movie/heat/play');
+    const video = await runningOn(HEAT_STREAM);
+    moveTo(video, 2630);
+    await settle();
+    expect(screen.queryByRole('button', { name: 'Play now' })).toBeNull();
+
+    endFile();
+    await settle();
+
+    expect(url()).toBe('/movie/heat/play');
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('plays an episode’s own next one, and steps back after the last in silence', async () => {
+    renderAt('/', '/episode/s1e2/play');
+    const video = await runningOn(S01E02_STREAM);
+    moveTo(video, 2630);
+    expect(await playNow()).toBeDefined();
+
+    endFile();
+    await runningOn(S02E01_STREAM);
+    expect(url()).toBe('/episode/s2e1/play');
+
+    endFile();
+    await waitFor(() => expect(url()).toBe('/'));
+    expect(screen.queryByRole('status')).toBeNull();
   });
 });

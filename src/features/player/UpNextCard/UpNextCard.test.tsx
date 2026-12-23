@@ -3,11 +3,17 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { ThemeProvider } from 'styled-components';
 
 import { UpNextCard, type UpNextCardProps } from './UpNextCard';
+import type { Neighbour } from '../usePlaylistQueue/usePlaylistQueue';
 import { theme } from '@/styles/theme';
 import {
   normCss,
   resolvedStyle,
 } from '@/test-support/resolvedStyle/resolvedStyle';
+import {
+  paintedBackgrounds,
+  paintedColour,
+} from '@/test-support/paintedBackgrounds/paintedBackgrounds';
+import { gradientFromId } from '@/utils';
 
 /**
  * 22 — Series (TV), Phase 6: "Up next — the countdown and auto-play"
@@ -20,18 +26,19 @@ import {
  * thumbnail takes the width the text column does not need, so the margin is
  * even, and its **Still** covers it edge to edge.
  *
- * Presentational: it is told the **Next episode** and the seconds left, and
+ * Presentational: it is told the **Neighbour** after this title, an episode or
+ * (89, Playlists, issue #843) a movie, and the seconds left, and
  * hands the two presses back. When it is shown, what the countdown reads and
  * what a press does to the screen are the `Player`'s, proven in
  * `Player.upNext.test.tsx`.
  */
 
-const NEXT: UpNextCardProps['next'] = {
-  id: 'e31',
-  season: 3,
-  number: 1,
+const NEXT: Neighbour = {
+  code: 'S03E01',
   title: 'New Moorings',
-  stillPath: null,
+  artPath: null,
+  gradientId: 'e31',
+  play: () => undefined,
 };
 
 function renderCard(props: Partial<UpNextCardProps> = {}) {
@@ -113,6 +120,19 @@ describe('UpNextCard — what it says', () => {
 
     expect(screen.getByText('S03E01')).toBeDefined();
     expect(screen.getByText('New Moorings')).toBeDefined();
+  });
+
+  it('names a movie as one, by its title', () => {
+    renderCard({ next: { ...NEXT, code: 'Movie', title: 'Ronin' } });
+
+    expect(screen.getByText('Movie')).toBeDefined();
+    expect(screen.getByText('Ronin')).toBeDefined();
+  });
+
+  it('draws the code alone for a neighbour with no title', () => {
+    renderCard({ next: { ...NEXT, title: null } });
+
+    expect(body().textContent).toBe('Up next · in 12sS03E01Play nowCancel');
   });
 
   it('reads the seconds it is given', () => {
@@ -216,7 +236,7 @@ describe('UpNextCard — drawn as its prototype', () => {
 
   it('draws the next episode’s still edge to edge, with no gradient strip under it (#423)', () => {
     renderCard({
-      next: { ...NEXT, stillPath: 'harbor-2019/season-03/S03E01-still.jpg' },
+      next: { ...NEXT, artPath: 'harbor-2019/season-03/S03E01-still.jpg' },
     });
 
     const frame = thumbnail();
@@ -239,6 +259,9 @@ describe('UpNextCard — drawn as its prototype', () => {
     const frame = thumbnail();
     expect(frame.childElementCount).toBe(0);
     expect(declared(frame, 'background')).toContain('linear-gradient');
+    expect(paintedBackgrounds(frame).join()).toContain(
+      paintedColour(gradientFromId('e31').g1)
+    );
   });
 
   it('draws the label small, bold and uppercase', () => {
@@ -315,7 +338,7 @@ describe('UpNextCard: a still that fails to load', () => {
 
   it('draws the gradient alone once its still fails', () => {
     renderCard({
-      next: { ...NEXT, stillPath: 'harbor-2019/season-03/S03E01-still.jpg' },
+      next: { ...NEXT, artPath: 'harbor-2019/season-03/S03E01-still.jpg' },
     });
     const img = thumbnail().querySelector(`img[src="${MISSING_STILL}"]`);
     if (img === null) {
