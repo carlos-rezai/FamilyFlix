@@ -40,6 +40,13 @@ export type PlaylistRestoring =
   /** Another playlist has taken the name, whatever its case. */
   | { kind: 'name-taken' };
 
+/** What renaming a **Playlist** came to; only `renamed` wrote anything. */
+export type PlaylistRenaming =
+  | { kind: 'renamed' }
+  | { kind: 'unknown-playlist' }
+  /** Another playlist has the name, whatever its case. */
+  | { kind: 'name-taken' };
+
 /** The playlists slice: the household's named, ordered lists of titles. */
 export interface PlaylistsRepository {
   listPlaylists(): PlaylistSummary[];
@@ -52,6 +59,8 @@ export interface PlaylistsRepository {
   savePlaylistItems(id: string, items: PlaylistItemRef[]): PlaylistItemsSaving;
   /** The whole playlist as it was, less any title deleted meanwhile. */
   restorePlaylist(whole: Playlist): PlaylistRestoring;
+  /** Its own name in other capitals is not taken. */
+  savePlaylistName(id: string, name: string): PlaylistRenaming;
   /** Turns **Loop** on or off; `false` for a playlist not held. */
   savePlaylistLoop(id: string, loop: boolean): boolean;
   /** Stamps last played at too; `false` for a playlist not held. */
@@ -218,6 +227,7 @@ export function createPlaylists(db: SqliteDatabase): PlaylistsRepository {
     'DELETE FROM playlist_items WHERE playlist_id = ?'
   );
 
+  const updateName = db.prepare('UPDATE playlists SET name = ? WHERE id = ?');
   const updateLoop = db.prepare('UPDATE playlists SET loop = ? WHERE id = ?');
   const updateCursor = db.prepare(
     `UPDATE playlists
@@ -393,6 +403,19 @@ export function createPlaylists(db: SqliteDatabase): PlaylistsRepository {
     }
   );
 
+  const savePlaylistName = db.transaction(
+    (id: string, name: string): PlaylistRenaming => {
+      if (selectOne.get(id) === undefined) {
+        return { kind: 'unknown-playlist' };
+      }
+      if (nameTaken(name, id)) {
+        return { kind: 'name-taken' };
+      }
+      updateName.run(name, id);
+      return { kind: 'renamed' };
+    }
+  );
+
   return {
     listPlaylists() {
       return (selectAll.all() as PlaylistRow[]).map(toSummary);
@@ -406,6 +429,9 @@ export function createPlaylists(db: SqliteDatabase): PlaylistsRepository {
     },
     restorePlaylist(whole) {
       return restorePlaylist(whole);
+    },
+    savePlaylistName(id, name) {
+      return savePlaylistName(id, name);
     },
     savePlaylistLoop(id, loop) {
       return updateLoop.run(loop ? 1 : 0, id).changes > 0;

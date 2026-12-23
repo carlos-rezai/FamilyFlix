@@ -1,5 +1,8 @@
 import styled from 'styled-components';
 
+import { Menu } from '@/components';
+import { Panel } from '@/components/Menu/Menu.styles';
+import { IconButton } from '@/primitives';
 import { controlStates } from '@/styles/interactionStates/interactionStates';
 
 /**
@@ -20,6 +23,24 @@ export const Column = styled.div`
   padding: ${({ theme }) =>
     `${theme.space.s4} ${theme.space.s6} ${theme.space.s8}`};
   overflow-wrap: anywhere;
+`;
+
+/** The page's ⋯ menu: 220px at least, 6px under it. */
+export const PageMenu = styled(Menu)`
+  flex: 0 0 auto;
+
+  ${Panel} {
+    top: calc(100% + 6px);
+    min-width: 220px;
+  }
+`;
+
+/** The ⋯, filled while its menu is open. */
+export const MoreButton = styled(IconButton)`
+  &[aria-expanded='true'] {
+    background: ${({ theme }) => theme.colors.surface};
+    color: ${({ theme }) => theme.colors.textDim};
+  }
 `;
 
 /** The meta line, and the playlist's controls at its end. */

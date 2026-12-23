@@ -4,11 +4,13 @@ import {
   BackButton,
   DetailBackdrop,
   LoadMessage,
+  MenuItem,
   PageHeader,
   PlaylistItemRow,
+  PlaylistNameModal,
 } from '@/components';
 import { useGoBack } from '@/hooks/useGoBack/useGoBack';
-import { Button, RepeatIcon } from '@/primitives';
+import { Button, MoreIcon, RepeatIcon } from '@/primitives';
 import {
   gradientFromId,
   imageUrl,
@@ -19,6 +21,7 @@ import { playlistCurrent } from '../playlistCurrent/playlistCurrent';
 import { playlistItemRow } from '../playlistItemRow/playlistItemRow';
 import { playlistMeta } from '../playlistMeta/playlistMeta';
 import { usePlaylistDetail } from '../usePlaylistDetail/usePlaylistDetail';
+import { useRenamePlaylist } from '../useRenamePlaylist/useRenamePlaylist';
 import {
   Column,
   Empty,
@@ -29,6 +32,8 @@ import {
   LoopPill,
   Meta,
   MetaRow,
+  MoreButton,
+  PageMenu,
 } from './PlaylistDetail.styles';
 
 /** The **Loop** pill's `title`, and the sentence under the items. */
@@ -45,6 +50,7 @@ const LOOP_WORDS = {
 };
 
 const BACK_LABEL = 'Back to playlists';
+const MORE_LABEL = 'More for this playlist';
 
 /** The page's **Landing**. */
 const LANDING = playlistsTabPath();
@@ -56,8 +62,10 @@ const LANDING = playlistsTabPath();
  * while it holds nothing. _Play_, beside the name, runs the **Playlist queue**
  * from the top, or _Resume · 3 of 9_ from its **Playlist cursor**, and is
  * absent while the queue is empty. The row the playlist is on says so.
- * A row's ⋯ moves it or takes it out. The **Loop** pill turns Loop on and off, and the sentence under the rows says
- * what it does. One that isn't there says so and leads back to the tab.
+ * The ⋯ after it holds _Rename_, which opens the name dialog. A row's ⋯ moves it
+ * or takes it out. The **Loop** pill turns Loop on and off, and the sentence
+ * under the rows says what it does. One that isn't there says so and leads back
+ * to the tab.
  */
 export function PlaylistDetail() {
   const { id = '' } = useParams<{ id: string }>();
@@ -76,8 +84,9 @@ export function PlaylistDetail() {
 /** The playlist in whichever state its read is in. */
 function PlaylistBody({ id }: { id: string }) {
   const navigate = useNavigate();
-  const { status, data, retry, toggleLoop, menuItemsFor } =
+  const { status, data, retry, toggleLoop, rename, menuItemsFor } =
     usePlaylistDetail(id);
+  const { start: startRename, modal } = useRenamePlaylist(rename);
 
   if (status === 'loading') {
     return null;
@@ -124,15 +133,35 @@ function PlaylistBody({ id }: { id: string }) {
           eyebrow="Playlist"
           heading={data.playlist.name}
           end={
-            current === null ? undefined : (
-              <Button
-                label={current.playLabel}
-                icon="play"
-                onClick={() =>
-                  navigate(playlistPlayPath(data.playlist.id, current.entry))
-                }
-              />
-            )
+            <>
+              {current === null ? null : (
+                <Button
+                  label={current.playLabel}
+                  icon="play"
+                  onClick={() =>
+                    navigate(playlistPlayPath(data.playlist.id, current.entry))
+                  }
+                />
+              )}
+              <PageMenu
+                shieldsPage
+                trigger={(props) => (
+                  <MoreButton
+                    {...props}
+                    label={MORE_LABEL}
+                    title={MORE_LABEL}
+                    size={42}
+                    variant="outline"
+                  >
+                    <MoreIcon size={20} />
+                  </MoreButton>
+                )}
+              >
+                <MenuItem onSelect={() => startRename(data.playlist.name)}>
+                  Rename
+                </MenuItem>
+              </PageMenu>
+            </>
           }
         />
         <MetaRow>
@@ -180,6 +209,7 @@ function PlaylistBody({ id }: { id: string }) {
           </>
         )}
       </Column>
+      <PlaylistNameModal {...modal} />
     </>
   );
 }

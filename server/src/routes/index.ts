@@ -80,6 +80,7 @@ import { pickBody } from './pickBody/pickBody';
 import { playlistBody } from './playlistBody/playlistBody';
 import { playlistCursorBody } from './playlistCursorBody/playlistCursorBody';
 import { playlistItemsBody } from './playlistItemsBody/playlistItemsBody';
+import { playlistNameBody } from './playlistNameBody/playlistNameBody';
 import { wholePlaylistBody } from './wholePlaylistBody/wholePlaylistBody';
 import { isRatingValue, MAX_RATING } from './isRatingValue/isRatingValue';
 import {
@@ -2743,6 +2744,28 @@ export function createApiRouter(
         const answer: PlaylistItemsAnswer = { before, detail };
         res.json(answer);
       }
+    }
+  });
+
+  // Rename a **Playlist**, answering the name as stored: `400` for a body that
+  // is not one or a blank name, `404` for an unknown playlist, `409` for a name
+  // another has, with nothing written on any of them.
+  router.post('/playlists/:id/name', (req: Request<{ id: string }>, res) => {
+    const read = playlistNameBody(req.body);
+    if (!read.ok) {
+      res.status(400).json({ error: read.error });
+      return;
+    }
+    const renaming = storage.savePlaylistName(req.params.id, read.value);
+    switch (renaming.kind) {
+      case 'unknown-playlist':
+        res.status(404).json({ error: `No playlist ${req.params.id}` });
+        return;
+      case 'name-taken':
+        res.status(409).json({ error: NAME_TAKEN });
+        return;
+      case 'renamed':
+        res.json({ value: read.value });
     }
   });
 

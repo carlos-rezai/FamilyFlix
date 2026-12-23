@@ -1,6 +1,7 @@
 import type { NewPlaylist } from '@/types';
 import type { BodyRead } from '../enrichmentBody/enrichmentBody';
 import { readPlaylistItems } from '../playlistItemsBody/playlistItemsBody';
+import { readPlaylistName } from '../playlistNameBody/playlistNameBody';
 
 const SHAPE_SENTENCE =
   'Body must be { name: string, items: movies, series or seasons by id }';
@@ -15,15 +16,15 @@ export function playlistBody(body: unknown): BodyRead<NewPlaylist> {
     return { ok: false, error: SHAPE_SENTENCE };
   }
   const { name, items } = body as { name?: unknown; items?: unknown };
-  if (typeof name !== 'string' || !Array.isArray(items)) {
+  if (!Array.isArray(items)) {
     return { ok: false, error: SHAPE_SENTENCE };
   }
-  const trimmed = name.trim();
-  if (trimmed === '') {
-    return { ok: false, error: 'Give the playlist a name.' };
+  const named = readPlaylistName(name, SHAPE_SENTENCE);
+  if (!named.ok) {
+    return named;
   }
   const read = readPlaylistItems(items, SHAPE_SENTENCE);
   return read.ok
-    ? { ok: true, value: { name: trimmed, items: read.value } }
+    ? { ok: true, value: { name: named.value, items: read.value } }
     : read;
 }

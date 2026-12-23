@@ -14,9 +14,11 @@ import type {
 } from '@/types';
 import { playlistItemKey } from '@/utils/playlistItemKey/playlistItemKey';
 import {
+  renamePlaylist,
   restorePlaylist,
   savePlaylistItems,
   savePlaylistLoop,
+  type PlaylistRenaming,
 } from '../api/api';
 import {
   movePlaylistItem,
@@ -27,6 +29,8 @@ import {
   removedNotice,
 } from '../playlistNotice/playlistNotice';
 import { withPlaylistItems } from '../withPlaylistItems/withPlaylistItems';
+
+const RENAME_FAILED = 'Couldn’t rename the playlist. Try again.';
 
 /** One edit of the playlist, shown at once and saved in its turn. */
 interface Edit {
@@ -42,6 +46,8 @@ export interface UsePlaylistDetailResult extends Pick<
 > {
   /** Turn **Loop** on or off. */
   toggleLoop: () => void;
+  /** Give the playlist another name, and say what came of it. Never rejects. */
+  rename: (name: string) => Promise<PlaylistRenaming>;
   /** What a row's ⋯ offers, in order. */
   menuItemsFor: (item: PlaylistItem) => PlaylistRowMenuItem[];
 }
@@ -56,7 +62,8 @@ export interface UsePlaylistDetailResult extends Pick<
  * shown is what the server holds with the edits still out laid over it, so a
  * refused one is put back, in silence, by being dropped. The saves go on after
  * the page is left. A remove, once stored, raises an **Undo notice**, and every
- * edit takes the standing one off.
+ * edit takes the standing one off. A rename alone shows only once stored, since
+ * its dialog stands over the page until then and says why one is refused.
  */
 export function usePlaylistDetail(id: string): UsePlaylistDetailResult {
   const { status, data, setData, retry } = useBrowseLoad(
@@ -88,14 +95,16 @@ export function usePlaylistDetail(id: string): UsePlaylistDetailResult {
     setWaiting((edits) => edits.filter((other) => other !== edit));
   };
 
-  const run = (edit: Edit) => {
+  /** Answers once the edit is saved or dropped. */
+  const run = (edit: Edit): Promise<void> => {
     setWaiting((edits) => [...edits, edit]);
     lastSave.current = lastSave.current.then(() => save(edit));
+    return lastSave.current;
   };
 
   /** Put the playlist back as it was, `was` being what the page drew then. */
   const undo = (before: Playlist, was: PlaylistDetail) =>
-    run({
+    void run({
       apply: () => was,
       save: async () => {
         const playlist = await restorePlaylist(before);
@@ -118,7 +127,7 @@ export function usePlaylistDetail(id: string): UsePlaylistDetailResult {
         )
       );
     startEdit();
-    run({
+    void run({
       apply,
       save: async (held) =>
         (await savePlaylistItems(id, apply(held).playlist.items)).detail,
@@ -132,7 +141,7 @@ export function usePlaylistDetail(id: string): UsePlaylistDetailResult {
         detail.playlist.items.filter((ref) => playlistItemKey(ref) !== item.key)
       );
     const offerUndo = startEdit();
-    run({
+    void run({
       apply,
       save: async (held) => {
         const { before, detail } = await savePlaylistItems(
@@ -154,10 +163,25 @@ export function usePlaylistDetail(id: string): UsePlaylistDetailResult {
     });
     const next = !shown?.playlist.loop;
     startEdit();
-    run({
+    void run({
       apply: (detail) => withLoop(detail, next),
       save: async (held) => withLoop(held, await savePlaylistLoop(id, next)),
     });
+  };
+
+  const rename = async (name: string): Promise<PlaylistRenaming> => {
+    let renaming: PlaylistRenaming = { ok: false, refusal: RENAME_FAILED };
+    startEdit();
+    await run({
+      apply: (detail) => detail,
+      save: async (held) => {
+        renaming = await renamePlaylist(id, name);
+        return renaming.ok
+          ? { ...held, playlist: { ...held.playlist, name: renaming.name } }
+          : held;
+      },
+    });
+    return renaming;
   };
 
   const menuItemsFor = (item: PlaylistItem): PlaylistRowMenuItem[] => {
@@ -177,5 +201,5 @@ export function usePlaylistDetail(id: string): UsePlaylistDetailResult {
     ];
   };
 
-  return { status, data: shown, retry, toggleLoop, menuItemsFor };
+  return { status, data: shown, retry, toggleLoop, rename, menuItemsFor };
 }

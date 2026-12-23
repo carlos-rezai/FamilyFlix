@@ -88,6 +88,7 @@ import {
   createPlaylists,
   type PlaylistItemsSaving,
   type PlaylistMaking,
+  type PlaylistRenaming,
   type PlaylistRestoring,
 } from './playlists/playlists';
 
@@ -661,6 +662,11 @@ export interface LibraryStorage {
    * an id not held or a name another playlist has.
    */
   restorePlaylist(whole: Playlist): PlaylistRestoring;
+  /**
+   * Rename a playlist in one transaction, writing nothing for an id not held or
+   * a name another playlist has, whatever its case.
+   */
+  savePlaylistName(id: string, name: string): PlaylistRenaming;
   /** Turn a playlist's **Loop** on or off: `false` for an id not held. */
   savePlaylistLoop(id: string, loop: boolean): boolean;
   /**
@@ -864,6 +870,7 @@ export function createSqliteStorage(dbPath: string): LibraryStorage {
     addPlaylist: playlists.addPlaylist,
     savePlaylistItems: playlists.savePlaylistItems,
     restorePlaylist: playlists.restorePlaylist,
+    savePlaylistName: playlists.savePlaylistName,
     savePlaylistLoop: playlists.savePlaylistLoop,
     savePlaylistCursor: playlists.savePlaylistCursor,
     reset() {

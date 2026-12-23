@@ -22,6 +22,7 @@ import type { PlaylistItemRef } from '@/types';
 
 const BLANK = 'Give the playlist a name.';
 const TAKEN = 'You already have a playlist called that.';
+const FAILED = 'Couldn’t rename the playlist. Try again.';
 
 const HEAT: PlaylistItemRef = { kind: 'movie', movieId: 'm1' };
 const RONIN: PlaylistItemRef = { kind: 'movie', movieId: 'm2' };
@@ -188,6 +189,27 @@ describe('PlaylistPage: Rename', () => {
     await waitFor(() => expect(heading()).toBe('Monday'));
     await waitFor(() => expect(dialog()).toBeNull());
     expect(screen.queryByText(TAKEN)).toBeNull();
+  });
+
+  it('says a rename couldn’t be saved, and takes it on another try', async () => {
+    await openFriday();
+    api.hold();
+    await rename('Film night');
+    await waitFor(() => expect(api.held).toHaveLength(1));
+
+    await api.held[0].refuse();
+
+    const sentence = await screen.findByText(FAILED);
+    expect(sentence.closest('[aria-live]')).not.toBeNull();
+    expect(field().value).toBe('Film night');
+    expect(heading()).toBe('Friday');
+
+    await userEvent.type(field(), '{Enter}');
+    await waitFor(() => expect(api.held).toHaveLength(1));
+    await api.acceptAll();
+
+    await waitFor(() => expect(dialog()).toBeNull());
+    expect(heading()).toBe('Film night');
   });
 });
 

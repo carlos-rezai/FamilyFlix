@@ -64,6 +64,38 @@ export function savePlaylistLoop(id: string, loop: boolean): Promise<boolean> {
   );
 }
 
+/** What a rename came to: the name stored, or the sentence it is refused by. */
+export type PlaylistRenaming =
+  | { ok: true; name: string }
+  | { ok: false; refusal: string };
+
+/**
+ * Rename a playlist. A `409`, a name in use, resolves with the route's own
+ * sentence; any other failure rejects.
+ */
+export async function renamePlaylist(
+  id: string,
+  name: string
+): Promise<PlaylistRenaming> {
+  const endpoint = `${PLAYLISTS_ENDPOINT}/${encodeURIComponent(id)}/name`;
+  const response = await fetch(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ value: name }),
+  });
+  if (response.status === 409) {
+    const refusal = await refusalSentence(response);
+    if (refusal !== null) {
+      return { ok: false, refusal };
+    }
+  }
+  if (!response.ok) {
+    throw new Error(`POST ${endpoint} failed: ${response.status}`);
+  }
+  const { value } = (await response.json()) as { value: string };
+  return { ok: true, name: value };
+}
+
 /** What making a playlist came to: it, or the sentence its name is refused by. */
 export type PlaylistCreation =
   | { ok: true; playlist: Playlist }
