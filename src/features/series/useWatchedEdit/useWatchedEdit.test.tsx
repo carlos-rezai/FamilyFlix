@@ -746,7 +746,10 @@ const RESET_SEASON_BEFORE = [
 const EVERY_WATCHED = 'Every episode is already watched.';
 const NOTHING_TO_RESET = 'Nothing to reset.';
 
-/** Phase 4 (issue #828): the **Watched menu**'s two marks, over one season. */
+/**
+ * 88, Watched edit, Phase 4 (issue #828): the **Watched menu**'s two marks,
+ * over one season.
+ */
 describe('useWatchedEdit: a whole season', () => {
   it('marks its unwatched episodes at once, and no other season’s', async () => {
     const { markAll, episode, detail } = await loadEdit(longHarbor());
@@ -985,7 +988,10 @@ const RESET_SHOW_BEFORE = [
   S02E01_BEFORE,
 ];
 
-/** Phase 4 (issue #829): the same two marks with no season, over the show. */
+/**
+ * 88, Watched edit, Phase 4 (issue #829): the same two marks with no season,
+ * over the show.
+ */
 describe('useWatchedEdit: a whole show', () => {
   it('marks every unwatched episode at once, the specials too', async () => {
     const { markAll, detail, episode } = await loadEdit(longHarbor());

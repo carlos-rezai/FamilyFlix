@@ -4,8 +4,9 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { swallowNextClick } from './swallowNextClick';
 
 /**
- * 88, Watched edit: the press that closes a menu must not also press what lies
- * beneath it. A press is a pointerdown and then, usually, a click.
+ * 88, Watched edit (issue #833): the press that closes a menu must not also
+ * press what lies beneath it. A press is a pointerdown and then, usually, a
+ * click.
  */
 describe('swallowNextClick', () => {
   function renderButton() {

@@ -103,7 +103,7 @@ describe('CircleToggle', () => {
 });
 
 /**
- * 88 (Watched edit), Phase 4 (issue #829): the series page's check opens the
+ * 88, Watched edit, Phase 4 (issue #829): the series page's check opens the
  * **Watched menu**. A circle that opens a menu says so, and no longer claims
  * to be a toggle; its fill still shows the state.
  */

@@ -278,7 +278,7 @@ describe('EpisodeRow — opening it', () => {
 });
 
 /**
- * 88 (Watched edit), Phase 2 (issue #823): the box is the round
+ * 88, Watched edit, Phase 2 (issue #823): the mark is the round
  * **Watched button**, and the row reads the episode's `status` rather than
  * working it out from the percent. The button's own faces are
  * `WatchedButton`'s suite's to prove.
@@ -483,7 +483,7 @@ describe('EpisodeRow: a still that fails to load', () => {
 });
 
 /**
- * 88 (Watched edit), Phase 3 (issue #825): the **Episode menu**, a ⋯ after the
+ * 88, Watched edit, Phase 3 (issue #825): the **Episode menu**, a ⋯ after the
  * Watched button. The row draws the `menuItems` it is given; which items an
  * episode offers is the feature's to decide.
  */

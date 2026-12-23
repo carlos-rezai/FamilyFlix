@@ -13,7 +13,7 @@ import { seriesView } from '../seriesView/seriesView';
 import { seasonCard } from './seasonCard';
 
 /**
- * 88 (Watched edit), Phase 5 (issue #830): the one model a **Season card** is
+ * 88, Watched edit, Phase 5 (issue #830): the one model a **Season card** is
  * drawn from, `seasonCard(season, seriesId)`. The **Series page**'s grid and
  * the **Season page**'s _Other seasons_ both call it, so one season reads the
  * same on either page.

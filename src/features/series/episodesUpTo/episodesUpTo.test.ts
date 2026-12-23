@@ -5,7 +5,7 @@ import type { SeasonSummary } from '@/types';
 import { episodesUpTo } from './episodesUpTo';
 
 /**
- * 88 (Watched edit), Phase 4 (issue #827): **Up to here**, the episodes _Mark
+ * 88, Watched edit, Phase 4 (issue #827): **Up to here**, the episodes _Mark
  * everything up to here as watched_ is about, whatever their Status. Season 0
  * and the regular seasons never reach into each other.
  */

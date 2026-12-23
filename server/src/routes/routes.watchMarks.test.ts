@@ -2,8 +2,8 @@
 //
 // 88, Watched edit, Phases 3, 4 and 6 (issues #825, #826, #828, #829, #831):
 // the three routes a mark and its _Undo_ go through, and the two they replaced
-// gone. `POST /api/series/:id/watch-marks` answers the changed
-// episodes' earlier **Watch states**; `/watch-states`, and a film's
+// gone. `POST /api/series/:id/watch-marks` answers the changed episodes'
+// earlier **Watch states**; `/watch-states`, and a film's
 // `POST /api/movies/:id/watch-state`, put them back exactly. Over a real
 // listener and a real `:memory:` library, `routes.series`' harness.
 
@@ -607,7 +607,7 @@ describe('POST /api/movies/:id/watch-state', () => {
   });
 });
 
-// 88 (Watched edit), Phase 4 (issue #828): a season is marked through
+// 88, Watched edit, Phase 4 (issue #828): a season is marked through
 // `POST /api/series/:id/watch-marks`, so its own route is gone.
 describe('POST /api/series/:id/seasons/:n/watched', () => {
   it.each([true, false])(

@@ -717,7 +717,7 @@ describe('MenuItem — disabled', () => {
   });
 });
 
-/** 88 (Watched edit), Phase 3 (issue #825): which edge the panel hangs from. */
+/** 88, Watched edit, Phase 3 (issue #825): which edge the panel hangs from. */
 describe('Menu: align', () => {
   function openPanel(align?: 'left' | 'right') {
     const view = render(
@@ -749,8 +749,8 @@ describe('Menu: align', () => {
 });
 
 /**
- * 88, Watched edit: the prototype's click-away layer. The press that shuts the
- * menu does nothing else, except on another menu's trigger.
+ * 88, Watched edit (issue #833): the prototype's click-away layer. The press
+ * that shuts the menu does nothing else, except on another menu's trigger.
  */
 describe('Menu: shieldsPage', () => {
   /** A real press: a pointerdown, then the click it becomes. */

@@ -57,7 +57,7 @@ async function loadSeason(number = 1) {
 }
 
 /** Whether each row is marked watched, in order. */
-const boxes = (view: Awaited<ReturnType<typeof loadSeason>>) =>
+const marks = (view: Awaited<ReturnType<typeof loadSeason>>) =>
   view.result.current.season?.episodes.map(
     (episode) => episode.status === 'watched'
   );
@@ -68,13 +68,13 @@ function lastWrite() {
   return { url: String(url), body: JSON.parse(String(init?.body)) as unknown };
 }
 
-describe('useSeasonEpisodes — the episode box', () => {
-  it('flips the box at once, before the save answers', async () => {
+describe('useSeasonEpisodes — the Watched button', () => {
+  it('flips the mark at once, before the save answers', async () => {
     const view = await loadSeason();
 
     act(() => view.result.current.toggleEpisode('s1e3'));
 
-    expect(boxes(view)).toEqual([true, false, true]);
+    expect(marks(view)).toEqual([true, false, true]);
     expect(lastWrite()).toEqual({
       url: '/api/episodes/s1e3/watched',
       body: { value: true },
@@ -86,7 +86,7 @@ describe('useSeasonEpisodes — the episode box', () => {
     const before = view.result.current.season?.episodes;
 
     act(() => view.result.current.toggleEpisode('s1e2'));
-    expect(boxes(view)).toEqual([true, true, false]);
+    expect(marks(view)).toEqual([true, true, false]);
     await act(async () => answerSave(serverErrorResponse()));
 
     await waitFor(() =>
@@ -100,7 +100,7 @@ describe('useSeasonEpisodes — the episode box', () => {
     act(() => view.result.current.toggleEpisode('s1e3'));
     await act(async () => answerSave(okResponse({ value: false })));
 
-    expect(boxes(view)).toEqual([true, false, false]);
+    expect(marks(view)).toEqual([true, false, false]);
   });
 });
 

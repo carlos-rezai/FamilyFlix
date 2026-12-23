@@ -11,7 +11,7 @@ import {
 } from '@/test-support/resolvedStyle/resolvedStyle';
 
 /**
- * 88 (Watched edit), Phase 2 (issue #823): `mol.WatchedButton` 1:1.
+ * 88, Watched edit, Phase 2 (issue #823): `mol.WatchedButton` 1:1.
  *
  * The round 36px **Control** at the end of an **Episode row**, drawing the
  * episode's **Status** in one of three faces: an empty ring (unwatched), a

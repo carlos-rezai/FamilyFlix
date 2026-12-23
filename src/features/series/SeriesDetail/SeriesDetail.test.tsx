@@ -588,7 +588,7 @@ function savedWrites() {
 }
 
 /**
- * 88 (Watched edit), Phase 4 (issue #829): the check beside Play opens the
+ * 88, Watched edit, Phase 4 (issue #829): the check beside Play opens the
  * **Watched menu** over the whole show. Which episodes each item changes is
  * `useWatchedEdit`'s suite's to prove.
  */

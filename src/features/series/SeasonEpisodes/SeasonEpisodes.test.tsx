@@ -522,7 +522,7 @@ describe('SeasonEpisodes — the Watched button', () => {
 });
 
 /**
- * 88 (Watched edit), Phase 2 (issue #823): the button reads the episode's
+ * 88, Watched edit, Phase 2 (issue #823): the button reads the episode's
  * `status`, so a row's ring and its _Resume_ line always agree.
  */
 describe('SeasonEpisodes: an episode in progress', () => {
@@ -563,7 +563,7 @@ describe('SeasonEpisodes: an episode in progress', () => {
 });
 
 /**
- * 88 (Watched edit), Phase 4 (issue #828): the **Watched menu** on the count
+ * 88, Watched edit, Phase 4 (issue #828): the **Watched menu** on the count
  * line, in place of the button whose label flipped. Which episodes each item
  * changes, and what it says, is `useWatchedEdit`'s suite's to prove.
  */
@@ -714,7 +714,7 @@ describe('SeasonEpisodes: the Watched menu', () => {
 });
 
 /**
- * 88 (Watched edit), Phase 5 (issue #830): each other season is the **Season
+ * 88, Watched edit, Phase 5 (issue #830): each other season is the **Season
  * card** the **Series page** draws, in place of a name pill.
  */
 describe('SeasonEpisodes — Other seasons', () => {
@@ -966,7 +966,7 @@ describe('SeasonEpisodes — the Detail backdrop', () => {
 });
 
 /**
- * 88 (Watched edit), Phase 3 (issue #825): the **Episode menu** on a row,
+ * 88, Watched edit, Phase 3 (issue #825): the **Episode menu** on a row,
  * wired to the page. What each mark does on screen is `useWatchedEdit`'s
  * suite's to prove, and the ⋯ itself `EpisodeRow`'s.
  */
@@ -1040,7 +1040,7 @@ describe('SeasonEpisodes: the Episode menu', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  // 88, Phase 4 (issue #827).
+  // 88, Watched edit, Phase 4 (issue #827).
   it('marks everything up to an episode, and nothing plays', async () => {
     serve(harbor());
     renderSeason();
@@ -1076,8 +1076,8 @@ describe('SeasonEpisodes: the Episode menu', () => {
 });
 
 /**
- * 88 (Watched edit), Phase 3 (issue #826): the **Undo notice** over the page.
- * When one rises, and what _Undo_ writes, is `useWatchedEdit`'s suite's.
+ * 88, Watched edit (issue #833): a press away from an open menu only shuts it,
+ * as the prototype's click-away layer has it. The layer is `Menu`'s suite's.
  */
 describe('SeasonEpisodes: a press away from an open menu', () => {
   /** A real press: a pointerdown, then the click it becomes. */
@@ -1108,6 +1108,10 @@ describe('SeasonEpisodes: a press away from an open menu', () => {
   });
 });
 
+/**
+ * 88, Watched edit, Phase 3 (issue #826): the **Undo notice** over the page.
+ * When one rises, and what _Undo_ writes, is `useWatchedEdit`'s suite's.
+ */
 describe('SeasonEpisodes: the Undo notice', () => {
   const MARKED = 'Marked 1 episode watched.';
   const BEFORE: EpisodeWatchState[] = [
