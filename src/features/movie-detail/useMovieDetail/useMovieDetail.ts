@@ -10,7 +10,7 @@ import {
   withWatchMark,
   withWatchState,
 } from '@/utils';
-import { restoreWatchState, saveRating } from '../api/api';
+import { saveRating, saveWatchState } from '../api/api';
 import { detailView } from '../detailView/detailView';
 import { useOptimisticEdit } from '@/hooks/useOptimisticEdit/useOptimisticEdit';
 import { useMarkUndo } from '@/hooks/useMarkUndo/useMarkUndo';
@@ -171,7 +171,7 @@ export function useMovieDetail(id: string): UseMovieDetailResult {
         // Told, not captured: `edit` holds the record from before the mark.
         restore: (current) => withWatchMark(current, 'watched'),
         save: (movieId, state) =>
-          restoreWatchState(movieId, state).then(() => state),
+          saveWatchState(movieId, state).then(() => state),
       });
     },
     [edit]

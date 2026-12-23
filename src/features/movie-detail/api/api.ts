@@ -1,4 +1,5 @@
 import type { WatchState } from '@/types';
+import { postJson } from '@/api/postJson/postJson';
 import { postValue } from '@/api/postValue/postValue';
 
 /**
@@ -46,18 +47,9 @@ const watchStateEndpoint = (id: string) =>
  * contract, since the state is the whole body. Rejects if the save did not
  * succeed, the cue to bring the mark back.
  */
-export async function restoreWatchState(
+export async function saveWatchState(
   id: string,
   state: WatchState
 ): Promise<void> {
-  const endpoint = watchStateEndpoint(id);
-  const response = await fetch(endpoint, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(state),
-  });
-
-  if (!response.ok) {
-    throw new Error(`POST ${endpoint} failed: ${response.status}`);
-  }
+  await postJson(watchStateEndpoint(id), state);
 }

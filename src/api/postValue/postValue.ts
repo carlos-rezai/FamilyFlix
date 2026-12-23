@@ -1,18 +1,4 @@
-/**
- * How a save is sent, over and above the contract itself.
- *
- * One option, for one caller: the player's write on its way out of the screen,
- * which has to outlive the page being torn down around it. Every other save
- * happens while its screen is still there and asks for none of this.
- */
-export interface PostOptions {
-  /**
-   * Whether the browser should finish the request even if the page goes away.
-   * Left unset on an ordinary save: the budget `keepalive` draws on is small,
-   * and spending it on writes nothing is racing is what would exhaust it.
-   */
-  keepalive?: boolean;
-}
+import { postJson, type PostOptions } from '../postJson/postJson';
 
 /**
  * The contract every single-signal save on the wire keeps: POST the value as
@@ -39,19 +25,9 @@ export async function postValue<V>(
   endpoint: string,
   value: V,
   isEcho: (echoed: unknown) => echoed is V,
-  { keepalive }: PostOptions = {}
+  options?: PostOptions
 ): Promise<V> {
-  const response = await fetch(endpoint, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ value }),
-    keepalive,
-  });
-
-  if (!response.ok) {
-    throw new Error(`POST ${endpoint} failed: ${response.status}`);
-  }
-
+  const response = await postJson(endpoint, { value }, options);
   const saved = (await response.json()) as { value?: unknown };
   return isEcho(saved.value) ? saved.value : value;
 }

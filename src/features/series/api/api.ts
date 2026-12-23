@@ -1,4 +1,5 @@
 import type { EpisodeWatchState, WatchMark } from '@/types';
+import { postJson } from '@/api/postJson/postJson';
 
 /** Where one series is loaded from, by the id in the URL. */
 const seriesEndpoint = (id: string) => `/api/series/${encodeURIComponent(id)}`;
@@ -9,20 +10,6 @@ const watchMarksEndpoint = (id: string) => `${seriesEndpoint(id)}/watch-marks`;
 /** Where an _Undo_ puts a series' **Watch states** back. */
 const watchStatesEndpoint = (id: string) =>
   `${seriesEndpoint(id)}/watch-states`;
-
-/** POSTs `body` as JSON. Rejects anything but a 2xx. */
-async function postJson(endpoint: string, body: unknown): Promise<Response> {
-  const response = await fetch(endpoint, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-
-  if (!response.ok) {
-    throw new Error(`POST ${endpoint} failed: ${response.status}`);
-  }
-  return response;
-}
 
 /**
  * Asks a **Watch mark** of the episodes named, all of one series, and answers

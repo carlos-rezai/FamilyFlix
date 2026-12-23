@@ -1,4 +1,5 @@
-import { postValue, type PostOptions } from '@/api/postValue/postValue';
+import type { PostOptions } from '@/api/postJson/postJson';
+import { postValue } from '@/api/postValue/postValue';
 import type { Cue, EpisodeRead, PlaybackRead, Playable } from '@/types';
 
 /**

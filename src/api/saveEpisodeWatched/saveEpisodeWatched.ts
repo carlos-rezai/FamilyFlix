@@ -1,4 +1,5 @@
-import { postValue, type PostOptions } from '../postValue/postValue';
+import type { PostOptions } from '../postJson/postJson';
+import { postValue } from '../postValue/postValue';
 
 /** Where one episode's watched flag is saved. */
 const episodeWatchedEndpoint = (id: string) =>
