@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react';
+import { useCallback } from 'react';
 
 import type {
   Episode,
@@ -8,11 +8,11 @@ import type {
 } from '@/types';
 import { useSnackbar } from '@/App/useSnackbar/useSnackbar';
 import { saveEpisodeWatched } from '@/api/saveEpisodeWatched/saveEpisodeWatched';
+import { useMarkUndo } from '@/hooks/useMarkUndo/useMarkUndo';
 import {
   useOptimisticEdit,
   type EditRecord,
 } from '@/hooks/useOptimisticEdit/useOptimisticEdit';
-import { useUndoNotice } from '@/hooks/useUndoNotice/useUndoNotice';
 import { withWatchMark, withWatchState } from '@/utils';
 import { saveWatchMark, saveWatchStates } from '../api/api';
 import { episodesUpTo } from '../episodesUpTo/episodesUpTo';
@@ -68,17 +68,16 @@ const NOTHING_UP_TO_HERE = 'Everything up to here is already watched.';
  * those **Watched** or holding a position. With none, a plain notice says so
  * and nothing is sent.
  *
- * Every press takes the standing notice off, and only the latest may raise one:
- * an older mark's earlier states no longer describe the screen.
+ * Every press starts a mark, one with nothing to do included, and only the
+ * latest can be undone, which is `useMarkUndo`'s to keep.
  */
 export function useWatchedEdit(
   detail: HeldSeries | null,
   editSeries: EditRecord<HeldSeries>
 ): UseWatchedEditResult {
   const edit = useOptimisticEdit(detail, editSeries);
-  const { raise, retract } = useUndoNotice();
+  const startMark = useMarkUndo(detail?.id ?? null);
   const { notify } = useSnackbar();
-  const latestPress = useRef(0);
 
   const episodeOf = useCallback(
     (episodeId: string) =>
@@ -108,13 +107,6 @@ export function useWatchedEdit(
     },
     [edit]
   );
-
-  /** A press begins: the standing _Undo_ goes. Answers the press's number. */
-  const press = useCallback(() => {
-    retract();
-    latestPress.current += 1;
-    return latestPress.current;
-  }, [retract]);
 
   /** Put `before` back at once and post it; refused, the mark `as` returns. */
   const undo = useCallback(
@@ -149,26 +141,26 @@ export function useWatchedEdit(
       as: WatchMark,
       message: (count: number) => string = markedMessage[as]
     ) => {
-      const pressed = press();
+      const offerUndo = startMark();
       mark(targets, as, async (seriesId) => {
         const ids = targets.map((episode) => episode.id);
         const before = await saveWatchMark(seriesId, ids, as);
-        if (before.length > 0 && pressed === latestPress.current) {
-          raise(message(before.length), () => undo(before, as));
+        if (before.length > 0) {
+          offerUndo(message(before.length), () => undo(before, as));
         }
         return as;
       });
     },
-    [press, mark, raise, undo]
+    [startMark, mark, undo]
   );
 
   /** A press with nothing to change: a plain notice, and nothing is sent. */
   const sayNothingToDo = useCallback(
     (message: string) => {
-      press();
+      startMark();
       notify({ variant: 'info', message });
     },
-    [press, notify]
+    [startMark, notify]
   );
 
   const markUpTo = useCallback(
@@ -238,13 +230,13 @@ export function useWatchedEdit(
         markWithUndo([episode], 'watched');
         return;
       }
-      press();
+      startMark();
       const next = !episode.watched;
       mark([episode], flagMark(next), () =>
         saveEpisodeWatched(episodeId, next).then(flagMark)
       );
     },
-    [episodeOf, press, mark, markWithUndo]
+    [episodeOf, startMark, mark, markWithUndo]
   );
 
   const menuItemsFor = useCallback(
