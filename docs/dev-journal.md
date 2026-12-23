@@ -11,6 +11,52 @@ Newest entry first.
 
 ---
 
+## 2026-12-23: Episode skip, the refactor (issue 812)
+
+Nine commits against `docs/refactor-plans/86-episode-skip-refactor.md`, one
+per plan commit. This is the initiative's closing round: step 68 is ✅ and
+issue 805 is done. **14393 tests pass across 1061 files** (one skipped),
+against 14387 across 1059 at the build's end: the six new tests are the two
+new suites, `moveToEpisode` and `makeEpisodeRead`. No other test was added,
+removed or weakened. `tsc -b --force` is clean and `npm run e2e` passes its
+four specs. Nothing a household sees changed.
+
+### What each commit changed
+
+- **One move to an episode** (`d9882b48` RED, `6ac9c1e3` GREEN).
+  `moveToEpisode(navigate, id)` in the player feature, called by `useUpNext`
+  and `useEpisodeSkip`; it owns the `SidewaysNavigate` type both take, and
+  says why the move is a `replace`.
+- **The Neighbour episode by its name** (`bf76fcb2`), in `UpNextCard`,
+  `useUpNext`, `EpisodeRead`, `getEpisodeRead` and `Player.upNext`'s header.
+- **Comments say what the code does** (`b0f97396`). `useWatchReporter`
+  states two rules, one for a position and one for finishing on the way out;
+  `PlayerControls` says why this pair is disabled where CC is absent.
+- **One builder for an episode's read** (`0590b613`, `5530603e`).
+  `makeEpisodeRead` and `makeEpisodeRef` in `test-support/`; no player suite
+  spells the read out any more.
+- **The suite headers in the house's form** (`ccd1872d`).
+- **The documents** (`c9c74350`, and this entry): the glossary's **Finish
+  threshold** and **Sideways move**, the release checklist's step, the
+  build's entry, step 68 ✅.
+
+### What a later session should know
+
+- **Two more suites failed once under load** and passed on a rerun:
+  `LibraryTree.find`, and `createImporter.rescanWalk`, which waits on real
+  file work against a 10-second limit.
+- **The full suite does not run on Vitest's worker threads**: with
+  `--pool=threads` the run died without a summary. The cause was not looked
+  into; the default pool is fine.
+
+### Deliberately not changed
+
+Everything in the plan's _Considered and kept_ and _Out of Scope_: the two
+mirrored neighbour statements, the two buttons written out, the two hooks,
+and the player suites' own `makeEpisode`s.
+
+---
+
 ## 2026-12-22: Episode skip, the build (issues 806 to 811)
 
 Six slices under `issue-loop`, `4185a4ec` to `93413294`: the prototype, four
