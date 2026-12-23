@@ -6,6 +6,7 @@ import type {
   EpisodeWatchState,
   WatchMark,
 } from '@/types';
+import { useSnackbar } from '@/App/useSnackbar/useSnackbar';
 import { saveEpisodeWatched } from '@/api/saveEpisodeWatched/saveEpisodeWatched';
 import {
   useOptimisticEdit,
@@ -13,6 +14,7 @@ import {
 } from '@/hooks/useOptimisticEdit/useOptimisticEdit';
 import { useUndoNotice } from '@/hooks/useUndoNotice/useUndoNotice';
 import { saveWatchMark, saveWatchStates } from '../api/api';
+import { episodesUpTo } from '../episodesUpTo/episodesUpTo';
 import {
   markedAs,
   patchEpisodes,
@@ -42,13 +44,18 @@ const markedMessage: Record<WatchMark, (count: number) => string> = {
   reset: (count) => `Cleared the progress of ${episodes(count)}.`,
 };
 
+const NOTHING_UP_TO_HERE = 'Everything up to here is already watched.';
+
 /**
- * The marks made on one episode, over the held series read: each shown at once
- * and, if the save is refused, that episode put back in silence. The **Episode
+ * The marks made from one episode, over the held series read: each shown at
+ * once and, if the save is refused, what it marked put back in silence. The **Episode
  * menu**'s go through the series' marks route and, once stored, raise an **Undo
  * notice**; so does the **Watched button**'s over an episode in progress, whose
  * **Resume position** it costs. Its other presses go through the episode's own
  * route, in silence.
+ *
+ * Marking everything **Up to here** is about the episodes not yet **Watched**;
+ * with none, a plain notice says so and nothing is sent.
  *
  * Every press takes the standing notice off, and only the latest may raise one:
  * an older mark's earlier states no longer describe the screen.
@@ -59,6 +66,7 @@ export function useWatchedEdit(
 ): UseWatchedEditResult {
   const edit = useOptimisticEdit(detail, editSeries);
   const { raise, retract } = useUndoNotice();
+  const { notify } = useSnackbar();
   const latestPress = useRef(0);
 
   const episodeOf = useCallback(
@@ -71,20 +79,22 @@ export function useWatchedEdit(
 
   const mark = useCallback(
     (
-      episode: Episode,
+      targets: Episode[],
       as: WatchMark,
       save: (seriesId: string) => Promise<WatchMark>
-    ) =>
+    ) => {
+      const ids = new Set(targets.map((episode) => episode.id));
       edit<WatchMark, Episode[]>({
         next: as,
-        capture: () => [episode],
+        capture: () => targets,
         apply: (held, value) =>
-          patchEpisodes(held, (candidate) =>
-            candidate.id === episode.id ? markedAs(candidate, value) : candidate
+          patchEpisodes(held, (episode) =>
+            ids.has(episode.id) ? markedAs(episode, value) : episode
           ),
         restore: restoreEpisodes,
         save,
-      }),
+      });
+    },
     [edit]
   );
 
@@ -123,10 +133,11 @@ export function useWatchedEdit(
 
   /** A mark that can be undone, through the series' marks route. */
   const markWithUndo = useCallback(
-    (episode: Episode, as: WatchMark) => {
+    (targets: Episode[], as: WatchMark) => {
       const pressed = press();
-      mark(episode, as, async (seriesId) => {
-        const before = await saveWatchMark(seriesId, [episode.id], as);
+      mark(targets, as, async (seriesId) => {
+        const ids = targets.map((episode) => episode.id);
+        const before = await saveWatchMark(seriesId, ids, as);
         if (before.length > 0 && pressed === latestPress.current) {
           raise(markedMessage[as](before.length), () => undo(before, as));
         }
@@ -136,6 +147,21 @@ export function useWatchedEdit(
     [press, mark, raise, undo]
   );
 
+  const markUpTo = useCallback(
+    (episodeId: string) => {
+      const unwatched = episodesUpTo(detail?.seasons ?? [], episodeId).filter(
+        (episode) => !episode.watched
+      );
+      if (unwatched.length === 0) {
+        press();
+        notify({ variant: 'info', message: NOTHING_UP_TO_HERE });
+        return;
+      }
+      markWithUndo(unwatched, 'watched');
+    },
+    [detail, press, notify, markWithUndo]
+  );
+
   const toggleEpisode = useCallback(
     (episodeId: string) => {
       const episode = episodeOf(episodeId);
@@ -143,12 +169,12 @@ export function useWatchedEdit(
         return;
       }
       if (episode.status === 'in-progress') {
-        markWithUndo(episode, 'watched');
+        markWithUndo([episode], 'watched');
         return;
       }
       press();
       const next = !episode.watched;
-      mark(episode, flagMark(next), () =>
+      mark([episode], flagMark(next), () =>
         saveEpisodeWatched(episodeId, next).then(flagMark)
       );
     },
@@ -163,18 +189,22 @@ export function useWatchedEdit(
       }
       const item = (label: string, as: WatchMark): EpisodeMenuItem => ({
         label,
-        onSelect: () => markWithUndo(episode, as),
+        onSelect: () => markWithUndo([episode], as),
       });
       return [
         episode.watched
           ? item('Mark as unwatched', 'unwatched')
           : item('Mark as watched', 'watched'),
+        {
+          label: 'Mark everything up to here as watched',
+          onSelect: () => markUpTo(episodeId),
+        },
         ...(episode.status === 'in-progress'
           ? [item('Start over (clear progress)', 'reset')]
           : []),
       ];
     },
-    [episodeOf, markWithUndo]
+    [episodeOf, markWithUndo, markUpTo]
   );
 
   return { toggleEpisode, menuItemsFor };
