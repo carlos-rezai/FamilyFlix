@@ -13,6 +13,7 @@ import {
   type Ref,
 } from 'react';
 
+import { swallowNextClick } from '@/utils';
 import {
   Slot,
   Panel,
@@ -48,12 +49,21 @@ export interface MenuProps {
   /** The trigger's edge the panel hangs from; `'right'` by default. */
   align?: 'left' | 'right';
   /**
+   * The press outside that shuts the menu does nothing else, for a menu over
+   * things a stray press would set off: an episode row plays. Another menu's
+   * trigger is let through, so going from one menu to the next is one press.
+   */
+  shieldsPage?: boolean;
+  /**
    * Told each time the panel opens or shuts, however it shut. For a caller
    * whose surroundings must answer an open menu — the player's chrome, held up
    * while the Audio picker is open.
    */
   onOpenChange?: (open: boolean) => void;
 }
+
+/** What every menu's trigger wears: see `MenuTriggerProps`. */
+const MENU_TRIGGER = '[aria-haspopup="menu"]';
 
 /**
  * Shuts the menu the item was activated from. A context rather than a prop
@@ -261,6 +271,7 @@ export function Menu({
   children,
   className,
   align = 'right',
+  shieldsPage = false,
   onOpenChange,
 }: MenuProps) {
   const [open, setOpen] = useState(false);
@@ -303,10 +314,16 @@ export function Menu({
       }
     };
     // Pointerdown rather than click: the menu should be gone by the time the
-    // press it was dismissed by lands on whatever is underneath.
+    // press it was dismissed by lands on whatever is underneath, unless the
+    // menu shields the page from it.
     const onPointerDown = (event: PointerEvent) => {
-      if (!slotRef.current?.contains(event.target as Node)) {
-        close();
+      const target = event.target as Element;
+      if (slotRef.current?.contains(target)) {
+        return;
+      }
+      close();
+      if (shieldsPage && target.closest(MENU_TRIGGER) === null) {
+        swallowNextClick();
       }
     };
 
@@ -317,7 +334,7 @@ export function Menu({
       document.removeEventListener('keydown', onKeyDown);
       document.removeEventListener('pointerdown', onPointerDown);
     };
-  }, [open, close]);
+  }, [open, close, shieldsPage]);
 
   // Settles where the panel opened: on the marked row if one claimed the spot
   // from its own effect — a child's effect runs before this one — and on the

@@ -107,6 +107,7 @@ export function EpisodeRow({
           onToggle={onToggleWatched}
         />
         <EpisodeMenu
+          shieldsPage
           onOpenChange={setMenuOpen}
           trigger={(props) => (
             <MoreButton

@@ -176,6 +176,7 @@ export function SeriesDetail() {
                 }
               />
               <WatchedMenu
+                shieldsPage
                 align="left"
                 trigger={(props) => (
                   <CircleToggle

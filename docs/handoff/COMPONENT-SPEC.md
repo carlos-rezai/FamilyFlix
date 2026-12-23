@@ -869,9 +869,11 @@ hairline between groups, the Title row's above _Delete…_. Props: `trigger`, `c
 
 **`mol.ActionMenu.dc.html` is this component** (log 88), not a second one: the same panel,
 drawn as a file for the Episode row's ⋯, the Season page's **Watched ▾** and the Series
-page's check. Its `open` and `onClose` are `Menu`'s own, its click-away layer is the outside
-press, its `items` are `MenuItem`s, and `tone: 'danger'` is the **Danger row**, with the tint
-every other one has. `Menu` gains `align`, `'right'` by default or `'left'`; the width (300px
+page's check. Its `open` and `onClose` are `Menu`'s own. Its click-away layer is
+`shieldsPage`, off by default: the outside press that closes the menu does nothing else, so a
+stray one plays no episode; only another menu's trigger is let through, and opens. Its
+`items` are `MenuItem`s, and `tone: 'danger'` is the **Danger row**, with the tint every
+other one has. `Menu` gains `align`, `'right'` by default or `'left'`; the width (300px
 on a row, 240px on the pages) and the 6px gap are the caller's `styled(Menu)`.
 
 ### CircleToggle: drawn inline in `page.MoviePage` and `page.SeriesPage`

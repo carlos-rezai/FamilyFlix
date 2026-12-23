@@ -157,6 +157,7 @@ function SeasonBody() {
           <CountText>{season.watchedLabel}</CountText>
           <Spacer />
           <WatchedMenu
+            shieldsPage
             trigger={(props) => (
               <WatchedPill type="button" {...props}>
                 Watched<Caret aria-hidden="true">▾</Caret>
