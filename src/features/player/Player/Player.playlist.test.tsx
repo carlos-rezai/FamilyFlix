@@ -1100,7 +1100,7 @@ describe('Player in a playlist: the cursor', () => {
     land(okResponse(detailOf(QUEUE)));
     await chip('1 of 4');
 
-    expect(cursors()).toEqual([ON_HEAT]);
+    await waitFor(() => expect(cursors()).toEqual([ON_HEAT]));
   });
 
   it('goes to the next title alone when the read lands on a file that has ended', async () => {
