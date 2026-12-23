@@ -1,5 +1,3 @@
-import type { MouseEvent } from 'react';
-
 import { Artwork, PlayIcon, ProgressBar } from '@/primitives';
 import type { EpisodeRowEpisode } from '@/types';
 import { useImageFallback } from '@/hooks/useImageFallback/useImageFallback';
@@ -16,8 +14,9 @@ import {
   Title,
   Line,
   ResumeLine,
-  WatchedBox,
+  Controls,
 } from './EpisodeRow.styles';
+import { WatchedButton } from '../WatchedButton/WatchedButton';
 
 export interface EpisodeRowProps {
   episode: EpisodeRowEpisode;
@@ -31,8 +30,9 @@ export interface EpisodeRowProps {
  * One episode on the season page — `mol.EpisodeRow` 1:1. The 16:9 thumbnail
  * — its **Still** when a Sync stored one, over the series' gradient — with a hover play glyph and the resume bar, the
  * `S02E04` code and title over the air date and the **Resume label**, then the
- * watched box. The row is a **Card** (`cardLift`, `cardFocus`) and one tab
- * stop; the box is a **Control** and a tab stop of its own that only marks.
+ * **Watched button**. The row is a **Card** (`cardLift`, `cardFocus`) and one
+ * tab stop; the button is a tab stop of its own that only marks. Bar and ring
+ * both follow the episode's `status`, never the percent.
  * Presentational — it knows no route and saves nothing.
  */
 export function EpisodeRow({
@@ -42,16 +42,7 @@ export function EpisodeRow({
 }: EpisodeRowProps) {
   const code = formatEpisodeTag(episode);
   const title = episode.title || 'Untitled episode';
-  const inProgress =
-    !episode.watched && episode.progress > 0 && episode.progress < 100;
   const { url: stillUrl, onError } = useImageFallback(episode.stillUrl);
-
-  const handleToggle = (event: MouseEvent<HTMLButtonElement>) => {
-    event.stopPropagation();
-    onToggleWatched();
-  };
-
-  const tip = episode.watched ? 'Watched, click to unmark' : 'Mark as watched';
 
   return (
     <Root
@@ -76,7 +67,7 @@ export function EpisodeRow({
             <PlayIcon size={20} />
           </PlayDisc>
         </PlayHover>
-        {inProgress ? (
+        {episode.status === 'in-progress' ? (
           <ProgressWrap>
             <ProgressBar percent={episode.progress} height={4} track />
           </ProgressWrap>
@@ -92,17 +83,17 @@ export function EpisodeRow({
           <ResumeLine>{episode.resumeLabel}</ResumeLine>
         ) : null}
       </Body>
-      <WatchedBox
-        type="button"
-        title={tip}
-        aria-label={tip}
-        aria-pressed={episode.watched}
-        $watched={episode.watched}
-        onClick={handleToggle}
+      <Controls
+        onClick={(event) => event.stopPropagation()}
         onKeyDown={stopActivationKey}
       >
-        {episode.watched ? '✓' : ''}
-      </WatchedBox>
+        <WatchedButton
+          status={episode.status}
+          percent={episode.progress}
+          rowLabel={code}
+          onToggle={onToggleWatched}
+        />
+      </Controls>
     </Root>
   );
 }

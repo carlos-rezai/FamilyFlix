@@ -6,6 +6,7 @@
  */
 
 import type { DeleteFacts } from './libraryTitles';
+import type { WatchStatus } from './movie';
 import type { VideoQuality } from './quality';
 
 /**
@@ -202,8 +203,9 @@ export interface EpisodeRowEpisode {
   title: string | null;
   /** Already formatted; `null` draws no line. */
   airDate: string | null;
-  watched: boolean;
-  /** 0–100 into the episode; the bar is drawn strictly between. */
+  /** Which face the **Watched button** wears, and whether the bar is drawn. */
+  status: WatchStatus;
+  /** 0–100 into the episode; 0 while in progress when its length is unknown. */
   progress: number;
   /** The **Resume label**, or `null` when there is nothing to resume. */
   resumeLabel: string | null;

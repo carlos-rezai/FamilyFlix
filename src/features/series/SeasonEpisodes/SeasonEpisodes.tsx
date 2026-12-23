@@ -40,8 +40,8 @@ const SKELETON_ROWS = 4;
  * row** per episode, and the _Other seasons_ pills. Everything it draws was
  * decided by `seasonView`.
  *
- * The box and the season button flip at once and flip back on refusal. The
- * pills are a **Sideways move** — a `replace` — so Back is one step to the
+ * The **Watched button** and the season button flip at once and flip back on
+ * refusal. The pills are a **Sideways move** — a `replace` — so Back is one step to the
  * series page, which is also the page's **Landing**. The play button and a
  * row open the player on their episode, as a push.
  *

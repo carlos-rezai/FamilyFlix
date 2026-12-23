@@ -17,7 +17,7 @@ type SeasonState =
 export type UseSeasonEpisodesResult = SeasonState & {
   /** Re-run the read after a failure. */
   retry: () => void;
-  /** Flip one episode's box: shown at once, put back if the save is refused. */
+  /** Flip one episode's mark: shown at once, put back if the save is refused. */
   toggleEpisode: (episodeId: string) => void;
   /** Mark the whole season: shown at once, put back if the save is refused. */
   toggleSeason: () => void;
@@ -27,7 +27,7 @@ export type UseSeasonEpisodesResult = SeasonState & {
  * The series named by the URL through `useSeriesRead` — the series page's own
  * load — and season `number` picked from it per render by `seasonView`, or
  * `not-found` for a series or season the library does not hold. Its two
- * writes, the episode box and the season mark, keep the heart's bargain
+ * writes, the **Watched button** and the season mark, keep the heart's bargain
  * through `useOptimisticEdit`.
  */
 export function useSeasonEpisodes(

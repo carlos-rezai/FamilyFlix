@@ -3,7 +3,6 @@ import styled from 'styled-components';
 import {
   cardFocus,
   cardLift,
-  controlStates,
 } from '@/styles/interactionStates/interactionStates';
 
 /**
@@ -108,29 +107,7 @@ export const ResumeLine = styled(Line)`
   color: ${({ theme }) => theme.colors.accent};
 `;
 
-/** The watched box — a **Control**, pressing to `scale(.92)`. */
-export const WatchedBox = styled.button<{ $watched: boolean }>`
+/** Holds the row's controls, and keeps their clicks and keys from the row. */
+export const Controls = styled.div`
   flex: 0 0 auto;
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  border-radius: 8px;
-  border: 2px solid
-    ${({ $watched, theme }) =>
-      $watched ? theme.colors.accent : theme.colors.textFaint};
-  background: ${({ $watched, theme }) =>
-    $watched ? theme.colors.accent : 'transparent'};
-  color: #1a1109;
-  font-size: 16px;
-  font-weight: 700;
-  cursor: pointer;
-
-  ${controlStates('scale(.92)')}
-
-  &:hover:not(:disabled) {
-    border-color: ${({ theme }) => theme.colors.accent};
-    transform: scale(1.08);
-  }
 `;

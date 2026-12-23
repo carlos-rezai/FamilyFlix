@@ -68,7 +68,7 @@ function toEpisodeModel(
   g1: string,
   g2: string
 ): SeasonEpisodeModel {
-  const inProgress = !episode.watched && episode.resumePositionSeconds > 0;
+  const inProgress = episode.status === 'in-progress';
   const totalSeconds = toRuntimeSeconds(episode.runtimeMinutes);
   const elapsed = formatClock(episode.resumePositionSeconds);
 
@@ -78,10 +78,15 @@ function toEpisodeModel(
     number: episode.number,
     title: episode.title,
     airDate: toAirDateLabel(episode.airDate),
-    watched: episode.watched,
-    progress: inProgress
-      ? toProgressPercent(episode.resumePositionSeconds, episode.runtimeMinutes)
-      : 0,
+    status: episode.status,
+    // No runtime, no percent: the row draws an empty ring, not a card's sliver.
+    progress:
+      inProgress && totalSeconds !== null
+        ? toProgressPercent(
+            episode.resumePositionSeconds,
+            episode.runtimeMinutes
+          )
+        : 0,
     resumeLabel: inProgress
       ? totalSeconds === null
         ? `Resume · ${elapsed}`

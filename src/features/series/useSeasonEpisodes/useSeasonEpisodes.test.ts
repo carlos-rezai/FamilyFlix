@@ -43,9 +43,11 @@ async function loadSeason(number = 1) {
   return view;
 }
 
-/** Each row's watched box, in order. */
+/** Whether each row is marked watched, in order. */
 const boxes = (view: Awaited<ReturnType<typeof loadSeason>>) =>
-  view.result.current.season?.episodes.map((episode) => episode.watched);
+  view.result.current.season?.episodes.map(
+    (episode) => episode.status === 'watched'
+  );
 
 /** Each row's progress, in order — a resume position kept shows here. */
 const progress = (view: Awaited<ReturnType<typeof loadSeason>>) =>

@@ -57,6 +57,10 @@ export {
 } from './CircleToggle/CircleToggle';
 export { SeasonCard, type SeasonCardProps } from './SeasonCard/SeasonCard';
 export { EpisodeRow, type EpisodeRowProps } from './EpisodeRow/EpisodeRow';
+export {
+  WatchedButton,
+  type WatchedButtonProps,
+} from './WatchedButton/WatchedButton';
 export { PillTabs, type PillTabsProps } from './PillTabs/PillTabs';
 export {
   DetailBackdrop,
