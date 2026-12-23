@@ -1,45 +1,5 @@
-import type { Episode, EpisodeWatchState, WatchMark } from '@/types';
+import type { Episode } from '@/types';
 import type { HeldSeries } from '../useSeriesRead/useSeriesRead';
-
-/**
- * One episode as a page shows it after a mark — the movie's rule: watched
- * forgets the resume position, unwatched keeps it.
- */
-export function marked(episode: Episode, watched: boolean): Episode {
-  if (watched) {
-    return {
-      ...episode,
-      watched: true,
-      resumePositionSeconds: 0,
-      status: 'watched',
-    };
-  }
-  return {
-    ...episode,
-    watched: false,
-    status: episode.resumePositionSeconds > 0 ? 'in-progress' : 'unwatched',
-  };
-}
-
-/** {@link marked} by a **Watch mark**: `reset` forgets the position as well. */
-export function markedAs(episode: Episode, as: WatchMark): Episode {
-  return as === 'reset'
-    ? marked({ ...episode, resumePositionSeconds: 0 }, false)
-    : marked(episode, as === 'watched');
-}
-
-/** One episode with its **Watch state** set to `state`, its Status following. */
-export function withWatchState(
-  episode: Episode,
-  state: EpisodeWatchState
-): Episode {
-  const { watched, resumePositionSeconds, lastWatchedAt } = state;
-  return {
-    ...marked({ ...episode, resumePositionSeconds }, watched),
-    resumePositionSeconds,
-    lastWatchedAt,
-  };
-}
 
 /**
  * The **Next episode** over a list in season, then episode order — the

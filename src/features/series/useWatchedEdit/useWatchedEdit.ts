@@ -13,14 +13,10 @@ import {
   type EditRecord,
 } from '@/hooks/useOptimisticEdit/useOptimisticEdit';
 import { useUndoNotice } from '@/hooks/useUndoNotice/useUndoNotice';
+import { withWatchMark, withWatchState } from '@/utils';
 import { saveWatchMark, saveWatchStates } from '../api/api';
 import { episodesUpTo } from '../episodesUpTo/episodesUpTo';
-import {
-  markedAs,
-  patchEpisodes,
-  restoreEpisodes,
-  withWatchState,
-} from '../markEpisodes/markEpisodes';
+import { patchEpisodes, restoreEpisodes } from '../markEpisodes/markEpisodes';
 import type { HeldSeries } from '../useSeriesRead/useSeriesRead';
 
 export interface UseWatchedEditResult {
@@ -104,7 +100,7 @@ export function useWatchedEdit(
         capture: () => targets,
         apply: (held, value) =>
           patchEpisodes(held, (episode) =>
-            ids.has(episode.id) ? markedAs(episode, value) : episode
+            ids.has(episode.id) ? withWatchMark(episode, value) : episode
           ),
         restore: restoreEpisodes,
         save,
@@ -137,7 +133,7 @@ export function useWatchedEdit(
         // Told by the mark, not captured: `edit` holds the read from before it.
         restore: (held) =>
           patchEpisodes(held, (episode) =>
-            byId.has(episode.id) ? markedAs(episode, as) : episode
+            byId.has(episode.id) ? withWatchMark(episode, as) : episode
           ),
         save: (seriesId) =>
           saveWatchStates(seriesId, before).then(() => before),

@@ -4,44 +4,18 @@ import {
   makeEpisode,
   makeSeriesDetail,
 } from '@/test-support/makeSeriesDetail/makeSeriesDetail';
+import { withWatchMark } from '@/utils';
 import type { HeldSeries } from '../useSeriesRead/useSeriesRead';
-import { marked, nextOf, patchEpisodes } from './markEpisodes';
+import { nextOf, patchEpisodes } from './markEpisodes';
 
 /**
- * The mark both series pages draw before the save answers: the movie's
- * watched rule over an episode, and the held read patched with every Next
- * episode derived again, so the button beside the mark never names an episode
- * the mark has just finished.
+ * What both series pages draw before a save answers: the held read patched
+ * with every Next episode derived again, so the button beside a mark never
+ * names an episode the mark has just finished.
  */
 const held = (detail = makeSeriesDetail()): HeldSeries => ({
   ...detail,
   id: detail.series.id,
-});
-
-describe('marked', () => {
-  it('forgets the resume position when it marks an episode watched', () => {
-    expect(marked(makeEpisode(1, 1, 'in-progress'), true)).toMatchObject({
-      watched: true,
-      resumePositionSeconds: 0,
-      status: 'watched',
-    });
-  });
-
-  it('keeps the resume position when it marks an episode unwatched', () => {
-    const partWatched = {
-      ...makeEpisode(1, 1, 'watched'),
-      resumePositionSeconds: 600,
-    };
-
-    expect(marked(partWatched, false)).toMatchObject({
-      watched: false,
-      resumePositionSeconds: 600,
-      status: 'in-progress',
-    });
-    expect(marked(makeEpisode(1, 2, 'watched'), false).status).toBe(
-      'unwatched'
-    );
-  });
 });
 
 describe('nextOf', () => {
@@ -100,7 +74,7 @@ describe('patchEpisodes', () => {
   it('replaces every episode the patch answers for, in every season', () => {
     const patched = patchEpisodes(
       held(makeSeriesDetail([['unwatched'], ['in-progress']])),
-      (episode) => marked(episode, true)
+      (episode) => withWatchMark(episode, 'watched')
     );
 
     expect(
@@ -120,7 +94,7 @@ describe('patchEpisodes', () => {
     expect(before.next?.id).toBe('s1e2');
 
     const patched = patchEpisodes(before, (episode) =>
-      episode.season === 1 ? marked(episode, true) : episode
+      episode.season === 1 ? withWatchMark(episode, 'watched') : episode
     );
 
     expect(patched.seasons[0].next?.id).toBe('s1e1');
