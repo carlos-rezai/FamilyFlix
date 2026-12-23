@@ -1548,8 +1548,38 @@ cover more than one episode, and can be taken back.
 | **Season page** (updated) | Since log 88 the count line ends in **Watched ▾**, in place of _Mark season watched_, and _Other seasons_ are **Season cards**, not pills.                                                                                                                                                           |                                    |
 | **Series page** (updated) | Since log 88 its check circle opens the **Watched menu**; the accent wash still says every episode is watched.                                                                                                                                                                                       |                                    |
 
+## Playlists
+
+Design log 89: step 71, initiative `playlists`. An evening's titles lined up,
+and the place kept.
+
+| Term                                | Definition                                                                                                                                                                                                                                                                          | Aliases to avoid                       |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| **Playlist** (new)                  | A named, ordered list of **Playlist items**, the household's, with a **Loop** switch and a **Playlist cursor**. Its name is unique whatever the case. Not in the **Library sheet** or an **Export**, and erased by a **Factory reset**.                                             | list, collection, watchlist, mix       |
+| **Playlist item** (new)             | One **Movie**, whole **Series** or single **Season** in a **Playlist**, there at most once; a series and one of its seasons may both be. Named by its item key (`playlistItemKey`: `movie:<id>`, `series:<id>`, `season:<id>:<n>`), and gone when its title is deleted.             | entry, track                           |
+| **Playlist queue** (new)            | What a **Playlist** plays, film by film and episode by episode: a movie is one entry, a season its episodes in order, a series its regular seasons and then its specials. Worked out by the server on every read (`playlistQueue`), never stored, so a new episode joins by itself. | play order, resume queue, up next list |
+| **Playlist cursor** (new)           | Which entry of the **Playlist queue** a **Playlist** is on: an item key and, for a series or a season, an **Episode**. It holds no seconds: those are the title's **Resume position**. A playlist is started while its cursor is in the queue.                                      | playlist position, bookmark, progress  |
+| **Loop** (new)                      | A **Playlist**'s switch to start again from its first entry after its last. The whole playlist only.                                                                                                                                                                                | repeat, replay                         |
+| **Playlist card** (new)             | The poster-sized card on the _Playlists_ tab: a **Poster collage**, the **Playlist tag**, the name and _3 titles · 5h 10m_. In the tab's edit mode it holds a _Delete_. `PlaylistCard` in code.                                                                                     | playlist tile, playlist poster         |
+| **Poster collage** (new)            | The posters of a **Playlist**'s first four titles in one frame, on the **Playlist card** and on its **Continue card**; a title with no poster draws its **Gradient fallback**. `PosterCollage` in code.                                                                             | mosaic, thumbnail grid                 |
+| **Playlist tag** (new)              | The _PLAYLIST_ pill at the top left of both cards, a loop mark after it on the **Playlist card** while **Loop** is on. `PlaylistTag` in code.                                                                                                                                       | badge, label                           |
+| **Playlist page** (new)             | `/playlist/:id`: a **Playlist**'s name, _Play_ or _Resume · 3 of 9_, **Loop**, _Add titles_ and its items in order. A row opens its title's page.                                                                                                                                   | playlist detail, playlist view         |
+| **Playlist button** (new)           | The control that puts a title in playlists: a round one on the **Movie detail page** and the **Series page**, a _Playlists ▾_ pill on the **Season page**. Its **Menu** ticks each **Playlist** the title is in. `PlaylistButton`, placed by `AddToPlaylist`.                       | add button, save button                |
+| **Add titles dialog** (new)         | The picker over the **Playlist page**: _Movies_ and _Series_, whose toggles act at once, and _Folders_, the **Library tree** whose **Pick** is added in one press. `PlaylistAddModal` in code.                                                                                      | title picker, import                   |
+| **Neighbour** (new)                 | What plays before or after the title playing: the **Playlist queue**'s entry in a playlist, a **Neighbour episode** otherwise. **Episode skip** and the **Up next card** read the pair, so in a playlist a **Movie** has them too.                                                  | sibling, adjacent title                |
+| **Title tab** (new)                 | A **Library tab** that is a kind of title: `TitleTab = 'movies' \| 'series'`. What a **Genre page**, a **Row view** and a genre list are chosen by.                                                                                                                                 | kind tab, media type                   |
+| **Library tab** (updated)           | Since log 89 one of three: `playlists` joins `movies` and `series`. Also a **Start tab**.                                                                                                                                                                                           |                                        |
+| **Tree mode** (updated)             | Since log 89 a fourth, `playlist` (the **Add titles dialog**): `pick`, but titles already in the **Playlist** read _In playlist_ and can't be ticked, and no **Title folder** opens.                                                                                                |                                        |
+| **Continue card** (updated)         | Since log 89 also a started **Playlist**'s, first in the row on both tabs: its **Poster collage**, the **Playlist tag** and _3 of 9 · Resume S01E04_. A press plays it.                                                                                                             |                                        |
+| **Removed from Continue** (updated) | Since log 89 a **Playlist** can be, until it is next played: its `continue_removed_at` against its `last_played_at`.                                                                                                                                                                |                                        |
+| **Undo notice** (updated)           | Since log 89 its timing is `useActionNotice`'s, which also serves the _Open_ notice after _New playlist…_ on a title's page.                                                                                                                                                        |                                        |
+
 ## Relationships
 
+- A **Playlist** holds any number of **Playlist items**, each naming exactly one **Movie**, **Series** or **Season**; a title can be in any number of playlists (new, log 89).
+- A **Playlist** has at most one **Playlist cursor**, on one entry of its own **Playlist queue**; the seconds are always the title's **Resume position**, so a film has one place however it is opened (new, log 89).
+- An **Episode** is in a **Playlist queue** once per item that holds it, so twice when its **Series** and its **Season** are both in; the cursor's item key tells the two apart (new, log 89).
+- Every change of a playlist's items through a menu or a **Pick**, and its delete, raises one **Undo notice** that puts the whole **Playlist** back, cursor included; any newer edit takes it off (new, log 89).
 - A **Watch mark** covers episodes of exactly one **Series**, in one request that writes all of them or none, and is answered with the changed episodes' earlier **Watch states** (new, log 88).
 - Every **Watch mark** from a **Menu** raises an **Undo notice**; the **Watched button** and the **Movie detail page**'s check raise one only when the press costs a **Resume position** (new, log 88).
 - At most one **Watch mark** can be undone at a time: a new mark on the page takes the last **Undo notice** off (new, log 88).
@@ -2643,6 +2673,19 @@ Hard` gets found and `Die Hard\extras` doesn't become a second film."
 > **Dev:** "Is a **Watched reset** the same as marking unwatched?"
 > **Domain expert:** "No. Unwatched clears the flag and leaves a position alone.
 > A reset clears both."
+
+> **Dev:** "Friday's **Playlist** is Heat, Comet Season, then season 1 of Harbor
+> & Vine. They stop halfway through Comet Season. What is stored?"
+> **Domain expert:** "The **Playlist cursor** is on Comet Season, and the film
+> keeps its **Resume position** as it always does. The card says _2 of 10 ·
+> Resume Comet Season_."
+> **Dev:** "Dad finishes it on Saturday from its own page."
+> **Domain expert:** "Then it's **Watched** with no position. The cursor hasn't
+> moved, since nobody played the playlist, so it says _Up next Comet Season_.
+> _Next_ goes on to S01E01."
+> **Dev:** "And if a new episode of season 1 turns up?"
+> **Domain expert:** "It's in the **Playlist queue** on the next read. The item is
+> the season, not a list of episodes."
 
 ## Flagged ambiguities
 
@@ -3751,3 +3794,11 @@ Hard` gets found and `Die Hard\extras` doesn't become a second film."
   player's write.
 - **"Start over" doesn't play (new):** it clears an episode's **Resume
   position** and stays on the **Season page**.
+- **"Queue" (new):** the **Playlist queue** is what a playlist plays. The
+  **Continue Watching row** was called the resume queue in passing; say the row.
+- **"Up next" is three things (new):** the **Up next card** in the player, the
+  _Up next_ line on a **Playlist page**'s current row, and the words on a
+  playlist's **Continue card** when its title has no **Resume position**. None is
+  the **Next episode**, which is what _Resume_ plays on a **Series**.
+- **"Remove" and "Delete" on a playlist (new):** _Remove_ takes an item out of a
+  playlist; _Delete_ deletes the playlist. Neither touches a title or a file.

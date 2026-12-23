@@ -1,5 +1,15 @@
 # Playlists: handoff
 
+> **Grilled in [design log 89](../../design-logs/89-playlists.md)
+> (2026-12-23).** Where this proposal and the log differ, the log wins. The
+> main differences: the cursor names an item and an episode, and the seconds
+> are the title's own **Resume position**; leaving in the credits moves it on;
+> a series plays its specials last; Back from the player is one step through
+> history; the menus are the existing `Menu` and the dialogs the existing
+> `Modal`; name, Loop and cursor are `POST { value }` writes, and one `PUT`
+> is every Undo; a search narrows the playlists' Continue cards. Phase 1
+> carries the prototype as the log amends it.
+
 Initiative `playlists`, proposed step 71. A **Claude Design** handoff, written before the `grill-me`. It is a proposal: everything under _Open questions_ is the grill's to settle, and the rules below are what the prototype does until it rules. The prototype was linted and syntax-checked but not rendered, so expect small visual fixes.
 
 ## The problem
