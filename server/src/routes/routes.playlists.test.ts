@@ -8,7 +8,8 @@
 // the detail lists its items by title, and `PUT /api/playlists/:id/items`
 // writes the whole list or nothing. Issue #840: both reads add up the known
 // runtimes and answer the first four titles' art, and the detail says what
-// each row draws.
+// each row draws. Phase 4 (issue #841): a series and a season follow the
+// library's episodes, and a season with none left is hidden, not lost.
 
 import express from 'express';
 import { mkdirSync } from 'node:fs';
@@ -815,5 +816,169 @@ describe('GET /api/playlists/:id: what each row draws', () => {
       [null, 3, 90],
       [null, 2, 50],
     ]);
+  });
+});
+
+/** Removes every episode of one season, as the **Series edit job** may. */
+function emptySeason(
+  storage: LibraryStorage,
+  seriesId: string,
+  season: number
+) {
+  const held = storage
+    .getSeriesDetail(seriesId)
+    ?.seasons.find(({ number }) => number === season);
+  if (held === undefined) throw new Error(`no season ${season}`);
+  storage.removeEpisodes(
+    seriesId,
+    held.episodes.map(({ id }) => id)
+  );
+}
+
+describe('the playlist reads: a show’s items follow the library', () => {
+  it('counts a new episode in its series, its season and the total', async () => {
+    const { storage, baseUrl } = freshApi();
+    const seriesId = seedHarbor(storage);
+    const { id } = await make(baseUrl, 'Friday', [
+      { kind: 'series', seriesId },
+      { kind: 'season', seriesId, season: 1 },
+    ]);
+    const before = await readDetail(baseUrl, id);
+
+    storage.addEpisode(seriesId, {
+      season: 1,
+      number: 3,
+      videoPath: 'harbor/season-01/e3.mp4',
+      runtimeMinutes: 30,
+    });
+
+    const after = await readDetail(baseUrl, id);
+    const drawn = ({ items }: PlaylistDetailRead) =>
+      items.map(({ episodeCount, runtimeMinutes }) => [
+        episodeCount,
+        runtimeMinutes,
+      ]);
+    expect(drawn(before)).toEqual([
+      [5, 155],
+      [2, 85],
+    ]);
+    expect(drawn(after)).toEqual([
+      [6, 185],
+      [3, 115],
+    ]);
+    expect(after.runtimeMinutes).toBe(185 + 115);
+    expect((await listPlaylists(baseUrl))[0].runtimeMinutes).toBe(185 + 115);
+    expect(after.playlist.items).toEqual(before.playlist.items);
+  });
+
+  it('keeps the row of a series with no episodes left', async () => {
+    const { storage, baseUrl } = freshApi();
+    const seriesId = seedHarbor(storage);
+    const { id } = await make(baseUrl, 'Friday', [
+      { kind: 'series', seriesId },
+    ]);
+
+    for (const season of [0, 1, 2]) emptySeason(storage, seriesId, season);
+
+    const read = await readDetail(baseUrl, id);
+    expect(read.titleCount).toBe(1);
+    expect(read.items).toMatchObject([
+      { title: 'Harbor & Vine', episodeCount: 0, runtimeMinutes: null },
+    ]);
+  });
+
+  it('drops a deleted series and its seasons, an empty one with them', async () => {
+    const { storage, baseUrl } = freshApi();
+    const seriesId = seedHarbor(storage);
+    const [heat] = seedFilms(storage);
+    const { id } = await make(baseUrl, 'Friday', [
+      { kind: 'season', seriesId, season: 2 },
+      heat,
+      { kind: 'series', seriesId },
+      { kind: 'season', seriesId, season: 1 },
+    ]);
+    emptySeason(storage, seriesId, 2);
+
+    storage.deleteSeries(seriesId);
+
+    const read = await readDetail(baseUrl, id);
+    expect(titles(read)).toEqual(['Heat']);
+    expect(read.playlist.items).toEqual([heat]);
+  });
+});
+
+describe('a season with no episodes left', () => {
+  /** _Friday_: season 2, emptied, before a film and season 1. */
+  async function withEmptySeason() {
+    const { storage, baseUrl } = freshApi();
+    const seriesId = seedHarbor(storage);
+    const [heat, ronin] = seedFilms(storage);
+    const second: PlaylistItemRef = { kind: 'season', seriesId, season: 2 };
+    const first: PlaylistItemRef = { kind: 'season', seriesId, season: 1 };
+    const { id } = await make(baseUrl, 'Friday', [second, heat, first]);
+    emptySeason(storage, seriesId, 2);
+    return { storage, baseUrl, id, seriesId, second, first, heat, ronin };
+  }
+
+  const refs = ({ items }: PlaylistDetailRead) => items.map(({ ref }) => ref);
+
+  it('is not listed, counted or drawn in the collage by either read', async () => {
+    const { baseUrl, id, seriesId, first, heat } = await withEmptySeason();
+
+    const read = await readDetail(baseUrl, id);
+    const [summary] = await listPlaylists(baseUrl);
+
+    expect(refs(read)).toEqual([heat, first]);
+    for (const { titleCount, runtimeMinutes, collage } of [read, summary]) {
+      expect(titleCount).toBe(2);
+      expect(runtimeMinutes).toBe(85);
+      expect(collage.map(({ titleId }) => titleId)).toEqual([
+        (heat as { movieId: string }).movieId,
+        seriesId,
+      ]);
+    }
+  });
+
+  it('stays in the list as stored, which an edit is made from', async () => {
+    const { baseUrl, id, second, first, heat } = await withEmptySeason();
+    const stored = [second, heat, first];
+
+    expect((await readDetail(baseUrl, id)).playlist.items).toEqual(stored);
+    expect((await listPlaylists(baseUrl))[0].playlist.items).toEqual(stored);
+  });
+
+  it('is kept by an edit of the other titles, and still hidden', async () => {
+    const { baseUrl, id, second, first, heat, ronin } = await withEmptySeason();
+    const edited = [second, first, ronin, heat];
+
+    const response = await putItems(baseUrl, id, { items: edited });
+
+    expect(response.status).toBe(200);
+    const { before, detail } = (await response.json()) as {
+      before: Playlist;
+      detail: PlaylistDetailRead;
+    };
+    expect(before.items).toEqual([second, heat, first]);
+    expect(detail.playlist.items).toEqual(edited);
+    expect(refs(detail)).toEqual([first, ronin, heat]);
+    expect(detail.titleCount).toBe(3);
+  });
+
+  it('is back in its place when an episode is', async () => {
+    const { storage, baseUrl, id, seriesId, second, first, heat } =
+      await withEmptySeason();
+    expect(refs(await readDetail(baseUrl, id))).toEqual([heat, first]);
+
+    storage.addEpisode(seriesId, {
+      season: 2,
+      number: 1,
+      videoPath: 'harbor/season-02/e1.mp4',
+      runtimeMinutes: 50,
+    });
+
+    const read = await readDetail(baseUrl, id);
+    expect(refs(read)).toEqual([second, heat, first]);
+    expect(read.titleCount).toBe(3);
+    expect(read.runtimeMinutes).toBe(50 + 85);
   });
 });

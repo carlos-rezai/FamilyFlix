@@ -80,11 +80,12 @@ const DETAIL: SeriesDetail = {
   next: null,
 };
 
+/** Answers the series read with `detail`, and the playlists' with none. */
+const answering = (detail: SeriesDetail) => (input: RequestInfo | URL) =>
+  Promise.resolve(okResponse(String(input) === '/api/playlists' ? [] : detail));
+
 beforeEach(() => {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(() => Promise.resolve(okResponse(DETAIL)))
-  );
+  vi.stubGlobal('fetch', vi.fn(answering(DETAIL)));
 });
 
 afterEach(() => {
@@ -143,9 +144,7 @@ describe('SeasonPage', () => {
     };
     vi.stubGlobal(
       'fetch',
-      vi.fn(() =>
-        Promise.resolve(okResponse({ ...DETAIL, seasons: [first, second] }))
-      )
+      vi.fn(answering({ ...DETAIL, seasons: [first, second] }))
     );
     const { container } = renderAt(['/series/harbor/season/1']);
     await screen.findByRole('heading', { level: 1, name: 'Season 1' });
