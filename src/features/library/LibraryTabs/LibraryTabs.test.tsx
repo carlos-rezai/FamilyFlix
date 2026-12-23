@@ -24,6 +24,8 @@ import {
  * URL through the existing query-param writer — a `replace`, omitted at
  * `movies` — and a switch clears the search while keeping genre, rating and
  * sort.
+ *
+ * 89, Playlists, Phase 2 (issue #837): a third pill, _Playlists_.
  */
 
 function renderTabs(url = '/') {
@@ -37,11 +39,12 @@ function renderTabs(url = '/') {
   );
 }
 
-const group = () => screen.getByRole('group', { name: 'Library' });
-const tab = (name: 'Movies' | 'Series') =>
-  within(group()).getByRole('button', { name });
+type TabName = 'Movies' | 'Series' | 'Playlists';
 
-function press(name: 'Movies' | 'Series') {
+const group = () => screen.getByRole('group', { name: 'Library' });
+const tab = (name: TabName) => within(group()).getByRole('button', { name });
+
+function press(name: TabName) {
   act(() => {
     tab(name).click();
   });
@@ -53,14 +56,14 @@ function params(): URLSearchParams {
 }
 
 describe('LibraryTabs — the switch', () => {
-  it('draws Movies and Series as two buttons in a group named Library', () => {
+  it('draws Movies, Series and Playlists as three buttons in a group named Library', () => {
     renderTabs();
 
     expect(
       within(group())
         .getAllByRole('button')
         .map((button) => button.textContent)
-    ).toEqual(['Movies', 'Series']);
+    ).toEqual(['Movies', 'Series', 'Playlists']);
   });
 
   it('marks Movies as the pressed tab on a URL that names none', () => {
@@ -74,6 +77,17 @@ describe('LibraryTabs — the switch', () => {
     renderTabs('/?tab=series');
 
     expect(tab('Series').getAttribute('aria-pressed')).toBe('true');
+    expect(tab('Movies').getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('writes tab=playlists as a replace when Playlists is pressed', () => {
+    renderTabs('/');
+
+    press('Playlists');
+
+    expect(params().get('tab')).toBe('playlists');
+    expect(navigationType()).toBe('REPLACE');
+    expect(tab('Playlists').getAttribute('aria-pressed')).toBe('true');
     expect(tab('Movies').getAttribute('aria-pressed')).toBe('false');
   });
 

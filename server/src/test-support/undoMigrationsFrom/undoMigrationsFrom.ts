@@ -40,6 +40,13 @@ const UNDO = new Map<number, (db: UndoableDb) => void>([
       dropColumn(db, 'series', 'continue_removed_at');
     },
   ],
+  [
+    20,
+    (db) => {
+      dropTable(db, 'playlist_items');
+      dropTable(db, 'playlists');
+    },
+  ],
 ]);
 
 /**

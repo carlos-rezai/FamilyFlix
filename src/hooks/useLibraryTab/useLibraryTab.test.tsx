@@ -24,6 +24,10 @@ describe('useLibraryTab', () => {
     expect(tabOn('/?tab=series')).toBe('series');
   });
 
+  it('answers Playlists when the URL names the Playlists tab', () => {
+    expect(tabOn('/?tab=playlists')).toBe('playlists');
+  });
+
   it('answers Movies when the URL names the Movies tab', () => {
     expect(tabOn('/?tab=movies')).toBe('movies');
   });

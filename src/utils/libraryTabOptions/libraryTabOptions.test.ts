@@ -4,10 +4,11 @@ import { LIBRARY_TABS } from '@/types';
 import { libraryTabOptions } from './libraryTabOptions';
 
 describe('libraryTabOptions', () => {
-  it('lists Movies then Series', () => {
+  it('lists Movies, Series, then Playlists', () => {
     expect(libraryTabOptions().map((option) => option.value)).toEqual([
       'movies',
       'series',
+      'playlists',
     ]);
   });
 
@@ -15,6 +16,7 @@ describe('libraryTabOptions', () => {
     expect(libraryTabOptions().map((option) => option.label)).toEqual([
       'Movies',
       'Series',
+      'Playlists',
     ]);
   });
 

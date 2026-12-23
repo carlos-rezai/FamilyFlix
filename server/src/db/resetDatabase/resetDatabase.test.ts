@@ -16,6 +16,10 @@
 // joins the erased list, a child of `library_folders`: a Factory reset
 // forgets every **Fill record**, so what the folder holds after it is the
 // household's.
+//
+// 89, Playlists, Phase 2 (issue #837): migration 20's `playlist_items` and
+// `playlists` join the erased list, the items before their playlist and both
+// before the titles.
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -105,6 +109,12 @@ function fill(db: SqliteDatabase, n = 1): void {
       `INSERT INTO fill_records (library_folder_id, path, stored_path, stored_size, stored_mtime_ms, size, mtime_ms)
        VALUES (?, ?, ?, 12, 1700000000000, 12, 1700000000001)`
     ).run(folder, `Film ${i} (2000)/Images/poster.jpg`, `film-${i}/poster.jpg`);
+    db.prepare(
+      'INSERT INTO playlists (id, name, loop, created_at) VALUES (?, ?, 0, ?)'
+    ).run(`playlist-${i}`, `Playlist ${i}`, NOW);
+    db.prepare(
+      'INSERT INTO playlist_items (playlist_id, position, movie_id) VALUES (?, 0, ?)'
+    ).run(`playlist-${i}`, `movie-${i}`);
     db.prepare('INSERT INTO settings (key, value) VALUES (?, ?)').run(
       `key-${i}`,
       'value'
@@ -125,6 +135,8 @@ describe('resetDatabase', () => {
 
   it('spells the two lists, erased child-first and the genre pool kept', () => {
     expect(ERASED_TABLES).toEqual([
+      'playlist_items',
+      'playlists',
       'movie_genres',
       'subtitles',
       'series_genres',

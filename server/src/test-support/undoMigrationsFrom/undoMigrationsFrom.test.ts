@@ -18,6 +18,7 @@ const ADDED: Record<number, string[]> = {
   17: ['movies.video_quality', 'episodes.video_quality'],
   18: ['fill_records'],
   19: ['movies.continue_removed_at', 'series.continue_removed_at'],
+  20: ['playlists', 'playlist_items'],
 };
 
 const VERSIONS = Object.keys(ADDED).map(Number);

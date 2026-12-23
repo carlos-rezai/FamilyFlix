@@ -1,0 +1,117 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
+
+import App from './App';
+import {
+  LocationProbe,
+  pathname,
+} from '@/test-support/LocationProbe/LocationProbe';
+import {
+  createdResponse,
+  okResponse,
+} from '@/test-support/fakeResponse/fakeResponse';
+import {
+  emptyPlaylistDetailJson,
+  makePlaylist,
+} from '@/test-support/makePlaylist/makePlaylist';
+import { makeSettings } from '@/test-support/makeSettings/makeSettings';
+
+/**
+ * 89, Playlists, Phase 2 (issue #837): the Playlists tab and the **Playlist
+ * page** through the real route table, from the third pill to a made
+ * playlist's page.
+ */
+
+beforeEach(() => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url === '/api/settings') {
+        return Promise.resolve(okResponse(makeSettings()));
+      }
+      if (url === '/api/playlists') {
+        return Promise.resolve(
+          init?.method === 'POST'
+            ? createdResponse(makePlaylist({ id: 'made', name: 'Friday' }))
+            : okResponse([])
+        );
+      }
+      if (url === '/api/playlists/made') {
+        return Promise.resolve(
+          okResponse(emptyPlaylistDetailJson('made', 'Friday'))
+        );
+      }
+      if (url.includes('/api/home')) {
+        return Promise.resolve(
+          okResponse({
+            continueWatching: [],
+            favorites: [],
+            rows: [],
+            other: null,
+          })
+        );
+      }
+      if (url.includes('/api/genres')) {
+        return Promise.resolve(okResponse({ total: 0, genres: [] }));
+      }
+      return Promise.reject(new Error(`Unexpected request: ${url}`));
+    })
+  );
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+function renderApp(entry: string) {
+  return render(
+    <MemoryRouter initialEntries={[entry]}>
+      <App />
+      <LocationProbe />
+    </MemoryRouter>
+  );
+}
+
+const tabs = () => screen.findByRole('group', { name: 'Library' });
+
+describe('App: the Playlists tab', () => {
+  it('draws no genre, rating or sort control there, and draws them again on Movies', async () => {
+    renderApp('/?tab=playlists');
+
+    expect(await screen.findByText('No playlists yet')).toBeDefined();
+    const filters = () =>
+      screen.queryAllByRole('button', { name: /^(Genre|Rating|Sort)\b/ });
+    expect(filters()).toEqual([]);
+
+    await userEvent.click(
+      within(await tabs()).getByRole('button', { name: 'Movies' })
+    );
+
+    expect(
+      await screen.findByRole('button', { name: /^Genre\b/ })
+    ).toBeDefined();
+    expect(filters()).toHaveLength(3);
+  });
+
+  it('opens from its pill, and a playlist made there opens its page', async () => {
+    renderApp('/');
+
+    await userEvent.click(
+      within(await tabs()).getByRole('button', { name: 'Playlists' })
+    );
+    const [create] = await screen.findAllByRole('button', {
+      name: 'New playlist',
+    });
+    await userEvent.click(create);
+    await userEvent.keyboard('Friday{Enter}');
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Friday' })
+    ).toBeDefined();
+    expect(screen.getByText('Nothing in this playlist yet')).toBeDefined();
+    expect(pathname()).toBe('/playlist/made');
+  });
+});
