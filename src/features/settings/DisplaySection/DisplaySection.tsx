@@ -140,7 +140,7 @@ export function DisplaySection() {
             <RowTitle>Start on</RowTitle>
             <RowDesc>
               Which shelf FamilyFlix opens on. You can still switch between
-              Movies and Series at the top of the library.
+              Movies, Series and Playlists at the top of the library.
             </RowDesc>
           </div>
           {startTab === null ? null : (

@@ -1,7 +1,15 @@
 import { SearchBar } from '@/components';
+import type { LibraryTab } from '@/types';
 import { useLibraryTab } from '@/hooks/useLibraryTab/useLibraryTab';
 import { useLibraryQuery } from '../useLibraryQuery/useLibraryQuery';
 import { useSettledText } from '@/hooks/useSettledText/useSettledText';
+
+/** The box names what it searches, so each **Library tab** has its caption. */
+const PLACEHOLDERS: Record<LibraryTab, string> = {
+  movies: 'Search your movies',
+  series: 'Search your series',
+  playlists: 'Search your playlists',
+};
 
 /**
  * The header's search control — the `headerStart` slot of `MainLayout`.
@@ -18,21 +26,19 @@ import { useSettledText } from '@/hooks/useSettledText/useSettledText';
  * bookmarked search fills it, and a navigation that changes the settled query
  * under it — Back out of a movie, the logo home — resets it to match.
  *
- * It is not drawn on the Playlists tab, which has no search yet.
+ * On the Playlists tab it looks at playlist names, which `PlaylistGrid` narrows
+ * by itself: no request carries the term there.
  */
 export function LibrarySearch() {
   const tab = useLibraryTab();
   const { query, setSearch } = useLibraryQuery();
   const [text, setText] = useSettledText(query.search ?? '', setSearch);
-  // The box names what it searches: the Series tab's caption is its own.
-  const placeholder =
-    tab === 'series' ? 'Search your series' : 'Search your movies';
-
-  if (tab === 'playlists') {
-    return null;
-  }
 
   return (
-    <SearchBar value={text} placeholder={placeholder} onChange={setText} />
+    <SearchBar
+      value={text}
+      placeholder={PLACEHOLDERS[tab]}
+      onChange={setText}
+    />
   );
 }

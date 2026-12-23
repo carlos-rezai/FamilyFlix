@@ -9,8 +9,8 @@ interface StartTabGateProps {
 /**
  * Holds the browse home back until `useStartTabSettled()` allows it: on the
  * **Launch entry** that is once the household's **Start tab** is honoured, so no Movies
- * frame (header included) is drawn before a Series start; anywhere else it is
- * at once.
+ * frame (header included) is drawn before a Series or Playlists start;
+ * anywhere else it is at once.
  */
 export function StartTabGate({ children }: StartTabGateProps) {
   const allowed = useStartTabSettled();

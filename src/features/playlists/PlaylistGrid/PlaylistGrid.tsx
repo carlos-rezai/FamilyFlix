@@ -1,9 +1,9 @@
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 
 import { LoadMessage, PlaylistCard, PlaylistNameModal } from '@/components';
 import { useBrowseLoad } from '@/hooks/useBrowseLoad/useBrowseLoad';
 import { Button, PlusIcon } from '@/primitives';
-import { playlistPath, spellCount } from '@/utils';
+import { parseLibraryQuery, playlistPath, spellCount } from '@/utils';
 import { fetchPlaylists } from '../api/api';
 import { playlistMeta } from '../playlistMeta/playlistMeta';
 import { useNewPlaylist } from '../useNewPlaylist/useNewPlaylist';
@@ -23,12 +23,16 @@ const NEW = 'New playlist';
 /**
  * The Playlists tab's body (`feat.PlaylistGrid`): _Playlists_ and _New
  * playlist_ over the count and the **Playlist cards**, in the order made; with
- * none made, what a playlist is and a second _New playlist_. A card opens its
+ * none made, what a playlist is and a second _New playlist_. The URL's search
+ * narrows the cards by name, here over the one read, and leaves the count at
+ * every playlist; one that finds none says so. A card opens its
  * **Playlist page**, and so does a playlist once made. Nothing is drawn until
  * the read lands.
  */
 export function PlaylistGrid() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const { search = '' } = parseLibraryQuery(searchParams);
   const { status, data, retry } = useBrowseLoad(fetchPlaylists, 'playlists');
   const { start, modal } = useNewPlaylist((playlist) =>
     navigate(playlistPath(playlist.id))
@@ -46,6 +50,11 @@ export function PlaylistGrid() {
   if (data === null) {
     return null;
   }
+
+  const term = search.trim().toLowerCase();
+  const shown = data.filter(({ playlist }) =>
+    playlist.name.toLowerCase().includes(term)
+  );
 
   return (
     <section>
@@ -65,11 +74,16 @@ export function PlaylistGrid() {
           </EmptyBody>
           <Button label={NEW} onClick={start} />
         </Empty>
+      ) : shown.length === 0 ? (
+        <LoadMessage
+          title="Nothing here"
+          body={`No playlist matches “${search}”.`}
+        />
       ) : (
         <>
           <Count>{spellCount(data.length, 'playlist')}</Count>
           <Grid>
-            {data.map((summary) => (
+            {shown.map((summary) => (
               <PlaylistCard
                 key={summary.playlist.id}
                 playlist={{
