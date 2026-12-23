@@ -277,6 +277,17 @@ electron/.ffmpeg/ffmpeg.exe -i release/smoke.mp4 -c:v libx265 -c:a copy release/
       and the cards open again. The removed film's page still says
       _Resume_, and after a minute's play it leads the row. Holding Enter on
       _Remove_ removes one title.
+- [ ] Watched edit, with a show of three seasons and specials and a film,
+      each part-watched: the part-watched episode's ring is filled as far as
+      it was watched. Press it: _Undo_ is offered, and brings the place back.
+      A press on an empty ring says nothing. _Mark everything up to here as
+      watched_ from an episode of season 3 marks the earlier seasons and
+      leaves the specials alone. _Start over_ clears one episode. _Reset
+      season_ and _Reset all seasons_ say how many episodes, and _Undo_
+      restores them. A second mark takes the first _Undo_ off, and so does
+      Back. With a menu open, a press on a row only shuts it. An _Other
+      seasons_ card opens that season, and one Back reaches the show. The
+      film's check offers _Undo_, and _Resume_ comes back.
 
 ## 6. The slot over the default
 

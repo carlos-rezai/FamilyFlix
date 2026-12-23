@@ -11,6 +11,53 @@ Newest entry first.
 
 ---
 
+## 2026-12-23: Watched edit, the build (issues 822 to 833)
+
+Eleven slices and one fix the walk asked for, `452baa04` to `1fa7277b`: the
+prototype amended, the button, the 7 seconds, the menus from one episode to a
+whole show, the film's _Undo_, and the end-to-end walk. Step 70 stays 🚧 until
+the refactor. **14753 tests pass across 1083 files** (one skipped);
+`tsc -b --force` is clean.
+
+### What shipped
+
+- **822**: the handoff's prototype carried into `docs/handoff/` as log 88
+  amends it, and `COMPONENT-SPEC.md`.
+- **823**: the round **Watched button** on an **Episode row**, drawing the
+  episode's **Status**.
+- **824**: `useUndoNotice`, one owner for an **Undo notice**'s 7 seconds;
+  `useContinueRemoval` moved onto it.
+- **825**: the **Episode menu**, `Menu`'s `align`, and
+  `POST /api/series/:id/watch-marks`.
+- **826**: _Undo_ on a **Watch mark**, through
+  `POST /api/series/:id/watch-states`.
+- **827**: _Mark everything up to here as watched_ (`episodesUpTo`).
+- **828**: the **Watched menu** on a season; the season's own route goes.
+- **829**: the **Watched menu** on a show; the show's own route goes.
+- **830**: _Other seasons_ as **Season cards**, one `seasonCard` for both
+  pages.
+- **831**: the film's _Undo_, through `POST /api/movies/:id/watch-state`.
+- **832**: `e2e/specs/watchedEdit.spec.ts`.
+- **833**: `Menu`'s `shieldsPage`: a press away from an open menu only shuts
+  it.
+
+### What a later session should know
+
+- **Unwatched keeps a Resume position.** Only a **Watched reset** or **Start
+  over** clears it.
+- **An already Watched episode is never rewritten** by a mark over many: not
+  its stamp, nor the position of a second viewing.
+- **Marking watched stamps**, so it can bring back a show **Removed from
+  Continue**, when another of its episodes is part-watched. An _Undo_ puts the
+  earlier stamp back.
+- **The router's JSON limit is `1mb`**, for a long show's _Undo_: Express's
+  own 100kb holds about 800 **Watch states**.
+- **`shieldsPage` is for a menu over things a stray press would set off**, as
+  an **Episode row** plays. Every other menu lets the press through on
+  purpose.
+
+---
+
 ## 2026-12-23: Continue edit, the refactor (issue 820)
 
 Every commit of `docs/refactor-plans/87-continue-edit-refactor.md`, and one
