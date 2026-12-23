@@ -49,9 +49,12 @@ function renderPage() {
   const { rerender } = render(tree('heat'));
   return {
     startMark: (): OfferUndo => {
-      if (held === undefined) throw new Error('the page never rendered');
-      const start = held;
-      return act(() => start());
+      let offerUndo: OfferUndo | undefined;
+      act(() => {
+        offerUndo = held?.();
+      });
+      if (offerUndo === undefined) throw new Error('the page never rendered');
+      return offerUndo;
     },
     /** The page drawn again, for `titleId`. */
     show: (titleId: string | null) => rerender(tree(titleId)),

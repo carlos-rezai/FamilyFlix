@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import type { Movie, MovieDetailModel, WatchState } from '@/types';
 import { fetchMovie } from '@/api/fetchMovie/fetchMovie';
@@ -13,7 +13,7 @@ import {
 import { restoreWatchState, saveRating } from '../api/api';
 import { detailView } from '../detailView/detailView';
 import { useOptimisticEdit } from '@/hooks/useOptimisticEdit/useOptimisticEdit';
-import { useUndoNotice } from '@/hooks/useUndoNotice/useUndoNotice';
+import { useMarkUndo } from '@/hooks/useMarkUndo/useMarkUndo';
 import { useTmdbRatings } from '@/App/useTmdbRatings/useTmdbRatings';
 
 /**
@@ -97,8 +97,7 @@ function withRating(movie: Movie, rating: number | null): Movie {
  * it. A refused save costs the edit, not the page.
  *
  * A mark that costs a **Resume position** raises an **Undo notice** once it is
- * stored. Every press of the tick takes the standing one off, and only the
- * latest may raise one: an older mark's state no longer describes the screen.
+ * stored; only the latest can be undone, which is `useMarkUndo`'s to keep.
  */
 export function useMovieDetail(id: string): UseMovieDetailResult {
   const [state, setState] = useState<HeldMovie>({
@@ -107,8 +106,7 @@ export function useMovieDetail(id: string): UseMovieDetailResult {
   });
   const [attempt, setAttempt] = useState(0);
   const tmdbRatings = useTmdbRatings();
-  const { raise, retract } = useUndoNotice();
-  const latestPress = useRef(0);
+  const startMark = useMarkUndo(id);
 
   useEffect(() => {
     let current = true;
@@ -163,18 +161,6 @@ export function useMovieDetail(id: string): UseMovieDetailResult {
    */
   const edit = useOptimisticEdit(movie, editMovie);
 
-  /**
-   * Leaving the film takes its _Undo_ off and silences a mark still in flight,
-   * even where the page stays up for another film.
-   */
-  useEffect(
-    () => () => {
-      latestPress.current += 1;
-      retract();
-    },
-    [id, retract]
-  );
-
   /** Put `before` back at once and post it; refused, the mark returns. */
   const undoMark = useCallback(
     (before: WatchState) => {
@@ -202,9 +188,7 @@ export function useMovieDetail(id: string): UseMovieDetailResult {
       return;
     }
 
-    retract();
-    latestPress.current += 1;
-    const pressed = latestPress.current;
+    const offerUndo = startMark();
     const costsPosition = movie.status === 'in-progress';
 
     edit({
@@ -215,15 +199,15 @@ export function useMovieDetail(id: string): UseMovieDetailResult {
       restore: withWatchState,
       save: async (movieId, watched) => {
         const saved = await saveWatched(movieId, watched);
-        if (costsPosition && saved && pressed === latestPress.current) {
-          raise(`Marked “${movie.title}” watched.`, () =>
+        if (costsPosition && saved) {
+          offerUndo(`Marked “${movie.title}” watched.`, () =>
             undoMark(watchStateOf(movie))
           );
         }
         return saved;
       },
     });
-  }, [movie, edit, raise, retract, undoMark]);
+  }, [movie, edit, startMark, undoMark]);
 
   const toggleFavorite = useCallback(() => {
     if (movie === null) {
