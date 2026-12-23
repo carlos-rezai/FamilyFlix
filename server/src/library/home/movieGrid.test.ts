@@ -105,3 +105,49 @@ describe('library: getMovieGrid', () => {
     ).toBeGreaterThan(0);
   });
 });
+
+/**
+ * 87, Continue edit, the refactor (issue #820): `getMovieGrid` asks for its
+ * continue section by a call of its own, so log 87 Q36's case is proved here
+ * too. The rule itself is `home.test.ts`'s.
+ */
+describe('library: getMovieGrid with a film Removed from Continue', () => {
+  it('leaves it out of the continue section and among the movies, until its next Watch tick', () => {
+    const storage = freshStorage();
+    const alpha = storage.addMovie(
+      newMovie({
+        title: 'Alpha',
+        resumePositionSeconds: 600,
+        lastWatchedAt: '2026-06-01T00:00:00.000Z',
+      })
+    );
+    storage.addMovie(
+      newMovie({
+        title: 'Bravo',
+        resumePositionSeconds: 600,
+        lastWatchedAt: '2026-06-02T00:00:00.000Z',
+      })
+    );
+    const grid = () => {
+      const { continueWatching, movies } = storage.getMovieGrid({
+        sort: 'a-z',
+      });
+      return {
+        row: continueWatching.map((m) => m.title),
+        movies: movies.map((m) => m.title),
+      };
+    };
+
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-07-01T09:00:00.000Z'));
+    storage.setContinueRemoved(alpha.id, true);
+    expect(grid()).toEqual({ row: ['Bravo'], movies: ['Alpha', 'Bravo'] });
+
+    vi.setSystemTime(new Date('2026-07-02T20:00:00.000Z'));
+    storage.setResumePosition(alpha.id, 900);
+    expect(grid()).toEqual({
+      row: ['Alpha', 'Bravo'],
+      movies: ['Alpha', 'Bravo'],
+    });
+  });
+});
