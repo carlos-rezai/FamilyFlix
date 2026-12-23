@@ -36,7 +36,19 @@ export interface WatchReporterOptions {
    * **Watch tick**.
    */
   onWatched: () => void;
+  /**
+   * Told on the way out how the title was left, beside the write made there and
+   * not after its answer. Not told of a title that wasn't watched.
+   */
+  onLeft?: (left: LeftAs) => void;
 }
+
+/**
+ * How a watched title was left: `finished` past the **Finish threshold**, and
+ * `watched` short of it, with a **Watch tick** sent on the way out or still
+ * unanswered.
+ */
+export type LeftAs = 'watched' | 'finished';
 
 /** The one thing the screen has to tell the reporter itself. */
 export interface WatchReporter {
@@ -87,7 +99,8 @@ export interface WatchReporter {
  * not something the family should watch happen.
  */
 export function useWatchReporter(options: WatchReporterOptions): WatchReporter {
-  const { playable, position, playing, ended, duration, onWatched } = options;
+  const { playable, position, playing, ended, duration, onWatched, onLeft } =
+    options;
   /**
    * What the film's movement is measured against: where it started playing, and
    * then wherever it was last written. `null` until the film plays at all,
@@ -99,6 +112,9 @@ export function useWatchReporter(options: WatchReporterOptions): WatchReporter {
   /** Whether this sitting has stored a position, and so was a sitting at all. */
   const written = useRef(false);
 
+  /** How many positions are sent and not yet answered. */
+  const unanswered = useRef(0);
+
   /** Whether `onWatched` has been told, so it is told once. */
   const told = useRef(false);
 
@@ -109,8 +125,8 @@ export function useWatchReporter(options: WatchReporterOptions): WatchReporter {
    * What the film is doing right now, for the readers that run outside a
    * render — the tick, a write's answer and the cleanup on the way out.
    */
-  const latest = useRef({ playable, position, duration, onWatched });
-  latest.current = { playable, position, duration, onWatched };
+  const latest = useRef({ playable, position, duration, onWatched, onLeft });
+  latest.current = { playable, position, duration, onWatched, onLeft };
 
   /** Whether the film has moved far enough for a write to be worth making. */
   const worthWriting = useCallback((seconds: number): boolean => {
@@ -130,6 +146,7 @@ export function useWatchReporter(options: WatchReporterOptions): WatchReporter {
       }
       measuredFrom.current = seconds;
       written.current = true;
+      unanswered.current += 1;
       void saveResume(latest.current.playable, seconds, { keepalive })
         .then(() => {
           if (!told.current) {
@@ -137,7 +154,10 @@ export function useWatchReporter(options: WatchReporterOptions): WatchReporter {
             latest.current.onWatched();
           }
         })
-        .catch(() => undefined);
+        .catch(() => undefined)
+        .finally(() => {
+          unanswered.current -= 1;
+        });
     },
     [worthWriting]
   );
@@ -206,10 +226,14 @@ export function useWatchReporter(options: WatchReporterOptions): WatchReporter {
       const inCredits = runs > 0 && leftAt >= runs * FINISH_FRACTION;
       if (!inCredits) {
         writePosition(leftAt, true);
+        if (unanswered.current > 0) {
+          latest.current.onLeft?.('watched');
+        }
         return;
       }
       if (written.current || worthWriting(leftAt)) {
         writeFinished(true);
+        latest.current.onLeft?.('finished');
       }
     };
   }, [worthWriting, writePosition, writeFinished]);

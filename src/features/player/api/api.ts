@@ -119,15 +119,18 @@ function isCursorEcho(echoed: unknown): echoed is PlaylistCursor | null {
 /**
  * Puts a playlist's **Playlist cursor** on an entry, or clears it with `null`,
  * and answers with what the route stored. Rejects if the save did not succeed.
+ * On the way out it asks for `keepalive`, as `saveResume` does.
  */
 export function savePlaylistCursor(
   playlistId: string,
-  cursor: PlaylistCursor | null
+  cursor: PlaylistCursor | null,
+  options?: PostOptions
 ): Promise<PlaylistCursor | null> {
   return postValue(
     `/api/playlists/${encodeURIComponent(playlistId)}/cursor`,
     cursor,
-    isCursorEcho
+    isCursorEcho,
+    options
   );
 }
 

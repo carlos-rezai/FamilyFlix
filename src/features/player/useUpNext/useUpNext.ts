@@ -28,6 +28,8 @@ export interface UpNextOptions {
    * opened by itself, which stays at its end.
    */
   onLast: (() => void) | null;
+  /** What the end of the file does after _Cancel_, the title staying put. */
+  onCancelledEnd?: () => void;
 }
 
 /** What the screen draws from, and the card's two answers. */
@@ -56,7 +58,8 @@ export interface UpNext {
  *   nothing on this screen to put back.
  * - _Cancel_ holds for the title it was pressed on, and no other.
  * - At the end of the file, a next title not cancelled plays; with none,
- *   `onLast` decides; a cancelled one stays where it is.
+ *   `onLast` decides; a cancelled one stays where it is, and `onCancelledEnd`
+ *   is told.
  *
  * Only the moment the file ends decides; a change of mind after it does not.
  * A file that ends before what follows is known decides once it is, unless the
@@ -70,6 +73,7 @@ export function useUpNext({
   duration,
   ended,
   onLast,
+  onCancelledEnd,
 }: UpNextOptions): UpNext {
   const { kind, id } = playable;
   const titleKey = `${kind}:${id}`;
@@ -98,8 +102,8 @@ export function useUpNext({
 
   const cancel = useCallback(() => setCancelledFor(titleKey), [titleKey]);
 
-  const latest = useRef({ next, cancelled, onLast });
-  latest.current = { next, cancelled, onLast };
+  const latest = useRef({ next, cancelled, onLast, onCancelledEnd });
+  latest.current = { next, cancelled, onLast, onCancelledEnd };
 
   const known = next !== undefined;
   useEffect(() => {
@@ -111,9 +115,11 @@ export function useUpNext({
       now.onLast?.();
       return;
     }
-    if (!now.cancelled) {
-      now.next.play();
+    if (now.cancelled) {
+      now.onCancelledEnd?.();
+      return;
     }
+    now.next.play();
   }, [ended, known]);
 
   return { upNext, secondsLeft, showUpNext, playNow, cancel };

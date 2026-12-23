@@ -321,6 +321,10 @@ export function Player({
     ended,
     duration,
     onWatched: () => queue?.onWatched(),
+    onLeft: (left) =>
+      left === 'finished'
+        ? queue?.onFinished({ keepalive: true })
+        : queue?.onWatched({ keepalive: true }),
   });
 
   const onSeek = useCallback(
@@ -416,6 +420,7 @@ export function Player({
     duration,
     ended,
     onLast: queue === null ? ownLast : finishPlaylist,
+    onCancelledEnd: () => queue?.onFinished(),
   });
 
   // **Episode skip**: the neighbours of this episode, at any moment of it.

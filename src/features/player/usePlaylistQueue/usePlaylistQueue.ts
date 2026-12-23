@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 
 import { fetchPlaylist } from '@/api/fetchPlaylist/fetchPlaylist';
+import type { PostOptions } from '@/api/postJson/postJson';
 import type {
   Playable,
   PlaylistCursor,
@@ -42,21 +43,37 @@ export interface PlaylistQueue {
   next: Neighbour | null | undefined;
   /** The player's **Landing** in a playlist: the **Playlist page**. */
   landing: string;
-  /** The title's first **Watch tick** is stored: the cursor comes onto it. */
-  onWatched: () => void;
-  /** The last title's file ended: the cursor clears. */
-  onFinished: () => void;
+  /**
+   * The title is being watched: its first **Watch tick** is stored, or was sent
+   * as the family left. The cursor comes onto it, once.
+   */
+  onWatched: (options?: PostOptions) => void;
+  /**
+   * The title is finished: its file ended with no move to follow, or it was
+   * left past the **Finish threshold**. The cursor goes onto the next entry, or
+   * clears after the last, unless a move has decided it.
+   */
+  onFinished: (options?: PostOptions) => void;
 }
 
 /** One title's stay in the player, from one move to the next. */
 interface Visit {
   /** The history entry it is on. */
   key: string;
-  /** Its first **Watch tick** is stored. */
+  /** It is being watched, so the cursor belongs on it. */
   watched: boolean;
-  /** Its cursor write is made: a move's, or its own first tick's. */
+  /** The cursor has been written onto it. */
+  reached: boolean;
+  /** The cursor has been written past it, by a move or its finish. */
   decided: boolean;
 }
+
+const newVisit = (key: string): Visit => ({
+  key,
+  watched: false,
+  reached: false,
+  decided: false,
+});
 
 /** What a **Sideways move** in a playlist leaves in the location state. */
 export interface PlaylistMoveState {
@@ -88,8 +105,12 @@ function drawnFrom({
 }
 
 /** Best-effort, as every write the player makes: never the film's to wait on. */
-function writeCursor(playlistId: string, cursor: PlaylistCursor | null): void {
-  savePlaylistCursor(playlistId, cursor).catch(() => undefined);
+function writeCursor(
+  playlistId: string,
+  cursor: PlaylistCursor | null,
+  options?: PostOptions
+): void {
+  savePlaylistCursor(playlistId, cursor, options).catch(() => undefined);
 }
 
 const isSame = (a: Playable, b: Playable) => a.kind === b.kind && a.id === b.id;
@@ -103,9 +124,10 @@ const isSame = (a: Playable, b: Playable) => a.kind === b.kind && a.id === b.id;
  * item, answers `null` too: the title plays as if opened by itself.
  *
  * It writes the **Playlist cursor**: onto a title once its first **Watch tick**
- * is stored, onto the target of every move, and to nothing at the end. A tick
- * stored before the read lands is written when it does. A move decides, so a
- * tick of the title left that is stored after it writes nothing.
+ * is stored, onto the target of every move, and onto the next entry, or to
+ * nothing, when a title is finished without one. A tick stored before the read
+ * lands is written when it does. A move decides, so neither the way out nor a
+ * tick of the title left that is stored after it writes anything.
  */
 export function usePlaylistQueue(playable: Playable): PlaylistQueue | null {
   const navigate = useNavigate();
@@ -139,9 +161,9 @@ export function usePlaylistQueue(playable: Playable): PlaylistQueue | null {
   // Held as an object the handlers below close over, so a late answer for a
   // title already left finds its own visit, not the one after it.
   const { key } = useLocation();
-  const visitRef = useRef<Visit>({ key, watched: false, decided: false });
+  const visitRef = useRef<Visit>(newVisit(key));
   if (visitRef.current.key !== key) {
-    visitRef.current = { key, watched: false, decided: false };
+    visitRef.current = newVisit(key);
   }
   const visit = visitRef.current;
 
@@ -156,21 +178,22 @@ export function usePlaylistQueue(playable: Playable): PlaylistQueue | null {
         );
   const current = detail?.queue[index];
 
-  const writeWatched = () => {
+  const writeWatched = (options?: PostOptions) => {
     if (
       playlistId === null ||
       current === undefined ||
       !visit.watched ||
+      visit.reached ||
       visit.decided
     ) {
       return;
     }
-    visit.decided = true;
-    writeCursor(playlistId, playlistCursorOf(current));
+    visit.reached = true;
+    writeCursor(playlistId, playlistCursorOf(current), options);
   };
-  const onWatched = () => {
+  const onWatched = (options?: PostOptions) => {
     visit.watched = true;
-    writeWatched();
+    writeWatched(options);
   };
 
   // The read has landed on a title already watched. A move made at that same
@@ -188,11 +211,18 @@ export function usePlaylistQueue(playable: Playable): PlaylistQueue | null {
   if (place === null) {
     return null;
   }
-  const decide = (cursor: PlaylistCursor | null) => {
+  const decide = (cursor: PlaylistCursor | null, options?: PostOptions) => {
     visit.decided = true;
-    writeCursor(place.playlistId, cursor);
+    writeCursor(place.playlistId, cursor, options);
   };
-  const onFinished = () => decide(null);
+  const onFinished = (options?: PostOptions) => {
+    // Until the read lands what follows isn't known, and `null` would clear it.
+    if (detail === null || current === undefined || visit.decided) {
+      return;
+    }
+    const after = detail.queue[index + 1];
+    decide(after === undefined ? null : playlistCursorOf(after), options);
+  };
   const landing = playlistPath(place.playlistId);
   if (read === null || read.playlistId !== place.playlistId) {
     return {

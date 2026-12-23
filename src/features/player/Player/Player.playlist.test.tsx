@@ -1337,6 +1337,28 @@ describe('Player in a playlist: the way out', () => {
     }
   );
 
+  it('writes it at once when the first tick is still unanswered', async () => {
+    const { answer } = hold('/api/movies/heat/resume');
+    renderAt('/playlist/p1', HEAT);
+    await chip('1 of 4');
+    const video = await runningOn(HEAT_STREAM);
+    await watchTo(video, 600);
+    expect(cursors()).toEqual([]);
+    moveTo(video, 603);
+
+    await leave();
+
+    const onHeat = [
+      { to: '/api/playlists/p1/cursor', value: ON_HEAT, keepalive: true },
+    ];
+    expect(sentTo('/heat/resume')).toHaveLength(1);
+    expect(sentTo('/cursor')).toEqual(onHeat);
+
+    answer();
+    await settle();
+    expect(sentTo('/cursor')).toEqual(onHeat);
+  });
+
   it('writes no second cursor mid-film when it is already on the title', async () => {
     renderAt('/playlist/p1', HEAT);
     await chip('1 of 4');
