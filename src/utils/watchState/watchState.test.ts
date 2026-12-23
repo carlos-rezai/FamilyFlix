@@ -1,6 +1,11 @@
 import { describe, it, expect } from 'vitest';
 
-import type { WatchMark, WatchState, WatchStatus } from '@/types';
+import type {
+  EpisodeWatchState,
+  WatchMark,
+  WatchState,
+  WatchStatus,
+} from '@/types';
 import { makeMovie } from '@/test-support/makeMovie/makeMovie';
 import { makeEpisode } from '@/test-support/makeSeriesDetail/makeSeriesDetail';
 import {
@@ -181,11 +186,9 @@ describe('withWatchState', () => {
   );
 
   it('takes the three facts alone from a state that carries more', () => {
-    const before = makeEpisode(1, 2);
+    const other: EpisodeWatchState = { id: 'other', ...PART_WATCHED };
 
-    const after = withWatchState(before, { ...PART_WATCHED, id: 'other' });
-
-    expect(after.id).toBe('s1e2');
+    expect(withWatchState(makeEpisode(1, 2), other).id).toBe('s1e2');
   });
 
   it('undoes a mark with the state read before it', () => {

@@ -64,6 +64,13 @@ export { allTitlesLabel } from './allTitlesLabel/allTitlesLabel';
 export { genreChain } from './genreChain/genreChain';
 export { spellCount } from './spellCount/spellCount';
 export {
+  altersWatchState,
+  deriveStatus,
+  watchStateOf,
+  withWatchMark,
+  withWatchState,
+} from './watchState/watchState';
+export {
   isPicked,
   NO_PICK,
   parseTitlePick,

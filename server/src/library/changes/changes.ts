@@ -1,6 +1,6 @@
 import type { SqliteDatabase } from '../../db';
 import type { WatchStatus } from '@/types';
-import { deriveStatus } from '../read/read';
+import { deriveStatus } from '@/utils/watchState/watchState';
 
 /**
  * Told the **Library folders** a write touched, and the titles it touched:

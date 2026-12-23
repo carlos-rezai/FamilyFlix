@@ -10,8 +10,9 @@ import type {
   Subtitle,
   VideoQuality,
 } from '@/types';
+import { deriveStatus } from '@/utils/watchState/watchState';
 import { nextEpisodeOf } from '../nextEpisodeOf/nextEpisodeOf';
-import { deriveStatus, type GenreRow, type SubtitleRow } from '../../read/read';
+import type { GenreRow, SubtitleRow } from '../../read/read';
 import { seriesQualitySql } from '../seriesQualitySql/seriesQualitySql';
 
 export interface SeriesRow {

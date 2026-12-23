@@ -1,4 +1,5 @@
 import type { EpisodeWatchState, WatchMark } from '@/types';
+import { altersWatchState } from '@/utils/watchState/watchState';
 import type { SqliteDatabase } from '../../../db';
 
 /**
@@ -56,13 +57,6 @@ interface WatchStateRow {
   resume_position_seconds: number;
   last_watched_at: string | null;
 }
-
-/** Whether a **Watch mark** would alter an episode in this state. */
-const alters: Record<WatchMark, (state: EpisodeWatchState) => boolean> = {
-  watched: (state) => !state.watched,
-  unwatched: (state) => state.watched,
-  reset: (state) => state.watched || state.resumePositionSeconds > 0,
-};
 
 export function createSeriesWatch(db: SqliteDatabase): SeriesWatch {
   const updateResumePosition = db.prepare(
@@ -134,7 +128,7 @@ export function createSeriesWatch(db: SqliteDatabase): SeriesWatch {
           resumePositionSeconds: row.resume_position_seconds,
           lastWatchedAt: row.last_watched_at,
         }))
-        .filter(alters[as]);
+        .filter((state) => altersWatchState(state, as));
       const at = now();
       for (const { id } of before) {
         writeMark[as](id, at);

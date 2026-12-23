@@ -21,11 +21,11 @@ import {
  * written once and read twice below: with {@link NOT_REMOVED} it narrows the
  * row set for `continueOnly`, and it is the middle rank of `unwatched-first`.
  *
- * Its TypeScript twin is `deriveStatus` in `read/`. Same rule, two languages,
- * two jobs: this one decides which rows the database returns, that one derives a
- * display status from a row already in hand. They stay separate on purpose —
- * merging them would put SQL text and TypeScript branching in one module — so
- * this cross-reference is what makes each findable from the other.
+ * Its TypeScript twin is `deriveStatus` in `utils/watchState/`. Same rule, two
+ * languages, two jobs: this one decides which rows the database returns, that
+ * one derives a display status from a row already in hand. They stay separate
+ * on purpose: merging them would put SQL text and TypeScript branching in one
+ * module, so this cross-reference is what makes each findable from the other.
  */
 const IN_PROGRESS = 'm.watched = 0 AND m.resume_position_seconds > 0';
 

@@ -1,11 +1,6 @@
 import type { SqliteDatabase } from '../../db';
-import type {
-  Genre,
-  Movie,
-  Subtitle,
-  VideoQuality,
-  WatchStatus,
-} from '@/types';
+import type { Genre, Movie, Subtitle, VideoQuality } from '@/types';
+import { deriveStatus } from '@/utils/watchState/watchState';
 
 // --- raw row shapes (SELECT results) -------------------------------------------
 
@@ -44,27 +39,6 @@ export interface SubtitleRow {
   path: string;
   language: string;
   position: number;
-}
-
-/**
- * Derive the three-way watch status from the two stored facts.
- *
- * The same rule exists in SQL as `IN_PROGRESS` in `browse/`, which is what
- * narrows the Continue Watching row and ranks `unwatched-first`. Deliberately
- * two implementations: that one chooses which rows the database returns, this
- * one labels a row already in hand. Change one and check the other.
- */
-export function deriveStatus(
-  watched: boolean,
-  resumePositionSeconds: number
-): WatchStatus {
-  if (watched) {
-    return 'watched';
-  }
-  if (resumePositionSeconds > 0) {
-    return 'in-progress';
-  }
-  return 'unwatched';
 }
 
 /** Pure row→model assembly: parse cast JSON, attach ordered genres/subtitles,
