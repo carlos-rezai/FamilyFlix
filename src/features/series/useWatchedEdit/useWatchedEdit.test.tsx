@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import {
   act,
   fireEvent,
@@ -17,6 +17,7 @@ import {
   okResponse,
   serverErrorResponse,
 } from '@/test-support/fakeResponse/fakeResponse';
+import { heldFetch } from '@/test-support/heldFetch/heldFetch';
 import {
   makeEpisode,
   makeSeriesDetail,
@@ -61,29 +62,12 @@ function harbor(): SeriesDetail {
 /** The read the page is served; {@link harbor} unless `loadEdit` is given one. */
 let served: SeriesDetail;
 
-let fetchMock: ReturnType<
-  typeof vi.fn<
-    (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
-  >
->;
-
-/** Each write's answer, in the order sent, held open until the test gives it. */
-let answers: ((response: Response) => void)[];
-
-beforeEach(() => {
-  answers = [];
-  served = harbor();
-  fetchMock = vi.fn((_input: RequestInfo | URL, init?: RequestInit) =>
-    init?.method === 'POST'
-      ? new Promise<Response>((resolve) => answers.push(resolve))
-      : Promise.resolve(okResponse(served))
-  );
-  vi.stubGlobal('fetch', fetchMock);
-});
+const { fetchMock, respond } = heldFetch((_url, init) =>
+  init?.method === 'POST' ? undefined : okResponse(served)
+);
 
 afterEach(() => {
   vi.useRealTimers();
-  vi.unstubAllGlobals();
 });
 
 /** The hook over the page's own read, as both pages hold it. */
@@ -161,8 +145,8 @@ const writes = () =>
       body: JSON.parse(String(init?.body)) as unknown,
     }));
 
-const answer = (index: number, response: Response) =>
-  act(async () => answers[index](response));
+/** Answer the write sent at that place, the first being 0. */
+const answer = (index: number, response: Response) => respond(response, index);
 
 /** The route's answer to a mark on E02: what it was. */
 const E02_BEFORE: EpisodeWatchState[] = [

@@ -7,7 +7,7 @@ import { heldFetch } from './heldFetch';
  * 53, Loading states (issue #490).
  *
  * The claims the busy suites lean on: a request stays open until `respond`
- * answers it, a read `pass` answers is answered at once, the calls can be
+ * answers it, the latest or the one numbered, a read `pass` answers is answered at once, the calls can be
  * read off the mock, and the `fetch` found is back once the block is over.
  */
 const realFetch = globalThis.fetch;
@@ -42,6 +42,19 @@ describe('heldFetch: inside the block that installed it', () => {
     await respond(DONE);
 
     expect(request.response).toBe(DONE);
+  });
+
+  it('answers a held request by its number, in any order', async () => {
+    const first = watch(fetch('/api/titles/m1', { method: 'DELETE' }));
+    const second = watch(fetch('/api/titles/m2', { method: 'DELETE' }));
+
+    await respond(LIST, 1);
+    expect(first.response).toBeUndefined();
+    expect(second.response).toBe(LIST);
+    await respond(DONE, 0);
+
+    expect(first.response).toBe(DONE);
+    await expect(respond(DONE, 2)).rejects.toThrow('no request 2 is held');
   });
 
   it('answers a read pass lets through at once', async () => {

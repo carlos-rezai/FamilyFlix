@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { describe, it, expect } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { ThemeProvider } from 'styled-components';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
@@ -9,6 +9,7 @@ import {
   okResponse,
   serverErrorResponse,
 } from '@/test-support/fakeResponse/fakeResponse';
+import { heldFetch } from '@/test-support/heldFetch/heldFetch';
 import { makeMovie } from '@/test-support/makeMovie/makeMovie';
 import type { WatchState } from '@/types';
 import { MovieDetail } from './MovieDetail';
@@ -30,33 +31,11 @@ const OLD_STATE: WatchState = {
   lastWatchedAt: '2026-06-01T00:00:00.000Z',
 };
 
-let fetchMock: ReturnType<
-  typeof vi.fn<
-    (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
-  >
->;
+const HEAT = makeMovie({ title: 'Heat', status: 'in-progress', ...OLD_STATE });
 
-/** Each write's answer, in the order sent, held open until the test gives it. */
-let answers: ((response: Response) => void)[];
-
-beforeEach(() => {
-  answers = [];
-  const heat = makeMovie({
-    title: 'Heat',
-    status: 'in-progress',
-    ...OLD_STATE,
-  });
-  fetchMock = vi.fn((_input: RequestInfo | URL, init?: RequestInit) =>
-    init?.method === 'POST'
-      ? new Promise<Response>((resolve) => answers.push(resolve))
-      : Promise.resolve(okResponse(heat))
-  );
-  vi.stubGlobal('fetch', fetchMock);
-});
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
+const { fetchMock, respond } = heldFetch((_url, init) =>
+  init?.method === 'POST' ? undefined : okResponse(HEAT)
+);
 
 /** The page over a film 52 minutes in, under the app's own stack. */
 async function loadPage() {
@@ -76,10 +55,7 @@ async function loadPage() {
 }
 
 /** Answer the nth write; one never sent fails here, by its number. */
-async function answer(index: number, response: Response) {
-  expect(answers.length).toBeGreaterThan(index);
-  await act(async () => answers[index](response));
-}
+const answer = (index: number, response: Response) => respond(response, index);
 
 const press = (name: string | RegExp) =>
   fireEvent.click(screen.getByRole('button', { name }));
@@ -219,6 +195,7 @@ describe('MovieDetail: how a standing Undo ends', () => {
     expectNoNotice();
     expect(shows('Play')).toBe(true);
     expect(shows(RESUME)).toBe(false);
-    expect(answers).toHaveLength(1);
+    // The page's read and the mark: closing the notice sends nothing.
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });
