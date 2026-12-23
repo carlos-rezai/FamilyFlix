@@ -11,6 +11,52 @@ Newest entry first.
 
 ---
 
+## 2026-12-23: Watched edit, the refactor (issue 834)
+
+Every commit of `docs/refactor-plans/88-watched-edit-refactor.md`. This is the
+initiative's closing round: step 70 is ✅ and issue 821 is done. **14804 tests
+pass across 1088 files** (one skipped), against 14753 across 1083 at the
+build's end. No claim was removed: the seven cases that went are held by the
+shared units' suites. `tsc -b --force` is clean and `npm run e2e` passes.
+Nothing a household sees changed, but for one separator: _Marked 1,500
+episodes watched._
+
+### What each commit changed
+
+- **One rule for a Watch state** (`cc373982` RED, `6fccd367` GREEN,
+  `30c3bd4e`, `0af5c1d0`). `utils/watchState/` for the server, the film and the
+  episode; the SQL form in `library/browse/` stays its one deliberate twin.
+- **One Next episode** (`38bca84f`). `nextEpisodeOf` is in `utils/`; the
+  page's copy and the test builder's are gone.
+- **`markEpisodes/` is `patchEpisodes/`** (`914cf89e`) on the client, and no
+  longer shares a name with the server's mutator.
+- **Only the latest mark can be undone** (`b6c5cb54` RED, `9a0f0f31` GREEN,
+  `f2fa54f5`). `useMarkUndo`, on `useUndoNotice`, for both pages. A mark is
+  over when its title leaves the screen, a show's now as a film's.
+- **`useWatchedEdit` says it once** (`72e139b8`): one `markMany`, and
+  `spellCount`'s counts.
+- **The wire** (`35feeaba` RED, `158f51c6` GREEN, `bac63aa1` RED, `908bf64d`
+  GREEN). `watchMarksBody`, `postJson`, and the film's `saveWatchState`.
+- **The styles, the suites and the prose** (`5db0f131`, `52105c33`,
+  `92ad6a17`, `f3ac65fd`, `1f58d42d`). One `watchedMenu.styles.ts`,
+  `routes.watchMarks.test.ts`, and `heldFetch` answering by number.
+- **The documents** (`72d8db9a`, and this entry).
+
+### What a later session should know
+
+- **A press starts a mark even with nothing to do**: `startMark()` without an
+  offer is what silences an older mark still in flight.
+- **`SeriesDetail.warm` failed once under load** when the plan was measured,
+  and `SeasonEpisodes.warm` once in this round; each passed when run again.
+- **Worker threads make the `src/` suites flakier.** One full run of them on
+  threads failed `SeriesDetail.warm`, and was barely faster than the default.
+
+### Deliberately not changed
+
+Everything in the plan's _Considered and kept_ and _Out of Scope_.
+
+---
+
 ## 2026-12-23: Watched edit, the build (issues 822 to 833)
 
 Eleven slices and one fix the walk asked for, `452baa04` to `1fa7277b`: the
