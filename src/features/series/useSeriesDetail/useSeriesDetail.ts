@@ -4,14 +4,12 @@ import type { SeriesPageModel } from '@/types';
 import { saveSeriesFavorite } from '@/api/saveSeriesFavorite/saveSeriesFavorite';
 import { useTmdbRatings } from '@/App/useTmdbRatings/useTmdbRatings';
 import { useOptimisticEdit } from '@/hooks/useOptimisticEdit/useOptimisticEdit';
-import { saveSeriesWatched } from '../api/api';
-import {
-  marked,
-  patchEpisodes,
-  restoreEpisodes,
-} from '../markEpisodes/markEpisodes';
 import { seriesView } from '../seriesView/seriesView';
 import { useSeriesRead, type HeldSeries } from '../useSeriesRead/useSeriesRead';
+import {
+  useWatchedEdit,
+  type UseWatchedEditResult,
+} from '../useWatchedEdit/useWatchedEdit';
 
 /** The movie page's **Load state**: status and series move together. */
 type SeriesDetailState =
@@ -20,18 +18,13 @@ type SeriesDetailState =
   | { status: 'error'; series: null }
   | { status: 'ready'; series: SeriesPageModel };
 
-export type UseSeriesDetailResult = SeriesDetailState & {
-  /** Re-run the load after a failure. */
-  retry: () => void;
-  /** Flip the series' heart: shown at once, put back if the save is refused. */
-  toggleFavorite: () => void;
-  /**
-   * Mark every episode watched, or every one unwatched when all already are —
-   * the season page's mark over the whole series, shown at once, put back if
-   * the save is refused.
-   */
-  toggleWatched: () => void;
-};
+export type UseSeriesDetailResult = SeriesDetailState &
+  Pick<UseWatchedEditResult, 'markAll' | 'resetAll'> & {
+    /** Re-run the load after a failure. */
+    retry: () => void;
+    /** Flip the series' heart: shown at once, put back if the save is refused. */
+    toggleFavorite: () => void;
+  };
 
 /** The held read with the series' heart set to `isFavorite`. */
 const withFavorite = (held: HeldSeries, isFavorite: boolean): HeldSeries => ({
@@ -41,9 +34,9 @@ const withFavorite = (held: HeldSeries, isFavorite: boolean): HeldSeries => ({
 
 /**
  * The series page's read — `useSeriesRead`'s load, mapped by `seriesView` per
- * render — and its two edits, the heart and the watched circle, on
- * `useOptimisticEdit`: shown at once, the route's echo taken over what was
- * assumed, put back on refusal.
+ * render — and its edits: the heart, on `useOptimisticEdit`, and the
+ * **Watched menu**'s two marks over the whole show, `useWatchedEdit`'s. Each
+ * is shown at once and put back on refusal.
  */
 export function useSeriesDetail(id: string): UseSeriesDetailResult {
   const read = useSeriesRead(id);
@@ -51,6 +44,7 @@ export function useSeriesDetail(id: string): UseSeriesDetailResult {
   const { detail, retry, editSeries } = read;
 
   const edit = useOptimisticEdit(detail, editSeries);
+  const { markAll, resetAll } = useWatchedEdit(detail, editSeries);
 
   /** The heart — the movie page's heart, on the one bargain it keeps. */
   const toggleFavorite = useCallback(() => {
@@ -66,26 +60,7 @@ export function useSeriesDetail(id: string): UseSeriesDetailResult {
     });
   }, [detail, edit]);
 
-  /** The watched circle — the movie page's tick, over every episode. */
-  const toggleWatched = useCallback(() => {
-    if (detail === null) {
-      return;
-    }
-    const episodes = detail.seasons.flatMap((season) => season.episodes);
-    if (episodes.length === 0) {
-      return;
-    }
-    edit({
-      next: !episodes.every((episode) => episode.watched),
-      capture: () => episodes,
-      apply: (held, value) =>
-        patchEpisodes(held, (episode) => marked(episode, value)),
-      restore: restoreEpisodes,
-      save: saveSeriesWatched,
-    });
-  }, [detail, edit]);
-
-  const handlers = { retry, toggleFavorite, toggleWatched };
+  const handlers = { retry, toggleFavorite, markAll, resetAll };
   return read.status === 'ready'
     ? {
         status: 'ready',

@@ -1,6 +1,7 @@
 import styled from 'styled-components';
 
-import { LoadMessage } from '@/components';
+import { LoadMessage, Menu } from '@/components';
+import { Panel } from '@/components/Menu/Menu.styles';
 
 export const Content = styled.div`
   position: relative;
@@ -84,6 +85,16 @@ export const ActionRow = styled.div`
   gap: 14px;
   margin-top: 28px;
   flex-wrap: wrap;
+`;
+
+/** The **Watched menu**: 240px at least, 6px under its check. */
+export const WatchedMenu = styled(Menu)`
+  flex: 0 0 auto;
+
+  ${Panel} {
+    top: calc(100% + 6px);
+    min-width: 240px;
+  }
 `;
 
 export const Progress = styled.span`

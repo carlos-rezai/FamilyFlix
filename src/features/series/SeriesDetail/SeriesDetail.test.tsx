@@ -990,9 +990,11 @@ describe('SeriesDetail — the Shown rating', () => {
       <DisplayPreferenceContext.Provider value={preference}>
         <MemoryRouter initialEntries={['/series/harbor']}>
           <ThemeProvider theme={theme}>
-            <Routes>
-              <Route path="/series/:id" element={<SeriesDetail />} />
-            </Routes>
+            <SnackbarProvider>
+              <Routes>
+                <Route path="/series/:id" element={<SeriesDetail />} />
+              </Routes>
+            </SnackbarProvider>
           </ThemeProvider>
         </MemoryRouter>
       </DisplayPreferenceContext.Provider>

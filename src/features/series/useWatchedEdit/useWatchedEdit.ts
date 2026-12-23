@@ -28,10 +28,13 @@ export interface UseWatchedEditResult {
   toggleEpisode: (episodeId: string) => void;
   /** What one episode's **Episode menu** offers, in order. */
   menuItemsFor: (episodeId: string) => EpisodeMenuItem[];
-  /** The **Watched menu**: mark every episode of season `number` watched. */
-  markAll: (number: number) => void;
-  /** The **Watched reset** over season `number`. */
-  resetAll: (number: number) => void;
+  /**
+   * The **Watched menu**: mark every episode of `season` watched; with none
+   * named, the whole show's, its specials included.
+   */
+  markAll: (season?: number) => void;
+  /** The **Watched reset** over `season`, or over the whole show. */
+  resetAll: (season?: number) => void;
 }
 
 /** The **Watch mark** a watched flag stands for. */
@@ -56,16 +59,18 @@ const NOTHING_TO_RESET = 'Nothing to reset.';
 const NOTHING_UP_TO_HERE = 'Everything up to here is already watched.';
 
 /**
- * The marks made from one episode or over a whole season, on the held series
- * read: each shown at once and, if the save is refused, what it marked put back
- * in silence. The **Episode menu**'s and the **Watched menu**'s go through the series' marks route and, once stored, raise an **Undo
- * notice**; so does the **Watched button**'s over an episode in progress, whose
- * **Resume position** it costs. Its other presses go through the episode's own
- * route, in silence.
+ * The marks made from one episode, or over a whole season or show, on the held
+ * series read: each shown at once and, if the save is refused, what it marked
+ * put back in silence. The **Episode menu**'s and the **Watched menu**'s go
+ * through the series' marks route and, once stored, raise an **Undo notice**;
+ * so does the **Watched button**'s over an episode in progress, whose **Resume
+ * position** it costs. Its other presses go through the episode's own route, in
+ * silence.
  *
- * A mark over many is about the episodes it would change: marking **Up to here**
- * or a season, those not yet **Watched**; a **Watched reset**, those **Watched**
- * or holding a position. With none, a plain notice says so and nothing is sent.
+ * A mark over many is about the episodes it would change: marking **Up to
+ * here** or a season or show, those not yet **Watched**; a **Watched reset**,
+ * those **Watched** or holding a position. With none, a plain notice says so
+ * and nothing is sent.
  *
  * Every press takes the standing notice off, and only the latest may raise one:
  * an older mark's earlier states no longer describe the screen.
@@ -184,16 +189,18 @@ export function useWatchedEdit(
     [detail, sayNothingToDo, markWithUndo]
   );
 
-  const seasonEpisodes = useCallback(
-    (number: number) =>
-      detail?.seasons.find((season) => season.number === number)?.episodes ??
-      [],
+  /** The episodes of `season` (`0` is the specials), or of the whole show. */
+  const episodesIn = useCallback(
+    (season?: number) =>
+      (detail?.seasons ?? [])
+        .filter((held) => season === undefined || held.number === season)
+        .flatMap((held) => held.episodes),
     [detail]
   );
 
   const markAll = useCallback(
-    (number: number) => {
-      const all = seasonEpisodes(number);
+    (season?: number) => {
+      const all = episodesIn(season);
       if (all.length === 0) {
         return;
       }
@@ -204,12 +211,12 @@ export function useWatchedEdit(
       }
       markWithUndo(unwatched, 'watched');
     },
-    [seasonEpisodes, sayNothingToDo, markWithUndo]
+    [episodesIn, sayNothingToDo, markWithUndo]
   );
 
   const resetAll = useCallback(
-    (number: number) => {
-      const all = seasonEpisodes(number);
+    (season?: number) => {
+      const all = episodesIn(season);
       if (all.length === 0) {
         return;
       }
@@ -222,7 +229,7 @@ export function useWatchedEdit(
       }
       markWithUndo(touched, 'reset', resetMessage);
     },
-    [seasonEpisodes, sayNothingToDo, markWithUndo]
+    [episodesIn, sayNothingToDo, markWithUndo]
   );
 
   const toggleEpisode = useCallback(

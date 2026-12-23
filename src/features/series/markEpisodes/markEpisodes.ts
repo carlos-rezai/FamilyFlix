@@ -45,13 +45,16 @@ export function withWatchState(
  * The **Next episode** over a list in season, then episode order — the
  * server's `nextEpisodeOf` mirrored, so a mark redraws _Resume_ / _Play_ at
  * once rather than naming an episode it has just marked watched: the first
- * part-watched, else the first unwatched, else the first.
+ * part-watched of any season, else the first unwatched outside Season 0, else
+ * the first outside it. A list of only specials keeps the plain rule.
  */
 export function nextOf(episodes: readonly Episode[]): Episode | null {
+  const regular = episodes.filter((episode) => episode.season !== 0);
+  const candidates = regular.length > 0 ? regular : episodes;
   return (
     episodes.find((episode) => episode.status === 'in-progress') ??
-    episodes.find((episode) => episode.status === 'unwatched') ??
-    episodes[0] ??
+    candidates.find((episode) => episode.status === 'unwatched') ??
+    candidates[0] ??
     null
   );
 }

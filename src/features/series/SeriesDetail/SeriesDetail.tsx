@@ -5,6 +5,7 @@ import {
   CreditsRow,
   DetailBackdrop,
   ExpandableText,
+  MenuItem,
   SeasonCard,
 } from '@/components';
 import {
@@ -33,6 +34,7 @@ import {
   Title,
   Genres,
   ActionRow,
+  WatchedMenu,
   Progress,
   SynopsisWrap,
   DetailMessage,
@@ -50,12 +52,7 @@ const SYNOPSIS_MAX_WIDTH = 640;
 const CHECK_SIZE = 24;
 const HEART_SIZE = 24;
 
-/** The circles' tips and names, the movie page's words. */
-const WATCHED_TIP = {
-  on: 'Watched, click to unmark',
-  off: 'Mark as watched',
-};
-
+/** The heart's tips and names, the movie page's words. */
 const FAVORITE_TIP = {
   on: 'In Favorites, click to remove',
   off: 'Add to Favorites',
@@ -69,10 +66,10 @@ const FAVORITE_TIP = {
  * draws was decided by `seriesView`.
  *
  * Under the hero, the Seasons grid: one Season card per season, each opening
- * its season page. Beside the button, the movie page's two circles — the
- * watched tick over every episode, then the series' heart — each shown at
- * once, put back if the save is refused. The button opens the player on the
- * episode it names, as a push.
+ * its season page. Beside the button, two circles: the check, which opens the
+ * **Watched menu** over the whole show, then the series' heart. Each edit is
+ * shown at once, put back if the save is refused. The button opens the player
+ * on the episode it names, as a push.
  *
  * The backdrop is drawn once decoded (`useDecodedArt`): the gradient alone
  * until then, then the whole picture, never in bands; one warmed from its card
@@ -178,13 +175,25 @@ export function SeriesDetail() {
                     : () => navigate(episodePlayPath(playId))
                 }
               />
-              <CircleToggle
-                on={series.isWatched}
-                label={series.isWatched ? WATCHED_TIP.on : WATCHED_TIP.off}
-                onClick={detail.toggleWatched}
+              <WatchedMenu
+                align="left"
+                trigger={(props) => (
+                  <CircleToggle
+                    on={series.isWatched}
+                    label="Watched"
+                    {...props}
+                  >
+                    <CheckIcon size={CHECK_SIZE} />
+                  </CircleToggle>
+                )}
               >
-                <CheckIcon size={CHECK_SIZE} />
-              </CircleToggle>
+                <MenuItem onSelect={() => detail.markAll()}>
+                  Mark series as watched
+                </MenuItem>
+                <MenuItem danger onSelect={() => detail.resetAll()}>
+                  Reset all seasons
+                </MenuItem>
+              </WatchedMenu>
               <CircleToggle
                 on={series.isFavorite}
                 label={series.isFavorite ? FAVORITE_TIP.on : FAVORITE_TIP.off}

@@ -4,7 +4,7 @@ import type { SqliteDatabase } from '../../../db';
 /**
  * The series' watch-tracking slice: the movie's `watch/` rules over the
  * `episodes` table — the hot resume-position write, the watched toggle on one
- * episode, and the same toggle over a whole series. A series
+ * episode, and the **Watch marks** over many with their _Undo_. A series
  * carries no watch state of its own; it is derived from its episodes on every
  * read. The one stamp it does carry takes it out of the Continue Watching row.
  */
@@ -22,13 +22,6 @@ export interface SeriesWatch {
    * holds it; a movie's id is not one.
    */
   setEpisodeWatched(id: string, value: boolean): boolean;
-  /**
-   * {@link setEpisodeWatched} over every episode of the series — the series
-   * page's circle, the movie page's. Answers whether the series holds an
-   * episode — `false` for an unknown series, a movie's id among them, or a
-   * series with none.
-   */
-  setSeriesWatched(seriesId: string, value: boolean): boolean;
   /**
    * A **Watch mark** over the episodes named, in one transaction. Only an
    * episode the mark would alter is written, and only `watched` stamps.
@@ -83,12 +76,6 @@ export function createSeriesWatch(db: SqliteDatabase): SeriesWatch {
   );
   const updateMarkUnwatched = db.prepare(
     'UPDATE episodes SET watched = 0 WHERE id = ?'
-  );
-  const updateMarkSeriesWatched = db.prepare(
-    'UPDATE episodes SET watched = 1, resume_position_seconds = 0, last_watched_at = ? WHERE series_id = ?'
-  );
-  const updateMarkSeriesUnwatched = db.prepare(
-    'UPDATE episodes SET watched = 0 WHERE series_id = ?'
   );
   const updateReset = db.prepare(
     'UPDATE episodes SET watched = 0, resume_position_seconds = 0 WHERE id = ?'
@@ -191,13 +178,6 @@ export function createSeriesWatch(db: SqliteDatabase): SeriesWatch {
     setEpisodeWatched: (id, value) =>
       (value ? updateMarkWatched.run(now(), id) : updateMarkUnwatched.run(id))
         .changes > 0,
-
-    // The episode's rule a level up: no row touched is no episode to mark.
-    setSeriesWatched: (seriesId, value) =>
-      (value
-        ? updateMarkSeriesWatched.run(now(), seriesId)
-        : updateMarkSeriesUnwatched.run(seriesId)
-      ).changes > 0,
 
     // The one column, `updated_at` left alone: the movie's rule. No watch
     // clears it, since the row's own clause compares it with Last watched at.

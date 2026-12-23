@@ -1,11 +1,7 @@
 import type { EpisodeWatchState, WatchMark } from '@/types';
-import { postValue } from '@/api/postValue/postValue';
 
 /** Where one series is loaded from, by the id in the URL. */
 const seriesEndpoint = (id: string) => `/api/series/${encodeURIComponent(id)}`;
-
-/** Where the whole series' watched mark is saved. */
-const seriesWatchedEndpoint = (id: string) => `${seriesEndpoint(id)}/watched`;
 
 /** Where a **Watch mark** over a series' episodes is saved. */
 const watchMarksEndpoint = (id: string) => `${seriesEndpoint(id)}/watch-marks`;
@@ -26,24 +22,6 @@ async function postJson(endpoint: string, body: unknown): Promise<Response> {
     throw new Error(`POST ${endpoint} failed: ${response.status}`);
   }
   return response;
-}
-
-/** What the series' watched route accepts as an echo of what it stored. */
-function isWatchedEcho(echoed: unknown): echoed is boolean {
-  return typeof echoed === 'boolean';
-}
-
-/**
- * Marks every episode of the series watched or unwatched — the series page's
- * circle, a **Single-signal write** on `saveWatched`'s shape — and answers with
- * the value stored. Rejects if the save did not succeed, the page's cue to put
- * the circle back. One caller, so it stays with the feature.
- */
-export function saveSeriesWatched(
-  id: string,
-  watched: boolean
-): Promise<boolean> {
-  return postValue(seriesWatchedEndpoint(id), watched, isWatchedEcho);
 }
 
 /**
