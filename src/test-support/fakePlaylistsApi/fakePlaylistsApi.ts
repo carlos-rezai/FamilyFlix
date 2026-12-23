@@ -9,6 +9,7 @@ import type {
 } from '@/types';
 import { playlistItemKey } from '@/utils/playlistItemKey/playlistItemKey';
 import {
+  conflictResponse,
   createdResponse,
   okResponse,
   serverErrorResponse,
@@ -20,6 +21,12 @@ import { episodeEntry, movieEntry } from '../makeQueueEntry/makeQueueEntry';
 export interface PlaylistSave {
   id: string;
   items: PlaylistItemRef[];
+}
+
+/** One accepted `POST /api/playlists/:id/name`. */
+export interface PlaylistRename {
+  id: string;
+  name: string;
 }
 
 /** A write sent while the api holds them, waiting for its answer. */
@@ -44,8 +51,8 @@ function queueEntry(ref: PlaylistItemRef, title: string): QueueEntry {
 
 /**
  * A `fetch` over playlists held in memory: it lists them and reads one, writes
- * a list of items or **Loop**, puts a whole playlist back, and makes one, whose
- * id is `made`. Every write is accepted at once, or waits in `held` after
+ * a list of items, **Loop** or a name, puts a whole playlist back, and makes
+ * one, whose id is `made`. A name another playlist has is a `409`. Every write is accepted at once, or waits in `held` after
  * `hold()`. A `GET` of `reads`' own urls is answered with its body; anything
  * else is refused. `library` says what is known of a title, by item key; a
  * season of 0 episodes is hidden, as the server hides it.
@@ -59,6 +66,7 @@ export function fakePlaylistsApi(
   let holding = false;
   const deleted = new Set<string>();
   const saves: PlaylistSave[] = [];
+  const renames: PlaylistRename[] = [];
   const restores: Playlist[] = [];
   const made: NewPlaylist[] = [];
   const held: HeldWrite[] = [];
@@ -100,7 +108,7 @@ export function fakePlaylistsApi(
       return createdResponse(playlist);
     }
     const [, id, part] =
-      /^\/api\/playlists\/([^/]+)(?:\/(items|loop))?$/.exec(url) ?? [];
+      /^\/api\/playlists\/([^/]+)(?:\/(items|loop|name))?$/.exec(url) ?? [];
     const before = stored.find((playlist) => playlist.id === id);
     if (before !== undefined) {
       if (method === 'GET' && part === undefined) {
@@ -128,6 +136,19 @@ export function fakePlaylistsApi(
       if (method === 'POST' && part === 'loop') {
         const { value } = body as { value: boolean };
         replace({ ...before, loop: value });
+        return okResponse({ value });
+      }
+      if (method === 'POST' && part === 'name') {
+        const value = (body as { value: string }).value.trim();
+        const taken = stored.some(
+          ({ id: other, name }) =>
+            other !== id && name.toLowerCase() === value.toLowerCase()
+        );
+        if (taken) {
+          return conflictResponse('You already have a playlist called that.');
+        }
+        renames.push({ id: before.id, name: value });
+        replace({ ...before, name: value });
         return okResponse({ value });
       }
     }
@@ -158,10 +179,14 @@ export function fakePlaylistsApi(
   return {
     /** Each save's playlist and whole list, in the order accepted. */
     saves,
+    /** Each new name, trimmed, in the order accepted. */
+    renames,
     /** Each playlist sent whole, to be put back. */
     restores,
     /** Each `POST`'s body. */
     made,
+    /** A playlist as it is held now. */
+    stored: (id: string) => stored.find((playlist) => playlist.id === id),
     /** The writes still waiting, after `hold()`. */
     held,
     /** From now on every write waits in `held`. */

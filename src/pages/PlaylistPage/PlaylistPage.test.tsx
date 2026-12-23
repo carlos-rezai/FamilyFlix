@@ -46,7 +46,8 @@ import { gradientFromId } from '@/utils';
  * started playlist says _Resume_ and plays from its cursor, and the row it is on
  * says so. Phase 7 (issue #846): the **Loop** switch, and the sentence under the
  * items that says what it does. Phase 8 (issue #847): each row has its ⋯, whose
- * own suite is `PlaylistPage.edit.test.tsx`.
+ * own suite is `PlaylistPage.edit.test.tsx`. Phase 9 (issue #848): the page has
+ * a ⋯ of its own, whose suite is `PlaylistPage.rename.test.tsx`.
  */
 
 const SUNDAY = playlistDetailJson(
@@ -168,7 +169,11 @@ describe('PlaylistPage: an empty playlist', () => {
     await screen.findByRole('heading', { level: 1 });
 
     expect(screen.getAllByRole('button').map((button) => button.title)).toEqual(
-      ['Back to playlists', 'Loop: start over after the last title']
+      [
+        'Back to playlists',
+        'More for this playlist',
+        'Loop: start over after the last title',
+      ]
     );
   });
 
@@ -288,13 +293,17 @@ describe('PlaylistPage: the rows', () => {
     expect(navigationType()).toBe('PUSH');
   });
 
-  it('reaches Back, Loop, then each row and its ⋯ in order, by Tab, and opens one on Enter', async () => {
+  it('reaches Back, the page’s ⋯, Loop, then each row and its ⋯ in order, by Tab, and opens one on Enter', async () => {
     await renderMixed();
     const user = userEvent.setup();
 
     await user.tab();
     expect(document.activeElement).toBe(
       screen.getByRole('button', { name: 'Back to playlists' })
+    );
+    await user.tab();
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'More for this playlist' })
     );
     await user.tab();
     expect(document.activeElement).toBe(

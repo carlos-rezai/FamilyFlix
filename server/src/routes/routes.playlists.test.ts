@@ -15,6 +15,7 @@
 // and stamps when it was last played. Phase 7 (issue #846):
 // `POST /api/playlists/:id/loop` keeps the **Loop** switch. Phase 8 (issue
 // #847): `PUT /api/playlists/:id` puts a whole playlist back, for an _Undo_.
+// Phase 9 (issue #848): `POST /api/playlists/:id/name` renames one.
 
 import express from 'express';
 import { mkdirSync } from 'node:fs';
@@ -1324,6 +1325,99 @@ describe('POST /api/playlists/:id/loop', () => {
     await expectRefusal(await postLoop(baseUrl, 'gone', { value: true }), 404);
 
     expect((await readDetail(baseUrl, friday.id)).playlist).toEqual(friday);
+  });
+});
+
+describe('POST /api/playlists/:id/name', () => {
+  const postValue = (baseUrl: string, path: string, body: unknown) =>
+    fetch(`${baseUrl}/api/playlists/${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+
+  /**
+   * _Friday_, looping and on _Heat_, and _Sunday_ beside it. `read` answers
+   * both as they are stored.
+   */
+  async function fridayAndSunday() {
+    const { storage, baseUrl } = freshApi();
+    const { movieId, items } = seedTitles(storage);
+    const { id } = await make(baseUrl, 'Friday', items);
+    await make(baseUrl, 'Sunday');
+    for (const [part, value] of [
+      ['loop', true],
+      ['cursor', { itemKey: `movie:${movieId}`, episodeId: null }],
+    ] as const) {
+      const response = await postValue(baseUrl, `${id}/${part}`, { value });
+      expect(response.status).toBe(200);
+    }
+    const read = async () =>
+      (await listPlaylists(baseUrl)).map(({ playlist }) => playlist);
+    const [friday, sunday] = await read();
+    return { baseUrl, id, read, friday, sunday };
+  }
+
+  it.each([
+    ['another name', 'Film night', 'Film night'],
+    ['a name with room round it, trimmed', '  Film night\t', 'Film night'],
+    ['its own name in other capitals', 'FRIDAY', 'FRIDAY'],
+    ['its own name again', 'Friday', 'Friday'],
+  ])(
+    'stores %s, answers it, and leaves the rest alone',
+    async (_, value, name) => {
+      const { baseUrl, id, read, friday, sunday } = await fridayAndSunday();
+
+      const response = await postValue(baseUrl, `${id}/name`, { value });
+
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ value: name });
+      expect(await read()).toEqual([{ ...friday, name }, sunday]);
+      expect((await readDetail(baseUrl, id)).playlist).toEqual({
+        ...friday,
+        name,
+      });
+    }
+  );
+
+  it.each(['Sunday', 'SUNDAY', ' sunday '])(
+    'refuses “%s”, another’s name, with a 409 and writes nothing',
+    async (value) => {
+      const { baseUrl, id, read, friday, sunday } = await fridayAndSunday();
+
+      await expectRefusal(
+        await postValue(baseUrl, `${id}/name`, { value }),
+        409
+      );
+
+      expect(await read()).toEqual([friday, sunday]);
+    }
+  );
+
+  it.each([
+    ['no value', {}],
+    ['a body that is a list', []],
+    ['a value that is a number', { value: 7 }],
+    ['a value that is null', { value: null }],
+    ['an empty name', { value: '' }],
+    ['a blank name', { value: ' \t ' }],
+  ])('refuses %s with a 400 and writes nothing', async (_, body) => {
+    const { baseUrl, id, read, friday, sunday } = await fridayAndSunday();
+
+    await expectRefusal(await postValue(baseUrl, `${id}/name`, body), 400);
+
+    expect(await read()).toEqual([friday, sunday]);
+  });
+
+  it('answers 404 for a playlist that isn’t there, and writes nothing', async () => {
+    const { baseUrl, read, friday, sunday } = await fridayAndSunday();
+
+    await expectRefusal(
+      await postValue(baseUrl, 'gone/name', { value: 'Film night' }),
+      404
+    );
+
+    expect(await read()).toEqual([friday, sunday]);
   });
 });
 
