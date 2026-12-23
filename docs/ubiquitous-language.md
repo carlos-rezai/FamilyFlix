@@ -2851,8 +2851,9 @@ Hard` gets found and `Die Hard\extras` doesn't become a second film."
   **Movie detail page**'s reversible watched toggle loses the position on a round
   trip. `continueOnly` is `watched = 0 AND resume > 0`, less a title **Removed
   from Continue**, so the flag alone already removes the **Movie** from the
-  **Continue Watching row**: the zeroing is not load-bearing for the shelf. This was flagged for the watch-tracking grill, which
-  has now happened: **the zeroing stays** (`10-video-player` Q12). Crossing the
+  **Continue Watching row**: the zeroing is not load-bearing for the shelf. This
+  was flagged for the watch-tracking grill, which has now happened: **the
+  zeroing stays** (`10-video-player` Q12). Crossing the
   **Finish threshold** dispatches to the same `markWatched` a hand-tick uses, so a
   film that finishes itself and one ticked by the maintainer leave the shelf by one
   rule rather than two — and a preserved position on a finished film would be a

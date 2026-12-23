@@ -11,6 +11,56 @@ Newest entry first.
 
 ---
 
+## 2026-12-23: Continue edit, the refactor (issue 820)
+
+Every commit of `docs/refactor-plans/87-continue-edit-refactor.md`, and one
+more. This is the initiative's closing round: step 69 is ✅ and issue 813 is
+done. **14537 tests pass across 1075 files** (one skipped), against 14489
+across 1066 at the build's end. No claim was removed. `tsc -b --force` is
+clean and `npm run e2e` passes its five specs. Nothing a household sees
+changed.
+
+### What each commit changed
+
+- **One wiring per kind of title** (`5537ca8f` RED, `49440537` GREEN,
+  `2eabe5d5` RED, `af322ea6` GREEN). `useMovieContinueRow` and
+  `useSeriesContinueRow`, each used by its two bodies; the rule that an
+  **Episode continue card** is removed under its series' id is stated once.
+- **The row says what it needs** (`3f21069e`). `onRemove` is required on a
+  Continue item, and its argument is `cardId`.
+- **The focus after a removal is `useRemoveFocus`'s** (`045b09bb` RED,
+  `2065a084` GREEN), with one kept callback per card.
+- **Three cards, two key helpers** (`dc9a7740` RED, `079a38d1` GREEN).
+  `openOnKey` on the card, `stopActivationKey` on a control inside it;
+  `EpisodeRow` is on both.
+- **Comments say what the code does** (`f9f63f03`).
+- **The suites**: log 87's missing ones (`ea608de5`), `undoMigrationsFrom`
+  (`f42b25fe`), `makeEpisodeContinueEntry` (`511d780a`) and
+  `continueRemoval` (`a5bf81d3`).
+- **The documents** (`d6d8e06d`, and this entry).
+- **Not in the plan** (`40af1ea1`): three bodies' suites counted the read
+  after a removal as soon as the notice was drawn, a moment before the effect
+  that reads. One failed once alone; all three now wait for the read.
+
+### What a later session should know
+
+- **A new migration teaches `undoMigrationsFrom` its undoing**: its suite
+  fails until it knows the newest one. Only `db.test.ts` pins the latest
+  version.
+- **`Player.episodeSkip`'s _moves on n_ failed once under load** when the
+  plan was measured, and passed five times out of five alone. In this round
+  `SeriesDetail.warm`, `SeasonEpisodes` (its backdrop) and
+  `LibraryTree.find` each failed once under load and passed alone.
+- **Why the server suites can't run on worker threads**:
+  `routes.settings.test.ts` calls `process.chdir()`, which a worker refuses.
+  The `src/` suites ran on them all round.
+
+### Deliberately not changed
+
+Everything in the plan's _Considered and kept_ and _Out of Scope_.
+
+---
+
 ## 2026-12-23: Continue edit, the build (issues 814 to 819)
 
 Six slices, `db0b1f5d` to `614c7bb6`: the prototype amended, one key helper,
