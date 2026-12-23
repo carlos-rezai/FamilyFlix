@@ -1,9 +1,9 @@
 // @vitest-environment node
 //
-// 87, Continue edit, Phase 2 (issue #816):
-// `POST /api/movies/:id/continue-removed`, a **Single-signal write**: body
-// `{ value: boolean }`, answer `{ value }`. `true` takes the film out of the
-// Continue Watching row, `false` puts it back. Over a real listener and a real
+// 87, Continue edit, Phases 2 and 4 (issues #816, #818):
+// `POST /api/movies/:id/continue-removed` and its series twin, **Single-signal
+// writes**: body `{ value: boolean }`, answer `{ value }`. `true` takes the
+// title out of the Continue Watching row, `false` puts it back. Over a real listener and a real
 // `:memory:` library, `routes.movieGrid`'s harness.
 
 import express from 'express';
@@ -28,7 +28,7 @@ import { idleFrameFill } from '../test-support/idleFrameFill/idleFrameFill';
 import { idleLibrarySheet } from '../test-support/idleLibrarySheet/idleLibrarySheet';
 import { createLayoutFill } from '../import-export/createLayoutFill/createLayoutFill';
 import { newMovie } from '../test-support/newMovie/newMovie';
-import type { HomePayload } from '@/types';
+import type { HomePayload, SeriesHomePayload } from '@/types';
 
 const storages: LibraryStorage[] = [];
 const servers: Server[] = [];
@@ -94,8 +94,13 @@ function freshApi() {
   return { baseUrl: `http://127.0.0.1:${port}`, storage };
 }
 
-function post(baseUrl: string, id: string, body: unknown): Promise<Response> {
-  return fetch(`${baseUrl}/api/movies/${id}/continue-removed`, {
+function post(
+  baseUrl: string,
+  id: string,
+  body: unknown,
+  kind: 'movies' | 'series' = 'movies'
+): Promise<Response> {
+  return fetch(`${baseUrl}/api/${kind}/${id}/continue-removed`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -168,5 +173,87 @@ describe('POST /api/movies/:id/continue-removed', () => {
 
     expect(response.status).toBe(404);
     expect(await response.json()).toEqual({ error: expect.any(String) });
+  });
+});
+
+describe('POST /api/series/:id/continue-removed', () => {
+  /** A show with one part-watched episode, so its card is in the row. */
+  function addStarted(storage: LibraryStorage): string {
+    const series = storage.addSeries({ title: 'Harbor & Vine' });
+    const episode = storage.addEpisode(series.id, {
+      season: 1,
+      number: 1,
+      videoPath: 'harbor-vine/season-01/e1.mp4',
+    });
+    storage.setEpisodeResumePosition(episode.id, 600);
+    return series.id;
+  }
+
+  async function continueSeries(baseUrl: string): Promise<string[]> {
+    const response = await fetch(`${baseUrl}/api/series`);
+    const home = (await response.json()) as SeriesHomePayload;
+    return home.continueWatching.map((entry) => entry.series.title);
+  }
+
+  it('takes the show out of the row and puts it back, echoing each value', async () => {
+    const { baseUrl, storage } = freshApi();
+    const id = addStarted(storage);
+    expect(await continueSeries(baseUrl)).toEqual(['Harbor & Vine']);
+
+    const removed = await post(baseUrl, id, { value: true }, 'series');
+    expect(removed.status).toBe(200);
+    expect(await removed.json()).toEqual({ value: true });
+    expect(await continueSeries(baseUrl)).toEqual([]);
+
+    const restored = await post(baseUrl, id, { value: false }, 'series');
+    expect(restored.status).toBe(200);
+    expect(await restored.json()).toEqual({ value: false });
+    expect(await continueSeries(baseUrl)).toEqual(['Harbor & Vine']);
+  });
+
+  it('accepts a show that is not In-progress', async () => {
+    const { baseUrl, storage } = freshApi();
+    const { id } = storage.addSeries({ title: 'Nothing Yet' });
+
+    const response = await post(baseUrl, id, { value: true }, 'series');
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ value: true });
+  });
+
+  it.each([
+    ['a string', { value: 'true' }],
+    ['a number', { value: 1 }],
+    ['null', { value: null }],
+    ['nothing', {}],
+  ])('answers 400 to %s, and removes nothing', async (_name, body) => {
+    const { baseUrl, storage } = freshApi();
+    const id = addStarted(storage);
+
+    const response = await post(baseUrl, id, body, 'series');
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: expect.any(String) });
+    expect(await continueSeries(baseUrl)).toEqual(['Harbor & Vine']);
+  });
+
+  it('answers a JSON 404 to an id the library does not hold', async () => {
+    const { baseUrl } = freshApi();
+
+    const response = await post(baseUrl, 'nobody', { value: true }, 'series');
+
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({ error: expect.any(String) });
+  });
+
+  it('answers a JSON 404 to a movie’s id, and leaves the film in its row', async () => {
+    const { baseUrl, storage } = freshApi();
+    const { id } = storage.addMovie(newMovie({ resumePositionSeconds: 600 }));
+
+    const response = await post(baseUrl, id, { value: true }, 'series');
+
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({ error: expect.any(String) });
+    expect(await continueTitles(baseUrl)).toEqual(['Northwind']);
   });
 });

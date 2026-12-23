@@ -4,6 +4,7 @@ import { ThemeProvider } from 'styled-components';
 import { MemoryRouter } from 'react-router-dom';
 
 import { MovieGrid } from './MovieGrid';
+import { SnackbarProvider } from '@/App/SnackbarProvider/SnackbarProvider';
 import { theme } from '@/styles/theme';
 import type { Movie, MovieGridPayload } from '@/types';
 import {
@@ -64,7 +65,9 @@ function renderGrid(url = '/') {
   return render(
     <MemoryRouter initialEntries={[url]}>
       <ThemeProvider theme={theme}>
-        <MovieGrid />
+        <SnackbarProvider>
+          <MovieGrid />
+        </SnackbarProvider>
       </ThemeProvider>
       <LocationProbe />
     </MemoryRouter>
@@ -295,5 +298,92 @@ describe('MovieGrid: the faces', () => {
     expect(await heading()).toBeDefined();
     expect(screen.getByRole('button', { name: 'Amelie' })).toBeDefined();
     expect(screen.queryByText('Couldn’t load your library')).toBeNull();
+  });
+});
+
+/**
+ * 87, Continue edit, Phase 4 (issue #818): a removal under **All** goes to the
+ * film's own route. What a removal does past that is `useContinueRemoval`'s.
+ */
+describe('MovieGrid: removing a film from Continue Watching', () => {
+  const started = (id: string, title: string) =>
+    makeMovie({
+      id,
+      title,
+      resumePositionSeconds: 600,
+      status: 'in-progress',
+    });
+  const FILMS = [started('m1', 'Die Hard'), started('m2', 'Amelie')];
+
+  /** A server that remembers `m1`'s stamp; answers what was written to it. */
+  function serveRemembering() {
+    const writes: { url: string; body: unknown }[] = [];
+    let removed = false;
+    fetchMock.mockImplementation((input, init) => {
+      const url = String(input);
+      if ((init?.method ?? 'GET').toUpperCase() !== 'GET') {
+        const body = JSON.parse(String(init?.body)) as { value: boolean };
+        writes.push({ url, body });
+        removed = body.value;
+        return Promise.resolve(okResponse(body));
+      }
+      return Promise.resolve(
+        okResponse({
+          movies: FILMS,
+          continueWatching: removed ? [FILMS[1]] : FILMS,
+        })
+      );
+    });
+    return writes;
+  }
+
+  const continueRow = () =>
+    within(screen.getByRole('region', { name: 'Continue Watching' }));
+
+  /** Enter the Continue edit and press _Remove_ on one card. */
+  async function remove(title: string) {
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Edit Continue Watching' })
+    );
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: `Remove “${title}” from Continue Watching`,
+      })
+    );
+  }
+
+  it('saves it to the film’s route and reads the grid again, the film still in it', async () => {
+    const writes = serveRemembering();
+    renderGrid();
+
+    await remove('Die Hard');
+    expect(continueRow().queryByText('Die Hard')).toBeNull();
+    expect(continueRow().getByText('Amelie')).toBeDefined();
+
+    expect(
+      await screen.findByText('Removed “Die Hard” from Continue Watching.')
+    ).toBeDefined();
+    expect(writes).toEqual([
+      { url: '/api/movies/m1/continue-removed', body: { value: true } },
+    ]);
+    // The first read, the save, the read after it.
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(String(fetchMock.mock.calls[2][0])).toContain('/api/movies');
+    expect(continueRow().queryByText('Die Hard')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Die Hard' })).toBeDefined();
+  });
+
+  it('puts it back through the same route on Undo', async () => {
+    const writes = serveRemembering();
+    renderGrid();
+
+    await remove('Die Hard');
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+
+    expect(await continueRow().findByText('Die Hard')).toBeDefined();
+    expect(writes[1]).toEqual({
+      url: '/api/movies/m1/continue-removed',
+      body: { value: false },
+    });
   });
 });

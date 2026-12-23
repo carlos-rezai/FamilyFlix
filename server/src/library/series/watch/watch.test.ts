@@ -263,6 +263,85 @@ describe('series watch: setSeriesWatched', () => {
   });
 });
 
+// 87, Continue edit, Phase 4 (issue #818): **Removed from Continue** over a
+// series, one column of its own. No model carries the stamp, so it is read
+// through the one thing it changes: the Continue row.
+describe('series watch: setSeriesContinueRemoved', () => {
+  /** Harbor & Vine part-way: S01E01 watched, S01E02 and S02E01 started. */
+  function seedStarted(storage: LibraryStorage) {
+    const { seriesId, episodes } = seedHarbor(storage);
+    at('2026-06-01T00:00:00.000Z', () => {
+      storage.setEpisodeWatched(episodes[0].id, true);
+      storage.setEpisodeResumePosition(episodes[1].id, 600);
+      storage.setEpisodeResumePosition(episodes[2].id, 120);
+    });
+    return seriesId;
+  }
+
+  const inTheRow = (storage: LibraryStorage) =>
+    storage.getSeriesHome().continueWatching.map((entry) => entry.series.id);
+
+  it('stamps the series out of the row, and clears it back in', () => {
+    const storage = freshStorage();
+    const seriesId = seedStarted(storage);
+    expect(inTheRow(storage)).toEqual([seriesId]);
+
+    expect(storage.setSeriesContinueRemoved(seriesId, true)).toBe(true);
+    expect(inTheRow(storage)).toEqual([]);
+
+    expect(storage.setSeriesContinueRemoved(seriesId, false)).toBe(true);
+    expect(inTheRow(storage)).toEqual([seriesId]);
+  });
+
+  it('leaves the series and its episodes as they were, stamped and cleared', () => {
+    const storage = freshStorage();
+    const seriesId = seedStarted(storage);
+    const series = storage.getSeries(seriesId);
+    const episodes = storage.listEpisodes(seriesId);
+    expect(episodes.map((e) => [e.watched, e.resumePositionSeconds])).toEqual([
+      [true, 0],
+      [false, 600],
+      [false, 120],
+      [false, 0],
+    ]);
+
+    for (const removed of [true, false]) {
+      at('2026-06-02T00:00:00.000Z', () => {
+        storage.setSeriesContinueRemoved(seriesId, removed);
+      });
+      // `updatedAt` and every Last watched at among them.
+      expect(storage.getSeries(seriesId)).toEqual(series);
+      expect(storage.listEpisodes(seriesId)).toEqual(episodes);
+    }
+  });
+
+  it('stamps only the series it is given', () => {
+    const storage = freshStorage();
+    const seriesId = seedStarted(storage);
+    const other = seedStarted(storage);
+
+    storage.setSeriesContinueRemoved(seriesId, true);
+
+    expect(inTheRow(storage)).toEqual([other]);
+  });
+
+  it('holds a series with nothing to continue, and refuses an unknown one and a movie’s id', () => {
+    const storage = freshStorage();
+    const empty = storage.addSeries({ title: 'Nothing Yet' });
+    const movie = storage.addMovie({
+      title: 'Die Hard',
+      videoPath: 'die-hard/dh.mp4',
+    });
+
+    expect(storage.setSeriesContinueRemoved(empty.id, true)).toBe(true);
+    expect(storage.setSeriesContinueRemoved('no-such-series', true)).toBe(
+      false
+    );
+    expect(storage.setSeriesContinueRemoved(movie.id, true)).toBe(false);
+    expect(storage.setSeriesContinueRemoved(movie.id, false)).toBe(false);
+  });
+});
+
 /** Every episode's derived status, in season, then episode order. */
 function statuses(storage: LibraryStorage, seriesId: string) {
   return storage.listEpisodes(seriesId).map((episode) => episode.status);

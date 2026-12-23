@@ -10,6 +10,7 @@ import { ThemeProvider } from 'styled-components';
 import { MemoryRouter } from 'react-router-dom';
 
 import { SeriesGrid } from './SeriesGrid';
+import { SnackbarProvider } from '@/App/SnackbarProvider/SnackbarProvider';
 import { theme } from '@/styles/theme';
 import type { Series, SeriesHomePayload } from '@/types';
 import {
@@ -88,7 +89,9 @@ function renderHome(url = '/?tab=series') {
   return render(
     <MemoryRouter initialEntries={[url]}>
       <ThemeProvider theme={theme}>
-        <SeriesGrid />
+        <SnackbarProvider>
+          <SeriesGrid />
+        </SnackbarProvider>
       </ThemeProvider>
     </MemoryRouter>
   );
@@ -169,7 +172,9 @@ describe('SeriesGrid — All series', () => {
           <DisplayPreferenceContext.Provider
             value={makeDisplayPreferenceApi({ qualityTags: true })}
           >
-            <SeriesGrid />
+            <SnackbarProvider>
+              <SeriesGrid />
+            </SnackbarProvider>
           </DisplayPreferenceContext.Provider>
         </ThemeProvider>
       </MemoryRouter>
@@ -239,7 +244,9 @@ describe('SeriesGrid — opening a series', () => {
     render(
       <MemoryRouter initialEntries={['/?tab=series']}>
         <ThemeProvider theme={theme}>
-          <SeriesGrid />
+          <SnackbarProvider>
+            <SeriesGrid />
+          </SnackbarProvider>
         </ThemeProvider>
         <LocationProbe />
       </MemoryRouter>
@@ -322,7 +329,9 @@ describe('SeriesGrid — the heart', () => {
     render(
       <MemoryRouter initialEntries={['/?tab=series']}>
         <ThemeProvider theme={theme}>
-          <SeriesGrid />
+          <SnackbarProvider>
+            <SeriesGrid />
+          </SnackbarProvider>
         </ThemeProvider>
         <LocationProbe />
       </MemoryRouter>
@@ -505,7 +514,9 @@ describe('SeriesGrid — Continue Watching', () => {
     render(
       <MemoryRouter initialEntries={['/?tab=series']}>
         <ThemeProvider theme={theme}>
-          <SeriesGrid />
+          <SnackbarProvider>
+            <SeriesGrid />
+          </SnackbarProvider>
         </ThemeProvider>
         <LocationProbe />
       </MemoryRouter>
@@ -764,7 +775,9 @@ describe('SeriesGrid — TMDB ratings on the cards', () => {
       <MemoryRouter initialEntries={['/?tab=series']}>
         <ThemeProvider theme={theme}>
           <DisplayPreferenceContext.Provider value={preference(tmdbRatings)}>
-            <SeriesGrid />
+            <SnackbarProvider>
+              <SeriesGrid />
+            </SnackbarProvider>
           </DisplayPreferenceContext.Provider>
         </ThemeProvider>
       </MemoryRouter>
@@ -849,7 +862,9 @@ describe('SeriesGrid: Show video quality on the cards', () => {
       <MemoryRouter initialEntries={['/?tab=series']}>
         <ThemeProvider theme={theme}>
           <DisplayPreferenceContext.Provider value={value}>
-            <SeriesGrid />
+            <SnackbarProvider>
+              <SeriesGrid />
+            </SnackbarProvider>
           </DisplayPreferenceContext.Provider>
         </ThemeProvider>
       </MemoryRouter>
@@ -876,5 +891,98 @@ describe('SeriesGrid: Show video quality on the cards', () => {
       expect(within(card).queryByText('1080p')).toBeNull();
       rendered.unmount();
     }
+  });
+});
+
+/**
+ * 87, Continue edit, Phase 4 (issue #818): an **Episode continue card** stands
+ * for its series, so a removal goes to the series' route under the series' id,
+ * and the notice carries the card's own title.
+ */
+describe('SeriesGrid: removing a show from Continue Watching', () => {
+  const CARD = 'Harbor & Vine · S02E04';
+  const ENTRIES = [
+    makeEntry(),
+    makeEntry(
+      { id: 'l9', season: 1, number: 9 },
+      { id: 's2', title: 'Lighthouse Keepers', posterPath: null }
+    ),
+  ];
+
+  /** A server that remembers `s1`'s stamp; answers what was written to it. */
+  function serveRemembering() {
+    const writes: { url: string; body: unknown }[] = [];
+    let removed = false;
+    fetchMock.mockImplementation((input, init?: RequestInit) => {
+      const url = String(input);
+      if ((init?.method ?? 'GET').toUpperCase() !== 'GET') {
+        const body = JSON.parse(String(init?.body)) as { value: boolean };
+        writes.push({ url, body });
+        removed = body.value;
+        return Promise.resolve(okResponse(body));
+      }
+      return Promise.resolve(
+        okResponse({
+          series: [
+            makeSeries(),
+            makeSeries({ id: 's2', title: 'Lighthouse Keepers' }),
+          ],
+          episodeCount: 12,
+          continueWatching: removed ? [ENTRIES[1]] : ENTRIES,
+        })
+      );
+    });
+    return writes;
+  }
+
+  const continueRow = () =>
+    within(screen.getByRole('region', { name: 'Continue Watching' }));
+
+  /** Enter the Continue edit and press _Remove_ on one card. */
+  async function remove(title: string) {
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Edit Continue Watching' })
+    );
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: `Remove “${title}” from Continue Watching`,
+      })
+    );
+  }
+
+  it('saves it under the series’ id, not the episode’s, and reads the tab again', async () => {
+    const writes = serveRemembering();
+    renderHome();
+
+    await remove(CARD);
+    expect(continueRow().queryByText(CARD)).toBeNull();
+    expect(
+      continueRow().getByText('Lighthouse Keepers · S01E09')
+    ).toBeDefined();
+
+    expect(
+      await screen.findByText(`Removed “${CARD}” from Continue Watching.`)
+    ).toBeDefined();
+    expect(writes).toEqual([
+      { url: '/api/series/s1/continue-removed', body: { value: true } },
+    ]);
+    // The first read, the save, the read after it.
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(String(fetchMock.mock.calls[2][0])).toContain('/api/series');
+    expect(continueRow().queryByText(CARD)).toBeNull();
+  });
+
+  it('puts it back through the same route on Undo', async () => {
+    const writes = serveRemembering();
+    renderHome();
+
+    await remove(CARD);
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+
+    expect(await continueRow().findByText(CARD)).toBeDefined();
+    expect(writes[1]).toEqual({
+      url: '/api/series/s1/continue-removed',
+      body: { value: false },
+    });
   });
 });

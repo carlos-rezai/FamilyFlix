@@ -4,6 +4,7 @@ import { ThemeProvider } from 'styled-components';
 import { MemoryRouter } from 'react-router-dom';
 
 import { SeriesRows } from './SeriesRows';
+import { SnackbarProvider } from '@/App/SnackbarProvider/SnackbarProvider';
 import { theme } from '@/styles/theme';
 import type { Series, SeriesRowsPayload } from '@/types';
 import {
@@ -111,7 +112,9 @@ function renderRows(url = '/?tab=series') {
   return render(
     <MemoryRouter initialEntries={[url]}>
       <ThemeProvider theme={theme}>
-        <SeriesRows />
+        <SnackbarProvider>
+          <SeriesRows />
+        </SnackbarProvider>
       </ThemeProvider>
       <LocationProbe />
     </MemoryRouter>
@@ -429,5 +432,131 @@ describe('SeriesRows: one heart across rows and shelf', () => {
     expect(
       heartIn('Mystery', 'Harbor & Vine').getAttribute('aria-pressed')
     ).toBe('true');
+  });
+});
+
+type ContinueEntry = SeriesRowsPayload['continueWatching'][number];
+
+function makeEntry(
+  overrides: Partial<ContinueEntry['episode']> = {},
+  series: ContinueEntry['series'] = {
+    id: 's1',
+    title: 'Harbor & Vine',
+    posterPath: null,
+  }
+): ContinueEntry {
+  return {
+    series,
+    episode: {
+      id: 'e24',
+      seriesId: series.id,
+      season: 2,
+      number: 4,
+      title: 'Low Tide',
+      airDate: null,
+      runtimeMinutes: 45,
+      videoQuality: null,
+      watched: false,
+      resumePositionSeconds: 720,
+      status: 'in-progress',
+      videoPath: 'harbor-vine-2019/season-02/e04.mp4',
+      videoFolderId: null,
+      stillPath: null,
+      sourceFile: null,
+      subtitles: [],
+      lastWatchedAt: '2026-09-20T00:00:00.000Z',
+      ...overrides,
+    },
+  };
+}
+
+/**
+ * 87, Continue edit, Phase 4 (issue #818): an **Episode continue card** stands
+ * for its series, so a removal goes to the series' route under the series' id,
+ * and the notice carries the card's own title.
+ */
+describe('SeriesRows: removing a show from Continue Watching', () => {
+  const CARD = 'Harbor & Vine · S02E04';
+  const ENTRIES = [
+    makeEntry(),
+    makeEntry(
+      { id: 'l9', season: 1, number: 9 },
+      { id: 's2', title: 'Lighthouse Keepers', posterPath: null }
+    ),
+  ];
+
+  /** A server that remembers `s1`'s stamp; answers what was written to it. */
+  function serveRemembering() {
+    const writes: { url: string; body: unknown }[] = [];
+    let removed = false;
+    fetchMock.mockImplementation((input, init?: RequestInit) => {
+      const url = String(input);
+      if ((init?.method ?? 'GET').toUpperCase() !== 'GET') {
+        const body = JSON.parse(String(init?.body)) as { value: boolean };
+        writes.push({ url, body });
+        removed = body.value;
+        return Promise.resolve(okResponse(body));
+      }
+      return Promise.resolve(
+        okResponse({
+          rows: ROWS,
+          other: null,
+          favorites: [],
+          continueWatching: removed ? [ENTRIES[1]] : ENTRIES,
+        })
+      );
+    });
+    return writes;
+  }
+
+  const continueRow = () =>
+    within(screen.getByRole('region', { name: 'Continue Watching' }));
+
+  /** Enter the Continue edit and press _Remove_ on one card. */
+  async function remove(title: string) {
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Edit Continue Watching' })
+    );
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: `Remove “${title}” from Continue Watching`,
+      })
+    );
+  }
+
+  it('saves it under the series’ id, not the episode’s, and reads the tab again', async () => {
+    const writes = serveRemembering();
+    renderRows();
+
+    await remove(CARD);
+    expect(continueRow().queryByText(CARD)).toBeNull();
+    expect(
+      continueRow().getByText('Lighthouse Keepers · S01E09')
+    ).toBeDefined();
+
+    expect(
+      await screen.findByText(`Removed “${CARD}” from Continue Watching.`)
+    ).toBeDefined();
+    expect(writes).toEqual([
+      { url: '/api/series/s1/continue-removed', body: { value: true } },
+    ]);
+    // The first read, the save, the read after it.
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(String(fetchMock.mock.calls[2][0])).toContain('/api/series/rows');
+    expect(continueRow().queryByText(CARD)).toBeNull();
+  });
+
+  it('puts it back through the same route on Undo', async () => {
+    const writes = serveRemembering();
+    renderRows();
+
+    await remove(CARD);
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+
+    expect(await continueRow().findByText(CARD)).toBeDefined();
+    expect(writes[1]).toEqual({
+      url: '/api/series/s1/continue-removed',
+      body: { value: false },
+    });
   });
 });

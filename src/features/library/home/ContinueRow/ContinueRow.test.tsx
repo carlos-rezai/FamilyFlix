@@ -26,7 +26,7 @@ const STARTED: ContinueCardMovie[] = [
 function renderRow(props: Partial<ContinueRowProps> = {}) {
   return render(
     <ThemeProvider theme={theme}>
-      <ContinueRow movies={props.movies ?? STARTED} {...props} />
+      <ContinueRow movies={STARTED} onRemove={() => undefined} {...props} />
     </ThemeProvider>
   );
 }
@@ -176,15 +176,5 @@ describe('ContinueRow: the Continue edit', () => {
     expect(done()).toBeDefined();
     expect(screen.getByRole('status').textContent).toBe(HINT);
     expect(removes()).toHaveLength(1);
-  });
-
-  it('draws no pill without an onRemove', () => {
-    const { rerender } = render(row());
-    expect(edit()).toBeDefined();
-
-    rerender(row({ onRemove: undefined }));
-
-    expect(screen.queryByRole('button', { name: /edit/i })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Northwind' })).toBeDefined();
   });
 });

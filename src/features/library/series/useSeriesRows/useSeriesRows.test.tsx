@@ -2,8 +2,11 @@ import type { ReactNode } from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import { ThemeProvider } from 'styled-components';
 
 import { useSeriesRows } from './useSeriesRows';
+import { SnackbarProvider } from '@/App/SnackbarProvider/SnackbarProvider';
+import { theme } from '@/styles/theme';
 import type { PosterCardMovie, Series, SeriesRowsPayload } from '@/types';
 import { okResponse } from '@/test-support/fakeResponse/fakeResponse';
 
@@ -161,7 +164,11 @@ async function settle() {
 async function loadRows() {
   const view = renderHook(() => useSeriesRows(), {
     wrapper: ({ children }: { children: ReactNode }) => (
-      <MemoryRouter initialEntries={['/?tab=series']}>{children}</MemoryRouter>
+      <MemoryRouter initialEntries={['/?tab=series']}>
+        <ThemeProvider theme={theme}>
+          <SnackbarProvider>{children}</SnackbarProvider>
+        </ThemeProvider>
+      </MemoryRouter>
     ),
   });
   await waitFor(() => expect(view.result.current.status).toBe('ready'));

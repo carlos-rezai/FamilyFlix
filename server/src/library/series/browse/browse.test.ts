@@ -454,6 +454,142 @@ describe('series browse: the Continue row', () => {
   });
 });
 
+// 87, Continue edit, Phase 4 (issue #818): the Continue row leaves out a
+// series with a stamp and no later Last watched at on any of its episodes. The
+// clause is the show's, not the drawn episode's, and runs before the limit.
+describe('series browse: the Continue row without a series Removed from Continue', () => {
+  const WATCHED_AT = '2026-06-01T00:00:00.000Z';
+  const REMOVED_AT = '2026-07-01T00:00:00.000Z';
+  const NEXT_EVENING = '2026-07-02T20:00:00.000Z';
+
+  /** Run `write` with the clock stopped at `instant`. */
+  function at(instant: string, write: () => void): void {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(instant));
+    write();
+    vi.useRealTimers();
+  }
+
+  const removeAt = (storage: LibraryStorage, seriesId: string) =>
+    at(REMOVED_AT, () => {
+      storage.setSeriesContinueRemoved(seriesId, true);
+    });
+
+  /** The row as `title number`, one per card. */
+  const row = (storage: LibraryStorage) =>
+    storage
+      .getSeriesHome()
+      .continueWatching.map(
+        ({ series, episode }) => `${series.title} ${episode.number}`
+      );
+
+  /** Harbor & Vine, episodes 2 and 3 of 4 part-watched, and one other show. */
+  function seedTwoShows(storage: LibraryStorage) {
+    const harbor = seedSeries(storage, 'Harbor & Vine', 4);
+    const episodes = storage.listEpisodes(harbor.id);
+    resumeAt(storage, episodes[1].id, 600, WATCHED_AT);
+    resumeAt(storage, episodes[2].id, 300, WATCHED_AT);
+    const alder = seedSeries(storage, 'Alder Street', 1);
+    resumeAt(
+      storage,
+      storage.listEpisodes(alder.id)[0].id,
+      60,
+      '2026-06-02T00:00:00.000Z'
+    );
+    expect(row(storage)).toEqual(['Alder Street 1', 'Harbor & Vine 2']);
+    return { harbor, episodes };
+  }
+
+  it('leaves the series out, no other episode of it taking the place', () => {
+    const storage = freshStorage();
+    const { harbor } = seedTwoShows(storage);
+
+    removeAt(storage, harbor.id);
+
+    expect(row(storage)).toEqual(['Alder Street 1']);
+  });
+
+  it('leaves it out of the By genre rows’ Continue row too', () => {
+    const storage = freshStorage();
+    const { harbor } = seedTwoShows(storage);
+
+    removeAt(storage, harbor.id);
+
+    expect(
+      storage
+        .getSeriesRows({ sort: 'a-z' })
+        .continueWatching.map((entry) => entry.series.title)
+    ).toEqual(['Alder Street']);
+  });
+
+  it.each([
+    ['the one its card drew', 1],
+    ['a later part-watched one', 2],
+    ['one never started before', 3],
+  ])('brings it back after a Watch tick on %s', (_name, index) => {
+    const storage = freshStorage();
+    const { harbor, episodes } = seedTwoShows(storage);
+    removeAt(storage, harbor.id);
+    expect(row(storage)).toEqual(['Alder Street 1']);
+
+    resumeAt(storage, episodes[index].id, 900, NEXT_EVENING);
+
+    // Still one card, for its earliest part-watched episode.
+    expect(row(storage).sort()).toEqual(['Alder Street 1', 'Harbor & Vine 2']);
+  });
+
+  it('brings it back when an episode is finished later', () => {
+    const storage = freshStorage();
+    const { harbor, episodes } = seedTwoShows(storage);
+    removeAt(storage, harbor.id);
+    expect(row(storage)).toEqual(['Alder Street 1']);
+
+    at(NEXT_EVENING, () => {
+      storage.setEpisodeWatched(episodes[1].id, true);
+    });
+
+    expect(row(storage)).toEqual(['Alder Street 1', 'Harbor & Vine 3']);
+  });
+
+  it('keeps a series out while every Last watched at is null, until its first Watch tick', () => {
+    const storage = freshStorage();
+    // Known only by its Sheet resume points: positions and no stamps.
+    const series = seedSeries(storage, 'From the sheet', 2);
+    const [first, second] = storage.listEpisodes(series.id);
+    storage.setEpisodeResumePoint(first.id, 600);
+    storage.setEpisodeResumePoint(second.id, 300);
+    expect(row(storage)).toEqual(['From the sheet 1']);
+
+    removeAt(storage, series.id);
+    expect(row(storage)).toEqual([]);
+
+    resumeAt(storage, second.id, 400, NEXT_EVENING);
+    expect(row(storage)).toEqual(['From the sheet 1']);
+  });
+
+  it('lets the 16th series in when one of the 15 is removed', () => {
+    const storage = freshStorage();
+    const shows = Array.from({ length: 16 }, (_, index) => {
+      const series = seedSeries(storage, `Show ${index + 1}`, 1);
+      resumeAt(
+        storage,
+        storage.listEpisodes(series.id)[0].id,
+        60,
+        new Date(Date.UTC(2026, 4, index + 1)).toISOString()
+      );
+      return series;
+    });
+    expect(row(storage)).toHaveLength(15);
+    expect(row(storage)).not.toContain('Show 1 1');
+
+    removeAt(storage, shows[15].id);
+
+    expect(row(storage)).toHaveLength(15);
+    expect(row(storage)).not.toContain('Show 16 1');
+    expect(row(storage)).toContain('Show 1 1');
+  });
+});
+
 describe('series browse: listSeriesGenres', () => {
   it('answers each genre series carry, counted in series, with the series total', () => {
     const storage = freshStorage();
