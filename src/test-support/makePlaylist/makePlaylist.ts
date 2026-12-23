@@ -1,4 +1,5 @@
 import type { Playlist } from '@/types';
+import { playlistItemKey } from '@/utils/playlistItemKey/playlistItemKey';
 
 /** A **Playlist** as stored: _Friday family night_, empty and never played. */
 export function makePlaylist(overrides: Partial<Playlist> = {}): Playlist {
@@ -34,6 +35,36 @@ export function playlistSummaryJson(id: string, name: string, titleCount = 0) {
       posterPath: null,
       backdropPath: null,
     })),
+  };
+}
+
+/**
+ * A playlist as `GET /api/playlists/:id` answers it, its items titled by
+ * `titles` in turn: all of a row but its title is unknown, and the queue is
+ * left empty.
+ */
+export function playlistDetailJson(playlist: Playlist, titles: string[]) {
+  const items = playlist.items.map((ref, i) => ({
+    key: playlistItemKey(ref),
+    ref,
+    title: titles[i],
+    year: null,
+    seasonCount: null,
+    episodeCount: null,
+    runtimeMinutes: null,
+    art: {
+      titleId: ref.kind === 'movie' ? ref.movieId : ref.seriesId,
+      posterPath: null,
+      backdropPath: null,
+    },
+  }));
+  return {
+    playlist,
+    titleCount: items.length,
+    runtimeMinutes: null,
+    collage: items.slice(0, 4).map(({ art }) => art),
+    items,
+    queue: [],
   };
 }
 

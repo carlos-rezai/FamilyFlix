@@ -4,7 +4,9 @@
 // `POST /api/playlists` and `GET /api/playlists/:id`. A name is trimmed, not
 // blank and unique whatever the case; an item is a movie, a whole series or a
 // season, once each; and a refusal writes nothing. Over a real listener and a
-// real `:memory:` library, `routes.watchMarks`' harness.
+// real `:memory:` library, `routes.watchMarks`' harness. Phase 3 (issue #839):
+// the detail lists its items by title, and `PUT /api/playlists/:id/items`
+// writes the whole list or nothing.
 
 import express from 'express';
 import { mkdirSync } from 'node:fs';
@@ -100,6 +102,11 @@ interface PlaylistRead {
   titleCount: number;
 }
 
+/** The detail, as far as this phase draws it. */
+interface PlaylistDetailRead extends PlaylistRead {
+  items: Array<{ key: string; title: string }>;
+}
+
 async function listPlaylists(baseUrl: string): Promise<PlaylistRead[]> {
   const response = await fetch(`${baseUrl}/api/playlists`);
   expect(response.status).toBe(200);
@@ -126,6 +133,23 @@ async function make(
   expect(response.status).toBe(201);
   return (await response.json()) as Playlist;
 }
+
+/** The detail of a playlist that must be there. */
+async function readDetail(
+  baseUrl: string,
+  id: string
+): Promise<PlaylistDetailRead> {
+  const response = await readPlaylist(baseUrl, id);
+  expect(response.status).toBe(200);
+  return (await response.json()) as PlaylistDetailRead;
+}
+
+const putItems = (baseUrl: string, id: string, body: unknown) =>
+  fetch(`${baseUrl}/api/playlists/${id}/items`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
 
 /** A refusal: its status, and a sentence saying why. */
 async function expectRefusal(response: Response, status: number) {
@@ -378,5 +402,170 @@ describe('GET /api/playlists/:id', () => {
     const { baseUrl } = freshApi();
 
     await expectRefusal(await readPlaylist(baseUrl, 'gone'), 404);
+  });
+});
+
+/** Three films, as items in the order added: _Heat_, _Ronin_, _Amelie_. */
+function seedFilms(storage: LibraryStorage): PlaylistItemRef[] {
+  return ['Heat', 'Ronin', 'Amelie'].map((title) => ({
+    kind: 'movie',
+    movieId: storage.addMovie(newMovie({ title })).id,
+  }));
+}
+
+const titles = ({ items }: PlaylistDetailRead) =>
+  items.map(({ title }) => title);
+
+describe('GET /api/playlists/:id: its items', () => {
+  it('lists them by key and title, in the playlist’s order', async () => {
+    const { storage, baseUrl } = freshApi();
+    const [heat, ronin] = seedFilms(storage);
+    const seriesId = storage.addSeries({ title: 'Harbor & Vine' }).id;
+    const { id } = await make(baseUrl, 'Friday', [
+      ronin,
+      { kind: 'series', seriesId },
+      heat,
+    ]);
+
+    const { items } = await readDetail(baseUrl, id);
+
+    expect(items.map(({ key, title }) => [key, title])).toEqual([
+      [expect.stringMatching(/^movie:/), 'Ronin'],
+      [`series:${seriesId}`, 'Harbor & Vine'],
+      [expect.stringMatching(/^movie:/), 'Heat'],
+    ]);
+  });
+
+  it('lists none for an empty playlist', async () => {
+    const { baseUrl } = freshApi();
+    const { id } = await make(baseUrl, 'Friday');
+
+    expect((await readDetail(baseUrl, id)).items).toEqual([]);
+  });
+
+  it('no longer lists a movie deleted from the library, in any playlist', async () => {
+    const { storage, baseUrl } = freshApi();
+    const [heat, ronin, amelie] = seedFilms(storage);
+    const friday = await make(baseUrl, 'Friday', [amelie, heat, ronin]);
+    const sunday = await make(baseUrl, 'Sunday', [heat]);
+
+    storage.deleteMovie((heat as { movieId: string }).movieId);
+
+    const read = await readDetail(baseUrl, friday.id);
+    expect(titles(read)).toEqual(['Amelie', 'Ronin']);
+    expect(read.titleCount).toBe(2);
+    expect(titles(await readDetail(baseUrl, sunday.id))).toEqual([]);
+  });
+});
+
+describe('PUT /api/playlists/:id/items', () => {
+  it('writes the whole list, and answers it as it was and as it is', async () => {
+    const { storage, baseUrl } = freshApi();
+    const [heat, ronin, amelie] = seedFilms(storage);
+    const made = await make(baseUrl, 'Friday', [heat, ronin]);
+
+    const response = await putItems(baseUrl, made.id, {
+      items: [amelie, ronin, heat],
+    });
+
+    expect(response.status).toBe(200);
+    const { before, detail } = (await response.json()) as {
+      before: Playlist;
+      detail: PlaylistDetailRead;
+    };
+    expect(before).toEqual(made);
+    expect(titles(detail)).toEqual(['Amelie', 'Ronin', 'Heat']);
+    expect(detail.titleCount).toBe(3);
+    expect(detail.playlist).toEqual({ ...made, items: [amelie, ronin, heat] });
+    expect(await readDetail(baseUrl, made.id)).toEqual(detail);
+  });
+
+  it('empties a playlist, and leaves every other alone', async () => {
+    const { storage, baseUrl } = freshApi();
+    const films = seedFilms(storage);
+    const friday = await make(baseUrl, 'Friday', films);
+    const sunday = await make(baseUrl, 'Sunday', films);
+
+    const response = await putItems(baseUrl, friday.id, { items: [] });
+
+    expect(response.status).toBe(200);
+    expect(
+      (await listPlaylists(baseUrl)).map(({ playlist }) => playlist)
+    ).toEqual([{ ...friday, items: [] }, sunday]);
+  });
+
+  it('takes a series and one of its seasons beside a movie', async () => {
+    const { storage, baseUrl } = freshApi();
+    const { items } = seedTitles(storage);
+    const { id } = await make(baseUrl, 'Friday');
+
+    const response = await putItems(baseUrl, id, { items });
+
+    expect(response.status).toBe(200);
+    expect((await readDetail(baseUrl, id)).playlist.items).toEqual(items);
+  });
+
+  /** _Friday_, holding _Heat_ and _Ronin_, which a refusal must leave be. */
+  async function madeFriday() {
+    const { storage, baseUrl } = freshApi();
+    const [heat, ronin, amelie] = seedFilms(storage);
+    const friday = await make(baseUrl, 'Friday', [heat, ronin]);
+    const expectUntouched = async () =>
+      expect((await readDetail(baseUrl, friday.id)).playlist).toEqual(friday);
+    return { baseUrl, friday, heat, amelie, expectUntouched };
+  }
+
+  it.each([
+    ['no items', {}],
+    ['items that are not a list', { items: 'heat' }],
+    ['an item that is not one', { items: ['heat'] }],
+    ['an item of an unknown kind', { items: [{ kind: 'episode', id: 'e1' }] }],
+    ['a movie with no id', { items: [{ kind: 'movie' }] }],
+    ['a body that is a list', []],
+  ])('refuses %s with a 400 and writes nothing', async (_, body) => {
+    const { baseUrl, friday, expectUntouched } = await madeFriday();
+
+    await expectRefusal(await putItems(baseUrl, friday.id, body), 400);
+
+    await expectUntouched();
+  });
+
+  it('refuses an item named twice with a 400 and writes nothing', async () => {
+    const { baseUrl, friday, heat, amelie, expectUntouched } =
+      await madeFriday();
+
+    await expectRefusal(
+      await putItems(baseUrl, friday.id, { items: [amelie, heat, amelie] }),
+      400
+    );
+
+    await expectUntouched();
+  });
+
+  it.each<[string, PlaylistItemRef]>([
+    ['movie', { kind: 'movie', movieId: 'gone' }],
+    ['series', { kind: 'series', seriesId: 'gone' }],
+    ['season’s series', { kind: 'season', seriesId: 'gone', season: 1 }],
+  ])(
+    'answers 404 for an unknown %s after a known title, and writes nothing',
+    async (_, unknown) => {
+      const { baseUrl, friday, amelie, expectUntouched } = await madeFriday();
+
+      await expectRefusal(
+        await putItems(baseUrl, friday.id, { items: [amelie, unknown] }),
+        404
+      );
+
+      await expectUntouched();
+    }
+  );
+
+  it('answers 404 for a playlist that isn’t there', async () => {
+    const { baseUrl, heat } = await madeFriday();
+
+    await expectRefusal(
+      await putItems(baseUrl, 'gone', { items: [heat] }),
+      404
+    );
   });
 });

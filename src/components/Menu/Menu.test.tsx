@@ -822,3 +822,64 @@ describe('Menu: shieldsPage', () => {
     expect(onBeneath).toHaveBeenCalledTimes(1);
   });
 });
+
+/**
+ * 89, Playlists, Phase 3 (issue #839): the optional `checked` on a `MenuItem`,
+ * the **Playlist button**'s rows. Given, true or false, the row is a
+ * `menuitemcheckbox` that says which, and a true one ends in a check.
+ */
+describe('MenuItem: checked', () => {
+  function renderCheckMenu(onSelect: () => void = () => undefined) {
+    render(
+      <ThemeProvider theme={theme}>
+        <Menu trigger={(props) => <button {...props}>Options</button>}>
+          <MenuItem checked onSelect={onSelect}>
+            Friday
+          </MenuItem>
+          <MenuItem checked={false} onSelect={onSelect}>
+            Sunday
+          </MenuItem>
+          <MenuItem onSelect={() => undefined}>New playlist…</MenuItem>
+        </Menu>
+      </ThemeProvider>
+    );
+    return openMenu();
+  }
+  const box = (name: string) => screen.getByRole('menuitemcheckbox', { name });
+
+  it('says whether the row is checked, the check kept out of its name', () => {
+    renderCheckMenu();
+
+    expect(box('Friday').getAttribute('aria-checked')).toBe('true');
+    expect(box('Sunday').getAttribute('aria-checked')).toBe('false');
+  });
+
+  it('draws a check on a checked row alone', () => {
+    renderCheckMenu();
+
+    expect(box('Friday').querySelector('svg')).not.toBeNull();
+    expect(box('Sunday').querySelector('svg')).toBeNull();
+  });
+
+  it('leaves a row not given it an ordinary item', () => {
+    renderCheckMenu();
+
+    const row = screen.getByRole('menuitem', { name: 'New playlist…' });
+    expect(row.getAttribute('aria-checked')).toBeNull();
+    expect(screen.getAllByRole('menuitemcheckbox')).toHaveLength(2);
+  });
+
+  it('is walked, reports and shuts the menu like any other row', () => {
+    const onSelect = vi.fn();
+    const control = renderCheckMenu(onSelect);
+    expect(document.activeElement).toBe(box('Friday'));
+
+    fireEvent.keyDown(box('Friday'), { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(box('Sunday'));
+    fireEvent.click(box('Sunday'));
+
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(document.activeElement).toBe(control);
+  });
+});

@@ -33,9 +33,14 @@ const OLD_STATE: WatchState = {
 
 const HEAT = makeMovie({ title: 'Heat', status: 'in-progress', ...OLD_STATE });
 
-const { fetchMock, respond } = heldFetch((_url, init) =>
-  init?.method === 'POST' ? undefined : okResponse(HEAT)
-);
+const { fetchMock, respond } = heldFetch((url, init) => {
+  if (url === '/api/playlists') return okResponse([]);
+  return init?.method === 'POST' ? undefined : okResponse(HEAT);
+});
+
+/** The film's own requests, the **Playlist button**'s read left out. */
+const filmCalls = () =>
+  fetchMock.mock.calls.filter(([input]) => String(input) !== '/api/playlists');
 
 /** The page over a film 52 minutes in, under the app's own stack. */
 async function loadPage() {
@@ -128,7 +133,7 @@ describe('MovieDetail: Undo on the check', () => {
     expect(shows(RESUME)).toBe(true);
     expect(shows('Mark as watched')).toBe(true);
     expectNoNotice();
-    const [input, init] = fetchMock.mock.calls[2];
+    const [input, init] = filmCalls()[2];
     expect(String(input)).toBe('/api/movies/m1/watch-state');
     expect(init?.method).toBe('POST');
     expect(JSON.parse(String(init?.body))).toEqual(OLD_STATE);
@@ -138,7 +143,7 @@ describe('MovieDetail: Undo on the check', () => {
     expect(shows(RESUME)).toBe(true);
     expectNoNotice();
     // The page's read, the mark and its undo.
-    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(filmCalls()).toHaveLength(3);
   });
 
   it('brings the mark back when refused', async () => {
@@ -196,6 +201,6 @@ describe('MovieDetail: how a standing Undo ends', () => {
     expect(shows('Play')).toBe(true);
     expect(shows(RESUME)).toBe(false);
     // The page's read and the mark: closing the notice sends nothing.
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(filmCalls()).toHaveLength(2);
   });
 });

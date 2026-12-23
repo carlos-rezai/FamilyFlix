@@ -12,13 +12,28 @@ import {
   okResponse,
 } from '@/test-support/fakeResponse/fakeResponse';
 import { LocationProbe, url } from '@/test-support/LocationProbe/LocationProbe';
-import { emptyPlaylistDetailJson } from '@/test-support/makePlaylist/makePlaylist';
+import { comesBefore } from '@/test-support/comesBefore/comesBefore';
+import {
+  emptyPlaylistDetailJson,
+  makePlaylist,
+  playlistDetailJson,
+} from '@/test-support/makePlaylist/makePlaylist';
 
 /**
  * 89, Playlists, Phase 2 (issue #837): `/playlist/:id`, a playlist with no
  * titles: its name and the empty words; or, for one that isn't there, the
- * message that leads back to the tab.
+ * message that leads back to the tab. Issue #839: one that holds movies lists
+ * them by title.
  */
+
+const SUNDAY = playlistDetailJson(
+  makePlaylist({
+    id: 'sun',
+    name: 'Sunday',
+    items: ['m3', 'm1', 'm2'].map((movieId) => ({ kind: 'movie', movieId })),
+  }),
+  ['Ronin', 'Heat', 'Amelie']
+);
 
 beforeEach(() => {
   vi.stubGlobal(
@@ -27,7 +42,9 @@ beforeEach(() => {
       Promise.resolve(
         String(input) === '/api/playlists/fri'
           ? okResponse(emptyPlaylistDetailJson('fri', 'Friday family night'))
-          : notFoundResponse('Playlist not found')
+          : String(input) === '/api/playlists/sun'
+            ? okResponse(SUNDAY)
+            : notFoundResponse('Playlist not found')
       )
     )
   );
@@ -92,6 +109,18 @@ describe('PlaylistPage: an empty playlist', () => {
     await user.keyboard('{Enter}');
 
     await waitFor(() => expect(url()).toBe('/?tab=playlists'));
+  });
+});
+
+describe('PlaylistPage: a playlist of movies', () => {
+  it('lists them by title, in the playlist’s order', async () => {
+    renderAt(['/playlist/sun']);
+
+    const ronin = await screen.findByText('Ronin');
+    const heat = screen.getByText('Heat');
+    expect(comesBefore(ronin, heat)).toBe(true);
+    expect(comesBefore(heat, screen.getByText('Amelie'))).toBe(true);
+    expect(screen.queryByText('Nothing in this playlist yet')).toBeNull();
   });
 });
 

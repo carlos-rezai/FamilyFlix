@@ -136,9 +136,12 @@ function serveMovie(overrides: Partial<Movie> = {}) {
  * was asked to store — the ordinary case, where the server agrees.
  */
 function serveMovieAndSaves(overrides: Partial<Movie> = {}) {
-  fetchMock.mockImplementation((_input, init) => {
+  fetchMock.mockImplementation((input, init) => {
     const method = (init?.method ?? 'GET').toUpperCase();
 
+    if (String(input) === '/api/playlists') {
+      return Promise.resolve(okResponse([]));
+    }
     if (method === 'GET') {
       return Promise.resolve(okResponse(makeNorthwind(overrides)));
     }
@@ -150,6 +153,9 @@ function serveMovieAndSaves(overrides: Partial<Movie> = {}) {
 /** Answer the movie request, and refuse every save. */
 function serveMovieAndFailSaves(overrides: Partial<Movie> = {}) {
   fetchMock.mockImplementation((input, init) => {
+    if (String(input) === '/api/playlists') {
+      return Promise.resolve(okResponse([]));
+    }
     if ((init?.method ?? 'GET').toUpperCase() === 'GET') {
       return Promise.resolve(okResponse(makeNorthwind(overrides)));
     }
@@ -600,8 +606,13 @@ describe('MovieDetail — the action row', () => {
     await findTitle('Northwind');
     fireEvent.click(screen.getByRole('button', { name: 'Play' }));
 
-    // The load itself is the only request this screen has any business making.
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    // The film's load, and the Playlist button's read of the playlists, are
+    // the only requests this screen has any business making.
+    expect(
+      fetchMock.mock.calls
+        .map(([input]) => String(input))
+        .filter((url) => url !== '/api/playlists')
+    ).toEqual(['/api/movies/m1']);
     const writes = fetchMock.mock.calls.filter(
       ([, init]) => (init?.method ?? 'GET') !== 'GET'
     );
