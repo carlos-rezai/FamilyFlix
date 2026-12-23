@@ -1,7 +1,7 @@
 // @vitest-environment node
 //
 // 88, Watched edit, Phase 3 (issue #826): the body an _Undo_ posts. Each
-// refused shape is asserted through the route, in `routes.series.test.ts`.
+// refused shape is asserted through the route, in `routes.watchMarks.test.ts`.
 
 import { describe, expect, it } from 'vitest';
 
