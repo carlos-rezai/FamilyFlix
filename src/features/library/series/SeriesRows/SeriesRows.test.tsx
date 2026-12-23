@@ -1,5 +1,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { ThemeProvider } from 'styled-components';
 import { MemoryRouter } from 'react-router-dom';
 
@@ -541,7 +548,7 @@ describe('SeriesRows: removing a show from Continue Watching', () => {
       { url: '/api/series/s1/continue-removed', body: { value: true } },
     ]);
     // The first read, the save, the read after it.
-    expect(fetchMock).toHaveBeenCalledTimes(3);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
     expect(String(fetchMock.mock.calls[2][0])).toContain('/api/series/rows');
     expect(continueRow().queryByText(CARD)).toBeNull();
   });

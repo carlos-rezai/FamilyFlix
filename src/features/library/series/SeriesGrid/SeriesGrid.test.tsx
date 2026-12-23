@@ -967,7 +967,7 @@ describe('SeriesGrid: removing a show from Continue Watching', () => {
       { url: '/api/series/s1/continue-removed', body: { value: true } },
     ]);
     // The first read, the save, the read after it.
-    expect(fetchMock).toHaveBeenCalledTimes(3);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
     expect(String(fetchMock.mock.calls[2][0])).toContain('/api/series');
     expect(continueRow().queryByText(CARD)).toBeNull();
   });
