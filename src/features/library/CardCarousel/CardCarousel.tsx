@@ -1,16 +1,11 @@
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 
 import { ContinueCard, PosterCard } from '@/components';
 import { ChevronLeftIcon, ChevronRightIcon } from '@/primitives';
 import type { ContinueCardMovie, PosterCardMovie } from '@/types';
 import { warmArt } from '@/api/warmArt/warmArt';
+import { useRemoveFocus } from '../useRemoveFocus/useRemoveFocus';
 import {
   CARD_WIDTH,
   Root,
@@ -106,9 +101,7 @@ const MIN_PAGE = 240;
  * (the **Warm start**), so the page opens with it; a Continue card warms
  * nothing.
  *
- * A pressed _Remove_ leaves with its card, so the row hands the focus to the
- * card that took its place, or to the new last one. Only a press moves it: a
- * card that comes back, or in, takes nothing.
+ * Where the focus goes after a removal is {@link useRemoveFocus}'s.
  */
 export function CardCarousel(props: CardCarouselProps) {
   const { items } = props;
@@ -139,23 +132,8 @@ export function CardCarousel(props: CardCarouselProps) {
     };
   }, [measure, items]);
 
-  const removeButtons = useRef(new Map<string, HTMLButtonElement>());
-  /** The card whose _Remove_ was pressed, until the row redraws. */
-  const pressed = useRef<{ id: string; index: number } | null>(null);
-
-  useLayoutEffect(() => {
-    const removal = pressed.current;
-    pressed.current = null;
-    if (
-      removal === null ||
-      items.length === 0 ||
-      items.some(({ movie }) => movie.id === removal.id)
-    ) {
-      return;
-    }
-    const heir = items[Math.min(removal.index, items.length - 1)];
-    removeButtons.current.get(heir.movie.id)?.focus();
-  }, [items]);
+  const cardIds = useMemo(() => items.map(({ movie }) => movie.id), [items]);
+  const removeFocus = useRemoveFocus(cardIds);
 
   const page = (direction: 1 | -1) => {
     const el = scrollerRef.current;
@@ -199,7 +177,7 @@ export function CardCarousel(props: CardCarouselProps) {
 
       <Scroller ref={scrollerRef} onScroll={measure}>
         {props.variant === 'continue'
-          ? props.items.map((item, index) =>
+          ? props.items.map((item) =>
               tile(
                 item.movie.id,
                 <ContinueCard
@@ -207,16 +185,10 @@ export function CardCarousel(props: CardCarouselProps) {
                   onOpen={item.onOpen}
                   editing={props.editing}
                   onRemove={() => {
-                    pressed.current = { id: item.movie.id, index };
+                    removeFocus.onPress(item.movie.id);
                     item.onRemove();
                   }}
-                  removeRef={(button) => {
-                    if (button === null) {
-                      removeButtons.current.delete(item.movie.id);
-                    } else {
-                      removeButtons.current.set(item.movie.id, button);
-                    }
-                  }}
+                  removeRef={removeFocus.register(item.movie.id)}
                 />
               )
             )
