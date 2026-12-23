@@ -83,7 +83,6 @@ import {
   readMovieFields,
   subtitleRows,
 } from './movieFormBody/movieFormBody';
-import { idListBody } from './idListBody/idListBody';
 import { onlyField } from './onlyField/onlyField';
 import { optionalYear } from './optionalYear/optionalYear';
 import { readBody, type OnFilePart } from './readBody/readBody';
@@ -111,6 +110,7 @@ import {
   problemIdsBody,
   sheetChoicesBody,
 } from './importBody/importBody';
+import { watchMarksBody } from './watchMarksBody/watchMarksBody';
 import {
   watchStateBody,
   watchStatesBody,
@@ -120,7 +120,6 @@ import {
   LIBRARY_TABS,
   MOVIE_SORTS,
   ROW_VIEWS,
-  WATCH_MARKS,
   type DeleteFacts,
   type EpisodeRead,
   type ExportField,
@@ -1612,19 +1611,13 @@ export function createApiRouter(
   router.post(
     '/series/:id/watch-marks',
     (req: Request<{ id: string }>, res: Response) => {
-      const sentence = `Body must be { ids: string[], as: ${WATCH_MARKS.join(' | ')} }`;
-      const ids = idListBody(req.body, sentence);
-      if (!ids.ok) {
-        res.status(400).json({ error: ids.error });
+      const marks = watchMarksBody(req.body);
+      if (!marks.ok) {
+        res.status(400).json({ error: marks.error });
         return;
       }
-      const { as } = req.body as { as?: unknown };
-      const mark = WATCH_MARKS.find((known) => known === as);
-      if (mark === undefined) {
-        res.status(400).json({ error: sentence });
-        return;
-      }
-      const before = storage.markEpisodes(req.params.id, ids.value, mark);
+      const { ids, as } = marks.value;
+      const before = storage.markEpisodes(req.params.id, ids, as);
       if (before === null) {
         res.status(404).json({
           error: `Unknown series, or not all its episodes: ${req.params.id}`,
