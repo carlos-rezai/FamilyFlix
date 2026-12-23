@@ -213,10 +213,9 @@ export interface EpisodeRef {
 }
 
 /**
- * `GET /api/episodes/:id` — what the player opens an episode with: the
- * episode, its series' id and title for the title line and the Landing, and
- * the previous and next episodes the library holds, `null` before the show's
- * first and after its last.
+ * `GET /api/episodes/:id`, what the player opens an episode with: the episode,
+ * its series' id and title for the title line and the Landing, and its two
+ * **Neighbour episodes**, `null` before the show's first and after its last.
  */
 export interface EpisodeRead {
   episode: Episode;

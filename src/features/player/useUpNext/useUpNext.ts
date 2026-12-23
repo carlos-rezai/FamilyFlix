@@ -12,7 +12,10 @@ const UP_NEXT_SECONDS = 15;
 
 /** What the rules read: the episode playing, and where its file is. */
 export interface UpNextOptions {
-  /** The episode's read — its **Next episode** among it — or absent for a film. */
+  /**
+   * The episode's read, the **Neighbour episode** after it included, or absent
+   * for a film.
+   */
   episode: EpisodeRead | undefined;
   /** The **Absolute position**. */
   position: number;
@@ -44,12 +47,12 @@ export interface UpNext {
  * **Up next**: what the player does at an **Episode**'s end, its rules in one
  * place. Moving on at any other moment is **Episode skip**'s (`useEpisodeSkip`).
  *
- * - The card shows while there is a **Next episode**, the family has not
- *   cancelled it, and 15 seconds or less of the file remain — counted rounded
- *   up, so the last fraction of a second still reads 1.
- * - _Play now_ marks this episode watched — best-effort: the family has
- *   already moved on, and a refused write leaves nothing on this screen to put
- *   back — and moves on.
+ * - The card shows while there is a **Neighbour episode** after this one, the
+ *   family has not cancelled it, and 15 seconds or less of the file remain,
+ *   counted rounded up, so the last fraction of a second still reads 1.
+ * - _Play now_ marks this episode watched and moves on. The write is
+ *   best-effort: the family has already moved on, and a refused one leaves
+ *   nothing on this screen to put back.
  * - _Cancel_ holds for the episode it was pressed on, and no other.
  * - At the end of the file, a next episode not cancelled plays; no next
  *   episode leaves, to the season page by the **Back rule**; a cancelled one

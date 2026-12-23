@@ -138,8 +138,8 @@ export interface SeriesReader {
   getEpisode(id: string): Episode | null;
   /**
    * The player's read of one episode: the episode, its series' id and title,
-   * and the previous and next episodes its series holds in season, then
-   * episode order, watched or not; or `null` for an unknown id.
+   * and its two **Neighbour episodes**, in season, then episode order, watched
+   * or not; or `null` for an unknown id.
    */
   getEpisodeRead(id: string): EpisodeRead | null;
   /** A series' episodes in season, then episode order; `[]` for none. */

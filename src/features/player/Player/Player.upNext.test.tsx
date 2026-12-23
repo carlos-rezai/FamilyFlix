@@ -22,21 +22,21 @@ import { stubMediaElement } from '@/test-support/stubMediaElement/stubMediaEleme
 import { stubFullscreen } from '@/test-support/stubFullscreen/stubFullscreen';
 
 /**
- * 22 — Series (TV), Phase 6: "Up next — the countdown and auto-play"
- * (issue #196).
+ * 22, Series (TV), Phase 6 (issue #196).
  *
- * The player's only addition for an **Episode**: the **Up next card** in its
+ * What the player does at an **Episode**'s end: the **Up next card** in its
  * last 15 seconds, and what the end of the file does.
  *
- * - The card is shown while there is a **Next episode**, the family has not
- *   cancelled, and 15s or less remain; it counts the time left, rounded up.
+ * - The card is shown while there is a **Neighbour episode** after this one,
+ *   the family has not cancelled, and 15s or less remain; it counts the time
+ *   left, rounded up.
  * - _Play now_ marks this episode watched and moves on at once; _Cancel_ hides
  *   the card for this episode.
  * - At `ended`: a next, uncancelled episode plays; no next episode is a
  *   **Leaving** to the season page; a cancelled one stays where it is.
  * - The next episode follows on across a season boundary, through
  *   `EpisodeRead.next`.
- * - Moving on is a **Sideways move** — a `replace` — so Back after a run of
+ * - Moving on is a **Sideways move**, a `replace`, so Back after a run of
  *   episodes reaches the season page in one step.
  * - A film never draws the card.
  *
