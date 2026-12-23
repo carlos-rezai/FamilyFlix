@@ -14,6 +14,8 @@ import {
 import {
   LocationProbe,
   navigationType,
+  pathname,
+  search,
   url,
 } from '@/test-support/LocationProbe/LocationProbe';
 import { comesBefore } from '@/test-support/comesBefore/comesBefore';
@@ -23,9 +25,14 @@ import {
   playlistDetailJson,
 } from '@/test-support/makePlaylist/makePlaylist';
 import {
+  episodeEntry,
+  movieEntry,
+} from '@/test-support/makeQueueEntry/makeQueueEntry';
+import {
   paintedBackgrounds,
   paintedColour,
 } from '@/test-support/paintedBackgrounds/paintedBackgrounds';
+import type { QueueEntry } from '@/types';
 import { gradientFromId } from '@/utils';
 
 /**
@@ -33,7 +40,8 @@ import { gradientFromId } from '@/utils';
  * titles: its name and the empty words; or, for one that isn't there, the
  * message that leads back to the tab. Issue #839: one that holds movies lists
  * them by title. Issue #840: each row's picture, length and kind, over the
- * first title's backdrop; a row opens its title's page.
+ * first title's backdrop; a row opens its title's page. Phase 5 (issue #842):
+ * _Play_ runs the **Playlist queue** from the top.
  */
 
 const SUNDAY = playlistDetailJson(
@@ -92,7 +100,7 @@ const MIXED = {
 };
 
 /** What `/api/playlists/mix` answers. */
-let mixed: typeof MIXED;
+let mixed: Omit<typeof MIXED, 'queue'> & { queue: QueueEntry[] };
 
 beforeEach(() => {
   mixed = MIXED;
@@ -290,6 +298,51 @@ describe('PlaylistPage: the rows', () => {
     await user.keyboard('{Enter}');
 
     await waitFor(() => expect(url()).toBe('/movie/m2'));
+  });
+});
+
+describe('PlaylistPage: Play', () => {
+  const playButton = () => screen.queryByRole('button', { name: 'Play' });
+
+  async function renderWith(queue: QueueEntry[]) {
+    mixed = { ...MIXED, queue };
+    renderAt(['/playlist/mix']);
+    await screen.findByRole('heading', { level: 1, name: 'Mixed' });
+  }
+
+  it.each([
+    [
+      'a movie',
+      movieEntry('m1', 'Heat'),
+      '/movie/m1/play',
+      { playlist: 'mix', item: 'movie:m1' },
+    ],
+    [
+      'an episode',
+      episodeEntry('season:s1:2', 2, 1),
+      '/episode/s2e1/play',
+      { playlist: 'mix', item: 'season:s1:2' },
+    ],
+  ])(
+    'plays the first of the queue, %s, on its own play route',
+    async (_, first, path, query) => {
+      await renderWith([first, movieEntry('m2', 'Ronin')]);
+
+      await userEvent.click(screen.getByRole('button', { name: 'Play' }));
+
+      await waitFor(() => expect(pathname()).toBe(path));
+      expect(Object.fromEntries(new URLSearchParams(search() ?? ''))).toEqual(
+        query
+      );
+      expect(navigationType()).toBe('PUSH');
+    }
+  );
+
+  it('isn’t drawn when the titles hold nothing to play', async () => {
+    await renderWith([]);
+
+    expect(screen.getByRole('button', { name: /Ronin/ })).toBeDefined();
+    expect(playButton()).toBeNull();
   });
 });
 

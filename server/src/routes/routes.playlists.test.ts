@@ -9,7 +9,9 @@
 // writes the whole list or nothing. Issue #840: both reads add up the known
 // runtimes and answer the first four titles' art, and the detail says what
 // each row draws. Phase 4 (issue #841): a series and a season follow the
-// library's episodes, and a season with none left is hidden, not lost.
+// library's episodes, and a season with none left is hidden, not lost. Phase 5
+// (issue #842): the detail answers the **Playlist queue**, worked out on every
+// read.
 
 import express from 'express';
 import { mkdirSync } from 'node:fs';
@@ -32,7 +34,7 @@ import { idleLayoutFill } from '../test-support/idleLayoutFill/idleLayoutFill';
 import { idleFrameFill } from '../test-support/idleFrameFill/idleFrameFill';
 import { idleLibrarySheet } from '../test-support/idleLibrarySheet/idleLibrarySheet';
 import { newMovie } from '../test-support/newMovie/newMovie';
-import type { Playlist, PlaylistItemRef } from '@/types';
+import type { Playlist, PlaylistItemRef, QueueEntry } from '@/types';
 import { createLayoutFill } from '../import-export/createLayoutFill/createLayoutFill';
 
 const storages: LibraryStorage[] = [];
@@ -126,6 +128,7 @@ interface PlaylistDetailRead extends PlaylistRead {
     runtimeMinutes: number | null;
     art: ArtRead;
   }>;
+  queue: QueueEntry[];
 }
 
 async function listPlaylists(baseUrl: string): Promise<PlaylistRead[]> {
@@ -980,5 +983,143 @@ describe('a season with no episodes left', () => {
     expect(refs(read)).toEqual([second, heat, first]);
     expect(read.titleCount).toBe(3);
     expect(read.runtimeMinutes).toBe(50 + 85);
+  });
+});
+
+describe('GET /api/playlists/:id: its queue', () => {
+  /** Each entry as its item and the code of its episode, a movie's `null`. */
+  const order = ({ queue }: PlaylistDetailRead) =>
+    queue.map(({ itemKey, episode }) => [
+      itemKey,
+      episode && [episode.season, episode.number],
+    ]);
+
+  it('plays a series through, specials last, then a film, then a season of it again', async () => {
+    const { storage, baseUrl } = freshApi();
+    const seriesId = seedHarbor(storage);
+    const movieId = seedHeat(storage);
+    const { id } = await make(baseUrl, 'Friday', [
+      { kind: 'series', seriesId },
+      { kind: 'movie', movieId },
+      { kind: 'season', seriesId, season: 1 },
+    ]);
+
+    expect(order(await readDetail(baseUrl, id))).toEqual([
+      [`series:${seriesId}`, [1, 1]],
+      [`series:${seriesId}`, [1, 2]],
+      [`series:${seriesId}`, [2, 1]],
+      [`series:${seriesId}`, [2, 2]],
+      [`series:${seriesId}`, [0, 1]],
+      [`movie:${movieId}`, null],
+      [`season:${seriesId}:1`, [1, 1]],
+      [`season:${seriesId}:1`, [1, 2]],
+    ]);
+  });
+
+  it('answers a film’s entry with its place, length and art', async () => {
+    const { storage, baseUrl } = freshApi();
+    const movieId = seedHeat(storage);
+    storage.setResumePosition(movieId, 1800);
+    const { id } = await make(baseUrl, 'Friday', [{ kind: 'movie', movieId }]);
+
+    expect((await readDetail(baseUrl, id)).queue).toEqual([
+      {
+        itemKey: `movie:${movieId}`,
+        playable: { kind: 'movie', id: movieId },
+        title: 'Heat',
+        episode: null,
+        resumePositionSeconds: 1800,
+        runtimeMinutes: 170,
+        art: {
+          titleId: movieId,
+          posterPath: 'heat/poster.jpg',
+          backdropPath: 'heat/backdrop.jpg',
+        },
+      },
+    ]);
+  });
+
+  it('answers an episode’s entry with its own place and length, under its series’ title', async () => {
+    const { storage, baseUrl } = freshApi();
+    const seriesId = seedHarbor(storage);
+    const episode = storage.addEpisode(seriesId, {
+      season: 3,
+      number: 1,
+      title: 'The Auction',
+      videoPath: 'harbor/season-03/e1.mp4',
+      runtimeMinutes: 44,
+    });
+    storage.setEpisodeResumePosition(episode.id, 660);
+    const { id } = await make(baseUrl, 'Friday', [
+      { kind: 'season', seriesId, season: 3 },
+    ]);
+
+    expect((await readDetail(baseUrl, id)).queue).toEqual([
+      {
+        itemKey: `season:${seriesId}:3`,
+        playable: { kind: 'episode', id: episode.id },
+        title: 'Harbor & Vine',
+        episode: {
+          id: episode.id,
+          season: 3,
+          number: 1,
+          title: 'The Auction',
+          stillPath: null,
+        },
+        resumePositionSeconds: 660,
+        runtimeMinutes: 44,
+        art: {
+          titleId: seriesId,
+          posterPath: 'harbor/poster.jpg',
+          backdropPath: 'harbor/backdrop.jpg',
+        },
+      },
+    ]);
+  });
+
+  it('is empty for an empty playlist, and for a series with no episodes', async () => {
+    const { storage, baseUrl } = freshApi();
+    const seriesId = storage.addSeries({ title: 'Tidewater' }).id;
+    const empty = await make(baseUrl, 'Friday');
+    const bare = await make(baseUrl, 'Sunday', [{ kind: 'series', seriesId }]);
+
+    expect((await readDetail(baseUrl, empty.id)).queue).toEqual([]);
+    expect((await readDetail(baseUrl, bare.id)).queue).toEqual([]);
+  });
+
+  it('gives a season with no episodes left nothing, and an episode added since its place', async () => {
+    const { storage, baseUrl } = freshApi();
+    const seriesId = seedHarbor(storage);
+    const { id } = await make(baseUrl, 'Friday', [
+      { kind: 'season', seriesId, season: 2 },
+      { kind: 'season', seriesId, season: 1 },
+    ]);
+    emptySeason(storage, seriesId, 2);
+    storage.addEpisode(seriesId, {
+      season: 1,
+      number: 3,
+      videoPath: 'harbor/season-01/e3.mp4',
+    });
+
+    expect(order(await readDetail(baseUrl, id))).toEqual([
+      [`season:${seriesId}:1`, [1, 1]],
+      [`season:${seriesId}:1`, [1, 2]],
+      [`season:${seriesId}:1`, [1, 3]],
+    ]);
+  });
+
+  it('is in the detail a write of the items answers', async () => {
+    const { storage, baseUrl } = freshApi();
+    const movieId = seedHeat(storage);
+    const { id } = await make(baseUrl, 'Friday');
+
+    const response = await putItems(baseUrl, id, {
+      items: [{ kind: 'movie', movieId }],
+    });
+
+    const { detail } = (await response.json()) as {
+      detail: PlaylistDetailRead;
+    };
+    expect(order(detail)).toEqual([[`movie:${movieId}`, null]]);
   });
 });
