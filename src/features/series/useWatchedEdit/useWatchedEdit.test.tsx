@@ -396,6 +396,16 @@ describe('useWatchedEdit: the Undo notice', () => {
     expect(notices()).toEqual([message]);
   });
 
+  it('puts a separator in a count over a thousand', async () => {
+    const { markAll } = await loadEdit();
+
+    markAll();
+    const before = Array.from({ length: 1_500 }, (_, at) => stateOf(`e${at}`));
+    await answer(0, okResponse({ before }));
+
+    expect(notices()).toEqual(['Marked 1,500 episodes watched.']);
+  });
+
   it('rises for a press on a ring in progress', async () => {
     const { toggle } = await loadEdit();
 

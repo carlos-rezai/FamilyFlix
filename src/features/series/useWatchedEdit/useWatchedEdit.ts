@@ -13,7 +13,12 @@ import {
   useOptimisticEdit,
   type EditRecord,
 } from '@/hooks/useOptimisticEdit/useOptimisticEdit';
-import { withWatchMark, withWatchState } from '@/utils';
+import {
+  altersWatchState,
+  spellCount,
+  withWatchMark,
+  withWatchState,
+} from '@/utils';
 import { saveWatchMark, saveWatchStates } from '../api/api';
 import { episodesUpTo } from '../episodesUpTo/episodesUpTo';
 import { patchEpisodes, restoreEpisodes } from '../patchEpisodes/patchEpisodes';
@@ -37,8 +42,7 @@ export interface UseWatchedEditResult {
 const flagMark = (watched: boolean): WatchMark =>
   watched ? 'watched' : 'unwatched';
 
-const episodes = (count: number) =>
-  `${count} ${count === 1 ? 'episode' : 'episodes'}`;
+const episodes = (count: number) => spellCount(count, 'episode');
 
 /** What the **Undo notice** says a **Watch mark** did to `count` episodes. */
 const markedMessage: Record<WatchMark, (count: number) => string> = {
@@ -154,27 +158,40 @@ export function useWatchedEdit(
     [startMark, mark, undo]
   );
 
-  /** A press with nothing to change: a plain notice, and nothing is sent. */
-  const sayNothingToDo = useCallback(
-    (message: string) => {
-      startMark();
-      notify({ variant: 'info', message });
+  /**
+   * A mark over a run of episodes, asked only of those it would change. With
+   * none, a plain notice says `nothingToDo` and nothing is sent; an empty run
+   * does nothing at all.
+   */
+  const markMany = useCallback(
+    (
+      run: Episode[],
+      as: WatchMark,
+      nothingToDo: string,
+      message?: (count: number) => string
+    ) => {
+      if (run.length === 0) {
+        return;
+      }
+      const targets = run.filter((episode) => altersWatchState(episode, as));
+      if (targets.length === 0) {
+        startMark();
+        notify({ variant: 'info', message: nothingToDo });
+        return;
+      }
+      markWithUndo(targets, as, message);
     },
-    [startMark, notify]
+    [startMark, notify, markWithUndo]
   );
 
   const markUpTo = useCallback(
-    (episodeId: string) => {
-      const unwatched = episodesUpTo(detail?.seasons ?? [], episodeId).filter(
-        (episode) => !episode.watched
-      );
-      if (unwatched.length === 0) {
-        sayNothingToDo(NOTHING_UP_TO_HERE);
-        return;
-      }
-      markWithUndo(unwatched, 'watched');
-    },
-    [detail, sayNothingToDo, markWithUndo]
+    (episodeId: string) =>
+      markMany(
+        episodesUpTo(detail?.seasons ?? [], episodeId),
+        'watched',
+        NOTHING_UP_TO_HERE
+      ),
+    [detail, markMany]
   );
 
   /** The episodes of `season` (`0` is the specials), or of the whole show. */
@@ -187,37 +204,14 @@ export function useWatchedEdit(
   );
 
   const markAll = useCallback(
-    (season?: number) => {
-      const all = episodesIn(season);
-      if (all.length === 0) {
-        return;
-      }
-      const unwatched = all.filter((episode) => !episode.watched);
-      if (unwatched.length === 0) {
-        sayNothingToDo(ALL_WATCHED);
-        return;
-      }
-      markWithUndo(unwatched, 'watched');
-    },
-    [episodesIn, sayNothingToDo, markWithUndo]
+    (season?: number) => markMany(episodesIn(season), 'watched', ALL_WATCHED),
+    [episodesIn, markMany]
   );
 
   const resetAll = useCallback(
-    (season?: number) => {
-      const all = episodesIn(season);
-      if (all.length === 0) {
-        return;
-      }
-      const touched = all.filter(
-        (episode) => episode.watched || episode.resumePositionSeconds > 0
-      );
-      if (touched.length === 0) {
-        sayNothingToDo(NOTHING_TO_RESET);
-        return;
-      }
-      markWithUndo(touched, 'reset', resetMessage);
-    },
-    [episodesIn, sayNothingToDo, markWithUndo]
+    (season?: number) =>
+      markMany(episodesIn(season), 'reset', NOTHING_TO_RESET, resetMessage),
+    [episodesIn, markMany]
   );
 
   const toggleEpisode = useCallback(
