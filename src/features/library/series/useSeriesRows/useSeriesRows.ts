@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react';
+import { useMemo } from 'react';
 
 import type {
   CardPreferences,
@@ -11,16 +11,15 @@ import type {
 } from '@/types';
 import { saveSeriesFavorite } from '@/api/saveSeriesFavorite/saveSeriesFavorite';
 import { useCardPreferences } from '@/App/useCardPreferences/useCardPreferences';
-import { fetchSeriesRows, saveSeriesContinueRemoved } from '../../api/api';
-import { useContinueRemoval } from '../../useContinueRemoval/useContinueRemoval';
+import { fetchSeriesRows } from '../../api/api';
 import { useRowsLoad } from '../../useRowsLoad/useRowsLoad';
 import {
   withFavoriteInList,
   withShelved,
 } from '../../withFavorite/withFavorite';
 import { useSettledLibraryQuery } from '../../useSettledLibraryQuery/useSettledLibraryQuery';
-import { episodeContinueView } from '../episodeContinueView/episodeContinueView';
 import { seriesCardView } from '../seriesCardView/seriesCardView';
+import { useSeriesContinueRow } from '../useSeriesContinueRow/useSeriesContinueRow';
 
 /** What the screen holds before a load has succeeded. */
 const NO_PAYLOAD: SeriesRowsPayload = {
@@ -100,7 +99,7 @@ export interface UseSeriesRowsResult {
  * series is carried, put back if the save is refused, and settled by one
  * reload once every confirmed heart has landed, as the movie rows are. A
  * removal from the Continue row, and its reload, are
- * {@link useContinueRemoval}'s.
+ * {@link useSeriesContinueRow}'s.
  */
 export function useSeriesRows(): UseSeriesRowsResult {
   const { settled, query } = useSettledLibraryQuery();
@@ -117,7 +116,6 @@ export function useSeriesRows(): UseSeriesRowsResult {
   const sections = useMemo(
     () => ({
       rows: held.rows.map((row) => toRow(row, preferences)),
-      continueWatching: held.continueWatching.map(episodeContinueView),
       favorites: held.favorites.map((series) =>
         seriesCardView(series, preferences)
       ),
@@ -126,27 +124,15 @@ export function useSeriesRows(): UseSeriesRowsResult {
     [held, preferences]
   );
 
-  // An Episode continue card carries its episode's id and stands for its series.
-  const seriesIdOf = useCallback(
-    (cardId: string) =>
-      held.continueWatching.find(({ episode }) => episode.id === cardId)?.series
-        .id ?? cardId,
-    [held]
-  );
-  const continueRemoval = useContinueRemoval({
-    cards: sections.continueWatching,
-    titleIdOf: seriesIdOf,
-    save: saveSeriesContinueRemoved,
-    reload: retry,
-  });
+  const continueRow = useSeriesContinueRow(held.continueWatching, retry);
 
   return {
     status,
     query,
     ...sections,
-    continueWatching: continueRemoval.cards,
+    continueWatching: continueRow.cards,
     retry,
     toggleFavorite,
-    removeFromContinue: continueRemoval.remove,
+    removeFromContinue: continueRow.remove,
   };
 }

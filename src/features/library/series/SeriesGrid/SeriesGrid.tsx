@@ -5,7 +5,7 @@ import { LoadMessage } from '@/components';
 import type { SeriesHomePayload } from '@/types';
 import { allTitlesLabel, episodePlayPath, seriesPath } from '@/utils';
 import { saveSeriesFavorite } from '@/api/saveSeriesFavorite/saveSeriesFavorite';
-import { fetchSeriesHome, saveSeriesContinueRemoved } from '../../api/api';
+import { fetchSeriesHome } from '../../api/api';
 import { LibraryGrid } from '../../LibraryGrid/LibraryGrid';
 import { RetryableFailure } from '../../RetryableFailure/RetryableFailure';
 import { ContinueRow } from '../../home/ContinueRow/ContinueRow';
@@ -15,12 +15,11 @@ import {
   shelvedFavorites,
 } from '../../home/shelvedFavorites/shelvedFavorites';
 import { useBrowseLoad } from '../../useBrowseLoad/useBrowseLoad';
-import { useContinueRemoval } from '../../useContinueRemoval/useContinueRemoval';
 import { useSettledLibraryQuery } from '../../useSettledLibraryQuery/useSettledLibraryQuery';
 import { useOptimisticSave } from '../../useOptimisticSave/useOptimisticSave';
 import { withFavoriteInList } from '../../withFavorite/withFavorite';
-import { episodeContinueView } from '../episodeContinueView/episodeContinueView';
 import { seriesCardView } from '../seriesCardView/seriesCardView';
+import { useSeriesContinueRow } from '../useSeriesContinueRow/useSeriesContinueRow';
 import { useCardPreferences } from '@/App/useCardPreferences/useCardPreferences';
 import { LibraryGridHeading } from '../../LibraryGridHeading/LibraryGridHeading';
 
@@ -52,7 +51,7 @@ function seriesCountLabel({ series, episodeCount }: SeriesHomePayload): string {
  * once and put back if the save is refused, and the shelf follows it, because
  * the shelf is read off the same loaded series rather than held apart. A
  * removal from the Continue row, saved under the series' id, and its reload are
- * {@link useContinueRemoval}'s.
+ * {@link useSeriesContinueRow}'s.
  */
 export function SeriesGrid() {
   const navigate = useNavigate();
@@ -90,23 +89,7 @@ export function SeriesGrid() {
     () => shelvedFavorites(cards).slice(0, FAVORITES_LIMIT),
     [cards]
   );
-  const continueCards = useMemo(
-    () => data?.continueWatching.map(episodeContinueView) ?? [],
-    [data]
-  );
-  // An Episode continue card carries its episode's id and stands for its series.
-  const seriesIdOf = useCallback(
-    (cardId: string) =>
-      data?.continueWatching.find(({ episode }) => episode.id === cardId)
-        ?.series.id ?? cardId,
-    [data]
-  );
-  const continueRemoval = useContinueRemoval({
-    cards: continueCards,
-    titleIdOf: seriesIdOf,
-    save: saveSeriesContinueRemoved,
-    reload: retry,
-  });
+  const continueRow = useSeriesContinueRow(data?.continueWatching, retry);
 
   if (status === 'error') {
     return (
@@ -143,9 +126,9 @@ export function SeriesGrid() {
   return (
     <section>
       <ContinueRow
-        movies={continueRemoval.cards}
+        movies={continueRow.cards}
         onOpenMovie={(id) => navigate(episodePlayPath(id))}
-        onRemove={continueRemoval.remove}
+        onRemove={continueRow.remove}
       />
       <FavoritesRow
         movies={favoriteCards}
