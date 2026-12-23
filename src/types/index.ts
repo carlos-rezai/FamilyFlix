@@ -103,6 +103,7 @@ export type { NewSubtitle, NewMovie, MoviePatch } from './write';
 export type {
   NewPlaylist,
   Playlist,
+  PlaylistArt,
   PlaylistCursor,
   PlaylistDetail,
   PlaylistItem,
@@ -185,6 +186,8 @@ export type {
   ScoreScale,
   PosterCardMovie,
   PlaylistCardPlaylist,
+  PlaylistItemRowItem,
+  PosterCollageTile,
   RatingSource,
   ContinueCardMovie,
   MovieDetailModel,

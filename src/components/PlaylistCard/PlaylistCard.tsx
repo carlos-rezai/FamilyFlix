@@ -1,6 +1,8 @@
 import { PlaylistIcon } from '@/primitives';
 import type { PlaylistCardPlaylist } from '@/types';
 import { openOnKey } from '@/utils';
+import { PlaylistTag } from '../PlaylistTag/PlaylistTag';
+import { PosterCollage } from '../PosterCollage/PosterCollage';
 import {
   Frame,
   Glyph,
@@ -8,6 +10,7 @@ import {
   Name,
   Root,
   Scrim,
+  TagCorner,
   Words,
 } from './PlaylistCard.styles';
 
@@ -19,12 +22,13 @@ export interface PlaylistCardProps {
 
 /**
  * The **Playlist card** (`mol.PlaylistCard`): a playlist in the Playlists
- * tab's grid, at the Poster card's size, lift and focus, its name over its
- * meta line at the foot. Presentational. A `div` with the button role, the
+ * tab's grid, at the Poster card's size, lift and focus: its **Poster
+ * collage**, or the playlist's icon while it is empty, under the **Playlist
+ * tag**, and its name over its meta line at the foot. Presentational. A `div` with the button role, the
  * `PosterCard` precedent.
  */
 export function PlaylistCard({ playlist, onOpen }: PlaylistCardProps) {
-  const { name, meta } = playlist;
+  const { name, meta, collage } = playlist;
 
   return (
     <Root
@@ -35,10 +39,17 @@ export function PlaylistCard({ playlist, onOpen }: PlaylistCardProps) {
       onKeyDown={openOnKey(onOpen)}
     >
       <Frame>
-        <Glyph>
-          <PlaylistIcon size={44} />
-        </Glyph>
+        {collage.length === 0 ? (
+          <Glyph>
+            <PlaylistIcon size={44} />
+          </Glyph>
+        ) : (
+          <PosterCollage tiles={collage} />
+        )}
         <Scrim />
+        <TagCorner>
+          <PlaylistTag />
+        </TagCorner>
         <Words>
           <Name>{name}</Name>
           <Meta>{meta}</Meta>

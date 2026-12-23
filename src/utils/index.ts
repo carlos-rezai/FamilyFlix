@@ -20,6 +20,7 @@ export { formatBytes } from './formatBytes/formatBytes';
 export { formatEpisodeTag } from './formatEpisodeTag/formatEpisodeTag';
 export { spellYearSpan } from './spellYearSpan/spellYearSpan';
 export { toScalarPercent } from './toScalarPercent/toScalarPercent';
+export { toRuntimeLabel } from './toRuntimeLabel/toRuntimeLabel';
 export { toRuntimeSeconds } from './toRuntimeSeconds/toRuntimeSeconds';
 export { isMovieSort } from './isMovieSort/isMovieSort';
 export { isLibraryTab } from './isLibraryTab/isLibraryTab';

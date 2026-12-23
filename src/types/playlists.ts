@@ -37,18 +37,41 @@ export interface NewPlaylist {
   items: PlaylistItemRef[];
 }
 
+/** A title's art: a **Poster collage**'s tile, a row's picture. */
+export interface PlaylistArt {
+  /** What `gradientFromId` reads: the movie's id, or the series'. */
+  titleId: string;
+  /** A season's own **Season poster**, else its series'. */
+  posterPath: string | null;
+  backdropPath: string | null;
+}
+
 /** A playlist as the tab's card and the **Playlist page** read it. */
 export interface PlaylistSummary {
   playlist: Playlist;
   titleCount: number;
+  /** The known runtimes added up; `null` when none is known. */
+  runtimeMinutes: number | null;
+  /** The first four titles', in playing order. */
+  collage: PlaylistArt[];
 }
 
 /** A **Playlist item** as the **Playlist page** lists it. */
 export interface PlaylistItem {
   /** `playlistItemKey`'s. */
   key: string;
+  ref: PlaylistItemRef;
   /** The movie's, or its series'. */
   title: string;
+  /** The movie's, or its series'. */
+  year: number | null;
+  /** `null` but for a whole series. */
+  seasonCount: number | null;
+  /** `null` for a movie. */
+  episodeCount: number | null;
+  /** The known runtimes added up; `null` when none is known. */
+  runtimeMinutes: number | null;
+  art: PlaylistArt;
 }
 
 /** One playlist in full: what the **Playlist page** reads. */

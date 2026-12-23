@@ -4,6 +4,7 @@ import {
   gradientFromId,
   imageUrl,
   toRatingPercent,
+  toRuntimeLabel,
 } from '@/utils';
 
 /** What a credit reads as when it is missing but its sibling survives. */
@@ -11,32 +12,6 @@ const MISSING_CREDIT = '—';
 
 /** Between the two halves of the poster's overlay caption. */
 const TAG_SEPARATOR = ' · ';
-
-/**
- * The human runtime. Zero units are dropped rather than written, so 42 minutes
- * is "42m" and two hours flat is "2h" — never "0h 42m" or "2h 0m", which is what
- * a naive `${h}h ${m}m` yields and which reads as a deliberate label to anyone
- * downstream. A runtime that survives no unit at all says nothing worth a
- * segment, so it drops out with the unknown case.
- */
-function toRuntimeLabel(minutes: number | null): string | null {
-  if (minutes === null) {
-    return null;
-  }
-
-  const units: string[] = [];
-  const hours = Math.floor(minutes / 60);
-  const remainder = minutes % 60;
-
-  if (hours > 0) {
-    units.push(`${hours}h`);
-  }
-  if (remainder > 0) {
-    units.push(`${remainder}m`);
-  }
-
-  return units.length === 0 ? null : units.join(' ');
-}
 
 /**
  * The primary button's text. A movie left part-way in names the position it

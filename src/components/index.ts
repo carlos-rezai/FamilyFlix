@@ -57,9 +57,18 @@ export {
   type PlaylistCardProps,
 } from './PlaylistCard/PlaylistCard';
 export {
+  PlaylistItemRow,
+  type PlaylistItemRowProps,
+} from './PlaylistItemRow/PlaylistItemRow';
+export {
   PlaylistNameModal,
   type PlaylistNameModalProps,
 } from './PlaylistNameModal/PlaylistNameModal';
+export { PlaylistTag } from './PlaylistTag/PlaylistTag';
+export {
+  PosterCollage,
+  type PosterCollageProps,
+} from './PosterCollage/PosterCollage';
 export { Fab, type FabProps, type FabIcon } from './Fab/Fab';
 export { BackToTop, type BackToTopProps } from './BackToTop/BackToTop';
 export { CreditsRow, type CreditsRowProps } from './CreditsRow/CreditsRow';

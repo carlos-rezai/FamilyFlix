@@ -44,6 +44,14 @@ export const Scrim = styled.div`
   );
 `;
 
+/** Where the **Playlist tag** stands. */
+export const TagCorner = styled.div`
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: flex;
+`;
+
 export const Words = styled.div`
   position: absolute;
   left: 14px;

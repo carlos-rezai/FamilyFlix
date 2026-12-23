@@ -12,6 +12,9 @@ interface Press {
   add: boolean;
 }
 
+/** All a menu needs of a playlist's read: one just made has no more yet. */
+type Listed = Pick<PlaylistSummary, 'playlist'>;
+
 /** A playlist as a title's menu lists it. */
 export interface PlaylistTick {
   id: string;
@@ -54,15 +57,18 @@ function afterPress(
  * read lists nothing, in silence.
  */
 export function usePlaylistPresses(item: PlaylistItemRef): PlaylistPresses {
-  const { data, setData, retry } = useBrowseLoad(fetchPlaylists, 'playlists');
+  const { data, setData, retry } = useBrowseLoad<Listed[]>(
+    fetchPlaylists,
+    'playlists'
+  );
   const [waiting, setWaiting] = useState<Press[]>([]);
   // What the server holds, for a save that outlives the render it began in.
-  const stored = useRef<PlaylistSummary[] | null>(null);
+  const stored = useRef<Listed[] | null>(null);
   stored.current = data;
   const lastSave = useRef<Promise<void>>(Promise.resolve());
 
   const store = useCallback(
-    (playlists: PlaylistSummary[]) => {
+    (playlists: Listed[]) => {
       stored.current = playlists;
       setData(playlists);
     },
@@ -116,7 +122,7 @@ export function usePlaylistPresses(item: PlaylistItemRef): PlaylistPresses {
         // Nothing read yet, or refused: a fresh read lists it with the rest.
         retry();
       } else if (!held.some((summary) => summary.playlist.id === playlist.id)) {
-        store([...held, { playlist, titleCount: playlist.items.length }]);
+        store([...held, { playlist }]);
       }
     },
   };

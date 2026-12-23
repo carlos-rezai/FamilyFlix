@@ -5,7 +5,7 @@ import { useBrowseLoad } from '@/hooks/useBrowseLoad/useBrowseLoad';
 import { Button, PlusIcon } from '@/primitives';
 import { parseLibraryQuery, playlistPath, spellCount } from '@/utils';
 import { fetchPlaylists } from '../api/api';
-import { playlistMeta } from '../playlistMeta/playlistMeta';
+import { playlistCard } from '../playlistCard/playlistCard';
 import { useNewPlaylist } from '../useNewPlaylist/useNewPlaylist';
 import {
   Count,
@@ -86,10 +86,7 @@ export function PlaylistGrid() {
             {shown.map((summary) => (
               <PlaylistCard
                 key={summary.playlist.id}
-                playlist={{
-                  name: summary.playlist.name,
-                  meta: playlistMeta(summary),
-                }}
+                playlist={playlistCard(summary)}
                 onOpen={() => navigate(playlistPath(summary.playlist.id))}
               />
             ))}

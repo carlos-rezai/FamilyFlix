@@ -305,9 +305,32 @@ export interface SeasonPageModel {
   otherSeasons: SeasonCardSeason[];
 }
 
+/** One title of a `PosterCollage`: its poster, over its **Gradient fallback**. */
+export interface PosterCollageTile {
+  posterUrl: string | null;
+  g1: string;
+  g2: string;
+}
+
 /** The view model a `PlaylistCard` renders from. */
 export interface PlaylistCardPlaylist {
   name: string;
-  /** _3 titles_, or _Empty_. */
+  /** _3 titles · 5h 10m_, or _Empty_. */
   meta: string;
+  /** The first four titles', in playing order; empty for an empty playlist. */
+  collage: PosterCollageTile[];
+}
+
+/** The view model a `PlaylistItemRow` renders from. */
+export interface PlaylistItemRowItem {
+  /** From 1. */
+  position: number;
+  title: string;
+  /** _1995 · 2h 50m_; empty when nothing is known, which draws no line. */
+  sub: string;
+  /** _Movie_, _Series_ or _Season 2_. */
+  tag: string;
+  backdropUrl: string | null;
+  g1: string;
+  g2: string;
 }

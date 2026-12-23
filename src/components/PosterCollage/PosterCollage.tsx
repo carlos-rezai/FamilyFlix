@@ -1,0 +1,34 @@
+import { Artwork } from '@/primitives';
+import { useImageFallback } from '@/hooks/useImageFallback/useImageFallback';
+import type { PosterCollageTile } from '@/types';
+import { Root, Tile } from './PosterCollage.styles';
+
+export interface PosterCollageProps {
+  /** One to four titles, in order. */
+  tiles: PosterCollageTile[];
+}
+
+/**
+ * The **Poster collage**: a playlist's first titles' posters as one picture,
+ * filling its frame. A title with no poster, or one that fails to load, draws
+ * its **Gradient fallback**, without the Wordmark. Decorative: the card it
+ * stands on is named.
+ */
+export function PosterCollage({ tiles }: PosterCollageProps) {
+  return (
+    <Root $count={tiles.length}>
+      {tiles.map((tile, index) => (
+        <Tile key={index} $index={index} $count={tiles.length}>
+          <TilePoster tile={tile} />
+        </Tile>
+      ))}
+    </Root>
+  );
+}
+
+function TilePoster({ tile }: { tile: PosterCollageTile }) {
+  const { url, onError } = useImageFallback(tile.posterUrl);
+  return (
+    <Artwork url={url} image lazy g1={tile.g1} g2={tile.g2} onError={onError} />
+  );
+}

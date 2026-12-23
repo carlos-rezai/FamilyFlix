@@ -1,11 +1,18 @@
-import { useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 
-import { BackButton, LoadMessage, PageHeader } from '@/components';
+import {
+  BackButton,
+  DetailBackdrop,
+  LoadMessage,
+  PageHeader,
+  PlaylistItemRow,
+} from '@/components';
 import { useBrowseLoad } from '@/hooks/useBrowseLoad/useBrowseLoad';
 import { useGoBack } from '@/hooks/useGoBack/useGoBack';
 import { Button } from '@/primitives';
-import { playlistsTabPath } from '@/utils';
+import { gradientFromId, imageUrl, playlistsTabPath } from '@/utils';
 import { fetchPlaylist } from '../api/api';
+import { playlistItemRow } from '../playlistItemRow/playlistItemRow';
 import { playlistMeta } from '../playlistMeta/playlistMeta';
 import {
   Column,
@@ -23,8 +30,10 @@ const LANDING = playlistsTabPath();
 
 /**
  * The **Playlist page**'s organism (`page.PlaylistPage`): the playlist's name
- * over its meta line, then its items by title in playing order, or the empty
- * words while it holds nothing. One that isn't there says so and leads back to the tab.
+ * over its meta line, then a row per title in playing order, each opening the
+ * title's page, over the first title's **Detail backdrop**; or the empty words
+ * while it holds nothing. One that isn't there says so and leads back to the
+ * tab.
  */
 export function PlaylistDetail() {
   const { id = '' } = useParams<{ id: string }>();
@@ -35,15 +44,14 @@ export function PlaylistDetail() {
   return (
     <>
       <BackButton onClick={goBack} label={BACK_LABEL} />
-      <Column>
-        <PlaylistBody id={id} />
-      </Column>
+      <PlaylistBody id={id} />
     </>
   );
 }
 
 /** The playlist in whichever state its read is in. */
 function PlaylistBody({ id }: { id: string }) {
+  const navigate = useNavigate();
   const { status, data, retry } = useBrowseLoad(() => fetchPlaylist(id), id);
 
   if (status === 'loading') {
@@ -51,41 +59,62 @@ function PlaylistBody({ id }: { id: string }) {
   }
   if (status === 'error') {
     return (
-      <LoadMessage
-        title="Couldn’t load this playlist"
-        body="Something went wrong reading it."
-        action={<Button label="Retry" variant="secondary" onClick={retry} />}
-      />
+      <Column>
+        <LoadMessage
+          title="Couldn’t load this playlist"
+          body="Something went wrong reading it."
+          action={<Button label="Retry" variant="secondary" onClick={retry} />}
+        />
+      </Column>
     );
   }
   if (data === null) {
     return (
-      <LoadMessage
-        title="That playlist isn’t here"
-        action={<Button label={BACK_LABEL} to={LANDING} variant="secondary" />}
-      />
+      <Column>
+        <LoadMessage
+          title="That playlist isn’t here"
+          action={
+            <Button label={BACK_LABEL} to={LANDING} variant="secondary" />
+          }
+        />
+      </Column>
     );
   }
 
+  const [first] = data.items;
+
   return (
     <>
-      <PageHeader eyebrow="Playlist" heading={data.playlist.name} />
-      <Meta>{playlistMeta(data)}</Meta>
-      {data.titleCount === 0 ? (
-        <Empty>
-          <EmptyTitle>Nothing in this playlist yet</EmptyTitle>
-          <EmptyBody>
-            Add movies, whole series or single seasons. They play in the order
-            you list them.
-          </EmptyBody>
-        </Empty>
-      ) : (
-        <Items>
-          {data.items.map(({ key, title }) => (
-            <li key={key}>{title}</li>
-          ))}
-        </Items>
+      {first === undefined ? null : (
+        <DetailBackdrop
+          url={imageUrl(first.art.backdropPath)}
+          {...gradientFromId(first.art.titleId)}
+        />
       )}
+      <Column>
+        <PageHeader eyebrow="Playlist" heading={data.playlist.name} />
+        <Meta>{playlistMeta(data)}</Meta>
+        {data.items.length === 0 ? (
+          <Empty>
+            <EmptyTitle>Nothing in this playlist yet</EmptyTitle>
+            <EmptyBody>
+              Add movies, whole series or single seasons. They play in the order
+              you list them.
+            </EmptyBody>
+          </Empty>
+        ) : (
+          <Items>
+            {data.items.map((item, index) => {
+              const { row, path } = playlistItemRow(item, index);
+              return (
+                <li key={item.key}>
+                  <PlaylistItemRow item={row} onOpen={() => navigate(path)} />
+                </li>
+              );
+            })}
+          </Items>
+        )}
+      </Column>
     </>
   );
 }

@@ -3,7 +3,9 @@ import { randomUUID } from 'node:crypto';
 import type {
   NewPlaylist,
   Playlist,
+  PlaylistArt,
   PlaylistDetail,
+  PlaylistItem,
   PlaylistItemRef,
   PlaylistItemsAnswer,
   PlaylistSummary,
@@ -47,7 +49,15 @@ interface PlaylistRow {
 }
 
 /** The table's checks: exactly one id, and a season only beside a series. */
-type ItemRow = { title: string } & (
+type ItemRow = {
+  title: string;
+  year: number | null;
+  season_count: number | null;
+  episode_count: number | null;
+  runtime_minutes: number | null;
+  poster_path: string | null;
+  backdrop_path: string | null;
+} & (
   | { movie_id: string; series_id: null; season_number: null }
   | { movie_id: null; series_id: string; season_number: number | null }
 );
@@ -61,6 +71,39 @@ function toItem(row: ItemRow): PlaylistItemRef {
     : { kind: 'season', seriesId: row.series_id, season: row.season_number };
 }
 
+function toArt(row: ItemRow): PlaylistArt {
+  return {
+    titleId: row.movie_id ?? row.series_id,
+    posterPath: row.poster_path,
+    backdropPath: row.backdrop_path,
+  };
+}
+
+function toListItem(row: ItemRow): PlaylistItem {
+  const ref = toItem(row);
+  return {
+    key: playlistItemKey(ref),
+    ref,
+    title: row.title,
+    year: row.year,
+    seasonCount: row.season_count,
+    episodeCount: row.episode_count,
+    runtimeMinutes: row.runtime_minutes,
+    art: toArt(row),
+  };
+}
+
+/** The known runtimes added up, or `null` when none is known. */
+function totalRuntime(items: PlaylistItem[]): number | null {
+  const known = items.flatMap(({ runtimeMinutes }) => runtimeMinutes ?? []);
+  return known.length === 0
+    ? null
+    : known.reduce((total, minutes) => total + minutes, 0);
+}
+
+/** How many titles a **Poster collage** draws. */
+const COLLAGE_TITLES = 4;
+
 /** A name as uniqueness reads it. SQLite's `NOCASE` folds ASCII alone. */
 const folded = (name: string) => name.toLowerCase();
 
@@ -72,13 +115,31 @@ export function createPlaylists(db: SqliteDatabase): PlaylistsRepository {
     `SELECT ${columns} FROM playlists ORDER BY created_at, rowid`
   );
   const selectOne = db.prepare(`SELECT ${columns} FROM playlists WHERE id = ?`);
+  // Season 0 counts as any season does, as on the series page. A `SUM` passes
+  // over an unknown runtime, and is `null` over nothing else.
+  const ofItem = `FROM episodes e WHERE e.series_id = i.series_id
+    AND (i.season_number IS NULL OR e.season_number = i.season_number)`;
   const selectItems = db.prepare(
-    `SELECT movie_id, series_id, season_number,
-       COALESCE(movies.title, series.title) AS title
-     FROM playlist_items
-     LEFT JOIN movies ON movies.id = movie_id
-     LEFT JOIN series ON series.id = series_id
-     WHERE playlist_id = ? ORDER BY position`
+    `SELECT i.movie_id, i.series_id, i.season_number,
+       COALESCE(m.title, s.title) AS title,
+       COALESCE(m.year, s.year) AS year,
+       CASE WHEN i.series_id IS NOT NULL AND i.season_number IS NULL
+         THEN (SELECT COUNT(DISTINCT e.season_number) ${ofItem})
+       END AS season_count,
+       CASE WHEN i.series_id IS NOT NULL
+         THEN (SELECT COUNT(*) ${ofItem})
+       END AS episode_count,
+       CASE WHEN i.series_id IS NULL THEN m.runtime_minutes
+         ELSE (SELECT SUM(e.runtime_minutes) ${ofItem})
+       END AS runtime_minutes,
+       COALESCE(m.poster_path, p.poster_path, s.poster_path) AS poster_path,
+       COALESCE(m.backdrop_path, s.backdrop_path) AS backdrop_path
+     FROM playlist_items i
+     LEFT JOIN movies m ON m.id = i.movie_id
+     LEFT JOIN series s ON s.id = i.series_id
+     LEFT JOIN season_posters p
+       ON p.series_id = i.series_id AND p.season_number = i.season_number
+     WHERE i.playlist_id = ? ORDER BY i.position`
   );
   const selectNames = db.prepare('SELECT name FROM playlists');
   const selectMovie = db.prepare('SELECT 1 FROM movies WHERE id = ?');
@@ -96,14 +157,13 @@ export function createPlaylists(db: SqliteDatabase): PlaylistsRepository {
   );
 
   function toDetail(row: PlaylistRow): PlaylistDetail {
-    const itemRows = selectItems.all(row.id) as ItemRow[];
-    const items = itemRows.map(toItem);
+    const items = (selectItems.all(row.id) as ItemRow[]).map(toListItem);
     return {
       playlist: {
         id: row.id,
         name: row.name,
         loop: row.loop === 1,
-        items,
+        items: items.map(({ ref }) => ref),
         cursor:
           row.cursor_item_key === null
             ? null
@@ -116,16 +176,15 @@ export function createPlaylists(db: SqliteDatabase): PlaylistsRepository {
         createdAt: row.created_at,
       },
       titleCount: items.length,
-      items: items.map((item, i) => ({
-        key: playlistItemKey(item),
-        title: itemRows[i].title,
-      })),
+      runtimeMinutes: totalRuntime(items),
+      collage: items.slice(0, COLLAGE_TITLES).map(({ art }) => art),
+      items,
     };
   }
 
   function toSummary(row: PlaylistRow): PlaylistSummary {
-    const { playlist, titleCount } = toDetail(row);
-    return { playlist, titleCount };
+    const { playlist, titleCount, runtimeMinutes, collage } = toDetail(row);
+    return { playlist, titleCount, runtimeMinutes, collage };
   }
 
   function getPlaylist(id: string): PlaylistDetail | null {
