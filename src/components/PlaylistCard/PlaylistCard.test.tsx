@@ -10,7 +10,8 @@ import { paintedBackgrounds } from '@/test-support/paintedBackgrounds/paintedBac
 /**
  * 89, Playlists, Phase 2 (issue #837): `mol.PlaylistCard`'s name and count.
  * The whole card is one control, named _Playlist “{name}”, {meta}_. Issue
- * #840: its **Poster collage** and the **Playlist tag**.
+ * #840: its **Poster collage** and the **Playlist tag**. Issue #846: the tag's
+ * loop mark.
  */
 
 const HEAT = {
@@ -22,12 +23,13 @@ const RONIN = { posterUrl: null, g1: 'rgb(3, 3, 3)', g2: 'rgb(4, 4, 4)' };
 
 function renderCard(
   onOpen: () => void = () => undefined,
-  collage: Array<{ posterUrl: string | null; g1: string; g2: string }> = []
+  collage: Array<{ posterUrl: string | null; g1: string; g2: string }> = [],
+  loop = false
 ) {
   return render(
     <ThemeProvider theme={theme}>
       <PlaylistCard
-        playlist={{ name: 'Friday', meta: '3 titles', collage }}
+        playlist={{ name: 'Friday', meta: '3 titles', loop, collage }}
         onOpen={onOpen}
       />
     </ThemeProvider>
@@ -61,6 +63,23 @@ describe('PlaylistCard', () => {
     renderCard(undefined, collage);
 
     expect(within(card()).getByText(/^playlist$/i)).toBeDefined();
+  });
+
+  it.each([
+    ['with titles', [HEAT]],
+    ['with none', []],
+  ])('carries the loop mark only while it loops, %s', (_, collage) => {
+    const marks = () =>
+      within(card())
+        .getByText(/^playlist$/i)
+        .parentElement?.querySelectorAll('svg').length;
+    const { unmount } = renderCard(undefined, collage, false);
+    expect(marks()).toBe(1);
+    unmount();
+
+    renderCard(undefined, collage, true);
+
+    expect(marks()).toBe(2);
   });
 
   it('opens on a press', async () => {

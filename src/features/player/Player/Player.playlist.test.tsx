@@ -77,6 +77,9 @@ import { gradientFromId } from '@/utils';
  * entry, or clears it after the last, beside the watch write; a move has already
  * decided it.
  *
+ * Issue #846: with **Loop** on the Neighbours wrap, so nothing is _Finished_, and
+ * a playlist of one film starts it again from its beginning.
+ *
  * Rendered through `PlayerPage`, so that a press is a real change of route.
  */
 
@@ -1547,6 +1550,244 @@ describe('Player in a playlist: a Watched title', () => {
       item: 'movie:heat',
     });
     expect(video.currentTime).toBe(600);
+  });
+});
+
+describe('Player in a playlist: Loop', () => {
+  stubMediaElement();
+
+  /** Past the **Finish threshold** of 2508, short of the **Up next card**. */
+  const IN_CREDITS = 2600;
+
+  /** The playlist `p1` with Loop on, holding `queue`. */
+  const looping = (queue: QueueEntry[]) => ({
+    ...detailOf(queue),
+    playlist: makePlaylist({ loop: true }),
+  });
+
+  function loop(queue = QUEUE, over: ReturnType<typeof reads> = {}) {
+    answerWith({
+      '/api/playlists/p1': () => okResponse(looping(queue)),
+      ...over,
+    });
+  }
+
+  /** _Heat_ as read while it stands at `seconds`, Watched already. */
+  const heatAt = (seconds: number) =>
+    okResponse(
+      makeMovie({
+        id: 'heat',
+        title: 'Heat',
+        watched: true,
+        status: 'watched',
+        resumePositionSeconds: seconds,
+      })
+    );
+
+  async function leave() {
+    fireEvent.click(button('Back'));
+    await waitFor(() => expect(url()).toBe('/playlist/p1'));
+    await settle();
+  }
+
+  it('disables neither skip button at either end', async () => {
+    loop();
+    const first = renderAt(HEAT);
+    await chip('1 of 4');
+    expect(previous().disabled).toBe(false);
+    expect(next().disabled).toBe(false);
+    first.unmount();
+
+    renderAt(RONIN);
+    await chip('4 of 4');
+    expect(previous().disabled).toBe(false);
+    expect(next().disabled).toBe(false);
+  });
+
+  it.each<[string, () => void, () => void]>([
+    [
+      'the buttons',
+      () => fireEvent.click(next()),
+      () => fireEvent.click(previous()),
+    ],
+    ['n and p', () => press('n'), () => press('p')],
+  ])(
+    'goes from the last title to the first and back again, by %s',
+    async (_, goNext, goPrevious) => {
+      loop();
+      renderAt(RONIN);
+      await chip('4 of 4');
+      await runningOn(RONIN_STREAM);
+
+      goNext();
+      await runningOn(HEAT_STREAM);
+      expect(await chip('1 of 4')).toBeDefined();
+      expect(address()).toEqual({
+        path: '/movie/heat/play',
+        playlist: 'p1',
+        item: 'movie:heat',
+      });
+      expect(navigationType()).toBe('REPLACE');
+
+      goPrevious();
+      await runningOn(RONIN_STREAM);
+      expect(await chip('4 of 4')).toBeDefined();
+      expect(cursors()).toEqual([ON_HEAT, ON_RONIN]);
+    }
+  );
+
+  it('offers the first title on the Up next card after the last', async () => {
+    loop();
+    renderAt(RONIN);
+    await chip('4 of 4');
+    moveTo(await runningOn(RONIN_STREAM), 2630);
+
+    const play = await playNow();
+    expect(screen.getByText('Up next · in 10s')).toBeDefined();
+    expect(screen.getByText('Heat')).toBeDefined();
+    fireEvent.click(play);
+
+    await runningOn(HEAT_STREAM);
+    expect(cursors()).toEqual([ON_HEAT]);
+  });
+
+  it('starts again from the first title at the end of the last, finishing nothing', async () => {
+    loop();
+    renderAt('/playlist/p1', RONIN);
+    await chip('4 of 4');
+    await runningOn(RONIN_STREAM);
+
+    endFile();
+
+    await runningOn(HEAT_STREAM);
+    expect(await chip('1 of 4')).toBeDefined();
+    expect(cursors()).toEqual([ON_HEAT]);
+    expect(screen.queryByText(FINISHED)).toBeNull();
+  });
+
+  it('waits for the read after the last title, then starts again', async () => {
+    const { land } = heldPlaylist();
+    renderAt('/playlist/p1', RONIN);
+    await runningOn(RONIN_STREAM);
+    endFile();
+    await settle();
+
+    land(okResponse(looping(QUEUE)));
+
+    await runningOn(HEAT_STREAM);
+    expect(screen.queryByText(FINISHED)).toBeNull();
+  });
+
+  it.each<[string, () => void | Promise<void>]>([
+    ['the end of the file', endFile],
+    [
+      'Play now',
+      async () => {
+        moveTo(picture()!, 2630);
+        fireEvent.click(await playNow());
+      },
+    ],
+    ['Next', () => fireEvent.click(next())],
+    ['Previous', () => fireEvent.click(previous())],
+  ])(
+    'starts the one film it holds again from its beginning, every round, by %s',
+    async (_, goOn) => {
+      loop([movieEntry('heat', 'Heat')], {
+        '/api/movies/heat': () => heatAt(660),
+      });
+      renderAt('/playlist/p1', HEAT);
+      await chip('1 of 1');
+      let playing = await runningOn(HEAT_STREAM);
+      expect(playing.currentTime).toBe(660);
+
+      for (let round = 2; round <= 3; round += 1) {
+        const before = playing;
+        await goOn();
+        await waitFor(() => {
+          expect(picture()).not.toBeNull();
+          expect(picture()).not.toBe(before);
+        });
+        playing = await runningOn(HEAT_STREAM);
+        expect(playing.currentTime).toBe(0);
+        expect(address().item).toBe('movie:heat');
+      }
+      expect(cursors()).toEqual([ON_HEAT, ON_HEAT]);
+      expect(screen.queryByText(FINISHED)).toBeNull();
+    }
+  );
+
+  it('resumes a second round mid-film, though the film is Watched', async () => {
+    /** Where the last Watch tick left _Heat_: the server's position. */
+    const storedAt = (): number =>
+      fetchMock.mock.calls
+        .filter(([input]) => String(input) === '/api/movies/heat/resume')
+        .map(
+          ([, init]) =>
+            (JSON.parse(String(init?.body)) as { value: number }).value
+        )
+        .at(-1) ?? 0;
+    answerWith({
+      '/api/movies/heat': () => heatAt(storedAt()),
+      // The server's playlist: the cursor it was last sent.
+      '/api/playlists/p1': () =>
+        okResponse({
+          ...playlistDetailJson(
+            makePlaylist({
+              loop: true,
+              items: [
+                { kind: 'movie', movieId: 'heat' },
+                { kind: 'movie', movieId: 'ronin' },
+              ],
+              cursor: cursors().at(-1) ?? null,
+            }),
+            ['Heat', 'Ronin']
+          ),
+          queue: [movieEntry('heat', 'Heat'), movieEntry('ronin', 'Ronin')],
+        }),
+    });
+    renderOver(<PlaylistPage />, '/playlist/p1', RONIN);
+    await chip('2 of 2');
+    await runningOn(RONIN_STREAM);
+    endFile();
+    const second = await runningOn(HEAT_STREAM);
+    expect(second.currentTime).toBe(0);
+    moveTo(second, 600);
+
+    await leave();
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Resume · 1 of 2' })
+    );
+
+    const video = await runningOn(HEAT_STREAM);
+    expect(video.currentTime).toBe(600);
+  });
+
+  it('puts the cursor on the first title when the last is left in its credits', async () => {
+    loop();
+    renderAt('/playlist/p1', RONIN);
+    await chip('4 of 4');
+    moveTo(await runningOn(RONIN_STREAM), IN_CREDITS);
+
+    await leave();
+
+    expect(cursors()).toEqual([ON_HEAT]);
+    expect(screen.queryByText(FINISHED)).toBeNull();
+  });
+
+  it('puts it there at the end of the last title after Cancel, which stays on screen', async () => {
+    loop();
+    renderAt('/playlist/p1', RONIN);
+    await chip('4 of 4');
+    const video = await runningOn(RONIN_STREAM);
+    moveTo(video, 2630);
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+
+    endFile();
+    await settle();
+
+    expect(picture()).toBe(video);
+    expect(cursors()).toEqual([ON_HEAT]);
+    expect(screen.queryByText(FINISHED)).toBeNull();
   });
 });
 

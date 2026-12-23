@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ThemeProvider } from 'styled-components';
 import { MemoryRouter } from 'react-router-dom';
@@ -36,6 +36,8 @@ import { gradientFromId } from '@/utils';
  * finds none says so.
  *
  * Issue #840: a card draws its titles' posters and says how long it is.
+ *
+ * Issue #846: only a playlist that loops carries the loop mark.
  */
 
 const BLANK = 'Give the playlist a name.';
@@ -170,6 +172,25 @@ describe('PlaylistGrid: the cards', () => {
       paintedColour(gradientFromId('m2').g1)
     );
     expect(posters(christmas)).toEqual(['/api/images/amelie/poster.jpg']);
+  });
+
+  it('marks the one that loops, and no other', async () => {
+    const friday = playlistSummaryJson('fri', 'Friday family night', 3);
+    listed = [
+      playlistSummaryJson('sun', 'Sunday'),
+      { ...friday, playlist: { ...friday.playlist, loop: true } },
+      playlistSummaryJson('xmas', 'Christmas', 1),
+    ];
+    renderGrid();
+    await screen.findByText('3 playlists');
+
+    const marks = cards().map(
+      (card) =>
+        within(card)
+          .getByText(/^playlist$/i)
+          .parentElement?.querySelectorAll('svg').length
+    );
+    expect(marks).toEqual([1, 2, 1]);
   });
 
   it('counts a single playlist as one', async () => {

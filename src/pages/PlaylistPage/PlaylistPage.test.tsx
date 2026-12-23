@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ThemeProvider } from 'styled-components';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -10,6 +10,7 @@ import { theme } from '@/styles/theme';
 import {
   notFoundResponse,
   okResponse,
+  serverErrorResponse,
 } from '@/test-support/fakeResponse/fakeResponse';
 import {
   LocationProbe,
@@ -43,7 +44,8 @@ import { gradientFromId } from '@/utils';
  * first title's backdrop; a row opens its title's page. Phase 5 (issue #842):
  * _Play_ runs the **Playlist queue** from the top. Phase 6 (issue #844): a
  * started playlist says _Resume_ and plays from its cursor, and the row it is on
- * says so.
+ * says so. Phase 7 (issue #846): the **Loop** switch, and the sentence under the
+ * items that says what it does.
  */
 
 const SUNDAY = playlistDetailJson(
@@ -165,7 +167,7 @@ describe('PlaylistPage: an empty playlist', () => {
     await screen.findByRole('heading', { level: 1 });
 
     expect(screen.getAllByRole('button').map((button) => button.title)).toEqual(
-      ['Back to playlists']
+      ['Back to playlists', 'Loop: start over after the last title']
     );
   });
 
@@ -285,13 +287,17 @@ describe('PlaylistPage: the rows', () => {
     expect(navigationType()).toBe('PUSH');
   });
 
-  it('reaches Back, then each row in order, by Tab, and opens one on Enter', async () => {
+  it('reaches Back, Loop, then each row in order, by Tab, and opens one on Enter', async () => {
     await renderMixed();
     const user = userEvent.setup();
 
     await user.tab();
     expect(document.activeElement).toBe(
       screen.getByRole('button', { name: 'Back to playlists' })
+    );
+    await user.tab();
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Loop' })
     );
     for (const name of [SEASON, HEAT, SERIES, RONIN]) {
       await user.tab();
@@ -495,6 +501,131 @@ describe('PlaylistPage: where the playlist is', () => {
 
     expect(plays()).toEqual([]);
     expect(lines()).toEqual([null, null, null, null]);
+  });
+});
+
+describe('PlaylistPage: Loop', () => {
+  const STOPS = 'It plays top to bottom and stops after the last title.';
+  const STARTS_AGAIN =
+    'Loop is on: after the last title it starts again from the first.';
+
+  const loopPill = () => screen.getByRole('button', { name: 'Loop' });
+
+  /** The switch says whether it is on, and so does the one sentence drawn. */
+  function expectLoop(on: boolean) {
+    expect(loopPill().getAttribute('aria-pressed')).toBe(String(on));
+    expect(loopPill().title).toBe(
+      on
+        ? 'Looping: starts over after the last title'
+        : 'Loop: start over after the last title'
+    );
+    expect(screen.queryByText(on ? STARTS_AGAIN : STOPS)).not.toBeNull();
+    expect(screen.queryByText(on ? STOPS : STARTS_AGAIN)).toBeNull();
+  }
+
+  /** Every write so far, as sent. */
+  const written = () =>
+    vi
+      .mocked(fetch)
+      .mock.calls.filter(([, init]) => (init?.method ?? 'GET') !== 'GET')
+      .map(([input, init]) => ({
+        method: init?.method,
+        to: String(input),
+        body: JSON.parse(String(init?.body)) as unknown,
+      }));
+
+  /** Opens _Mixed_, looping or not, whose next write waits for `answer`. */
+  async function renderLooping(loop: boolean) {
+    mixed = { ...MIXED, playlist: { ...MIXED.playlist, loop } };
+    let answer: (response: Response) => void = () => undefined;
+    const reads = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation((input, init) =>
+      (init?.method ?? 'GET') === 'GET'
+        ? reads(input, init)
+        : new Promise<Response>((resolve) => {
+            answer = resolve;
+          })
+    );
+    renderAt(['/playlist/mix']);
+    await screen.findByRole('heading', { level: 1, name: 'Mixed' });
+    return {
+      answer: async (response: Response) => {
+        await act(async () => {
+          answer(response);
+          await new Promise((resolve) => setTimeout(resolve, 0));
+        });
+      },
+    };
+  }
+
+  it.each([
+    ['off', false],
+    ['on', true],
+  ])('says it is %s, under the last row too', async (_, loop) => {
+    await renderLooping(loop);
+
+    expectLoop(loop);
+    const rows = screen.getAllByRole('listitem');
+    expect(
+      comesBefore(
+        rows[rows.length - 1],
+        screen.getByText(loop ? STARTS_AGAIN : STOPS)
+      )
+    ).toBe(true);
+  });
+
+  it.each([
+    ['on', false],
+    ['off', true],
+  ])('turns %s at once, and stays so when saved', async (_, loop) => {
+    const { answer } = await renderLooping(loop);
+
+    await userEvent.click(loopPill());
+
+    expectLoop(!loop);
+    expect(written()).toEqual([
+      {
+        method: 'POST',
+        to: '/api/playlists/mix/loop',
+        body: { value: !loop },
+      },
+    ]);
+    await answer(okResponse({ value: !loop }));
+    expectLoop(!loop);
+  });
+
+  it.each([
+    ['on', false],
+    ['off', true],
+  ])('is put back when turning it %s is refused', async (_, loop) => {
+    const { answer } = await renderLooping(loop);
+    await userEvent.click(loopPill());
+    expectLoop(!loop);
+
+    await answer(serverErrorResponse());
+
+    expectLoop(loop);
+  });
+
+  it.each(['{Enter}', ' '])(
+    'turns on from the keyboard on "%s"',
+    async (key) => {
+      await renderLooping(false);
+
+      act(() => loopPill().focus());
+      await userEvent.keyboard(key);
+
+      expectLoop(true);
+    }
+  );
+
+  it('is drawn on an empty playlist, with no sentence', async () => {
+    renderAt(['/playlist/fri']);
+    await screen.findByRole('heading', { level: 1 });
+
+    expect(loopPill().getAttribute('aria-pressed')).toBe('false');
+    expect(screen.queryByText(STOPS)).toBeNull();
+    expect(screen.queryByText(STARTS_AGAIN)).toBeNull();
   });
 });
 

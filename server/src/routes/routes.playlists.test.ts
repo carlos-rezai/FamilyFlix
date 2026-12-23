@@ -12,7 +12,8 @@
 // library's episodes, and a season with none left is hidden, not lost. Phase 5
 // (issue #842): the detail answers the **Playlist queue**, worked out on every
 // read. Phase 6 (issue #844): `POST /api/playlists/:id/cursor` keeps the place,
-// and stamps when it was last played.
+// and stamps when it was last played. Phase 7 (issue #846):
+// `POST /api/playlists/:id/loop` keeps the **Loop** switch.
 
 import express from 'express';
 import { mkdirSync } from 'node:fs';
@@ -1253,5 +1254,74 @@ describe('POST /api/playlists/:id/cursor', () => {
     );
 
     expect(await stored()).toEqual(before);
+  });
+});
+
+describe('POST /api/playlists/:id/loop', () => {
+  const postLoop = (baseUrl: string, id: string, body: unknown) =>
+    fetch(`${baseUrl}/api/playlists/${id}/loop`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+
+  /** Turns Loop on or off, which must be accepted and echoed. */
+  async function turn(baseUrl: string, id: string, value: boolean) {
+    const response = await postLoop(baseUrl, id, { value });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ value });
+  }
+
+  it('turns it on, then off, as both reads then say', async () => {
+    const { baseUrl } = freshApi();
+    const { id } = await make(baseUrl, 'Friday');
+
+    for (const value of [true, false]) {
+      await turn(baseUrl, id, value);
+
+      expect((await readDetail(baseUrl, id)).playlist.loop).toBe(value);
+      const [listed] = await listPlaylists(baseUrl);
+      expect(listed.playlist.loop).toBe(value);
+    }
+  });
+
+  it('leaves the rest of the playlist, and every other, alone', async () => {
+    const { storage, baseUrl } = freshApi();
+    const { items } = seedTitles(storage);
+    const friday = await make(baseUrl, 'Friday', items);
+    const sunday = await make(baseUrl, 'Sunday');
+
+    await turn(baseUrl, friday.id, true);
+
+    expect((await readDetail(baseUrl, friday.id)).playlist).toEqual({
+      ...friday,
+      loop: true,
+    });
+    expect((await readDetail(baseUrl, sunday.id)).playlist).toEqual(sunday);
+  });
+
+  it.each([
+    ['no value', {}],
+    ['a body that is a list', []],
+    ['a value that is text', { value: 'false' }],
+    ['a value that is a number', { value: 0 }],
+    ['a value that is null', { value: null }],
+  ])('refuses %s with a 400 and writes nothing', async (_, body) => {
+    const { baseUrl } = freshApi();
+    const { id } = await make(baseUrl, 'Friday');
+    await turn(baseUrl, id, true);
+
+    await expectRefusal(await postLoop(baseUrl, id, body), 400);
+
+    expect((await readDetail(baseUrl, id)).playlist.loop).toBe(true);
+  });
+
+  it('answers 404 for a playlist that isn’t there, and writes nothing', async () => {
+    const { baseUrl } = freshApi();
+    const friday = await make(baseUrl, 'Friday');
+
+    await expectRefusal(await postLoop(baseUrl, 'gone', { value: true }), 404);
+
+    expect((await readDetail(baseUrl, friday.id)).playlist).toEqual(friday);
   });
 });
