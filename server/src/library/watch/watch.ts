@@ -2,8 +2,8 @@ import type { SqliteDatabase } from '../../db';
 
 /** The watch-tracking slice: the hot resume-position write, the two
  *  watched-flag toggles that drive the Continue Watching row, and the stamp
- *  that takes a film out of it. The same rules
- *  over an episode are `series/watch`'s. */
+ *  that takes a film out of it. The same rules over an episode are
+ *  `series/watch`'s. */
 export interface Watch {
   setResumePosition(id: string, seconds: number): void;
   markWatched(id: string): void;
@@ -25,9 +25,9 @@ export function createWatch(db: SqliteDatabase): Watch {
     'UPDATE movies SET continue_removed_at = ? WHERE id = ?'
   );
 
-  /** The clock every stamp here is read from. Generated here rather than by SQLite's
-   *  `datetime('now')`, which yields `YYYY-MM-DD HH:MM:SS` and would violate the
-   *  ISO-strings code rule. */
+  /** The clock every stamp here is read from. Generated here rather than by
+   *  SQLite's `datetime('now')`, which yields `YYYY-MM-DD HH:MM:SS` and would
+   *  violate the ISO-strings code rule. */
   function now(): string {
     return new Date().toISOString();
   }

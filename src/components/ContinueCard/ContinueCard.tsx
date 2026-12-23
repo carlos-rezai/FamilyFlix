@@ -21,7 +21,10 @@ export interface ContinueCardProps {
   movie: ContinueCardMovie;
   /** Open the movie (resume playback from its saved position). */
   onOpen: () => void;
-  /** Whether its row is in **Continue edit**: the card is inert but for _Remove_. */
+  /**
+   * Whether its row is in **Continue edit**: the card is inert but for
+   * _Remove_.
+   */
   editing?: boolean;
   /** Take the title out of the row. Only raised while `editing`. */
   onRemove?: () => void;
@@ -33,8 +36,8 @@ export interface ContinueCardProps {
  * The wide 16:10 resume tile for the Continue Watching row — the film's poster,
  * or the **Default poster**, under a dark scrim, the title and its finished
  * resume label, a 4px accent progress track pinned to the bottom edge, and a
- * play badge top-right. No favorite control. Presentational — the label and percent arrive ready-made on the
- * `ContinueCardMovie`.
+ * play badge top-right. No favorite control. Presentational: the label and
+ * percent arrive ready-made on the `ContinueCardMovie`.
  *
  * The root is a `div` with the button role, a tab stop and `openOnKey`, as
  * `PosterCard`'s is, because a `<button>` can't hold another button. It is

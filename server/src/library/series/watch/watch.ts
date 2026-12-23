@@ -3,9 +3,9 @@ import type { SqliteDatabase } from '../../../db';
 /**
  * The series' watch-tracking slice: the movie's `watch/` rules over the
  * `episodes` table — the hot resume-position write, the watched toggle on one
- * episode, and the same toggle over a whole season or a whole series. A series carries no watch
- * state of its own; it is derived from its episodes on every read. The one stamp
- * it does carry takes it out of the Continue Watching row.
+ * episode, and the same toggle over a whole season or a whole series. A series
+ * carries no watch state of its own; it is derived from its episodes on every
+ * read. The one stamp it does carry takes it out of the Continue Watching row.
  */
 export interface SeriesWatch {
   /** `setResumePosition` over an **Episode**: the position, stamped. */
@@ -71,7 +71,7 @@ export function createSeriesWatch(db: SqliteDatabase): SeriesWatch {
     'UPDATE series SET continue_removed_at = ? WHERE id = ?'
   );
 
-  /** The clock every stamp here is read from — an ISO string, as the movie's
+  /** The clock every stamp here is read from: an ISO string, as the movie's
    *  `watch/` generates it, never SQLite's `datetime('now')`. */
   function now(): string {
     return new Date().toISOString();

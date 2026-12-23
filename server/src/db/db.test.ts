@@ -44,8 +44,8 @@ const EXPECTED_GENRES = [
 ];
 
 // The version a fresh database migrates to: migration 19, the
-// `continue_removed_at` columns (issue #816). Every "at the latest version" assertion
-// reads it, so the next migration moves one number rather than ten.
+// `continue_removed_at` columns (issue #816). Every "at the latest version"
+// assertion reads it, so the next migration moves one number rather than ten.
 const LATEST_VERSION = 19;
 
 // What migration #5 adds, by table: the three columns a Sync writes on a movie

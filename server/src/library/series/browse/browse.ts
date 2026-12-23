@@ -183,8 +183,8 @@ export function createSeriesBrowse(
   tmdbRatings: () => boolean,
   leadGenreOnly: () => boolean
 ): SeriesBrowse {
-  // Continue Watching: per series, its earliest part-watched episode — not
-  // watched, a resume position — most recently watched first, at most 15. A
+  // Continue Watching: per series, its earliest part-watched episode (not
+  // watched, a resume position), most recently watched first, at most 15. A
   // removed series is out before the limit, so the next one comes in.
   const continueEpisodesSql = (where: string) => `
     SELECT e.*, s.title AS series_title, s.poster_path AS series_poster_path

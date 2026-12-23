@@ -31,10 +31,9 @@ export interface PostOptions {
  * A *missing* `value` key is the fallback case in both readings, and stays so:
  * `undefined` satisfies no caller's guard.
  *
- * This lives above `features/` because four saves across three features keep
- * the contract — the shelf's favorite heart, the watched flag both it and the
- * player set, the detail page's rating, and the player's resume position — and
- * no feature should be importing another's wire.
+ * This lives above `features/` because every save of one value keeps the
+ * contract, whichever feature or app-wide preference it belongs to, and no
+ * feature should be importing another's wire.
  */
 export async function postValue<V>(
   endpoint: string,

@@ -27,7 +27,7 @@ export interface RowSectionProps {
    */
   beside?: ReactNode;
   /**
-   * An optional control on the heading's line, right-aligned — a genre row's
+   * An optional control on the heading's line, right-aligned: a genre row's
    * "View all {count}". Omitted for a row that has no full page behind it.
    */
   action?: ReactNode;
@@ -37,10 +37,10 @@ export interface RowSectionProps {
 
 /**
  * The chrome every shelf on the browse home shares: a labelled `<section>`, a
- * serif heading, an optional trailing action, and the slot the carousel drops
- * into. `GenreRow` and `ContinueRow` are otherwise structural twins, and a
- * third row now joins them — three copies of one shape was the reason to pull
- * it out.
+ * serif heading, an optional slot `beside` it, an optional trailing action, and
+ * the slot the carousel drops into. `GenreRow` and `ContinueRow` are otherwise
+ * structural twins, and a third row now joins them — three copies of one shape
+ * was the reason to pull it out.
  *
  * It is deliberately domain-blind: it knows nothing about movies, genres, or
  * resume positions, and it fetches nothing. By the strict atomic reading that

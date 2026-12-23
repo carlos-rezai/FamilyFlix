@@ -17,7 +17,7 @@ import {
 } from '../genreChainSql/genreChainSql';
 
 /**
- * "Started but not finished" — the rule the Continue Watching row starts from,
+ * "Started but not finished": the rule the Continue Watching row starts from,
  * written once and read twice below: with {@link NOT_REMOVED} it narrows the
  * row set for `continueOnly`, and it is the middle rank of `unwatched-first`.
  *

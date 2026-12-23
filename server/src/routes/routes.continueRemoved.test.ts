@@ -3,8 +3,8 @@
 // 87, Continue edit, Phases 2 and 4 (issues #816, #818):
 // `POST /api/movies/:id/continue-removed` and its series twin, **Single-signal
 // writes**: body `{ value: boolean }`, answer `{ value }`. `true` takes the
-// title out of the Continue Watching row, `false` puts it back. Over a real listener and a real
-// `:memory:` library, `routes.movieGrid`'s harness.
+// title out of the Continue Watching row, `false` puts it back. Over a real
+// listener and a real `:memory:` library, `routes.movieGrid`'s harness.
 
 import express from 'express';
 import type { Server } from 'node:http';
