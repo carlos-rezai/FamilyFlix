@@ -63,7 +63,7 @@ export interface ContinueCarouselItem {
   movie: ContinueCardMovie;
   onOpen: () => void;
   /** Take the title out of the row, raised only while the row is edited. */
-  onRemove?: () => void;
+  onRemove: () => void;
 }
 
 /**
@@ -208,7 +208,7 @@ export function CardCarousel(props: CardCarouselProps) {
                   editing={props.editing}
                   onRemove={() => {
                     pressed.current = { id: item.movie.id, index };
-                    item.onRemove?.();
+                    item.onRemove();
                   }}
                   removeRef={(button) => {
                     if (button === null) {

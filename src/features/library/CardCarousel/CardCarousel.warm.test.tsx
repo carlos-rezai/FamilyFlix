@@ -105,6 +105,7 @@ describe('CardCarousel — the Warm start', () => {
         {
           movie: makeContinueCardMovie({ id: 'cc1', title: 'Comet Season' }),
           onOpen: () => undefined,
+          onRemove: () => undefined,
         },
       ],
     });

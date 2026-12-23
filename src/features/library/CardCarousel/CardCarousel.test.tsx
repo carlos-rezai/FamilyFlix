@@ -31,6 +31,7 @@ function continueItems(...movies: ContinueCardMovie[]): ContinueCarouselItem[] {
   return movies.map((movie) => ({
     movie,
     onOpen: () => undefined,
+    onRemove: () => undefined,
   }));
 }
 
@@ -193,10 +194,12 @@ describe('CardCarousel — the cards it holds', () => {
         {
           movie: makeContinueCardMovie({ id: 'a1', title: 'Northwind' }),
           onOpen: () => undefined,
+          onRemove: () => undefined,
         },
         {
           movie: makeContinueCardMovie({ id: 'a2', title: 'Ironclad' }),
           onOpen,
+          onRemove: () => undefined,
         },
       ],
     });
@@ -482,6 +485,7 @@ describe('CardCarousel — illegal item and variant combinations do not compile'
     const item: ContinueCarouselItem = {
       movie: makeContinueCardMovie({ id: 'a1' }),
       onOpen: () => undefined,
+      onRemove: () => undefined,
       // @ts-expect-error — a continue tile has no heart to raise this from
       onToggleFavorite: () => undefined,
     };

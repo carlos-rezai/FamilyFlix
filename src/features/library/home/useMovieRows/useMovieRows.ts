@@ -103,7 +103,7 @@ export interface UseMovieRowsResult {
   /** Save one movie's favorite flag, showing the new value immediately. */
   toggleFavorite: (id: string, favorite: boolean) => void;
   /** Take one film out of the Continue Watching row, at once. */
-  removeFromContinue: (id: string) => void;
+  removeFromContinue: (cardId: string) => void;
 }
 
 /**

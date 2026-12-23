@@ -22,8 +22,11 @@ export interface ContinueRowProps {
   movies: ContinueCardMovie[];
   /** Open one movie's detail page. */
   onOpenMovie?: (id: string) => void;
-  /** Take one card's title out of the row. */
-  onRemove: (id: string) => void;
+  /**
+   * Take one card's title out of the row. A card's id is not always its
+   * title's: an **Episode continue card** carries its episode's.
+   */
+  onRemove: (cardId: string) => void;
 }
 
 /**
