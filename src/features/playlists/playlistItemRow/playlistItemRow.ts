@@ -43,11 +43,13 @@ function kindOf({ ref, year, seasonCount, episodeCount }: PlaylistItem): {
 
 /**
  * Maps the **Playlist item** at `index` to its row and the page the row
- * opens. What isn't known is left out of the row's line.
+ * opens. What isn't known is left out of the row's line. `currentLabel` is the
+ * line of the row the playlist is on, `null` on every other.
  */
 export function playlistItemRow(
   item: PlaylistItem,
-  index: number
+  index: number,
+  currentLabel: string | null
 ): { row: PlaylistItemRowItem; path: string } {
   const { tag, facts, path } = kindOf(item);
   return {
@@ -58,6 +60,7 @@ export function playlistItemRow(
         .filter((fact) => fact !== null)
         .join(' · '),
       tag,
+      currentLabel,
       backdropUrl: imageUrl(item.art.backdropPath),
       ...gradientFromId(item.art.titleId),
     },

@@ -31,6 +31,11 @@ export interface WatchReporterOptions {
   ended: boolean;
   /** How long the film runs, from the **Playback read**. */
   duration: number;
+  /**
+   * Told once that the title is being watched: the server has stored its first
+   * **Watch tick**.
+   */
+  onWatched: () => void;
 }
 
 /** The one thing the screen has to tell the reporter itself. */
@@ -82,7 +87,7 @@ export interface WatchReporter {
  * not something the family should watch happen.
  */
 export function useWatchReporter(options: WatchReporterOptions): WatchReporter {
-  const { playable, position, playing, ended, duration } = options;
+  const { playable, position, playing, ended, duration, onWatched } = options;
   /**
    * What the film's movement is measured against: where it started playing, and
    * then wherever it was last written. `null` until the film plays at all,
@@ -94,15 +99,18 @@ export function useWatchReporter(options: WatchReporterOptions): WatchReporter {
   /** Whether this sitting has stored a position, and so was a sitting at all. */
   const written = useRef(false);
 
+  /** Whether `onWatched` has been told, so it is told once. */
+  const told = useRef(false);
+
   /** Whether the film has already been marked watched, so it is marked once. */
   const finished = useRef(false);
 
   /**
-   * What the film is doing right now, for the two readers that run outside a
-   * render — the tick and the cleanup on the way out.
+   * What the film is doing right now, for the readers that run outside a
+   * render — the tick, a write's answer and the cleanup on the way out.
    */
-  const latest = useRef({ playable, position, duration });
-  latest.current = { playable, position, duration };
+  const latest = useRef({ playable, position, duration, onWatched });
+  latest.current = { playable, position, duration, onWatched };
 
   /** Whether the film has moved far enough for a write to be worth making. */
   const worthWriting = useCallback((seconds: number): boolean => {
@@ -122,9 +130,14 @@ export function useWatchReporter(options: WatchReporterOptions): WatchReporter {
       }
       measuredFrom.current = seconds;
       written.current = true;
-      void saveResume(latest.current.playable, seconds, { keepalive }).catch(
-        () => undefined
-      );
+      void saveResume(latest.current.playable, seconds, { keepalive })
+        .then(() => {
+          if (!told.current) {
+            told.current = true;
+            latest.current.onWatched();
+          }
+        })
+        .catch(() => undefined);
     },
     [worthWriting]
   );

@@ -46,6 +46,12 @@ interface PlayerProps {
   playable: Playable;
   /** The playlist it is played in, held by the surface; `null` outside one. */
   queue: PlaylistQueue | null;
+  /**
+   * Whether the address names a playlist, which decides where a Watched title
+   * opens. Not `queue`'s to say: its read lands apart from the opening reads,
+   * and may find the playlist gone.
+   */
+  openedInPlaylist: boolean;
   /** Open at the beginning, whatever the **Resume position**. */
   fromStart: boolean;
   /**
@@ -125,9 +131,12 @@ function nextInShow(
  * beginning; and a **watched** one at the beginning too — `markWatched` zeroes
  * the resume position, so the flag is checked as well as the number, and a
  * finished film is never stuck in its own credits.
+ *
+ * **In a playlist the flag is not checked**: finishing zeroed the position, so
+ * a watched film with one is being watched again, and keeps its place.
  */
-function openAt(movie: Movie | Episode | null): number {
-  if (movie === null || movie.watched) {
+function openAt(movie: Movie | Episode | null, inPlaylist: boolean): number {
+  if (movie === null || (movie.watched && !inPlaylist)) {
     return 0;
   }
   return movie.resumePositionSeconds;
@@ -203,6 +212,7 @@ function noticeFor(
 export function Player({
   playable,
   queue,
+  openedInPlaylist,
   fromStart,
   surfaceRef,
   audioChoice,
@@ -274,7 +284,7 @@ export function Player({
   } = usePlayback({
     videoRef,
     read: playback,
-    startAt: fromStart ? 0 : openAt(record),
+    startAt: fromStart ? 0 : openAt(record, openedInPlaylist),
     streamSrc: streamUrl(playable),
     startVolume,
     audioTrack,
@@ -310,6 +320,7 @@ export function Player({
     playing,
     ended,
     duration,
+    onWatched: () => queue?.onWatched(),
   });
 
   const onSeek = useCallback(
@@ -378,9 +389,11 @@ export function Player({
   // the remount a move to the next episode is.
   const { toggleFullscreen } = useFullscreen(surfaceRef);
 
-  // After the last title of a playlist: said once, then the one way out.
+  // After the last title of a playlist: its cursor cleared, said once, then the
+  // one way out.
   const { notify } = useSnackbar();
   const finishPlaylist = () => {
+    queue?.onFinished();
     if (queue !== null && queue.name !== null) {
       notify({ variant: 'info', message: `Finished “${queue.name}”.` });
     }

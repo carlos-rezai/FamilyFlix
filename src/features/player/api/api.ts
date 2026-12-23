@@ -1,6 +1,12 @@
 import type { PostOptions } from '@/api/postJson/postJson';
 import { postValue } from '@/api/postValue/postValue';
-import type { Cue, EpisodeRead, PlaybackRead, Playable } from '@/types';
+import type {
+  Cue,
+  EpisodeRead,
+  PlaybackRead,
+  Playable,
+  PlaylistCursor,
+} from '@/types';
 
 /**
  * The route a Playable's reads and writes hang off — `/api/movies/<id>` or
@@ -103,6 +109,26 @@ export function saveResume(
   options?: PostOptions
 ): Promise<number> {
   return postValue(resumeEndpoint(playable), seconds, isResumeEcho, options);
+}
+
+/** What the cursor route echoes: a **Playlist cursor**, or `null` once cleared. */
+function isCursorEcho(echoed: unknown): echoed is PlaylistCursor | null {
+  return typeof echoed === 'object';
+}
+
+/**
+ * Puts a playlist's **Playlist cursor** on an entry, or clears it with `null`,
+ * and answers with what the route stored. Rejects if the save did not succeed.
+ */
+export function savePlaylistCursor(
+  playlistId: string,
+  cursor: PlaylistCursor | null
+): Promise<PlaylistCursor | null> {
+  return postValue(
+    `/api/playlists/${encodeURIComponent(playlistId)}/cursor`,
+    cursor,
+    isCursorEcho
+  );
 }
 
 /**

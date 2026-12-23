@@ -78,6 +78,7 @@ import { genreChain } from '@/utils/genreChain/genreChain';
 import { exportBody } from './exportBody/exportBody';
 import { pickBody } from './pickBody/pickBody';
 import { playlistBody } from './playlistBody/playlistBody';
+import { playlistCursorBody } from './playlistCursorBody/playlistCursorBody';
 import { playlistItemsBody } from './playlistItemsBody/playlistItemsBody';
 import { isRatingValue, MAX_RATING } from './isRatingValue/isRatingValue';
 import {
@@ -2713,6 +2714,22 @@ export function createApiRouter(
         res.json(answer);
       }
     }
+  });
+
+  // Move a **Playlist**'s **Playlist cursor**, or clear it with `null`, and
+  // stamp when it was last played: `400` for a body that is not one, `404` for
+  // an unknown playlist, with nothing written on either.
+  router.post('/playlists/:id/cursor', (req: Request<{ id: string }>, res) => {
+    const read = playlistCursorBody(req.body);
+    if (!read.ok) {
+      res.status(400).json({ error: read.error });
+      return;
+    }
+    if (!storage.savePlaylistCursor(req.params.id, read.value)) {
+      res.status(404).json({ error: `No playlist ${req.params.id}` });
+      return;
+    }
+    res.json({ value: read.value });
   });
 
   // The listed **Library folder** a path lies under, or `null` — what the

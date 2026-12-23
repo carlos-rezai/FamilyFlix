@@ -4,6 +4,7 @@ import type {
   NewPlaylist,
   Playlist,
   PlaylistArt,
+  PlaylistCursor,
   PlaylistDetail,
   PlaylistItem,
   PlaylistItemRef,
@@ -39,6 +40,8 @@ export interface PlaylistsRepository {
   addPlaylist(input: NewPlaylist): PlaylistMaking;
   /** The whole list, in order, in place of the one it had. */
   savePlaylistItems(id: string, items: PlaylistItemRef[]): PlaylistItemsSaving;
+  /** Stamps last played at too; `false` for a playlist not held. */
+  savePlaylistCursor(id: string, cursor: PlaylistCursor | null): boolean;
 }
 
 interface PlaylistRow {
@@ -201,6 +204,12 @@ export function createPlaylists(db: SqliteDatabase): PlaylistsRepository {
     'DELETE FROM playlist_items WHERE playlist_id = ?'
   );
 
+  const updateCursor = db.prepare(
+    `UPDATE playlists
+     SET cursor_item_key = ?, cursor_episode_id = ?, last_played_at = ?
+     WHERE id = ?`
+  );
+
   const itemRows = (id: string) => selectItems.all(id) as ItemRow[];
 
   function episodesOf(row: ItemRow): QueueEpisode[] {
@@ -336,6 +345,15 @@ export function createPlaylists(db: SqliteDatabase): PlaylistsRepository {
     },
     savePlaylistItems(id, items) {
       return savePlaylistItems(id, items);
+    },
+    savePlaylistCursor(id, cursor) {
+      const { changes } = updateCursor.run(
+        cursor?.itemKey ?? null,
+        cursor?.episodeId ?? null,
+        new Date().toISOString(),
+        id
+      );
+      return changes > 0;
     },
   };
 }

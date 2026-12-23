@@ -5,15 +5,17 @@ import {
   cardLift,
 } from '@/styles/interactionStates/interactionStates';
 
-/** The row: a **Card**, as the Episode row is. */
-export const Root = styled.div`
+/** The row: a **Card**, as the Episode row is, edged when it is the current one. */
+export const Root = styled.div<{ $current: boolean }>`
   position: relative;
   display: flex;
   align-items: center;
   gap: 16px;
   padding: 12px 12px 12px 16px;
   background: ${({ theme }) => theme.colors.surface};
-  border: 1px solid ${({ theme }) => theme.colors.borderSoft};
+  border: 1px solid
+    ${({ theme, $current }) =>
+      $current ? theme.colors.accentLine : theme.colors.borderSoft};
   border-radius: ${({ theme }) => theme.radius.md};
   cursor: pointer;
 
@@ -21,14 +23,15 @@ export const Root = styled.div`
   ${cardFocus}
 `;
 
-export const Position = styled.span`
+export const Position = styled.span<{ $current: boolean }>`
   flex: 0 0 auto;
   width: 24px;
   text-align: center;
   font-family: ${({ theme }) => theme.fonts.sans};
   font-size: 15px;
   font-weight: 600;
-  color: ${({ theme }) => theme.colors.textFaint};
+  color: ${({ theme, $current }) =>
+    $current ? theme.colors.accent : theme.colors.textFaint};
 `;
 
 /** The 120px 16:9 thumbnail. */
@@ -65,6 +68,15 @@ export const Sub = styled.div`
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+`;
+
+/** The line of the row the playlist is on. */
+export const Current = styled.div`
+  margin-top: 4px;
+  font-family: ${({ theme }) => theme.fonts.sans};
+  font-size: 13px;
+  font-weight: 600;
+  color: ${({ theme }) => theme.colors.accent};
 `;
 
 export const Tag = styled.span`

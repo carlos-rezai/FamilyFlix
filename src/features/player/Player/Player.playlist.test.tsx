@@ -1079,6 +1079,34 @@ describe('Player in a playlist: the cursor', () => {
     expect(cursors()).toEqual([ON_S01E01]);
   });
 
+  it('comes onto a title stored before the read, once the read lands', async () => {
+    const { land } = heldPlaylist();
+    renderAt(HEAT);
+    const video = await runningOn(HEAT_STREAM);
+    await watchTo(video, 600);
+    expect(cursors()).toEqual([]);
+
+    land(okResponse(detailOf(QUEUE)));
+    await chip('1 of 4');
+
+    expect(cursors()).toEqual([ON_HEAT]);
+  });
+
+  it('goes to the next title alone when the read lands on a file that has ended', async () => {
+    const { land } = heldPlaylist();
+    renderAt(HEAT);
+    const video = await runningOn(HEAT_STREAM);
+    await watchTo(video, 600);
+    await act(() => video.play());
+    endFile();
+    await settle();
+
+    land(okResponse(detailOf(QUEUE)));
+    await runningOn(S01E01_STREAM);
+
+    expect(cursors()).toEqual([ON_S01E01]);
+  });
+
   it.each([
     ['a movie', HEAT, HEAT_STREAM, S01E01_STREAM, ON_S01E01],
     ['an episode', S01E02, S01E02_STREAM, RONIN_STREAM, ON_RONIN],

@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 
 import type { Playable } from '@/types';
+import { parsePlaylistPlace } from '@/utils';
 import { Player } from '../Player/Player';
 import {
   usePlaylistQueue,
@@ -46,6 +47,7 @@ export function PlayerScreen({ playable }: PlayerScreenProps) {
   const [subtitleChoice, setSubtitleChoice] = useState<string | null>(null);
 
   const queue = usePlaylistQueue(playable);
+  const [params] = useSearchParams();
   const { key, state } = useLocation();
   const [openedOn] = useState(key);
   const fromStart =
@@ -57,6 +59,7 @@ export function PlayerScreen({ playable }: PlayerScreenProps) {
         key={`${key}:${playable.kind}:${playable.id}`}
         playable={playable}
         queue={queue}
+        openedInPlaylist={parsePlaylistPlace(params) !== null}
         fromStart={fromStart}
         surfaceRef={surfaceRef}
         audioChoice={audioChoice}

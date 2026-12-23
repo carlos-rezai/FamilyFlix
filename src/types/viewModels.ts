@@ -330,6 +330,8 @@ export interface PlaylistItemRowItem {
   sub: string;
   /** _Movie_, _Series_ or _Season 2_. */
   tag: string;
+  /** _Resume · S01E04_ or _Up next_ on the row the playlist is on. */
+  currentLabel: string | null;
   backdropUrl: string | null;
   g1: string;
   g2: string;

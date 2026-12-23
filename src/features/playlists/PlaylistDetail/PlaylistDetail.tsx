@@ -17,6 +17,7 @@ import {
   playlistPlayPath,
   playlistsTabPath,
 } from '@/utils';
+import { playlistCurrent } from '../playlistCurrent/playlistCurrent';
 import { playlistItemRow } from '../playlistItemRow/playlistItemRow';
 import { playlistMeta } from '../playlistMeta/playlistMeta';
 import {
@@ -38,8 +39,9 @@ const LANDING = playlistsTabPath();
  * over its meta line, then a row per title in playing order, each opening the
  * title's page, over the first title's **Detail backdrop**; or the empty words
  * while it holds nothing. _Play_, beside the name, runs the **Playlist queue**
- * from the top, and is absent while the queue is empty. One that isn't there
- * says so and leads back to the tab.
+ * from the top, or _Resume · 3 of 9_ from its **Playlist cursor**, and is
+ * absent while the queue is empty. The row the playlist is on says so. One
+ * that isn't there says so and leads back to the tab.
  */
 export function PlaylistDetail() {
   const { id = '' } = useParams<{ id: string }>();
@@ -88,7 +90,7 @@ function PlaylistBody({ id }: { id: string }) {
   }
 
   const [first] = data.items;
-  const [opening] = data.queue;
+  const current = playlistCurrent(data);
 
   return (
     <>
@@ -103,12 +105,12 @@ function PlaylistBody({ id }: { id: string }) {
           eyebrow="Playlist"
           heading={data.playlist.name}
           end={
-            opening === undefined ? undefined : (
+            current === null ? undefined : (
               <Button
-                label="Play"
+                label={current.playLabel}
                 icon="play"
                 onClick={() =>
-                  navigate(playlistPlayPath(data.playlist.id, opening))
+                  navigate(playlistPlayPath(data.playlist.id, current.entry))
                 }
               />
             )
@@ -126,7 +128,11 @@ function PlaylistBody({ id }: { id: string }) {
         ) : (
           <Items>
             {data.items.map((item, index) => {
-              const { row, path } = playlistItemRow(item, index);
+              const { row, path } = playlistItemRow(
+                item,
+                index,
+                item.key === current?.entry.itemKey ? current.rowLabel : null
+              );
               return (
                 <li key={item.key}>
                   <PlaylistItemRow item={row} onOpen={() => navigate(path)} />

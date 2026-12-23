@@ -23,6 +23,7 @@ import type {
   NewPlaylist,
   NewSeries,
   NewSubtitle,
+  PlaylistCursor,
   PlaylistDetail,
   PlaylistItemRef,
   PlaylistSummary,
@@ -653,6 +654,11 @@ export interface LibraryStorage {
    */
   savePlaylistItems(id: string, items: PlaylistItemRef[]): PlaylistItemsSaving;
   /**
+   * Put a playlist's **Playlist cursor** on an entry, or clear it, and stamp
+   * when it was last played: `false` for an id not held.
+   */
+  savePlaylistCursor(id: string, cursor: PlaylistCursor | null): boolean;
+  /**
    * **Factory reset**'s erase: every row of every table but the **Genre
    * pool**, in one transaction — all or nothing. The same kind of seam
    * {@link close} is, so the router never reaches `db/` itself.
@@ -847,6 +853,7 @@ export function createSqliteStorage(dbPath: string): LibraryStorage {
     getPlaylist: playlists.getPlaylist,
     addPlaylist: playlists.addPlaylist,
     savePlaylistItems: playlists.savePlaylistItems,
+    savePlaylistCursor: playlists.savePlaylistCursor,
     reset() {
       resetDatabase(db);
     },
