@@ -104,7 +104,10 @@ export type {
   NewPlaylist,
   Playlist,
   PlaylistCursor,
+  PlaylistDetail,
+  PlaylistItem,
   PlaylistItemRef,
+  PlaylistItemsAnswer,
   PlaylistSummary,
 } from './playlists';
 export type {

@@ -49,6 +49,10 @@ export {
   type SnackbarVariant,
 } from './Snackbar/Snackbar';
 export {
+  PlaylistButton,
+  type PlaylistButtonProps,
+} from './PlaylistButton/PlaylistButton';
+export {
   PlaylistCard,
   type PlaylistCardProps,
 } from './PlaylistCard/PlaylistCard';

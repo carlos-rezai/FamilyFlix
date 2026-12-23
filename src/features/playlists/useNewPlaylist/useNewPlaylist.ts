@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 
 import type { PlaylistNameModalProps } from '@/components';
-import type { Playlist } from '@/types';
+import type { Playlist, PlaylistItemRef } from '@/types';
 import { createPlaylist } from '../api/api';
 
 const BLANK = 'Give the playlist a name.';
@@ -16,12 +16,13 @@ export interface NewPlaylistDialog {
 
 /**
  * _New playlist_: the name dialog's state, its judgement of a blank name, and
- * the save, handing the playlist made to `onMade`. A refusal is said under the
+ * the save, handing the playlist made, holding `items`, to `onMade`. A refusal is said under the
  * field, the dialog left open. While a save is out a second accept or a way
  * out does nothing, so one press makes one playlist.
  */
 export function useNewPlaylist(
-  onMade: (playlist: Playlist) => void
+  onMade: (playlist: Playlist) => void,
+  items: PlaylistItemRef[] = []
 ): NewPlaylistDialog {
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState('');
@@ -56,7 +57,7 @@ export function useNewPlaylist(
     }
     saving.current = true;
     try {
-      const creation = await createPlaylist({ name, items: [] });
+      const creation = await createPlaylist({ name, items });
       if (creation.ok) {
         setOpen(false);
         onMade(creation.playlist);

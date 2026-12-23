@@ -13,6 +13,7 @@ import {
   type Ref,
 } from 'react';
 
+import { CheckIcon } from '@/primitives';
 import { swallowNextClick } from '@/utils';
 import {
   Slot,
@@ -20,6 +21,7 @@ import {
   Item,
   Glyph,
   Trailing,
+  Checked,
   Body,
   Label,
   Hint,
@@ -123,6 +125,12 @@ export interface MenuItemProps {
    */
   selected?: boolean;
   /**
+   * Given, true or false, the row is a `menuitemcheckbox` that says which, and
+   * a true one ends in an accent check: the **Playlist button**'s rows. A press
+   * reports and shuts the menu like any other row's.
+   */
+  checked?: boolean;
+  /**
    * Chrome at the row's right edge — the filter list's count. Decorative like
    * the glyph, so it stays out of the accessible name.
    */
@@ -154,7 +162,7 @@ export interface MenuItemProps {
  * One row of a `Menu`. Closes the menu, then does its own work.
  *
  * `role="menuitem"` with `aria-current`, not `role="menuitemradio"`, for every
- * row of every menu built on this one. The four menus behind this component are
+ * row but one given `checked`, which is a `menuitemcheckbox`. The four menus behind this component are
  * not all single-select — the ⋯ overflow is a list of actions, while Genre,
  * rating and Sort are each one choice out of a list — and `menuitemradio` would
  * commit all four to a checked/unchecked group, `aria-checked` on every row
@@ -168,6 +176,7 @@ export function MenuItem({
   children,
   glyph,
   selected = false,
+  checked,
   trailing,
   danger = false,
   hint,
@@ -200,7 +209,8 @@ export function MenuItem({
     <Item
       ref={ref}
       type="button"
-      role="menuitem"
+      role={checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
+      aria-checked={checked}
       // Exactly one row is in the tab order: one Tab reaches the menu and one
       // Tab leaves it, and the arrow keys move about inside.
       tabIndex={active ? 0 : -1}
@@ -234,6 +244,11 @@ export function MenuItem({
       {trailing === undefined ? null : (
         <Trailing aria-hidden="true">{trailing}</Trailing>
       )}
+      {checked ? (
+        <Checked aria-hidden="true">
+          <CheckIcon size={16} />
+        </Checked>
+      ) : null}
     </Item>
   );
 }

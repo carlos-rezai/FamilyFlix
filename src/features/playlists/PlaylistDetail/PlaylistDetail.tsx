@@ -12,6 +12,7 @@ import {
   Empty,
   EmptyBody,
   EmptyTitle,
+  Items,
   Meta,
 } from './PlaylistDetail.styles';
 
@@ -22,8 +23,8 @@ const LANDING = playlistsTabPath();
 
 /**
  * The **Playlist page**'s organism (`page.PlaylistPage`): the playlist's name
- * over its meta line, and the empty words while it holds nothing. One that
- * isn't there says so and leads back to the tab.
+ * over its meta line, then its items by title in playing order, or the empty
+ * words while it holds nothing. One that isn't there says so and leads back to the tab.
  */
 export function PlaylistDetail() {
   const { id = '' } = useParams<{ id: string }>();
@@ -78,7 +79,13 @@ function PlaylistBody({ id }: { id: string }) {
             you list them.
           </EmptyBody>
         </Empty>
-      ) : null}
+      ) : (
+        <Items>
+          {data.items.map(({ key, title }) => (
+            <li key={key}>{title}</li>
+          ))}
+        </Items>
+      )}
     </>
   );
 }

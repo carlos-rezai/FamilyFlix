@@ -106,6 +106,20 @@ export const Trailing = styled.span`
   color: ${({ theme }) => theme.colors.textFaint};
 `;
 
+/** A checked row's check, at the row's right edge. */
+export const Checked = styled.span`
+  display: flex;
+  flex: 0 0 auto;
+  margin-left: auto;
+  padding-left: 2px;
+  color: ${({ theme }) => theme.colors.accent};
+
+  /* The prototype draws this check heavier than the icon's own 2.4. */
+  svg path {
+    stroke-width: 2.6;
+  }
+`;
+
 /** A hinted row's two lines: the label over its hint. */
 export const Body = styled.span`
   display: block;

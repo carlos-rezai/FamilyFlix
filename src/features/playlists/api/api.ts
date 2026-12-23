@@ -1,5 +1,12 @@
 import { refusalSentence } from '@/api/refusalSentence/refusalSentence';
-import type { NewPlaylist, Playlist, PlaylistSummary } from '@/types';
+import type {
+  NewPlaylist,
+  Playlist,
+  PlaylistDetail,
+  PlaylistItemRef,
+  PlaylistItemsAnswer,
+  PlaylistSummary,
+} from '@/types';
 
 const PLAYLISTS_ENDPOINT = '/api/playlists';
 
@@ -21,7 +28,7 @@ export async function fetchPlaylists(): Promise<PlaylistSummary[]> {
  */
 export async function fetchPlaylist(
   id: string
-): Promise<PlaylistSummary | null> {
+): Promise<PlaylistDetail | null> {
   const endpoint = playlistEndpoint(id);
   const response = await fetch(endpoint);
   if (response.status === 404) {
@@ -30,7 +37,24 @@ export async function fetchPlaylist(
   if (!response.ok) {
     throw new Error(`GET ${endpoint} failed: ${response.status}`);
   }
-  return (await response.json()) as PlaylistSummary;
+  return (await response.json()) as PlaylistDetail;
+}
+
+/** Write a playlist's whole list of items. Rejects on anything but a 2xx. */
+export async function savePlaylistItems(
+  id: string,
+  items: PlaylistItemRef[]
+): Promise<PlaylistItemsAnswer> {
+  const endpoint = `${playlistEndpoint(id)}/items`;
+  const response = await fetch(endpoint, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ items }),
+  });
+  if (!response.ok) {
+    throw new Error(`PUT ${endpoint} failed: ${response.status}`);
+  }
+  return (await response.json()) as PlaylistItemsAnswer;
 }
 
 /** What making a playlist came to: it, or the sentence its name is refused by. */

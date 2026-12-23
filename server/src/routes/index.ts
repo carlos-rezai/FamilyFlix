@@ -78,6 +78,7 @@ import { genreChain } from '@/utils/genreChain/genreChain';
 import { exportBody } from './exportBody/exportBody';
 import { pickBody } from './pickBody/pickBody';
 import { playlistBody } from './playlistBody/playlistBody';
+import { playlistItemsBody } from './playlistItemsBody/playlistItemsBody';
 import { isRatingValue, MAX_RATING } from './isRatingValue/isRatingValue';
 import {
   collectUploads,
@@ -137,6 +138,7 @@ import {
   type MovieSort,
   type NewEpisode,
   type NewSubtitle,
+  type PlaylistItemsAnswer,
   type Series,
   type SeriesDetail,
   type MovieGridPayload,
@@ -2686,6 +2688,31 @@ export function createApiRouter(
       return;
     }
     res.json(playlist);
+  });
+
+  // Write a **Playlist**'s whole list of items, or nothing: `400` for a list
+  // that is not one or names an item twice, `404` for an unknown playlist or
+  // title. Answers the playlist as it was and the detail as it is.
+  router.put('/playlists/:id/items', (req: Request<{ id: string }>, res) => {
+    const read = playlistItemsBody(req.body);
+    if (!read.ok) {
+      res.status(400).json({ error: read.error });
+      return;
+    }
+    const saving = storage.savePlaylistItems(req.params.id, read.value);
+    switch (saving.kind) {
+      case 'unknown-playlist':
+        res.status(404).json({ error: `No playlist ${req.params.id}` });
+        return;
+      case 'unknown-title':
+        res.status(404).json({ error: 'No such title in the library' });
+        return;
+      case 'saved': {
+        const { before, detail } = saving;
+        const answer: PlaylistItemsAnswer = { before, detail };
+        res.json(answer);
+      }
+    }
   });
 
   // The listed **Library folder** a path lies under, or `null` — what the

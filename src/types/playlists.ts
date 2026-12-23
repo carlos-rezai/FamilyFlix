@@ -42,3 +42,23 @@ export interface PlaylistSummary {
   playlist: Playlist;
   titleCount: number;
 }
+
+/** A **Playlist item** as the **Playlist page** lists it. */
+export interface PlaylistItem {
+  /** `playlistItemKey`'s. */
+  key: string;
+  /** The movie's, or its series'. */
+  title: string;
+}
+
+/** One playlist in full: what the **Playlist page** reads. */
+export interface PlaylistDetail extends PlaylistSummary {
+  /** In playing order. */
+  items: PlaylistItem[];
+}
+
+/** What writing a playlist's items answers: it as it was, and as it is. */
+export interface PlaylistItemsAnswer {
+  before: Playlist;
+  detail: PlaylistDetail;
+}

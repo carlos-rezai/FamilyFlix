@@ -3,9 +3,12 @@ import { randomUUID } from 'node:crypto';
 import type {
   NewPlaylist,
   Playlist,
+  PlaylistDetail,
   PlaylistItemRef,
+  PlaylistItemsAnswer,
   PlaylistSummary,
 } from '@/types';
+import { playlistItemKey } from '@/utils/playlistItemKey/playlistItemKey';
 import type { SqliteDatabase } from '../../db';
 
 /** What asking for a new **Playlist** came to; only `made` wrote anything. */
@@ -16,11 +19,20 @@ export type PlaylistMaking =
   /** Another playlist has the name, whatever its case. */
   | { kind: 'name-taken' };
 
+/** What writing a **Playlist**'s items came to; only `saved` wrote anything. */
+export type PlaylistItemsSaving =
+  | ({ kind: 'saved' } & PlaylistItemsAnswer)
+  | { kind: 'unknown-playlist' }
+  /** An item names a movie or a series the library doesn't hold. */
+  | { kind: 'unknown-title' };
+
 /** The playlists slice: the household's named, ordered lists of titles. */
 export interface PlaylistsRepository {
   listPlaylists(): PlaylistSummary[];
-  getPlaylist(id: string): PlaylistSummary | null;
+  getPlaylist(id: string): PlaylistDetail | null;
   addPlaylist(input: NewPlaylist): PlaylistMaking;
+  /** The whole list, in order, in place of the one it had. */
+  savePlaylistItems(id: string, items: PlaylistItemRef[]): PlaylistItemsSaving;
 }
 
 interface PlaylistRow {
@@ -35,9 +47,10 @@ interface PlaylistRow {
 }
 
 /** The table's checks: exactly one id, and a season only beside a series. */
-type ItemRow =
+type ItemRow = { title: string } & (
   | { movie_id: string; series_id: null; season_number: null }
-  | { movie_id: null; series_id: string; season_number: number | null };
+  | { movie_id: null; series_id: string; season_number: number | null }
+);
 
 function toItem(row: ItemRow): PlaylistItemRef {
   if (row.movie_id !== null) {
@@ -60,7 +73,11 @@ export function createPlaylists(db: SqliteDatabase): PlaylistsRepository {
   );
   const selectOne = db.prepare(`SELECT ${columns} FROM playlists WHERE id = ?`);
   const selectItems = db.prepare(
-    `SELECT movie_id, series_id, season_number FROM playlist_items
+    `SELECT movie_id, series_id, season_number,
+       COALESCE(movies.title, series.title) AS title
+     FROM playlist_items
+     LEFT JOIN movies ON movies.id = movie_id
+     LEFT JOIN series ON series.id = series_id
      WHERE playlist_id = ? ORDER BY position`
   );
   const selectNames = db.prepare('SELECT name FROM playlists');
@@ -74,9 +91,13 @@ export function createPlaylists(db: SqliteDatabase): PlaylistsRepository {
        (playlist_id, position, movie_id, series_id, season_number)
      VALUES (?, ?, ?, ?, ?)`
   );
+  const deleteItems = db.prepare(
+    'DELETE FROM playlist_items WHERE playlist_id = ?'
+  );
 
-  function toSummary(row: PlaylistRow): PlaylistSummary {
-    const items = (selectItems.all(row.id) as ItemRow[]).map(toItem);
+  function toDetail(row: PlaylistRow): PlaylistDetail {
+    const itemRows = selectItems.all(row.id) as ItemRow[];
+    const items = itemRows.map(toItem);
     return {
       playlist: {
         id: row.id,
@@ -95,7 +116,33 @@ export function createPlaylists(db: SqliteDatabase): PlaylistsRepository {
         createdAt: row.created_at,
       },
       titleCount: items.length,
+      items: items.map((item, i) => ({
+        key: playlistItemKey(item),
+        title: itemRows[i].title,
+      })),
     };
+  }
+
+  function toSummary(row: PlaylistRow): PlaylistSummary {
+    const { playlist, titleCount } = toDetail(row);
+    return { playlist, titleCount };
+  }
+
+  function getPlaylist(id: string): PlaylistDetail | null {
+    const row = selectOne.get(id) as PlaylistRow | undefined;
+    return row === undefined ? null : toDetail(row);
+  }
+
+  function insertItems(id: string, items: PlaylistItemRef[]): void {
+    items.forEach((item, position) => {
+      insertItem.run(
+        id,
+        position,
+        item.kind === 'movie' ? item.movieId : null,
+        item.kind === 'movie' ? null : item.seriesId,
+        item.kind === 'season' ? item.season : null
+      );
+    });
   }
 
   const holds = (item: PlaylistItemRef): boolean =>
@@ -119,29 +166,37 @@ export function createPlaylists(db: SqliteDatabase): PlaylistsRepository {
     }
     const id = randomUUID();
     insert.run(id, input.name, new Date().toISOString());
-    input.items.forEach((item, position) => {
-      insertItem.run(
-        id,
-        position,
-        item.kind === 'movie' ? item.movieId : null,
-        item.kind === 'movie' ? null : item.seriesId,
-        item.kind === 'season' ? item.season : null
-      );
-    });
+    insertItems(id, input.items);
     const { playlist } = toSummary(selectOne.get(id) as PlaylistRow);
     return { kind: 'made', playlist };
   });
+
+  const savePlaylistItems = db.transaction(
+    (id: string, items: PlaylistItemRef[]): PlaylistItemsSaving => {
+      const held = selectOne.get(id) as PlaylistRow | undefined;
+      if (held === undefined) {
+        return { kind: 'unknown-playlist' };
+      }
+      if (!items.every(holds)) {
+        return { kind: 'unknown-title' };
+      }
+      const { playlist: before } = toSummary(held);
+      deleteItems.run(id);
+      insertItems(id, items);
+      return { kind: 'saved', before, detail: toDetail(held) };
+    }
+  );
 
   return {
     listPlaylists() {
       return (selectAll.all() as PlaylistRow[]).map(toSummary);
     },
-    getPlaylist(id) {
-      const row = selectOne.get(id) as PlaylistRow | undefined;
-      return row === undefined ? null : toSummary(row);
-    },
+    getPlaylist,
     addPlaylist(input) {
       return addPlaylist(input);
+    },
+    savePlaylistItems(id, items) {
+      return savePlaylistItems(id, items);
     },
   };
 }

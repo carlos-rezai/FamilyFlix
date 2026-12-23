@@ -23,6 +23,8 @@ import type {
   NewPlaylist,
   NewSeries,
   NewSubtitle,
+  PlaylistDetail,
+  PlaylistItemRef,
   PlaylistSummary,
   Series,
   SeriesDetail,
@@ -80,7 +82,11 @@ import {
 } from './unmeasuredVideos/unmeasuredVideos';
 import { createHeldArt } from './heldArt/heldArt';
 import { createFillRecords, type FillRecord } from './fillRecords/fillRecords';
-import { createPlaylists, type PlaylistMaking } from './playlists/playlists';
+import {
+  createPlaylists,
+  type PlaylistItemsSaving,
+  type PlaylistMaking,
+} from './playlists/playlists';
 
 export type { MovieEnrichment, TitleSource } from './enrich/enrich';
 export type { FolderRemoval, StoredLibraryFolder } from './folders/folders';
@@ -634,13 +640,18 @@ export interface LibraryStorage {
   /** Every **Playlist**, in the order made. */
   listPlaylists(): PlaylistSummary[];
   /** One **Playlist**, or `null` for an id not held. */
-  getPlaylist(id: string): PlaylistSummary | null;
+  getPlaylist(id: string): PlaylistDetail | null;
   /**
    * Make a **Playlist** in one transaction. An item naming a title the
    * library doesn't hold, or a name in use whatever its case, writes nothing
    * and says which.
    */
   addPlaylist(input: NewPlaylist): PlaylistMaking;
+  /**
+   * Write a playlist's whole list of items, or nothing: one naming a title the
+   * library doesn't hold is refused.
+   */
+  savePlaylistItems(id: string, items: PlaylistItemRef[]): PlaylistItemsSaving;
   /**
    * **Factory reset**'s erase: every row of every table but the **Genre
    * pool**, in one transaction — all or nothing. The same kind of seam
@@ -835,6 +846,7 @@ export function createSqliteStorage(dbPath: string): LibraryStorage {
     listPlaylists: playlists.listPlaylists,
     getPlaylist: playlists.getPlaylist,
     addPlaylist: playlists.addPlaylist,
+    savePlaylistItems: playlists.savePlaylistItems,
     reset() {
       resetDatabase(db);
     },

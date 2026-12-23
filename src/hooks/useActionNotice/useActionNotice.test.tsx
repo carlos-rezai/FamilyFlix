@@ -26,7 +26,9 @@ function Owner({
   onReady: (notice: ActionNotice) => void;
 }) {
   const notice = useActionNotice(label);
-  useEffect(() => onReady(notice));
+  useEffect(() => {
+    onReady(notice);
+  });
   return null;
 }
 

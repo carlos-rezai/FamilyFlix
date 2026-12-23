@@ -27,6 +27,18 @@ export const Meta = styled.div`
   color: ${({ theme }) => theme.colors.textFaint};
 `;
 
+/** The items in playing order. */
+export const Items = styled.ol`
+  display: grid;
+  gap: ${({ theme }) => theme.space.s3};
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: ${({ theme }) => theme.fonts.sans};
+  font-size: 16px;
+  color: ${({ theme }) => theme.colors.text};
+`;
+
 export const Empty = styled.div`
   padding: 56px 24px;
   text-align: center;

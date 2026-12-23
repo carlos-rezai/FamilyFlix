@@ -14,6 +14,7 @@ import {
   HeartIcon,
   HeartOutlineIcon,
 } from '@/primitives';
+import { AddToPlaylist } from '@/features/playlists/AddToPlaylist/AddToPlaylist';
 import { useDecodedArt } from '@/hooks/useDecodedArt/useDecodedArt';
 import { useImageFallback } from '@/hooks/useImageFallback/useImageFallback';
 import { moviePath } from '@/utils';
@@ -75,6 +76,7 @@ const FAVORITE_TIP = {
  * state. Its writing half is the two circles beside Play, each of which shows
  * its new value at once and hands the save to the hook — as does the meta
  * line's rating picker, the page's third write and the only one off the row.
+ * The **Playlist button** after them reads and saves for itself.
  *
  * The backdrop is drawn once decoded (`useDecodedArt`): the gradient alone
  * until then, then the whole picture, never in bands; one warmed from its card
@@ -204,6 +206,11 @@ export function MovieDetail() {
                 <HeartOutlineIcon size={HEART_SIZE} />
               )}
             </CircleToggle>
+
+            <AddToPlaylist
+              item={{ kind: 'movie', movieId: movie.id }}
+              title={movie.title}
+            />
           </ActionRow>
 
           {movie.synopsis === null ? null : (
