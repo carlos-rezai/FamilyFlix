@@ -51,9 +51,10 @@ function queueEntry(ref: PlaylistItemRef, title: string): QueueEntry {
 
 /**
  * A `fetch` over playlists held in memory: it lists them and reads one, writes
- * a list of items, **Loop** or a name, puts a whole playlist back, and makes
- * one, whose id is `made`. A name another playlist has is a `409`. Every write is accepted at once, or waits in `held` after
- * `hold()`. A `GET` of `reads`' own urls is answered with its body; anything
+ * a list of items, **Loop** or a name, deletes one, puts a whole playlist back,
+ * a deleted one in its old spot by `createdAt`, and makes one, whose id is
+ * `made`. A name another playlist has is a `409`. Every write is accepted at
+ * once, or waits in `held` after `hold()`. A `GET` of `reads`' own urls is answered with its body; anything
  * else is refused. `library` says what is known of a title, by item key; a
  * season of 0 episodes is hidden, as the server hides it.
  */
@@ -68,6 +69,7 @@ export function fakePlaylistsApi(
   const saves: PlaylistSave[] = [];
   const renames: PlaylistRename[] = [];
   const restores: Playlist[] = [];
+  const deletes: string[] = [];
   const made: NewPlaylist[] = [];
   const held: HeldWrite[] = [];
 
@@ -110,21 +112,30 @@ export function fakePlaylistsApi(
     const [, id, part] =
       /^\/api\/playlists\/([^/]+)(?:\/(items|loop|name))?$/.exec(url) ?? [];
     const before = stored.find((playlist) => playlist.id === id);
+    if (method === 'PUT' && id !== undefined && part === undefined) {
+      const whole = body as Playlist;
+      restores.push(whole);
+      const after = {
+        ...whole,
+        items: whole.items.filter((ref) => !deleted.has(playlistItemKey(ref))),
+      };
+      if (before === undefined) {
+        stored = [...stored, after].sort((a, b) =>
+          a.createdAt.localeCompare(b.createdAt)
+        );
+      } else {
+        replace(after);
+      }
+      return okResponse(after);
+    }
     if (before !== undefined) {
       if (method === 'GET' && part === undefined) {
         return okResponse(detail(before));
       }
-      if (method === 'PUT' && part === undefined) {
-        const whole = body as Playlist;
-        restores.push(whole);
-        const after = {
-          ...whole,
-          items: whole.items.filter(
-            (ref) => !deleted.has(playlistItemKey(ref))
-          ),
-        };
-        replace(after);
-        return okResponse(after);
+      if (method === 'DELETE' && part === undefined) {
+        deletes.push(before.id);
+        stored = stored.filter((playlist) => playlist !== before);
+        return okResponse({ before });
       }
       if (method === 'PUT' && part === 'items') {
         const { items } = body as { items: PlaylistItemRef[] };
@@ -183,6 +194,8 @@ export function fakePlaylistsApi(
     renames,
     /** Each playlist sent whole, to be put back. */
     restores,
+    /** The id of each playlist deleted, in the order accepted. */
+    deletes,
     /** Each `POST`'s body. */
     made,
     /** A playlist as it is held now. */

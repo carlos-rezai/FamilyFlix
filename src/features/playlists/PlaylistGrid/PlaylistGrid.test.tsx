@@ -38,6 +38,9 @@ import { gradientFromId } from '@/utils';
  * Issue #840: a card draws its titles' posters and says how long it is.
  *
  * Issue #846: only a playlist that loops carries the loop mark.
+ *
+ * Issue #849: the Edit pill stands before _New playlist_; what it does is
+ * `PlaylistGrid.edit.test.tsx`'s.
  */
 
 const BLANK = 'Give the playlist a name.';
@@ -211,15 +214,15 @@ describe('PlaylistGrid: the cards', () => {
     expect(navigationType()).toBe('PUSH');
   });
 
-  it('reaches New playlist, then each card, by Tab', async () => {
+  it('reaches Edit, New playlist, then each card, by Tab', async () => {
     renderGrid();
     await screen.findByText('3 playlists');
     const user = userEvent.setup();
 
-    await user.tab();
-    expect(document.activeElement).toBe(
-      screen.getByRole('button', { name: 'New playlist' })
-    );
+    for (const name of ['Edit Playlists', 'New playlist']) {
+      await user.tab();
+      expect(document.activeElement).toBe(screen.getByRole('button', { name }));
+    }
     for (const card of cards()) {
       await user.tab();
       expect(document.activeElement).toBe(card);

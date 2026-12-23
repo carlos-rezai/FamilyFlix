@@ -16,6 +16,8 @@
 // `POST /api/playlists/:id/loop` keeps the **Loop** switch. Phase 8 (issue
 // #847): `PUT /api/playlists/:id` puts a whole playlist back, for an _Undo_.
 // Phase 9 (issue #848): `POST /api/playlists/:id/name` renames one.
+// Issue #849: `DELETE /api/playlists/:id` answers the playlist as it was, and
+// `PUT /api/playlists/:id` makes a deleted one again.
 
 import express from 'express';
 import { mkdirSync } from 'node:fs';
@@ -183,6 +185,16 @@ const putItems = (baseUrl: string, id: string, body: unknown) =>
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
+
+const deletePlaylist = (baseUrl: string, id: string) =>
+  fetch(`${baseUrl}/api/playlists/${id}`, { method: 'DELETE' });
+
+/** Deletes a playlist that must be there, and answers it as it was. */
+async function remove(baseUrl: string, id: string): Promise<Playlist> {
+  const response = await deletePlaylist(baseUrl, id);
+  expect(response.status).toBe(200);
+  return ((await response.json()) as { before: Playlist }).before;
+}
 
 /** A refusal: its status, and a sentence saying why. */
 async function expectRefusal(response: Response, status: number) {
@@ -1535,13 +1547,56 @@ describe('PUT /api/playlists/:id', () => {
     expect((await read()).playlist.cursor).toEqual(friday.playlist.cursor);
   });
 
-  it('answers a playlist not held with a 404', async () => {
-    const { baseUrl, friday } = await startedFriday();
+  it('makes a deleted one again, with its id, order, Loop and place', async () => {
+    const { baseUrl, id, friday, read } = await startedFriday();
+    const before = await remove(baseUrl, id);
+    expect((await readPlaylist(baseUrl, id)).status).toBe(404);
 
-    await expectRefusal(
-      await putBack(baseUrl, 'gone', { ...friday.playlist, id: 'gone' }),
-      404
-    );
+    const answered = await restore(baseUrl, before);
+
+    expect(answered).toEqual(friday.playlist);
+    expect(await read()).toEqual(friday);
+    expect(started(await read())).toBe(true);
+  });
+
+  it('makes a deleted one again in its old spot', async () => {
+    const { baseUrl } = freshApi();
+    const ids: string[] = [];
+    for (const name of ['Sunday', 'Friday', 'Christmas']) {
+      ids.push((await make(baseUrl, name)).id);
+      // So that no two are made in one millisecond.
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+
+    await restore(baseUrl, await remove(baseUrl, ids[1]));
+
+    expect(
+      (await listPlaylists(baseUrl)).map(({ playlist }) => playlist.id)
+    ).toEqual(ids);
+  });
+
+  it('makes a deleted one again without a title deleted meanwhile', async () => {
+    const { storage, baseUrl, id, heat, ronin, first, second, read } =
+      await startedFriday();
+    const before = await remove(baseUrl, id);
+    storage.deleteMovie((ronin as { movieId: string }).movieId);
+
+    const answered = await restore(baseUrl, before);
+
+    expect(answered.items).toEqual([first, heat, second]);
+    expect((await read()).playlist).toEqual(answered);
+  });
+
+  it('refuses a deleted one whose name is taken since with a 409, and makes nothing', async () => {
+    const { baseUrl, id, sunday } = await startedFriday();
+    const before = await remove(baseUrl, id);
+    const taker = await make(baseUrl, 'FRIDAY');
+
+    await expectRefusal(await putBack(baseUrl, id, before), 409);
+
+    expect(
+      (await listPlaylists(baseUrl)).map(({ playlist }) => playlist.id)
+    ).toEqual([sunday.id, taker.id]);
   });
 
   it('puts back Loop and when it was last played', async () => {
@@ -1667,5 +1722,69 @@ describe('PUT /api/playlists/:id', () => {
     );
 
     expect(await read()).toEqual(friday);
+  });
+});
+
+describe('DELETE /api/playlists/:id', () => {
+  it('answers the playlist as it was, and both reads no longer hold it', async () => {
+    const { storage, baseUrl } = freshApi();
+    const { items } = seedTitles(storage);
+    const friday = await make(baseUrl, 'Friday', items);
+    const sunday = await make(baseUrl, 'Sunday', items);
+
+    const response = await deletePlaylist(baseUrl, friday.id);
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ before: friday });
+    expect((await readPlaylist(baseUrl, friday.id)).status).toBe(404);
+    expect(
+      (await listPlaylists(baseUrl)).map(({ playlist }) => playlist)
+    ).toEqual([sunday]);
+  });
+
+  it('leaves its titles in the library with their watch history', async () => {
+    const { storage, baseUrl } = freshApi();
+    const { movieId, seriesId, items } = seedTitles(storage);
+    const { id } = await make(baseUrl, 'Friday', items);
+    storage.markWatched(movieId);
+    const [first, second] =
+      storage.getSeriesDetail(seriesId)?.seasons.flatMap((s) => s.episodes) ??
+      [];
+    storage.setEpisodeWatched(first.id, true);
+    storage.setEpisodeResumePosition(second.id, 300);
+    const held = () => ({
+      movie: storage.getMovie(movieId),
+      series: storage.getSeriesDetail(seriesId),
+    });
+    const before = held();
+    expect(before.movie?.watched).toBe(true);
+
+    await remove(baseUrl, id);
+
+    expect(held()).toEqual(before);
+  });
+
+  it('frees its name', async () => {
+    const { baseUrl } = freshApi();
+    const { id } = await make(baseUrl, 'Friday');
+
+    await remove(baseUrl, id);
+
+    expect((await make(baseUrl, 'Friday')).id).not.toBe(id);
+  });
+
+  it('answers 404 for a playlist that isn’t there, one just deleted too, and deletes nothing', async () => {
+    const { baseUrl } = freshApi();
+    const { id } = await make(baseUrl, 'Friday');
+    const sunday = await make(baseUrl, 'Sunday');
+
+    await expectRefusal(await deletePlaylist(baseUrl, 'gone'), 404);
+    expect(await listPlaylists(baseUrl)).toHaveLength(2);
+    await remove(baseUrl, id);
+    await expectRefusal(await deletePlaylist(baseUrl, id), 404);
+
+    expect(
+      (await listPlaylists(baseUrl)).map(({ playlist }) => playlist)
+    ).toEqual([sunday]);
   });
 });

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ThemeProvider } from 'styled-components';
 
@@ -11,7 +11,8 @@ import { paintedBackgrounds } from '@/test-support/paintedBackgrounds/paintedBac
  * 89, Playlists, Phase 2 (issue #837): `mol.PlaylistCard`'s name and count.
  * The whole card is one control, named _Playlist “{name}”, {meta}_. Issue
  * #840: its **Poster collage** and the **Playlist tag**. Issue #846: the tag's
- * loop mark.
+ * loop mark. Issue #849: in the tab's edit mode the card holds a _Delete_ and
+ * opens nothing.
  */
 
 const HEAT = {
@@ -101,5 +102,83 @@ describe('PlaylistCard', () => {
     await user.keyboard(key);
 
     expect(onOpen).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('PlaylistCard: the edit mode', () => {
+  function renderEditing(editing = true) {
+    const onOpen = vi.fn();
+    const onRemove = vi.fn();
+    render(
+      <ThemeProvider theme={theme}>
+        <PlaylistCard
+          playlist={{
+            name: 'Friday',
+            meta: '3 titles',
+            loop: false,
+            collage: [HEAT],
+          }}
+          onOpen={onOpen}
+          editing={editing}
+          onRemove={onRemove}
+        />
+      </ThemeProvider>
+    );
+    return { onOpen, onRemove };
+  }
+
+  const del = () => screen.getByRole('button', { name: 'Delete “Friday”' });
+
+  it('has no Delete out of it', () => {
+    renderEditing(false);
+
+    expect(screen.queryByRole('button', { name: /^Delete/ })).toBeNull();
+    expect(card()).toBeDefined();
+  });
+
+  it('holds a Delete named by its playlist, its only control', () => {
+    renderEditing();
+
+    expect(screen.getAllByRole('button')).toEqual([del()]);
+    expect(del().getAttribute('title')).toBe('Delete playlist');
+    expect(screen.getByText('Friday')).toBeDefined();
+    expect(screen.getByText('3 titles')).toBeDefined();
+  });
+
+  it('raises onRemove from Delete, and opens nothing from it or the card', async () => {
+    const { onOpen, onRemove } = renderEditing();
+
+    fireEvent.click(screen.getByText('Friday'));
+    expect(onRemove).not.toHaveBeenCalled();
+    await userEvent.click(del());
+
+    expect(onRemove).toHaveBeenCalledTimes(1);
+    expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  it.each(['{Enter}', ' '])(
+    'is reached by Tab, and pressed on "%s"',
+    async (key) => {
+      const { onOpen, onRemove } = renderEditing();
+      const user = userEvent.setup();
+
+      await user.tab();
+      expect(document.activeElement).toBe(del());
+      await user.keyboard(key);
+
+      expect(onRemove).toHaveBeenCalledTimes(1);
+      expect(onOpen).not.toHaveBeenCalled();
+    }
+  );
+
+  it('ignores a repeated Enter on Delete, so a held key asks of one playlist', () => {
+    renderEditing();
+
+    // The browser makes the button's click of a keydown nobody prevented, and
+    // `fireEvent` answers whether it was left alone.
+    expect(fireEvent.keyDown(del(), { key: 'Enter' })).toBe(true);
+    expect(fireEvent.keyDown(del(), { key: 'Enter', repeat: true })).toBe(
+      false
+    );
   });
 });

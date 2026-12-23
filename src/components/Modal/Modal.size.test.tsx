@@ -10,7 +10,8 @@ import { resolvedStyle } from '@/test-support/resolvedStyle/resolvedStyle';
 /**
  * 89, Playlists, Phase 2 (issue #837): `Modal`'s `wide` becomes `size`, and
  * `initialFocus` names what focus lands on as the card opens. Without either,
- * `Modal` is as it was: 520px, with focus on the card.
+ * `Modal` is as it was: 520px, with focus on the card. Issue #849: `role` makes
+ * it an `alertdialog`.
  */
 
 function Host({ focusField, ...props }: { focusField?: boolean } & Size) {
@@ -33,7 +34,7 @@ function Host({ focusField, ...props }: { focusField?: boolean } & Size) {
   );
 }
 
-type Size = Pick<ModalProps, 'size'>;
+type Size = Pick<ModalProps, 'size' | 'role'>;
 
 const dialog = () => screen.getByRole('dialog', { name: 'New playlist' });
 
@@ -69,5 +70,23 @@ describe('Modal: initialFocus', () => {
     render(<Host size="narrow" />);
 
     expect(document.activeElement).toBe(dialog());
+  });
+});
+
+describe('Modal: role', () => {
+  it('is an alertdialog when asked to be, still modal and named', () => {
+    render(<Host role="alertdialog" />);
+
+    const card = screen.getByRole('alertdialog', { name: 'New playlist' });
+    expect(card.getAttribute('aria-modal')).toBe('true');
+    expect(document.activeElement).toBe(card);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('is a dialog otherwise', () => {
+    render(<Host />);
+
+    expect(dialog()).toBeDefined();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 });
