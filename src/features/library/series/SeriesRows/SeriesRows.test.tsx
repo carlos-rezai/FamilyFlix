@@ -18,6 +18,7 @@ import {
   okResponse,
   serverErrorResponse,
 } from '@/test-support/fakeResponse/fakeResponse';
+import { makeEpisodeContinueEntry } from '@/test-support/makeEpisodeContinueEntry/makeEpisodeContinueEntry';
 import {
   LocationProbe,
   pathname,
@@ -442,41 +443,6 @@ describe('SeriesRows: one heart across rows and shelf', () => {
   });
 });
 
-type ContinueEntry = SeriesRowsPayload['continueWatching'][number];
-
-function makeEntry(
-  overrides: Partial<ContinueEntry['episode']> = {},
-  series: ContinueEntry['series'] = {
-    id: 's1',
-    title: 'Harbor & Vine',
-    posterPath: null,
-  }
-): ContinueEntry {
-  return {
-    series,
-    episode: {
-      id: 'e24',
-      seriesId: series.id,
-      season: 2,
-      number: 4,
-      title: 'Low Tide',
-      airDate: null,
-      runtimeMinutes: 45,
-      videoQuality: null,
-      watched: false,
-      resumePositionSeconds: 720,
-      status: 'in-progress',
-      videoPath: 'harbor-vine-2019/season-02/e04.mp4',
-      videoFolderId: null,
-      stillPath: null,
-      sourceFile: null,
-      subtitles: [],
-      lastWatchedAt: '2026-09-20T00:00:00.000Z',
-      ...overrides,
-    },
-  };
-}
-
 /**
  * 87, Continue edit, Phase 4 (issue #818): an **Episode continue card** stands
  * for its series, so a removal goes to the series' route under the series' id,
@@ -485,8 +451,8 @@ function makeEntry(
 describe('SeriesRows: removing a show from Continue Watching', () => {
   const CARD = 'Harbor & Vine · S02E04';
   const ENTRIES = [
-    makeEntry(),
-    makeEntry(
+    makeEpisodeContinueEntry(),
+    makeEpisodeContinueEntry(
       { id: 'l9', season: 1, number: 9 },
       { id: 's2', title: 'Lighthouse Keepers', posterPath: null }
     ),

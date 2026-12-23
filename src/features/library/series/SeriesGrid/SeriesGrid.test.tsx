@@ -17,6 +17,7 @@ import {
   okResponse,
   serverErrorResponse,
 } from '@/test-support/fakeResponse/fakeResponse';
+import { makeEpisodeContinueEntry } from '@/test-support/makeEpisodeContinueEntry/makeEpisodeContinueEntry';
 import {
   LocationProbe,
   pathname,
@@ -392,40 +393,6 @@ describe('SeriesGrid — the heart', () => {
  * `/episode/:id/play`, not a page. Nothing is drawn when nothing is
  * part-watched.
  */
-type ContinueEntry = SeriesHomePayload['continueWatching'][number];
-
-function makeEntry(
-  overrides: Partial<ContinueEntry['episode']> = {},
-  series: ContinueEntry['series'] = {
-    id: 's1',
-    title: 'Harbor & Vine',
-    posterPath: null,
-  }
-): ContinueEntry {
-  return {
-    series,
-    episode: {
-      id: 'e24',
-      seriesId: series.id,
-      season: 2,
-      number: 4,
-      title: 'Low Tide',
-      airDate: null,
-      runtimeMinutes: 45,
-      videoQuality: null,
-      watched: false,
-      resumePositionSeconds: 720,
-      status: 'in-progress',
-      videoPath: 'harbor-vine-2019/season-02/e04.mp4',
-      videoFolderId: null,
-      stillPath: null,
-      sourceFile: null,
-      subtitles: [],
-      lastWatchedAt: '2026-09-20T00:00:00.000Z',
-      ...overrides,
-    },
-  };
-}
 
 const continueRegion = () =>
   screen.findByRole('region', { name: 'Continue Watching' });
@@ -433,7 +400,7 @@ const continueRegion = () =>
 describe('SeriesGrid — Continue Watching', () => {
   it('draws a Continue Watching row above All series', async () => {
     serve({
-      continueWatching: [makeEntry()],
+      continueWatching: [makeEpisodeContinueEntry()],
       series: [makeSeries()],
       episodeCount: 8,
     });
@@ -447,8 +414,8 @@ describe('SeriesGrid — Continue Watching', () => {
   it('reads each card as Series · SnnEnn over the Resume label', async () => {
     serve({
       continueWatching: [
-        makeEntry(),
-        makeEntry(
+        makeEpisodeContinueEntry(),
+        makeEpisodeContinueEntry(
           {
             id: 'l9',
             season: 1,
@@ -480,11 +447,11 @@ describe('SeriesGrid — Continue Watching', () => {
   it('draws the cards in the order the payload gives them', async () => {
     serve({
       continueWatching: [
-        makeEntry(
+        makeEpisodeContinueEntry(
           { id: 'l9', season: 1, number: 9 },
           { id: 's2', title: 'Lighthouse Keepers', posterPath: null }
         ),
-        makeEntry(),
+        makeEpisodeContinueEntry(),
       ],
       series: [
         makeSeries(),
@@ -506,7 +473,7 @@ describe('SeriesGrid — Continue Watching', () => {
 
   it('opens the player on the episode when its card is pressed', async () => {
     serve({
-      continueWatching: [makeEntry()],
+      continueWatching: [makeEpisodeContinueEntry()],
       series: [makeSeries()],
       episodeCount: 8,
     });
@@ -651,7 +618,7 @@ describe('SeriesGrid — Favorites', () => {
 
   it('draws a Favorites shelf of the hearted series, between Continue Watching and All series', async () => {
     serve({
-      continueWatching: [makeEntry()],
+      continueWatching: [makeEpisodeContinueEntry()],
       series: [
         makeSeries({ id: 's1', title: 'Harbor & Vine', isFavorite: true }),
         makeSeries({ id: 's2', title: 'Lighthouse Keepers' }),
@@ -902,8 +869,8 @@ describe('SeriesGrid: Show video quality on the cards', () => {
 describe('SeriesGrid: removing a show from Continue Watching', () => {
   const CARD = 'Harbor & Vine · S02E04';
   const ENTRIES = [
-    makeEntry(),
-    makeEntry(
+    makeEpisodeContinueEntry(),
+    makeEpisodeContinueEntry(
       { id: 'l9', season: 1, number: 9 },
       { id: 's2', title: 'Lighthouse Keepers', posterPath: null }
     ),

@@ -13,7 +13,7 @@ import { useSeriesContinueRow } from './useSeriesContinueRow';
 import { SnackbarProvider } from '@/App/SnackbarProvider/SnackbarProvider';
 import { theme } from '@/styles/theme';
 import { okResponse } from '@/test-support/fakeResponse/fakeResponse';
-import { makeEpisode } from '@/test-support/makeSeriesDetail/makeSeriesDetail';
+import { makeEpisodeContinueEntry } from '@/test-support/makeEpisodeContinueEntry/makeEpisodeContinueEntry';
 import type { EpisodeContinueEntry } from '@/types';
 
 /**
@@ -23,15 +23,12 @@ import type { EpisodeContinueEntry } from '@/types';
  * series' id. What a removal does past that is `useContinueRemoval`'s.
  */
 
-const ENTRIES: EpisodeContinueEntry[] = [
-  {
-    series: { id: 'harbor', title: 'Harbor & Vine', posterPath: null },
-    episode: makeEpisode(2, 4, 'in-progress'),
-  },
-  {
-    series: { id: 'lights', title: 'Lighthouse Keepers', posterPath: null },
-    episode: { ...makeEpisode(1, 9, 'in-progress'), seriesId: 'lights' },
-  },
+const ENTRIES = [
+  makeEpisodeContinueEntry(),
+  makeEpisodeContinueEntry(
+    { id: 'l9', season: 1, number: 9 },
+    { id: 's2', title: 'Lighthouse Keepers' }
+  ),
 ];
 
 const fetchMock =
@@ -76,8 +73,8 @@ describe('useSeriesContinueRow', () => {
     const { row } = renderRow(ENTRIES);
 
     expect(row.current.cards.map(({ id, title }) => [id, title])).toEqual([
-      ['s2e4', 'Harbor & Vine · S02E04'],
-      ['s1e9', 'Lighthouse Keepers · S01E09'],
+      ['e24', 'Harbor & Vine · S02E04'],
+      ['l9', 'Lighthouse Keepers · S01E09'],
     ]);
   });
 
@@ -90,20 +87,20 @@ describe('useSeriesContinueRow', () => {
   it('removes the series, not the episode, then reads the body again', async () => {
     const { row, reload } = renderRow(ENTRIES);
 
-    act(() => row.current.remove('s2e4'));
+    act(() => row.current.remove('e24'));
 
-    expect(row.current.cards.map(({ id }) => id)).toEqual(['s1e9']);
+    expect(row.current.cards.map(({ id }) => id)).toEqual(['l9']);
     expect(reload).not.toHaveBeenCalled();
     await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
     expect(writes()).toEqual([
-      { url: '/api/series/harbor/continue-removed', body: { value: true } },
+      { url: '/api/series/s1/continue-removed', body: { value: true } },
     ]);
   });
 
   it('names the card’s own title in the notice', async () => {
     const { row } = renderRow(ENTRIES);
 
-    act(() => row.current.remove('s2e4'));
+    act(() => row.current.remove('e24'));
 
     expect(
       await screen.findByText(
@@ -114,13 +111,13 @@ describe('useSeriesContinueRow', () => {
 
   it('undoes it through the same route', async () => {
     const { row, reload } = renderRow(ENTRIES);
-    act(() => row.current.remove('s2e4'));
+    act(() => row.current.remove('e24'));
 
     fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
 
     await waitFor(() => expect(reload).toHaveBeenCalledTimes(2));
     expect(writes()[1]).toEqual({
-      url: '/api/series/harbor/continue-removed',
+      url: '/api/series/s1/continue-removed',
       body: { value: false },
     });
   });
