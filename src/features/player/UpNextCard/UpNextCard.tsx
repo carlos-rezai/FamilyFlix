@@ -15,7 +15,7 @@ import {
 } from './UpNextCard.styles';
 
 export interface UpNextCardProps {
-  /** The **Neighbour episode** after this one, as the episode's read names it. */
+  /** The **Neighbour episode** after this one, as the read names it. */
   next: EpisodeRef;
   /** The whole seconds left in this file, already rounded up by the caller. */
   secondsLeft: number;

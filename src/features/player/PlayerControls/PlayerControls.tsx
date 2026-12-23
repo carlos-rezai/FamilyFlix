@@ -153,6 +153,11 @@ const BOTTOM_DRIFT = '12px';
  * other direction — it is drawn only for a film that has **Subtitles**, and
  * absent rather than disabled for one that does not, which is why fullscreen
  * sits after it and is drawn for every film.
+ *
+ * **Episode skip**'s pair is the exception: absent for a movie, but disabled at
+ * the show's first or last episode. CC is missing for a whole film, while this
+ * pair changes from one press to the next, and a button that came and went would
+ * move the other under the pointer.
  */
 export function PlayerControls({
   title,

@@ -48,8 +48,8 @@ export interface WatchReporter {
  * on pause, on seek-settle and on the way out.
  *
  * The rule underneath all four is the same and is the whole point of the hook:
- * **nothing is written unless the film has moved ≥5s since anything was last
- * stored, and nothing at all is written before the first tick.**
+ * **no position is written unless the film has moved ≥5s since one was last
+ * stored, or since it started playing.**
  * `setResumePosition` stamps `last_watched_at`, which is what the **Continue
  * Watching row** is ordered by, so an eager reporter would let opening a film
  * and thinking better of it three seconds later reshuffle the family's queue.
@@ -69,9 +69,13 @@ export interface WatchReporter {
  * `ended`, or past the **Finish threshold** on the way out, the film posts to
  * `/watched` instead, whose `markWatched` zeroes the resume position and drops
  * the film off the shelf. Credits should not leave a film in-progress forever.
- * On the way out that asks only whether the film was watched at all in this
- * sitting, never how long ago the last write was: a pause in the credits is a
- * write, and leaving after it is still finishing.
+ *
+ * On the way out finishing has a rule of its own: **past the threshold, the
+ * film is watched if it was watched at all in this sitting**, a position
+ * already written or 5s moved since it started playing. How long ago the last
+ * write was doesn't matter: a pause in the credits is a write, and leaving
+ * after it is still finishing. A film opened in its credits and left at once
+ * writes nothing.
  *
  * **Nothing here can interrupt the film.** Every write is made and forgotten —
  * no retry, no state, no rejection reaching the element. A backend hiccup is
