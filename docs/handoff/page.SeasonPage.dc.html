@@ -134,24 +134,47 @@
               >{{ sn.watchedLabel }}</span
             >
             <span style="flex: 1"></span>
-            <button
-              onClick="{{ sn.onToggleAll }}"
-              style="
-                height: 38px;
-                padding: 0 16px;
-                background: transparent;
-                border: 1px solid var(--color-border);
-                border-radius: 9px;
-                color: var(--color-text-dim);
-                font-family: var(--font-sans);
-                font-size: 14px;
-                font-weight: 500;
-                cursor: pointer;
-              "
-              style-hover="border-color:var(--color-text-faint);color:var(--color-text)"
-            >
-              {{ sn.toggleAllLabel }}
-            </button>
+            <!-- Watched edit (step 70): Watched ▾ opens the two season actions, each always worded for
+                 what it does; the old button changed its own label. -->
+            <div style="position: relative; flex: 0 0 auto">
+              <button
+                type="button"
+                aria-haspopup="menu"
+                aria-expanded="{{ sn.markOpenAttr }}"
+                onClick="{{ sn.onToggleMark }}"
+                style="
+                  display: inline-flex;
+                  align-items: center;
+                  gap: 8px;
+                  height: 38px;
+                  padding: 0 16px;
+                  background: transparent;
+                  border: 1px solid var(--color-border);
+                  border-radius: 999px;
+                  color: var(--color-text-dim);
+                  font-family: var(--font-sans);
+                  font-size: 14px;
+                  font-weight: 500;
+                  cursor: pointer;
+                "
+                style-hover="border-color:var(--color-accent-line);color:var(--color-accent)"
+                style-focus-visible="outline:none;box-shadow:0 0 0 3px var(--color-focus-ring)"
+              >
+                Watched<span
+                  aria-hidden="true"
+                  style="color: var(--color-text-faint)"
+                  >▾</span
+                >
+              </button>
+              <dc-import
+                name="mol.ActionMenu"
+                open="{{ sn.markOpen }}"
+                items="{{ sn.markItems }}"
+                align="right"
+                width="240"
+                on-close="{{ sn.onCloseMark }}"
+              ></dc-import>
+            </div>
           </div>
 
           <div style="display: flex; flex-direction: column; gap: 10px">
@@ -161,6 +184,10 @@
                 episode="{{ ep.data }}"
                 on-open="{{ ep.open }}"
                 on-toggle-watched="{{ ep.toggleWatched }}"
+                menu-open="{{ ep.menuOpen }}"
+                menu-items="{{ ep.menuItems }}"
+                on-toggle-menu="{{ ep.toggleMenu }}"
+                on-close-menu="{{ ep.closeMenu }}"
                 hint-size="100%,118px"
               ></dc-import>
             </sc-for>
@@ -184,30 +211,29 @@
               >
                 Other seasons
               </div>
-              <div style="display: flex; gap: 10px; flex-wrap: wrap">
+              <!-- Other seasons (step 70): the series page's Season cards, smaller, in place of the
+                   name pills: each shows its poster, S02 numeral and watched count. -->
+              <div
+                style="
+                  display: grid;
+                  grid-template-columns: repeat(
+                    auto-fill,
+                    minmax(160px, 200px)
+                  );
+                  gap: var(--space-5);
+                "
+              >
                 <sc-for
                   list="{{ sn.otherSeasons }}"
                   as="o"
                   hint-placeholder-count="2"
                 >
-                  <button
-                    onClick="{{ o.open }}"
-                    style="
-                      height: 44px;
-                      padding: 0 18px;
-                      background: var(--color-surface);
-                      border: 1px solid var(--color-border-soft);
-                      border-radius: var(--radius-pill);
-                      color: var(--color-text-dim);
-                      font-family: var(--font-sans);
-                      font-size: 15px;
-                      font-weight: 500;
-                      cursor: pointer;
-                    "
-                    style-hover="border-color:var(--color-accent-line);color:var(--color-text)"
-                  >
-                    {{ o.label }}
-                  </button>
+                  <dc-import
+                    name="mol.SeasonCard"
+                    season="{{ o.card }}"
+                    on-open="{{ o.open }}"
+                    hint-size="100%,300px"
+                  ></dc-import>
                 </sc-for>
               </div>
             </div>

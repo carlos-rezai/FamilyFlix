@@ -316,7 +316,7 @@
           screen:'browse', selectedId:null,
           search:'', genre:'All Genres', sort:'recent', ratingFilter:'',
           fRating:0, fRatingHover:null,
-          openDrop:null, gearOpen:false, editMenuOpen:false, overrides:{}, continueEditing:false, continueHidden:{}, favorites:[4,12,16],
+          openDrop:null, gearOpen:false, editMenuOpen:false, watchMenu:null, overrides:{}, continueEditing:false, continueHidden:{}, favorites:[4,12,16],
           genreView:null, genreOther:false, genreKind:'movies', genreSearch:'', genreSecond:null, genreThird:null, detailReturn:'browse',
           rowViews:{movies:'genre',series:'all'},
           playing:true, currentTime:0, subsOn:false, subTrack:0, subtitleMenuOpen:false, subtitleChoice:undefined, muted:false, volume:0.8, controlsVisible:true, playNotice:null, audioTrack:0, audioMenuOpen:false,
@@ -656,7 +656,10 @@
         }
 
         // ---- detail ----
-        toggleWatched(){ const m=this.cur(); if(!m)return; const e=this.eff(m); this.setState(s=>({overrides:{...s.overrides,[m.id]: e==='watched'?'unwatched':'watched'}})); }
+        // A press that costs a resume position offers Undo (log 88); any other is silent. Each takes a standing Undo off.
+        toggleWatched(){ const m=this.cur(); if(!m)return; const e=this.eff(m); const prev=this.state.overrides[m.id]; this.retractWatchUndo();
+          this.setState(s=>({overrides:{...s.overrides,[m.id]: e==='watched'?'unwatched':'watched'}}));
+          if(e==='progress') this.offerWatchUndo('Marked \u201c'+m.title+'\u201d watched.',()=>this.setState(s=>{ const next={...s.overrides}; if(prev===undefined) delete next[m.id]; else next[m.id]=prev; return {overrides:next}; })); }
         toggleFavById(id){ this.setState(s=>({favorites:s.favorites.includes(id)?s.favorites.filter(x=>x!==id):[...s.favorites,id]})); }
         toggleFavorite(){ const m=this.cur(); if(m) this.toggleFavById(m.id); }
         toggleEditMenu(){ this.setState(s=>({editMenuOpen:!s.editMenuOpen})); }
@@ -831,20 +834,56 @@
           this.pushSnack({variant:'info',message:'Removed \u201c'+name+'\u201d from Continue Watching.',actionLabel:'Undo',action:()=>this.unhideContinue(key),dismissible:true,duration:7000,continueRemoval:true}); }
         // Another tab, another Row view or another screen ends the edit and takes its snackbars off (log 87 Q17, Q34).
         continuePlace(){ const s=this.state; return [s.screen,s.tab,s.rowViews.movies,s.rowViews.series].join('|'); }
-        componentDidUpdate(){ const at=this.continuePlace(); if(at===this._continueAt) return; this._continueAt=at;
+        componentDidUpdate(){ const on=this.watchPlace(); if(on!==this._watchAt){ this._watchAt=on; if(this.state.snackbars.some(n=>n.watchUndo)) this.retractWatchUndo(); }
+          const at=this.continuePlace(); if(at===this._continueAt) return; this._continueAt=at;
           this.setState(s=>({continueEditing:false,snackbars:s.snackbars.filter(n=>!n.continueRemoval)})); }
         unhideContinue(key){ this.setState(s=>{ if(!s.continueHidden[key]) return null; const h={...s.continueHidden}; delete h[key]; return {continueHidden:h}; }); }
         setTab(t){ this.setState({tab:t,search:'',openDrop:null,gearOpen:false}); }
-        openSeries(id){ this.setState(s=>({screen:'series',seriesId:id,seriesReturn:s.screen==='genre'?'genre':null,gearOpen:false,openDrop:null})); }
-        openSeason(n){ this.setState({screen:'season',seasonN:n}); }
-        backFromSeries(){ this.setState(s=>s.seriesReturn==='folders'?{screen:'folders',seriesReturn:null}:s.seriesReturn==='settings'?{screen:'settings',seriesReturn:null}:s.seriesReturn==='genre'?{screen:'genre',seriesReturn:null}:{screen:'browse',tab:'series'}); }
-        backFromSeason(){ this.setState({screen:'series'}); }
-        toggleEpWatched(ep){ this.setState(st=>{ const cur=st.epState[ep.key]||{}; const now=!cur.watched; return {epState:{...st.epState,[ep.key]:{watched:now,progress:now?0:cur.progress||0}}}; }); }
-        toggleSeasonAll(){ const eps=this.episodesOf(this.state.seriesId,this.state.seasonN); const allW=eps.every(e=>e.watched);
-          this.setState(st=>{ const next={...st.epState}; eps.forEach(e=>{ next[e.key]={watched:!allW,progress:0}; }); return {epState:next}; }); }
-        toggleSeriesAll(id){ const x=this.seriesById(id); if(!x) return; const eps=x.seasons.flatMap((_,i)=>this.episodesOf(id,i+1)); const allW=eps.length>0&&eps.every(e=>e.watched);
-          this.setState(st=>{ const next={...st.epState}; eps.forEach(e=>{ next[e.key]={watched:!allW,progress:0}; }); return {epState:next}; }); }
-        playEpisode(ep,sitting){ if(!ep) return; this.unhideContinue('s:'+ep.sid); const resume=ep.progress>0&&ep.progress<100 ? ep.runtime*60*ep.progress/100 : 0;
+        openSeries(id){ this.setState(s=>({screen:'series',watchMenu:null,seriesId:id,seriesReturn:s.screen==='genre'?'genre':null,gearOpen:false,openDrop:null})); }
+        openSeason(n){ this.setState({screen:'season',seasonN:n,watchMenu:null}); }
+        backFromSeries(){ this.setState(s=>s.seriesReturn==='folders'?{watchMenu:null,screen:'folders',seriesReturn:null}:s.seriesReturn==='settings'?{screen:'settings',seriesReturn:null}:s.seriesReturn==='genre'?{screen:'genre',seriesReturn:null}:{screen:'browse',tab:'series'}); }
+        backFromSeason(){ this.setState({screen:'series',watchMenu:null}); }
+        // The round button. On an episode in progress the press costs its place, so it takes the menu's path and offers
+        // Undo; on an empty ring or a filled disc it is silent, and still takes a standing Undo off.
+        toggleEpWatched(ep){
+          if(!ep.watched&&ep.progress>0){ this.setWatch([ep],'watched',{done:'Marked # watched.',nothing:'Already watched.'}); return; }
+          this.retractWatchUndo();
+          this.setState(st=>{ const cur=st.epState[ep.key]||{}; const now=!cur.watched; return {epState:{...st.epState,[ep.key]:{watched:now,progress:now?0:cur.progress||0}}}; }); }
+        // Watched edit (step 70, amended by log 88). One place writes the marks: setWatch(eps, as) marks each episode it
+        // changes 'watched' (no resume position left), 'unwatched' (a position stays) or 'reset' (neither left; Start
+        // over too). An episode already so is left alone and not counted. It answers with a snackbar naming how many
+        // changed and offers Undo, which puts the earlier marks back; a press that changes nothing says so and writes
+        // nothing. One Undo stands at a time: any new mark, or leaving the page, takes it off (componentDidUpdate).
+        retractWatchUndo(){ this.setState(s=>({snackbars:s.snackbars.filter(n=>!n.watchUndo)})); }
+        toggleWatchMenu(id){ this.setState(s=>({watchMenu:s.watchMenu===id?null:id})); }
+        closeWatchMenu(){ this.setState({watchMenu:null}); }
+        setWatch(eps, as, words){
+          const st=this.state.epState; const prev={}; let n=0;
+          const changes=(cur)=>as==='watched' ? !cur.watched : as==='unwatched' ? !!cur.watched : (!!cur.watched||cur.progress>0);
+          eps.forEach(e=>{ if(changes(st[e.key]||{})){ prev[e.key]=st[e.key]; n++; } });
+          this.setState({watchMenu:null}); this.retractWatchUndo();
+          const plural=(k)=>k+' episode'+(k===1?'':'s');
+          if(!n){ this.pushSnack({variant:'info',message:words.nothing,dismissible:true,duration:5000}); return; }
+          this.setState(s=>{ const next={...s.epState}; Object.keys(prev).forEach(k=>{ next[k]={watched:as==='watched',progress:as==='unwatched'?((prev[k]||{}).progress||0):0}; }); return {epState:next}; });
+          this.offerWatchUndo(words.done.replace('#',plural(n)),
+            ()=>this.setState(s=>{ const next={...s.epState}; Object.keys(prev).forEach(k=>{ if(prev[k]===undefined) delete next[k]; else next[k]=prev[k]; }); return {epState:next}; }));
+        }
+        // The Undo a mark offers, a film's or an episode's: 7 seconds, and gone once pressed.
+        offerWatchUndo(message, undo){ this.pushSnack({variant:'info',message,actionLabel:'Undo',dismissible:true,duration:7000,watchUndo:true,action:()=>{ this.retractWatchUndo(); undo(); }}); }
+        // The page an Undo belongs to: a film's, a show's, or a show's seasons, where Other seasons is a sideways move.
+        watchPlace(){ const s=this.state; return s.screen==='detail'?'m:'+s.selectedId:s.screen==='series'?'s:'+s.seriesId:s.screen==='season'?'e:'+s.seriesId:null; }
+        // Everything up to and including ep, across seasons, in watching order. The specials (season 0) stand apart:
+        // left out from a regular episode, and from a special only the specials up to it.
+        episodesUpTo(ep){ const all=this.allEpisodes(ep.sid).filter(e=>(e.season===0)===(ep.season===0)); const i=all.findIndex(e=>e.key===ep.key); return i<0?[ep]:all.slice(0,i+1); }
+        episodeMenuItems(e){
+          const items=[];
+          items.push(e.watched ? {label:'Mark as unwatched',onSelect:()=>this.setWatch([e],'unwatched',{done:'Marked # unwatched.',nothing:'Already unwatched.'})}
+                               : {label:'Mark as watched',onSelect:()=>this.setWatch([e],'watched',{done:'Marked # watched.',nothing:'Already watched.'})});
+          items.push({label:'Mark everything up to here as watched',onSelect:()=>this.setWatch(this.episodesUpTo(e),'watched',{done:'Marked # watched.',nothing:'Everything up to here is already watched.'})});
+          if(e.progress>0&&e.progress<100) items.push({label:'Start over (clear progress)',onSelect:()=>this.setWatch([e],'reset',{done:'Cleared the progress of #.',nothing:'Nothing to clear.'})});
+          return items;
+        }
+        playEpisode(ep,sitting){ if(!ep) return; this.unhideContinue('s:'+ep.sid); this.setState({watchMenu:null}); const resume=ep.progress>0&&ep.progress<100 ? ep.runtime*60*ep.progress/100 : 0;
           const choice=sitting?this.state.subtitleChoice:undefined; const rows=this.subtitlesOf(null,ep);
           this.lastMove=Date.now(); this.setState({screen:'player',playingEp:ep,currentTime:resume,playing:true,controlsVisible:true,subsOn:typeof choice==='string',subTrack:this.pickSubtitle(rows,choice),subtitleMenuOpen:false,subtitleChoice:choice,autoNextCancelled:false}); }
         playNextEpisode(){ const nx=this.episodeAfter(this.state.playingEp);
@@ -1442,8 +1481,12 @@
                   keptNone:!x.linked,
                   onConfirm:()=>{ if(!s.seriesDeleting) this.runSeriesDelete(); }, onClose:()=>this.closeSeriesDelete(), stopProp:(e)=>this.stopProp(e) },
                 progressLabel: pr.watched===0 ? 'Not started' : pr.watched>=pr.total ? 'All '+pr.total+' episodes watched' : pr.watched+' of '+pr.total+' episodes watched',
-                isWatched:(pr.total>0&&pr.watched>=pr.total), watchedTip:(pr.total>0&&pr.watched>=pr.total)?'Watched, click to unmark':'Mark as watched',
-                onToggleWatched:()=>this.toggleSeriesAll(x.id),
+                isWatched:(pr.total>0&&pr.watched>=pr.total), watchedTip:'Watched',
+                markOpen:s.watchMenu==='series', markOpenAttr:s.watchMenu==='series'?'true':'false',
+                onToggleMark:()=>this.toggleWatchMenu('series'), onCloseMark:()=>this.closeWatchMenu(),
+                markItems:[
+                  {label:'Mark series as watched',onSelect:()=>this.setWatch(this.allEpisodes(x.id),'watched',{done:'Marked # watched.',nothing:'Every episode is already watched.'})},
+                  {label:'Reset all seasons',tone:'danger',onSelect:()=>this.setWatch(this.allEpisodes(x.id),'reset',{done:'Reset #.',nothing:'Nothing to reset.'})}],
                 watchedIconStyle:{display:'grid',placeItems:'center',width:'58px',height:'58px',flex:'0 0 auto',background:(pr.total>0&&pr.watched>=pr.total)?'var(--color-accent-soft)':'transparent',border:'1px solid '+((pr.total>0&&pr.watched>=pr.total)?'var(--color-accent-line)':'var(--color-border)'),borderRadius:'50%',color:(pr.total>0&&pr.watched>=pr.total)?accent:'var(--color-text-dim)',cursor:'pointer'},
                 isFavorite:isFav, favTip:isFav?'In Favorites \u2014 click to remove':'Add to Favorites',
                 onToggleFavorite:()=>this.toggleSeriesFav(x.id),
@@ -1464,12 +1507,17 @@
                 countLabel:eps.length+' episodes', watchedLabel:w+' watched',
                 playLabel: nx ? ((nx.progress>0?'Resume ':'Play ')+'E'+String(nx.number).padStart(2,'0')) : 'Play',
                 onPlayNext:()=>this.playEpisode(nx), onBack:()=>this.backFromSeason(),
-                toggleAllLabel: allW ? 'Mark season unwatched' : 'Mark season watched',
-                onToggleAll:()=>this.toggleSeasonAll(),
+                markOpen:s.watchMenu==='season', markOpenAttr:s.watchMenu==='season'?'true':'false',
+                onToggleMark:()=>this.toggleWatchMenu('season'), onCloseMark:()=>this.closeWatchMenu(),
+                markItems:[
+                  {label:'Mark season as watched',onSelect:()=>this.setWatch(eps,'watched',{done:'Marked # watched.',nothing:'Every episode is already watched.'})},
+                  {label:'Reset season',tone:'danger',onSelect:()=>this.setWatch(eps,'reset',{done:'Reset #.',nothing:'Nothing to reset.'})}],
                 episodes:eps.map(e=>({data:{...e,resumeLabel:'Resume \u00b7 '+this.fmtClock(e.runtime*60*e.progress/100)+' of '+this.fmtClock(e.runtime*60)},
-                  open:()=>this.playEpisode(e), toggleWatched:(ev)=>{ if(ev&&ev.stopPropagation)ev.stopPropagation(); this.toggleEpWatched(e); }})),
+                  open:()=>this.playEpisode(e), toggleWatched:(ev)=>{ if(ev&&ev.stopPropagation)ev.stopPropagation(); this.toggleEpWatched(e); },
+                  menuOpen:s.watchMenu===e.key, menuItems:this.episodeMenuItems(e), toggleMenu:()=>this.toggleWatchMenu(e.key), closeMenu:()=>this.closeWatchMenu()})),
                 hasOtherSeasons:x.seasons.length>1,
-                otherSeasons:x.seasons.map((c,i)=>i+1).filter(i=>i!==n).map(i=>({label:'Season '+i,open:()=>this.openSeason(i)})),
+                otherSeasons:x.seasons.map((c,i)=>i+1).filter(i=>i!==n).map(i=>{ const oe=this.episodesOf(x.id,i);
+                  return {card:{number:i,episodeCount:oe.length,watchedCount:oe.filter(e=>e.watched).length,g1:x.g1,g2:x.g2,posterUrl:(x.seasonPosters&&x.seasonPosters[i])||null},open:()=>this.openSeason(i)}; }),
               };
             })(),
             // enrichment

@@ -1,0 +1,83 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script src="./support.js"></script>
+  </head>
+  <body>
+    <x-dc>
+      <helmet>
+        <link rel="stylesheet" href="tokens.css" />
+      </helmet>
+      <!-- Watched button (Watched edit, step 70): the round 36px button on an Episode row that says
+           whether the episode is watched and flips it in one press. Three states, drawn so they read
+           without a label: an empty ring (unwatched), a ring filling clockwise to the resume point
+           (in progress), a filled accent disc with a check (watched). A toggle: `aria-pressed` is
+           true when watched; the name is "Watched" plus the episode, so a screen reader hears the
+           state once. The same round shape as the Poster card's Favorite and Watched buttons. -->
+      <button
+        type="button"
+        aria-label="{{ label }}"
+        aria-pressed="{{ pressed }}"
+        title="{{ tip }}"
+        onClick="{{ onToggle }}"
+        style="{{ btnStyle }}"
+        style-hover="{{ hoverStyle }}"
+        style-active="transform:scale(.92);transition-duration:60ms"
+        style-focus-visible="outline:none;box-shadow:0 0 0 3px var(--color-focus-ring)"
+      >
+        <sc-if value="{{ isProgress }}" hint-placeholder-val="{{ false }}">
+          <span style="{{ innerStyle }}"></span>
+        </sc-if>
+        <sc-if value="{{ isWatched }}" hint-placeholder-val="{{ false }}">
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            aria-hidden="true"
+            style="display: block"
+          >
+            <path
+              d="M5 12.5l4.5 4.5L19 7.5"
+              stroke="currentColor"
+              stroke-width="2.6"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </sc-if>
+      </button>
+    </x-dc>
+    <script
+      type="text/x-dc"
+      data-dc-script
+      data-props='{"$preview":{"width":80,"height":80},"state":{"editor":"enum","default":"unwatched","options":["unwatched","progress","watched"],"tsType":"&apos;unwatched&apos; | &apos;progress&apos; | &apos;watched&apos;"},"percent":{"editor":"int","default":0,"min":0,"max":100,"tsType":"number"},"rowLabel":{"editor":"text","default":"S01E01","tsType":"string"},"onToggle":{"editor":null,"tsType":"(e: MouseEvent) =&gt; void"}}'
+    >
+      class Component extends DCLogic {
+        renderVals(){
+          const st = this.props.state || 'unwatched';
+          const pct = Math.max(0, Math.min(100, this.props.percent || 0));
+          const w = st === 'watched', p = st === 'progress';
+          const ring = p ? 'conic-gradient(var(--color-accent) ' + pct + '%, var(--color-border) 0)' : 'none';
+          return {
+            label: 'Watched \u00b7 ' + (this.props.rowLabel || 'episode'),
+            pressed: w ? 'true' : 'false',
+            tip: w ? 'Watched, click to mark unwatched' : p ? 'In progress, click to mark watched' : 'Mark as watched',
+            onToggle: this.props.onToggle || (()=>{}),
+            isProgress: p, isWatched: w,
+            hoverStyle: w ? 'filter:brightness(1.08)' : 'border-color:var(--color-accent);color:var(--color-accent)',
+            btnStyle: { position:'relative', flex:'0 0 auto', width:'36px', height:'36px', padding:0, display:'grid', placeItems:'center', borderRadius:'50%', cursor:'pointer',
+              boxSizing:'border-box',
+              background: w ? 'var(--color-accent)' : p ? ring : 'transparent',
+              border: w ? '2px solid var(--color-accent)' : p ? '0' : '2px solid var(--color-text-faint)',
+              color: w ? '#1a1109' : 'var(--color-text-faint)',
+              transition:'background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out)' },
+            innerStyle: { position:'absolute', inset:'3px', borderRadius:'50%', background:'var(--color-surface)' }
+          };
+        }
+      }
+    </script>
+  </body>
+</html>

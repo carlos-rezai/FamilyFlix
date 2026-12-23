@@ -343,7 +343,7 @@ Rules:
 | `PlusIcon`                         | stroke        | "Add" affordances                                                 |
 | `CloseIcon` (✕)                    | stroke        | modal close, remove-row buttons, the Continue card's _Remove_     |
 | `PencilIcon`                       | stroke        | RowEditButton                                                     |
-| `MoreIcon` (3-dot)                 | fill          | MoviePage and SeriesPage edit/delete menus                        |
+| `MoreIcon` (3-dot)                 | fill          | MoviePage and SeriesPage edit/delete menus, EpisodeRow            |
 | `HeartIcon` / `HeartOutlineIcon`   | fill / stroke | PosterCard fav, MoviePage fav, Favorites header                   |
 | `CheckIcon`                        | stroke        | StatusBadge (watched), watched toggle, export success, "All done" |
 | `PlayIcon` / `PauseIcon`           | fill          | Play button, ContinueCard badge, player                           |
@@ -606,7 +606,8 @@ via the `ffSnackIn` keyframe. **The stack/queue/auto-dismiss timers live in the 
 code this becomes a `SnackbarProvider` + `useSnackbar()` context. Convention: actionable
 snackbars (info + Update button) **persist** until actioned/dismissed; confirmations
 (success) **auto-dismiss at 5s**. A caller may take its own notice off with `dismiss`:
-Continue edit's _Undo_ goes after 7s and with its screen (log 87). Used by the software-update flow (Settings → About);
+Continue edit's _Undo_ goes after 7s and with its screen (log 87), and so does a mark's, one
+at a time: any new mark on the page takes it off (log 88). Used by the software-update flow (Settings → About);
 reuse for any app-level feedback.
 
 ### LogConsole — `mol.LogConsole.dc.html`
@@ -637,9 +638,34 @@ both — _Harbor & Vine_'s Season 1 with art, its Seasons 2 and 3 without.
 
 Target: `components/EpisodeRow/` · one row in a season's episode list: 16:9 thumbnail (hover
 play affordance + resume ProgressBar), `S02E04` + title, air date, resume label, and a
-watched checkbox. Props: `episode { season, number, title, airDate, watched, progress,
-resumeLabel?, g1, g2 }`, `onOpen`, `onToggleWatched`.
-The checkbox stops propagation — the row opens the episode, the box only marks it.
+`WatchedButton`, then the ⋯ of its **Episode menu**, 4px apart (log 88; the square checkbox is
+gone). Props: `episode { season, number, title, airDate, status, progress, resumeLabel?, g1,
+g2 }`, `menuItems { label, onSelect }[]`, `onOpen`, `onToggleWatched`. `status` is a
+`WatchStatus`, given and never worked out from the percent: the prototype's `watched` flag
+and its own sum are its shortcut only.
+The ⋯ is an `IconButton` at 36px with `MoreIcon`, on every row, named _More for S02E04_ with
+the tooltip _More for this episode_, and the `surface` fill while its menu is open. The menu
+is a `styled(Menu)`, 300px and right-aligned, one `MenuItem` for each of `menuItems`; the
+feature decides them: _Mark as watched_ or _Mark as unwatched_, _Mark everything up to here
+as watched_, and, in progress only, _Start over (clear progress)_. `Menu` owns whether it is
+open; the prototype's `menuOpen`, `onToggleMenu` and `onCloseMenu` are not props. While it is
+open the row holds its lift off and stands above its neighbours.
+One wrapper round the two buttons and the menu stops clicks and the activation keys: the row
+opens the episode, they only mark it.
+
+### WatchedButton: `mol.WatchedButton.dc.html`
+
+Target: `components/WatchedButton/` · the round 36px button on an Episode row that says how
+far the episode was watched and flips the mark in one press (log 88). A `styled(IconButton)`.
+Three faces: **unwatched**, a 2px `text-faint` ring on nothing; **in progress**, a
+`conic-gradient` of `accent` over `border`, filled clockwise to `percent`, with a `surface`
+disc 3px in; **watched**, an `accent` disc with `CheckIcon` at 18, stroke 2.6, in `#1a1109`.
+Hover tints the ring and its ink `accent`, and brightens the disc; no growth. Press
+`scale(.92)`, the 3px focus ring. A toggle: `aria-pressed` when watched, and the name
+_Watched · S02E04_ in every state. The tooltip says the state and the press: _Mark as
+watched_; _In progress, click to mark watched_; _Watched, click to mark unwatched_.
+Props: `status` (a `WatchStatus`; the prototype's `state: 'progress'` is `'in-progress'`),
+`percent` (0 to 100), `rowLabel`, `onToggle`.
 
 ### RatingPicker — `mol.RatingPicker.dc.html`
 
@@ -841,6 +867,22 @@ and a press does nothing (the Title row's _Clear details_ at `none`). `MenuDivid
 hairline between groups, the Title row's above _Delete…_. Props: `trigger`, `children`;
 `MenuItem` `{ glyph?, danger?, hint?, disabled?, onSelect, children }`.
 
+**`mol.ActionMenu.dc.html` is this component** (log 88), not a second one: the same panel,
+drawn as a file for the Episode row's ⋯, the Season page's **Watched ▾** and the Series
+page's check. Its `open` and `onClose` are `Menu`'s own, its click-away layer is the outside
+press, its `items` are `MenuItem`s, and `tone: 'danger'` is the **Danger row**, with the tint
+every other one has. `Menu` gains `align`, `'right'` by default or `'left'`; the width (300px
+on a row, 240px on the pages) and the 6px gap are the caller's `styled(Menu)`.
+
+### CircleToggle: drawn inline in `page.MoviePage` and `page.SeriesPage`
+
+Target: `components/CircleToggle/` · the 58px round buttons beside a detail page's Play: the
+check and the heart. On, it wears the `accent-soft` wash, an `accent-line` border and
+`accent` ink. A toggle: `aria-pressed`, and one string for its name and its tooltip.
+As a menu's trigger (the Series page's check, log 88) it passes `ref`, `aria-haspopup` and
+`aria-expanded` through and drops `aria-pressed`: it opens, it doesn't toggle. The wash still
+marks a fully watched show.
+
 ### CornerMenu — drawn inline in `page.MoviePage` and `page.SeriesPage`
 
 Target: `components/CornerMenu/` · the ⋯ menu's furniture, the same on both detail pages.
@@ -971,8 +1013,8 @@ additive; the movie flow is untouched.
 | Surface | File | Notes |
 | --- | --- | --- |
 | Library → Series tab | `page.LibraryPage` | segmented Movies/Series control in the header; Series tab = episode Continue Watching row (with **Continue edit**, a card removing its whole series, log 87) + an "All series" grid (reuses `LibraryGrid` + `PosterCard`) under the **Row view** _All_ (its default); under _By genre_, `SeriesRows`: a `GenreRow` per series genre and the Other series row last, each _View all_ opening the series Genre page (log 63, `handoff-row-view/`) |
-| Series detail | `page.SeriesPage` | same hero shape as MoviePage (poster, year range, season/episode count, rating, genres, synopsis, creator/cast) + a **Seasons** grid of `SeasonCard` |
-| Season episodes | `page.SeasonPage` | the series' Detail backdrop behind it, header (series → season), _Resume Enn_, "Mark season watched", the `EpisodeRow` list, and an "Other seasons" pill row |
+| Series detail | `page.SeriesPage` | same hero shape as MoviePage (poster, year range, season/episode count, rating, genres, synopsis, creator/cast) + a **Seasons** grid of `SeasonCard`. The check beside Play, named _Watched_, opens a 240px left-aligned `Menu` (log 88): _Mark series as watched_ and the **Danger row** _Reset all seasons_, the same two words whatever the state |
+| Season episodes | `page.SeasonPage` | the series' Detail backdrop behind it, header (series → season), _Resume Enn_, the 38px **Watched ▾** pill, which opens a 240px right-aligned `Menu` (log 88): _Mark season as watched_ and the **Danger row** _Reset season_; the `EpisodeRow` list; and _Other seasons_, a `SeasonCard` for each season but this one, in `repeat(auto-fill, minmax(160px, 200px))` |
 | Player | `feat.PlayerControls` | unchanged for movies; for episodes the title reads `Show · S02E04 · Episode title`, an **Up next** card appears in the last 15s, and _Previous episode_ / _Next episode_ stand in the transport row |
 
 **Decisions** (settled with the user): separate tabs · season posters → its own episode page
@@ -1189,8 +1231,8 @@ header's logo button. _Amended below: focus stays where it is._
 | `feat.MovieForm` ✅         | `pages/AddMoviePage`       | the Add/Edit form (also resolves an import row)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `feat.ImportFlow` ✅        | `pages/ImportPage`         | the import setup → running → review flow; every Needs attention row draws _Resolve_ and _Skip_ — an `unplaced` row is one per show, titled with the show, its reason the count (_24 episodes need numbers_), its _Resolve_ the Series Resolve; a two-video film folder reads _Two videos. Pick the film._                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `feat.EnrichmentFlow` ✅    | `pages/EnrichmentPage`     | TMDB sync setup → running → review (see §5a)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `page.SeriesPage` ✅        | `pages/SeriesPage`         | series hero + Seasons grid (see §5aa); the **Series edit menu** (⋯) in the hero's corner and its **DeleteSeriesDialog**, with the `shared` wording (log 51 Q8, log 52 Q4)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `page.SeasonPage` ✅        | `pages/SeasonPage`         | episode list for one season                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `page.SeriesPage` ✅        | `pages/SeriesPage`         | series hero + Seasons grid (see §5aa); the check that opens the show's Watched menu (log 88); the **Series edit menu** (⋯) in the hero's corner and its **DeleteSeriesDialog**, with the `shared` wording (log 51 Q8, log 52 Q4)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `page.SeasonPage` ✅        | `pages/SeasonPage`         | episode list for one season, its **Watched ▾** menu and _Other seasons_ as Season cards (see §5aa, log 88)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 
 **The folder bridge.** _Browse…_ on the Library folders page is drawn only when the
 desktop shell exposes `window.familyflix.folders` through its preload — Electron's native
