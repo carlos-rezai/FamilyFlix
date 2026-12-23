@@ -11,6 +11,42 @@ Newest entry first.
 
 ---
 
+## 2026-12-23: Continue edit, the build (issues 814 to 819)
+
+Six slices, `db0b1f5d` to `614c7bb6`: the prototype amended, one key helper,
+then a removal by film, its Undo and focus, everywhere else, and the
+end-to-end walk. Step 69 stays 🚧 until the refactor. **14489 tests pass
+across 1066 files** (one skipped); `tsc -b --force` is clean.
+
+### What shipped
+
+- **814**: the handoff's prototype carried into `docs/handoff/` as log 87
+  amends it, and `COMPONENT-SPEC.md`.
+- **815**: `openOnKey`, for the **Poster card** and the **Continue card**.
+- **816**: a film removed, Movies **By genre**: migration 19's
+  `continue_removed_at` on movies and series, `continueOnly`, the movie
+  route, `RowEditButton`, `RowSection`'s `beside`, the **Continue edit** in
+  `ContinueRow`, and `useContinueRemoval`.
+- **817**: the notice with _Undo_ for 7 seconds, and the focus after a
+  removal.
+- **818**: a show removed, by the series' route, and both **All** bodies.
+- **819**: `e2e/specs/continueEdit.spec.ts`.
+
+### What a later session should know
+
+- **Nothing clears the stamp on a watch.** The row's clause compares it with
+  **Last watched at**, so a later watch outdates it.
+- **The clause is the row's, not In-progress's.** A title **Removed from
+  Continue** still draws its progress, says _Resume_ and sorts as started.
+- **The Library sheet doesn't hold it**, so a **Factory reset** followed by a
+  scan forgets every removal.
+- **The notices leave with the body**, unlike the prototype's, which outlive
+  the screen: an _Undo_ would reload a body that is gone.
+- **Marking an episode watched by hand can bring a show back**, when another
+  of its episodes is part-watched: it writes **Last watched at**.
+
+---
+
 ## 2026-12-23: Episode skip, the refactor (issue 812)
 
 Nine commits against `docs/refactor-plans/86-episode-skip-refactor.md`, one

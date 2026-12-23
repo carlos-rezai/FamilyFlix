@@ -268,6 +268,15 @@ electron/.ffmpeg/ffmpeg.exe -i release/smoke.mp4 -c:v libx265 -c:a copy release/
       disabled at the show's first episode and _Next episode_ at its last.
       One Back reaches the Season page. Pause an episode in its credits and
       leave: it is ticked watched. A movie draws neither button.
+- [ ] Continue edit, with three films and a show part-watched: press _Edit_
+      beside _Continue Watching_, then _Remove_ on two films. Each leaves at
+      once and the next in the queue comes in. _Undo_ on one within 7
+      seconds puts it back in its place; the other notice goes by itself.
+      Remove a title and change tab: its notice goes at once. On the Series
+      tab, _Remove_ on an episode's card takes out the whole show. _Done_,
+      and the cards open again. The removed film's page still says
+      _Resume_, and after a minute's play it leads the row. Holding Enter on
+      _Remove_ removes one title.
 
 ## 6. The slot over the default
 
