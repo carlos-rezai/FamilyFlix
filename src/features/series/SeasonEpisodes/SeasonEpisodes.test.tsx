@@ -1079,6 +1079,35 @@ describe('SeasonEpisodes: the Episode menu', () => {
  * 88 (Watched edit), Phase 3 (issue #826): the **Undo notice** over the page.
  * When one rises, and what _Undo_ writes, is `useWatchedEdit`'s suite's.
  */
+describe('SeasonEpisodes: a press away from an open menu', () => {
+  /** A real press: a pointerdown, then the click it becomes. */
+  function press(element: HTMLElement) {
+    fireEvent.pointerDown(element);
+    fireEvent.click(element);
+  }
+
+  it.each([
+    ['an Episode menu', 'More for S02E04'],
+    ['the Watched menu', 'Watched'],
+  ])('only shuts %s, and plays nothing', async (_menu, trigger) => {
+    serve(harbor());
+    renderSeason();
+    await findSeasonHeading();
+    fireEvent.click(screen.getByRole('button', { name: trigger }));
+
+    press(episodeRow('S02E05'));
+
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(pathname()).toBe('/series/harbor/season/2');
+    expect(writes()).toEqual([]);
+
+    // The next press opens the episode, as ever.
+    press(episodeRow('S02E05'));
+
+    expect(pathname()).toBe('/episode/s2e5/play');
+  });
+});
+
 describe('SeasonEpisodes: the Undo notice', () => {
   const MARKED = 'Marked 1 episode watched.';
   const BEFORE: EpisodeWatchState[] = [

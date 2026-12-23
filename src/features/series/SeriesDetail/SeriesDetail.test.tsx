@@ -799,6 +799,22 @@ describe('SeriesDetail: the Watched menu', () => {
  * the save is confirmed and is put back if the save is refused, through the
  * shared `saveSeriesFavorite`: `POST /api/series/:id/favorite { value }`.
  */
+describe('SeriesDetail: a press away from the open Watched menu', () => {
+  it('only shuts it, and plays nothing', async () => {
+    serve(midway());
+    renderDetail();
+    await findTitle('Harbor & Vine');
+    fireEvent.click(screen.getByRole('button', { name: 'Watched' }));
+
+    const play = screen.getByRole('button', { name: 'Resume S02E04' });
+    fireEvent.pointerDown(play);
+    fireEvent.click(play);
+
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(pathname()).toBe('/series/harbor');
+  });
+});
+
 describe('SeriesDetail — the heart', () => {
   const ADD_FAVORITE = /add to favorites/i;
   const REMOVE_FAVORITE = /in favorites, click to remove/i;

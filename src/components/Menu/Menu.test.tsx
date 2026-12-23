@@ -747,3 +747,78 @@ describe('Menu: align', () => {
     expect(left.right).not.toBe('0');
   });
 });
+
+/**
+ * 88, Watched edit: the prototype's click-away layer. The press that shuts the
+ * menu does nothing else, except on another menu's trigger.
+ */
+describe('Menu: shieldsPage', () => {
+  /** A real press: a pointerdown, then the click it becomes. */
+  function press(element: HTMLElement) {
+    fireEvent.pointerDown(element);
+    fireEvent.click(element);
+  }
+
+  function renderOverPage(shieldsPage?: boolean) {
+    const onBeneath = vi.fn();
+    render(
+      <ThemeProvider theme={theme}>
+        {['Options', 'Others'].map((name) => (
+          <Menu
+            key={name}
+            shieldsPage={shieldsPage}
+            trigger={(props) => <button {...props}>{name}</button>}
+          >
+            <MenuItem onSelect={() => undefined}>{`Edit ${name}`}</MenuItem>
+          </Menu>
+        ))}
+        <button onClick={onBeneath}>Beneath</button>
+      </ThemeProvider>
+    );
+    return {
+      onBeneath,
+      beneath: screen.getByRole('button', { name: 'Beneath' }),
+    };
+  }
+
+  it('shuts on a press outside, which does nothing else', () => {
+    const { onBeneath, beneath } = renderOverPage(true);
+    openMenu();
+
+    press(beneath);
+
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(onBeneath).not.toHaveBeenCalled();
+  });
+
+  it('lets the next press through', () => {
+    const { onBeneath, beneath } = renderOverPage(true);
+    openMenu();
+    press(beneath);
+
+    press(beneath);
+
+    expect(onBeneath).toHaveBeenCalledTimes(1);
+  });
+
+  it('lets a press on another menu’s trigger open that menu', () => {
+    renderOverPage(true);
+    openMenu();
+
+    press(screen.getByRole('button', { name: 'Others' }));
+
+    expect(
+      screen.getAllByRole('menuitem').map((row) => row.textContent)
+    ).toEqual(['Edit Others']);
+  });
+
+  it('lets the press through without it, as every other menu does', () => {
+    const { onBeneath, beneath } = renderOverPage();
+    openMenu();
+
+    press(beneath);
+
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(onBeneath).toHaveBeenCalledTimes(1);
+  });
+});

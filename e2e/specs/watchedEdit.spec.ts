@@ -94,6 +94,15 @@ test('a mark over two seasons is undone, and a season reset', async ({
   await expect(watchedMarks(window)).toHaveCount(0);
   await expect(seasonCard(window, 1)).toContainText('1 of 2 watched');
 
+  // A press away from an open menu only shuts it: the row beneath plays nothing.
+  await window
+    .getByRole('button', { name: 'More for S02E01', exact: true })
+    .click();
+  await expect(window.getByRole('menu')).toBeVisible();
+  await window.getByText('Rope and Rust').click();
+  await expect(window.getByRole('menu')).toHaveCount(0);
+  await expect(seasonPage(window, 2)).toBeVisible();
+
   // Up to S02E02: the three not yet Watched, one of them a season back.
   await window
     .getByRole('button', { name: 'More for S02E02', exact: true })
