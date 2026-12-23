@@ -1,7 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 
-import type { EpisodeRead, EpisodeRef } from '@/types';
+import type { EpisodeRead } from '@/types';
+import {
+  makeEpisodeRead,
+  makeEpisodeRef,
+} from '@/test-support/makeEpisodeRead/makeEpisodeRead';
 import { makeEpisode } from '@/test-support/makeSeriesDetail/makeSeriesDetail';
 import { useEpisodeSkip, type EpisodeSkipOptions } from './useEpisodeSkip';
 
@@ -13,38 +17,21 @@ import { useEpisodeSkip, type EpisodeSkipOptions } from './useEpisodeSkip';
  * It writes nothing.
  */
 
-/** The show's first episode, as the read after it names it. */
-const FIRST: EpisodeRef = {
-  id: 's1e1',
-  season: 1,
-  number: 1,
-  title: null,
-  stillPath: null,
-};
-
 /** The first episode the show holds. */
-const S01E01: EpisodeRead = {
-  episode: makeEpisode(1, 1),
-  series: { id: 'harbor', title: 'Harbor & Vine' },
-  previous: null,
-  next: { id: 's1e2', season: 1, number: 2, title: null, stillPath: null },
-};
+const S01E01 = makeEpisodeRead(makeEpisode(1, 1), {
+  next: makeEpisodeRef(1, 2),
+});
 
 /** The last of season 1, with the first of season 2 after it. */
-const S01E02: EpisodeRead = {
-  episode: makeEpisode(1, 2),
-  series: { id: 'harbor', title: 'Harbor & Vine' },
-  previous: FIRST,
-  next: { id: 's2e1', season: 2, number: 1, title: null, stillPath: null },
-};
+const S01E02 = makeEpisodeRead(makeEpisode(1, 2), {
+  previous: makeEpisodeRef(1, 1),
+  next: makeEpisodeRef(2, 1),
+});
 
 /** The last episode the show holds. */
-const S02E01: EpisodeRead = {
-  episode: makeEpisode(2, 1),
-  series: { id: 'harbor', title: 'Harbor & Vine' },
-  previous: { id: 's1e2', season: 1, number: 2, title: null, stillPath: null },
-  next: null,
-};
+const S02E01 = makeEpisodeRead(makeEpisode(2, 1), {
+  previous: makeEpisodeRef(1, 2),
+});
 
 const fetchMock = vi.fn();
 let navigate: ReturnType<typeof vi.fn<EpisodeSkipOptions['navigate']>>;

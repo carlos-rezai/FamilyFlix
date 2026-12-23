@@ -23,6 +23,10 @@ import {
   serverErrorResponse,
 } from '@/test-support/fakeResponse/fakeResponse';
 import { makeMovie } from '@/test-support/makeMovie/makeMovie';
+import {
+  makeEpisodeRead,
+  makeEpisodeRef,
+} from '@/test-support/makeEpisodeRead/makeEpisodeRead';
 import { makeEpisode } from '@/test-support/makeSeriesDetail/makeSeriesDetail';
 import { makeSettings } from '@/test-support/makeSettings/makeSettings';
 import { stubMediaElement } from '@/test-support/stubMediaElement/stubMediaElement';
@@ -49,42 +53,12 @@ const FORTY_FOUR: PlaybackRead = {
 
 /** S02E03, the first the show holds, then S02E04 and S02E05, the last. */
 const READS: Record<string, EpisodeRead> = {
-  s2e3: {
-    episode: makeEpisode(2, 3),
-    series: { id: 'harbor', title: 'Harbor & Vine' },
-    previous: null,
-    next: { id: 's2e4', season: 2, number: 4, title: null, stillPath: null },
-  },
-  s2e4: {
-    episode: makeEpisode(2, 4),
-    series: { id: 'harbor', title: 'Harbor & Vine' },
-    previous: {
-      id: 's2e3',
-      season: 2,
-      number: 3,
-      title: null,
-      stillPath: null,
-    },
-    next: {
-      id: 's2e5',
-      season: 2,
-      number: 5,
-      title: 'Low Tide',
-      stillPath: null,
-    },
-  },
-  s2e5: {
-    episode: makeEpisode(2, 5),
-    series: { id: 'harbor', title: 'Harbor & Vine' },
-    previous: {
-      id: 's2e4',
-      season: 2,
-      number: 4,
-      title: null,
-      stillPath: null,
-    },
-    next: null,
-  },
+  s2e3: makeEpisodeRead(makeEpisode(2, 3), { next: makeEpisodeRef(2, 4) }),
+  s2e4: makeEpisodeRead(makeEpisode(2, 4), {
+    previous: makeEpisodeRef(2, 3),
+    next: makeEpisodeRef(2, 5, { title: 'Low Tide' }),
+  }),
+  s2e5: makeEpisodeRead(makeEpisode(2, 5), { previous: makeEpisodeRef(2, 4) }),
 };
 
 /** How S02E04's two reads answer; everything else plays. */
