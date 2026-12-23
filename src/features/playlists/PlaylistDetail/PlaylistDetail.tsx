@@ -19,14 +19,17 @@ import {
   playlistsTabPath,
 } from '@/utils';
 import { deletedPlaylistState } from '../deletedPlaylistState/deletedPlaylistState';
+import { PlaylistAddModal } from '../PlaylistAddModal/PlaylistAddModal';
 import { playlistCurrent } from '../playlistCurrent/playlistCurrent';
 import { playlistItemRow } from '../playlistItemRow/playlistItemRow';
 import { playlistMeta } from '../playlistMeta/playlistMeta';
+import { useAddTitles } from '../useAddTitles/useAddTitles';
 import { useDeletePlaylist } from '../useDeletePlaylist/useDeletePlaylist';
 import { usePlaylistDetail } from '../usePlaylistDetail/usePlaylistDetail';
 import { useRenamePlaylist } from '../useRenamePlaylist/useRenamePlaylist';
 import {
   Column,
+  Controls,
   Empty,
   EmptyBody,
   EmptyTitle,
@@ -69,7 +72,8 @@ const LANDING = playlistsTabPath();
  * playlist_, which asks first, then replaces the page with the tab, handing it
  * the playlist for the **Undo notice**. A row's ⋯ moves it
  * or takes it out. The **Loop** pill turns Loop on and off, and the sentence
- * under the rows says what it does. One that isn't there says so and leads back
+ * under the rows says what it does. _Add titles_, offered again by the empty
+ * words, opens the **Add titles dialog**. One that isn't there says so and leads back
  * to the tab.
  */
 export function PlaylistDetail() {
@@ -89,8 +93,18 @@ export function PlaylistDetail() {
 /** The playlist in whichever state its read is in. */
 function PlaylistBody({ id }: { id: string }) {
   const navigate = useNavigate();
-  const { status, data, retry, toggleLoop, rename, remove, menuItemsFor } =
-    usePlaylistDetail(id);
+  const {
+    status,
+    data,
+    retry,
+    toggleLoop,
+    rename,
+    remove,
+    holds,
+    toggleItem,
+    menuItemsFor,
+  } = usePlaylistDetail(id);
+  const { adding, addButton, startAdd, endAdd } = useAddTitles();
   const { start: startRename, modal } = useRenamePlaylist(rename);
   const { start: startDelete, modal: deleteModal } = useDeletePlaylist(() =>
     remove((before) =>
@@ -182,16 +196,24 @@ function PlaylistBody({ id }: { id: string }) {
         />
         <MetaRow>
           <Meta>{playlistMeta(data)}</Meta>
-          <LoopPill
-            type="button"
-            $on={loop}
-            aria-pressed={loop}
-            title={loopWords.tip}
-            onClick={toggleLoop}
-          >
-            <RepeatIcon size={16} />
-            <span>Loop</span>
-          </LoopPill>
+          <Controls>
+            <LoopPill
+              type="button"
+              $on={loop}
+              aria-pressed={loop}
+              title={loopWords.tip}
+              onClick={toggleLoop}
+            >
+              <RepeatIcon size={16} />
+              <span>Loop</span>
+            </LoopPill>
+            <Button
+              ref={addButton}
+              label="Add titles"
+              variant="secondary"
+              onClick={startAdd}
+            />
+          </Controls>
         </MetaRow>
         {data.items.length === 0 ? (
           <Empty>
@@ -200,6 +222,7 @@ function PlaylistBody({ id }: { id: string }) {
               Add movies, whole series or single seasons. They play in the order
               you list them.
             </EmptyBody>
+            <Button label="Add titles" onClick={startAdd} />
           </Empty>
         ) : (
           <>
@@ -225,6 +248,14 @@ function PlaylistBody({ id }: { id: string }) {
           </>
         )}
       </Column>
+      {adding ? (
+        <PlaylistAddModal
+          playlist={data}
+          holds={holds}
+          onToggle={toggleItem}
+          onClose={endAdd}
+        />
+      ) : null}
       <PlaylistNameModal {...modal} />
       <ConfirmDialog {...deleteModal} />
     </>

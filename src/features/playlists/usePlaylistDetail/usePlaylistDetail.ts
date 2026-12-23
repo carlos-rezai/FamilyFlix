@@ -21,6 +21,7 @@ import {
   savePlaylistLoop,
   type PlaylistRenaming,
 } from '../api/api';
+import { afterPress, holdsItem } from '../afterPress/afterPress';
 import {
   movePlaylistItem,
   type PlaylistMove,
@@ -54,6 +55,10 @@ export interface UsePlaylistDetailResult extends Pick<
    * has been left by then. A refusal says nothing.
    */
   remove: (onDeleted: (before: Playlist) => void) => void;
+  /** Whether the playlist holds the title, a hidden season included. */
+  holds: (item: PlaylistItem) => boolean;
+  /** Put a title in at the end, or take it out: an _Add_ toggle's press. */
+  toggleItem: (item: PlaylistItem) => void;
   /** What a row's ⋯ offers, in order. */
   menuItemsFor: (item: PlaylistItem) => PlaylistRowMenuItem[];
 }
@@ -68,7 +73,8 @@ export interface UsePlaylistDetailResult extends Pick<
  * shown is what the server holds with the edits still out laid over it, so a
  * refused one is put back, in silence, by being dropped. The saves go on after
  * the page is left. A remove, once stored, raises an **Undo notice**, and every
- * edit takes the standing one off. A rename alone shows only once stored, since
+ * edit takes the standing one off. An _Add_ toggle raises none: pressed again,
+ * it is its own undo. A rename alone shows only once stored, since
  * its dialog stands over the page until then and says why one is refused. So
  * does a delete, whose _Undo_ is the Playlists tab's to raise; an edit waiting
  * behind it is dropped.
@@ -172,6 +178,27 @@ export function usePlaylistDetail(id: string): UsePlaylistDetailResult {
     });
   };
 
+  const holds = (item: PlaylistItem) =>
+    holdsItem(shown?.playlist.items ?? [], item.ref);
+
+  const toggleItem = (item: PlaylistItem) => {
+    const add = !holds(item);
+    // The title's own row goes in with it: the server's comes with the save.
+    const apply = (detail: PlaylistDetail) =>
+      withPlaylistItems(
+        detail.items.some((row) => row.key === item.key)
+          ? detail
+          : { ...detail, items: [...detail.items, item] },
+        afterPress(detail.playlist.items, item.ref, add)
+      );
+    startEdit();
+    void run({
+      apply,
+      save: async (held) =>
+        (await savePlaylistItems(id, apply(held).playlist.items)).detail,
+    });
+  };
+
   const toggleLoop = () => {
     const withLoop = (detail: PlaylistDetail, loop: boolean) => ({
       ...detail,
@@ -239,6 +266,8 @@ export function usePlaylistDetail(id: string): UsePlaylistDetailResult {
     toggleLoop,
     rename,
     remove,
+    holds,
+    toggleItem,
     menuItemsFor,
   };
 }

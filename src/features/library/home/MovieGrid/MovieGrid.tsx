@@ -3,9 +3,9 @@ import { useNavigate } from 'react-router-dom';
 
 import { LoadMessage } from '@/components';
 import { allTitlesLabel, moviePath } from '@/utils';
+import { fetchMovieGrid } from '@/api/fetchMovieGrid/fetchMovieGrid';
 import { saveFavorite } from '@/api/saveFavorite/saveFavorite';
 import { useCardPreferences } from '@/App/useCardPreferences/useCardPreferences';
-import { fetchMovieGrid } from '../../api/api';
 import { LibraryGrid } from '../../LibraryGrid/LibraryGrid';
 import { RetryableFailure } from '../../RetryableFailure/RetryableFailure';
 import { SkeletonGrid } from '../../SkeletonGrid/SkeletonGrid';

@@ -1,3 +1,4 @@
+import type { Ref } from 'react';
 import { Link } from 'react-router-dom';
 
 import type { BusyPhase } from '@/types';
@@ -56,6 +57,7 @@ export type ButtonProps =
       onClick?: never;
       busy?: never;
       busyLabel?: never;
+      ref?: never;
     })
   | (ButtonFace & {
       to?: never;
@@ -73,6 +75,8 @@ export type ButtonProps =
        * phase; drawn once `shown`, with a shine.
        */
       busyLabel?: string;
+      /** For a caller that hands the button focus. */
+      ref?: Ref<HTMLButtonElement>;
     });
 
 /**
@@ -123,6 +127,7 @@ export function Button({
   // Busy: locked, so `onClick` cannot fire, but on the variant's own face.
   return (
     <Root
+      ref={form.ref}
       type="button"
       {...face}
       $busy={isBusy}

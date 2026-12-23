@@ -1,12 +1,14 @@
 import styled, { css } from 'styled-components';
 
+export type ModalSize = 'narrow' | 'default' | 'wide' | 'picker';
+
 /**
  * The scrim: the whole viewport, dimmed and blurred, with the card centred in
  * it. `fixed` where the prototype's frame uses `absolute; inset: 0` — the card
  * is portalled to the document body precisely so it does not sit inside a
  * scroll container, and `fixed` is what covers the viewport from there.
  */
-export const Scrim = styled.div`
+export const Scrim = styled.div<{ $size: ModalSize }>`
   position: fixed;
   inset: 0;
   z-index: 90;
@@ -16,9 +18,14 @@ export const Scrim = styled.div`
   backdrop-filter: blur(4px);
   animation: ffFade 0.18s ease;
   padding: 24px;
-`;
 
-export type ModalSize = 'narrow' | 'default' | 'wide' | 'picker';
+  /* An auto row grows to a picker's 620px, and its max-height with it. */
+  ${({ $size }) =>
+    $size === 'picker' &&
+    css`
+      grid-template-rows: minmax(0, 1fr);
+    `}
+`;
 
 const SIZES = {
   narrow: css`
@@ -145,11 +152,15 @@ export const Body = styled.div`
 /**
  * The idle face: everything the card draws without a loader. `$hidden`, under
  * one, it stays laid out, so the card keeps its size, but is unseen, unread
- * and off the Tab ring: one prop for all three.
+ * and off the Tab ring: one prop for all three. A picker's is as tall as its
+ * card, whose height is fixed, so a list can scroll inside it.
  */
-export const Face = styled.div.attrs<{ $hidden: boolean }>(({ $hidden }) => ({
-  'aria-hidden': $hidden ? 'true' : undefined,
-  inert: $hidden || undefined,
-}))`
+export const Face = styled.div.attrs<{ $hidden: boolean; $size: ModalSize }>(
+  ({ $hidden }) => ({
+    'aria-hidden': $hidden ? 'true' : undefined,
+    inert: $hidden || undefined,
+  })
+)`
   visibility: ${({ $hidden }) => ($hidden ? 'hidden' : 'visible')};
+  height: ${({ $size }) => ($size === 'picker' ? '100%' : 'auto')};
 `;

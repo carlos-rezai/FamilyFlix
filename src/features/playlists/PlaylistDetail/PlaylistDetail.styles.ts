@@ -59,6 +59,15 @@ export const Meta = styled.div`
   color: ${({ theme }) => theme.colors.textFaint};
 `;
 
+/** **Loop** and _Add titles_, together at the row's end. */
+export const Controls = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+`;
+
 /** The **Loop** switch. `$on` is its accent. */
 export const LoopPill = styled.button<{ $on: boolean }>`
   display: inline-flex;
@@ -121,7 +130,7 @@ export const EmptyTitle = styled.div`
 
 export const EmptyBody = styled.div`
   max-width: 440px;
-  margin: 0 auto;
+  margin: 0 auto 20px;
   font-family: ${({ theme }) => theme.fonts.sans};
   font-size: 15px;
   color: ${({ theme }) => theme.colors.textFaint};

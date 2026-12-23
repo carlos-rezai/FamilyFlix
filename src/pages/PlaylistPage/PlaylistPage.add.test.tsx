@@ -8,7 +8,10 @@ import PlaylistPage from './PlaylistPage';
 import { SnackbarProvider } from '@/App/SnackbarProvider/SnackbarProvider';
 import { theme } from '@/styles/theme';
 import { fakePlaylistsApi } from '@/test-support/fakePlaylistsApi/fakePlaylistsApi';
-import { okResponse } from '@/test-support/fakeResponse/fakeResponse';
+import {
+  okResponse,
+  serverErrorResponse,
+} from '@/test-support/fakeResponse/fakeResponse';
 import { makeMovie } from '@/test-support/makeMovie/makeMovie';
 import { makePlaylist } from '@/test-support/makePlaylist/makePlaylist';
 import { makeSeries } from '@/test-support/makeSeriesDetail/makeSeriesDetail';
@@ -72,6 +75,9 @@ let shows: Series[];
 /** Every read of the two lists, by url. */
 let listReads: string[];
 
+/** Stands in for the two routes' next answers, when set. */
+let listAnswer: (() => Promise<Response>) | null;
+
 /** `titles` in the order the route's `sort` puts them. */
 function sorted<T extends { title: string }>(titles: T[], sort: string | null) {
   return sort === 'a-z'
@@ -85,6 +91,7 @@ beforeEach(() => {
   films = FILMS;
   shows = SHOWS;
   listReads = [];
+  listAnswer = null;
   vi.stubGlobal(
     'fetch',
     vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
@@ -93,6 +100,9 @@ beforeEach(() => {
         'http://localhost'
       );
       const sort = searchParams.get('sort');
+      if (listAnswer !== null && /^\/api\/(movies|series)$/.test(pathname)) {
+        return listAnswer();
+      }
       if (pathname === '/api/movies') {
         listReads.push(String(input));
         return Promise.resolve(
@@ -387,6 +397,78 @@ describe('PlaylistPage: the Add titles lists', () => {
     await userEvent.clear(searchField());
     await userEvent.type(searchField(), 'zulu');
     expect(listed()).toEqual(['Zulu']);
+  });
+});
+
+describe('PlaylistPage: an Add titles list with nothing to draw', () => {
+  it('draws nothing while its read is out', async () => {
+    let land: () => void = () => undefined;
+    listAnswer = () =>
+      new Promise((resolve) => {
+        land = () =>
+          resolve(okResponse({ movies: FILMS, continueWatching: [] }));
+      });
+    await openFriday([]);
+    await userEvent.click(addTitles()[0]);
+    await userEvent.type(searchField(), 'heat');
+
+    expect(listed()).toEqual([]);
+    expect(inDialog().queryByText(/^Nothing matches/)).toBeNull();
+    expect(inDialog().queryByRole('status')).toBeNull();
+    expect(inDialog().queryByRole('progressbar')).toBeNull();
+
+    land();
+    await waitFor(() => expect(listed()).toEqual(['Heat']));
+  });
+
+  it.each([
+    [
+      'Movies',
+      'Couldn’t load your library',
+      'Something went wrong reading your movies.',
+    ],
+    [
+      'Series',
+      'Couldn’t load your series',
+      'Something went wrong reading your series.',
+    ],
+  ])(
+    'says %s could not be read, and Retry reads again',
+    async (label, title, body) => {
+      listAnswer = () => Promise.resolve(serverErrorResponse());
+      await openFriday([]);
+      await userEvent.click(addTitles()[0]);
+      await userEvent.click(tab(label));
+
+      expect(await inDialog().findByText(title)).toBeDefined();
+      expect(inDialog().getByText(body)).toBeDefined();
+
+      listAnswer = null;
+      await userEvent.click(inDialog().getByRole('button', { name: 'Retry' }));
+      await waitFor(() => expect(listed().length).toBeGreaterThan(0));
+      expect(inDialog().queryByText(title)).toBeNull();
+    }
+  );
+
+  it.each([
+    [
+      'Movies',
+      'Your library is empty',
+      'Add a movie to start filling your shelves.',
+    ],
+    ['Series', 'All series', '0 series · 0 episodes'],
+  ])('words an empty library as %s does', async (label, title, body) => {
+    films = [];
+    shows = [];
+    await openFriday([]);
+    await userEvent.click(addTitles()[0]);
+    await userEvent.click(tab(label));
+
+    expect(await inDialog().findByText(title)).toBeDefined();
+    expect(inDialog().getByText(body)).toBeDefined();
+    await userEvent.type(searchField(), 'zz');
+    expect(inDialog().getByText(title)).toBeDefined();
+    expect(inDialog().queryByText(/^Nothing matches/)).toBeNull();
   });
 });
 

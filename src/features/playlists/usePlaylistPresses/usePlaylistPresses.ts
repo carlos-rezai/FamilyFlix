@@ -3,8 +3,8 @@ import { useCallback, useRef, useState } from 'react';
 import { useBrowseLoad } from '@/hooks/useBrowseLoad/useBrowseLoad';
 import { useMarkUndo } from '@/hooks/useMarkUndo/useMarkUndo';
 import type { Playlist, PlaylistItemRef, PlaylistSummary } from '@/types';
-import { playlistItemKey } from '@/utils/playlistItemKey/playlistItemKey';
 import { fetchPlaylists, restorePlaylist, savePlaylistItems } from '../api/api';
+import { afterPress, holdsItem } from '../afterPress/afterPress';
 import { addedNotice, removedNotice } from '../playlistNotice/playlistNotice';
 
 /** One edit of a playlist, shown at once and saved in its turn. */
@@ -37,23 +37,6 @@ export interface PlaylistPresses {
   press: (tick: PlaylistTick) => void;
   /** List a playlist just made, which takes a standing **Undo notice** off. */
   addMade: (playlist: Playlist) => void;
-}
-
-const holds = (items: PlaylistItemRef[], item: PlaylistItemRef) =>
-  items.some((held) => playlistItemKey(held) === playlistItemKey(item));
-
-/** `items` after a press: added at the end, or taken out of its place. */
-function afterPress(
-  items: PlaylistItemRef[],
-  item: PlaylistItemRef,
-  add: boolean
-): PlaylistItemRef[] {
-  if (!add) {
-    return items.filter(
-      (held) => playlistItemKey(held) !== playlistItemKey(item)
-    );
-  }
-  return holds(items, item) ? items : [...items, item];
 }
 
 /**
@@ -129,7 +112,7 @@ export function usePlaylistPresses(
   const ticks = (data ?? []).map(({ playlist }) => ({
     id: playlist.id,
     name: playlist.name,
-    holds: holds(
+    holds: holdsItem(
       waiting
         .filter(({ playlistId }) => playlistId === playlist.id)
         .reduce((items, edit) => edit.apply(items), playlist.items),

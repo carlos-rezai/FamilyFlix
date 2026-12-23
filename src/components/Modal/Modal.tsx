@@ -225,7 +225,7 @@ export function Modal({
   };
 
   return createPortal(
-    <Scrim onClick={onScrimClick}>
+    <Scrim $size={size} onClick={onScrimClick}>
       <Card
         ref={cardRef}
         role={role}
@@ -236,7 +236,7 @@ export function Modal({
         $size={size}
         aria-busy={busy ? 'true' : undefined}
       >
-        <Face $hidden={busy}>
+        <Face $hidden={busy} $size={size}>
           {bare ? (
             children
           ) : (
