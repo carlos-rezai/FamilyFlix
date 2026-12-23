@@ -90,3 +90,101 @@ describe('ContinueRow', () => {
     ).toBeDefined();
   });
 });
+
+/**
+ * 87, Continue edit, Phase 2 (issue #816): the row owns the **Continue edit**,
+ * one boolean, and draws the pill and the hint.
+ */
+describe('ContinueRow: the Continue edit', () => {
+  const HINT = 'Remove titles from this row. Your progress is kept.';
+
+  const edit = () =>
+    screen.getByRole('button', { name: 'Edit Continue Watching' });
+  const done = () =>
+    screen.getByRole('button', { name: 'Done editing Continue Watching' });
+  const removes = () => screen.queryAllByRole('button', { name: /^Remove “/ });
+
+  function row(props: Partial<ContinueRowProps> = {}) {
+    return (
+      <ThemeProvider theme={theme}>
+        <ContinueRow movies={STARTED} onRemove={() => undefined} {...props} />
+      </ThemeProvider>
+    );
+  }
+
+  it('starts out of edit mode, the pill offering it, with no hint', () => {
+    render(row());
+
+    expect(edit()).toBeDefined();
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(removes()).toEqual([]);
+  });
+
+  it('puts Remove on every card and says so in a status', () => {
+    render(row());
+
+    fireEvent.click(edit());
+
+    expect(done()).toBeDefined();
+    expect(screen.getByRole('status').textContent).toBe(HINT);
+    expect(
+      removes().map((button) => button.getAttribute('aria-label'))
+    ).toEqual([
+      'Remove “Northwind” from Continue Watching',
+      'Remove “Ironclad” from Continue Watching',
+    ]);
+  });
+
+  it('goes back on Done: cards that open, no hint', () => {
+    const onOpenMovie = vi.fn();
+    render(row({ onOpenMovie }));
+    fireEvent.click(edit());
+
+    fireEvent.click(done());
+
+    expect(edit()).toBeDefined();
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(removes()).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Ironclad' }));
+    expect(onOpenMovie).toHaveBeenCalledExactlyOnceWith('a2');
+  });
+
+  it('raises onRemove with the id of the card, and opens nothing', () => {
+    const onRemove = vi.fn();
+    const onOpenMovie = vi.fn();
+    render(row({ onRemove, onOpenMovie }));
+    fireEvent.click(edit());
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Remove “Ironclad” from Continue Watching',
+      })
+    );
+
+    expect(onRemove).toHaveBeenCalledExactlyOnceWith('a2');
+    expect(onOpenMovie).not.toHaveBeenCalled();
+  });
+
+  it('draws nothing once emptied, and is still in edit mode when a card comes back', () => {
+    const { container, rerender } = render(row());
+    fireEvent.click(edit());
+
+    rerender(row({ movies: [] }));
+    expect(container.innerHTML).toBe('');
+
+    rerender(row({ movies: [STARTED[0]] }));
+    expect(done()).toBeDefined();
+    expect(screen.getByRole('status').textContent).toBe(HINT);
+    expect(removes()).toHaveLength(1);
+  });
+
+  it('draws no pill without an onRemove', () => {
+    const { rerender } = render(row());
+    expect(edit()).toBeDefined();
+
+    rerender(row({ onRemove: undefined }));
+
+    expect(screen.queryByRole('button', { name: /edit/i })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Northwind' })).toBeDefined();
+  });
+});

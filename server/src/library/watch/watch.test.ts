@@ -115,7 +115,7 @@ describe('library: markWatched', () => {
     // It starts in the in-progress set.
     expect(
       storage
-        .listMovies({ sort: 'recently-added', inProgressOnly: true })
+        .listMovies({ sort: 'recently-added', continueOnly: true })
         .map((m) => m.id)
     ).toContain(added.id);
 
@@ -123,7 +123,7 @@ describe('library: markWatched', () => {
 
     expect(
       storage
-        .listMovies({ sort: 'recently-added', inProgressOnly: true })
+        .listMovies({ sort: 'recently-added', continueOnly: true })
         .map((m) => m.id)
     ).not.toContain(added.id);
   });
@@ -281,5 +281,67 @@ describe('library: the last-watched stamp', () => {
     storage.markUnwatched(added.id);
 
     expect(storage.getMovie(added.id)?.lastWatchedAt).toBe(WATCHED_AT);
+  });
+});
+
+// --- setContinueRemoved --------------------------------------------------------
+//
+// 87, Continue edit, Phase 2 (issue #816): **Removed from Continue**, one
+// column of its own. No model carries the stamp, so it is read through the one
+// thing it changes: what `continueOnly` lists.
+
+describe('library: setContinueRemoved', () => {
+  const WATCHED = '2026-06-01T20:00:00.000Z';
+  const REMOVED = '2026-06-02T09:00:00.000Z';
+
+  /** A film watched a while on the evening of `WATCHED`, the clock then at `REMOVED`. */
+  function watchedAWhile() {
+    const storage = freshStorage();
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(WATCHED));
+    const { id } = storage.addMovie(newMovie());
+    storage.setResumePosition(id, 742);
+    vi.setSystemTime(new Date(REMOVED));
+    return { storage, id };
+  }
+
+  function inTheRow(storage: ReturnType<typeof freshStorage>): string[] {
+    return storage
+      .listMovies({ sort: 'last-watched', continueOnly: true })
+      .map((movie) => movie.id);
+  }
+
+  it('stamps the film out of the row, and clears it back in', () => {
+    const { storage, id } = watchedAWhile();
+    expect(inTheRow(storage)).toEqual([id]);
+
+    storage.setContinueRemoved(id, true);
+    expect(inTheRow(storage)).toEqual([]);
+
+    storage.setContinueRemoved(id, false);
+    expect(inTheRow(storage)).toEqual([id]);
+  });
+
+  it('leaves the film itself as it was, stamped and cleared: Last watched at, updated_at and the Resume position', () => {
+    const { storage, id } = watchedAWhile();
+    const before = storage.getMovie(id);
+    expect(before?.lastWatchedAt).toBe(WATCHED);
+    expect(before?.resumePositionSeconds).toBe(742);
+
+    storage.setContinueRemoved(id, true);
+    expect(storage.getMovie(id)).toEqual(before);
+
+    storage.setContinueRemoved(id, false);
+    expect(storage.getMovie(id)).toEqual(before);
+  });
+
+  it('stamps only the film it is given', () => {
+    const { storage, id } = watchedAWhile();
+    const other = storage.addMovie(newMovie({ title: 'Ironclad' }));
+    storage.setResumePosition(other.id, 300);
+
+    storage.setContinueRemoved(id, true);
+
+    expect(inTheRow(storage)).toEqual([other.id]);
   });
 });

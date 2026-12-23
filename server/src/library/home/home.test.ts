@@ -1057,7 +1057,7 @@ describe('library: getHome pins the continue section’s order', () => {
     expect(continueWatching).toEqual(
       storage.listMovies({
         sort: 'recently-added',
-        inProgressOnly: true,
+        continueOnly: true,
         limit: 15,
       })
     );
@@ -1181,5 +1181,110 @@ describe('library: getHome Other row', () => {
     expect(other?.movies.map((m) => m.id)).toEqual([loose.id]);
     expect(storage.getMovie(loose.id)?.genres).toEqual([]);
     expect(storage.listGenres()).toEqual([]);
+  });
+});
+
+// --- Removed from Continue -----------------------------------------------------
+//
+// 87, Continue edit, Phase 2 (issue #816): the continue section leaves out a
+// film with a stamp and no later Last watched at. The clause is the row's, not
+// In-progress's, and runs before the limit.
+
+describe('library: getHome without a film Removed from Continue', () => {
+  const REMOVED_AT = '2026-07-01T09:00:00.000Z';
+  const NEXT_EVENING = '2026-07-02T20:00:00.000Z';
+
+  function titlesInTheRow(storage: ReturnType<typeof createSqliteStorage>) {
+    return storage.getHome().continueWatching.map((m) => m.title);
+  }
+
+  /** Stamps `id` with the clock held at `REMOVED_AT`. */
+  function removeAt(
+    storage: ReturnType<typeof createSqliteStorage>,
+    id: string
+  ): void {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(REMOVED_AT));
+    storage.setContinueRemoved(id, true);
+  }
+
+  it('leaves the film out and keeps the others in their order', () => {
+    const storage = freshStorage();
+    storage.addMovie(started('Alpha', '2026-06-01T00:00:00.000Z'));
+    const bravo = storage.addMovie(
+      started('Bravo', '2026-06-02T00:00:00.000Z')
+    );
+    storage.addMovie(started('Charlie', '2026-06-03T00:00:00.000Z'));
+
+    removeAt(storage, bravo.id);
+
+    expect(titlesInTheRow(storage)).toEqual(['Charlie', 'Alpha']);
+  });
+
+  it('brings it back, first in the row, after its next Watch tick', () => {
+    const storage = freshStorage();
+    const alpha = storage.addMovie(
+      started('Alpha', '2026-06-01T00:00:00.000Z')
+    );
+    storage.addMovie(started('Bravo', '2026-06-02T00:00:00.000Z'));
+    removeAt(storage, alpha.id);
+    expect(titlesInTheRow(storage)).toEqual(['Bravo']);
+
+    vi.setSystemTime(new Date(NEXT_EVENING));
+    storage.setResumePosition(alpha.id, 900);
+
+    expect(titlesInTheRow(storage)).toEqual(['Alpha', 'Bravo']);
+  });
+
+  it('keeps a film with no Last watched at out until its first Watch tick', () => {
+    const storage = freshStorage();
+    // Known only by its Sheet resume point: a position and no stamp.
+    const sheet = storage.addMovie(
+      newMovie({ title: 'From the sheet', resumePositionSeconds: 600 })
+    );
+    expect(titlesInTheRow(storage)).toEqual(['From the sheet']);
+
+    removeAt(storage, sheet.id);
+    expect(titlesInTheRow(storage)).toEqual([]);
+
+    vi.setSystemTime(new Date(NEXT_EVENING));
+    storage.setResumePosition(sheet.id, 700);
+    expect(titlesInTheRow(storage)).toEqual(['From the sheet']);
+  });
+
+  it('lets the 16th film in when one of the 15 is removed', () => {
+    const storage = freshStorage();
+    seedInProgress(storage, 16);
+    const [newest] = storage.getHome().continueWatching;
+    expect(newest.title).toBe('Started 16');
+    expect(titlesInTheRow(storage)).not.toContain('Started 01');
+
+    removeAt(storage, newest.id);
+
+    const titles = titlesInTheRow(storage);
+    expect(titles).toHaveLength(15);
+    expect(titles).not.toContain('Started 16');
+    expect(titles).toContain('Started 01');
+  });
+
+  it('keeps the film In-progress everywhere else: its record, its genre row and Unwatched first', () => {
+    const storage = freshStorage();
+    const alpha = storage.addMovie(
+      started('Alpha', '2026-06-01T00:00:00.000Z', { genres: ['Drama'] })
+    );
+    storage.addMovie(newMovie({ title: 'Seen', watched: true }));
+    storage.addMovie(newMovie({ title: 'Fresh' }));
+
+    removeAt(storage, alpha.id);
+
+    expect(storage.getMovie(alpha.id)?.status).toBe('in-progress');
+    const { rows, continueWatching } = storage.getHome();
+    expect(continueWatching).toEqual([]);
+    expect(rows[0].movies.map((m) => [m.title, m.status])).toEqual([
+      ['Alpha', 'in-progress'],
+    ]);
+    expect(
+      storage.listMovies({ sort: 'unwatched-first' }).map((m) => m.title)
+    ).toEqual(['Fresh', 'Alpha', 'Seen']);
   });
 });

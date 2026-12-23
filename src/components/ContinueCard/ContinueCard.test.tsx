@@ -303,3 +303,83 @@ describe('ContinueCard: a poster that fails to load', () => {
     expect(container.querySelector(`img[src="${MISSING_POSTER}"]`)).toBeNull();
   });
 });
+
+/**
+ * 87, Continue edit, Phase 2 (issue #816): while its row is edited the card is
+ * inert, and _Remove_, in the play badge's place, is its only control.
+ */
+describe('ContinueCard: while its row is edited', () => {
+  function renderEditing({ onOpen = vi.fn(), onRemove = vi.fn() } = {}) {
+    const { container } = render(
+      <ThemeProvider theme={theme}>
+        <ContinueCard
+          movie={movie}
+          onOpen={onOpen}
+          editing
+          onRemove={onRemove}
+        />
+      </ThemeProvider>
+    );
+    const root = container.firstElementChild;
+    if (root === null) throw new Error('the card draws nothing');
+    return { root, onOpen, onRemove };
+  }
+
+  const remove = () =>
+    screen.getByRole('button', {
+      name: 'Remove “Comet Season” from Continue Watching',
+    });
+
+  it('has Remove as its only control', () => {
+    const { root } = renderEditing();
+
+    expect(screen.getAllByRole('button')).toEqual([remove()]);
+    expect(remove().getAttribute('title')).toBe(
+      'Remove from Continue Watching'
+    );
+    expect(root.hasAttribute('role')).toBe(false);
+    expect(root.hasAttribute('tabindex')).toBe(false);
+    expect(root.hasAttribute('aria-label')).toBe(false);
+  });
+
+  it('opens nothing by press or by key', () => {
+    const { root, onOpen } = renderEditing();
+    expect(remove()).toBeTruthy();
+
+    fireEvent.click(root);
+    fireEvent.click(screen.getByText('Comet Season'));
+    fireEvent.keyDown(root, { key: 'Enter' });
+    fireEvent.keyDown(root, { key: ' ' });
+
+    expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  it('calls only onRemove when Remove is pressed', () => {
+    const { onOpen, onRemove } = renderEditing();
+
+    fireEvent.click(remove());
+
+    expect(onRemove).toHaveBeenCalledTimes(1);
+    expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  it('gives its poster no pointer, so it never lifts, and Remove its own', () => {
+    const { root } = renderEditing();
+    const tile = root.firstElementChild;
+    if (tile === null) throw new Error('the card has no tile');
+
+    expect(resolvedStyle(tile)['pointer-events']).toBe('none');
+    expect(resolvedStyle(remove())['pointer-events']).toBe('auto');
+  });
+
+  it('still shows the title, the resume label and the progress', () => {
+    renderEditing();
+
+    expect(remove()).toBeTruthy();
+    expect(screen.getByText('Comet Season')).toBeTruthy();
+    expect(screen.getByText('Resume · 1:13 of 1:55')).toBeTruthy();
+    expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe(
+      '64'
+    );
+  });
+});

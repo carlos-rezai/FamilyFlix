@@ -43,6 +43,15 @@ function atVersion14(dbPath: string): void {
     db.prepare('ALTER TABLE episodes DROP COLUMN video_quality').run();
     // And migration 18's.
     db.prepare('DROP TABLE IF EXISTS fill_records').run();
+    // And migration 19's, where they are there.
+    for (const table of ['movies', 'series']) {
+      const columns = db.pragma(`table_info(${table})`) as { name: string }[];
+      if (columns.some((c) => c.name === 'continue_removed_at')) {
+        db.prepare(
+          `ALTER TABLE ${table} DROP COLUMN continue_removed_at`
+        ).run();
+      }
+    }
     db.pragma('user_version = 14');
   } finally {
     db.close();

@@ -66,6 +66,15 @@ function atVersion15(dbPath: string): void {
     db.prepare('ALTER TABLE episodes DROP COLUMN video_quality').run();
     // And migration 18's.
     db.prepare('DROP TABLE IF EXISTS fill_records').run();
+    // And migration 19's, where they are there.
+    for (const table of ['movies', 'series']) {
+      const columns = db.pragma(`table_info(${table})`) as { name: string }[];
+      if (columns.some((c) => c.name === 'continue_removed_at')) {
+        db.prepare(
+          `ALTER TABLE ${table} DROP COLUMN continue_removed_at`
+        ).run();
+      }
+    }
     db.pragma('user_version = 15');
   } finally {
     db.close();
@@ -81,10 +90,10 @@ function scannedAt(db: SqliteDatabase): Record<string, string | null> {
 }
 
 describe('db: migration 16, a folder’s scanned_at', () => {
-  it('lands a fresh database at version 18 with a nullable TEXT scanned_at', () => {
+  it('lands a fresh database at version 19 with a nullable TEXT scanned_at', () => {
     const db = track(openDatabase(':memory:'));
 
-    expect(Number(db.pragma('user_version', { simple: true }))).toBe(18);
+    expect(Number(db.pragma('user_version', { simple: true }))).toBe(19);
     expect(columnsOf(db)).toContainEqual(
       expect.objectContaining({ name: 'scanned_at', type: 'TEXT', notnull: 0 })
     );
@@ -96,7 +105,7 @@ describe('db: migration 16, a folder’s scanned_at', () => {
 
     const db = track(openDatabase(dbPath));
 
-    expect(Number(db.pragma('user_version', { simple: true }))).toBe(18);
+    expect(Number(db.pragma('user_version', { simple: true }))).toBe(19);
     expect(scannedAt(db)).toEqual({
       films: FILMS_ADDED,
       shows: SHOWS_ADDED,

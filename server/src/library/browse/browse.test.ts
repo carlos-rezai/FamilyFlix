@@ -360,7 +360,7 @@ describe('library: listMovies filters', () => {
       })
     );
 
-    const list = storage.listMovies({ sort: 'a-z', inProgressOnly: true });
+    const list = storage.listMovies({ sort: 'a-z', continueOnly: true });
 
     expect(list.map((m) => m.title)).toEqual(['Resuming']);
   });

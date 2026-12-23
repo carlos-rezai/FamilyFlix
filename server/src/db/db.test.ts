@@ -43,10 +43,10 @@ const EXPECTED_GENRES = [
   'Crime',
 ];
 
-// The version a fresh database migrates to: migration 18, the
-// `fill_records` table (issue #743). Every "at the latest version" assertion
+// The version a fresh database migrates to: migration 19, the
+// `continue_removed_at` columns (issue #816). Every "at the latest version" assertion
 // reads it, so the next migration moves one number rather than ten.
-const LATEST_VERSION = 18;
+const LATEST_VERSION = 19;
 
 // What migration #5 adds, by table: the three columns a Sync writes on a movie
 // and a series, and the episode's still. Additive, nullable, nothing seeded.
@@ -331,7 +331,25 @@ function dropMigration17(db: TestDb): void {
  * exists, so every wind-back reads the same before #18 is written as after.
  */
 function dropMigration18(db: TestDb): void {
+  // Every wind-back to before #18 is also one to before #19.
+  dropMigration19(db);
   db.prepare('DROP TABLE IF EXISTS fill_records').run();
+}
+
+/**
+ * What migration #19 added, dropped: `continue_removed_at` on movies and
+ * series, only where it exists, so every wind-back reads the same before #19
+ * is written as after.
+ */
+function dropMigration19(db: TestDb): void {
+  for (const table of ['movies', 'series']) {
+    if (
+      tableNames(db).includes(table) &&
+      columnNames(db, table).includes('continue_removed_at')
+    ) {
+      db.prepare(`ALTER TABLE ${table} DROP COLUMN continue_removed_at`).run();
+    }
+  }
 }
 
 /**
@@ -497,6 +515,7 @@ function v4Columns(db: TestDb, table: keyof typeof MIGRATION_5_COLUMNS) {
     'video_folder_id',
     'still_source',
     'video_quality',
+    'continue_removed_at',
   ];
   return columnNames(db, table).filter((column) => !added.includes(column));
 }

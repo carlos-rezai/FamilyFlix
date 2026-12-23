@@ -1546,3 +1546,94 @@ describe('MovieRows: the Other row', () => {
     expect(screen.queryByRole('region', { name: 'Other movies' })).toBeNull();
   });
 });
+
+/**
+ * 87, Continue edit, Phase 2 (issue #816): a removal wired from the card to the
+ * film's route, and the home read again behind the **Skeleton latch**.
+ */
+describe('MovieRows: removing a film from Continue Watching', () => {
+  /** Two films in the row, the save answered by `onSave`, later reads by `later`. */
+  function serveRemoval(onSave: () => Promise<Response>, later: Movie[]) {
+    let reads = 0;
+    fetchMock.mockImplementation((input) => {
+      const url = String(input);
+      if (url.includes('/api/home')) {
+        reads += 1;
+        return Promise.resolve(
+          okResponse(homePayload(LIBRARY, reads === 1 ? IN_PROGRESS : later))
+        );
+      }
+      if (url.endsWith('/continue-removed')) {
+        return onSave();
+      }
+      return Promise.reject(new Error(`Unexpected request: ${url}`));
+    });
+  }
+
+  const continueRow = () =>
+    within(screen.getByRole('region', { name: 'Continue Watching' }));
+
+  function removeNorthwind() {
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Edit Continue Watching' })
+    );
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Remove “Northwind” from Continue Watching',
+      })
+    );
+  }
+
+  it('saves it to the film’s route, then reads the home again with the screen kept', async () => {
+    let answer: (response: Response) => void = () => undefined;
+    serveRemoval(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+      [IN_PROGRESS[1]]
+    );
+    renderRows();
+    await findGenreHeading('Action');
+
+    removeNorthwind();
+
+    expect(continueRow().queryByText('Northwind')).toBeNull();
+    expect(continueRow().getByText('Quiet Harbor')).toBeDefined();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const [url, init] = fetchMock.mock.calls[1];
+    expect(String(url)).toBe('/api/movies/a1/continue-removed');
+    expect(init?.method).toBe('POST');
+    expect(JSON.parse(String(init?.body))).toEqual({ value: true });
+
+    await act(async () => answer(okResponse({ value: true })));
+
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(String(fetchMock.mock.calls[2][0])).toContain('/api/home');
+    expect(
+      screen.queryByRole('status', { name: 'Loading your library' })
+    ).toBeNull();
+    expect(continueRow().queryByText('Northwind')).toBeNull();
+    // Still in edit mode, and the film still in its genre row.
+    expect(
+      screen.getByRole('button', { name: 'Done editing Continue Watching' })
+    ).toBeDefined();
+    expect(
+      within(screen.getByRole('region', { name: 'Action' })).getAllByText(
+        'Northwind'
+      ).length
+    ).toBeGreaterThan(0);
+  });
+
+  it('puts the card back when the save is refused', async () => {
+    serveRemoval(() => Promise.resolve(serverErrorResponse()), IN_PROGRESS);
+    renderRows();
+    await findGenreHeading('Action');
+
+    removeNorthwind();
+    expect(continueRow().queryByText('Northwind')).toBeNull();
+
+    expect(await continueRow().findByText('Northwind')).toBeDefined();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+});

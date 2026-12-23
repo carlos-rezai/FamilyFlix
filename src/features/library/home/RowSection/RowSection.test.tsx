@@ -16,6 +16,7 @@ function renderSection(
         titleSize={props.titleSize ?? 22}
         icon={props.icon}
         action={props.action}
+        beside={props.beside}
       >
         {props.children ?? <div>row body</div>}
       </RowSection>
@@ -223,5 +224,41 @@ describe('RowSection — the optional leading icon', () => {
 
     expect(mark.parentElement).toBe(heading);
     expect(getComputedStyle(heading).color).toBe('rgb(243, 236, 224)');
+  });
+});
+
+/** 87, Continue edit, Phase 2 (issue #816): the slot right after the heading. */
+describe('RowSection: the optional slot beside the heading', () => {
+  it('draws it after the heading and before the action, outside the heading', () => {
+    renderSection({
+      title: 'Continue Watching',
+      beside: <button type="button">Edit</button>,
+      action: <button type="button">View all 214</button>,
+    });
+
+    const heading = screen.getByRole('heading', { name: 'Continue Watching' });
+    const beside = screen.getByRole('button', { name: 'Edit' });
+    const action = screen.getByRole('button', { name: 'View all 214' });
+
+    expect(heading.contains(beside)).toBe(false);
+    expect(comesBefore(heading, beside)).toBe(true);
+    expect(comesBefore(beside, action)).toBe(true);
+    expect(comesBefore(action, screen.getByText('row body'))).toBe(true);
+  });
+
+  it('adds nothing to the header of a row without it', () => {
+    const withSlot = renderSection({
+      beside: <button type="button">Edit</button>,
+    });
+    expect(screen.getByRole('button', { name: 'Edit' })).toBeDefined();
+    withSlot.unmount();
+
+    renderSection({ action: <button type="button">View all 214</button> });
+
+    const heading = screen.getByRole('heading', { name: 'Action' });
+    expect(Array.from(heading.parentElement?.children ?? [])).toEqual([
+      heading,
+      screen.getByRole('button', { name: 'View all 214' }),
+    ]);
   });
 });
