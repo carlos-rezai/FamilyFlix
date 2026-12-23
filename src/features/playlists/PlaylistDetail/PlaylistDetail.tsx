@@ -56,7 +56,7 @@ const LANDING = playlistsTabPath();
  * while it holds nothing. _Play_, beside the name, runs the **Playlist queue**
  * from the top, or _Resume · 3 of 9_ from its **Playlist cursor**, and is
  * absent while the queue is empty. The row the playlist is on says so.
- * The **Loop** pill turns Loop on and off, and the sentence under the rows says
+ * A row's ⋯ moves it or takes it out. The **Loop** pill turns Loop on and off, and the sentence under the rows says
  * what it does. One that isn't there says so and leads back to the tab.
  */
 export function PlaylistDetail() {
@@ -68,7 +68,7 @@ export function PlaylistDetail() {
   return (
     <>
       <BackButton onClick={goBack} label={BACK_LABEL} />
-      <PlaylistBody id={id} />
+      <PlaylistBody key={id} id={id} />
     </>
   );
 }
@@ -76,7 +76,8 @@ export function PlaylistDetail() {
 /** The playlist in whichever state its read is in. */
 function PlaylistBody({ id }: { id: string }) {
   const navigate = useNavigate();
-  const { status, data, retry, toggleLoop } = usePlaylistDetail(id);
+  const { status, data, retry, toggleLoop, menuItemsFor } =
+    usePlaylistDetail(id);
 
   if (status === 'loading') {
     return null;
@@ -166,7 +167,11 @@ function PlaylistBody({ id }: { id: string }) {
                 );
                 return (
                   <li key={item.key}>
-                    <PlaylistItemRow item={row} onOpen={() => navigate(path)} />
+                    <PlaylistItemRow
+                      item={row}
+                      menuItems={menuItemsFor(item)}
+                      onOpen={() => navigate(path)}
+                    />
                   </li>
                 );
               })}

@@ -23,6 +23,7 @@ import type {
   NewPlaylist,
   NewSeries,
   NewSubtitle,
+  Playlist,
   PlaylistCursor,
   PlaylistDetail,
   PlaylistItemRef,
@@ -87,6 +88,7 @@ import {
   createPlaylists,
   type PlaylistItemsSaving,
   type PlaylistMaking,
+  type PlaylistRestoring,
 } from './playlists/playlists';
 
 export type { MovieEnrichment, TitleSource } from './enrich/enrich';
@@ -653,6 +655,12 @@ export interface LibraryStorage {
    * library doesn't hold is refused.
    */
   savePlaylistItems(id: string, items: PlaylistItemRef[]): PlaylistItemsSaving;
+  /**
+   * Put a whole **Playlist** back as it was, order, cursor and stamps, in one
+   * transaction, leaving out a title deleted meanwhile. Nothing is written for
+   * an id not held or a name another playlist has.
+   */
+  restorePlaylist(whole: Playlist): PlaylistRestoring;
   /** Turn a playlist's **Loop** on or off: `false` for an id not held. */
   savePlaylistLoop(id: string, loop: boolean): boolean;
   /**
@@ -855,6 +863,7 @@ export function createSqliteStorage(dbPath: string): LibraryStorage {
     getPlaylist: playlists.getPlaylist,
     addPlaylist: playlists.addPlaylist,
     savePlaylistItems: playlists.savePlaylistItems,
+    restorePlaylist: playlists.restorePlaylist,
     savePlaylistLoop: playlists.savePlaylistLoop,
     savePlaylistCursor: playlists.savePlaylistCursor,
     reset() {

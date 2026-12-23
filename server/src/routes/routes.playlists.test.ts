@@ -1418,6 +1418,38 @@ describe('PUT /api/playlists/:id', () => {
     expect(started(await read())).toBe(true);
   });
 
+  it('has no cursor to keep once its title is out: adding that again does not start it', async () => {
+    const { heat, ronin, first, second, friday, edit, read } =
+      await startedFriday();
+
+    await edit([ronin, heat, second]);
+
+    const { playlist } = await read();
+    expect(playlist.cursor).toBeNull();
+    expect(playlist.lastPlayedAt).toBe(friday.playlist.lastPlayedAt);
+    await edit([ronin, heat, second, first]);
+    expect(started(await read())).toBe(false);
+  });
+
+  it('keeps the place on a season that is only hidden, through an edit', async () => {
+    const { storage, seriesId, heat, first, second, friday, edit, read } =
+      await startedFriday();
+    emptySeason(storage, seriesId, 1);
+
+    await edit([first, heat, second]);
+
+    expect((await read()).playlist.cursor).toEqual(friday.playlist.cursor);
+  });
+
+  it('answers a playlist not held with a 404', async () => {
+    const { baseUrl, friday } = await startedFriday();
+
+    await expectRefusal(
+      await putBack(baseUrl, 'gone', { ...friday.playlist, id: 'gone' }),
+      404
+    );
+  });
+
   it('puts back Loop and when it was last played', async () => {
     const { baseUrl, id, friday, read } = await startedFriday();
     await post(`${baseUrl}/api/playlists/${id}/loop`, false);

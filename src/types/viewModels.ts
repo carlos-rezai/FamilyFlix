@@ -323,6 +323,14 @@ export interface PlaylistCardPlaylist {
   collage: PosterCollageTile[];
 }
 
+/** One item of a `PlaylistItemRow`'s ⋯. */
+export interface PlaylistRowMenuItem {
+  label: string;
+  /** Drawn, but not usable now: _Move up_ on the first row. */
+  disabled?: boolean;
+  onSelect: () => void;
+}
+
 /** The view model a `PlaylistItemRow` renders from. */
 export interface PlaylistItemRowItem {
   /** From 1. */

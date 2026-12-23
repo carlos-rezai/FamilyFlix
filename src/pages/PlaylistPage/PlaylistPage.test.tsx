@@ -356,7 +356,7 @@ describe('PlaylistPage: Play', () => {
   it('isn’t drawn when the titles hold nothing to play', async () => {
     await renderWith([]);
 
-    expect(screen.getByRole('button', { name: /Ronin/ })).toBeDefined();
+    expect(screen.getByRole('button', { name: /^Ronin/ })).toBeDefined();
     expect(playButton()).toBeNull();
   });
 });

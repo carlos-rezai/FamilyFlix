@@ -442,6 +442,23 @@ describe('PlaylistPage: Undo', () => {
     expect(undos()).toEqual([]);
   });
 
+  it('is saved before a Loop pressed after it, which it does not reverse', async () => {
+    await openFriday([HEAT, RONIN]);
+    await removeHeat();
+    api.hold();
+
+    await userEvent.click(undos()[0]);
+    await userEvent.click(screen.getByRole('button', { name: 'Loop' }));
+
+    await waitFor(() => expect(api.held).toHaveLength(1));
+    expect(api.held[0].to).toBe('PUT /api/playlists/fri');
+    await api.acceptAll();
+    expect(order()).toEqual(['Heat', 'Ronin']);
+    expect(
+      screen.getByRole('button', { name: 'Loop' }).getAttribute('aria-pressed')
+    ).toBe('true');
+  });
+
   it('leaves the page as it was, in silence, when refused', async () => {
     await openFriday([HEAT, RONIN]);
     await removeHeat();

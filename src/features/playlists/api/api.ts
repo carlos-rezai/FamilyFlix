@@ -19,21 +19,37 @@ export async function fetchPlaylists(): Promise<PlaylistSummary[]> {
   return (await response.json()) as PlaylistSummary[];
 }
 
+/** `PUT` a body as JSON. Rejects on anything but a 2xx. */
+async function putJson(endpoint: string, body: unknown): Promise<Response> {
+  const response = await fetch(endpoint, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) {
+    throw new Error(`PUT ${endpoint} failed: ${response.status}`);
+  }
+  return response;
+}
+
 /** Write a playlist's whole list of items. Rejects on anything but a 2xx. */
 export async function savePlaylistItems(
   id: string,
   items: PlaylistItemRef[]
 ): Promise<PlaylistItemsAnswer> {
   const endpoint = `${PLAYLISTS_ENDPOINT}/${encodeURIComponent(id)}/items`;
-  const response = await fetch(endpoint, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ items }),
-  });
-  if (!response.ok) {
-    throw new Error(`PUT ${endpoint} failed: ${response.status}`);
-  }
+  const response = await putJson(endpoint, { items });
   return (await response.json()) as PlaylistItemsAnswer;
+}
+
+/**
+ * Put a whole playlist back, for an _Undo_, answering it as stored: a title
+ * deleted meanwhile is left out. Rejects on anything but a 2xx.
+ */
+export async function restorePlaylist(whole: Playlist): Promise<Playlist> {
+  const endpoint = `${PLAYLISTS_ENDPOINT}/${encodeURIComponent(whole.id)}`;
+  const response = await putJson(endpoint, whole);
+  return (await response.json()) as Playlist;
 }
 
 /**

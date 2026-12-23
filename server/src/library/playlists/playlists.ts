@@ -33,13 +33,25 @@ export type PlaylistItemsSaving =
   /** An item names a movie or a series the library doesn't hold. */
   | { kind: 'unknown-title' };
 
+/** What putting a **Playlist** back came to; only `restored` wrote anything. */
+export type PlaylistRestoring =
+  | { kind: 'restored'; playlist: Playlist }
+  | { kind: 'unknown-playlist' }
+  /** Another playlist has taken the name, whatever its case. */
+  | { kind: 'name-taken' };
+
 /** The playlists slice: the household's named, ordered lists of titles. */
 export interface PlaylistsRepository {
   listPlaylists(): PlaylistSummary[];
   getPlaylist(id: string): PlaylistDetail | null;
   addPlaylist(input: NewPlaylist): PlaylistMaking;
-  /** The whole list, in order, in place of the one it had. */
+  /**
+   * The whole list, in order, in place of the one it had. Taking out the title
+   * the **Playlist cursor** is on clears it.
+   */
   savePlaylistItems(id: string, items: PlaylistItemRef[]): PlaylistItemsSaving;
+  /** The whole playlist as it was, less any title deleted meanwhile. */
+  restorePlaylist(whole: Playlist): PlaylistRestoring;
   /** Turns **Loop** on or off; `false` for a playlist not held. */
   savePlaylistLoop(id: string, loop: boolean): boolean;
   /** Stamps last played at too; `false` for a playlist not held. */
@@ -191,7 +203,7 @@ export function createPlaylists(db: SqliteDatabase): PlaylistsRepository {
        AND (@season IS NULL OR season_number = @season)
      ORDER BY season_number, episode_number`
   );
-  const selectNames = db.prepare('SELECT name FROM playlists');
+  const selectNames = db.prepare('SELECT id, name FROM playlists');
   const selectMovie = db.prepare('SELECT 1 FROM movies WHERE id = ?');
   const selectSeries = db.prepare('SELECT 1 FROM series WHERE id = ?');
   const insert = db.prepare(
@@ -210,6 +222,17 @@ export function createPlaylists(db: SqliteDatabase): PlaylistsRepository {
   const updateCursor = db.prepare(
     `UPDATE playlists
      SET cursor_item_key = ?, cursor_episode_id = ?, last_played_at = ?
+     WHERE id = ?`
+  );
+  const clearCursor = db.prepare(
+    `UPDATE playlists
+     SET cursor_item_key = NULL, cursor_episode_id = NULL
+     WHERE id = ?`
+  );
+  const updateWhole = db.prepare(
+    `UPDATE playlists
+     SET name = ?, loop = ?, cursor_item_key = ?, cursor_episode_id = ?,
+       last_played_at = ?, continue_removed_at = ?
      WHERE id = ?`
   );
 
@@ -301,9 +324,10 @@ export function createPlaylists(db: SqliteDatabase): PlaylistsRepository {
       ? selectMovie.get(item.movieId)
       : selectSeries.get(item.seriesId)) !== undefined;
 
-  const nameTaken = (name: string): boolean =>
-    (selectNames.all() as Array<{ name: string }>).some(
-      (held) => folded(held.name) === folded(name)
+  /** Whether a playlist other than `ownId`'s has the name. */
+  const nameTaken = (name: string, ownId?: string): boolean =>
+    (selectNames.all() as Array<{ id: string; name: string }>).some(
+      (held) => held.id !== ownId && folded(held.name) === folded(name)
     );
 
   // The checks and the write in one transaction, so no title goes and no name
@@ -334,7 +358,38 @@ export function createPlaylists(db: SqliteDatabase): PlaylistsRepository {
       const { playlist: before } = toSummary(held);
       deleteItems.run(id);
       insertItems(id, items);
-      return { kind: 'saved', before, detail: toDetail(held) };
+      if (
+        !items.some((item) => playlistItemKey(item) === held.cursor_item_key)
+      ) {
+        clearCursor.run(id);
+      }
+      const detail = toDetail(selectOne.get(id) as PlaylistRow);
+      return { kind: 'saved', before, detail };
+    }
+  );
+
+  const restorePlaylist = db.transaction(
+    (whole: Playlist): PlaylistRestoring => {
+      const { id, name, loop, items, cursor } = whole;
+      if (selectOne.get(id) === undefined) {
+        return { kind: 'unknown-playlist' };
+      }
+      if (nameTaken(name, id)) {
+        return { kind: 'name-taken' };
+      }
+      updateWhole.run(
+        name,
+        loop ? 1 : 0,
+        cursor?.itemKey ?? null,
+        cursor?.episodeId ?? null,
+        whole.lastPlayedAt,
+        whole.continueRemovedAt,
+        id
+      );
+      deleteItems.run(id);
+      insertItems(id, items.filter(holds));
+      const { playlist } = toSummary(selectOne.get(id) as PlaylistRow);
+      return { kind: 'restored', playlist };
     }
   );
 
@@ -348,6 +403,9 @@ export function createPlaylists(db: SqliteDatabase): PlaylistsRepository {
     },
     savePlaylistItems(id, items) {
       return savePlaylistItems(id, items);
+    },
+    restorePlaylist(whole) {
+      return restorePlaylist(whole);
     },
     savePlaylistLoop(id, loop) {
       return updateLoop.run(loop ? 1 : 0, id).changes > 0;

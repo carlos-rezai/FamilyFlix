@@ -1,13 +1,32 @@
-import styled from 'styled-components';
+import styled, { css } from 'styled-components';
 
+import { IconButton } from '@/primitives';
 import {
   cardFocus,
   cardLift,
 } from '@/styles/interactionStates/interactionStates';
+import { Menu } from '../Menu/Menu';
+import { Panel } from '../Menu/Menu.styles';
 
-/** The row: a **Card**, as the Episode row is, edged when it is the current one. */
-export const Root = styled.div<{ $current: boolean }>`
+/**
+ * The row while its menu is open, as the Episode row's: the lift held off, so
+ * the panel stays where it was pressed.
+ */
+const heldDown = css`
+  &:hover,
+  &:active {
+    transform: none;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  }
+`;
+
+/**
+ * The row: a **Card**, as the Episode row is, edged when it is the current one.
+ * It stands above its neighbours while its menu is open.
+ */
+export const Root = styled.div<{ $current: boolean; $menuOpen: boolean }>`
   position: relative;
+  z-index: ${({ $menuOpen }) => ($menuOpen ? 20 : 0)};
   display: flex;
   align-items: center;
   gap: 16px;
@@ -20,6 +39,7 @@ export const Root = styled.div<{ $current: boolean }>`
   cursor: pointer;
 
   ${cardLift}
+  ${({ $menuOpen }) => ($menuOpen ? heldDown : '')}
   ${cardFocus}
 `;
 
@@ -92,4 +112,25 @@ export const Tag = styled.span`
   font-weight: 600;
   letter-spacing: 0.4px;
   color: ${({ theme }) => theme.colors.textDim};
+`;
+
+/** Holds the ⋯, and keeps its clicks and keys from the row. */
+export const Controls = styled.div`
+  flex: 0 0 auto;
+`;
+
+/** The ⋯'s menu: 240px at least, 6px under it. */
+export const RowMenu = styled(Menu)`
+  ${Panel} {
+    top: calc(100% + 6px);
+    min-width: 240px;
+  }
+`;
+
+/** The ⋯, filled while its menu is open. */
+export const MoreButton = styled(IconButton)`
+  &[aria-expanded='true'] {
+    background: ${({ theme }) => theme.colors.surface};
+    color: ${({ theme }) => theme.colors.textDim};
+  }
 `;

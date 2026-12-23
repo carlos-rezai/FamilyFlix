@@ -1,15 +1,19 @@
 import { useCallback, useRef, useState } from 'react';
 
 import { useBrowseLoad } from '@/hooks/useBrowseLoad/useBrowseLoad';
+import { useMarkUndo } from '@/hooks/useMarkUndo/useMarkUndo';
 import type { Playlist, PlaylistItemRef, PlaylistSummary } from '@/types';
 import { playlistItemKey } from '@/utils/playlistItemKey/playlistItemKey';
-import { fetchPlaylists, savePlaylistItems } from '../api/api';
+import { fetchPlaylists, restorePlaylist, savePlaylistItems } from '../api/api';
+import { addedNotice, removedNotice } from '../playlistNotice/playlistNotice';
 
-/** One press on a playlist's row: the title put in it, or taken out. */
-interface Press {
+/** One edit of a playlist, shown at once and saved in its turn. */
+interface Edit {
   playlistId: string;
-  item: PlaylistItemRef;
-  add: boolean;
+  /** The playlist's items as the edit leaves them. */
+  apply: (items: PlaylistItemRef[]) => PlaylistItemRef[];
+  /** Saves it over the items as stored, and answers what is stored then. */
+  save: (stored: PlaylistItemRef[]) => Promise<Listed>;
 }
 
 /** All a menu needs of a playlist's read: one just made has no more yet. */
@@ -26,9 +30,12 @@ export interface PlaylistTick {
 export interface PlaylistPresses {
   /** Every playlist, in the order made; none until the read lands. */
   ticks: PlaylistTick[];
-  /** Put the title in a playlist, or take it out: the tick's other side. */
+  /**
+   * Put the title in a playlist, or take it out: the tick's other side. Once
+   * stored, an **Undo notice** offers to put the whole playlist back.
+   */
   press: (tick: PlaylistTick) => void;
-  /** List a playlist just made. */
+  /** List a playlist just made, which takes a standing **Undo notice** off. */
   addMade: (playlist: Playlist) => void;
 }
 
@@ -38,7 +45,8 @@ const holds = (items: PlaylistItemRef[], item: PlaylistItemRef) =>
 /** `items` after a press: added at the end, or taken out of its place. */
 function afterPress(
   items: PlaylistItemRef[],
-  { item, add }: Press
+  item: PlaylistItemRef,
+  add: boolean
 ): PlaylistItemRef[] {
   if (!add) {
     return items.filter(
@@ -49,23 +57,34 @@ function afterPress(
 }
 
 /**
- * The playlists as one title's **Playlist button** ticks them. A press shows at
- * once and its save, the whole list, waits for the one before it. What is shown
- * is what the server holds with the presses still out laid over it, so a
- * refused one is put back by being dropped, and the next save is worked out
- * from the list as stored. The saves go on after the page is left. A refused
- * read lists nothing, in silence.
+ * The playlists as one title's **Playlist button** ticks them. A press, or its
+ * _Undo_, shows at once and its save waits for the one before it. What is shown
+ * is what the server holds with the edits still out laid over it, so a refused
+ * one is put back by being dropped, and the next save is worked out from the
+ * list as stored. The saves go on after the page is left. A refused read lists
+ * nothing, in silence.
+ *
+ * Only the latest edit can be undone, which is `useMarkUndo`'s to keep, by the
+ * movie or the series: a standing _Undo_ outlasts a **Sideways move** to
+ * another season, and still puts back the playlist it was raised for. `title`
+ * is the title as a notice names it.
  */
-export function usePlaylistPresses(item: PlaylistItemRef): PlaylistPresses {
+export function usePlaylistPresses(
+  item: PlaylistItemRef,
+  title: string
+): PlaylistPresses {
   const { data, setData, retry } = useBrowseLoad<Listed[]>(
     fetchPlaylists,
     'playlists'
   );
-  const [waiting, setWaiting] = useState<Press[]>([]);
+  const [waiting, setWaiting] = useState<Edit[]>([]);
   // What the server holds, for a save that outlives the render it began in.
   const stored = useRef<Listed[] | null>(null);
   stored.current = data;
   const lastSave = useRef<Promise<void>>(Promise.resolve());
+  const startEdit = useMarkUndo(
+    item.kind === 'movie' ? item.movieId : item.seriesId
+  );
 
   const store = useCallback(
     (playlists: Listed[]) => {
@@ -75,28 +94,37 @@ export function usePlaylistPresses(item: PlaylistItemRef): PlaylistPresses {
     [setData]
   );
 
-  const save = async (press: Press): Promise<void> => {
-    const { playlistId } = press;
+  const save = async (edit: Edit): Promise<void> => {
+    const { playlistId } = edit;
     const held = stored.current?.find(
       ({ playlist }) => playlist.id === playlistId
     );
     try {
       if (held !== undefined) {
-        const { detail } = await savePlaylistItems(
-          playlistId,
-          afterPress(held.playlist.items, press)
-        );
+        const saved = await edit.save(held.playlist.items);
         store(
           (stored.current ?? []).map((summary) =>
-            summary.playlist.id === playlistId ? detail : summary
+            summary.playlist.id === playlistId ? saved : summary
           )
         );
       }
     } catch {
-      // Put back below, as the press leaves the ones waiting.
+      // Put back below, as the edit leaves the ones waiting.
     }
-    setWaiting((presses) => presses.filter((other) => other !== press));
+    setWaiting((edits) => edits.filter((other) => other !== edit));
   };
+
+  const run = (edit: Edit) => {
+    setWaiting((edits) => [...edits, edit]);
+    lastSave.current = lastSave.current.then(() => save(edit));
+  };
+
+  const undo = (before: Playlist) =>
+    run({
+      playlistId: before.id,
+      apply: () => before.items,
+      save: async () => ({ playlist: await restorePlaylist(before) }),
+    });
 
   const ticks = (data ?? []).map(({ playlist }) => ({
     id: playlist.id,
@@ -104,7 +132,7 @@ export function usePlaylistPresses(item: PlaylistItemRef): PlaylistPresses {
     holds: holds(
       waiting
         .filter(({ playlistId }) => playlistId === playlist.id)
-        .reduce(afterPress, playlist.items),
+        .reduce((items, edit) => edit.apply(items), playlist.items),
       item
     ),
   }));
@@ -112,11 +140,25 @@ export function usePlaylistPresses(item: PlaylistItemRef): PlaylistPresses {
   return {
     ticks,
     press: (tick) => {
-      const press = { playlistId: tick.id, item, add: !tick.holds };
-      setWaiting((presses) => [...presses, press]);
-      lastSave.current = lastSave.current.then(() => save(press));
+      const add = !tick.holds;
+      const apply = (items: PlaylistItemRef[]) => afterPress(items, item, add);
+      const offerUndo = startEdit();
+      run({
+        playlistId: tick.id,
+        apply,
+        save: async (stored) => {
+          const { before, detail } = await savePlaylistItems(
+            tick.id,
+            apply(stored)
+          );
+          const notice = add ? addedNotice : removedNotice;
+          offerUndo(notice(title, before.name), () => undo(before));
+          return detail;
+        },
+      });
     },
     addMade: (playlist) => {
+      startEdit();
       const held = stored.current;
       if (held === null) {
         // Nothing read yet, or refused: a fresh read lists it with the rest.

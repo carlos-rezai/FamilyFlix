@@ -7,7 +7,7 @@ const STATE_SENTENCE = `Body must be { ${STATE_FIELDS} }`;
 const STATES_SENTENCE = `Body must be { states: { id: string, ${STATE_FIELDS} }[] }`;
 
 /** Whether a stamp is one the library writes: `toISOString`'s own form. */
-function isIsoStamp(value: unknown): value is string {
+export function isIsoStamp(value: unknown): value is string {
   if (typeof value !== 'string') {
     return false;
   }

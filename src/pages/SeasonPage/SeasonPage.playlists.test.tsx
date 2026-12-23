@@ -163,6 +163,18 @@ describe('SeasonPage: the Playlist button', () => {
     }
   );
 
+  it('keeps a standing Undo over a move to another season, for the one it was raised for', async () => {
+    await userEvent.click(await loadPage());
+    await userEvent.click(row('Friday'));
+    await screen.findByRole('button', { name: 'Undo' });
+
+    await userEvent.click(screen.getByRole('button', { name: /^S01/ }));
+    await screen.findByRole('button', { name: 'In 2 playlists' });
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+
+    await waitFor(() => expect(api.restores).toEqual([PLAYLISTS[0]]));
+  });
+
   it('makes a playlist holding the season, named by its show and number', async () => {
     await userEvent.click(await loadPage());
     await userEvent.click(

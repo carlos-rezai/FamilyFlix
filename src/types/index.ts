@@ -188,6 +188,7 @@ export type {
   PosterCardMovie,
   PlaylistCardPlaylist,
   PlaylistItemRowItem,
+  PlaylistRowMenuItem,
   PosterCollageTile,
   RatingSource,
   ContinueCardMovie,

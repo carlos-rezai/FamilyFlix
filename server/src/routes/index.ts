@@ -80,6 +80,7 @@ import { pickBody } from './pickBody/pickBody';
 import { playlistBody } from './playlistBody/playlistBody';
 import { playlistCursorBody } from './playlistCursorBody/playlistCursorBody';
 import { playlistItemsBody } from './playlistItemsBody/playlistItemsBody';
+import { wholePlaylistBody } from './wholePlaylistBody/wholePlaylistBody';
 import { isRatingValue, MAX_RATING } from './isRatingValue/isRatingValue';
 import {
   collectUploads,
@@ -211,6 +212,9 @@ const MISSING_HALF = 'ffmpeg and ffprobe go together. Add both.';
 
 /** A part that is neither half, or a second of one that already arrived. */
 const STRAY_PART = 'Only ffmpeg and ffprobe can be added.';
+
+/** The `409` of a **Playlist** name in use, which the name dialog says. */
+const NAME_TAKEN = 'You already have a playlist called that.';
 
 /**
  * What the **Component slot** refused a drop for, as a status and a sentence.
@@ -2673,9 +2677,7 @@ export function createApiRouter(
         res.status(404).json({ error: 'No such title in the library' });
         return;
       case 'name-taken':
-        res
-          .status(409)
-          .json({ error: 'You already have a playlist called that.' });
+        res.status(409).json({ error: NAME_TAKEN });
         return;
       case 'made':
         res.status(201).json(making.playlist);
@@ -2689,6 +2691,34 @@ export function createApiRouter(
       return;
     }
     res.json(playlist);
+  });
+
+  // Put a whole **Playlist** back, for an _Undo_: `400` for a body that is not
+  // one or whose id isn't the route's, `404` for an unknown playlist, `409`
+  // for a name another has taken since, with nothing written on any of them.
+  // Answers it as stored, a title deleted meanwhile left out.
+  router.put('/playlists/:id', (req: Request<{ id: string }>, res) => {
+    const { id } = req.params;
+    const read = wholePlaylistBody(req.body);
+    if (!read.ok) {
+      res.status(400).json({ error: read.error });
+      return;
+    }
+    if (read.value.id !== id) {
+      res.status(400).json({ error: `The playlist's id is not ${id}` });
+      return;
+    }
+    const restoring = storage.restorePlaylist(read.value);
+    switch (restoring.kind) {
+      case 'unknown-playlist':
+        res.status(404).json({ error: `No playlist ${id}` });
+        return;
+      case 'name-taken':
+        res.status(409).json({ error: NAME_TAKEN });
+        return;
+      case 'restored':
+        res.json(restoring.playlist);
+    }
   });
 
   // Write a **Playlist**'s whole list of items, or nothing: `400` for a list
