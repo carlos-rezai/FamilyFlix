@@ -9,6 +9,7 @@ import {
 } from 'react-router-dom';
 
 import SeasonPage from './SeasonPage';
+import { SnackbarProvider } from '@/App/SnackbarProvider/SnackbarProvider';
 import { theme } from '@/styles/theme';
 import type { SeriesDetail } from '@/types';
 import {
@@ -97,10 +98,12 @@ function renderAt(initialEntries: MemoryRouterProps['initialEntries']) {
     <ThemeProvider theme={theme}>
       <MemoryRouter initialEntries={initialEntries}>
         <LocationProbe />
-        <Routes>
-          <Route path="/series/:id" element={<span>Series page</span>} />
-          <Route path="/series/:id/season/:n" element={<SeasonPage />} />
-        </Routes>
+        <SnackbarProvider>
+          <Routes>
+            <Route path="/series/:id" element={<span>Series page</span>} />
+            <Route path="/series/:id/season/:n" element={<SeasonPage />} />
+          </Routes>
+        </SnackbarProvider>
       </MemoryRouter>
     </ThemeProvider>
   );

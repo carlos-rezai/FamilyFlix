@@ -477,3 +477,30 @@ describe('LibraryStorage.onChange: a Watch mark over several episodes', () => {
     expect(listener).toHaveBeenCalledWith([folderId], [series.id]);
   });
 });
+
+// 88, Watched edit, Phase 3 (issue #826): an _Undo_ is one change too.
+describe('LibraryStorage.onChange: an Undo over several episodes', () => {
+  it('is one change, naming the series and its folder once', () => {
+    const { storage, folderId, series, episode } = world();
+    const second = storage.addEpisode(series.id, {
+      season: 1,
+      number: 2,
+      videoPath: 'Harbor (2020)/Season 01/Harbor S01E02.mkv',
+      videoFolderId: folderId,
+      sourceFile: 'Season 01/Harbor S01E02.mkv',
+    });
+    const before = storage.markEpisodes(
+      series.id,
+      [episode.id, second.id],
+      'watched'
+    );
+    expect(before).toHaveLength(2);
+    const listener = vi.fn();
+    storage.onChange(listener);
+
+    storage.restoreEpisodes(series.id, before ?? []);
+
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(listener).toHaveBeenCalledWith([folderId], [series.id]);
+  });
+});

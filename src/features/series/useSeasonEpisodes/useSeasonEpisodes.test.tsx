@@ -1,10 +1,14 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { ThemeProvider } from 'styled-components';
 
 import {
   okResponse,
   serverErrorResponse,
 } from '@/test-support/fakeResponse/fakeResponse';
+import { SnackbarProvider } from '@/App/SnackbarProvider/SnackbarProvider';
+import { theme } from '@/styles/theme';
 import { makeSeriesDetail } from '@/test-support/makeSeriesDetail/makeSeriesDetail';
 import { useSeasonEpisodes } from './useSeasonEpisodes';
 
@@ -37,8 +41,17 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/** The app's **Snackbar stack**, which the marks raise their notices on. */
+const wrapper = ({ children }: { children: ReactNode }) => (
+  <ThemeProvider theme={theme}>
+    <SnackbarProvider>{children}</SnackbarProvider>
+  </ThemeProvider>
+);
+
 async function loadSeason(number = 1) {
-  const view = renderHook(() => useSeasonEpisodes('harbor', number));
+  const view = renderHook(() => useSeasonEpisodes('harbor', number), {
+    wrapper,
+  });
   await waitFor(() => expect(view.result.current.status).not.toBe('loading'));
   return view;
 }

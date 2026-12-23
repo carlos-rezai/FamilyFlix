@@ -36,6 +36,7 @@ import { idleLayoutFill } from '../test-support/idleLayoutFill/idleLayoutFill';
 import { idleFrameFill } from '../test-support/idleFrameFill/idleFrameFill';
 import { idleLibrarySheet } from '../test-support/idleLibrarySheet/idleLibrarySheet';
 import type {
+  EpisodeWatchState,
   GenreListPayload,
   HomePayload,
   SeriesDetail,
@@ -1379,5 +1380,200 @@ describe('POST /api/series/:id/watch-marks', () => {
     expect(typeof body.error).toBe('string');
     expect((await readEpisode(baseUrl, id, 1, 1)).watched).toBe(false);
     expect((await readEpisode(baseUrl, other.id, 1, 1)).watched).toBe(false);
+  });
+});
+
+// 88, Watched edit, Phase 3 (issue #826): the **Watch states** an _Undo_ posts
+// back, each stored exactly and echoed.
+describe('POST /api/series/:id/watch-states', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const statesUrl = (baseUrl: string, id: string) =>
+    `${baseUrl}/api/series/${id}/watch-states`;
+  const marksUrl = (baseUrl: string, id: string) =>
+    `${baseUrl}/api/series/${id}/watch-marks`;
+
+  /** Ten minutes in, on a day long past: a state no write today would stamp. */
+  const inProgress = (id: string): EpisodeWatchState => ({
+    id,
+    watched: false,
+    resumePositionSeconds: 600,
+    lastWatchedAt: '2020-06-01T00:00:00.000Z',
+  });
+
+  it('stores each state exactly and echoes them', async () => {
+    const { storage, baseUrl } = freshApi();
+    const id = seedTwoSeasons(storage);
+    const states: EpisodeWatchState[] = [
+      inProgress(episodeId(storage, id, 1, 1)),
+      {
+        id: episodeId(storage, id, 2, 1),
+        watched: true,
+        resumePositionSeconds: 0,
+        lastWatchedAt: null,
+      },
+    ];
+
+    const { status, body } = await postJson(statesUrl(baseUrl, id), { states });
+
+    expect(status).toBe(200);
+    expect(body).toEqual({ states });
+    expect(await readEpisode(baseUrl, id, 1, 1)).toMatchObject(states[0]);
+    expect(await readEpisode(baseUrl, id, 2, 1)).toMatchObject(states[1]);
+  });
+
+  it.each<[string, (good: EpisodeWatchState) => unknown]>([
+    ['no states', () => ({})],
+    ['an empty list', () => ({ states: [] })],
+    ['states that are not a list', (good) => ({ states: good })],
+    ['a state that is null', (good) => ({ states: [good, null] })],
+    [
+      'an id that is not a string',
+      (good) => ({ states: [{ ...good, id: 7 }] }),
+    ],
+    [
+      'a flag that is not a boolean',
+      (good) => ({ states: [{ ...good, watched: 1 }] }),
+    ],
+    [
+      'seconds that are not whole',
+      (good) => ({ states: [{ ...good, resumePositionSeconds: 1.5 }] }),
+    ],
+    [
+      'seconds below 0',
+      (good) => ({ states: [{ ...good, resumePositionSeconds: -1 }] }),
+    ],
+    [
+      'seconds that are not a number',
+      (good) => ({ states: [{ ...good, resumePositionSeconds: '600' }] }),
+    ],
+    [
+      'a stamp that is not an ISO string',
+      (good) => ({ states: [{ ...good, lastWatchedAt: 'yesterday' }] }),
+    ],
+    [
+      'a stamp that is a number',
+      (good) => ({ states: [{ ...good, lastWatchedAt: 0 }] }),
+    ],
+    [
+      'no stamp',
+      ({ id, watched, resumePositionSeconds }) => ({
+        states: [{ id, watched, resumePositionSeconds }],
+      }),
+    ],
+  ])('answers 400 for %s, and stores nothing', async (_label, bodyFor) => {
+    const { storage, baseUrl } = freshApi();
+    const id = seedTwoSeasons(storage);
+    const good = inProgress(episodeId(storage, id, 1, 1));
+
+    const { status, body } = await postJson(
+      statesUrl(baseUrl, id),
+      bodyFor(good)
+    );
+
+    expect(status).toBe(400);
+    expect(typeof body.error).toBe('string');
+    expect((await readEpisode(baseUrl, id, 1, 1)).status).toBe('unwatched');
+  });
+
+  it('answers 404 for a series the library does not hold, and for a movie’s id', async () => {
+    const { storage, baseUrl } = freshApi();
+    const id = seedTwoSeasons(storage);
+    const movie = storage.addMovie({
+      title: 'Die Hard',
+      videoPath: 'die-hard/dh.mp4',
+    });
+    const states = [inProgress(episodeId(storage, id, 1, 1))];
+
+    for (const unknown of ['no-such-series', movie.id]) {
+      const { status, body } = await postJson(statesUrl(baseUrl, unknown), {
+        states,
+      });
+      expect(status).toBe(404);
+      expect(typeof body.error).toBe('string');
+    }
+    expect((await readEpisode(baseUrl, id, 1, 1)).status).toBe('unwatched');
+  });
+
+  it('answers 404 for another series’ episode, with nothing written to either', async () => {
+    const { storage, baseUrl } = freshApi();
+    const id = seedTwoSeasons(storage);
+    const other = seedTwoSeasons(storage);
+
+    const { status, body } = await postJson(statesUrl(baseUrl, id), {
+      states: [
+        inProgress(episodeId(storage, id, 1, 1)),
+        inProgress(episodeId(storage, other, 1, 1)),
+      ],
+    });
+
+    expect(status).toBe(404);
+    expect(typeof body.error).toBe('string');
+    expect((await readEpisode(baseUrl, id, 1, 1)).status).toBe('unwatched');
+    expect((await readEpisode(baseUrl, other, 1, 1)).status).toBe('unwatched');
+  });
+
+  it('marks and undoes a show of 1,500 episodes, each in one body', async () => {
+    const { storage, baseUrl } = freshApi();
+    const { id } = storage.addSeries({ title: 'The Long Tide' });
+    const ids = Array.from(
+      { length: 1_500 },
+      (_, index) =>
+        storage.addEpisode(id, {
+          season: 1,
+          number: index + 1,
+          videoPath: `the-long-tide/season-01/e${index + 1}.mp4`,
+        }).id
+    );
+    const states = ids.map(inProgress);
+
+    const stored = await postJson(statesUrl(baseUrl, id), { states });
+    expect(stored.status).toBe(200);
+    const marked = await postJson(marksUrl(baseUrl, id), {
+      ids,
+      as: 'watched',
+    });
+    expect(marked.status).toBe(200);
+    expect(marked.body).toEqual({ before: states });
+
+    const { status, body } = await postJson(statesUrl(baseUrl, id), { states });
+
+    expect(status).toBe(200);
+    expect(body).toEqual({ states });
+    expect(await readEpisode(baseUrl, id, 1, 1_500)).toMatchObject(
+      states[1_499]
+    );
+  });
+
+  it('leaves the Continue Watching row as it was before the mark', async () => {
+    const { storage, baseUrl } = freshApi();
+    const older = seedTwoSeasons(storage);
+    const newer = seedTwoSeasons(storage);
+    const first = episodeId(storage, older, 1, 1);
+    const resumeOn = (episode: string, day: string) => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date(day));
+      storage.setEpisodeResumePosition(episode, 600);
+      vi.useRealTimers();
+    };
+    resumeOn(first, '2020-06-01T00:00:00.000Z');
+    resumeOn(episodeId(storage, older, 1, 2), '2020-06-01T00:00:00.000Z');
+    resumeOn(episodeId(storage, newer, 1, 1), '2020-06-09T00:00:00.000Z');
+    const row = async () => (await getSeries(baseUrl)).body.continueWatching;
+    const asItWas = await row();
+    expect(asItWas.map((entry) => entry.series.id)).toEqual([newer, older]);
+
+    const { body } = await postJson(marksUrl(baseUrl, older), {
+      ids: [first],
+      as: 'watched',
+    });
+    expect(await row()).not.toEqual(asItWas);
+    const { before } = body as { before?: EpisodeWatchState[] };
+    const undo = await postJson(statesUrl(baseUrl, older), { states: before });
+
+    expect(undo.status).toBe(200);
+    expect(await row()).toEqual(asItWas);
   });
 });

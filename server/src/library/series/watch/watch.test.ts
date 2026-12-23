@@ -524,3 +524,120 @@ describe('series watch: markEpisodes', () => {
     expect(states()).toEqual(old);
   });
 });
+
+// 88, Watched edit, Phase 3 (issue #826): what an _Undo_ writes. Each named
+// episode's **Watch state** is set exactly as given, its stamp included.
+describe('series watch: restoreEpisodes', () => {
+  const JUNE_1 = '2026-06-01T00:00:00.000Z';
+  const JUNE_9 = '2026-06-09T00:00:00.000Z';
+
+  /** Every episode's stored **Watch state**, in episode order. */
+  const statesOf = (
+    storage: LibraryStorage,
+    seriesId: string
+  ): EpisodeWatchState[] =>
+    storage
+      .listEpisodes(seriesId)
+      .map(({ id, watched, resumePositionSeconds, lastWatchedAt }) => ({
+        id,
+        watched,
+        resumePositionSeconds,
+        lastWatchedAt,
+      }));
+
+  /** Harbor & Vine with S01E01 watched and S01E02 in progress, on June 1. */
+  function seedTouched(storage: LibraryStorage) {
+    const { seriesId, episodes } = seedHarbor(storage);
+    const ids = episodes.map((episode) => episode.id);
+    at(JUNE_1, () => {
+      storage.setEpisodeWatched(ids[0], true);
+      storage.setEpisodeResumePosition(ids[1], 600);
+    });
+    return { seriesId, ids };
+  }
+
+  it('puts back what a mark answered: the flag, the position and the stamp', () => {
+    const storage = freshStorage();
+    const { seriesId, ids } = seedTouched(storage);
+    const old = statesOf(storage, seriesId);
+    let before: EpisodeWatchState[] | null = null;
+    at(JUNE_9, () => {
+      before = storage.markEpisodes(seriesId, ids, 'watched');
+    });
+    expect(statesOf(storage, seriesId)).not.toEqual(old);
+
+    expect(storage.restoreEpisodes(seriesId, before ?? [])).toBe(true);
+
+    expect(statesOf(storage, seriesId)).toEqual(old);
+  });
+
+  it('sets each state exactly as given, and no other episode', () => {
+    const storage = freshStorage();
+    const { seriesId, ids } = seedTouched(storage);
+    const old = statesOf(storage, seriesId);
+    // A position kept under the flag, and a stamp cleared: neither is derived.
+    const given: EpisodeWatchState[] = [
+      {
+        id: ids[1],
+        watched: false,
+        resumePositionSeconds: 0,
+        lastWatchedAt: null,
+      },
+      {
+        id: ids[2],
+        watched: true,
+        resumePositionSeconds: 300,
+        lastWatchedAt: JUNE_9,
+      },
+    ];
+
+    expect(storage.restoreEpisodes(seriesId, given)).toBe(true);
+
+    expect(statesOf(storage, seriesId)).toEqual([old[0], ...given, old[3]]);
+  });
+
+  it('answers false and writes nothing when the series does not hold every id', () => {
+    const storage = freshStorage();
+    const { seriesId, ids } = seedTouched(storage);
+    const other = seedTouched(storage);
+    const movie = storage.addMovie({
+      title: 'Die Hard',
+      videoPath: 'die-hard/dh.mp4',
+    });
+    const old = statesOf(storage, seriesId);
+    const otherOld = statesOf(storage, other.seriesId);
+    const cleared = {
+      watched: false,
+      resumePositionSeconds: 0,
+      lastWatchedAt: null,
+    };
+
+    // The foreign id last, so an episode of the show is there to be written.
+    for (const foreign of ['no-such-episode', other.ids[1], movie.id]) {
+      expect(
+        storage.restoreEpisodes(seriesId, [
+          { id: ids[0], ...cleared },
+          { id: foreign, ...cleared },
+        ])
+      ).toBe(false);
+    }
+
+    expect(statesOf(storage, seriesId)).toEqual(old);
+    expect(statesOf(storage, other.seriesId)).toEqual(otherOld);
+  });
+
+  it('answers false for an unknown series and for a movie’s id', () => {
+    const storage = freshStorage();
+    const { seriesId } = seedTouched(storage);
+    const movie = storage.addMovie({
+      title: 'Die Hard',
+      videoPath: 'die-hard/dh.mp4',
+    });
+    const old = statesOf(storage, seriesId);
+    const given = [{ ...old[0], watched: false }];
+
+    expect(storage.restoreEpisodes('no-such-series', given)).toBe(false);
+    expect(storage.restoreEpisodes(movie.id, given)).toBe(false);
+    expect(statesOf(storage, seriesId)).toEqual(old);
+  });
+});

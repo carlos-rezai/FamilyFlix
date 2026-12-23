@@ -15,9 +15,11 @@ import {
 } from 'react-router-dom';
 
 import { SeasonEpisodes } from './SeasonEpisodes';
+import { SnackbarProvider } from '@/App/SnackbarProvider/SnackbarProvider';
 import { theme } from '@/styles/theme';
 import type {
   Episode,
+  EpisodeWatchState,
   SeasonSummary,
   Series,
   SeriesDetail,
@@ -165,8 +167,17 @@ function defaultSeasons(): SeasonSummary[] {
   return [uniform(1, 2, 'watched'), midSeason(), uniform(3, 1)];
 }
 
-/** Answer the read with `detail`; echo every write, or refuse it. */
-function serve(detail: SeriesDetail, { refuse = false } = {}) {
+/**
+ * Answer the read with `detail`; echo every write, or refuse it. A **Watch
+ * mark** is answered with `before`, what it changed.
+ */
+function serve(
+  detail: SeriesDetail,
+  {
+    refuse = false,
+    before = [],
+  }: { refuse?: boolean; before?: EpisodeWatchState[] } = {}
+) {
   fetchMock.mockImplementation((input, init) => {
     const url = String(input);
     const method = (init?.method ?? 'GET').toUpperCase();
@@ -175,7 +186,10 @@ function serve(detail: SeriesDetail, { refuse = false } = {}) {
         return Promise.resolve(serverErrorResponse());
       }
       if (url.endsWith('/watch-marks')) {
-        return Promise.resolve(okResponse({ before: [] }));
+        return Promise.resolve(okResponse({ before }));
+      }
+      if (url.endsWith('/watch-states')) {
+        return Promise.resolve(okResponse(JSON.parse(String(init?.body))));
       }
       const body = JSON.parse(String(init?.body)) as { value: unknown };
       return Promise.resolve(okResponse({ value: body.value }));
@@ -201,12 +215,14 @@ function renderSeason(
       initialIndex={(initialEntries?.length ?? 1) - 1}
     >
       <ThemeProvider theme={theme}>
-        <Routes>
-          <Route path="/" element={<h1>Your library</h1>} />
-          <Route path="/series/:id" element={<h1>Series page</h1>} />
-          <Route path="/series/:id/season/:n" element={<SeasonEpisodes />} />
-          <Route path="/episode/:id/play" element={<h1>Player</h1>} />
-        </Routes>
+        <SnackbarProvider>
+          <Routes>
+            <Route path="/" element={<h1>Your library</h1>} />
+            <Route path="/series/:id" element={<h1>Series page</h1>} />
+            <Route path="/series/:id/season/:n" element={<SeasonEpisodes />} />
+            <Route path="/episode/:id/play" element={<h1>Player</h1>} />
+          </Routes>
+        </SnackbarProvider>
       </ThemeProvider>
       <LocationProbe />
     </MemoryRouter>
@@ -874,5 +890,83 @@ describe('SeasonEpisodes: the Episode menu', () => {
     expect(await screen.findByText('Resume · 11:00 of 44:00')).toBeDefined();
     expect(screen.queryByRole('status')).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
+/**
+ * 88 (Watched edit), Phase 3 (issue #826): the **Undo notice** over the page.
+ * When one rises, and what _Undo_ writes, is `useWatchedEdit`'s suite's.
+ */
+describe('SeasonEpisodes: the Undo notice', () => {
+  const MARKED = 'Marked 1 episode watched.';
+  const BEFORE: EpisodeWatchState[] = [
+    {
+      id: 's2e4',
+      watched: false,
+      resumePositionSeconds: 660,
+      lastWatchedAt: '2026-06-01T00:00:00.000Z',
+    },
+  ];
+
+  /** The season with S02E04's ring pressed and its notice up. */
+  async function pressRing(
+    initialEntries?: MemoryRouterProps['initialEntries']
+  ) {
+    serve(harbor(), { before: BEFORE });
+    renderSeason(initialEntries);
+    await findSeasonHeading();
+    fireEvent.click(watchedButtonOf('S02E04'));
+    return within(await screen.findByRole('status'));
+  }
+
+  it('brings a ring pressed by mistake back to its place on Undo', async () => {
+    const notice = await pressRing();
+    expect(notice.getByText(MARKED)).toBeDefined();
+    expect(screen.queryByText('Resume · 11:00 of 44:00')).toBeNull();
+
+    fireEvent.click(notice.getByRole('button', { name: 'Undo' }));
+
+    expect(screen.getByText('Resume · 11:00 of 44:00')).toBeDefined();
+    expect(screen.getByText('3 watched')).toBeDefined();
+    expect(screen.queryByText(MARKED)).toBeNull();
+    expect(writes()[1]).toEqual({
+      url: '/api/series/harbor/watch-states',
+      method: 'POST',
+      body: { states: BEFORE },
+    });
+  });
+
+  it('leaves the mark when the notice is closed with ✕', async () => {
+    const notice = await pressRing();
+
+    fireEvent.click(notice.getByRole('button', { name: 'Dismiss' }));
+
+    expect(screen.queryByText(MARKED)).toBeNull();
+    expect(watchedButtonOf('S02E04').getAttribute('aria-pressed')).toBe('true');
+    expect(writes()).toHaveLength(1);
+  });
+
+  it('stays over a Sideways move, and still undoes the season left', async () => {
+    await pressRing();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Season 3' }));
+    await findSeasonHeading('Season 3');
+    expect(screen.getByText(MARKED)).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Season 2' }));
+    await findSeasonHeading('Season 2');
+
+    expect(screen.getByText('Resume · 11:00 of 44:00')).toBeDefined();
+  });
+
+  it('goes with the page', async () => {
+    await pressRing(['/series/harbor', '/series/harbor/season/2']);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back to series' }));
+
+    expect(
+      await screen.findByRole('heading', { name: 'Series page' })
+    ).toBeDefined();
+    expect(screen.queryByText(MARKED)).toBeNull();
   });
 });

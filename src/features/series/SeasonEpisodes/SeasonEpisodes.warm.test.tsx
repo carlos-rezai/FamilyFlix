@@ -4,6 +4,7 @@ import { ThemeProvider } from 'styled-components';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 import { SeasonEpisodes } from './SeasonEpisodes';
+import { SnackbarProvider } from '@/App/SnackbarProvider/SnackbarProvider';
 import { theme } from '@/styles/theme';
 import { warmArt } from '@/api/warmArt/warmArt';
 import { makeSeriesDetail } from '@/test-support/makeSeriesDetail/makeSeriesDetail';
@@ -70,9 +71,14 @@ describe('SeasonEpisodes — the backdrop drawn once decoded', () => {
     return render(
       <MemoryRouter initialEntries={['/series/harbor/season/2']}>
         <ThemeProvider theme={theme}>
-          <Routes>
-            <Route path="/series/:id/season/:n" element={<SeasonEpisodes />} />
-          </Routes>
+          <SnackbarProvider>
+            <Routes>
+              <Route
+                path="/series/:id/season/:n"
+                element={<SeasonEpisodes />}
+              />
+            </Routes>
+          </SnackbarProvider>
         </ThemeProvider>
       </MemoryRouter>
     );
