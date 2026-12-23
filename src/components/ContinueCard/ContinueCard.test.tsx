@@ -382,4 +382,15 @@ describe('ContinueCard: while its row is edited', () => {
       '64'
     );
   });
+
+  it('ignores a repeated Enter on Remove, so a held key removes one title', () => {
+    renderEditing();
+
+    // The browser makes the button's click of a keydown nobody prevented, and
+    // `fireEvent` answers whether it was left alone.
+    expect(fireEvent.keyDown(remove(), { key: 'Enter' })).toBe(true);
+    expect(fireEvent.keyDown(remove(), { key: 'Enter', repeat: true })).toBe(
+      false
+    );
+  });
 });

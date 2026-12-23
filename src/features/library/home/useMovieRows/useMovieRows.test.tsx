@@ -2,8 +2,11 @@ import type { ReactNode } from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
 import { MemoryRouter, useNavigate } from 'react-router-dom';
+import { ThemeProvider } from 'styled-components';
 
 import { useMovieRows } from './useMovieRows';
+import { SnackbarProvider } from '@/App/SnackbarProvider/SnackbarProvider';
+import { theme } from '@/styles/theme';
 import { gradientFromId, NOMINAL_SLIVER_PERCENT } from '@/utils';
 import type { GenreRowModel, HomePayload, PosterCardMovie } from '@/types';
 import { makeMovie } from '@/test-support/makeMovie/makeMovie';
@@ -206,7 +209,9 @@ function routerAt(url: string) {
   return function Wrapper({ children }: { children: ReactNode }) {
     return (
       <MemoryRouter initialEntries={[url]}>
-        {children}
+        <ThemeProvider theme={theme}>
+          <SnackbarProvider>{children}</SnackbarProvider>
+        </ThemeProvider>
         <Navigator />
       </MemoryRouter>
     );

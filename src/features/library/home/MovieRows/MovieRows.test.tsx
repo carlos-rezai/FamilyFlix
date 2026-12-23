@@ -11,6 +11,7 @@ import { ThemeProvider } from 'styled-components';
 import { MemoryRouter, useNavigate } from 'react-router-dom';
 
 import { MovieRows } from './MovieRows';
+import { SnackbarProvider } from '@/App/SnackbarProvider/SnackbarProvider';
 import { theme } from '@/styles/theme';
 import {
   MOVIE_SORTS,
@@ -211,7 +212,9 @@ function renderRows(url = '/') {
   return render(
     <MemoryRouter initialEntries={[url]}>
       <ThemeProvider theme={theme}>
-        <MovieRows />
+        <SnackbarProvider>
+          <MovieRows />
+        </SnackbarProvider>
       </ThemeProvider>
       <LocationProbe />
     </MemoryRouter>
@@ -639,7 +642,9 @@ describe('MovieRows — while a new query is loading', () => {
     return render(
       <MemoryRouter initialEntries={['/']}>
         <ThemeProvider theme={theme}>
-          <MovieRows />
+          <SnackbarProvider>
+            <MovieRows />
+          </SnackbarProvider>
         </ThemeProvider>
         <SearchTrigger />
       </MemoryRouter>
@@ -1354,7 +1359,9 @@ describe('MovieRows — TMDB ratings on the cards', () => {
       <MemoryRouter initialEntries={['/']}>
         <ThemeProvider theme={theme}>
           <DisplayPreferenceContext.Provider value={preference(tmdbRatings)}>
-            <MovieRows />
+            <SnackbarProvider>
+              <MovieRows />
+            </SnackbarProvider>
           </DisplayPreferenceContext.Provider>
         </ThemeProvider>
       </MemoryRouter>
@@ -1635,5 +1642,49 @@ describe('MovieRows: removing a film from Continue Watching', () => {
 
     expect(await continueRow().findByText('Northwind')).toBeDefined();
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  /** Phase 3 (issue #817): the row's last title, taken out and undone. */
+  it('brings the row back still in edit mode when its last title is undone', async () => {
+    const saved: unknown[] = [];
+    let inRow = true;
+    fetchMock.mockImplementation((input, init) => {
+      const url = String(input);
+      if (url.includes('/api/home')) {
+        return Promise.resolve(
+          okResponse(homePayload(LIBRARY, inRow ? [IN_PROGRESS[0]] : []))
+        );
+      }
+      if (url === '/api/movies/a1/continue-removed') {
+        const body = JSON.parse(String(init?.body)) as { value: boolean };
+        saved.push(body);
+        inRow = !body.value;
+        return Promise.resolve(okResponse(body));
+      }
+      return Promise.reject(new Error(`Unexpected request: ${url}`));
+    });
+    renderRows();
+    await findGenreHeading('Action');
+
+    removeNorthwind();
+    const undo = await screen.findByRole('button', { name: 'Undo' });
+    expect(
+      screen.getByText('Removed “Northwind” from Continue Watching.')
+    ).toBeDefined();
+    expect(
+      screen.queryByRole('region', { name: 'Continue Watching' })
+    ).toBeNull();
+
+    fireEvent.click(undo);
+
+    expect(
+      await screen.findByRole('button', {
+        name: 'Remove “Northwind” from Continue Watching',
+      })
+    ).toBeDefined();
+    expect(
+      screen.getByRole('button', { name: 'Done editing Continue Watching' })
+    ).toBeDefined();
+    expect(saved).toEqual([{ value: true }, { value: false }]);
   });
 });

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, act, within } from '@testing-library/react';
 import { ThemeProvider } from 'styled-components';
@@ -523,4 +524,66 @@ describe('CardCarousel — the arrows through hover and press', () => {
       expect(press['transition-duration']).toBe('60ms');
     }
   );
+});
+
+/**
+ * 87, Continue edit, Phase 3 (issue #817): the pressed _Remove_ leaves with its
+ * card, so the row hands the focus on instead of dropping it on the page.
+ */
+describe('CardCarousel: the focus after a removal', () => {
+  /** A row being edited whose owner drops a card the moment it is removed. */
+  function EditedRow({ titles }: { titles: string[] }) {
+    const [held, setHeld] = useState(titles);
+    const items: ContinueCarouselItem[] = held.map((title) => ({
+      movie: makeContinueCardMovie({ id: title, title }),
+      onOpen: () => undefined,
+      onRemove: () =>
+        setHeld((current) => current.filter((other) => other !== title)),
+    }));
+    return (
+      <ThemeProvider theme={theme}>
+        <CardCarousel variant="continue" editing items={items} />
+      </ThemeProvider>
+    );
+  }
+
+  const removeOf = (title: string) =>
+    screen.getByRole('button', {
+      name: `Remove “${title}” from Continue Watching`,
+    });
+
+  /** Press it as a key or a mouse does: focused first. */
+  function pressRemove(title: string) {
+    removeOf(title).focus();
+    fireEvent.click(removeOf(title));
+  }
+
+  it('goes to the next card’s Remove after one in the middle', () => {
+    render(<EditedRow titles={['Alpha', 'Bravo', 'Charlie', 'Delta']} />);
+
+    pressRemove('Bravo');
+    expect(document.activeElement).toBe(removeOf('Charlie'));
+
+    pressRemove('Charlie');
+    expect(document.activeElement).toBe(removeOf('Delta'));
+  });
+
+  it('goes to the previous card’s Remove after the last one', () => {
+    render(<EditedRow titles={['Alpha', 'Bravo', 'Charlie']} />);
+
+    pressRemove('Charlie');
+
+    expect(document.activeElement).toBe(removeOf('Bravo'));
+  });
+
+  it('does nothing once the row is emptied', () => {
+    render(<EditedRow titles={['Alpha', 'Bravo']} />);
+    pressRemove('Alpha');
+    expect(document.activeElement).toBe(removeOf('Bravo'));
+
+    pressRemove('Bravo');
+
+    expect(screen.queryAllByRole('button')).toEqual([]);
+    expect(document.activeElement).toBe(document.body);
+  });
 });

@@ -4,6 +4,7 @@ import { ThemeProvider } from 'styled-components';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 
 import { LibraryBody } from './LibraryBody';
+import { SnackbarProvider } from '@/App/SnackbarProvider/SnackbarProvider';
 import { theme } from '@/styles/theme';
 import type {
   HomePayload,
@@ -124,14 +125,16 @@ function tree(movieRowView: RowView | null) {
   return (
     <MemoryRouter initialEntries={['/']}>
       <ThemeProvider theme={theme}>
-        <DisplayPreferenceContext.Provider
-          value={makeDisplayPreferenceApi({ movieRowView })}
-        >
-          <Routes>
-            <Route path="/" element={<LibraryBody />} />
-            <Route path="/movie/:id" element={<TitlePage />} />
-          </Routes>
-        </DisplayPreferenceContext.Provider>
+        <SnackbarProvider>
+          <DisplayPreferenceContext.Provider
+            value={makeDisplayPreferenceApi({ movieRowView })}
+          >
+            <Routes>
+              <Route path="/" element={<LibraryBody />} />
+              <Route path="/movie/:id" element={<TitlePage />} />
+            </Routes>
+          </DisplayPreferenceContext.Provider>
+        </SnackbarProvider>
       </ThemeProvider>
     </MemoryRouter>
   );
@@ -214,14 +217,16 @@ function seriesTree(seriesRowView: RowView | null) {
   return (
     <MemoryRouter initialEntries={['/?tab=series']}>
       <ThemeProvider theme={theme}>
-        <DisplayPreferenceContext.Provider
-          value={makeDisplayPreferenceApi({
-            movieRowView: 'genre',
-            seriesRowView,
-          })}
-        >
-          <LibraryBody />
-        </DisplayPreferenceContext.Provider>
+        <SnackbarProvider>
+          <DisplayPreferenceContext.Provider
+            value={makeDisplayPreferenceApi({
+              movieRowView: 'genre',
+              seriesRowView,
+            })}
+          >
+            <LibraryBody />
+          </DisplayPreferenceContext.Provider>
+        </SnackbarProvider>
       </ThemeProvider>
     </MemoryRouter>
   );
@@ -296,9 +301,11 @@ describe('LibraryBody: waiting on the settings read', () => {
     return render(
       <MemoryRouter initialEntries={['/']}>
         <ThemeProvider theme={theme}>
-          <DisplayPreferenceProvider>
-            <LibraryBody />
-          </DisplayPreferenceProvider>
+          <SnackbarProvider>
+            <DisplayPreferenceProvider>
+              <LibraryBody />
+            </DisplayPreferenceProvider>
+          </SnackbarProvider>
         </ThemeProvider>
       </MemoryRouter>
     );
