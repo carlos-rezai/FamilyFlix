@@ -417,14 +417,11 @@ describe('POST /api/series/:id/favorite', () => {
   });
 });
 
-// 22 — Series (TV), Phase 3 (issue #193): the season page's two writes, both
-// on the movie's watched rule — watched forgets the resume position, unwatched
-// clears `watched` alone and keeps it.
-//
-// - `POST /api/series/:id/seasons/:n/watched { value }` marks every episode of
-//   one season, and touches no other season.
-// - `POST /api/episodes/:id/watched { value }` marks one episode — the route
-//   the season page's box and the player's _Play now_ both write through.
+// 22 — Series (TV), Phase 3 (issue #193): one episode's mark, on the movie's
+// watched rule — watched forgets the resume position, unwatched clears
+// `watched` alone and keeps it. `POST /api/episodes/:id/watched { value }` is
+// the route the **Watched button** and the player's _Play now_ both write
+// through.
 //
 // A resume position is seeded through `setEpisodeResumePosition`, the
 // episode's `setResumePosition`, stamped the same way.
@@ -500,145 +497,28 @@ function episodeId(
   return episode.id;
 }
 
+// 88 (Watched edit), Phase 4 (issue #828): a season is marked through
+// `POST /api/series/:id/watch-marks`, so its own route is gone.
 describe('POST /api/series/:id/seasons/:n/watched', () => {
-  const seasonUrl = (baseUrl: string, id: string, season: number) =>
-    `${baseUrl}/api/series/${id}/seasons/${season}/watched`;
+  it.each([true, false])(
+    'answers 404 for a season the series has, and marks nothing (%s)',
+    async (value) => {
+      const { storage, baseUrl } = freshApi();
+      const id = seedTwoSeasons(storage);
+      storage.setEpisodeWatched(episodeId(storage, id, 1, 1), true);
 
-  it('answers 200 with the value it stored', async () => {
-    const { storage, baseUrl } = freshApi();
-    const id = seedTwoSeasons(storage);
+      const { status } = await postJson(
+        `${baseUrl}/api/series/${id}/seasons/1/watched`,
+        { value }
+      );
 
-    const { status, body } = await postJson(seasonUrl(baseUrl, id, 1), {
-      value: true,
-    });
-
-    expect(status).toBe(200);
-    expect(body).toEqual({ value: true });
-  });
-
-  it('marks every episode of the season watched', async () => {
-    const { storage, baseUrl } = freshApi();
-    const id = seedTwoSeasons(storage);
-
-    await postJson(seasonUrl(baseUrl, id, 1), { value: true });
-
-    for (const number of [1, 2, 3]) {
-      const episode = await readEpisode(baseUrl, id, 1, number);
-      expect(episode.watched).toBe(true);
-      expect(episode.status).toBe('watched');
+      expect(status).toBe(404);
+      const marks = storage.listEpisodes(id).map((episode) => episode.watched);
+      expect(marks).toEqual([true, false, false, false, false]);
     }
-  });
-
-  it('touches no other season', async () => {
-    const { storage, baseUrl } = freshApi();
-    const id = seedTwoSeasons(storage);
-
-    await postJson(seasonUrl(baseUrl, id, 1), { value: true });
-
-    expect((await readEpisode(baseUrl, id, 1, 1)).watched).toBe(true);
-    for (const number of [1, 2]) {
-      expect((await readEpisode(baseUrl, id, 2, number)).watched).toBe(false);
-    }
-  });
-
-  it('forgets every resume position in the season when it marks it watched', async () => {
-    const { storage, baseUrl } = freshApi();
-    const id = seedTwoSeasons(storage);
-    storage.setEpisodeResumePosition(episodeId(storage, id, 1, 2), 600);
-
-    await postJson(seasonUrl(baseUrl, id, 1), { value: true });
-
-    const episode = await readEpisode(baseUrl, id, 1, 2);
-    expect(episode.resumePositionSeconds).toBe(0);
-    expect(episode.status).toBe('watched');
-  });
-
-  it('clears watched on every episode when it marks the season unwatched', async () => {
-    const { storage, baseUrl } = freshApi();
-    const id = seedTwoSeasons(storage);
-    await postJson(seasonUrl(baseUrl, id, 1), { value: true });
-
-    const { status, body } = await postJson(seasonUrl(baseUrl, id, 1), {
-      value: false,
-    });
-
-    expect(status).toBe(200);
-    expect(body).toEqual({ value: false });
-    for (const number of [1, 2, 3]) {
-      expect((await readEpisode(baseUrl, id, 1, number)).watched).toBe(false);
-    }
-  });
-
-  it('keeps a resume position when it marks the season unwatched', async () => {
-    const { storage, baseUrl } = freshApi();
-    const id = seedTwoSeasons(storage);
-    storage.setEpisodeResumePosition(episodeId(storage, id, 1, 2), 600);
-
-    await postJson(seasonUrl(baseUrl, id, 1), { value: false });
-
-    const episode = await readEpisode(baseUrl, id, 1, 2);
-    expect(episode.resumePositionSeconds).toBe(600);
-    expect(episode.status).toBe('in-progress');
-  });
-
-  it.each([
-    ['a string', { value: 'true' }],
-    ['a number', { value: 1 }],
-    ['null', { value: null }],
-    ['a missing value', {}],
-  ])('answers 400 for %s, and marks nothing', async (_label, body) => {
-    const { storage, baseUrl } = freshApi();
-    const id = seedTwoSeasons(storage);
-
-    const response = await postJson(seasonUrl(baseUrl, id, 1), body);
-
-    expect(response.status).toBe(400);
-    expect(typeof response.body.error).toBe('string');
-    expect((await readEpisode(baseUrl, id, 1, 1)).watched).toBe(false);
-  });
-
-  it('answers 404 with a JSON error for a series the library does not hold', async () => {
-    const { baseUrl } = freshApi();
-
-    const { status, body } = await postJson(
-      seasonUrl(baseUrl, 'no-such-series', 1),
-      { value: true }
-    );
-
-    expect(status).toBe(404);
-    expect(typeof body.error).toBe('string');
-  });
-
-  it('answers 404 for a season the series does not have', async () => {
-    const { storage, baseUrl } = freshApi();
-    const id = seedTwoSeasons(storage);
-
-    const { status, body } = await postJson(seasonUrl(baseUrl, id, 9), {
-      value: true,
-    });
-
-    expect(status).toBe(404);
-    expect(typeof body.error).toBe('string');
-  });
-
-  it('answers 404 for a movie’s id — a movie is not a series', async () => {
-    const { storage, baseUrl } = freshApi();
-    const movie = storage.addMovie({
-      title: 'Die Hard',
-      videoPath: 'die-hard/dh.mp4',
-    });
-
-    const { status, body } = await postJson(seasonUrl(baseUrl, movie.id, 1), {
-      value: true,
-    });
-
-    expect(status).toBe(404);
-    expect(typeof body.error).toBe('string');
-    expect(storage.getMovie(movie.id)?.watched).toBe(false);
-  });
+  );
 });
 
-// The series page's circle: the season's mark over every season at once.
 describe('POST /api/series/:id/watched', () => {
   const seriesUrl = (baseUrl: string, id: string) =>
     `${baseUrl}/api/series/${id}/watched`;

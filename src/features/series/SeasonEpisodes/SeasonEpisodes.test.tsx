@@ -45,13 +45,13 @@ import { stubImage } from '@/test-support/stubImage/stubImage';
  * and draws `page.SeasonPage` for the season in the URL: _Back to series_, the
  * show's title over _Season 2_, the _Resume E04_ / _Play E01_ button (inert
  * until episode playback exists), the `8 episodes · 3 watched` count line,
- * _Mark season watched_ / _unwatched_, one **Episode row** per episode, and
- * the _Other seasons_ pills.
+ * the **Watched menu**, one **Episode row** per episode, and the _Other
+ * seasons_ pills.
  *
- * Its two writes flip on screen at once and flip back on refusal: the **Watched
- * button** through the shared `saveEpisodeWatched` (`POST /api/episodes/:id/watched`)
- * and the season button through `POST /api/series/:id/seasons/:n/watched`. Both
- * follow the movie's rule on screen too: watched forgets the resume position.
+ * Its writes flip on screen at once and flip back on refusal: the **Watched
+ * button** through the shared `saveEpisodeWatched` (`POST /api/episodes/:id/watched`),
+ * the menus through `POST /api/series/:id/watch-marks`. Both follow the movie's
+ * rule on screen too: watched forgets the resume position.
  *
  * The pills are a **Sideways move** — a `replace` — so _Back to series_ is one
  * step to the series page however many seasons were looked at, and the page's
@@ -556,112 +556,154 @@ describe('SeasonEpisodes: an episode in progress', () => {
   });
 });
 
-describe('SeasonEpisodes — Mark season watched', () => {
-  it('offers Mark season watched while any episode is unwatched', async () => {
-    serve(harbor());
+/**
+ * 88 (Watched edit), Phase 4 (issue #828): the **Watched menu** on the count
+ * line, in place of the button whose label flipped. Which episodes each item
+ * changes, and what it says, is `useWatchedEdit`'s suite's to prove.
+ */
+describe('SeasonEpisodes: the Watched menu', () => {
+  const pill = () => screen.getByRole('button', { name: 'Watched' });
+  const item = (name: string) => screen.getByRole('menuitem', { name });
 
+  /** Opens the pill the way a keyboard user does: focused, then pressed. */
+  function openWatchedMenu() {
+    pill().focus();
+    fireEvent.click(pill());
+  }
+
+  function choose(label: string) {
+    openWatchedMenu();
+    fireEvent.click(item(label));
+  }
+
+  it('hangs from a 38px pill that says it opens a menu', async () => {
+    serve(harbor());
     renderSeason();
     await findSeasonHeading();
 
-    expect(
-      screen.getByRole('button', { name: 'Mark season watched' })
-    ).toBeDefined();
+    expect(pill().getAttribute('aria-haspopup')).toBe('menu');
+    expect(pill().getAttribute('aria-expanded')).toBe('false');
+    expect(pill().getAttribute('aria-pressed')).toBeNull();
+    expect(resolvedStyle(pill()).height).toBe('38px');
+
+    openWatchedMenu();
+
+    expect(pill().getAttribute('aria-expanded')).toBe('true');
+    expect(resolvedStyle(screen.getByRole('menu')).right).toBe('0px');
   });
 
-  it('offers Mark season unwatched once every episode is watched', async () => {
-    serve(harbor([uniform(1, 3, 'watched')]));
-
+  it.each<[string, WatchStatus]>([
+    ['untouched', 'unwatched'],
+    ['in progress', 'in-progress'],
+    ['watched', 'watched'],
+  ])('offers the same two items over a season %s', async (_label, status) => {
+    serve(harbor([uniform(1, 3, status)]));
     renderSeason(['/series/harbor/season/1']);
     await findSeasonHeading('Season 1');
 
+    openWatchedMenu();
+
     expect(
-      screen.getByRole('button', { name: 'Mark season unwatched' })
-    ).toBeDefined();
+      screen.getAllByRole('menuitem').map((row) => row.textContent)
+    ).toEqual(['Mark season as watched', 'Reset season']);
+    expect(
+      screen.queryByRole('button', { name: /^Mark season (un)?watched$/ })
+    ).toBeNull();
   });
 
-  it('marks every episode at once, forgets the resume position, and flips its own label', async () => {
+  it('draws Reset season alone as the Danger row', async () => {
     serve(harbor());
-
     renderSeason();
     await findSeasonHeading();
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Mark season watched' })
-    );
 
-    expect(pressedStates().every((state) => state === 'true')).toBe(true);
+    openWatchedMenu();
+
+    // The `danger` token, then the `text` token, as jsdom reports them.
+    expect(getComputedStyle(item('Reset season')).color).toBe(
+      'rgb(201, 122, 106)'
+    );
+    expect(getComputedStyle(item('Mark season as watched')).color).toBe(
+      'rgb(243, 236, 224)'
+    );
+  });
+
+  it('gives focus back to the pill on Escape, and after a choice', async () => {
+    serve(harbor());
+    renderSeason();
+    await findSeasonHeading();
+
+    openWatchedMenu();
+    expect(document.activeElement).toBe(item('Mark season as watched'));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(document.activeElement).toBe(pill());
+
+    choose('Mark season as watched');
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(document.activeElement).toBe(pill());
+  });
+
+  it('marks the season in the URL watched at once', async () => {
+    serve(harbor());
+    renderSeason();
+    await findSeasonHeading();
+
+    choose('Mark season as watched');
+
+    expect(pressedStates()).toEqual(Array<string>(8).fill('true'));
     expect(screen.getByText('8 watched')).toBeDefined();
     expect(screen.queryByText(/^Resume · /)).toBeNull();
-    expect(
-      screen.getByRole('button', { name: 'Mark season unwatched' })
-    ).toBeDefined();
-  });
-
-  it('saves the season through the season’s watched route', async () => {
-    serve(harbor());
-
-    renderSeason();
-    await findSeasonHeading();
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Mark season watched' })
-    );
-
-    await waitFor(() => expect(writes()).toHaveLength(1));
-    expect(writes()[0]).toEqual({
-      url: '/api/series/harbor/seasons/2/watched',
-      method: 'POST',
-      body: { value: true },
-    });
-  });
-
-  it('unmarks every episode of a finished season', async () => {
-    serve(harbor([uniform(1, 3, 'watched')]));
-
-    renderSeason(['/series/harbor/season/1']);
-    await findSeasonHeading('Season 1');
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Mark season unwatched' })
-    );
-
-    expect(pressedStates().every((state) => state === 'false')).toBe(true);
-    expect(screen.getByText('0 watched')).toBeDefined();
-    await waitFor(() =>
-      expect(writes()[0]).toEqual({
-        url: '/api/series/harbor/seasons/1/watched',
+    expect(writes()).toEqual([
+      {
+        url: '/api/series/harbor/watch-marks',
         method: 'POST',
-        body: { value: false },
-      })
-    );
+        body: { ids: ['s2e4', 's2e5', 's2e6', 's2e7', 's2e8'], as: 'watched' },
+      },
+    ]);
   });
 
-  it('puts every mark, the count and its label back when the save is refused', async () => {
-    serve(harbor(), { refuse: true });
-
+  it('resets the season at once, asking no dialog, and brings it back on Undo', async () => {
+    const watchedOnce = (id: string): EpisodeWatchState => ({
+      id,
+      watched: true,
+      resumePositionSeconds: 0,
+      lastWatchedAt: null,
+    });
+    const before: EpisodeWatchState[] = [
+      watchedOnce('s2e1'),
+      watchedOnce('s2e2'),
+      watchedOnce('s2e3'),
+      {
+        id: 's2e4',
+        watched: false,
+        resumePositionSeconds: 660,
+        lastWatchedAt: '2026-06-01T00:00:00.000Z',
+      },
+    ];
+    serve(harbor(), { before });
     renderSeason();
     await findSeasonHeading();
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Mark season watched' })
-    );
 
-    await waitFor(() => expect(writes()).toHaveLength(1));
-    await waitFor(() =>
-      expect(
-        screen.getByRole('button', { name: 'Mark season watched' })
-      ).toBeDefined()
-    );
-    expect(pressedStates()).toEqual([
-      'true',
-      'true',
-      'true',
-      'false',
-      'false',
-      'false',
-      'false',
-      'false',
+    choose('Reset season');
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByText('0 watched')).toBeDefined();
+    expect(screen.queryByText(/^Resume · /)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Play E01' })).toBeDefined();
+    expect(writes()).toEqual([
+      {
+        url: '/api/series/harbor/watch-marks',
+        method: 'POST',
+        body: { ids: ['s2e1', 's2e2', 's2e3', 's2e4'], as: 'reset' },
+      },
     ]);
+
+    const notice = within(await screen.findByRole('status'));
+    expect(notice.getByText('Reset 4 episodes.')).toBeDefined();
+    fireEvent.click(notice.getByRole('button', { name: 'Undo' }));
+
     expect(screen.getByText('3 watched')).toBeDefined();
-    expect(
-      within(episodeRow('S02E04')).getByText('Resume · 11:00 of 44:00')
-    ).toBeDefined();
+    expect(screen.getByText('Resume · 11:00 of 44:00')).toBeDefined();
   });
 });
 

@@ -19,9 +19,8 @@ import { gradientFromId } from '@/utils';
  * or `null` for a season the series does not have — the not-found face. It
  * carries the series' title over _Season N_, the _Resume E04_ / _Play E01_
  * label off the season's server-derived **Next episode**, the `8 episodes` and
- * `3 watched` halves of the count line, the _Mark season watched_ /
- * _unwatched_ label, one **Episode row** model per episode, and the _Other
- * seasons_ pills.
+ * `3 watched` halves of the count line, one **Episode row** model per episode,
+ * and the _Other seasons_ pills.
  */
 
 function makeSeries(overrides: Partial<Series> = {}): Series {
@@ -203,23 +202,6 @@ describe('seasonView — the count line', () => {
     const view = viewOf(detailOf([season(1, [makeEpisode(1, 1)])]), 1);
 
     expect(view.countLabel).toBe('1 episode');
-  });
-});
-
-describe('seasonView — Mark season watched', () => {
-  it('offers Mark season watched while any episode is unwatched', () => {
-    const view = viewOf(detailOf([midSeason()]), 2);
-
-    expect(view.allWatched).toBe(false);
-    expect(view.toggleAllLabel).toBe('Mark season watched');
-  });
-
-  it('offers Mark season unwatched once every episode is watched', () => {
-    const episodes = [1, 2, 3].map((n) => inState(1, n, 'watched'));
-    const view = viewOf(detailOf([season(1, episodes)]), 1);
-
-    expect(view.allWatched).toBe(true);
-    expect(view.toggleAllLabel).toBe('Mark season unwatched');
   });
 });
 

@@ -2,9 +2,8 @@
 //
 // Series watch — the movie's watch rules over episodes, through
 // `LibraryStorage` over a real `:memory:` database: the resume write, the
-// watched toggle on one episode, and the same toggle over a season and a
-// whole series. Read back
-// through `listEpisodes`.
+// watched toggle on one episode, and the same toggle over a whole series.
+// Read back through `listEpisodes`.
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -125,68 +124,6 @@ describe('series watch: setEpisodeWatched', () => {
     expect(storage.setEpisodeWatched('no-such-episode', true)).toBe(false);
     expect(storage.setEpisodeWatched(movie.id, true)).toBe(false);
     expect(storage.getMovie(movie.id)?.watched).toBe(false);
-  });
-});
-
-describe('series watch: setSeasonWatched', () => {
-  it('marks every episode of the season, and touches no other season', () => {
-    const storage = freshStorage();
-    const { seriesId } = seedHarbor(storage);
-
-    expect(storage.setSeasonWatched(seriesId, 2, true)).toBe(true);
-
-    expect(statuses(storage, seriesId)).toEqual([
-      'unwatched',
-      'unwatched',
-      'watched',
-      'watched',
-    ]);
-  });
-
-  it('watched zeroes every resume position in the season and stamps it', () => {
-    const storage = freshStorage();
-    const { seriesId, episodes } = seedHarbor(storage);
-    storage.setEpisodeResumePosition(episodes[0].id, 600);
-
-    at('2026-06-02T00:00:00.000Z', () => {
-      storage.setSeasonWatched(seriesId, 1, true);
-    });
-
-    for (const episode of storage.listEpisodes(seriesId).slice(0, 2)) {
-      expect(episode).toMatchObject({
-        resumePositionSeconds: 0,
-        lastWatchedAt: '2026-06-02T00:00:00.000Z',
-      });
-    }
-  });
-
-  it('unwatched clears watched and keeps each resume position', () => {
-    const storage = freshStorage();
-    const { seriesId, episodes } = seedHarbor(storage);
-    storage.setSeasonWatched(seriesId, 1, true);
-    storage.setEpisodeResumePosition(episodes[1].id, 120);
-
-    storage.setSeasonWatched(seriesId, 1, false);
-
-    const [first, second] = storage.listEpisodes(seriesId);
-    expect(first.watched).toBe(false);
-    expect(second).toMatchObject({
-      watched: false,
-      resumePositionSeconds: 120,
-    });
-  });
-
-  it('refuses a season the series does not have, an unknown series, and a movie’s id', () => {
-    const storage = freshStorage();
-    const { seriesId } = seedHarbor(storage);
-    const movie = storage.addMovie({
-      title: 'Die Hard',
-      videoPath: 'die-hard/dh.mp4',
-    });
-
-    expect(storage.setSeasonWatched(seriesId, 3, true)).toBe(false);
-    expect(storage.setSeasonWatched('no-such-series', 1, true)).toBe(false);
-    expect(storage.setSeasonWatched(movie.id, 1, true)).toBe(false);
   });
 });
 

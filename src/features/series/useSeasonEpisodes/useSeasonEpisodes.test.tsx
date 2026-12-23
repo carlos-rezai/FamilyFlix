@@ -62,10 +62,6 @@ const boxes = (view: Awaited<ReturnType<typeof loadSeason>>) =>
     (episode) => episode.status === 'watched'
   );
 
-/** Each row's progress, in order — a resume position kept shows here. */
-const progress = (view: Awaited<ReturnType<typeof loadSeason>>) =>
-  view.result.current.season?.episodes.map((episode) => episode.progress);
-
 /** The body of the last write, and where it went. */
 function lastWrite() {
   const [url, init] = fetchMock.mock.calls[fetchMock.mock.calls.length - 1];
@@ -105,44 +101,6 @@ describe('useSeasonEpisodes — the episode box', () => {
     await act(async () => answerSave(okResponse({ value: false })));
 
     expect(boxes(view)).toEqual([true, false, false]);
-  });
-});
-
-describe('useSeasonEpisodes — the season mark', () => {
-  it('marks every episode at once, forgetting their resume positions', async () => {
-    const view = await loadSeason();
-
-    act(() => view.result.current.toggleSeason());
-
-    expect(boxes(view)).toEqual([true, true, true]);
-    expect(progress(view)).toEqual([0, 0, 0]);
-    expect(lastWrite()).toEqual({
-      url: '/api/series/harbor/seasons/1/watched',
-      body: { value: true },
-    });
-  });
-
-  it('puts every box and resume position back when the save is refused', async () => {
-    const view = await loadSeason();
-    const before = view.result.current.season?.episodes;
-
-    act(() => view.result.current.toggleSeason());
-    await act(async () => answerSave(serverErrorResponse()));
-
-    await waitFor(() =>
-      expect(view.result.current.season?.episodes).toEqual(before)
-    );
-  });
-
-  it('takes the route’s echo when it differs from what was asked', async () => {
-    const view = await loadSeason();
-
-    act(() => view.result.current.toggleSeason());
-    await act(async () => answerSave(okResponse({ value: false })));
-
-    // Unwatched keeps what the mark had zeroed: the movie's rule, applied to
-    // the episodes as the page holds them.
-    expect(boxes(view)).toEqual([false, false, false]);
   });
 });
 

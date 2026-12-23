@@ -231,7 +231,7 @@ describe('LibraryStorage.onChange: a write that changes a sheet cell', () => {
     );
   });
 
-  it('an episode, a season and a series crossing a Status touch their folder', () => {
+  it('an episode and a series crossing a Status touch their folder', () => {
     const { storage, folderId, series, episode } = world();
 
     expect(
@@ -241,7 +241,7 @@ describe('LibraryStorage.onChange: a write that changes a sheet cell', () => {
       touchedBy(storage, () => storage.setEpisodeWatched(episode.id, true))
     ).toContain(folderId);
     expect(
-      touchedBy(storage, () => storage.setSeasonWatched(series.id, 1, false))
+      touchedBy(storage, () => storage.setEpisodeWatched(episode.id, false))
     ).toContain(folderId);
     expect(
       touchedBy(storage, () => storage.setSeriesWatched(series.id, true))
