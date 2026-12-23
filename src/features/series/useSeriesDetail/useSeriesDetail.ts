@@ -1,11 +1,15 @@
 import { useCallback } from 'react';
 
-import type { Episode, SeriesPageModel } from '@/types';
+import type { SeriesPageModel } from '@/types';
 import { saveSeriesFavorite } from '@/api/saveSeriesFavorite/saveSeriesFavorite';
 import { useTmdbRatings } from '@/App/useTmdbRatings/useTmdbRatings';
 import { useOptimisticEdit } from '@/hooks/useOptimisticEdit/useOptimisticEdit';
 import { saveSeriesWatched } from '../api/api';
-import { marked, patchEpisodes } from '../markEpisodes/markEpisodes';
+import {
+  marked,
+  patchEpisodes,
+  restoreEpisodes,
+} from '../markEpisodes/markEpisodes';
 import { seriesView } from '../seriesView/seriesView';
 import { useSeriesRead, type HeldSeries } from '../useSeriesRead/useSeriesRead';
 
@@ -34,12 +38,6 @@ const withFavorite = (held: HeldSeries, isFavorite: boolean): HeldSeries => ({
   ...held,
   series: { ...held.series, isFavorite },
 });
-
-/** The held read with every episode as `snapshot` holds it, else as it was. */
-const restoreEpisodes = (held: HeldSeries, snapshot: Episode[]): HeldSeries => {
-  const byId = new Map(snapshot.map((episode) => [episode.id, episode]));
-  return patchEpisodes(held, (episode) => byId.get(episode.id) ?? episode);
-};
 
 /**
  * The series page's read — `useSeriesRead`'s load, mapped by `seriesView` per

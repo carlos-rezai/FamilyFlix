@@ -1,3 +1,4 @@
+import type { EpisodeWatchState, WatchMark } from '@/types';
 import type { SqliteDatabase } from '../../../db';
 
 /**
@@ -35,12 +36,37 @@ export interface SeriesWatch {
    */
   setSeriesWatched(seriesId: string, value: boolean): boolean;
   /**
+   * A **Watch mark** over the episodes named, in one transaction. Only an
+   * episode the mark would alter is written, and only `watched` stamps.
+   * Answers the changed episodes' earlier **Watch states**, in episode order,
+   * or `null`, with nothing written, when the series does not hold every id.
+   */
+  markEpisodes(
+    seriesId: string,
+    ids: readonly string[],
+    as: WatchMark
+  ): EpisodeWatchState[] | null;
+  /**
    * The movie's `setContinueRemoved` over a series: one stamp of the show's
    * own, its episodes untouched. Answers whether the library holds the series;
    * a movie's id is not one.
    */
   setSeriesContinueRemoved(seriesId: string, removed: boolean): boolean;
 }
+
+interface WatchStateRow {
+  id: string;
+  watched: number;
+  resume_position_seconds: number;
+  last_watched_at: string | null;
+}
+
+/** Whether a **Watch mark** would alter an episode in this state. */
+const alters: Record<WatchMark, (state: EpisodeWatchState) => boolean> = {
+  watched: (state) => !state.watched,
+  unwatched: (state) => state.watched,
+  reset: (state) => state.watched || state.resumePositionSeconds > 0,
+};
 
 export function createSeriesWatch(db: SqliteDatabase): SeriesWatch {
   const updateResumePosition = db.prepare(
@@ -67,6 +93,14 @@ export function createSeriesWatch(db: SqliteDatabase): SeriesWatch {
   const updateMarkSeriesUnwatched = db.prepare(
     'UPDATE episodes SET watched = 0 WHERE series_id = ?'
   );
+  const updateReset = db.prepare(
+    'UPDATE episodes SET watched = 0, resume_position_seconds = 0 WHERE id = ?'
+  );
+  const selectWatchStates = db.prepare<[string], WatchStateRow>(
+    `SELECT id, watched, resume_position_seconds, last_watched_at
+       FROM episodes WHERE series_id = ?
+      ORDER BY season_number, episode_number`
+  );
   const updateContinueRemoved = db.prepare(
     'UPDATE series SET continue_removed_at = ? WHERE id = ?'
   );
@@ -77,7 +111,45 @@ export function createSeriesWatch(db: SqliteDatabase): SeriesWatch {
     return new Date().toISOString();
   }
 
+  /** Each **Watch mark**'s write over one episode; `at` is the press's stamp. */
+  const writeMark: Record<WatchMark, (id: string, at: string) => void> = {
+    watched: (id, at) => updateMarkWatched.run(at, id),
+    unwatched: (id) => updateMarkUnwatched.run(id),
+    reset: (id) => updateReset.run(id),
+  };
+
+  const markEpisodes = db.transaction(
+    (
+      seriesId: string,
+      ids: readonly string[],
+      as: WatchMark
+    ): EpisodeWatchState[] | null => {
+      const named = new Set(ids);
+      const held = selectWatchStates
+        .all(seriesId)
+        .filter((row) => named.has(row.id));
+      if (held.length !== named.size) {
+        return null;
+      }
+      const before = held
+        .map((row) => ({
+          id: row.id,
+          watched: row.watched !== 0,
+          resumePositionSeconds: row.resume_position_seconds,
+          lastWatchedAt: row.last_watched_at,
+        }))
+        .filter(alters[as]);
+      const at = now();
+      for (const { id } of before) {
+        writeMark[as](id, at);
+      }
+      return before;
+    }
+  );
+
   return {
+    markEpisodes,
+
     setEpisodeResumePosition: (id, seconds) => {
       updateResumePosition.run(seconds, now(), id);
     },

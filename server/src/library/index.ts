@@ -9,6 +9,7 @@ import type {
   EnrichScope,
   Episode,
   EpisodeRead,
+  EpisodeWatchState,
   HomePayload,
   LibraryQuery,
   LibraryTab,
@@ -28,6 +29,7 @@ import type {
   SeriesGenrePayload,
   Settings,
   VideoQuality,
+  WatchMark,
 } from '@/types';
 import { createMovieReader } from './read/read';
 import { createBrowse } from './browse/browse';
@@ -327,6 +329,16 @@ export interface LibraryStorage {
    * movie's id among them, or a series with none.
    */
   setSeriesWatched(seriesId: string, value: boolean): boolean;
+  /**
+   * A **Watch mark** over the episodes named, all of them or none. Answers the
+   * changed episodes' earlier **Watch states**, in episode order, or `null`
+   * when the series does not hold every id.
+   */
+  markEpisodes(
+    seriesId: string,
+    ids: readonly string[],
+    as: WatchMark
+  ): EpisodeWatchState[] | null;
   /**
    * {@link setContinueRemoved} over a series: any of its episodes watched later
    * brings it back. Answers whether the library holds the series; a movie's id
@@ -733,6 +745,7 @@ export function createSqliteStorage(dbPath: string): LibraryStorage {
     setEpisodeWatched: onEpisode(seriesWatch.setEpisodeWatched),
     setSeasonWatched: onTitle(seriesWatch.setSeasonWatched),
     setSeriesWatched: onTitle(seriesWatch.setSeriesWatched),
+    markEpisodes: onTitle(seriesWatch.markEpisodes),
     // Not `onTitle`, as `setContinueRemoved` isn't.
     setSeriesContinueRemoved: seriesWatch.setSeriesContinueRemoved,
     setFavorite: onTitle(curation.setFavorite),

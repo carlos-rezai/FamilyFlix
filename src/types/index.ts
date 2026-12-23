@@ -11,7 +11,7 @@
  * sorts, the export's formats, columns, path separator and filenames, the
  * fields an import's and an export's refusal can name, the import's modes and
  * its Problem kinds, the subtitle languages with their default, and the
- * enrichment's fields and scopes — each an `as const` list
+ * enrichment's fields and scopes, and the **Watch marks** — each an `as const` list
  * that its own union is derived from, so that the names a sort or a format
  * can have and the names it can be checked against are one declaration. Both
  * build targets import them as values.
@@ -60,10 +60,13 @@ export { VIDEO_QUALITIES } from './quality';
 export type { VideoQuality } from './quality';
 
 export type { BusyPhase } from './busy';
-export type { WatchStatus, Genre, Subtitle, Movie } from './movie';
+export type { WatchState, WatchStatus, Genre, Subtitle, Movie } from './movie';
+export { WATCH_MARKS } from './series';
 export type {
   Series,
   Episode,
+  EpisodeWatchState,
+  WatchMark,
   SeriesHomePayload,
   SeriesRow,
   SeriesRowsPayload,
@@ -179,6 +182,7 @@ export type {
   OtherSeasonModel,
   SeasonCardSeason,
   EpisodeRowEpisode,
+  EpisodeMenuItem,
   GenreRowModel,
   FilterOption,
 } from './viewModels';

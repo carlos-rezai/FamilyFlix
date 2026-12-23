@@ -1,3 +1,4 @@
+import type { WatchMark } from '@/types';
 import { postValue } from '@/api/postValue/postValue';
 
 /** Where one series is loaded from, by the id in the URL. */
@@ -9,6 +10,9 @@ const seasonWatchedEndpoint = (id: string, season: number) =>
 
 /** Where the whole series' watched mark is saved. */
 const seriesWatchedEndpoint = (id: string) => `${seriesEndpoint(id)}/watched`;
+
+/** Where a **Watch mark** over a series' episodes is saved. */
+const watchMarksEndpoint = (id: string) => `${seriesEndpoint(id)}/watch-marks`;
 
 /** What the season route accepts as an echo of what it stored. */
 function isWatchedEcho(echoed: unknown): echoed is boolean {
@@ -40,4 +44,26 @@ export function saveSeriesWatched(
   watched: boolean
 ): Promise<boolean> {
   return postValue(seriesWatchedEndpoint(id), watched, isWatchedEcho);
+}
+
+/**
+ * Asks a **Watch mark** of the episodes named, all of one series. Rejects if
+ * the save did not succeed, the cue to put them back. One caller, so it stays
+ * with the feature.
+ */
+export async function saveWatchMark(
+  seriesId: string,
+  ids: string[],
+  as: WatchMark
+): Promise<void> {
+  const endpoint = watchMarksEndpoint(seriesId);
+  const response = await fetch(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ids, as }),
+  });
+
+  if (!response.ok) {
+    throw new Error(`POST ${endpoint} failed: ${response.status}`);
+  }
 }

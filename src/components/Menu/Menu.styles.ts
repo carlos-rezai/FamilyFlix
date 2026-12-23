@@ -11,14 +11,12 @@ export const Slot = styled.div`
 `;
 
 /**
- * The popup itself, hanging under the trigger and aligned to its right edge —
- * the one arrangement every menu in the handoff draws. A left-aligned consumer
- * will earn the prop that makes it configurable; there isn't one yet.
+ * The popup itself, hanging under the trigger from the edge `$align` names.
  */
-export const Panel = styled.div`
+export const Panel = styled.div<{ $align: 'left' | 'right' }>`
   position: absolute;
   top: 52px;
-  right: 0;
+  ${({ $align }) => $align}: 0;
   min-width: 170px;
   background: ${({ theme }) => theme.colors.surface2};
   border: 1px solid ${({ theme }) => theme.colors.border};

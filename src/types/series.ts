@@ -5,7 +5,7 @@
  * its `status` is the movie's derivation. A season is not a record: it is the
  * `season` number on its episodes.
  */
-import type { Genre, Subtitle, WatchStatus } from './movie';
+import type { Genre, Subtitle, WatchState, WatchStatus } from './movie';
 import type { DeleteFacts } from './libraryTitles';
 import type { VideoQuality } from './quality';
 import type { NewSubtitle } from './write';
@@ -69,6 +69,20 @@ export interface Episode extends StoredVideo {
   subtitles: Subtitle[];
   lastWatchedAt: string | null;
 }
+
+/** One **Episode**'s **Watch state**, by its id. */
+export interface EpisodeWatchState extends WatchState {
+  id: string;
+}
+
+/** The **Watch marks** a press can ask of a series' episodes. */
+export const WATCH_MARKS = ['watched', 'unwatched', 'reset'] as const;
+
+/**
+ * A **Watch mark**: `watched` forgets the **Resume position** and stamps,
+ * `unwatched` keeps it, `reset` clears both.
+ */
+export type WatchMark = (typeof WATCH_MARKS)[number];
 
 /**
  * One entry of the Series tab's Continue Watching: a series' earliest

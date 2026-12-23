@@ -12,6 +12,17 @@ import type { StoredVideo } from './series';
 /** Three-way watch state, derived from `watched` + `resumePositionSeconds`. */
 export type WatchStatus = 'unwatched' | 'in-progress' | 'watched';
 
+/**
+ * The **Watch state**: what playing or marking leaves on a Movie or Episode,
+ * as one value. Its {@link WatchStatus} is derived from the first two.
+ */
+export interface WatchState {
+  watched: boolean;
+  resumePositionSeconds: number;
+  /** An ISO string, or `null` when it was never watched. */
+  lastWatchedAt: string | null;
+}
+
 /** A genre tag from the seeded 12-genre pool. */
 export interface Genre {
   id: string;

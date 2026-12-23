@@ -45,6 +45,8 @@ export interface MenuProps {
   children: ReactNode;
   /** Set by `styled(Menu)`, which is how a caller places the slot. */
   className?: string;
+  /** The trigger's edge the panel hangs from; `'right'` by default. */
+  align?: 'left' | 'right';
   /**
    * Told each time the panel opens or shuts, however it shut. For a caller
    * whose surroundings must answer an open menu — the player's chrome, held up
@@ -258,6 +260,7 @@ export function Menu({
   trigger,
   children,
   className,
+  align = 'right',
   onOpenChange,
 }: MenuProps) {
   const [open, setOpen] = useState(false);
@@ -349,7 +352,7 @@ export function Menu({
       })}
       {open ? (
         <CloseContext.Provider value={close}>
-          <Panel role="menu" onKeyDown={onPanelKeyDown}>
+          <Panel role="menu" $align={align} onKeyDown={onPanelKeyDown}>
             {/* Each row is told where it sits, which is all it needs in order
                 to know whether it is the one holding the tab stop. */}
             {shown.map((child) => {

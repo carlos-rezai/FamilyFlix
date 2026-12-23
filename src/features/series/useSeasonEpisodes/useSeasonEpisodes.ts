@@ -1,12 +1,19 @@
 import { useCallback, useMemo } from 'react';
 
-import type { Episode, SeasonPageModel } from '@/types';
-import { saveEpisodeWatched } from '@/api/saveEpisodeWatched/saveEpisodeWatched';
+import type { SeasonPageModel } from '@/types';
 import { useOptimisticEdit } from '@/hooks/useOptimisticEdit/useOptimisticEdit';
 import { saveSeasonWatched } from '../api/api';
-import { marked, patchEpisodes } from '../markEpisodes/markEpisodes';
+import {
+  marked,
+  patchEpisodes,
+  restoreEpisodes,
+} from '../markEpisodes/markEpisodes';
 import { seasonView } from '../seasonView/seasonView';
 import { useSeriesRead } from '../useSeriesRead/useSeriesRead';
+import {
+  useWatchedEdit,
+  type UseWatchedEditResult,
+} from '../useWatchedEdit/useWatchedEdit';
 
 type SeasonState =
   | { status: 'loading'; season: null }
@@ -14,21 +21,20 @@ type SeasonState =
   | { status: 'not-found'; season: null; seriesFound: boolean }
   | { status: 'ready'; season: SeasonPageModel };
 
-export type UseSeasonEpisodesResult = SeasonState & {
-  /** Re-run the read after a failure. */
-  retry: () => void;
-  /** Flip one episode's mark: shown at once, put back if the save is refused. */
-  toggleEpisode: (episodeId: string) => void;
-  /** Mark the whole season: shown at once, put back if the save is refused. */
-  toggleSeason: () => void;
-};
+export type UseSeasonEpisodesResult = SeasonState &
+  UseWatchedEditResult & {
+    /** Re-run the read after a failure. */
+    retry: () => void;
+    /** Mark the whole season: shown at once, put back if the save is refused. */
+    toggleSeason: () => void;
+  };
 
 /**
  * The series named by the URL through `useSeriesRead` — the series page's own
  * load — and season `number` picked from it per render by `seasonView`, or
- * `not-found` for a series or season the library does not hold. Its two
- * writes, the **Watched button** and the season mark, keep the heart's bargain
- * through `useOptimisticEdit`.
+ * `not-found` for a series or season the library does not hold. One
+ * episode's marks are `useWatchedEdit`'s; the season mark keeps the heart's
+ * bargain through `useOptimisticEdit`.
  */
 export function useSeasonEpisodes(
   seriesId: string,
@@ -39,6 +45,7 @@ export function useSeasonEpisodes(
 
   const detail = read.detail;
   const edit = useOptimisticEdit(detail, editSeries);
+  const { toggleEpisode, menuItemsFor } = useWatchedEdit(detail, editSeries);
   const seasonEpisodes = useMemo(
     () =>
       detail?.seasons.find((season) => season.number === number)?.episodes ??
@@ -46,68 +53,24 @@ export function useSeasonEpisodes(
     [detail, number]
   );
 
-  /**
-   * One mark over `touched`, on the movie page's bargain: the episodes it
-   * touches are captured, marked on screen at once by the movie's watched
-   * rule, marked again by the route's echo if it differs, and put back from
-   * the capture if the save is refused.
-   */
-  const mark = useCallback(
-    (
-      touched: Episode[],
-      next: boolean,
-      save: (seriesId: string, value: boolean) => Promise<boolean>
-    ) => {
-      const ids = new Set(touched.map((episode) => episode.id));
-      edit({
-        next,
-        capture: () => touched,
-        apply: (held, value) =>
-          patchEpisodes(held, (episode) =>
-            ids.has(episode.id) ? marked(episode, value) : episode
-          ),
-        restore: (held, snapshot) => {
-          const byId = new Map(
-            snapshot.map((episode) => [episode.id, episode])
-          );
-          return patchEpisodes(
-            held,
-            (episode) => byId.get(episode.id) ?? episode
-          );
-        },
-        save,
-      });
-    },
-    [edit]
-  );
-
-  const toggleEpisode = useCallback(
-    (episodeId: string) => {
-      const episode = seasonEpisodes.find(
-        (candidate) => candidate.id === episodeId
-      );
-      if (episode === undefined) {
-        return;
-      }
-      mark([episode], !episode.watched, (_seriesId, value) =>
-        saveEpisodeWatched(episodeId, value)
-      );
-    },
-    [seasonEpisodes, mark]
-  );
-
   const toggleSeason = useCallback(() => {
     if (seasonEpisodes.length === 0) {
       return;
     }
-    mark(
-      seasonEpisodes,
-      !seasonEpisodes.every((episode) => episode.watched),
-      (seriesId, value) => saveSeasonWatched(seriesId, number, value)
-    );
-  }, [seasonEpisodes, number, mark]);
+    const ids = new Set(seasonEpisodes.map((episode) => episode.id));
+    edit({
+      next: !seasonEpisodes.every((episode) => episode.watched),
+      capture: () => seasonEpisodes,
+      apply: (held, value) =>
+        patchEpisodes(held, (episode) =>
+          ids.has(episode.id) ? marked(episode, value) : episode
+        ),
+      restore: restoreEpisodes,
+      save: (id, value) => saveSeasonWatched(id, number, value),
+    });
+  }, [seasonEpisodes, number, edit]);
 
-  const handlers = { retry, toggleEpisode, toggleSeason };
+  const handlers = { retry, toggleEpisode, menuItemsFor, toggleSeason };
 
   if (read.status === 'loading') {
     return { status: 'loading', season: null, ...handlers };

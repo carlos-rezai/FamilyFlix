@@ -1,4 +1,4 @@
-import type { Episode } from '@/types';
+import type { Episode, WatchMark } from '@/types';
 import type { HeldSeries } from '../useSeriesRead/useSeriesRead';
 
 /**
@@ -19,6 +19,13 @@ export function marked(episode: Episode, watched: boolean): Episode {
     watched: false,
     status: episode.resumePositionSeconds > 0 ? 'in-progress' : 'unwatched',
   };
+}
+
+/** {@link marked} by a **Watch mark**: `reset` forgets the position as well. */
+export function markedAs(episode: Episode, as: WatchMark): Episode {
+  return as === 'reset'
+    ? marked({ ...episode, resumePositionSeconds: 0 }, false)
+    : marked(episode, as === 'watched');
 }
 
 /**
@@ -53,4 +60,13 @@ export function patchEpisodes(
     seasons,
     next: nextOf(seasons.flatMap((season) => season.episodes)),
   };
+}
+
+/** The held read with every episode as `snapshot` holds it, else as it was. */
+export function restoreEpisodes(
+  held: HeldSeries,
+  snapshot: readonly Episode[]
+): HeldSeries {
+  const byId = new Map(snapshot.map((episode) => [episode.id, episode]));
+  return patchEpisodes(held, (episode) => byId.get(episode.id) ?? episode);
 }

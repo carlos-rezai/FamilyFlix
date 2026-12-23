@@ -1,5 +1,7 @@
-import { Artwork, PlayIcon, ProgressBar } from '@/primitives';
-import type { EpisodeRowEpisode } from '@/types';
+import { useState } from 'react';
+
+import { Artwork, MoreIcon, PlayIcon, ProgressBar } from '@/primitives';
+import type { EpisodeMenuItem, EpisodeRowEpisode } from '@/types';
 import { useImageFallback } from '@/hooks/useImageFallback/useImageFallback';
 import { formatEpisodeTag, openOnKey, stopActivationKey } from '@/utils';
 import {
@@ -15,7 +17,10 @@ import {
   Line,
   ResumeLine,
   Controls,
+  EpisodeMenu,
+  MoreButton,
 } from './EpisodeRow.styles';
+import { MenuItem } from '../Menu/Menu';
 import { WatchedButton } from '../WatchedButton/WatchedButton';
 
 export interface EpisodeRowProps {
@@ -24,28 +29,35 @@ export interface EpisodeRowProps {
   onOpen: () => void;
   /** Flip the episode's watched mark. */
   onToggleWatched: () => void;
+  /** What its **Episode menu** offers, in order: the feature's to decide. */
+  menuItems: EpisodeMenuItem[];
 }
 
 /**
  * One episode on the season page — `mol.EpisodeRow` 1:1. The 16:9 thumbnail
  * — its **Still** when a Sync stored one, over the series' gradient — with a hover play glyph and the resume bar, the
  * `S02E04` code and title over the air date and the **Resume label**, then the
- * **Watched button**. The row is a **Card** (`cardLift`, `cardFocus`) and one
- * tab stop; the button is a tab stop of its own that only marks. Bar and ring
- * both follow the episode's `status`, never the percent.
+ * **Watched button** and the ⋯ of its **Episode menu**. The row is a **Card**
+ * (`cardLift`, `cardFocus`) and one tab stop; the two buttons are tab stops of
+ * their own that never open the episode. While the menu is open the row holds
+ * its lift off and stands above its neighbours. Bar and ring both follow the
+ * episode's `status`, never the percent.
  * Presentational — it knows no route and saves nothing.
  */
 export function EpisodeRow({
   episode,
   onOpen,
   onToggleWatched,
+  menuItems,
 }: EpisodeRowProps) {
+  const [menuOpen, setMenuOpen] = useState(false);
   const code = formatEpisodeTag(episode);
   const title = episode.title || 'Untitled episode';
   const { url: stillUrl, onError } = useImageFallback(episode.stillUrl);
 
   return (
     <Root
+      $menuOpen={menuOpen}
       role="button"
       tabIndex={0}
       aria-label={`${code} ${title}`}
@@ -93,6 +105,25 @@ export function EpisodeRow({
           rowLabel={code}
           onToggle={onToggleWatched}
         />
+        <EpisodeMenu
+          onOpenChange={setMenuOpen}
+          trigger={(props) => (
+            <MoreButton
+              {...props}
+              label={`More for ${code}`}
+              title="More for this episode"
+              size={36}
+            >
+              <MoreIcon size={20} />
+            </MoreButton>
+          )}
+        >
+          {menuItems.map((item) => (
+            <MenuItem key={item.label} onSelect={item.onSelect}>
+              {item.label}
+            </MenuItem>
+          ))}
+        </EpisodeMenu>
       </Controls>
     </Root>
   );

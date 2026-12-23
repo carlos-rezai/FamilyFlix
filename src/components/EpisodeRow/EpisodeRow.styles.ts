@@ -1,16 +1,34 @@
-import styled from 'styled-components';
+import styled, { css } from 'styled-components';
 
+import { IconButton } from '@/primitives';
 import {
   cardFocus,
   cardLift,
 } from '@/styles/interactionStates/interactionStates';
+import { Menu } from '../Menu/Menu';
+import { Panel } from '../Menu/Menu.styles';
+
+/**
+ * The row while its **Episode menu** is open: the lift held off, so the panel
+ * stays where it was pressed. After `cardLift`, whose shadow at rest it keeps.
+ */
+const heldDown = css`
+  &:hover,
+  &:active {
+    transform: none;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  }
+`;
 
 /**
  * The row — a **Card**: it lifts on `cardLift` and outlines on `cardFocus`,
  * never recolouring its fill (the prototype's own −2px and surface change are
- * the vocabulary the contract replaced).
+ * the vocabulary the contract replaced). It stands above its neighbours while
+ * its menu is open, since the panel hangs over the rows below.
  */
-export const Root = styled.div`
+export const Root = styled.div<{ $menuOpen: boolean }>`
+  position: relative;
+  z-index: ${({ $menuOpen }) => ($menuOpen ? 20 : 0)};
   display: flex;
   align-items: center;
   gap: 16px;
@@ -21,6 +39,7 @@ export const Root = styled.div`
   cursor: pointer;
 
   ${cardLift}
+  ${({ $menuOpen }) => ($menuOpen ? heldDown : '')}
   ${cardFocus}
 `;
 
@@ -110,4 +129,23 @@ export const ResumeLine = styled(Line)`
 /** Holds the row's controls, and keeps their clicks and keys from the row. */
 export const Controls = styled.div`
   flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+`;
+
+/** The **Episode menu**: 300px at least, 6px under its ⋯. */
+export const EpisodeMenu = styled(Menu)`
+  ${Panel} {
+    top: calc(100% + 6px);
+    min-width: 300px;
+  }
+`;
+
+/** The ⋯, filled while its menu is open. */
+export const MoreButton = styled(IconButton)`
+  &[aria-expanded='true'] {
+    background: ${({ theme }) => theme.colors.surface};
+    color: ${({ theme }) => theme.colors.textDim};
+  }
 `;

@@ -216,6 +216,12 @@ export interface EpisodeRowEpisode {
   g2: string;
 }
 
+/** One item of an Episode row's **Episode menu**. */
+export interface EpisodeMenuItem {
+  label: string;
+  onSelect: () => void;
+}
+
 /**
  * What the **Series page** draws — `seriesView`'s output, and
  * `page.SeriesPage`'s data-props `tsType`.

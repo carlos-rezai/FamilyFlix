@@ -83,6 +83,7 @@ import {
   readMovieFields,
   subtitleRows,
 } from './movieFormBody/movieFormBody';
+import { idListBody } from './idListBody/idListBody';
 import { onlyField } from './onlyField/onlyField';
 import { optionalYear } from './optionalYear/optionalYear';
 import { readBody, type OnFilePart } from './readBody/readBody';
@@ -115,6 +116,7 @@ import {
   LIBRARY_TABS,
   MOVIE_SORTS,
   ROW_VIEWS,
+  WATCH_MARKS,
   type DeleteFacts,
   type EpisodeRead,
   type ExportField,
@@ -1595,6 +1597,36 @@ export function createApiRouter(
         return;
       }
       res.json({ value });
+    }
+  );
+
+  // A **Watch mark** over the episodes named: a non-empty id list and a known
+  // mark or 400, a series that does not hold every id a JSON 404 (a movie's id
+  // among them) with nothing written, and the changed episodes' earlier
+  // **Watch states**.
+  router.post(
+    '/series/:id/watch-marks',
+    (req: Request<{ id: string }>, res: Response) => {
+      const sentence = `Body must be { ids: string[], as: ${WATCH_MARKS.join(' | ')} }`;
+      const ids = idListBody(req.body, sentence);
+      if (!ids.ok) {
+        res.status(400).json({ error: ids.error });
+        return;
+      }
+      const { as } = req.body as { as?: unknown };
+      const mark = WATCH_MARKS.find((known) => known === as);
+      if (mark === undefined) {
+        res.status(400).json({ error: sentence });
+        return;
+      }
+      const before = storage.markEpisodes(req.params.id, ids.value, mark);
+      if (before === null) {
+        res.status(404).json({
+          error: `Unknown series, or not all its episodes: ${req.params.id}`,
+        });
+        return;
+      }
+      res.json({ before });
     }
   );
 
