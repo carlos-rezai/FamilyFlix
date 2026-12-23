@@ -62,8 +62,8 @@ export interface Movie extends StoredVideo {
   createdAt: string;
   updatedAt: string;
   /** When the movie was last watched, or `null` if it never was. Written only
-   *  by the watch mutators (`setResumePosition`, `markWatched`); never by an
-   *  ordinary edit. */
+   *  by the watch mutators (`setResumePosition`, `markWatched`) and an _Undo_
+   *  (`restoreWatchState`); never by an ordinary edit. */
   lastWatchedAt: string | null;
   /** The title in its own language, as TMDB has it; written only by a Sync. */
   originalTitle: string | null;

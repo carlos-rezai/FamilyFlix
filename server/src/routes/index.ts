@@ -111,7 +111,10 @@ import {
   problemIdsBody,
   sheetChoicesBody,
 } from './importBody/importBody';
-import { watchStatesBody } from './watchStatesBody/watchStatesBody';
+import {
+  watchStateBody,
+  watchStatesBody,
+} from './watchStatesBody/watchStatesBody';
 import {
   DEFAULT_MOVIE_SORT,
   LIBRARY_TABS,
@@ -2316,6 +2319,25 @@ export function createApiRouter(
       writeSignal(storage, req, res, value, (id, removed) =>
         storage.setContinueRemoved(id, removed)
       );
+    }
+  );
+
+  // A film's _Undo_: its **Watch state** stored exactly and echoed. Any other
+  // shape is a 400; an unknown film (a series' id among them) a JSON 404.
+  router.post(
+    '/movies/:id/watch-state',
+    (req: Request<{ id: string }>, res) => {
+      const state = watchStateBody(req.body);
+      if (!state.ok) {
+        res.status(400).json({ error: state.error });
+        return;
+      }
+      const movie = movieOr404(storage, req.params.id, res);
+      if (!movie) {
+        return;
+      }
+      storage.restoreWatchState(movie.id, state.value);
+      res.json(state.value);
     }
   );
 

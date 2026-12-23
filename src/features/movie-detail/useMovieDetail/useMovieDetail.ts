@@ -1,13 +1,14 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
-import type { Movie, MovieDetailModel } from '@/types';
+import type { Movie, MovieDetailModel, WatchState } from '@/types';
 import { fetchMovie } from '@/api/fetchMovie/fetchMovie';
 import { saveFavorite } from '@/api/saveFavorite/saveFavorite';
 import { saveWatched } from '@/api/saveWatched/saveWatched';
 import { toRatingUnits } from '@/utils';
-import { saveRating } from '../api/api';
+import { restoreWatchState, saveRating } from '../api/api';
 import { detailView } from '../detailView/detailView';
 import { useOptimisticEdit } from '@/hooks/useOptimisticEdit/useOptimisticEdit';
+import { useUndoNotice } from '@/hooks/useUndoNotice/useUndoNotice';
 import { useTmdbRatings } from '@/App/useTmdbRatings/useTmdbRatings';
 
 /**
@@ -59,9 +60,6 @@ export type UseMovieDetailResult = MovieDetailState & {
   rate: (percent: number | null) => void;
 };
 
-/** What a watched mark costs: the flag, and the resume offer it spends. */
-type WatchState = Pick<Movie, 'watched' | 'status' | 'resumePositionSeconds'>;
-
 /**
  * The record marked by the movie's watched rule: watched forgets the resume
  * position — the repository's convention — and unwatched keeps it, so the
@@ -80,6 +78,20 @@ function withWatched(movie: Movie, watched: boolean): Movie {
     ...movie,
     watched: false,
     status: movie.resumePositionSeconds > 0 ? 'in-progress' : 'unwatched',
+  };
+}
+
+/** The record's **Watch state**: what a watched mark costs. */
+function watchStateOf(movie: Movie): WatchState {
+  const { watched, resumePositionSeconds, lastWatchedAt } = movie;
+  return { watched, resumePositionSeconds, lastWatchedAt };
+}
+
+/** The record with its **Watch state** set to `state`, its Status following. */
+function withWatchState(movie: Movie, state: WatchState): Movie {
+  return {
+    ...withWatched({ ...movie, ...state }, state.watched),
+    resumePositionSeconds: state.resumePositionSeconds,
   };
 }
 
@@ -113,6 +125,10 @@ function withRating(movie: Movie, rating: number | null): Movie {
  * one bargain and `useOptimisticEdit` is where that bargain is written; what
  * each one says here is only what it writes, what that costs, and how to save
  * it. A refused save costs the edit, not the page.
+ *
+ * A mark that costs a **Resume position** raises an **Undo notice** once it is
+ * stored. Every press of the tick takes the standing one off, and only the
+ * latest may raise one: an older mark's state no longer describes the screen.
  */
 export function useMovieDetail(id: string): UseMovieDetailResult {
   const [state, setState] = useState<HeldMovie>({
@@ -121,6 +137,8 @@ export function useMovieDetail(id: string): UseMovieDetailResult {
   });
   const [attempt, setAttempt] = useState(0);
   const tmdbRatings = useTmdbRatings();
+  const { raise, retract } = useUndoNotice();
+  const latestPress = useRef(0);
 
   useEffect(() => {
     let current = true;
@@ -176,6 +194,34 @@ export function useMovieDetail(id: string): UseMovieDetailResult {
   const edit = useOptimisticEdit(movie, editMovie);
 
   /**
+   * Leaving the film takes its _Undo_ off and silences a mark still in flight,
+   * even where the page stays up for another film.
+   */
+  useEffect(
+    () => () => {
+      latestPress.current += 1;
+      retract();
+    },
+    [id, retract]
+  );
+
+  /** Put `before` back at once and post it; refused, the mark returns. */
+  const undoMark = useCallback(
+    (before: WatchState) => {
+      edit<WatchState, null>({
+        next: before,
+        capture: () => null,
+        apply: withWatchState,
+        // Told, not captured: `edit` holds the record from before the mark.
+        restore: (current) => withWatched(current, true),
+        save: (movieId, state) =>
+          restoreWatchState(movieId, state).then(() => state),
+      });
+    },
+    [edit]
+  );
+
+  /**
    * The one edit that costs more than the field it writes: marking watched also
    * spends the resume offer, so what a refused save hands back is the watch
    * state whole, not the flag. A save that never landed never discarded the
@@ -186,18 +232,27 @@ export function useMovieDetail(id: string): UseMovieDetailResult {
       return;
     }
 
+    retract();
+    latestPress.current += 1;
+    const pressed = latestPress.current;
+    const costsPosition = movie.status === 'in-progress';
+
     edit({
       next: !movie.watched,
-      capture: ({ watched, status, resumePositionSeconds }): WatchState => ({
-        watched,
-        status,
-        resumePositionSeconds,
-      }),
+      capture: watchStateOf,
       apply: withWatched,
-      restore: (current, previous) => ({ ...current, ...previous }),
-      save: saveWatched,
+      restore: withWatchState,
+      save: async (movieId, watched) => {
+        const saved = await saveWatched(movieId, watched);
+        if (costsPosition && saved && pressed === latestPress.current) {
+          raise(`Marked “${movie.title}” watched.`, () =>
+            undoMark(watchStateOf(movie))
+          );
+        }
+        return saved;
+      },
     });
-  }, [movie, edit]);
+  }, [movie, edit, raise, retract, undoMark]);
 
   const toggleFavorite = useCallback(() => {
     if (movie === null) {

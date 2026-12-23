@@ -30,6 +30,7 @@ import type {
   Settings,
   VideoQuality,
   WatchMark,
+  WatchState,
 } from '@/types';
 import { createMovieReader } from './read/read';
 import { createBrowse } from './browse/browse';
@@ -299,6 +300,11 @@ export interface LibraryStorage {
   markWatched(id: string): void;
   /** Clear the watched flag, leaving any resume position untouched. */
   markUnwatched(id: string): void;
+  /**
+   * What an _Undo_ writes over a movie: its **Watch state** set exactly as
+   * given, the stamp included.
+   */
+  restoreWatchState(id: string, state: WatchState): void;
   /**
    * Take a movie out of the Continue Watching row (**Removed from Continue**),
    * or put it back. Its watch state is untouched, so the next watch brings it
@@ -731,6 +737,7 @@ export function createSqliteStorage(dbPath: string): LibraryStorage {
     setResumePosition: changes.onCrossing('movie', watch.setResumePosition),
     markWatched: onTitle(watch.markWatched),
     markUnwatched: onTitle(watch.markUnwatched),
+    restoreWatchState: onTitle(watch.restoreWatchState),
     // Not `onTitle`: the Library sheet holds nothing of it to rewrite.
     setContinueRemoved: watch.setContinueRemoved,
     setEpisodeResumePosition: changes.onCrossing(

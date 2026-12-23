@@ -1,3 +1,4 @@
+import type { WatchState } from '@/types';
 import { postValue } from '@/api/postValue/postValue';
 
 /**
@@ -34,4 +35,29 @@ export function saveRating(
   units: number | null
 ): Promise<number | null> {
   return postValue(ratingEndpoint(id), units, isRatingEcho);
+}
+
+/** Where an _Undo_ puts one movie's **Watch state** back. */
+const watchStateEndpoint = (id: string) =>
+  `/api/movies/${encodeURIComponent(id)}/watch-state`;
+
+/**
+ * An _Undo_: puts one movie's **Watch state** back exactly. Not `postValue`'s
+ * contract, since the state is the whole body. Rejects if the save did not
+ * succeed, the cue to bring the mark back.
+ */
+export async function restoreWatchState(
+  id: string,
+  state: WatchState
+): Promise<void> {
+  const endpoint = watchStateEndpoint(id);
+  const response = await fetch(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(state),
+  });
+
+  if (!response.ok) {
+    throw new Error(`POST ${endpoint} failed: ${response.status}`);
+  }
 }
