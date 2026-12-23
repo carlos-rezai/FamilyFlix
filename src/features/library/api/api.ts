@@ -8,6 +8,7 @@ import type {
   SeriesHomePayload,
   SeriesRowsPayload,
 } from '@/types';
+import { postValue } from '@/api/postValue/postValue';
 import { toGenreQueryParams, toLibraryQueryParams } from '@/utils';
 
 /** The one aggregate the browse home loads — every section in one payload. */
@@ -146,6 +147,27 @@ export async function fetchMovieGrid(
     throw new Error(`GET ${MOVIES_ENDPOINT} failed: ${response.status}`);
   }
   return (await response.json()) as MovieGridPayload;
+}
+
+/** Where one film's **Removed from Continue** is saved. */
+const continueRemovedEndpoint = (id: string) =>
+  `/api/movies/${encodeURIComponent(id)}/continue-removed`;
+
+/** What the continue-removed route accepts as an echo of what it stored. */
+function isRemovedEcho(echoed: unknown): echoed is boolean {
+  return typeof echoed === 'boolean';
+}
+
+/**
+ * Takes one film out of the Continue Watching row, or puts it back, and
+ * answers with the value stored: the wire contract in `postValue`. Rejects if
+ * the save did not succeed.
+ */
+export function saveContinueRemoved(
+  id: string,
+  removed: boolean
+): Promise<boolean> {
+  return postValue(continueRemovedEndpoint(id), removed, isRemovedEcho);
 }
 
 /** Series under **By genre**: the rows, Other, the favorites and Continue. */

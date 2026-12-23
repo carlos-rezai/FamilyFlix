@@ -27,6 +27,13 @@ export const Header = styled.div`
   margin: ${({ theme }) => `0 0 ${theme.space.s4}`};
 `;
 
+/** The heading and what sits beside it, centred on one line, 12px apart. */
+export const Lead = styled.div`
+  display: flex;
+  align-items: center;
+  gap: ${({ theme }) => theme.space.s3};
+`;
+
 /**
  * The row's title. The size is a prop rather than a token because the prototype
  * genuinely differs per row — Continue Watching is 24px, a genre row is 22px —

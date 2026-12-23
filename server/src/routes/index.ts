@@ -2271,6 +2271,24 @@ export function createApiRouter(
     );
   });
 
+  // **Removed from Continue**: `true` takes the film out of the Continue
+  // Watching row, `false` puts it back. A film that isn't In-progress is
+  // accepted, since its stamp changes nothing.
+  router.post(
+    '/movies/:id/continue-removed',
+    (req: Request<{ id: string }>, res) => {
+      const { value } = req.body as { value?: unknown };
+      if (typeof value !== 'boolean') {
+        res.status(400).json({ error: 'Body must be { value: boolean }' });
+        return;
+      }
+
+      writeSignal(storage, req, res, value, (id, removed) =>
+        storage.setContinueRemoved(id, removed)
+      );
+    }
+  );
+
   // The rating write. Its two 400s are distinct on purpose and stay that way:
   // a body with no `value` key is a 400 rather than a clear — a malformed
   // request and a deliberate `null` must not be the same wire message, since one

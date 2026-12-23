@@ -1,7 +1,9 @@
-import { PlayIcon, ProgressBar } from '@/primitives';
+import type { KeyboardEvent, MouseEvent } from 'react';
+
+import { CloseIcon, PlayIcon, ProgressBar } from '@/primitives';
 import type { ContinueCardMovie } from '@/types';
 import { useImageFallback } from '@/hooks/useImageFallback/useImageFallback';
-import { openOnKey } from '@/utils';
+import { ACTIVATION_KEYS, openOnKey } from '@/utils';
 import {
   Root,
   Tile,
@@ -12,20 +14,24 @@ import {
   ResumeLabel,
   TrackWrap,
   PlayBadge,
+  RemoveButton,
 } from './ContinueCard.styles';
 
 export interface ContinueCardProps {
   movie: ContinueCardMovie;
   /** Open the movie (resume playback from its saved position). */
   onOpen: () => void;
+  /** Whether its row is in **Continue edit**: the card is inert but for _Remove_. */
+  editing?: boolean;
+  /** Take the title out of the row. Only raised while `editing`. */
+  onRemove?: () => void;
 }
 
 /**
  * The wide 16:10 resume tile for the Continue Watching row — the film's poster,
  * or the **Default poster**, under a dark scrim, the title and its finished
  * resume label, a 4px accent progress track pinned to the bottom edge, and a
- * play badge top-right. Read-only by design: no favorite control, one
- * `onOpen`. Presentational — the label and percent arrive ready-made on the
+ * play badge top-right. No favorite control. Presentational — the label and percent arrive ready-made on the
  * `ContinueCardMovie`.
  *
  * The root is a `div` with the button role, a tab stop and `openOnKey`, as
@@ -34,19 +40,43 @@ export interface ContinueCardProps {
  * it would announce as "Comet Season Resume · 1:13 of 1:55", and the resume
  * label is progress information for the eye, not part of what the control is
  * called.
+ *
+ * While `editing`, the root drops all of that and never opens, and _Remove_, in
+ * the play badge's place, is the card's only control.
  */
-export function ContinueCard({ movie, onOpen }: ContinueCardProps) {
+export function ContinueCard({
+  movie,
+  onOpen,
+  editing = false,
+  onRemove,
+}: ContinueCardProps) {
   const { url: posterUrl, onError } = useImageFallback(movie.posterUrl);
 
+  const handleRemove = (event: MouseEvent<HTMLButtonElement>) => {
+    event.stopPropagation();
+    onRemove?.();
+  };
+
+  // The browser still makes the button's own click of the key.
+  const handleRemoveKey = (event: KeyboardEvent<HTMLButtonElement>) => {
+    if (ACTIVATION_KEYS.includes(event.key)) {
+      event.stopPropagation();
+    }
+  };
+
+  const opening = editing
+    ? {}
+    : {
+        role: 'button',
+        tabIndex: 0,
+        'aria-label': movie.title,
+        onClick: onOpen,
+        onKeyDown: openOnKey(onOpen),
+      };
+
   return (
-    <Root
-      role="button"
-      tabIndex={0}
-      aria-label={movie.title}
-      onClick={onOpen}
-      onKeyDown={openOnKey(onOpen)}
-    >
-      <Tile>
+    <Root {...opening} $editing={editing}>
+      <Tile $editing={editing}>
         <Art
           url={posterUrl}
           poster
@@ -63,9 +93,21 @@ export function ContinueCard({ movie, onOpen }: ContinueCardProps) {
         <TrackWrap>
           <ProgressBar percent={movie.progress} height={4} track={false} />
         </TrackWrap>
-        <PlayBadge>
-          <PlayIcon size={16} />
-        </PlayBadge>
+        {editing ? (
+          <RemoveButton
+            label={`Remove “${movie.title}” from Continue Watching`}
+            title="Remove from Continue Watching"
+            size={40}
+            onClick={handleRemove}
+            onKeyDown={handleRemoveKey}
+          >
+            <CloseIcon size={18} />
+          </RemoveButton>
+        ) : (
+          <PlayBadge>
+            <PlayIcon size={16} />
+          </PlayBadge>
+        )}
       </Tile>
     </Root>
   );

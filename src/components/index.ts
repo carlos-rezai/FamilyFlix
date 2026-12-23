@@ -18,6 +18,10 @@ export {
   type MenuItemProps,
   type MenuTriggerProps,
 } from './Menu/Menu';
+export {
+  RowEditButton,
+  type RowEditButtonProps,
+} from './RowEditButton/RowEditButton';
 export { CornerMenu, type CornerMenuProps } from './CornerMenu/CornerMenu';
 export {
   FilterDropdown,

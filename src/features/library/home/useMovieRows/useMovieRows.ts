@@ -9,10 +9,11 @@ import type {
   PosterCardMovie,
 } from '@/types';
 import { saveFavorite } from '@/api/saveFavorite/saveFavorite';
-import { fetchHomePayload } from '../../api/api';
+import { fetchHomePayload, saveContinueRemoved } from '../../api/api';
 import { continueView } from '../continueView/continueView';
 import { toGenreRow } from '../toGenreRow/toGenreRow';
 import { view } from '../../view/view';
+import { useContinueRemoval } from '../../useContinueRemoval/useContinueRemoval';
 import { useRowsLoad } from '../../useRowsLoad/useRowsLoad';
 import { useSettledLibraryQuery } from '../../useSettledLibraryQuery/useSettledLibraryQuery';
 import { withFavorite, withShelved } from '../../withFavorite/withFavorite';
@@ -80,6 +81,9 @@ function withHeart(
   };
 }
 
+/** A film's Continue card carries the film's own id. */
+const ownId = (cardId: string) => cardId;
+
 /** Where the load is: never both loading and errored, never rows without `ready`. */
 export type MovieRowsStatus = 'loading' | 'ready' | 'error';
 
@@ -104,6 +108,8 @@ export interface UseMovieRowsResult {
   retry: () => void;
   /** Save one movie's favorite flag, showing the new value immediately. */
   toggleFavorite: (id: string, favorite: boolean) => void;
+  /** Take one film out of the Continue Watching row, at once. */
+  removeFromContinue: (id: string) => void;
 }
 
 /**
@@ -126,7 +132,8 @@ export interface UseMovieRowsResult {
  *
  * The favorite heart, and the reload a confirmed one earns so the shelf
  * settles in the server's sort and cap, are {@link useRowsLoad}'s; this hook
- * hands it the payload's `withHeart`.
+ * hands it the payload's `withHeart`. A removal from the Continue Watching
+ * row, and its reload, are {@link useContinueRemoval}'s.
  */
 export function useMovieRows(): UseMovieRowsResult {
   const { settled, query } = useSettledLibraryQuery();
@@ -152,14 +159,22 @@ export function useMovieRows(): UseMovieRowsResult {
     [held, preferences]
   );
 
+  const continueRemoval = useContinueRemoval({
+    cards: continueWatching,
+    titleIdOf: ownId,
+    save: saveContinueRemoved,
+    reload: retry,
+  });
+
   return {
     status,
     query,
     rows,
-    continueWatching,
+    continueWatching: continueRemoval.cards,
     favorites,
     other,
     retry,
     toggleFavorite,
+    removeFromContinue: continueRemoval.remove,
   };
 }

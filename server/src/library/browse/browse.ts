@@ -17,9 +17,9 @@ import {
 } from '../genreChainSql/genreChainSql';
 
 /**
- * "Started but not finished" — the rule the Continue Watching row is defined by,
- * written once and read twice below: it narrows the row set for
- * `inProgressOnly`, and it is the middle rank of `unwatched-first`.
+ * "Started but not finished" — the rule the Continue Watching row starts from,
+ * written once and read twice below: with {@link NOT_REMOVED} it narrows the
+ * row set for `continueOnly`, and it is the middle rank of `unwatched-first`.
  *
  * Its TypeScript twin is `deriveStatus` in `read/`. Same rule, two languages,
  * two jobs: this one decides which rows the database returns, that one derives a
@@ -28,6 +28,15 @@ import {
  * this cross-reference is what makes each findable from the other.
  */
 const IN_PROGRESS = 'm.watched = 0 AND m.resume_position_seconds > 0';
+
+/**
+ * Not **Removed from Continue**: never removed, or watched since. The
+ * Continue Watching row's clause and not In-progress's, so a removed film reads
+ * as In-progress everywhere else. A `NULL` Last watched at is later than
+ * nothing, so a film never watched here stays out until its first Watch tick.
+ */
+const NOT_REMOVED =
+  '(m.continue_removed_at IS NULL OR m.last_watched_at > m.continue_removed_at)';
 
 /** A film filed under no genre: the **Other row**'s clause. */
 const GENRE_LESS = 'm.id NOT IN (SELECT mg.movie_id FROM movie_genres mg)';
@@ -172,8 +181,8 @@ function buildListQuery(
   if (query.favoritesOnly) {
     where.push('m.is_favorite = 1');
   }
-  if (query.inProgressOnly) {
-    where.push(IN_PROGRESS);
+  if (query.continueOnly) {
+    where.push(IN_PROGRESS, NOT_REMOVED);
   }
   if (query.genreLessOnly) {
     where.push(GENRE_LESS);

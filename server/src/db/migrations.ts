@@ -455,4 +455,16 @@ export const migrations: readonly Migration[] = [
       `);
     },
   },
+  {
+    // When a title was **Removed from Continue**, an ISO string from the
+    // clock **Last watched at** is stamped by, `NULL` when it never was.
+    // Nothing is backfilled.
+    version: 19,
+    up(db) {
+      db.exec(`
+        ALTER TABLE movies ADD COLUMN continue_removed_at TEXT;
+        ALTER TABLE series ADD COLUMN continue_removed_at TEXT;
+      `);
+    },
+  },
 ];

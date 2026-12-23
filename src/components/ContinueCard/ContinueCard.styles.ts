@@ -1,6 +1,6 @@
-import styled from 'styled-components';
+import styled, { css } from 'styled-components';
 
-import { Artwork } from '@/primitives';
+import { Artwork, IconButton } from '@/primitives';
 import {
   cardFocus,
   cardLift,
@@ -11,15 +11,25 @@ import {
  * tile's radius; the lift is the tile's, so the card signals with elevation
  * and never fades.
  */
-export const Root = styled.div`
+export const Root = styled.div<{ $editing: boolean }>`
   width: 100%;
-  cursor: pointer;
+  cursor: ${({ $editing }) => ($editing ? 'default' : 'pointer')};
   border-radius: ${({ theme }) => theme.radius.md};
 
   ${cardFocus}
 `;
 
-export const Tile = styled.div`
+/**
+ * The tile while its row is edited: the Card's rest and nothing more. The lift
+ * is left out rather than only starved of the pointer, because hovering
+ * _Remove_, which takes one, is also a hover on the tile around it.
+ */
+const inert = css`
+  pointer-events: none;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+`;
+
+export const Tile = styled.div<{ $editing: boolean }>`
   position: relative;
   width: 100%;
   aspect-ratio: 16 / 10;
@@ -27,7 +37,7 @@ export const Tile = styled.div`
   overflow: hidden;
   border: 1px solid ${({ theme }) => theme.colors.borderSoft};
 
-  ${cardLift}
+  ${({ $editing }) => ($editing ? inert : cardLift)}
 `;
 
 export const Scrim = styled.div`
@@ -88,6 +98,25 @@ export const PlayBadge = styled.div`
   place-items: center;
   border: 1px solid rgba(255, 255, 255, 0.25);
   color: #fff;
+`;
+
+/** _Remove_, in the play badge's place and at its size. */
+export const RemoveButton = styled(IconButton)`
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  pointer-events: auto;
+  background: rgba(18, 14, 10, 0.72);
+  backdrop-filter: blur(4px);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  color: #fff;
+
+  &:hover:not(:disabled) {
+    background: ${({ theme }) => theme.colors.danger};
+    border-color: ${({ theme }) => theme.colors.danger};
+    color: #1a1109;
+    transform: none;
+  }
 `;
 
 /**

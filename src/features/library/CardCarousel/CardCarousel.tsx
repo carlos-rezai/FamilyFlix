@@ -56,6 +56,8 @@ export interface PosterCarouselItem {
 export interface ContinueCarouselItem {
   movie: ContinueCardMovie;
   onOpen: () => void;
+  /** Take the title out of the row, raised only while the row is edited. */
+  onRemove?: () => void;
 }
 
 /**
@@ -73,6 +75,8 @@ export type CardCarouselProps =
   | {
       variant: 'continue';
       items: ContinueCarouselItem[];
+      /** Whether the row is in **Continue edit**. */
+      editing?: boolean;
     };
 
 /** The paging arrows' square, from `feat.CardCarousel.dc.html`. */
@@ -170,7 +174,12 @@ export function CardCarousel(props: CardCarouselProps) {
           ? props.items.map((item) =>
               tile(
                 item.movie.id,
-                <ContinueCard movie={item.movie} onOpen={item.onOpen} />
+                <ContinueCard
+                  movie={item.movie}
+                  onOpen={item.onOpen}
+                  editing={props.editing}
+                  onRemove={item.onRemove}
+                />
               )
             )
           : props.items.map((item) =>

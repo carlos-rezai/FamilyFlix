@@ -28,7 +28,7 @@ const DEFAULT_LIBRARY_QUERY: LibraryQuery = { sort: DEFAULT_MOVIE_SORT };
  * `MovieQuery` flag it adds to the caller's query. A third flat section arrives
  * as a third flag here.
  */
-type SectionFlag = 'inProgressOnly' | 'favoritesOnly';
+type SectionFlag = 'continueOnly' | 'favoritesOnly';
 
 /**
  * The order the resume queue is always built in, whatever the header's Sort
@@ -74,7 +74,7 @@ export interface Home {
  *
  * Every section is **filtered** by the one {@link LibraryQuery}, so the top of
  * the screen can never disagree with the rest of it: each section adds only
- * what makes it that section (a `genre` for a row, `inProgressOnly` for
+ * what makes it that section (a `genre` for a row, `continueOnly` for
  * continue, `favoritesOnly` for the shelf, and the shared cap) on top of the
  * caller's filters. A filter answers *which* movies are on a shelf, and that
  * answer is the whole screen's to give.
@@ -162,7 +162,7 @@ export function createHome(browse: Browse): Home {
       // shelf of favorites implies an intrinsic order, so that one goes on
       // obeying Sort. Both take their *filters* from the same query either way;
       // see this module's contract above.
-      continueWatching: listSection(query, 'inProgressOnly', CONTINUE_SORT),
+      continueWatching: listSection(query, 'continueOnly', CONTINUE_SORT),
       favorites: listSection(query, 'favoritesOnly', query.sort),
       rows: listRows(query),
       other: listOther(query),
@@ -177,7 +177,7 @@ export function createHome(browse: Browse): Home {
   function getMovieGrid(query: LibraryQuery): MovieGridPayload {
     return {
       movies: browse.listMovies(query),
-      continueWatching: listSection(query, 'inProgressOnly', CONTINUE_SORT),
+      continueWatching: listSection(query, 'continueOnly', CONTINUE_SORT),
     };
   }
 

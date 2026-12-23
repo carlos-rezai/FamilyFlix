@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from 'react';
 
-import { Root, Header, Title } from './RowSection.styles';
+import { Root, Header, Lead, Title } from './RowSection.styles';
 
 export interface RowSectionProps {
   /**
@@ -22,7 +22,12 @@ export interface RowSectionProps {
    */
   icon?: ReactNode;
   /**
-   * An optional control shown beside the heading, right-aligned — a genre row's
+   * What sits right after the heading, outside it: the **Row edit button** and
+   * its hint. Omitted, the header's markup is the heading and the action alone.
+   */
+  beside?: ReactNode;
+  /**
+   * An optional control on the heading's line, right-aligned — a genre row's
    * "View all {count}". Omitted for a row that has no full page behind it.
    */
   action?: ReactNode;
@@ -58,18 +63,29 @@ export function RowSection({
   title,
   titleSize,
   icon,
+  beside,
   action,
   children,
 }: RowSectionProps) {
   const titleId = useId();
+  const heading = (
+    <Title id={titleId} aria-label={title} $size={titleSize}>
+      {icon}
+      {title}
+    </Title>
+  );
 
   return (
     <Root aria-labelledby={titleId}>
       <Header>
-        <Title id={titleId} aria-label={title} $size={titleSize}>
-          {icon}
-          {title}
-        </Title>
+        {beside === undefined ? (
+          heading
+        ) : (
+          <Lead>
+            {heading}
+            {beside}
+          </Lead>
+        )}
         {action}
       </Header>
       {children}

@@ -138,8 +138,12 @@ export interface MovieQuery {
   search?: string;
   /** Keep only favorites. */
   favoritesOnly?: boolean;
-  /** Keep only in-progress movies (`resumePositionSeconds > 0` and not watched). */
-  inProgressOnly?: boolean;
+  /**
+   * Keep only the **Continue Watching row**'s movies: in progress
+   * (`resumePositionSeconds > 0` and not watched) and not **Removed from
+   * Continue**.
+   */
+  continueOnly?: boolean;
   /** Keep only movies tagged with no genre at all: the **Other row**'s films. */
   genreLessOnly?: boolean;
   /**
@@ -154,7 +158,7 @@ export interface MovieQuery {
  * the family is currently looking at. It is threaded into every section of the
  * home payload, so the top of the screen can never disagree with the rest of
  * it. A subset of {@link MovieQuery} — the per-section additions (`genre` for a
- * row, `inProgressOnly` for the continue section, and the row `limit`) belong
+ * row, `continueOnly` for the continue section, and the row `limit`) belong
  * to `getHome`, not to the caller.
  *
  * Named for the library rather than the home screen because it is the whole

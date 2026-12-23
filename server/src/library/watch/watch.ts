@@ -1,12 +1,14 @@
 import type { SqliteDatabase } from '../../db';
 
-/** The watch-tracking slice: the hot resume-position write plus the two
- *  watched-flag toggles that drive the Continue Watching row. The same rules
+/** The watch-tracking slice: the hot resume-position write, the two
+ *  watched-flag toggles that drive the Continue Watching row, and the stamp
+ *  that takes a film out of it. The same rules
  *  over an episode are `series/watch`'s. */
 export interface Watch {
   setResumePosition(id: string, seconds: number): void;
   markWatched(id: string): void;
   markUnwatched(id: string): void;
+  setContinueRemoved(id: string, removed: boolean): void;
 }
 
 export function createWatch(db: SqliteDatabase): Watch {
@@ -19,20 +21,23 @@ export function createWatch(db: SqliteDatabase): Watch {
   const updateMarkUnwatched = db.prepare(
     'UPDATE movies SET watched = 0 WHERE id = ?'
   );
+  const updateContinueRemoved = db.prepare(
+    'UPDATE movies SET continue_removed_at = ? WHERE id = ?'
+  );
 
-  /** The stamp both writers share. Generated here rather than by SQLite's
+  /** The clock every stamp here is read from. Generated here rather than by SQLite's
    *  `datetime('now')`, which yields `YYYY-MM-DD HH:MM:SS` and would violate the
    *  ISO-strings code rule. */
-  function watchedNow(): string {
+  function now(): string {
     return new Date().toISOString();
   }
 
   function setResumePosition(id: string, seconds: number): void {
-    updateResumePosition.run(seconds, watchedNow(), id);
+    updateResumePosition.run(seconds, now(), id);
   }
 
   function markWatched(id: string): void {
-    updateMarkWatched.run(watchedNow(), id);
+    updateMarkWatched.run(now(), id);
   }
 
   // Deliberately does not stamp: un-marking is not watching. It leaves any
@@ -43,5 +48,17 @@ export function createWatch(db: SqliteDatabase): Watch {
     updateMarkUnwatched.run(id);
   }
 
-  return { setResumePosition, markWatched, markUnwatched };
+  // The one column: removing a film from the row is neither watching it nor
+  // editing it. No watch clears the stamp, since the row's own clause compares
+  // it with Last watched at.
+  function setContinueRemoved(id: string, removed: boolean): void {
+    updateContinueRemoved.run(removed ? now() : null, id);
+  }
+
+  return {
+    setResumePosition,
+    markWatched,
+    markUnwatched,
+    setContinueRemoved,
+  };
 }

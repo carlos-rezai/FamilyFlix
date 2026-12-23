@@ -74,6 +74,7 @@ export function MovieRows() {
     other,
     retry,
     toggleFavorite,
+    removeFromContinue,
   } = useMovieRows();
   const navigate = useNavigate();
   // A settled query holds a filter or holds nothing; there is no empty one to
@@ -154,7 +155,11 @@ export function MovieRows() {
 
   return (
     <>
-      <ContinueRow movies={continueWatching} onOpenMovie={openMovie} />
+      <ContinueRow
+        movies={continueWatching}
+        onOpenMovie={openMovie}
+        onRemove={removeFromContinue}
+      />
       <FavoritesRow
         movies={favorites}
         onOpenMovie={openMovie}

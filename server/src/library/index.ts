@@ -197,7 +197,7 @@ export interface LibraryStorage {
   getSeries(id: string): Series | null;
   /**
    * Browse the library through one parameterized query: a required sort plus any
-   * combination of genre / ratingBand / search / favoritesOnly / inProgressOnly
+   * combination of genre / ratingBand / search / favoritesOnly / continueOnly
    * filters. Returns fully-assembled movies, or `[]` when nothing matches.
    */
   listMovies(query: MovieQuery): Movie[];
@@ -297,6 +297,12 @@ export interface LibraryStorage {
   markWatched(id: string): void;
   /** Clear the watched flag, leaving any resume position untouched. */
   markUnwatched(id: string): void;
+  /**
+   * Take a movie out of the Continue Watching row (**Removed from Continue**),
+   * or put it back. Its watch state is untouched, so the next watch brings it
+   * back by itself.
+   */
+  setContinueRemoved(id: string, removed: boolean): void;
   /** `setResumePosition` over an **Episode**: the position, stamped. */
   setEpisodeResumePosition(id: string, seconds: number): void;
   /**
@@ -711,6 +717,8 @@ export function createSqliteStorage(dbPath: string): LibraryStorage {
     setResumePosition: changes.onCrossing('movie', watch.setResumePosition),
     markWatched: onTitle(watch.markWatched),
     markUnwatched: onTitle(watch.markUnwatched),
+    // Not `onTitle`: the Library sheet holds nothing of it to rewrite.
+    setContinueRemoved: watch.setContinueRemoved,
     setEpisodeResumePosition: changes.onCrossing(
       'episode',
       seriesWatch.setEpisodeResumePosition
