@@ -106,31 +106,11 @@ export const OtherSeasonsHeading = styled.div`
   margin: 0 0 12px 2px;
 `;
 
-export const Pills = styled.div`
-  display: flex;
-  gap: 10px;
-  flex-wrap: wrap;
-`;
-
-/** One _Other seasons_ pill — a **Control**. */
-export const SeasonPill = styled.button`
-  height: 44px;
-  padding: 0 18px;
-  background: ${({ theme }) => theme.colors.surface};
-  border: 1px solid ${({ theme }) => theme.colors.borderSoft};
-  border-radius: ${({ theme }) => theme.radius.pill};
-  color: ${({ theme }) => theme.colors.textDim};
-  font-family: ${({ theme }) => theme.fonts.sans};
-  font-size: 15px;
-  font-weight: 500;
-  cursor: pointer;
-
-  ${controlStates('scale(.97)')}
-
-  &:hover:not(:disabled) {
-    border-color: ${({ theme }) => theme.colors.accentLine};
-    color: ${({ theme }) => theme.colors.text};
-  }
+/** The _Other seasons_ cards, smaller than the **Series page**'s. */
+export const OtherSeasonsGrid = styled.div`
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 200px));
+  gap: ${({ theme }) => theme.space.s5};
 `;
 
 /** A placeholder the height of one Episode row. */

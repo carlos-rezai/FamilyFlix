@@ -279,12 +279,6 @@ export interface SeasonEpisodeModel extends EpisodeRowEpisode {
   id: string;
 }
 
-/** One _Other seasons_ pill. */
-export interface OtherSeasonModel {
-  number: number;
-  label: string;
-}
-
 /**
  * What the **Season page** draws for one season — `seasonView`'s output, and
  * `page.SeasonPage`'s data-props `tsType`.
@@ -307,5 +301,6 @@ export interface SeasonPageModel {
   /** `3 watched`. */
   watchedLabel: string;
   episodes: SeasonEpisodeModel[];
-  otherSeasons: OtherSeasonModel[];
+  /** The _Other seasons_ grid, a card per season but this one, in order. */
+  otherSeasons: SeasonCardSeason[];
 }

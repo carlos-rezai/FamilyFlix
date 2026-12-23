@@ -7,6 +7,7 @@ import {
   spellYearSpan,
   toRatingPercent,
 } from '@/utils';
+import { seasonCard } from '../seasonCard/seasonCard';
 
 /** What a credit reads as when it is missing but its sibling survives. */
 const MISSING_CREDIT = '—';
@@ -105,13 +106,6 @@ export function seriesView(
       linkedFiles: null,
       originalPath: null,
     },
-    seasons: seasons.map((season) => ({
-      number: season.number,
-      episodeCount: season.episodes.length,
-      watchedCount: season.episodes.filter((episode) => episode.watched).length,
-      g1,
-      g2,
-      posterUrl: imageUrl(season.posterPath),
-    })),
+    seasons: seasons.map((season) => seasonCard(season, series.id)),
   };
 }

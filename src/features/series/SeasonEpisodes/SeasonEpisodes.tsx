@@ -6,6 +6,7 @@ import {
   EpisodeRow,
   MenuItem,
   PageHeader,
+  SeasonCard,
 } from '@/components';
 import { Button } from '@/primitives';
 import { useDecodedArt } from '@/hooks/useDecodedArt/useDecodedArt';
@@ -23,8 +24,7 @@ import {
   EpisodeList,
   OtherSeasons,
   OtherSeasonsHeading,
-  Pills,
-  SeasonPill,
+  OtherSeasonsGrid,
   SkeletonRow,
   Message,
 } from './SeasonEpisodes.styles';
@@ -40,11 +40,11 @@ const SKELETON_ROWS = 4;
  * the series' **Detail backdrop**, as the **Series page** draws it, under
  * _Back to series_, the show's title over _Season N_, the _Resume E04_ /
  * _Play E01_ button, the count line with the **Watched menu**, one **Episode
- * row** per episode, and the _Other seasons_ pills. Everything it draws was
+ * row** per episode, and the _Other seasons_ cards. Everything it draws was
  * decided by `seasonView`.
  *
  * The **Watched button**, the **Episode menu** and the **Watched menu** mark at
- * once and put back on refusal. The pills are a **Sideways move** — a `replace`
+ * once and put back on refusal. The cards are a **Sideways move** — a `replace`
  * — so Back is one step to the series page, which is also the page's **Landing**. The play button and a
  * row open the player on their episode, as a push.
  *
@@ -189,21 +189,19 @@ function SeasonBody() {
         {season.otherSeasons.length === 0 ? null : (
           <OtherSeasons>
             <OtherSeasonsHeading>Other seasons</OtherSeasonsHeading>
-            <Pills>
+            <OtherSeasonsGrid>
               {season.otherSeasons.map((other) => (
-                <SeasonPill
+                <SeasonCard
                   key={other.number}
-                  type="button"
-                  onClick={() =>
+                  season={other}
+                  onOpen={() =>
                     navigate(seasonPath(season.seriesId, other.number), {
                       replace: true,
                     })
                   }
-                >
-                  {other.label}
-                </SeasonPill>
+                />
               ))}
-            </Pills>
+            </OtherSeasonsGrid>
           </OtherSeasons>
         )}
       </Column>

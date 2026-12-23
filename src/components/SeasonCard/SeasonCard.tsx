@@ -19,7 +19,8 @@ export interface SeasonCardProps {
 }
 
 /**
- * One season on the series page — `mol.SeasonCard` 1:1. A 2:3 tile in the
+ * One season, on the series page and under the season page's _Other seasons_:
+ * `mol.SeasonCard` 1:1. A 2:3 tile in the
  * series' gradient — the **Season poster** painted over it when there is one —
  * with the `S02` numeral, the StatusBadge when every episode is watched and a
  * ProgressBar when some are; under it _Season N_ over "8 episodes" or "3 of 8

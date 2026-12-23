@@ -13,6 +13,7 @@ import {
   toProgressPercent,
   toRuntimeSeconds,
 } from '@/utils';
+import { seasonCard } from '../seasonCard/seasonCard';
 
 const MONTHS = [
   'Jan',
@@ -28,8 +29,6 @@ const MONTHS = [
   'Nov',
   'Dec',
 ];
-
-const seasonLabelOf = (number: number) => `Season ${number}`;
 
 /**
  * `2019-03-04` → `Mar 4, 2019`, read off the string itself so no time zone
@@ -126,7 +125,7 @@ export function seasonView(
     g1,
     g2,
     seasonNumber: season.number,
-    seasonLabel: seasonLabelOf(season.number),
+    seasonLabel: `Season ${season.number}`,
     playLabel: toPlayLabel(season),
     playEpisodeId: playEpisodeOf(season)?.id ?? null,
     countLabel: `${total} ${total === 1 ? 'episode' : 'episodes'}`,
@@ -134,9 +133,6 @@ export function seasonView(
     episodes: season.episodes.map((episode) => toEpisodeModel(episode, g1, g2)),
     otherSeasons: detail.seasons
       .filter((candidate) => candidate.number !== season.number)
-      .map((candidate) => ({
-        number: candidate.number,
-        label: seasonLabelOf(candidate.number),
-      })),
+      .map((candidate) => seasonCard(candidate, series.id)),
   };
 }

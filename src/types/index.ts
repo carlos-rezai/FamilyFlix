@@ -179,7 +179,6 @@ export type {
   SeriesPageModel,
   SeasonPageModel,
   SeasonEpisodeModel,
-  OtherSeasonModel,
   SeasonCardSeason,
   EpisodeRowEpisode,
   EpisodeMenuItem,
