@@ -1,12 +1,17 @@
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
-import { LoadMessage, PlaylistCard, PlaylistNameModal } from '@/components';
-import { useBrowseLoad } from '@/hooks/useBrowseLoad/useBrowseLoad';
+import {
+  ConfirmDialog,
+  LoadMessage,
+  PlaylistCard,
+  PlaylistNameModal,
+  RowEditButton,
+} from '@/components';
 import { Button, PlusIcon } from '@/primitives';
 import { parseLibraryQuery, playlistPath, spellCount } from '@/utils';
-import { fetchPlaylists } from '../api/api';
 import { playlistCard } from '../playlistCard/playlistCard';
 import { useNewPlaylist } from '../useNewPlaylist/useNewPlaylist';
+import { usePlaylistGrid } from '../usePlaylistGrid/usePlaylistGrid';
 import {
   Count,
   Empty,
@@ -15,9 +20,11 @@ import {
   Grid,
   Heading,
   HeadingRow,
+  Hint,
   NewPill,
 } from './PlaylistGrid.styles';
 
+const TITLE = 'Playlists';
 const NEW = 'New playlist';
 
 /**
@@ -26,14 +33,26 @@ const NEW = 'New playlist';
  * none made, what a playlist is and a second _New playlist_. The URL's search
  * narrows the cards by name, here over the one read, and leaves the count at
  * every playlist; one that finds none says so. A card opens its
- * **Playlist page**, and so does a playlist once made. Nothing is drawn until
+ * **Playlist page**, and so does a playlist once made. _Edit_, drawn with cards
+ * only, puts a _Delete_ on each, which asks first. Nothing is drawn until
  * the read lands.
  */
 export function PlaylistGrid() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { search = '' } = parseLibraryQuery(searchParams);
-  const { status, data, retry } = useBrowseLoad(fetchPlaylists, 'playlists');
+  const {
+    status,
+    shown,
+    count,
+    retry,
+    editing,
+    toggleEditing,
+    askDelete,
+    deleteRef,
+    newRef,
+    deleteModal,
+  } = usePlaylistGrid(search);
   const { start, modal } = useNewPlaylist((playlist) =>
     navigate(playlistPath(playlist.id))
   );
@@ -47,25 +66,33 @@ export function PlaylistGrid() {
       />
     );
   }
-  if (data === null) {
+  if (status === 'loading') {
     return null;
   }
-
-  const term = search.trim().toLowerCase();
-  const shown = data.filter(({ playlist }) =>
-    playlist.name.toLowerCase().includes(term)
-  );
 
   return (
     <section>
       <HeadingRow>
-        <Heading>Playlists</Heading>
-        <NewPill type="button" onClick={start}>
+        <Heading>{TITLE}</Heading>
+        {shown.length > 0 && (
+          <RowEditButton
+            editing={editing}
+            rowName={TITLE}
+            onClick={toggleEditing}
+          />
+        )}
+        {shown.length > 0 && editing && (
+          <Hint role="status">
+            Delete playlists you no longer need. Their titles stay in your
+            library.
+          </Hint>
+        )}
+        <NewPill ref={newRef} type="button" onClick={start}>
           <PlusIcon size={18} />
           {NEW}
         </NewPill>
       </HeadingRow>
-      {data.length === 0 ? (
+      {count === 0 ? (
         <Empty>
           <EmptyTitle>No playlists yet</EmptyTitle>
           <EmptyBody>
@@ -81,19 +108,23 @@ export function PlaylistGrid() {
         />
       ) : (
         <>
-          <Count>{spellCount(data.length, 'playlist')}</Count>
+          <Count>{spellCount(count, 'playlist')}</Count>
           <Grid>
             {shown.map((summary) => (
               <PlaylistCard
                 key={summary.playlist.id}
                 playlist={playlistCard(summary)}
                 onOpen={() => navigate(playlistPath(summary.playlist.id))}
+                editing={editing}
+                onRemove={() => askDelete(summary.playlist)}
+                removeRef={deleteRef(summary.playlist.id)}
               />
             ))}
           </Grid>
         </>
       )}
       <PlaylistNameModal {...modal} />
+      <ConfirmDialog {...deleteModal} />
     </section>
   );
 }

@@ -8,6 +8,10 @@ export const playlistItemName = ({ ref, title }: PlaylistItem): string =>
 export const addedNotice = (title: string, playlistName: string): string =>
   `Added “${title}” to “${playlistName}”.`;
 
+/** What a notice says of a playlist deleted. */
+export const deletedNotice = (playlistName: string): string =>
+  `Deleted “${playlistName}”.`;
+
 /** What a notice says of a title taken out of a playlist. */
 export const removedNotice = (title: string, playlistName: string): string =>
   `Removed “${title}” from “${playlistName}”.`;

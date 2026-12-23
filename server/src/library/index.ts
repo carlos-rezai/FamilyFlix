@@ -658,8 +658,9 @@ export interface LibraryStorage {
   savePlaylistItems(id: string, items: PlaylistItemRef[]): PlaylistItemsSaving;
   /**
    * Put a whole **Playlist** back as it was, order, cursor and stamps, in one
-   * transaction, leaving out a title deleted meanwhile. Nothing is written for
-   * an id not held or a name another playlist has.
+   * transaction, leaving out a title deleted meanwhile. One deleted since is
+   * made again in its old spot. Nothing is written for a name another playlist
+   * has.
    */
   restorePlaylist(whole: Playlist): PlaylistRestoring;
   /**
@@ -674,6 +675,11 @@ export interface LibraryStorage {
    * when it was last played: `false` for an id not held.
    */
   savePlaylistCursor(id: string, cursor: PlaylistCursor | null): boolean;
+  /**
+   * Delete a playlist and its list, answering it as it was, or `null` for an id
+   * not held. Its titles and their watch history are left alone.
+   */
+  deletePlaylist(id: string): Playlist | null;
   /**
    * **Factory reset**'s erase: every row of every table but the **Genre
    * pool**, in one transaction — all or nothing. The same kind of seam
@@ -873,6 +879,7 @@ export function createSqliteStorage(dbPath: string): LibraryStorage {
     savePlaylistName: playlists.savePlaylistName,
     savePlaylistLoop: playlists.savePlaylistLoop,
     savePlaylistCursor: playlists.savePlaylistCursor,
+    deletePlaylist: playlists.deletePlaylist,
     reset() {
       resetDatabase(db);
     },

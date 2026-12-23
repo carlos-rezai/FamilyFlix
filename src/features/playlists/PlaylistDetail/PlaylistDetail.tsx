@@ -2,6 +2,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 
 import {
   BackButton,
+  ConfirmDialog,
   DetailBackdrop,
   LoadMessage,
   MenuItem,
@@ -17,9 +18,11 @@ import {
   playlistPlayPath,
   playlistsTabPath,
 } from '@/utils';
+import { deletedPlaylistState } from '../deletedPlaylistState/deletedPlaylistState';
 import { playlistCurrent } from '../playlistCurrent/playlistCurrent';
 import { playlistItemRow } from '../playlistItemRow/playlistItemRow';
 import { playlistMeta } from '../playlistMeta/playlistMeta';
+import { useDeletePlaylist } from '../useDeletePlaylist/useDeletePlaylist';
 import { usePlaylistDetail } from '../usePlaylistDetail/usePlaylistDetail';
 import { useRenamePlaylist } from '../useRenamePlaylist/useRenamePlaylist';
 import {
@@ -62,7 +65,9 @@ const LANDING = playlistsTabPath();
  * while it holds nothing. _Play_, beside the name, runs the **Playlist queue**
  * from the top, or _Resume · 3 of 9_ from its **Playlist cursor**, and is
  * absent while the queue is empty. The row the playlist is on says so.
- * The ⋯ after it holds _Rename_, which opens the name dialog. A row's ⋯ moves it
+ * The ⋯ after it holds _Rename_, which opens the name dialog, and _Delete
+ * playlist_, which asks first, then replaces the page with the tab, handing it
+ * the playlist for the **Undo notice**. A row's ⋯ moves it
  * or takes it out. The **Loop** pill turns Loop on and off, and the sentence
  * under the rows says what it does. One that isn't there says so and leads back
  * to the tab.
@@ -84,9 +89,17 @@ export function PlaylistDetail() {
 /** The playlist in whichever state its read is in. */
 function PlaylistBody({ id }: { id: string }) {
   const navigate = useNavigate();
-  const { status, data, retry, toggleLoop, rename, menuItemsFor } =
+  const { status, data, retry, toggleLoop, rename, remove, menuItemsFor } =
     usePlaylistDetail(id);
   const { start: startRename, modal } = useRenamePlaylist(rename);
+  const { start: startDelete, modal: deleteModal } = useDeletePlaylist(() =>
+    remove((before) =>
+      navigate(LANDING, {
+        replace: true,
+        state: deletedPlaylistState(before),
+      })
+    )
+  );
 
   if (status === 'loading') {
     return null;
@@ -160,6 +173,9 @@ function PlaylistBody({ id }: { id: string }) {
                 <MenuItem onSelect={() => startRename(data.playlist.name)}>
                   Rename
                 </MenuItem>
+                <MenuItem danger onSelect={() => startDelete(data.playlist)}>
+                  Delete playlist
+                </MenuItem>
               </PageMenu>
             </>
           }
@@ -210,6 +226,7 @@ function PlaylistBody({ id }: { id: string }) {
         )}
       </Column>
       <PlaylistNameModal {...modal} />
+      <ConfirmDialog {...deleteModal} />
     </>
   );
 }

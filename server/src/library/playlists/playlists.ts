@@ -36,7 +36,6 @@ export type PlaylistItemsSaving =
 /** What putting a **Playlist** back came to; only `restored` wrote anything. */
 export type PlaylistRestoring =
   | { kind: 'restored'; playlist: Playlist }
-  | { kind: 'unknown-playlist' }
   /** Another playlist has taken the name, whatever its case. */
   | { kind: 'name-taken' };
 
@@ -57,7 +56,10 @@ export interface PlaylistsRepository {
    * the **Playlist cursor** is on clears it.
    */
   savePlaylistItems(id: string, items: PlaylistItemRef[]): PlaylistItemsSaving;
-  /** The whole playlist as it was, less any title deleted meanwhile. */
+  /**
+   * The whole playlist as it was, less any title deleted meanwhile; one no
+   * longer held is made again, with its id and in its old spot.
+   */
   restorePlaylist(whole: Playlist): PlaylistRestoring;
   /** Its own name in other capitals is not taken. */
   savePlaylistName(id: string, name: string): PlaylistRenaming;
@@ -65,6 +67,8 @@ export interface PlaylistsRepository {
   savePlaylistLoop(id: string, loop: boolean): boolean;
   /** Stamps last played at too; `false` for a playlist not held. */
   savePlaylistCursor(id: string, cursor: PlaylistCursor | null): boolean;
+  /** Answers it as it was; `null` for a playlist not held. */
+  deletePlaylist(id: string): Playlist | null;
 }
 
 interface PlaylistRow {
@@ -226,6 +230,8 @@ export function createPlaylists(db: SqliteDatabase): PlaylistsRepository {
   const deleteItems = db.prepare(
     'DELETE FROM playlist_items WHERE playlist_id = ?'
   );
+  // Its items go with it, by the schema's cascade.
+  const deleteOne = db.prepare('DELETE FROM playlists WHERE id = ?');
 
   const updateName = db.prepare('UPDATE playlists SET name = ? WHERE id = ?');
   const updateLoop = db.prepare('UPDATE playlists SET loop = ? WHERE id = ?');
@@ -381,11 +387,11 @@ export function createPlaylists(db: SqliteDatabase): PlaylistsRepository {
   const restorePlaylist = db.transaction(
     (whole: Playlist): PlaylistRestoring => {
       const { id, name, loop, items, cursor } = whole;
-      if (selectOne.get(id) === undefined) {
-        return { kind: 'unknown-playlist' };
-      }
       if (nameTaken(name, id)) {
         return { kind: 'name-taken' };
+      }
+      if (selectOne.get(id) === undefined) {
+        insert.run(id, name, whole.createdAt);
       }
       updateWhole.run(
         name,
@@ -416,6 +422,16 @@ export function createPlaylists(db: SqliteDatabase): PlaylistsRepository {
     }
   );
 
+  const deletePlaylist = db.transaction((id: string): Playlist | null => {
+    const held = selectOne.get(id) as PlaylistRow | undefined;
+    if (held === undefined) {
+      return null;
+    }
+    const { playlist: before } = toSummary(held);
+    deleteOne.run(id);
+    return before;
+  });
+
   return {
     listPlaylists() {
       return (selectAll.all() as PlaylistRow[]).map(toSummary);
@@ -444,6 +460,9 @@ export function createPlaylists(db: SqliteDatabase): PlaylistsRepository {
         id
       );
       return changes > 0;
+    },
+    deletePlaylist(id) {
+      return deletePlaylist(id);
     },
   };
 }

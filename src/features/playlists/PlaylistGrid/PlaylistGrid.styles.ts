@@ -8,7 +8,6 @@ const CARD_WIDTH = '210px';
 export const HeadingRow = styled.div`
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: ${({ theme }) => theme.space.s4};
   margin: 0 0 ${({ theme }) => theme.space.s3};
   padding: 0 ${({ theme }) => theme.space.s6};
@@ -22,8 +21,16 @@ export const Heading = styled.h2`
   color: ${({ theme }) => theme.colors.text};
 `;
 
-/** _New playlist_: a 40px accent pill, its plus before the words. */
+/** What the edit mode does, said beside its pill while it is on. */
+export const Hint = styled.span`
+  font: 400 14px/1.3 ${({ theme }) => theme.fonts.sans};
+  color: ${({ theme }) => theme.colors.textDim};
+`;
+
+/** _New playlist_: a 40px accent pill at the right, its plus before the words. */
 export const NewPill = styled.button`
+  flex: 0 0 auto;
+  margin-left: auto;
   display: inline-flex;
   align-items: center;
   gap: 8px;

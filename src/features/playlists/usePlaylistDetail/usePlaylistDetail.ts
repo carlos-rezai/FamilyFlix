@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { fetchPlaylist } from '@/api/fetchPlaylist/fetchPlaylist';
 import {
@@ -14,6 +14,7 @@ import type {
 } from '@/types';
 import { playlistItemKey } from '@/utils/playlistItemKey/playlistItemKey';
 import {
+  deletePlaylist,
   renamePlaylist,
   restorePlaylist,
   savePlaylistItems,
@@ -48,6 +49,11 @@ export interface UsePlaylistDetailResult extends Pick<
   toggleLoop: () => void;
   /** Give the playlist another name, and say what came of it. Never rejects. */
   rename: (name: string) => Promise<PlaylistRenaming>;
+  /**
+   * Delete the playlist, and hand it as it was to `onDeleted`, unless the page
+   * has been left by then. A refusal says nothing.
+   */
+  remove: (onDeleted: (before: Playlist) => void) => void;
   /** What a row's ⋯ offers, in order. */
   menuItemsFor: (item: PlaylistItem) => PlaylistRowMenuItem[];
 }
@@ -63,7 +69,9 @@ export interface UsePlaylistDetailResult extends Pick<
  * refused one is put back, in silence, by being dropped. The saves go on after
  * the page is left. A remove, once stored, raises an **Undo notice**, and every
  * edit takes the standing one off. A rename alone shows only once stored, since
- * its dialog stands over the page until then and says why one is refused.
+ * its dialog stands over the page until then and says why one is refused. So
+ * does a delete, whose _Undo_ is the Playlists tab's to raise; an edit waiting
+ * behind it is dropped.
  */
 export function usePlaylistDetail(id: string): UsePlaylistDetailResult {
   const { status, data, setData, retry } = useBrowseLoad(
@@ -76,6 +84,14 @@ export function usePlaylistDetail(id: string): UsePlaylistDetailResult {
   stored.current = data;
   const lastSave = useRef<Promise<void>>(Promise.resolve());
   const startEdit = useMarkUndo(id);
+  const deleted = useRef(false);
+  const onPage = useRef(false);
+  useEffect(() => {
+    onPage.current = true;
+    return () => {
+      onPage.current = false;
+    };
+  }, []);
 
   const shown =
     data === null
@@ -84,7 +100,7 @@ export function usePlaylistDetail(id: string): UsePlaylistDetailResult {
 
   const save = async (edit: Edit): Promise<void> => {
     try {
-      if (stored.current !== null) {
+      if (stored.current !== null && !deleted.current) {
         const saved = await edit.save(stored.current);
         stored.current = saved;
         setData(saved);
@@ -134,7 +150,7 @@ export function usePlaylistDetail(id: string): UsePlaylistDetailResult {
     });
   };
 
-  const remove = (item: PlaylistItem) => {
+  const removeItem = (item: PlaylistItem) => {
     const apply = (detail: PlaylistDetail) =>
       withPlaylistItems(
         detail,
@@ -184,6 +200,21 @@ export function usePlaylistDetail(id: string): UsePlaylistDetailResult {
     return renaming;
   };
 
+  const remove = (onDeleted: (before: Playlist) => void) => {
+    startEdit();
+    void run({
+      apply: (detail) => detail,
+      save: async (held) => {
+        const before = await deletePlaylist(id);
+        deleted.current = true;
+        if (onPage.current) {
+          onDeleted(before);
+        }
+        return held;
+      },
+    });
+  };
+
   const menuItemsFor = (item: PlaylistItem): PlaylistRowMenuItem[] => {
     const items = shown?.items ?? [];
     return [
@@ -197,9 +228,17 @@ export function usePlaylistDetail(id: string): UsePlaylistDetailResult {
         disabled: item.key === items[items.length - 1]?.key,
         onSelect: () => move(item.key, 'down'),
       },
-      { label: 'Remove from playlist', onSelect: () => remove(item) },
+      { label: 'Remove from playlist', onSelect: () => removeItem(item) },
     ];
   };
 
-  return { status, data: shown, retry, toggleLoop, rename, menuItemsFor };
+  return {
+    status,
+    data: shown,
+    retry,
+    toggleLoop,
+    rename,
+    remove,
+    menuItemsFor,
+  };
 }

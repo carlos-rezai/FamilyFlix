@@ -1,3 +1,4 @@
+import { StrictMode } from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -17,7 +18,8 @@ import { makeSettings } from '@/test-support/makeSettings/makeSettings';
  * 89, Playlists, Phase 9 (issue #849): a delete from the **Playlist page**
  * through the real route table. Back never reaches the deleted playlist, and
  * the tab's **Undo notice** is raised once: not by a reload, and not by coming
- * back to the tab.
+ * back to the tab. `StrictMode` mounts the tab twice, and loses neither. A page
+ * left before the delete is stored takes nobody anywhere.
  */
 
 const DELETED = 'Deleted “Friday”.';
@@ -58,22 +60,25 @@ function Recorder() {
   return null;
 }
 
-function renderApp(entries: Array<string | Location>) {
+function renderApp(
+  entries: Array<string | Location>,
+  options?: { wrapper: typeof StrictMode }
+) {
   return render(
     <MemoryRouter initialEntries={entries}>
       <App />
       <Recorder />
       <LocationProbe withBack />
-    </MemoryRouter>
+    </MemoryRouter>,
+    options
   );
 }
 
 const card = (name: string) =>
   screen.findByRole('button', { name: new RegExp(`^Playlist “${name}”`) });
 
-/** From the tab, opens _Friday_ and deletes it by its ⋯. */
-async function deleteFridayFromItsPage() {
-  await userEvent.click(await card('Friday'));
+/** On _Friday_'s page, asks to delete it by its ⋯, and confirms it. */
+async function confirmDelete() {
   await userEvent.click(
     await screen.findByRole('button', { name: 'More for this playlist' })
   );
@@ -85,6 +90,12 @@ async function deleteFridayFromItsPage() {
       name: 'Delete',
     })
   );
+}
+
+/** From the tab, opens _Friday_ and deletes it by its ⋯. */
+async function deleteFridayFromItsPage() {
+  await userEvent.click(await card('Friday'));
+  await confirmDelete();
   await screen.findByText(DELETED);
   await card('Sunday');
 }
@@ -132,6 +143,37 @@ describe('App: a playlist deleted from its page', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Back' }));
 
     await card('Sunday');
+    expect(screen.queryByText(DELETED)).toBeNull();
+  });
+
+  it('raises its one notice under StrictMode, where it stays up and works', async () => {
+    renderApp(['/?tab=playlists'], { wrapper: StrictMode });
+    await deleteFridayFromItsPage();
+
+    expect(screen.getAllByText(DELETED)).toHaveLength(1);
+    expect(visited[visited.length - 1].state).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+
+    expect(await card('Friday')).toBeDefined();
+    expect(api.stored('fri')?.name).toBe('Friday');
+    expect(screen.queryByText(DELETED)).toBeNull();
+  });
+
+  it('still goes once the page is left mid-save, and takes nobody anywhere', async () => {
+    renderApp(['/settings', '/playlist/fri']);
+    await screen.findByRole('heading', { level: 1, name: 'Friday' });
+    api.hold();
+    await userEvent.click(screen.getByRole('button', { name: 'Loop' }));
+    await confirmDelete();
+    expect(api.deletes).toEqual([]);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(pathname()).toBe('/settings');
+    await waitFor(() => expect(api.held).toHaveLength(1));
+    await api.acceptAll();
+
+    expect(api.deletes).toEqual(['fri']);
+    expect(pathname()).toBe('/settings');
     expect(screen.queryByText(DELETED)).toBeNull();
   });
 });

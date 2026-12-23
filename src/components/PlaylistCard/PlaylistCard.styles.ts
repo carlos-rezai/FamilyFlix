@@ -1,20 +1,27 @@
-import styled from 'styled-components';
+import styled, { css } from 'styled-components';
 
+import { IconButton } from '@/primitives';
 import {
   cardFocus,
   cardLift,
 } from '@/styles/interactionStates/interactionStates';
 
-export const Root = styled.div`
+export const Root = styled.div<{ $editing: boolean }>`
   width: 100%;
-  cursor: pointer;
+  cursor: ${({ $editing }) => ($editing ? 'default' : 'pointer')};
   border-radius: ${({ theme }) => theme.radius.md};
 
   ${cardFocus}
 `;
 
+/** The frame in the edit mode: the Card's rest, and no lift. */
+const inert = css`
+  pointer-events: none;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+`;
+
 /** The Poster card's 2:3 frame. */
-export const Frame = styled.div`
+export const Frame = styled.div<{ $editing: boolean }>`
   position: relative;
   width: 100%;
   aspect-ratio: 2 / 3;
@@ -23,7 +30,7 @@ export const Frame = styled.div`
   background: ${({ theme }) => theme.colors.surface2};
   border: 1px solid ${({ theme }) => theme.colors.borderSoft};
 
-  ${cardLift}
+  ${({ $editing }) => ($editing ? inert : cardLift)}
 `;
 
 export const Glyph = styled.div`
@@ -50,6 +57,25 @@ export const TagCorner = styled.div`
   top: 12px;
   left: 12px;
   display: flex;
+`;
+
+/** _Delete_: the Continue card's _Remove_, in this card's corner. */
+export const DeleteButton = styled(IconButton)`
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  pointer-events: auto;
+  background: rgba(18, 14, 10, 0.72);
+  backdrop-filter: blur(4px);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  color: #fff;
+
+  &:hover:not(:disabled) {
+    background: ${({ theme }) => theme.colors.danger};
+    border-color: ${({ theme }) => theme.colors.danger};
+    color: #1a1109;
+    transform: none;
+  }
 `;
 
 export const Words = styled.div`

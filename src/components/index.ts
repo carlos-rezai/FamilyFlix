@@ -8,6 +8,10 @@ export {
   ExpandableText,
   type ExpandableTextProps,
 } from './ExpandableText/ExpandableText';
+export {
+  ConfirmDialog,
+  type ConfirmDialogProps,
+} from './ConfirmDialog/ConfirmDialog';
 export { LoadMessage, type LoadMessageProps } from './LoadMessage/LoadMessage';
 export { SearchBar, type SearchBarProps } from './SearchBar/SearchBar';
 export {

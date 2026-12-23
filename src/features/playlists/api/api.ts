@@ -43,13 +43,26 @@ export async function savePlaylistItems(
 }
 
 /**
- * Put a whole playlist back, for an _Undo_, answering it as stored: a title
- * deleted meanwhile is left out. Rejects on anything but a 2xx.
+ * Put a whole playlist back, for an _Undo_, a deleted one made again, answering it
+ * as stored: a title deleted meanwhile is left out. Rejects on anything but a 2xx.
  */
 export async function restorePlaylist(whole: Playlist): Promise<Playlist> {
   const endpoint = `${PLAYLISTS_ENDPOINT}/${encodeURIComponent(whole.id)}`;
   const response = await putJson(endpoint, whole);
   return (await response.json()) as Playlist;
+}
+
+/**
+ * Delete a playlist, answering it as it was, for `restorePlaylist` to make
+ * again. Rejects on anything but a 2xx.
+ */
+export async function deletePlaylist(id: string): Promise<Playlist> {
+  const endpoint = `${PLAYLISTS_ENDPOINT}/${encodeURIComponent(id)}`;
+  const response = await fetch(endpoint, { method: 'DELETE' });
+  if (!response.ok) {
+    throw new Error(`DELETE ${endpoint} failed: ${response.status}`);
+  }
+  return ((await response.json()) as { before: Playlist }).before;
 }
 
 /**

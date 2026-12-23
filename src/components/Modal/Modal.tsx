@@ -67,6 +67,8 @@ export interface ModalProps {
    * 680 by 620px.
    */
   size?: ModalSize;
+  /** `alertdialog` for a card that asks before something is lost. */
+  role?: 'dialog' | 'alertdialog';
   /**
    * What takes focus as the card opens, in place of the card itself: a dialog
    * that is one field to fill in. Named only where a reflexive Enter is safe.
@@ -125,6 +127,7 @@ export function Modal({
   locked = false,
   loader,
   size = 'default',
+  role = 'dialog',
   initialFocus,
   children,
 }: ModalProps) {
@@ -225,7 +228,7 @@ export function Modal({
     <Scrim onClick={onScrimClick}>
       <Card
         ref={cardRef}
-        role="dialog"
+        role={role}
         aria-modal="true"
         aria-label={bare ? title : undefined}
         aria-labelledby={bare ? undefined : titleId}

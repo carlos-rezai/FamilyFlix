@@ -7,7 +7,8 @@ import { useRemoveFocus } from './useRemoveFocus';
  * 87, Continue edit, the refactor (issue #820): `useRemoveFocus(cardIds)`, the
  * focus after a removal. A pressed _Remove_ leaves with its card, so the focus
  * goes to the one now in its place, or to the new last one. Only a press moves
- * it. `register(cardId)` answers the same callback for a card on every render.
+ * it. Issue #849: with no card left it goes to `whenEmpty`, and focus that is
+ * elsewhere by the redraw stays there. `register(cardId)` answers the same callback for a card on every render.
  */
 
 /** A _Remove_ in the document, named by its card. */
@@ -19,11 +20,12 @@ function removeButton(cardId: string): HTMLButtonElement {
 }
 
 /** The row drawn with `drawn`: each card's _Remove_ registered, as React does. */
-function renderRow(drawn: string[]) {
+function renderRow(drawn: string[], whenEmpty?: HTMLButtonElement) {
   const buttons = new Map<string, HTMLButtonElement>();
+  const emptyRef = whenEmpty && { current: whenEmpty };
   const { result, rerender } = renderHook(
     ({ cardIds }) => {
-      const focus = useRemoveFocus(cardIds);
+      const focus = useRemoveFocus(cardIds, emptyRef);
       // Refs are attached before the layout effects run.
       buttons.forEach((button, cardId) => {
         if (!cardIds.includes(cardId)) {
@@ -90,6 +92,28 @@ describe('useRemoveFocus: once the pressed card is gone', () => {
     row.redraw([]);
 
     expect(focused()).toBeNull();
+  });
+});
+
+describe('useRemoveFocus: the focus with no card left, or already elsewhere', () => {
+  it('goes to whenEmpty when the row is emptied', () => {
+    const row = renderRow(['a'], removeButton('New'));
+
+    row.press('a');
+    row.redraw([]);
+
+    expect(focused()).toBe('New');
+  });
+
+  it('stays where it went before the redraw', () => {
+    const search = removeButton('Search');
+    const row = renderRow(['a', 'b']);
+
+    row.press('a');
+    search.focus();
+    row.redraw(['b']);
+
+    expect(focused()).toBe('Search');
   });
 });
 

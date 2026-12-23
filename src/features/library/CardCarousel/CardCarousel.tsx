@@ -5,7 +5,7 @@ import { ContinueCard, PosterCard } from '@/components';
 import { ChevronLeftIcon, ChevronRightIcon } from '@/primitives';
 import type { ContinueCardMovie, PosterCardMovie } from '@/types';
 import { warmArt } from '@/api/warmArt/warmArt';
-import { useRemoveFocus } from '../useRemoveFocus/useRemoveFocus';
+import { useRemoveFocus } from '@/hooks/useRemoveFocus/useRemoveFocus';
 import {
   CARD_WIDTH,
   Root,
