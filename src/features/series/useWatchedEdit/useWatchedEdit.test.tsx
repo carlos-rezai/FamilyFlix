@@ -17,7 +17,10 @@ import {
   okResponse,
   serverErrorResponse,
 } from '@/test-support/fakeResponse/fakeResponse';
-import { makeSeriesDetail } from '@/test-support/makeSeriesDetail/makeSeriesDetail';
+import {
+  makeEpisode,
+  makeSeriesDetail,
+} from '@/test-support/makeSeriesDetail/makeSeriesDetail';
 import type { Episode, EpisodeWatchState, SeriesDetail } from '@/types';
 import { useSeriesRead } from '../useSeriesRead/useSeriesRead';
 import { useWatchedEdit } from './useWatchedEdit';
@@ -29,9 +32,14 @@ import { useWatchedEdit } from './useWatchedEdit';
  * episode in progress; otherwise it keeps the episode's own route. Each shows
  * at once and is put back when refused. A mark through the series' route
  * raises an **Undo notice** once stored, on the real **Snackbar stack**.
+ *
+ * Phase 4 (issue #827): _Mark everything up to here as watched_, the menu's
+ * one mark over many episodes. Which episodes are **Up to here** is
+ * `episodesUpTo`'s suite's to prove.
  */
 
 const START_OVER = 'Start over (clear progress)';
+const UP_TO_HERE = 'Mark everything up to here as watched';
 
 /** When E02 was last watched: a stamp only its old state carries. */
 const JUNE_1 = '2026-06-01T00:00:00.000Z';
@@ -50,6 +58,9 @@ function harbor(): SeriesDetail {
   return detail;
 }
 
+/** The read the page is served; {@link harbor} unless `loadEdit` is given one. */
+let served: SeriesDetail;
+
 let fetchMock: ReturnType<
   typeof vi.fn<
     (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
@@ -61,10 +72,11 @@ let answers: ((response: Response) => void)[];
 
 beforeEach(() => {
   answers = [];
+  served = harbor();
   fetchMock = vi.fn((_input: RequestInfo | URL, init?: RequestInit) =>
     init?.method === 'POST'
       ? new Promise<Response>((resolve) => answers.push(resolve))
-      : Promise.resolve(okResponse(harbor()))
+      : Promise.resolve(okResponse(served))
   );
   vi.stubGlobal('fetch', fetchMock);
 });
@@ -89,7 +101,8 @@ function Page({ onRender }: { onRender: (state: PageState) => void }) {
   return null;
 }
 
-async function loadEdit() {
+async function loadEdit(detail: SeriesDetail = harbor()) {
+  served = detail;
   let held: PageState | undefined;
   const hold = (state: PageState) => {
     held = state;
@@ -515,5 +528,203 @@ describe('useWatchedEdit: one Undo at a time', () => {
     await answer(1, okResponse({ before: [stateOf('s1e3')] }));
 
     expect(notices()).toEqual([]);
+  });
+});
+
+/** When S02E01 was last watched. */
+const JUNE_2 = '2026-06-02T00:00:00.000Z';
+
+/**
+ * {@link harbor} with S02E01 in progress and one not started after it, and a
+ * Season 0: one special watched, one in progress, one not started.
+ */
+function longHarbor(): SeriesDetail {
+  const detail = harbor();
+  const [, seasonTwo] = detail.seasons;
+  const returning: Episode = {
+    ...makeEpisode(2, 1, 'in-progress'),
+    lastWatchedAt: JUNE_2,
+  };
+  seasonTwo.episodes = [returning, makeEpisode(2, 2)];
+  seasonTwo.next = returning;
+  const specials = [
+    makeEpisode(0, 1, 'watched'),
+    makeEpisode(0, 2, 'in-progress'),
+    makeEpisode(0, 3),
+  ];
+  detail.seasons.unshift({
+    number: 0,
+    episodes: specials,
+    next: specials[1],
+    posterPath: null,
+  });
+  detail.next = specials[1];
+  return detail;
+}
+
+/** The route's answer to everything up to S02E01: what the three were. */
+const UP_TO_S02E01_BEFORE: EpisodeWatchState[] = [
+  ...E02_BEFORE,
+  stateOf('s1e3'),
+  {
+    id: 's2e1',
+    watched: false,
+    resumePositionSeconds: 600,
+    lastWatchedAt: JUNE_2,
+  },
+];
+
+const NOTHING_UP_TO_HERE = 'Everything up to here is already watched.';
+
+describe('useWatchedEdit: everything up to here', () => {
+  it('is offered on every episode, a special included, after its own mark', async () => {
+    const { labels } = await loadEdit(longHarbor());
+
+    expect(labels('s1e1')).toEqual(['Mark as unwatched', UP_TO_HERE]);
+    expect(labels('s1e2')).toEqual(['Mark as watched', UP_TO_HERE, START_OVER]);
+    expect(labels('s1e3')).toEqual(['Mark as watched', UP_TO_HERE]);
+    expect(labels('s2e2')).toEqual(['Mark as watched', UP_TO_HERE]);
+    expect(labels('s0e1')).toEqual(['Mark as unwatched', UP_TO_HERE]);
+    expect(labels('s0e3')).toEqual(['Mark as watched', UP_TO_HERE]);
+  });
+
+  it('marks back across seasons at once, its own episode included', async () => {
+    const { choose, episode } = await loadEdit(longHarbor());
+
+    choose('s2e1', UP_TO_HERE);
+
+    for (const id of ['s1e2', 's1e3', 's2e1']) {
+      expect(episode(id)).toMatchObject({
+        status: 'watched',
+        resumePositionSeconds: 0,
+      });
+    }
+    expect(episode('s2e2').status).toBe('unwatched');
+    expect(episode('s0e2').status).toBe('in-progress');
+    expect(episode('s0e3').status).toBe('unwatched');
+  });
+
+  it('leaves a Watched episode alone, its Resume position kept, and never sends it', async () => {
+    const { choose, episode } = await loadEdit(longHarbor());
+    const secondViewing = episode('s1e4');
+
+    choose('s2e1', UP_TO_HERE);
+
+    expect(episode('s1e4')).toEqual(secondViewing);
+    expect(episode('s1e4').resumePositionSeconds).toBe(300);
+    expect(writes()).toEqual([
+      {
+        url: '/api/series/harbor/watch-marks',
+        body: { ids: ['s1e2', 's1e3', 's2e1'], as: 'watched' },
+      },
+    ]);
+  });
+
+  it('marks only the specials up to it from a special', async () => {
+    const { choose, episode } = await loadEdit(longHarbor());
+
+    choose('s0e3', UP_TO_HERE);
+
+    expect(episode('s0e2').status).toBe('watched');
+    expect(episode('s0e3').status).toBe('watched');
+    expect(episode('s1e2').status).toBe('in-progress');
+    expect(writes().map((write) => write.body)).toEqual([
+      { ids: ['s0e2', 's0e3'], as: 'watched' },
+    ]);
+  });
+
+  it('counts what changed once it is stored', async () => {
+    const { choose } = await loadEdit(longHarbor());
+
+    choose('s2e1', UP_TO_HERE);
+    expect(notices()).toEqual([]);
+    await answer(0, okResponse({ before: UP_TO_S02E01_BEFORE }));
+
+    expect(notices()).toEqual(['Marked 3 episodes watched.']);
+  });
+
+  it('puts every episode back when it is refused, and says nothing', async () => {
+    const { choose, detail } = await loadEdit(longHarbor());
+    const before = detail();
+
+    choose('s2e1', UP_TO_HERE);
+    expect(detail()).not.toEqual(before);
+    await answer(0, serverErrorResponse());
+
+    expect(detail()).toEqual(before);
+    expect(notices()).toEqual([]);
+  });
+
+  it('brings back every position and stamp, across seasons, on Undo', async () => {
+    const { choose, detail, episode } = await loadEdit(longHarbor());
+    const old = detail();
+    choose('s2e1', UP_TO_HERE);
+    await answer(0, okResponse({ before: UP_TO_S02E01_BEFORE }));
+
+    pressUndo();
+
+    expect(detail()).toEqual(old);
+    expect(episode('s1e2')).toMatchObject({
+      resumePositionSeconds: 600,
+      lastWatchedAt: JUNE_1,
+    });
+    expect(episode('s2e1')).toMatchObject({
+      resumePositionSeconds: 600,
+      lastWatchedAt: JUNE_2,
+    });
+    expect(writes()[1]).toEqual({
+      url: '/api/series/harbor/watch-states',
+      body: { states: UP_TO_S02E01_BEFORE },
+    });
+  });
+
+  it('brings every mark back when its Undo is refused', async () => {
+    const { choose, detail } = await loadEdit(longHarbor());
+    choose('s2e1', UP_TO_HERE);
+    await answer(0, okResponse({ before: UP_TO_S02E01_BEFORE }));
+    const markedDetail = detail();
+
+    pressUndo();
+    expect(detail()).not.toEqual(markedDetail);
+    await answer(1, serverErrorResponse());
+
+    expect(detail()).toEqual(markedDetail);
+  });
+});
+
+describe('useWatchedEdit: nothing up to here to mark', () => {
+  it.each([
+    ['a regular episode', 's1e1'],
+    ['a special', 's0e1'],
+  ])('from %s, says so with no Undo and sends nothing', async (_label, id) => {
+    const { choose, detail } = await loadEdit(longHarbor());
+    const before = detail();
+
+    choose(id, UP_TO_HERE);
+
+    expect(notices()).toEqual([NOTHING_UP_TO_HERE]);
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+    expect(writes()).toEqual([]);
+    expect(detail()).toEqual(before);
+  });
+
+  it('takes the standing Undo off', async () => {
+    const { choose } = await markedE02();
+
+    choose('s1e1', UP_TO_HERE);
+
+    expect(notices()).toEqual([NOTHING_UP_TO_HERE]);
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+    expect(writes()).toHaveLength(1);
+  });
+
+  it('keeps a mark answered after it from raising an Undo', async () => {
+    const { choose } = await loadEdit();
+    choose('s1e2', 'Mark as watched');
+    choose('s1e1', UP_TO_HERE);
+
+    await answer(0, okResponse({ before: E02_BEFORE }));
+
+    expect(notices()).toEqual([NOTHING_UP_TO_HERE]);
   });
 });

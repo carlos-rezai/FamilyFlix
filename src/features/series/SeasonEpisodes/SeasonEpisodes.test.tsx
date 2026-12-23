@@ -891,6 +891,40 @@ describe('SeasonEpisodes: the Episode menu', () => {
     expect(screen.queryByRole('status')).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
   });
+
+  // 88, Phase 4 (issue #827).
+  it('marks everything up to an episode, and nothing plays', async () => {
+    serve(harbor());
+    renderSeason();
+    await findSeasonHeading();
+
+    choose('S02E06', 'Mark everything up to here as watched');
+
+    expect(pressedStates()).toEqual([
+      ...Array<string>(6).fill('true'),
+      'false',
+      'false',
+    ]);
+    expect(screen.getByText('6 watched')).toBeDefined();
+    expect(pathname()).toBe('/series/harbor/season/2');
+    expect(writes().map((write) => write.body)).toEqual([
+      { ids: ['s2e4', 's2e5', 's2e6'], as: 'watched' },
+    ]);
+  });
+
+  it('marks the specials up to a special, and nothing plays', async () => {
+    serve(harbor([uniform(0, 3), ...defaultSeasons()]));
+    renderSeason(['/series/harbor/season/0']);
+    await findSeasonHeading('Season 0');
+
+    choose('S00E02', 'Mark everything up to here as watched');
+
+    expect(pressedStates()).toEqual(['true', 'true', 'false']);
+    expect(pathname()).toBe('/series/harbor/season/0');
+    expect(writes().map((write) => write.body)).toEqual([
+      { ids: ['s0e1', 's0e2'], as: 'watched' },
+    ]);
+  });
 });
 
 /**
