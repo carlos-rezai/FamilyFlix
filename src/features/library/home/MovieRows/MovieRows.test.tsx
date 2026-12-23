@@ -28,6 +28,11 @@ import {
 import { makeMovie } from '@/test-support/makeMovie/makeMovie';
 import { DisplayPreferenceContext } from '@/App/useDisplayPreference/useDisplayPreference';
 import {
+  continueRow,
+  removeFromContinue,
+  serveContinueRemoved,
+} from '@/test-support/continueRemoval/continueRemoval';
+import {
   okResponse,
   serverErrorResponse,
 } from '@/test-support/fakeResponse/fakeResponse';
@@ -1577,20 +1582,6 @@ describe('MovieRows: removing a film from Continue Watching', () => {
     });
   }
 
-  const continueRow = () =>
-    within(screen.getByRole('region', { name: 'Continue Watching' }));
-
-  function removeNorthwind() {
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Edit Continue Watching' })
-    );
-    fireEvent.click(
-      screen.getByRole('button', {
-        name: 'Remove “Northwind” from Continue Watching',
-      })
-    );
-  }
-
   it('saves it to the film’s route, then reads the home again with the screen kept', async () => {
     let answer: (response: Response) => void = () => undefined;
     serveRemoval(
@@ -1603,7 +1594,7 @@ describe('MovieRows: removing a film from Continue Watching', () => {
     renderRows();
     await findGenreHeading('Action');
 
-    removeNorthwind();
+    await removeFromContinue('Northwind');
 
     expect(continueRow().queryByText('Northwind')).toBeNull();
     expect(continueRow().getByText('Quiet Harbor')).toBeDefined();
@@ -1637,7 +1628,7 @@ describe('MovieRows: removing a film from Continue Watching', () => {
     renderRows();
     await findGenreHeading('Action');
 
-    removeNorthwind();
+    await removeFromContinue('Northwind');
     expect(continueRow().queryByText('Northwind')).toBeNull();
 
     expect(await continueRow().findByText('Northwind')).toBeDefined();
@@ -1646,27 +1637,13 @@ describe('MovieRows: removing a film from Continue Watching', () => {
 
   /** Phase 3 (issue #817): the row's last title, taken out and undone. */
   it('brings the row back still in edit mode when its last title is undone', async () => {
-    const saved: unknown[] = [];
-    let inRow = true;
-    fetchMock.mockImplementation((input, init) => {
-      const url = String(input);
-      if (url.includes('/api/home')) {
-        return Promise.resolve(
-          okResponse(homePayload(LIBRARY, inRow ? [IN_PROGRESS[0]] : []))
-        );
-      }
-      if (url === '/api/movies/a1/continue-removed') {
-        const body = JSON.parse(String(init?.body)) as { value: boolean };
-        saved.push(body);
-        inRow = !body.value;
-        return Promise.resolve(okResponse(body));
-      }
-      return Promise.reject(new Error(`Unexpected request: ${url}`));
-    });
+    const writes = serveContinueRemoved(fetchMock, (removed) =>
+      homePayload(LIBRARY, removed ? [] : [IN_PROGRESS[0]])
+    );
     renderRows();
     await findGenreHeading('Action');
 
-    removeNorthwind();
+    await removeFromContinue('Northwind');
     const undo = await screen.findByRole('button', { name: 'Undo' });
     expect(
       screen.getByText('Removed “Northwind” from Continue Watching.')
@@ -1685,6 +1662,9 @@ describe('MovieRows: removing a film from Continue Watching', () => {
     expect(
       screen.getByRole('button', { name: 'Done editing Continue Watching' })
     ).toBeDefined();
-    expect(saved).toEqual([{ value: true }, { value: false }]);
+    expect(writes).toEqual([
+      { url: '/api/movies/a1/continue-removed', body: { value: true } },
+      { url: '/api/movies/a1/continue-removed', body: { value: false } },
+    ]);
   });
 });

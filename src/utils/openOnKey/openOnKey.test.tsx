@@ -4,8 +4,8 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { openOnKey } from './openOnKey';
 
 /**
- * 87: Continue edit (issue #815): the key handling a card that isn't a native
- * button needs, shared by the Poster card and the Continue card.
+ * 87, Continue edit, Phase 2 (issue #815): the key handling a card that isn't a
+ * native button needs, shared by the three cards that hold a control.
  *
  * `fireEvent` answers `false` when a handler prevented the key's default, and
  * Space's default is to scroll the page.

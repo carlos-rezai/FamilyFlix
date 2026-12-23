@@ -15,6 +15,11 @@ import { SnackbarProvider } from '@/App/SnackbarProvider/SnackbarProvider';
 import { theme } from '@/styles/theme';
 import type { Series, SeriesRowsPayload } from '@/types';
 import {
+  continueRow,
+  removeFromContinue,
+  serveContinueRemoved,
+} from '@/test-support/continueRemoval/continueRemoval';
+import {
   okResponse,
   serverErrorResponse,
 } from '@/test-support/fakeResponse/fakeResponse';
@@ -458,50 +463,19 @@ describe('SeriesRows: removing a show from Continue Watching', () => {
     ),
   ];
 
-  /** A server that remembers `s1`'s stamp; answers what was written to it. */
-  function serveRemembering() {
-    const writes: { url: string; body: unknown }[] = [];
-    let removed = false;
-    fetchMock.mockImplementation((input, init?: RequestInit) => {
-      const url = String(input);
-      if ((init?.method ?? 'GET').toUpperCase() !== 'GET') {
-        const body = JSON.parse(String(init?.body)) as { value: boolean };
-        writes.push({ url, body });
-        removed = body.value;
-        return Promise.resolve(okResponse(body));
-      }
-      return Promise.resolve(
-        okResponse({
-          rows: ROWS,
-          other: null,
-          favorites: [],
-          continueWatching: removed ? [ENTRIES[1]] : ENTRIES,
-        })
-      );
-    });
-    return writes;
-  }
-
-  const continueRow = () =>
-    within(screen.getByRole('region', { name: 'Continue Watching' }));
-
-  /** Enter the Continue edit and press _Remove_ on one card. */
-  async function remove(title: string) {
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Edit Continue Watching' })
-    );
-    fireEvent.click(
-      screen.getByRole('button', {
-        name: `Remove “${title}” from Continue Watching`,
-      })
-    );
-  }
+  /** The body's read, with the first title in the row or out of it. */
+  const read = (removed: boolean) => ({
+    rows: ROWS,
+    other: null,
+    favorites: [],
+    continueWatching: removed ? [ENTRIES[1]] : ENTRIES,
+  });
 
   it('saves it under the series’ id, not the episode’s, and reads the tab again', async () => {
-    const writes = serveRemembering();
+    const writes = serveContinueRemoved(fetchMock, read);
     renderRows();
 
-    await remove(CARD);
+    await removeFromContinue(CARD);
     expect(continueRow().queryByText(CARD)).toBeNull();
     expect(
       continueRow().getByText('Lighthouse Keepers · S01E09')
@@ -520,10 +494,10 @@ describe('SeriesRows: removing a show from Continue Watching', () => {
   });
 
   it('puts it back through the same route on Undo', async () => {
-    const writes = serveRemembering();
+    const writes = serveContinueRemoved(fetchMock, read);
     renderRows();
 
-    await remove(CARD);
+    await removeFromContinue(CARD);
     fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
 
     expect(await continueRow().findByText(CARD)).toBeDefined();
