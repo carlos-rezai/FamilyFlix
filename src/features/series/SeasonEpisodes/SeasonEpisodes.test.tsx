@@ -33,6 +33,7 @@ import {
   okResponse,
   serverErrorResponse,
 } from '@/test-support/fakeResponse/fakeResponse';
+import { resolvedStyle } from '@/test-support/resolvedStyle/resolvedStyle';
 import { stubImage } from '@/test-support/stubImage/stubImage';
 
 /**
@@ -45,8 +46,8 @@ import { stubImage } from '@/test-support/stubImage/stubImage';
  * _Mark season watched_ / _unwatched_, one **Episode row** per episode, and
  * the _Other seasons_ pills.
  *
- * Its two writes flip on screen at once and flip back on refusal: the episode
- * box through the shared `saveEpisodeWatched` (`POST /api/episodes/:id/watched`)
+ * Its two writes flip on screen at once and flip back on refusal: the **Watched
+ * button** through the shared `saveEpisodeWatched` (`POST /api/episodes/:id/watched`)
  * and the season button through `POST /api/series/:id/seasons/:n/watched`. Both
  * follow the movie's rule on screen too: watched forgets the resume position.
  *
@@ -217,19 +218,17 @@ function episodeRow(code: string): HTMLElement {
   return screen.getByRole('button', { name: new RegExp(`^${code}\\b`) });
 }
 
-/** The watched box inside one row. */
-function boxOf(code: string): HTMLElement {
+/** The **Watched button** inside one row. */
+function watchedButtonOf(code: string): HTMLElement {
   return within(episodeRow(code)).getByRole('button', {
-    name: /^(Mark as watched|Watched, click to unmark)$/,
+    name: `Watched · ${code}`,
   });
 }
 
-/** Every row's box state, in order. */
+/** Every row's Watched button state, in order. */
 function pressedStates(): (string | null)[] {
   return screen
-    .getAllByRole('button', {
-      name: /^(Mark as watched|Watched, click to unmark)$/,
-    })
+    .getAllByRole('button', { name: /^Watched · S\d\dE\d\d$/ })
     .map((control) => control.getAttribute('aria-pressed'));
 }
 
@@ -357,7 +356,7 @@ describe('SeasonEpisodes — the episode rows', () => {
     expect(screen.getAllByRole('progressbar')).toHaveLength(1);
   });
 
-  it('ticks the box of every watched episode', async () => {
+  it('fills the disc of every watched episode', async () => {
     serve(harbor());
 
     renderSeason();
@@ -402,15 +401,15 @@ describe('SeasonEpisodes — the episode rows', () => {
   );
 });
 
-describe('SeasonEpisodes — the episode box', () => {
-  it('ticks the box the moment it is pressed, and counts it', async () => {
+describe('SeasonEpisodes — the Watched button', () => {
+  it('marks the episode the moment the button is pressed, and counts it', async () => {
     serve(harbor());
 
     renderSeason();
     await findSeasonHeading();
-    fireEvent.click(boxOf('S02E05'));
+    fireEvent.click(watchedButtonOf('S02E05'));
 
-    expect(boxOf('S02E05').getAttribute('aria-pressed')).toBe('true');
+    expect(watchedButtonOf('S02E05').getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByText('4 watched')).toBeDefined();
   });
 
@@ -419,7 +418,7 @@ describe('SeasonEpisodes — the episode box', () => {
 
     renderSeason();
     await findSeasonHeading();
-    fireEvent.click(boxOf('S02E05'));
+    fireEvent.click(watchedButtonOf('S02E05'));
 
     await waitFor(() => expect(writes()).toHaveLength(1));
     expect(writes()[0]).toEqual({
@@ -434,9 +433,9 @@ describe('SeasonEpisodes — the episode box', () => {
 
     renderSeason();
     await findSeasonHeading();
-    fireEvent.click(boxOf('S02E04'));
+    fireEvent.click(watchedButtonOf('S02E04'));
 
-    expect(boxOf('S02E04').getAttribute('aria-pressed')).toBe('true');
+    expect(watchedButtonOf('S02E04').getAttribute('aria-pressed')).toBe('true');
     expect(screen.queryByText(/^Resume · /)).toBeNull();
     expect(screen.queryByRole('progressbar')).toBeNull();
   });
@@ -446,9 +445,11 @@ describe('SeasonEpisodes — the episode box', () => {
 
     renderSeason();
     await findSeasonHeading();
-    fireEvent.click(boxOf('S02E02'));
+    fireEvent.click(watchedButtonOf('S02E02'));
 
-    expect(boxOf('S02E02').getAttribute('aria-pressed')).toBe('false');
+    expect(watchedButtonOf('S02E02').getAttribute('aria-pressed')).toBe(
+      'false'
+    );
     expect(screen.getByText('2 watched')).toBeDefined();
     await waitFor(() =>
       expect(writes()[0]).toEqual({
@@ -459,26 +460,31 @@ describe('SeasonEpisodes — the episode box', () => {
     );
   });
 
-  it('never opens the row when the box is pressed', async () => {
+  it('never opens the row when the button is pressed', async () => {
     serve(harbor());
 
     renderSeason();
     await findSeasonHeading();
-    fireEvent.click(boxOf('S02E05'));
+    fireEvent.click(watchedButtonOf('S02E05'));
 
     expect(pathname()).toBe('/series/harbor/season/2');
   });
 
-  it('puts the box, the count and the Resume label back when the save is refused', async () => {
+  it('puts the mark, the count and the Resume label back when the save is refused', async () => {
     serve(harbor(), { refuse: true });
 
     renderSeason();
     await findSeasonHeading();
-    fireEvent.click(boxOf('S02E04'));
+    fireEvent.click(watchedButtonOf('S02E04'));
 
     await waitFor(() => expect(writes()).toHaveLength(1));
     await waitFor(() =>
-      expect(boxOf('S02E04').getAttribute('aria-pressed')).toBe('false')
+      expect(watchedButtonOf('S02E04').getAttribute('aria-pressed')).toBe(
+        'false'
+      )
+    );
+    expect(watchedButtonOf('S02E04').getAttribute('title')).toBe(
+      'In progress, click to mark watched'
     );
     expect(screen.getByText('3 watched')).toBeDefined();
     expect(
@@ -487,6 +493,47 @@ describe('SeasonEpisodes — the episode box', () => {
     expect(
       screen.getByRole('heading', { level: 1, name: 'Season 2' })
     ).toBeDefined();
+  });
+});
+
+/**
+ * 88 (Watched edit), Phase 2 (issue #823): the button reads the episode's
+ * `status`, so a row's ring and its _Resume_ line always agree.
+ */
+describe('SeasonEpisodes: an episode in progress', () => {
+  const stoppedAt = (overrides: Partial<Episode>): SeriesDetail => {
+    const episode = makeEpisode(1, 1, 'in-progress', overrides);
+    return harbor([
+      { number: 1, episodes: [episode], next: episode, posterPath: null },
+    ]);
+  };
+
+  it('is still in progress when it was stopped at its very end', async () => {
+    serve(stoppedAt({ resumePositionSeconds: 44 * 60 }));
+
+    renderSeason(['/series/harbor/season/1']);
+    await findSeasonHeading('Season 1');
+
+    expect(watchedButtonOf('S01E01').getAttribute('title')).toBe(
+      'In progress, click to mark watched'
+    );
+    expect(screen.getByText('Resume · 44:00 of 44:00')).toBeDefined();
+  });
+
+  it('draws an empty ring beside its Resume line when its length is unknown', async () => {
+    serve(stoppedAt({ runtimeMinutes: null }));
+
+    renderSeason(['/series/harbor/season/1']);
+    await findSeasonHeading('Season 1');
+
+    const control = watchedButtonOf('S01E01');
+    expect(control.getAttribute('title')).toBe(
+      'In progress, click to mark watched'
+    );
+    expect(resolvedStyle(control).background).toContain(
+      `${theme.colors.accent} 0%`
+    );
+    expect(screen.getByText('Resume · 11:00')).toBeDefined();
   });
 });
 
@@ -513,7 +560,7 @@ describe('SeasonEpisodes — Mark season watched', () => {
     ).toBeDefined();
   });
 
-  it('ticks every box at once, forgets the resume position, and flips its own label', async () => {
+  it('marks every episode at once, forgets the resume position, and flips its own label', async () => {
     serve(harbor());
 
     renderSeason();
@@ -567,7 +614,7 @@ describe('SeasonEpisodes — Mark season watched', () => {
     );
   });
 
-  it('puts every box, the count and its label back when the save is refused', async () => {
+  it('puts every mark, the count and its label back when the save is refused', async () => {
     serve(harbor(), { refuse: true });
 
     renderSeason();

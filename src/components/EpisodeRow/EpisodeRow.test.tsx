@@ -17,18 +17,18 @@ import {
  * series' gradient with a resume bar along its foot while the episode is part
  * watched (and a play glyph on hover), then the `S02E04` code and the title —
  * _Untitled episode_ when there is none — over the air date and the **Resume
- * label**, then the watched box.
+ * label**, then the **Watched button**.
  *
  * The props are the prototype's: `episode { season, number, title, airDate,
- * watched, progress, resumeLabel, g1, g2 }` — `title`, `airDate` and
+ * status, progress, resumeLabel, g1, g2 }` — `title`, `airDate` and
  * `resumeLabel` nullable, since the mapper has already decided what is
  * missing — plus `onOpen` and `onToggleWatched`.
  *
  * The row is a **Card** on `PosterCard`'s pattern: `role="button"`, one tab
- * stop named for its code and title, opened by a click, Enter or Space. The box
- * is a **Control** and a tab stop of its own, named by the prototype's tip
- * (_Mark as watched_ / _Watched — click to unmark_) and `aria-pressed` when the
- * episode is watched; it only marks — no click or key on it ever opens the row.
+ * stop named for its code and title, opened by a click, Enter or Space. The
+ * button is a **Control** and a tab stop of its own, named _Watched · S02E04_
+ * and `aria-pressed` when the episode is watched; it only marks: no click or
+ * key on it ever opens the row.
  */
 
 type Episode = ComponentProps<typeof EpisodeRow>['episode'];
@@ -42,7 +42,7 @@ function makeEpisode(overrides: Partial<Episode> = {}): Episode {
     number: 4,
     title: 'The Harvest',
     airDate: 'Mar 4, 2019',
-    watched: false,
+    status: 'unwatched',
     progress: 0,
     resumeLabel: null,
     g1: G1,
@@ -74,11 +74,14 @@ function row(): HTMLElement {
   return screen.getByRole('button', { name: /^S02E04\b/ });
 }
 
-/** The watched box, by the tip it carries in either state. */
-function box(): HTMLElement {
-  return screen.getByRole('button', {
-    name: /^(Mark as watched|Watched, click to unmark)$/,
-  });
+/** The Watched button, by the one name it carries in every state. */
+function watchedButton(): HTMLElement {
+  return screen.getByRole('button', { name: 'Watched · S02E04' });
+}
+
+/** What the Watched button's ring is painted with. */
+function ringFill(): string {
+  return resolvedStyle(watchedButton()).background ?? '';
 }
 
 /** The 16:9 thumbnail — the row's first child. */
@@ -139,7 +142,11 @@ describe('EpisodeRow — the resume bar and label', () => {
 
   it('draws the bar on the thumbnail and the Resume label for one part watched', () => {
     renderRow({
-      episode: { progress: 25, resumeLabel: 'Resume · 11:00 of 44:00' },
+      episode: {
+        status: 'in-progress',
+        progress: 25,
+        resumeLabel: 'Resume · 11:00 of 44:00',
+      },
     });
 
     const bar = within(thumbnail()).getByRole('progressbar');
@@ -148,7 +155,9 @@ describe('EpisodeRow — the resume bar and label', () => {
   });
 
   it('draws neither for a watched episode', () => {
-    renderRow({ episode: { watched: true, progress: 0, resumeLabel: null } });
+    renderRow({
+      episode: { status: 'watched', progress: 0, resumeLabel: null },
+    });
 
     expect(screen.queryByRole('progressbar')).toBeNull();
     expect(screen.queryByText(/^Resume/)).toBeNull();
@@ -207,7 +216,7 @@ describe('EpisodeRow — the still', () => {
 
   it('keeps the resume bar over the still', () => {
     renderRow({
-      episode: { stillUrl: STILL, progress: 40 } as Partial<Episode>,
+      episode: { stillUrl: STILL, status: 'in-progress', progress: 40 },
     });
 
     expect(within(thumbnail()).getByRole('progressbar')).toBeDefined();
@@ -261,32 +270,74 @@ describe('EpisodeRow — opening it', () => {
   });
 });
 
-describe('EpisodeRow — the watched box', () => {
-  it('offers to mark an unwatched episode, unpressed and empty', () => {
-    renderRow({ episode: { watched: false } });
+/**
+ * 88 (Watched edit), Phase 2 (issue #823): the box is the round
+ * **Watched button**, and the row reads the episode's `status` rather than
+ * working it out from the percent. The button's own faces are
+ * `WatchedButton`'s suite's to prove.
+ */
+describe('EpisodeRow: the Watched button', () => {
+  it.each([
+    ['unwatched', 0, 'false', 'Mark as watched'],
+    ['in-progress', 25, 'false', 'In progress, click to mark watched'],
+    ['watched', 0, 'true', 'Watched, click to mark unwatched'],
+  ] as const)(
+    'says the episode is %s',
+    (status, progress, pressed, tooltip) => {
+      renderRow({ episode: { status, progress } });
 
-    const control = screen.getByRole('button', { name: 'Mark as watched' });
-    expect(control.getAttribute('aria-pressed')).toBe('false');
-    expect(control.textContent).not.toContain('✓');
+      expect(watchedButton().getAttribute('aria-pressed')).toBe(pressed);
+      expect(watchedButton().getAttribute('title')).toBe(tooltip);
+    }
+  );
+
+  it('fills its ring as far as the episode was watched', () => {
+    renderRow({ episode: { status: 'in-progress', progress: 25 } });
+
+    expect(ringFill()).toContain(`${theme.colors.accent} 25%`);
   });
 
-  it('is ticked and pressed for a watched episode, offering to unmark it', () => {
-    renderRow({ episode: { watched: true } });
-
-    const control = screen.getByRole('button', {
-      name: 'Watched, click to unmark',
+  it('is in progress at the very end, its ring and Resume line agreeing', () => {
+    renderRow({
+      episode: {
+        status: 'in-progress',
+        progress: 100,
+        resumeLabel: 'Resume · 44:00 of 44:00',
+      },
     });
-    expect(control.getAttribute('aria-pressed')).toBe('true');
-    expect(control.textContent).toContain('✓');
+
+    expect(watchedButton().getAttribute('title')).toBe(
+      'In progress, click to mark watched'
+    );
+    expect(ringFill()).toContain(`${theme.colors.accent} 100%`);
+    expect(screen.getByText('Resume · 44:00 of 44:00')).toBeDefined();
+    expect(within(thumbnail()).getByRole('progressbar')).toBeDefined();
+  });
+
+  it('draws an empty ring and keeps the Resume line when the length is unknown', () => {
+    renderRow({
+      episode: {
+        status: 'in-progress',
+        progress: 0,
+        resumeLabel: 'Resume · 11:00',
+      },
+    });
+
+    expect(watchedButton().getAttribute('title')).toBe(
+      'In progress, click to mark watched'
+    );
+    expect(ringFill()).toContain(`${theme.colors.accent} 0%`);
+    expect(screen.getByText('Resume · 11:00')).toBeDefined();
   });
 
   it('is a tab stop of its own, apart from the row', () => {
     renderRow();
 
-    box().focus();
+    expect(watchedButton().tabIndex).toBe(0);
+    watchedButton().focus();
 
-    expect(document.activeElement).toBe(box());
-    expect(box()).not.toBe(row());
+    expect(document.activeElement).toBe(watchedButton());
+    expect(watchedButton()).not.toBe(row());
   });
 
   it('calls onToggleWatched and never onOpen when it is clicked', () => {
@@ -294,7 +345,7 @@ describe('EpisodeRow — the watched box', () => {
     const onToggleWatched = vi.fn();
     renderRow({ onOpen, onToggleWatched });
 
-    fireEvent.click(box());
+    fireEvent.click(watchedButton());
 
     expect(onToggleWatched).toHaveBeenCalledTimes(1);
     expect(onOpen).not.toHaveBeenCalled();
@@ -303,21 +354,26 @@ describe('EpisodeRow — the watched box', () => {
   it.each([
     ['Enter', 'Enter'],
     ['Space', ' '],
-  ])('does not open the row when %s is pressed on it', (_label, key) => {
-    const onOpen = vi.fn();
-    renderRow({ onOpen });
+  ])(
+    'keeps %s for itself: the row stays shut and the key still presses it',
+    (_label, key) => {
+      const onOpen = vi.fn();
+      renderRow({ onOpen });
 
-    fireEvent.keyDown(box(), { key });
+      // `false` would mean the key's default, the button's own press, is gone.
+      const pressSurvives = fireEvent.keyDown(watchedButton(), { key });
 
-    expect(onOpen).not.toHaveBeenCalled();
-  });
+      expect(pressSurvives).toBe(true);
+      expect(onOpen).not.toHaveBeenCalled();
+    }
+  );
 });
 
 /**
  * The two vocabularies, read through the cascade `resolvedStyle` runs, since
  * jsdom computes no `:hover`, `:active` or `:focus-visible`. The row is a
  * **Card** — `cardLift` and `cardFocus`, not the file's own −2px lift and fill
- * change; the box is a **Control** — `controlStates('scale(.92)')`.
+ * change; the button is a **Control** — `controlStates('scale(.92)')`.
  */
 describe('EpisodeRow — hover, press and keyboard focus', () => {
   const c = theme.colors;
@@ -348,18 +404,18 @@ describe('EpisodeRow — hover, press and keyboard focus', () => {
     expect(focus['outline-offset']).toBe('4px');
   });
 
-  it('presses the box to scale(.92) in 60ms', () => {
+  it('presses the Watched button to scale(.92) in 60ms', () => {
     renderRow();
 
-    const press = resolvedStyle(box(), { hover: true, active: true });
+    const press = resolvedStyle(watchedButton(), { hover: true, active: true });
     expect(press.transform).toBe(normCss('scale(.92)'));
     expect(press['transition-duration']).toBe('60ms');
   });
 
-  it('rings the box with the 3px focus ring under Tab', () => {
+  it('rings the Watched button with the 3px focus ring under Tab', () => {
     renderRow();
 
-    const focus = resolvedStyle(box(), { focusVisible: true });
+    const focus = resolvedStyle(watchedButton(), { focusVisible: true });
     expect(focus['box-shadow']).toBe(normCss(`0 0 0 3px ${c.focusRing}`));
   });
 });
@@ -406,7 +462,11 @@ describe('EpisodeRow: a still that fails to load', () => {
 
   it('keeps the resume bar over the gradient once its still fails', () => {
     const { container } = renderRow({
-      episode: { stillUrl: MISSING_STILL, progress: 40 } as Partial<Episode>,
+      episode: {
+        stillUrl: MISSING_STILL,
+        status: 'in-progress',
+        progress: 40,
+      },
     });
 
     failStill(container);

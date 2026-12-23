@@ -282,18 +282,18 @@ describe('seasonView — the episode rows', () => {
     ]);
   });
 
-  it('carries the watched flag', () => {
+  it('carries each episode’s status', () => {
     const view = viewOf(detailOf([midSeason()]), 2);
 
-    expect(view.episodes.map((row) => row.watched)).toEqual([
-      true,
-      true,
-      true,
-      false,
-      false,
-      false,
-      false,
-      false,
+    expect(view.episodes.map((row) => row.status)).toEqual([
+      'watched',
+      'watched',
+      'watched',
+      'in-progress',
+      'unwatched',
+      'unwatched',
+      'unwatched',
+      'unwatched',
     ]);
   });
 
@@ -310,7 +310,7 @@ describe('seasonView — the episode rows', () => {
     expect(row.resumeLabel).toBe('Resume · 11:00 of 44:00');
   });
 
-  it('reads the elapsed half alone when the runtime is unknown', () => {
+  it('reads the elapsed half alone, with no percent to draw, when the runtime is unknown', () => {
     const episodes = [
       inState(1, 1, 'in-progress', {
         resumePositionSeconds: 660,
@@ -320,7 +320,7 @@ describe('seasonView — the episode rows', () => {
     const [row] = viewOf(detailOf([season(1, episodes)]), 1).episodes;
 
     expect(row.resumeLabel).toBe('Resume · 11:00');
-    expect(row.progress).toBeGreaterThan(0);
+    expect(row.progress).toBe(0);
   });
 
   it('gives an unstarted or a watched episode no progress and no Resume label', () => {
