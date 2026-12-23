@@ -14,7 +14,8 @@
            Drawn for the Library tree (step 67): folder, video, image, chevron-right, arrow-up.
            In code each is its own component through IconBase (FolderIcon, VideoIcon, ImageIcon,
            ChevronRightIcon, ArrowUpIcon), all five already held; `name` is only this prototype's
-           shortcut. The paths below are the code's (log 85), not new drawings. -->
+           shortcut. The paths below are the code's (log 85), not new drawings, except `pencil`
+           (Continue edit, step 69), a new `PencilIcon`. -->
       <span aria-hidden="true" style="display: inline-flex; line-height: 0">
         <sc-if value="{{ isFolder }}" hint-placeholder-val="{{ true }}">
           <svg
@@ -95,6 +96,29 @@
             />
           </svg>
         </sc-if>
+        <sc-if value="{{ isPencil }}" hint-placeholder-val="{{ false }}">
+          <svg
+            width="{{ size }}"
+            height="{{ size }}"
+            viewBox="0 0 24 24"
+            fill="none"
+            style="display: block"
+          >
+            <path
+              d="M4 20h4L19 9a2.1 2.1 0 00-3-3L5 17v3z"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+            <path
+              d="M14.5 7.5l3 3"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+            />
+          </svg>
+        </sc-if>
         <sc-if value="{{ isArrowUp }}" hint-placeholder-val="{{ false }}">
           <svg
             width="{{ size }}"
@@ -117,7 +141,7 @@
     <script
       type="text/x-dc"
       data-dc-script
-      data-props='{"$preview":{"width":48,"height":48},"icon":{"editor":"enum","default":"folder","options":["folder","video","image","chevron-right","arrow-up"],"tsType":"&apos;folder&apos; | &apos;video&apos; | &apos;image&apos; | &apos;chevron-right&apos; | &apos;arrow-up&apos;"},"size":{"editor":"int","default":20,"min":10,"max":64,"unit":"px","tsType":"number"}}'
+      data-props='{"$preview":{"width":48,"height":48},"icon":{"editor":"enum","default":"folder","options":["folder","video","image","chevron-right","arrow-up","pencil"],"tsType":"&apos;folder&apos; | &apos;video&apos; | &apos;image&apos; | &apos;chevron-right&apos; | &apos;arrow-up&apos; | &apos;pencil&apos;"},"size":{"editor":"int","default":20,"min":10,"max":64,"unit":"px","tsType":"number"}}'
     >
       class Component extends DCLogic {
         renderVals(){
@@ -125,7 +149,7 @@
           return {
             size: String(this.props.size || 20),
             isFolder: n === 'folder', isVideo: n === 'video', isImage: n === 'image',
-            isChevron: n === 'chevron-right', isArrowUp: n === 'arrow-up'
+            isChevron: n === 'chevron-right', isArrowUp: n === 'arrow-up', isPencil: n === 'pencil'
           };
         }
       }

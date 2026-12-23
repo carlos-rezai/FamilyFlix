@@ -186,22 +186,53 @@
               hint-placeholder-val="{{ false }}"
             >
               <section style="margin-bottom: var(--space-7)">
-                <h2
+                <!-- Continue edit (step 69): the Edit / Done pill sits right after the heading -->
+                <div
                   style="
-                    font-family: var(--font-serif);
-                    font-weight: 600;
-                    font-size: 24px;
-                    color: var(--color-text);
+                    display: flex;
+                    align-items: center;
+                    gap: var(--space-3);
                     margin: 0 0 var(--space-4);
                     padding: 0 var(--space-6);
                   "
                 >
-                  Continue Watching
-                </h2>
+                  <h2
+                    style="
+                      font-family: var(--font-serif);
+                      font-weight: 600;
+                      font-size: 24px;
+                      color: var(--color-text);
+                      margin: 0;
+                    "
+                  >
+                    Continue Watching
+                  </h2>
+                  <dc-import
+                    name="mol.RowEditButton"
+                    editing="{{ lib.continueEditing }}"
+                    row-name="Continue Watching"
+                    on-click="{{ lib.onToggleContinueEdit }}"
+                    hint-size="92px,36px"
+                  ></dc-import>
+                  <sc-if
+                    value="{{ lib.continueEditing }}"
+                    hint-placeholder-val="{{ false }}"
+                  >
+                    <span
+                      role="status"
+                      style="
+                        font: 400 14px/1.3 var(--font-sans);
+                        color: var(--color-text-dim);
+                      "
+                      >Remove titles from this row. Your progress is kept.</span
+                    >
+                  </sc-if>
+                </div>
                 <dc-import
                   name="feat.CardCarousel"
                   items="{{ lib.episodeContinueList }}"
                   variant="continue"
+                  editing="{{ lib.continueEditing }}"
                   hint-size="100%,210px"
                 ></dc-import>
               </section>
@@ -353,22 +384,53 @@
               hint-placeholder-val="{{ false }}"
             >
               <section style="margin-bottom: var(--space-7)">
-                <h2
+                <!-- Continue edit (step 69): the Edit / Done pill sits right after the heading -->
+                <div
                   style="
-                    font-family: var(--font-serif);
-                    font-weight: 600;
-                    font-size: 24px;
-                    color: var(--color-text);
+                    display: flex;
+                    align-items: center;
+                    gap: var(--space-3);
                     margin: 0 0 var(--space-4);
                     padding: 0 var(--space-6);
                   "
                 >
-                  Continue Watching
-                </h2>
+                  <h2
+                    style="
+                      font-family: var(--font-serif);
+                      font-weight: 600;
+                      font-size: 24px;
+                      color: var(--color-text);
+                      margin: 0;
+                    "
+                  >
+                    Continue Watching
+                  </h2>
+                  <dc-import
+                    name="mol.RowEditButton"
+                    editing="{{ lib.continueEditing }}"
+                    row-name="Continue Watching"
+                    on-click="{{ lib.onToggleContinueEdit }}"
+                    hint-size="92px,36px"
+                  ></dc-import>
+                  <sc-if
+                    value="{{ lib.continueEditing }}"
+                    hint-placeholder-val="{{ false }}"
+                  >
+                    <span
+                      role="status"
+                      style="
+                        font: 400 14px/1.3 var(--font-sans);
+                        color: var(--color-text-dim);
+                      "
+                      >Remove titles from this row. Your progress is kept.</span
+                    >
+                  </sc-if>
+                </div>
                 <dc-import
                   name="feat.CardCarousel"
                   items="{{ lib.continueList }}"
                   variant="continue"
+                  editing="{{ lib.continueEditing }}"
                   hint-size="100%,210px"
                 ></dc-import>
               </section>

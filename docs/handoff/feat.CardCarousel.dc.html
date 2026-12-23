@@ -60,7 +60,9 @@
                 <dc-import
                   name="mol.ContinueCard"
                   movie="{{ m.continueCard }}"
+                  editing="{{ editing }}"
                   on-open="{{ m.open }}"
+                  on-remove="{{ m.remove }}"
                   style="width: 100%"
                   hint-size="100%,205px"
                 ></dc-import>
@@ -92,7 +94,7 @@
     <script
       type="text/x-dc"
       data-dc-script
-      data-props='{"$preview":{"width":920,"height":380},"items":{"editor":null,"tsType":"CarouselItem[]"},"variant":{"editor":"enum","default":"poster","options":["poster","continue"],"tsType":"&apos;poster&apos; | &apos;continue&apos;"}}'
+      data-props='{"$preview":{"width":920,"height":380},"items":{"editor":null,"tsType":"CarouselItem[]"},"editing":{"editor":"boolean","default":false,"tsType":"boolean"},"variant":{"editor":"enum","default":"poster","options":["poster","continue"],"tsType":"&apos;poster&apos; | &apos;continue&apos;"}}'
     >
       class Component extends DCLogic {
         state = { canLeft:false, canRight:false };
@@ -119,6 +121,7 @@
             items: this.props.items || [],
             isPoster: variant === 'poster',
             isContinue: variant === 'continue',
+            editing: variant === 'continue' && !!this.props.editing,
             setScroller: this.setScroller,
             onScroll: this._measure,
             onLeft: () => this.page(-1),
