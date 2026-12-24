@@ -16,7 +16,9 @@ export function paintedBackgrounds(root: Element): string[] {
   });
 }
 
-/** A colour as `paintedBackgrounds` spells it: an `hsl()` read back as `rgb()`. */
+/**
+ * A colour as `paintedBackgrounds` spells it: an `hsl()` read back as `rgb()`.
+ */
 export function paintedColour(colour: string): string {
   const probe = document.createElement('span');
   probe.style.backgroundColor = colour;

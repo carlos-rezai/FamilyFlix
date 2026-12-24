@@ -1,6 +1,8 @@
 import type { EpisodeRef, PlaylistItem, QueueEntry } from '@/types';
 
-/** An episode as the queue plays it: which it is, and its own place and length. */
+/**
+ * An episode as the queue plays it: which it is, and its own place and length.
+ */
 export interface QueueEpisode extends EpisodeRef {
   resumePositionSeconds: number;
   runtimeMinutes: number | null;

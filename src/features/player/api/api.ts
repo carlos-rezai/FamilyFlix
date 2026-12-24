@@ -111,7 +111,9 @@ export function saveResume(
   return postValue(resumeEndpoint(playable), seconds, isResumeEcho, options);
 }
 
-/** What the cursor route echoes: a **Playlist cursor**, or `null` once cleared. */
+/**
+ * What the cursor route echoes: a **Playlist cursor**, or `null` once cleared.
+ */
 function isCursorEcho(echoed: unknown): echoed is PlaylistCursor | null {
   return typeof echoed === 'object';
 }

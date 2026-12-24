@@ -26,7 +26,10 @@ export interface PlaylistQueue {
   label: string | null;
   /** `null` at the queue's start without **Loop**, and until the read lands. */
   previous: Neighbour | null;
-  /** `null` at the queue's end without **Loop**, `undefined` until the read lands. */
+  /**
+   * `null` at the queue's end without **Loop**, `undefined` until the read
+   * lands.
+   */
   next: Neighbour | null | undefined;
   /** The player's **Landing** in a playlist: the **Playlist page**. */
   landing: string;
@@ -81,7 +84,9 @@ function entryAt(
     : queue[index];
 }
 
-/** Best-effort, as every write the player makes: never the film's to wait on. */
+/**
+ * Best-effort, as every write the player makes: never the film's to wait on.
+ */
 function writeCursor(
   playlistId: string,
   cursor: PlaylistCursor | null,

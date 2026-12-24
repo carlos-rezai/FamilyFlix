@@ -48,8 +48,8 @@ export type MovieSort = (typeof MOVIE_SORTS)[number];
 
 /**
  * The **Library tabs**: Movies, Series, then Playlists, spelled once. The
- * switch draws them, and the **Start tab** is chosen from them; `LibraryTab` is derived from the list, the
- * `MOVIE_SORTS` precedent.
+ * switch draws them, and the **Start tab** is chosen from them; `LibraryTab` is
+ * derived from the list, the `MOVIE_SORTS` precedent.
  */
 export const LIBRARY_TABS = ['movies', 'series', 'playlists'] as const;
 

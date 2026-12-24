@@ -123,7 +123,7 @@ export function useWatchReporter(options: WatchReporterOptions): WatchReporter {
 
   /**
    * What the film is doing right now, for the readers that run outside a
-   * render — the tick, a write's answer and the cleanup on the way out.
+   * render: the tick, a write's answer and the cleanup on the way out.
    */
   const latest = useRef({ playable, position, duration, onWatched, onLeft });
   latest.current = { playable, position, duration, onWatched, onLeft };

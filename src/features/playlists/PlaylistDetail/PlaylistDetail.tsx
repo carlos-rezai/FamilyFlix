@@ -67,14 +67,13 @@ const LANDING = playlistsTabPath();
  * title's page, over the first title's **Detail backdrop**; or the empty words
  * while it holds nothing. _Play_, beside the name, runs the **Playlist queue**
  * from the top, or _Resume · 3 of 9_ from its **Playlist cursor**, and is
- * absent while the queue is empty. The row the playlist is on says so.
- * The ⋯ after it holds _Rename_, which opens the name dialog, and _Delete
- * playlist_, which asks first, then replaces the page with the tab, handing it
- * the playlist for the **Undo notice**. A row's ⋯ moves it
- * or takes it out. The **Loop** pill turns Loop on and off, and the sentence
- * under the rows says what it does. _Add titles_, offered again by the empty
- * words, opens the **Add titles dialog**. One that isn't there says so and leads back
- * to the tab.
+ * absent while the queue is empty. The row the playlist is on says so. The ⋯
+ * after it holds _Rename_, which opens the name dialog, and _Delete playlist_,
+ * which asks first, then replaces the page with the tab, handing it the
+ * playlist for the **Undo notice**. A row's ⋯ moves it or takes it out. The
+ * **Loop** pill turns Loop on and off, and the sentence under the rows says
+ * what it does. _Add titles_, offered again by the empty words, opens the **Add
+ * titles dialog**. One that isn't there says so and leads back to the tab.
  */
 export function PlaylistDetail() {
   const { id = '' } = useParams<{ id: string }>();

@@ -8,7 +8,8 @@ import { useRemoveFocus } from './useRemoveFocus';
  * focus after a removal. A pressed _Remove_ leaves with its card, so the focus
  * goes to the one now in its place, or to the new last one. Only a press moves
  * it. Issue #849: with no card left it goes to `whenEmpty`, and focus that is
- * elsewhere by the redraw stays there. `register(cardId)` answers the same callback for a card on every render.
+ * elsewhere by the redraw stays there. `register(cardId)` answers the same
+ * callback for a card on every render.
  */
 
 /** A _Remove_ in the document, named by its card. */
@@ -19,7 +20,9 @@ function removeButton(cardId: string): HTMLButtonElement {
   return button;
 }
 
-/** The row drawn with `drawn`: each card's _Remove_ registered, as React does. */
+/**
+ * The row drawn with `drawn`: each card's _Remove_ registered, as React does.
+ */
 function renderRow(drawn: string[], whenEmpty?: HTMLButtonElement) {
   const buttons = new Map<string, HTMLButtonElement>();
   const emptyRef = whenEmpty && { current: whenEmpty };

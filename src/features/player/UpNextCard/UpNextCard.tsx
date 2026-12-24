@@ -30,7 +30,8 @@ export interface UpNextCardProps {
  * Presentational: it is told what follows and the seconds left, and hands the
  * two presses back. The thumbnail is the **Neighbour**'s art, an episode's
  * **Still** or a movie's backdrop, drawn as an image edge to edge over its
- * gradient, and the gradient alone when it has none. When it is shown, and what a press does, are the `Player`'s.
+ * gradient, and the gradient alone when it has none. When it is shown, and what
+ * a press does, are the `Player`'s.
  */
 export function UpNextCard({
   next,

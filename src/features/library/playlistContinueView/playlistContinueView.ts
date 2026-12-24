@@ -9,11 +9,11 @@ import {
 } from '@/utils';
 
 /**
- * Maps a started playlist to the **Continue card** both tabs draw first:
- * _3 of 9 · Resume S01E04_, a movie named by its title, and _Up next_ for a
- * title with no position. The bar is the playlist's: the entries behind it and
- * the share watched of the one it is on, which adds nothing while its runtime
- * is unknown.
+ * Maps a started playlist to the **Continue card** both tabs draw first: _3 of
+ * 9 · Resume S01E04_, a movie named by its title, and _Up next_ for a title
+ * with no position. The bar is the playlist's: the entries behind it and the
+ * share watched of the one it is on, which adds nothing while its runtime is
+ * unknown.
  */
 export function playlistContinueView({
   id,

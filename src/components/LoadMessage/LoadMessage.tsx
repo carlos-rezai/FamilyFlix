@@ -5,7 +5,9 @@ import { Root, Title, Body, Action } from './LoadMessage.styles';
 export interface LoadMessageProps {
   /** What happened, in a few words. */
   title: string;
-  /** One line under it, saying what that means; none where the title says it. */
+  /**
+   * One line under it, saying what that means; none where the title says it.
+   */
   body?: string;
   /**
    * The way forward, when there is one. Omitted rather than disabled when

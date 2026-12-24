@@ -13,9 +13,8 @@ const LABELS: Record<LibraryTab, string> = {
  *
  * A util rather than a feature-local list because two features draw these
  * pills: the library's switch and the Settings page's _Start on_ row. One
- * exhaustive record rather than a literal list per switch, so a new tab
- * cannot join `LibraryTab` without a name, and the two switches cannot
- * drift.
+ * exhaustive record rather than a literal list per switch, so a new tab cannot
+ * join `LibraryTab` without a name, and the two switches cannot drift.
  *
  * Pure: it builds a fresh list every time and holds nothing between calls.
  */

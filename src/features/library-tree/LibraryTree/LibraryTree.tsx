@@ -53,18 +53,17 @@ const named = (titles: readonly LibraryTitle[]) =>
  *
  * In `manage` mode each Title folder ends in its ⋯: _Edit details_ and _Sync
  * with TMDB_ hand the title to the host; _Clear details_ opens the **Clear
- * dialog** and _Delete…_ the **Delete dialog**. **Select** ticks Library
- * folder and Title folder rows; once one title is picked the **Bulk bar**
- * opens the same two dialogs over the **Pick**. A write that lands closes
- * its dialog with its `success` notice; a refused one leaves it open, live.
- * In `peek` mode it is read-only: a Title folder row is a leaf whose press
- * hands its title to `onOpenTitle`; with a `height` it scrolls within it.
- * In `pick` mode every row ticks from arrival over the `pick` its host
- * holds, each change handed to `onPick`; the bar only counts the Pick.
- * `playlist` mode is `pick`, but a Title folder row is a leaf whose press ticks
- * it, those of `inPlaylist` read _In playlist_ and can't be ticked, and it
- * starts over on every mount.
- * The organism holds only which dialog is open, and for which titles.
+ * dialog** and _Delete…_ the **Delete dialog**. **Select** ticks Library folder
+ * and Title folder rows; once one title is picked the **Bulk bar** opens the
+ * same two dialogs over the **Pick**. A write that lands closes its dialog with
+ * its `success` notice; a refused one leaves it open, live. In `peek` mode it
+ * is read-only: a Title folder row is a leaf whose press hands its title to
+ * `onOpenTitle`; with a `height` it scrolls within it. In `pick` mode every row
+ * ticks from arrival over the `pick` its host holds, each change handed to
+ * `onPick`; the bar only counts the Pick. `playlist` mode is `pick`, but a
+ * Title folder row is a leaf whose press ticks it, those of `inPlaylist` read
+ * _In playlist_ and can't be ticked, and it starts over on every mount. The
+ * organism holds only which dialog is open, and for which titles.
  */
 export function LibraryTree({
   mode,

@@ -169,9 +169,9 @@ const BOTTOM_DRIFT = '12px';
  * sits after it and is drawn for every film.
  *
  * **Episode skip**'s pair is the exception: absent for a movie by itself, but
- * disabled at the first or last episode of the show, or title of the playlist. CC is missing for a whole film, while this
- * pair changes from one press to the next, and a button that came and went would
- * move the other under the pointer.
+ * disabled at the first or last episode of the show, or title of the playlist.
+ * CC is missing for a whole film, while this pair changes from one press to the
+ * next, and a button that came and went would move the other under the pointer.
  */
 export function PlayerControls({
   title,

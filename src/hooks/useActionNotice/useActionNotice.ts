@@ -13,11 +13,11 @@ export interface ActionNotice {
 }
 
 /**
- * A notice offering one action under `label`, from its rise to whichever of
- * its ends comes first: the press, 7 seconds, `retract`, or the owner
- * unmounting. The hook takes it off
- * itself, because the **Snackbar stack** never times a notice that carries an
- * action. Once its owner has unmounted it raises nothing.
+ * A notice offering one action under `label`, from its rise to whichever of its
+ * ends comes first: the press, 7 seconds, `retract`, or the owner unmounting.
+ * The hook takes it off itself, because the **Snackbar stack** never times a
+ * notice that carries an action. Once its owner has unmounted it raises
+ * nothing.
  */
 export function useActionNotice(label: string): ActionNotice {
   const { notify, dismiss } = useSnackbar();

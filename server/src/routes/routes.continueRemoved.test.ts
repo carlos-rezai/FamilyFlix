@@ -5,8 +5,8 @@
 // writes**: body `{ value: boolean }`, answer `{ value }`. `true` takes the
 // title out of the Continue Watching row, `false` puts it back. 89, Playlists,
 // Phase 12 (issue #853): the playlists' twin, on all four browse payloads,
-// until the playlist is next played. Over a real
-// listener and a real `:memory:` library, `routes.movieGrid`'s harness.
+// until the playlist is next played. Over a real listener and a real `:memory:`
+// library, `routes.movieGrid`'s harness.
 
 import express from 'express';
 import type { Server } from 'node:http';

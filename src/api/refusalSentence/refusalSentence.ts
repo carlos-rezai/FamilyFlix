@@ -1,10 +1,10 @@
 /**
  * A refused response → the route's own sentence, the `error` of a JSON
  * `{ error: string }`, or `null` for a body that is not one, so the caller can
- * treat it as any other failure. Never rejects. Four features read a
- * refusal this way — the deletes, the settings' reset and Component routes,
- * the import-export folder add, and the movie form's Show folder read — so it
- * lives here.
+ * treat it as any other failure. Never rejects. Five features read a refusal
+ * this way, so it lives here: the deletes, the settings' reset and Component
+ * routes, the import-export folder add, the movie form's Show folder read, and
+ * a playlist's name in use.
  */
 export async function refusalSentence(
   response: Response

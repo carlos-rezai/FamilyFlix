@@ -10,9 +10,9 @@ import { visibleLabel } from '@/test-support/visibleLabel/visibleLabel';
 
 /**
  * 89, Playlists, Phase 3 (issue #839): the round **Playlist button**
- * (`mol.PlaylistButton`), whose name says how many playlists hold the title
- * and which opens the rows it is handed. Phase 4 (issue #841): the
- * _Playlists ▾_ pill, named and opened alike.
+ * (`mol.PlaylistButton`), whose name says how many playlists hold the title and
+ * which opens the rows it is handed. Phase 4 (issue #841): the _Playlists ▾_
+ * pill, named and opened alike.
  */
 function renderButton(
   inCount = 0,

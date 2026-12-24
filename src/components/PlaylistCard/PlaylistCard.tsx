@@ -32,12 +32,13 @@ export interface PlaylistCardProps {
 }
 
 /**
- * The **Playlist card** (`mol.PlaylistCard`): a playlist in the Playlists
- * tab's grid, at the Poster card's size, lift and focus: its **Poster
- * collage**, or the playlist's icon while it is empty, under the **Playlist
- * tag**, and its name over its meta line at the foot. Presentational. A `div` with the button role, the
- * `PosterCard` precedent. While `editing` it drops all of that and never opens,
- * and _Delete_, at the top right, is its only control, as `ContinueCard` does.
+ * The **Playlist card** (`mol.PlaylistCard`): a playlist in the Playlists tab's
+ * grid, at the Poster card's size, lift and focus: its **Poster collage**, or
+ * the playlist's icon while it is empty, under the **Playlist tag**, and its
+ * name over its meta line at the foot. Presentational. A `div` with the button
+ * role, the `PosterCard` precedent. While `editing` it drops all of that and
+ * never opens, and _Delete_, at the top right, is its only control, as
+ * `ContinueCard` does.
  */
 export function PlaylistCard({
   playlist,

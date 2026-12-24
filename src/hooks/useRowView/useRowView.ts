@@ -11,8 +11,8 @@ export interface RowViewApi {
 }
 
 /**
- * The current **Title tab**'s **Row view** and a setter for it alone, read
- * off the URL's tab, so neither the Genre pill nor the body knows the household
+ * The current **Title tab**'s **Row view** and a setter for it alone, read off
+ * the URL's tab, so neither the Genre pill nor the body knows the household
  * keeps one per tab.
  */
 export function useRowView(): RowViewApi {

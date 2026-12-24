@@ -63,8 +63,8 @@ export interface ModalProps {
   loader?: string;
   /**
    * The card's width: `narrow` 440px, `default` 520px, `wide` the 600px one
-   * that scrolls within the viewport (the **Export dialog**), or `picker`,
-   * 680 by 620px.
+   * that scrolls within the viewport (the **Export dialog**), or `picker`, 680
+   * by 620px.
    */
   size?: ModalSize;
   /** `alertdialog` for a card that asks before something is lost. */
@@ -110,12 +110,12 @@ const focusablesIn = (card: HTMLElement) =>
  * Escape, a press on the scrim — and each one asks the caller to close through
  * `onClose`; a press inside the card is not a way out. On open, focus moves to
  * the card itself and to no button, so a reflexive Enter does nothing, unless
- * the caller names an `initialFocus`. Tab is
- * held inside: off the last focusable it wraps to the first, and Shift+Tab off
- * the first wraps to the last, so focus never reaches the scrimmed page. On
- * close, focus goes back to whatever had it before the card opened. Bespoke
- * rather than a native `<dialog>` — jsdom cannot drive `showModal()` — and no
- * scroll-locking behind the scrim, because the prototype does not.
+ * the caller names an `initialFocus`. Tab is held inside: off the last
+ * focusable it wraps to the first, and Shift+Tab off the first wraps to the
+ * last, so focus never reaches the scrimmed page. On close, focus goes back to
+ * whatever had it before the card opened. Bespoke rather than a native
+ * `<dialog>` — jsdom cannot drive `showModal()` — and no scroll-locking behind
+ * the scrim, because the prototype does not.
  */
 export function Modal({
   open,

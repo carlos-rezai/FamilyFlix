@@ -54,9 +54,10 @@ function queueEntry(ref: PlaylistItemRef, title: string): QueueEntry {
  * a list of items, **Loop** or a name, deletes one, puts a whole playlist back,
  * a deleted one in its old spot by `createdAt`, and makes one, whose id is
  * `made`. A name another playlist has is a `409`. Every write is accepted at
- * once, or waits in `held` after `hold()`. A `GET` of `reads`' own urls is answered with its body; anything
- * else is refused. `library` says what is known of a title, by item key; a
- * season of 0 episodes is hidden, as the server hides it.
+ * once, or waits in `held` after `hold()`. A `GET` of `reads`' own urls is
+ * answered with its body; anything else is refused. `library` says what is
+ * known of a title, by item key; a season of 0 episodes is hidden, as the
+ * server hides it.
  */
 export function fakePlaylistsApi(
   playlists: Playlist[],

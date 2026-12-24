@@ -1,7 +1,7 @@
 import type { PlaylistItem } from '@/types';
 import { spellCount } from '@/utils';
 
-/** A **Playlist item** as a notice names it: a season, _Harbor & Vine · Season 2_. */
+/** A **Playlist item** as a notice names it, a season with its number. */
 export const playlistItemName = ({ ref, title }: PlaylistItem): string =>
   ref.kind === 'season' ? `${title} · Season ${ref.season}` : title;
 

@@ -20,13 +20,12 @@ interface PlayerScreenProps {
  *
  * The `Player` is keyed on what it plays and on the history entry, so a
  * **Sideways move** is a fresh player rather than the last one's state carried
- * over, even onto the same title again. But
- * a browser leaves fullscreen the moment the element filling the screen leaves
- * the document, so a player that sent its own stage up took the family out of
- * fullscreen at every episode. What goes up is this surface instead — unkeyed,
- * so the route changing its `:id` keeps it — and a run of episodes watched in
- * fullscreen stays there. Leaving the player unmounts it, and fullscreen ends
- * with it, as before.
+ * over, even onto the same title again. But a browser leaves fullscreen the
+ * moment the element filling the screen leaves the document, so a player that
+ * sent its own stage up took the family out of fullscreen at every episode.
+ * What goes up is this surface instead — unkeyed, so the route changing its
+ * `:id` keeps it — and a run of episodes watched in fullscreen stays there.
+ * Leaving the player unmounts it, and fullscreen ends with it, as before.
  *
  * It holds the **Audio choice** for the same reason: the language of the track
  * last picked by hand, handed to each player it keys so the next episode opens

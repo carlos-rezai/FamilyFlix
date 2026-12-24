@@ -310,7 +310,9 @@ export interface SeasonPageModel {
   otherSeasons: SeasonCardSeason[];
 }
 
-/** One title of a `PosterCollage`: its poster, over its **Gradient fallback**. */
+/**
+ * One title of a `PosterCollage`: its poster, over its **Gradient fallback**.
+ */
 export interface PosterCollageTile {
   posterUrl: string | null;
   g1: string;

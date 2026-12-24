@@ -129,10 +129,10 @@ export interface UseMovieRowsResult {
  * Through that refetch the rows already on screen stay put — the skeleton latch,
  * which {@link useBrowseLoad} owns and explains.
  *
- * The favorite heart, and the reload a confirmed one earns so the shelf
- * settles in the server's sort and cap, are {@link useRowsLoad}'s; this hook
- * hands it the payload's `withHeart`. A removal from the Continue Watching
- * row, and its reload, are {@link useMovieContinueRow}'s, or
+ * The favorite heart, and the reload a confirmed one earns so the shelf settles
+ * in the server's sort and cap, are {@link useRowsLoad}'s; this hook hands it
+ * the payload's `withHeart`. A removal from the Continue Watching row, and its
+ * reload, are {@link useMovieContinueRow}'s, or
  * {@link usePlaylistContinueCards}' for a playlist's card.
  */
 export function useMovieRows(): UseMovieRowsResult {

@@ -162,15 +162,15 @@ export interface MenuItemProps {
  * One row of a `Menu`. Closes the menu, then does its own work.
  *
  * `role="menuitem"` with `aria-current`, not `role="menuitemradio"`, for every
- * row but one given `checked`, which is a `menuitemcheckbox`. The four menus behind this component are
- * not all single-select — the ⋯ overflow is a list of actions, while Genre,
- * rating and Sort are each one choice out of a list — and `menuitemradio` would
- * commit all four to a checked/unchecked group, `aria-checked` on every row
- * included, in order to describe three of them. `aria-current` says the one
- * thing that is true of a marked row here: it is the row the list is standing
- * on. Either role was defensible because the halves now agree — the arrow keys,
- * the wrap and the roving tabindex that the trigger's `aria-haspopup="menu"`
- * has always promised are implemented below.
+ * row but one given `checked`, which is a `menuitemcheckbox`. The four menus
+ * behind this component are not all single-select — the ⋯ overflow is a list of
+ * actions, while Genre, rating and Sort are each one choice out of a list — and
+ * `menuitemradio` would commit all four to a checked/unchecked group,
+ * `aria-checked` on every row included, in order to describe three of them.
+ * `aria-current` says the one thing that is true of a marked row here: it is
+ * the row the list is standing on. Either role was defensible because the
+ * halves now agree — the arrow keys, the wrap and the roving tabindex that the
+ * trigger's `aria-haspopup="menu"` has always promised are implemented below.
  */
 export function MenuItem({
   children,

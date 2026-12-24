@@ -332,8 +332,8 @@ describe('DisplaySection — Fill in ratings from TMDB, the Toggle', () => {
  * either outcome. The row knows nothing of the library, so an empty one
  * draws it all the same.
  *
- * 89, Playlists, Phase 2 (issue #838): Playlists is a third pill, and the
- * line names it.
+ * 89, Playlists, Phase 2 (issue #838): Playlists is a third pill, and the line
+ * names it.
  */
 const START_ROUTE = '/api/settings/start-tab';
 const START_TITLE = 'Start on';

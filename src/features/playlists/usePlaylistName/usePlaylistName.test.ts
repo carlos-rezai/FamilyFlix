@@ -4,10 +4,10 @@ import { act, renderHook } from '@testing-library/react';
 import { usePlaylistName } from './usePlaylistName';
 
 /**
- * 89, Playlists, the refactor (issue #860): the name dialog's state, for
- * _New playlist_ and _Rename_. `usePlaylistName(save, onStored)` judges a blank
- * name itself, sends a name trimmed, and says a refusal under the field; its
- * two callers' words are their pages' suites' to prove.
+ * 89, Playlists, the refactor (issue #860): the name dialog's state, for _New
+ * playlist_ and _Rename_. `usePlaylistName(save, onStored)` judges a blank name
+ * itself, sends a name trimmed, and says a refusal under the field; its two
+ * callers' words are their pages' suites' to prove.
  */
 
 type Saving = { ok: true; name: string } | { ok: false; refusal: string };

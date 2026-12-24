@@ -27,10 +27,10 @@ import { stubMediaElement } from '@/test-support/stubMediaElement/stubMediaEleme
 
 /**
  * 89, Playlists, Phase 2 (issue #837): the Playlists tab and the **Playlist
- * page** through the real route table, from the third pill to a made
- * playlist's page. Issue #838: the header's search over the names, and
- * _Start on: Playlists_. Issue #840: a row opens its film, and Back returns.
- * Issue #852: a playlist's Continue card plays, and Back returns to the home.
+ * page** through the real route table, from the third pill to a made playlist's
+ * page. Issue #838: the header's search over the names, and _Start on:
+ * Playlists_. Issue #840: a row opens its film, and Back returns. Issue #852: a
+ * playlist's Continue card plays, and Back returns to the home.
  */
 
 /** What `GET /api/settings` answers as the **Start tab**. */

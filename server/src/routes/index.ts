@@ -2664,8 +2664,7 @@ export function createApiRouter(
 
   // Make a **Playlist**: `400` for a body that is not one or a blank name,
   // `404` for a title the library doesn't hold, `409` for a name in use, with
-  // nothing written on any of them. The `409`'s sentence is the name
-  // dialog's.
+  // nothing written on any of them. The `409`'s sentence is the name dialog's.
   router.post('/playlists', (req: Request, res: Response) => {
     const read = playlistBody(req.body);
     if (!read.ok) {

@@ -37,12 +37,12 @@ const BACK_LABEL = 'Back to series';
 const SKELETON_ROWS = 4;
 
 /**
- * The season page's organism — `page.SeasonPage` over the series read:
- * the series' **Detail backdrop**, as the **Series page** draws it, under
- * _Back to series_, the show's title over _Season N_, the _Resume E04_ /
- * _Play E01_ button, the count line with the season's **Playlist
- * button** and the **Watched menu**, one **Episode row** per episode, and the
- * _Other seasons_ cards. Everything it draws was decided by `seasonView`.
+ * The season page's organism — `page.SeasonPage` over the series read: the
+ * series' **Detail backdrop**, as the **Series page** draws it, under _Back to
+ * series_, the show's title over _Season N_, the _Resume E04_ / _Play E01_
+ * button, the count line with the season's **Playlist button** and the
+ * **Watched menu**, one **Episode row** per episode, and the _Other seasons_
+ * cards. Everything it draws was decided by `seasonView`.
  *
  * The **Watched button**, the **Episode menu** and the **Watched menu** mark at
  * once and put back on refusal. The cards are a **Sideways move**, a

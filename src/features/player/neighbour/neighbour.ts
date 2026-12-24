@@ -6,7 +6,9 @@ export interface Neighbour {
   /** _S01E04_, or _Movie_. */
   code: string;
   title: string | null;
-  /** A movie's backdrop or an episode's **Still**; `null` draws the gradient. */
+  /**
+   * A movie's backdrop or an episode's **Still**; `null` draws the gradient.
+   */
   artPath: string | null;
   /** The id its gradient is derived from: its own. */
   gradientId: string;

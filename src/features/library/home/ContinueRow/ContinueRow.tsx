@@ -23,7 +23,9 @@ export interface ContinueRowProps {
    *  opening and removal. */
   playlists?: ContinueCarouselItem[];
   movies: ContinueCardMovie[];
-  /** Open one card of `movies`: a film's detail page, or an episode's player. */
+  /**
+   * Open one card of `movies`: a film's detail page, or an episode's player.
+   */
   onOpenMovie?: (id: string) => void;
   /**
    * Take one card's title out of the row. A card's id is not always its
@@ -34,12 +36,12 @@ export interface ContinueRowProps {
 
 /**
  * The Continue Watching shelf at the top of the browse home — the structural
- * twin of `GenreRow`, minus the parts that only a genre has: no count, no
- * "View all", no full page behind it. Both rows now compose the same
- * `RowSection` for their heading and region; all this one adds is the resume
- * tiles and the size its heading is set at. A film's tile opens its detail page
- * like every other card in the app; an episode's and a playlist's play. Which is
- * the caller's to say.
+ * twin of `GenreRow`, minus the parts that only a genre has: no count, no "View
+ * all", no full page behind it. Both rows now compose the same `RowSection` for
+ * their heading and region; all this one adds is the resume tiles and the size
+ * its heading is set at. A film's tile opens its detail page like every other
+ * card in the app; an episode's and a playlist's play. Which is the caller's to
+ * say.
  *
  * It renders nothing at all when nothing is in progress: no heading, no empty
  * shelf. A row with nowhere to resume is not a row.

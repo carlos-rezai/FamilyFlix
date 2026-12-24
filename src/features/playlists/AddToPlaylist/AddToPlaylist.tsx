@@ -26,9 +26,8 @@ export interface AddToPlaylistProps {
 /**
  * The **Playlist button** as a title's page places it: a row for each playlist,
  * ticked when it holds the title, whose press adds or removes it, its notice
- * offering _Undo_; then _New
- * playlist…_, which makes one holding it and stays on the page, its notice
- * offering _Open_.
+ * offering _Undo_; then _New playlist…_, which makes one holding it and stays
+ * on the page, its notice offering _Open_.
  */
 export function AddToPlaylist({
   item,

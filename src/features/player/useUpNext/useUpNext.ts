@@ -61,8 +61,8 @@ export interface UpNext {
  *   `onLast` decides; a cancelled one stays where it is, and `onCancelledEnd`
  *   is told.
  *
- * Only the moment the file ends decides; a change of mind after it does not.
- * A file that ends before what follows is known decides once it is, unless the
+ * Only the moment the file ends decides; a change of mind after it does not. A
+ * file that ends before what follows is known decides once it is, unless the
  * family seeks back first. So the effect is keyed on those two alone and reads
  * everything else through a ref to the latest values.
  */

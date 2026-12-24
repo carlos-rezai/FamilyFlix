@@ -27,10 +27,9 @@ import { gradientFromId } from '@/utils';
  * even, and its **Still** covers it edge to edge.
  *
  * Presentational: it is told the **Neighbour** after this title, an episode or
- * (89, Playlists, issue #843) a movie, and the seconds left, and
- * hands the two presses back. When it is shown, what the countdown reads and
- * what a press does to the screen are the `Player`'s, proven in
- * `Player.upNext.test.tsx`.
+ * (89, Playlists, issue #843) a movie, and the seconds left, and hands the two
+ * presses back. When it is shown, what the countdown reads and what a press
+ * does to the screen are the `Player`'s, proven in `Player.upNext.test.tsx`.
  */
 
 const NEXT: Neighbour = {

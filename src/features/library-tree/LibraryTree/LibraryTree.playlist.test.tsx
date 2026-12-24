@@ -25,10 +25,10 @@ import {
 
 /**
  * 89, Playlists, Phase 11 (issue #851): `<LibraryTree mode="playlist">`, the
- * **Add titles dialog**'s _Folders_. As `pick`, its host holds the **Pick**
- * and every row ticks from arrival, but a title's press ticks it and no title
- * opens. The titles of `inPlaylist` read _In playlist_ and can't be ticked,
- * by their folder's tick either.
+ * **Add titles dialog**'s _Folders_. As `pick`, its host holds the **Pick** and
+ * every row ticks from arrival, but a title's press ticks it and no title
+ * opens. The titles of `inPlaylist` read _In playlist_ and can't be ticked, by
+ * their folder's tick either.
  */
 
 type FetchFn = (

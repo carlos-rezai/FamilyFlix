@@ -49,9 +49,9 @@ const SIZES = {
 
 /**
  * The card itself: the prototype's sheet on `surface-2`, at one of its four
- * {@link SIZES}. It takes focus as it opens
- * (`tabIndex=-1`) and draws no ring for it: the prototype shows none, and the
- * card is where focus starts, not a control.
+ * {@link SIZES}. It takes focus as it opens (`tabIndex=-1`) and draws no ring
+ * for it: the prototype shows none, and the card is where focus starts, not a
+ * control.
  */
 export const Card = styled.div<{ $size: ModalSize }>`
   outline: none;

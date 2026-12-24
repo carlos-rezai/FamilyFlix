@@ -74,11 +74,11 @@ import { gradientFromId } from '@/utils';
  * position** whether or not it is Watched.
  *
  * Issue #845: leaving past the **Finish threshold** puts the cursor on the next
- * entry, or clears it after the last, beside the watch write; a move has already
- * decided it.
+ * entry, or clears it after the last, beside the watch write; a move has
+ * already decided it.
  *
- * Issue #846: with **Loop** on the Neighbours wrap, so nothing is _Finished_, and
- * a playlist of one film starts it again from its beginning.
+ * Issue #846: with **Loop** on the Neighbours wrap, so nothing is _Finished_,
+ * and a playlist of one film starts it again from its beginning.
  *
  * Rendered through `PlayerPage`, so that a press is a real change of route.
  */

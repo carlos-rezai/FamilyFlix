@@ -16,8 +16,8 @@ import { useEpisodeSkip, type EpisodeSkipOptions } from './useEpisodeSkip';
  * `play` makes a **Sideways move** to it, or `null` where there is nowhere to
  * go. `next` is `undefined` until the read lands. It writes nothing.
  *
- * Since 89, Playlists, the refactor (issue #860) the pair is in the
- * **Playlist queue**'s type, so the player reads either one alike.
+ * Since 89, Playlists, the refactor (issue #860) the pair is in the **Playlist
+ * queue**'s type, so the player reads either one alike.
  */
 
 /** The first episode the show holds. */

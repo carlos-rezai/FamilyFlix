@@ -645,9 +645,9 @@ export interface LibraryStorage {
   /** One **Playlist**, or `null` for an id not held. */
   getPlaylist(id: string): PlaylistDetail | null;
   /**
-   * Make a **Playlist** in one transaction. An item naming a title the
-   * library doesn't hold, or a name in use whatever its case, writes nothing
-   * and says which.
+   * Make a **Playlist** in one transaction. An item naming a title the library
+   * doesn't hold, or a name in use whatever its case, writes nothing and says
+   * which.
    */
   addPlaylist(input: NewPlaylist): PlaylistMaking;
   /**
@@ -675,8 +675,8 @@ export interface LibraryStorage {
    */
   savePlaylistCursor(id: string, cursor: PlaylistCursor | null): boolean;
   /**
-   * {@link setContinueRemoved} over a playlist, until it is next played: `false`
-   * for an id not held.
+   * {@link setContinueRemoved} over a playlist, until it is next played:
+   * `false` for an id not held.
    */
   setPlaylistContinueRemoved(id: string, removed: boolean): boolean;
   /**

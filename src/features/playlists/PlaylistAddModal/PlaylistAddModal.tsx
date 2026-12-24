@@ -41,9 +41,9 @@ const PLACEHOLDERS: Record<TitleTab, string> = {
 
 /**
  * The **Add titles dialog** (`feat.PlaylistAddModal`): the library's movies and
- * whole series, each with a toggle that acts at once, so _Done_ only closes; and
- * _Folders_, the **Library tree**, whose **Pick** is added in one press. One
- * size whatever it lists: the list scrolls, and the rest stays put. Mounted
+ * whole series, each with a toggle that acts at once, so _Done_ only closes;
+ * and _Folders_, the **Library tree**, whose **Pick** is added in one press.
+ * One size whatever it lists: the list scrolls, and the rest stays put. Mounted
  * as it opens, on _Movies_ with nothing searched.
  */
 export function PlaylistAddModal({

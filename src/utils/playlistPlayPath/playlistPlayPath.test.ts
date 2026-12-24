@@ -7,9 +7,8 @@ import {
 import { parsePlaylistPlace, playlistPlayPath } from './playlistPlayPath';
 
 /**
- * 89, Playlists, Phase 5 (issue #842): the player on one entry of a
- * **Playlist queue**: the title's own play route, the playlist and its item in
- * the query.
+ * 89, Playlists, Phase 5 (issue #842): the player on one entry of a **Playlist
+ * queue**: the title's own play route, the playlist and its item in the query.
  */
 describe('playlistPlayPath', () => {
   /** A path in its parts, the query read as the player reads it. */

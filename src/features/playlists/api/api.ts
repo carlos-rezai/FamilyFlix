@@ -43,8 +43,9 @@ export async function savePlaylistItems(
 }
 
 /**
- * Put a whole playlist back, for an _Undo_, a deleted one made again, answering it
- * as stored: a title deleted meanwhile is left out. Rejects on anything but a 2xx.
+ * Put a whole playlist back, for an _Undo_, a deleted one made again, answering
+ * it as stored: a title deleted meanwhile is left out. Rejects on anything but
+ * a 2xx.
  */
 export async function restorePlaylist(whole: Playlist): Promise<Playlist> {
   const endpoint = `${PLAYLISTS_ENDPOINT}/${encodeURIComponent(whole.id)}`;
@@ -125,7 +126,9 @@ export async function renamePlaylist(
   return { ok: true, name: value };
 }
 
-/** What making a playlist came to: it, or the sentence its name is refused by. */
+/**
+ * What making a playlist came to: it, or the sentence its name is refused by.
+ */
 export type PlaylistCreation = { ok: true; playlist: Playlist } | NameRefused;
 
 /** Make a playlist. Rejects as `postName` does. */

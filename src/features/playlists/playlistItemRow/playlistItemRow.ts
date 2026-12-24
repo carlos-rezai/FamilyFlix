@@ -42,9 +42,9 @@ function kindOf({ ref, year, seasonCount, episodeCount }: PlaylistItem): {
 }
 
 /**
- * Maps the **Playlist item** at `index` to its row and the page the row
- * opens. What isn't known is left out of the row's line. `currentLabel` is the
- * line of the row the playlist is on, `null` on every other.
+ * Maps the **Playlist item** at `index` to its row and the page the row opens.
+ * What isn't known is left out of the row's line. `currentLabel` is the line of
+ * the row the playlist is on, `null` on every other.
  */
 export function playlistItemRow(
   item: PlaylistItem,

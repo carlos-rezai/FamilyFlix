@@ -101,11 +101,10 @@ export interface UseSeriesRowsResult {
  * `GET /api/series/rows`; the held payload is drawn per render under the TMDB
  * ratings preference through `seriesCardView`; and a heart saves through
  * `saveSeriesFavorite` by {@link useRowsLoad}, filled at once everywhere the
- * series is carried, put back if the save is refused, and settled by one
- * reload once every confirmed heart has landed, as the movie rows are. A
- * removal from the Continue row, and its reload, are
- * {@link useSeriesContinueRow}'s, or {@link usePlaylistContinueCards}' for a
- * playlist's card.
+ * series is carried, put back if the save is refused, and settled by one reload
+ * once every confirmed heart has landed, as the movie rows are. A removal from
+ * the Continue row, and its reload, are {@link useSeriesContinueRow}'s, or
+ * {@link usePlaylistContinueCards}' for a playlist's card.
  */
 export function useSeriesRows(): UseSeriesRowsResult {
   const { settled, query } = useSettledLibraryQuery();

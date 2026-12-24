@@ -8,8 +8,8 @@ const SHAPE_SENTENCE =
 
 /**
  * `POST /api/playlists`' body → the name, trimmed and not blank, and the items
- * in order, each named once. Whether the library holds each title, and
- * whether the name is free, is the library's to say.
+ * in order, each named once. Whether the library holds each title, and whether
+ * the name is free, is the library's to say.
  */
 export function playlistBody(body: unknown): BodyRead<NewPlaylist> {
   if (typeof body !== 'object' || body === null) {

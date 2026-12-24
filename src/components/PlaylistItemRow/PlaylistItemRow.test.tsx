@@ -12,10 +12,10 @@ import { paintedBackgrounds } from '@/test-support/paintedBackgrounds/paintedBac
 /**
  * 89, Playlists, Phase 3 (issue #840): `mol.PlaylistItemRow`, one title of a
  * playlist: its position, its picture (the **Backdrop**, else the gradient),
- * the title over its line, and its kind. The row is one control that opens
- * the title's page. Phase 6 (issue #844): the row the playlist is on has a
- * third line, which says so. Phase 8 (issue #847): its ⋯, a control of its own
- * that names the title and opens a menu of what the caller gives it.
+ * the title over its line, and its kind. The row is one control that opens the
+ * title's page. Phase 6 (issue #844): the row the playlist is on has a third
+ * line, which says so. Phase 8 (issue #847): its ⋯, a control of its own that
+ * names the title and opens a menu of what the caller gives it.
  */
 
 const BACKDROP = '/api/images/heat/backdrop.jpg';

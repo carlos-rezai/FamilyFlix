@@ -43,13 +43,13 @@ import { gradientFromId } from '@/utils';
  * them by title. Issue #840: each row's picture, length and kind, over the
  * first title's backdrop; a row opens its title's page. Phase 5 (issue #842):
  * _Play_ runs the **Playlist queue** from the top. Phase 6 (issue #844): a
- * started playlist says _Resume_ and plays from its cursor, and the row it is on
- * says so. Phase 7 (issue #846): the **Loop** switch, and the sentence under the
- * items that says what it does. Phase 8 (issue #847): each row has its ⋯, whose
- * own suite is `PlaylistPage.edit.test.tsx`. Phase 9 (issue #848): the page has
- * a ⋯ of its own, whose suite is `PlaylistPage.rename.test.tsx`. Phase 10 (issue
- * #850): _Add titles_, whose suite is `PlaylistPage.add.test.tsx`. Phase 12
- * (issue #853): one **Removed from Continue** still says _Resume_.
+ * started playlist says _Resume_ and plays from its cursor, and the row it is
+ * on says so. Phase 7 (issue #846): the **Loop** switch, and the sentence under
+ * the items that says what it does. Phase 8 (issue #847): each row has its ⋯,
+ * whose own suite is `PlaylistPage.edit.test.tsx`. Phase 9 (issue #848): the
+ * page has a ⋯ of its own, whose suite is `PlaylistPage.rename.test.tsx`. Phase
+ * 10 (issue #850): _Add titles_, whose suite is `PlaylistPage.add.test.tsx`.
+ * Phase 12 (issue #853): one **Removed from Continue** still says _Resume_.
  */
 
 const SUNDAY = playlistDetailJson(
@@ -384,7 +384,9 @@ describe('PlaylistPage: where the playlist is', () => {
   const SEASON_2 = 'season:s1:2';
   const SERIES = 'series:s1';
 
-  /** _Mixed_'s queue, by place: S02E01, _Heat_, S02E01 again, S03E04, _Ronin_. */
+  /**
+   * _Mixed_'s queue, by place: S02E01, _Heat_, S02E01 again, S03E04, _Ronin_.
+   */
   const ENTRIES: QueueEntry[] = [
     episodeEntry(SEASON_2, 2, 1),
     movieEntry('m1', 'Heat'),

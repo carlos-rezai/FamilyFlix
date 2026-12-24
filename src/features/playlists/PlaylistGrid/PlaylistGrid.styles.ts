@@ -27,7 +27,9 @@ export const Hint = styled.span`
   color: ${({ theme }) => theme.colors.textDim};
 `;
 
-/** _New playlist_: a 40px accent pill at the right, its plus before the words. */
+/**
+ * _New playlist_: a 40px accent pill at the right, its plus before the words.
+ */
 export const NewPill = styled.button`
   flex: 0 0 auto;
   margin-left: auto;

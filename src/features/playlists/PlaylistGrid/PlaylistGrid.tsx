@@ -32,10 +32,9 @@ const NEW = 'New playlist';
  * playlist_ over the count and the **Playlist cards**, in the order made; with
  * none made, what a playlist is and a second _New playlist_. The URL's search
  * narrows the cards by name, here over the one read, and leaves the count at
- * every playlist; one that finds none says so. A card opens its
- * **Playlist page**, and so does a playlist once made. _Edit_, drawn with cards
- * only, puts a _Delete_ on each, which asks first. Nothing is drawn until
- * the read lands.
+ * every playlist; one that finds none says so. A card opens its **Playlist
+ * page**, and so does a playlist once made. _Edit_, drawn with cards only, puts
+ * a _Delete_ on each, which asks first. Nothing is drawn until the read lands.
  */
 export function PlaylistGrid() {
   const navigate = useNavigate();
