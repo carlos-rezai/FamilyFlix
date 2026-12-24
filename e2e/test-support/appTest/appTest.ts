@@ -11,7 +11,8 @@ import { specSandbox, type SpecSandbox } from '../specSandbox/specSandbox';
 
 export { expect } from '@playwright/test';
 
-interface AppFixtures {
+/** What the harness hands a spec. */
+export interface AppFixtures {
   /** This spec's **Spec sandbox**: removed if it passes, kept (path printed) if not. */
   sandbox: SpecSandbox;
   /** Launches the built app over `sandbox`; every launch is traced and closed. */

@@ -4,7 +4,11 @@ import { join } from 'node:path';
 import type { ElectronApplication, Page } from '@playwright/test';
 
 import { anotherPc } from '../test-support/anotherPc/anotherPc';
-import { test, expect } from '../test-support/appTest/appTest';
+import {
+  test,
+  expect,
+  type AppFixtures,
+} from '../test-support/appTest/appTest';
 import { expectArtLoaded } from '../test-support/expectArtLoaded/expectArtLoaded';
 import { knowsTheLibrary } from '../test-support/knowsTheLibrary/knowsTheLibrary';
 import { linkAndScan } from '../test-support/linkAndScan/linkAndScan';
@@ -13,7 +17,10 @@ import {
   writePlayableClip,
 } from '../test-support/mediaWriters/mediaWriters';
 import { posterCard } from '../test-support/posterCard/posterCard';
-import type { SpecSandbox } from '../test-support/specSandbox/specSandbox';
+import type {
+  SandboxEnv,
+  SpecSandbox,
+} from '../test-support/specSandbox/specSandbox';
 import { stubFolderDialog } from '../test-support/stubFolderDialog/stubFolderDialog';
 import { syncTheLibrary } from '../test-support/syncTheLibrary/syncTheLibrary';
 import { waitOutIntro } from '../test-support/waitOutIntro/waitOutIntro';
@@ -112,6 +119,55 @@ const currentTime = (window: Page): Promise<number> =>
     .evaluate((video: HTMLVideoElement) => video.currentTime);
 
 /**
+ * The drive Synced on the maintainer's PC, imported on the parents', taken
+ * back, topped up with Heat and Synced again: it lies at the maintainer's path,
+ * both apps closed. Answers the parents' PC's environment, to launch it again.
+ */
+async function toppedUpDrive(
+  { launch, quit, sandbox }: Pick<AppFixtures, 'launch' | 'quit' | 'sandbox'>,
+  tmdbOrigin: string
+): Promise<SandboxEnv> {
+  const { mine, theirs } = drives(sandbox);
+  const maintainer = await launch({ tmdbOrigin });
+  await waitOutIntro(maintainer.window);
+  await linkAndScan(maintainer.window, maintainer.electronApp, [
+    join(mine, 'movies'),
+    join(mine, 'series'),
+  ]);
+  await syncTheLibrary(maintainer.window);
+  await quit(maintainer);
+
+  await rename(mine, theirs);
+  const env = await anotherPc(sandbox, 'their-pc');
+  const first = await launch({ env });
+  await waitOutIntro(first.window);
+  await importFromSpreadsheet(first.window, first.electronApp, theirs);
+  await expect(first.window.getByText('All done')).toBeVisible();
+  await quit(first);
+
+  await rename(theirs, mine);
+  await mkdir(join(mine, 'movies', 'Heat (1995)'));
+  await writePlayableClip(
+    sandbox.env.FAMILYFLIX_FFMPEG_PATH,
+    join(mine, 'movies', 'Heat (1995)', 'heat.mp4')
+  );
+  const again = await launch({ tmdbOrigin });
+  await waitOutOpening(again.window);
+  await scanAllFolders(again.window);
+  await finish(again.window);
+  await again.window.getByRole('button', { name: 'Settings' }).click();
+  await again.window
+    .getByRole('button', { name: /^Sync metadata & posters/ })
+    .click();
+  await again.window.getByRole('button', { name: 'Start sync' }).click();
+  await expect(
+    again.window.getByRole('button', { name: 'Done', exact: true })
+  ).toBeVisible();
+  await quit(again);
+  return env;
+}
+
+/**
  * The **Drive handover**: a drive Synced on the maintainer's PC, which is
  * closed the moment the Sync is done, opened on a second PC with a library of
  * its own, under another path and with TMDB out of reach.
@@ -151,9 +207,7 @@ test('a Synced drive gives a PC with no internet every title and picture', async
 
   // Nothing is asked of them.
   await expect(window.getByText('All done')).toBeVisible();
-  await window
-    .getByRole('button', { name: 'Finish and go to library' })
-    .click();
+  await finish(window);
 
   for (const title of ['Die Hard', 'Amelie']) {
     await expectArtLoaded(posterCard(window, title));
@@ -197,13 +251,7 @@ test('a Synced drive gives a PC with no internet every title and picture', async
   ).toBeVisible();
   await expect(window.getByText('A. Director').first()).toBeVisible();
   await window.getByRole('button', { name: 'Play', exact: true }).click();
-  await expect
-    .poll(() =>
-      window
-        .locator('video')
-        .evaluate((video: HTMLVideoElement) => video.currentTime)
-    )
-    .toBeGreaterThan(0);
+  await expect.poll(() => currentTime(window)).toBeGreaterThan(0);
 });
 
 /**
@@ -221,58 +269,15 @@ test('a drive topped up later brings only the new film', async ({
   const server = await knowsTheLibrary(await tinyJpeg(ffmpeg));
 
   try {
-    const online = { tmdbOrigin: server.origin };
-    const maintainer = await launch(online);
-    await waitOutIntro(maintainer.window);
-    await linkAndScan(maintainer.window, maintainer.electronApp, [
-      join(mine, 'movies'),
-      join(mine, 'series'),
-    ]);
-    await syncTheLibrary(maintainer.window);
-    await quit(maintainer);
-
-    await rename(mine, theirs);
-    const env = await anotherPc(sandbox, 'their-pc');
-    const first = await launch({ env });
-    await waitOutIntro(first.window);
-    await importFromSpreadsheet(first.window, first.electronApp, theirs);
-    await expect(first.window.getByText('All done')).toBeVisible();
-    await quit(first);
-
-    await rename(theirs, mine);
-    await mkdir(join(mine, 'movies', 'Heat (1995)'));
-    await writePlayableClip(
-      ffmpeg,
-      join(mine, 'movies', 'Heat (1995)', 'heat.mp4')
-    );
-    const again = await launch(online);
-    await waitOutOpening(again.window);
-    await scanAllFolders(again.window);
-    await again.window
-      .getByRole('button', { name: 'Finish and go to library' })
-      .click();
-    await again.window.getByRole('button', { name: 'Settings' }).click();
-    await again.window
-      .getByRole('button', { name: /^Sync metadata & posters/ })
-      .click();
-    await again.window.getByRole('button', { name: 'Start sync' }).click();
-    await expect(
-      again.window.getByRole('button', { name: 'Done', exact: true })
-    ).toBeVisible();
-    await quit(again);
+    const env = await toppedUpDrive({ launch, quit, sandbox }, server.origin);
 
     await rename(mine, theirs);
     const { window } = await launch({ env });
     await waitOutOpening(window);
     await scanAllFolders(window);
     await expect(window.getByText('All done')).toBeVisible();
-    await window.getByRole('button', { name: /^Activity log/ }).click();
-    await expect(
-      window.getByText('Scan complete: 1 imported, 0 need attention.')
-    ).toBeVisible();
-    await window
-      .getByRole('button', { name: 'Finish and go to library' })
-      .click();
+    await expectLogged(window, 'Scan complete: 1 imported, 0 need attention.');
+    await finish(window);
     await expectArtLoaded(posterCard(window, 'Heat'));
   } finally {
     await server.close();
@@ -350,43 +355,7 @@ test('a heart before the scan costs a topped-up drive nothing', async ({
   const server = await knowsTheLibrary(await tinyJpeg(ffmpeg));
 
   try {
-    const online = { tmdbOrigin: server.origin };
-    const maintainer = await launch(online);
-    await waitOutIntro(maintainer.window);
-    await linkAndScan(maintainer.window, maintainer.electronApp, [
-      join(mine, 'movies'),
-      join(mine, 'series'),
-    ]);
-    await syncTheLibrary(maintainer.window);
-    await quit(maintainer);
-
-    await rename(mine, theirs);
-    const env = await anotherPc(sandbox, 'their-pc');
-    const first = await launch({ env });
-    await waitOutIntro(first.window);
-    await importFromSpreadsheet(first.window, first.electronApp, theirs);
-    await expect(first.window.getByText('All done')).toBeVisible();
-    await quit(first);
-
-    await rename(theirs, mine);
-    await mkdir(join(mine, 'movies', 'Heat (1995)'));
-    await writePlayableClip(
-      ffmpeg,
-      join(mine, 'movies', 'Heat (1995)', 'heat.mp4')
-    );
-    const again = await launch(online);
-    await waitOutOpening(again.window);
-    await scanAllFolders(again.window);
-    await finish(again.window);
-    await again.window.getByRole('button', { name: 'Settings' }).click();
-    await again.window
-      .getByRole('button', { name: /^Sync metadata & posters/ })
-      .click();
-    await again.window.getByRole('button', { name: 'Start sync' }).click();
-    await expect(
-      again.window.getByRole('button', { name: 'Done', exact: true })
-    ).toBeVisible();
-    await quit(again);
+    const env = await toppedUpDrive({ launch, quit, sandbox }, server.origin);
 
     // The heart, and the app closed: that is when a waiting sheet is written.
     await rename(mine, theirs);
