@@ -873,6 +873,15 @@ interface ListedWalk {
   read: StoredLibraryFolder[];
 }
 
+/**
+ * A sheet run's scans as `matchRows` weighs them: the **Library folder** each
+ * was found under, and the show each show's stand-in is for.
+ */
+interface MatchableScans {
+  folderOf: ReadonlyMap<FilmScan, StoredLibraryFolder>;
+  showOf: ReadonlyMap<FilmScan, ShowScan>;
+}
+
 /** What a sheet run's first pass came to: the folders read by their own sheet. */
 interface OwnSheetPass {
   /** How many titles it imported. */
@@ -3073,16 +3082,77 @@ export function createImporter({
   };
 
   /**
-   * A sheet run: every listed folder walked, those with a sheet of their own to
-   * read first imported by it (`importByOwnSheets`), then each **Sheet row**
-   * naming its folder through `matchRows`, in whichever listed folder it lies.
+   * The scans of a sheet run no row names. A show imports anyway, under the
+   * title its folder suggests: a `no-row` **Problem** would open a form that
+   * cannot take a series. A held one is only read for new episodes, so nothing
+   * is imported under its folder's name to warn of. A film the library holds
+   * is linked to where it was found, and **Found again** when its video is
+   * missing, as a film a row names is; any other is a `no-row` Problem.
+   * Answers the shows and the films Found again, for the Import phase.
+   */
+  const placeUnclaimed = (
+    current: ImportRun,
+    unclaimed: readonly FilmScan[],
+    { folderOf, showOf }: MatchableScans,
+    { filmsByKey, missing, held, seriesByKey }: HeldIndex
+  ): Pick<PlacedTitles, 'shows' | 'foundAgain'> => {
+    const shows: Placed<ShowMatch>[] = [];
+    const foundAgain: Placed<FoundAgain>[] = [];
+    for (const scan of unclaimed) {
+      const libraryFolder = folderOf.get(scan);
+      if (libraryFolder === undefined) {
+        continue;
+      }
+      const show = showOf.get(scan);
+      if (show !== undefined) {
+        const row = guessedRow(show.name);
+        const holder = heldShow(held, seriesByKey, libraryFolder, show, row);
+        if (holder === null) {
+          log(
+            current,
+            `⚠ ${titleWithYear(row.title, row.year)}: not in the spreadsheet, imported under its folder’s name`,
+            'warning'
+          );
+        }
+        const unnamed = showMatch(row, show, holder);
+        fileUnplaced(current, unnamed);
+        shows.push({ match: unnamed, libraryFolder });
+        continue;
+      }
+      const guess = guessedRow(scan.name);
+      const heldId = heldFilm(filmsByKey, missing, libraryFolder, scan, guess);
+      if (heldId !== null) {
+        const again = linkHeld(missing, heldId, libraryFolder, scan);
+        if (again !== null) {
+          foundAgain.push({ match: again, libraryFolder });
+        } else {
+          logAlreadyHeld(current, guess);
+        }
+        continue;
+      }
+      file(
+        current,
+        {
+          ...problemOf('no-row', scan.name, REASON.noRow),
+          guess: titleWithYear(guess.title, guess.year),
+        },
+        { row: null, folder: scan, candidates: [] }
+      );
+    }
+    return { shows, foundAgain };
+  };
+
+  /**
+   * A sheet run, in order: every listed folder walked; the folders read by
+   * their own sheet first (`importByOwnSheets`); each **Sheet row** naming its
+   * folder through `matchRows`, in whichever listed folder it lies; the rows
+   * the matcher could not settle; the folders no row names
+   * (`placeUnclaimed`); then the Import phase.
+   *
    * The uploaded rows meet the first pass's titles as held ones: a **Sheet
    * fill** for a cell a title lacks, a **Sheet difference** for one the two
-   * sheets disagree on (the **Export round trip**). A film no row names is a `no-row`
-   * **Problem** only when that first pass did not read its folder and the
-   * library does not hold it; a show no row names is imported anyway, warned
-   * of by the same rule. What failed in that pass keeps its one Problem, named
-   * by the uploaded rows too or not.
+   * sheets disagree on (the **Export round trip**). What failed in that pass
+   * keeps its one **Problem**, named by the uploaded rows too or not.
    */
   const execute = async (
     current: ImportRun,
@@ -3121,7 +3191,8 @@ export function createImporter({
     }
 
     // Read after the first pass, so the uploaded rows meet the titles it placed.
-    const { filmsByKey, missing, held, seriesByKey } = heldIndex();
+    const index = heldIndex();
+    const { filmsByKey, missing, held, seriesByKey } = index;
 
     // A show is matched by the film's own rule, over a scan standing for it —
     // and told apart again once matched. Every scan remembers its folder.
@@ -3283,63 +3354,20 @@ export function createImporter({
         fileUnplaced(current, match);
       }
     }
-    for (const folder of verdicts.unclaimed) {
-      const show = showOf.get(folder);
-      const libraryFolder = folderOf.get(folder);
-      // Its folder's own sheet settled it already, or filed its one Problem.
-      if (libraryFolder === undefined || settledFirst(folder)) {
-        continue;
-      }
-      // A show no row names imports anyway, under the title its folder
-      // suggests: a `no-row` Problem would open a form that cannot take a
-      // series. A held one is only read for new episodes, so nothing is
-      // imported under its folder's name to warn of.
-      if (show !== undefined) {
-        const row = guessedRow(show.name);
-        const holder = heldShow(held, seriesByKey, libraryFolder, show, row);
-        if (holder === null) {
-          log(
-            current,
-            `⚠ ${titleWithYear(row.title, row.year)}: not in the spreadsheet, imported under its folder’s name`,
-            'warning'
-          );
-        }
-        const unnamed = showMatch(row, show, holder);
-        fileUnplaced(current, unnamed);
-        matchedShows.push({ match: unnamed, libraryFolder });
-        continue;
-      }
-      const guess = guessedRow(folder.name);
-      const heldId = heldFilm(
-        filmsByKey,
-        missing,
-        libraryFolder,
-        folder,
-        guess
-      );
-      if (heldId !== null) {
-        // Held: linked to where it was found, and **Found again** when its
-        // video is missing, as a film a row names is.
-        const again = linkHeld(missing, heldId, libraryFolder, folder);
-        if (again !== null) {
-          foundAgain.push({ match: again, libraryFolder });
-        } else {
-          logAlreadyHeld(current, guess);
-        }
-        continue;
-      }
-      file(
-        current,
-        {
-          ...problemOf('no-row', folder.name, REASON.noRow),
-          guess: titleWithYear(guess.title, guess.year),
-        },
-        { row: null, folder, candidates: [] }
-      );
-    }
+    // One settled by its folder's own sheet is held, or has its one Problem.
+    const unnamed = placeUnclaimed(
+      current,
+      verdicts.unclaimed.filter((scan) => !settledFirst(scan)),
+      { folderOf, showOf },
+      index
+    );
     await importPlaced(
       current,
-      { films: matched, shows: matchedShows, foundAgain },
+      {
+        films: matched,
+        shows: [...matchedShows, ...unnamed.shows],
+        foundAgain: [...foundAgain, ...unnamed.foundAgain],
+      },
       missing,
       read,
       'Import',
