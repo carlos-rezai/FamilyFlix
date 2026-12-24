@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import { ThemeProvider } from 'styled-components';
 
-import { Menu, MenuItem, Modal } from '@/components';
+import { Menu, MenuDivider, MenuHeading, MenuItem, Modal } from '@/components';
 import { theme } from '@/styles/theme';
 import { comesBefore } from '@/test-support/comesBefore/comesBefore';
 import { resolvedStyle } from '@/test-support/resolvedStyle/resolvedStyle';
@@ -932,5 +932,122 @@ describe('Menu: inside a dialog', () => {
 
     expect(item()).toBeNull();
     expect(onClose).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * Issue #882: a heading that names the rows under it, _Season 2_ in the
+ * **Player list**. The first one here comes before every row, so a walk that
+ * counted it would open, wrap and jump to the wrong place.
+ */
+describe('MenuHeading', () => {
+  function renderHeadedMenu(selected?: string) {
+    const row = (label: string) => (
+      <MenuItem
+        key={label}
+        selected={label === selected}
+        onSelect={() => undefined}
+      >
+        {label}
+      </MenuItem>
+    );
+    render(
+      <ThemeProvider theme={theme}>
+        <Menu trigger={(props) => <button {...props}>Options</button>}>
+          <MenuHeading>Season 1</MenuHeading>
+          {row('Pilot')}
+          {row('Harbour')}
+          <MenuHeading>Season 2</MenuHeading>
+          {row('Return')}
+          <MenuDivider />
+          {row('Finale')}
+        </Menu>
+      </ThemeProvider>
+    );
+    openMenu();
+  }
+
+  const heading = (name: string) => screen.getByRole('separator', { name });
+
+  it('is a separator named by its words', () => {
+    renderHeadedMenu();
+
+    expect(heading('Season 1').textContent).toBe('Season 1');
+    expect(heading('Season 2').textContent).toBe('Season 2');
+  });
+
+  it('stands above the rows it names, and is not one of them', () => {
+    renderHeadedMenu();
+
+    expect(orderedRows().map((row) => row.textContent)).toEqual([
+      'Pilot',
+      'Harbour',
+      'Return',
+      'Finale',
+    ]);
+    const [pilot, harbour, back] = orderedRows();
+    expect(comesBefore(heading('Season 1'), pilot)).toBe(true);
+    expect(comesBefore(harbour, heading('Season 2'))).toBe(true);
+    expect(comesBefore(heading('Season 2'), back)).toBe(true);
+  });
+
+  it('is walked past as the menu opens: focus lands on the first row', () => {
+    renderHeadedMenu();
+
+    expect(focusedRow()).toBe('Pilot');
+  });
+
+  it('leaves a menu opening on its marked row', () => {
+    renderHeadedMenu('Return');
+
+    expect(focusedRow()).toBe('Return');
+  });
+
+  it('is walked past by ArrowDown, a divider too, and as it wraps', () => {
+    renderHeadedMenu();
+
+    const walked = ['Harbour', 'Return', 'Finale', 'Pilot'].map(() => {
+      press('ArrowDown');
+      return focusedRow();
+    });
+
+    expect(walked).toEqual(['Harbour', 'Return', 'Finale', 'Pilot']);
+  });
+
+  it('is walked past by ArrowUp, a divider too, and as it wraps', () => {
+    renderHeadedMenu();
+
+    const walked = ['Finale', 'Return', 'Harbour', 'Pilot'].map(() => {
+      press('ArrowUp');
+      return focusedRow();
+    });
+
+    expect(walked).toEqual(['Finale', 'Return', 'Harbour', 'Pilot']);
+  });
+
+  it('is walked past by Home and End', () => {
+    renderHeadedMenu('Return');
+
+    press('Home');
+    expect(focusedRow()).toBe('Pilot');
+
+    press('End');
+    expect(focusedRow()).toBe('Finale');
+  });
+
+  it('wears the prototype’s face', () => {
+    renderHeadedMenu();
+
+    const style = getComputedStyle(heading('Season 1'));
+    expect(style.padding).toBe('12px 12px 6px');
+    expect(style.fontFamily).toBe(
+      getComputedStyle(orderedRows()[0]).fontFamily
+    );
+    expect(style.fontSize).toBe('12px');
+    expect(style.fontWeight).toBe('700');
+    expect(style.letterSpacing).toBe('0.9px');
+    expect(style.textTransform).toBe('uppercase');
+    // #857a68, the `textFaint` token, as jsdom reports it.
+    expect(style.color).toBe('rgb(133, 122, 104)');
   });
 });
