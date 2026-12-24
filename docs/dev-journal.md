@@ -11,6 +11,62 @@ Newest entry first.
 
 ---
 
+## 2026-12-24: Drive handover, the build (issues 862 to 872)
+
+Eleven slices, from `63078303`: the review made true, the **Foreign sheet**
+left alone, **Relocate** by hand and by itself, and the end-to-end walk. Step
+72 stays 🚧 until the refactor, and **there is no release until issue 873
+passes**: a real drive, two PCs. **16005 tests pass across 1185 files** (one
+skipped); `tsc -b --force` is clean and `npm run e2e` passes its twelve tests.
+
+### What shipped
+
+- **862** and **863**: a film or a show no row names is asked of the library
+  first, and one its folder's own sheet settled is not asked about again.
+- **864**: _Import as_ asks at the press, so _Import all as guessed_ over two
+  folders of one film adds one.
+- **865** and **866**: migration 21's `sheet_hash`, then the writer's skip and
+  the run's record of what it read.
+- **867**: a sheet run reads a scanned folder's Foreign sheet first.
+- **868** and **869**: a moved folder added again is Relocated, `200`, and its
+  row redrawn in place.
+- **870** and **871**: `lookForMoved()`, made by a playback read, the two lists
+  and the run starts.
+- **872**: three more tests in `e2e/specs/driveHandover.spec.ts`.
+
+### The walk
+
+The three new tests pass, and each fails over the code as it was before 862 on
+the defect it is for: Heat listed as _isn't in the spreadsheet_, the drive's
+sheet written over by a heart, and the old row left under its old path.
+
+Reading what was built found three defects in review, filed and still open:
+
+- **874**: two _Import as_ presses at once add one film twice, in Link and in
+  Copy mode.
+- **875**: a film found again by _Import as_ leaves its `missing` row on
+  screen. Read from the code, not reproduced.
+- **876**: a film both sheets name, failing, is listed twice.
+
+### What a later session should know
+
+- **No test changes a drive letter.** `createRelocate` takes its candidate
+  paths injected, so the look by itself is proved by issue 873 alone.
+- **An unsynced drive is not a silent one**: its films have no genre, and each
+  is a true Problem on the second PC. A spec about a quiet review must Sync.
+- **A read can Relocate a folder during a run**; only a run's start is guarded.
+  It looks harmless, since what a run records is the folder's id and a relative
+  path, but no test covers it.
+- **An import refused for its sheet has already looked**, so a moved folder is
+  Relocated by it all the same. That is right: the folder has moved.
+- **A sheet that can't be opened when its hash is asked** is taken as not
+  Foreign, with no line in the log.
+- **More suites fail once under load** and pass alone: `PlaylistPage.warm`,
+  `SeriesDetail.warm`, `MovieDetail.warm`, `SeasonEpisodes`, its `.warm`,
+  `PlaylistPage` and `LibraryTree.find`. 863 needed five full runs.
+
+---
+
 ## 2026-12-24: Playlists, the five defects (issues 855 to 859)
 
 The five the walk of issue 854 filed, each a RED `test:` and a `fix:`. **15863
