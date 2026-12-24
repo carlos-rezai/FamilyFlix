@@ -1,9 +1,11 @@
-import { describe, it, expect } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { describe, it, expect, afterEach } from 'vitest';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import {
+  BrowserRouter,
   MemoryRouter,
   Route,
   Routes,
+  useNavigate,
   type MemoryRouterProps,
 } from 'react-router-dom';
 
@@ -151,6 +153,89 @@ describe('useGoBack — a screen that names its own Landing', () => {
     clickBack();
 
     expect(pathname()).toBe('/genre/Drama');
+    expect(navigationType()).toBe('POP');
+  });
+});
+
+/**
+ * Issue #855: a **Sideways move** replaces the entry, so a screen opened by its
+ * address still has nothing behind it after one. Asked of the browser's own
+ * history, the router the app runs on.
+ */
+describe('useGoBack: after a Sideways move', () => {
+  /** An episode's player, say: _Next_ swaps what it shows, Back leaves it. */
+  function SidewaysScreen() {
+    const navigate = useNavigate();
+    const goBack = useGoBack('/settings');
+
+    return (
+      <>
+        <button
+          type="button"
+          onClick={() => navigate('/movie/m2', { replace: true })}
+        >
+          Next
+        </button>
+        <button type="button" onClick={goBack}>
+          Back
+        </button>
+      </>
+    );
+  }
+
+  function GenreScreen() {
+    const navigate = useNavigate();
+
+    return (
+      <button type="button" onClick={() => navigate('/movie/m1')}>
+        Open
+      </button>
+    );
+  }
+
+  /** The app opened by its address, at `path`. */
+  function openAt(path: string) {
+    window.history.replaceState(null, '', path);
+    return render(
+      <BrowserRouter>
+        <LocationProbe />
+        <Routes>
+          <Route path="/genre/:name" element={<GenreScreen />} />
+          <Route path="/movie/:id" element={<SidewaysScreen />} />
+          <Route path="/settings" element={<span>Settings screen</span>} />
+        </Routes>
+      </BrowserRouter>
+    );
+  }
+
+  const click = (name: string) =>
+    fireEvent.click(screen.getByRole('button', { name }));
+
+  // The suites on a `MemoryRouter` share this window's history.
+  afterEach(() => {
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('takes a screen with nothing behind it to its Landing', () => {
+    openAt('/movie/m1');
+    click('Next');
+    expect(pathname()).toBe('/movie/m2');
+
+    click('Back');
+
+    expect(pathname()).toBe('/settings');
+    expect(navigationType()).toBe('PUSH');
+  });
+
+  it('still steps back to the screen before it when there is one', async () => {
+    openAt('/genre/Drama');
+    click('Open');
+    click('Next');
+    expect(pathname()).toBe('/movie/m2');
+
+    click('Back');
+
+    await waitFor(() => expect(pathname()).toBe('/genre/Drama'));
     expect(navigationType()).toBe('POP');
   });
 });
