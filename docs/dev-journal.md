@@ -11,6 +11,58 @@ Newest entry first.
 
 ---
 
+## 2026-12-24: Playlists, the refactor (issue 860)
+
+Every commit of `docs/refactor-plans/89-playlists-refactor.md`, and one more.
+This is the initiative's closing round: step 71 is ✅ and issue 835 is done.
+**15847 tests pass across 1161 files** (one skipped), against 15638 across 1137
+at the build's end. No claim was removed. `tsc -b --force` is clean and
+`npm run e2e` passes its seven specs. Nothing a household sees changed.
+
+### What each commit changed
+
+- **One rule each, for the server and the browser** (`bf31253a` to
+  `af0daf98`). `queueIndexOf`, `totalRuntime`, `compareTitles` and
+  `queueEntryWord` in `utils/`.
+- **Edits saved in turn, once** (`95817d61` to `2bb6b2ef`). `useOrderedEdits`
+  under the **Playlist page** and the **Playlist button**, and one edit of a
+  playlist's items in `usePlaylistDetail`.
+- **The name dialog and the wire** (`ffa9ceb5` to `f14f3f0d`).
+  `usePlaylistName` under _New playlist_ and _Rename_; the feature's wire has a
+  suite.
+- **The player asks once for its Neighbours** (`d307c972` to `85d210e4`).
+  `neighbour/` holds the type and what draws it; `useEpisodeSkip` answers in the
+  **Playlist queue**'s type.
+- **The routes** (`52b9c3ea` to `fc467ee3`). Suites for the five body readers,
+  and the three guards they share.
+- **The cards** (`dc212d85` to `8f211b4d`). One `hungMenu.styles.ts`, one
+  `cardCorner.styles.ts`, `stopHeldKey`, and `collage` alone marks a playlist's
+  **Continue card**.
+- **The suites, the prose and the documents** (`24493e29` to `53d42c80`, and
+  this entry). `routes.playlistReads.test.ts` holds what the reads answer.
+
+### Outside the plan
+
+- **`7a64acb4`**: `c549bba1` was committed after the player's suites alone, and
+  broke three others whose episode read names no `previous` or `next`. The hook
+  now takes a missing one as none; no fixture changed. Between the two commits
+  `main` is red.
+
+### What a later session should know
+
+- **Run the pages' and `App`'s suites after touching a player hook**: their
+  fixtures are older than its types.
+- **Three suites failed once under load** and passed alone: `App.test.tsx`
+  (_renders the browse home at /_), `MoviePage.playlists` and
+  `Player.episodeSkip` (_moves on p_). The last full run was green.
+- **Still open, as the build filed them**: 855, 856, 857, 858 and 859.
+
+### Deliberately not changed
+
+Everything in the plan's _Considered and kept_ and _Out of Scope_.
+
+---
+
 ## 2026-12-24: Playlists, the build (issues 836 to 854)
 
 Nineteen slices, from `c8999461`: the prototype amended, a playlist made and

@@ -2,105 +2,105 @@
 
 Every feature FamilyFlix has shipped or plans, in build order. The [README](../README.md) links here.
 
-| Feature                                             | Status         |
-| --------------------------------------------------- | -------------- |
-| Nx + Vite + React workspace scaffold                | ✅ Done        |
-| Claude Design handoff prototype                     | ✅ Done        |
-| Library core (movie model, SQLite, repository)      | ✅ Done        |
-| Browse grid — genre rows                            | ✅ Done        |
-| Card carousel — prev/next arrows, 15-per-row cap    | ✅ Done        |
-| Movie detail page (synopsis, director, cast)        | ✅ Done        |
-| Search + filter (title, genre, rating)              | ✅ Done        |
-| Genre page — every movie in one genre, uncapped     | ✅ Done        |
-| Sort (recent, A–Z, year, rating, unwatched)         | ✅ Done        |
-| Ratings — 5-star display + half-star picker         | ✅ Done        |
-| Favorites — mark + dedicated row                    | ✅ Done        |
-| Continue Watching row                               | ✅ Done        |
-| Built-in video player (playback, subtitles)         | ✅ Done        |
-| Watch tracking (watched / in-progress / resume)     | ✅ Done        |
-| Add Movie — manual file picker                      | ✅ Done        |
-| Edit a movie — amend metadata and files             | ✅ Done        |
-| Delete a movie — from the ⋯ menu, with confirmation | ✅ Done        |
-| Bulk import (Excel/CSV → library)                   | ✅ Done        |
-| Import progress console (scan/import, live log)     | ✅ Done        |
-| Export (library → CSV/Excel)                        | ✅ Done        |
-| Settings hub (six groups, Library to About)         | ✅ Done        |
-| Codec manager — view installed codecs               | ✅ Done        |
-| Codec manager — add a playback component            | ✅ Done        |
-| Subtitle preferences (preferred language)           | ✅ Done        |
-| Storage (media folder location, space used)         | ✅ Done        |
-| Snackbar system (info / success / warning / error)  | ✅ Done        |
-| Back-to-top FAB                                     | ✅ Done        |
-| Back navigation — one Back rule on every screen     | ✅ Done        |
-| Motion & interaction states (hover / press / focus) | ✅ Done        |
-| Series (TV) — tab, series page, seasons, episodes   | ✅ Done        |
-| Enrichment — TMDB metadata & posters sync           | ✅ Done        |
-| Network group — the TMDB key and the sync row       | ✅ Done        |
-| Electron desktop shell                              | ✅ Done        |
-| Desktop packaging (Windows installer)               | ✅ Done        |
-| Software update (check / install)                   | ✅ Done        |
-| Codecs page — the codec list on its own page        | ✅ Done        |
-| Ultrawide margins — side gutters for wide screens   | ✅ Done        |
-| Default poster — a fallback for titles without one  | ✅ Done        |
-| Add a series — the Add form for shows too           | ✅ Done        |
-| Library folders — several root folders at once      | ✅ Done        |
-| Export options — where to, and what travels         | ✅ Done        |
-| Single-title Sync — the ⋯ menu's fetch, one movie   | ✅ Done        |
-| Backdrop veil — full-screen art, accent-veiled      | ✅ Done        |
-| Open the media folder from Settings → Storage       | ✅ Done        |
-| Export name — the export folder's name as a field   | ✅ Done        |
-| Factory reset — erase everything, behind a dialog   | ✅ Done        |
-| Title editing — number, edit and delete a series    | ✅ Done        |
-| Season posters — TMDB art on each season card       | ✅ Done        |
-| Import review — folders + sheet, adjustments listed | ✅ Done        |
-| Link or copy — import without a second copy         | ✅ Done        |
-| Review at scale + Season art — grouped review       | ✅ Done        |
-| TMDB ratings — fetched stars until the family rates | ✅ Done        |
-| Episode stills — a frame from the file, as fallback | ✅ Done        |
-| Add and sync — add by files, TMDB fills the rest    | ✅ Done        |
-| Audio tracks — English by default, switch in player | ✅ Done        |
-| Manage library — every title, edit, clear, delete   | ✅ Done        |
-| Add a show folder — a show by its folder, numbered  | ✅ Done        |
-| Start on Series — open FamilyFlix on the Series tab | ✅ Done        |
-| Subtitle picker — choose a track in the player      | ✅ Done        |
-| Library audit: every Library flow, tested live      | ✅ Done        |
-| Keep originals: a Delete never touches your files   | ✅ Done        |
-| Loading states: the FF mark while an action runs    | ✅ Done        |
-| Scan new folders: and sync only what a run added    | ✅ Done        |
-| Intro animation: the FF mark opens FamilyFlix       | ✅ Done        |
-| Linux build: FamilyFlix on SteamOS, as an AppImage  | ✅ Done        |
-| Tidy into folders: each loose video its own folder  | ❌ Dropped     |
-| Folder layout: one shape to scan, sync and export   | ✅ Done        |
-| Rebuild whole: every sheet field and series art     | ✅ Done        |
-| Rebuild edges: hand-kept sheets, growing folders    | ✅ Done        |
-| Export round trip: an Export gives it all back      | ✅ Done        |
-| Welcome tune: a tune in sync with the intro         | ✅ Done        |
-| Row view: genre rows or one grid, Movies and Series | ✅ Done        |
-| Rescan a folder: a year and `Season 1` optional     | ✅ Done        |
-| Show folder title: a pick reads its Folder key      | ✅ Done        |
-| Missing videos: a held title whose file is gone     | ✅ Done        |
-| Export paths: a nested Export imports back whole    | ✅ Done        |
-| Silent waits: every press shows it is working       | ✅ Done        |
-| Video quality: a 4K to SD tag on every poster       | ✅ Done        |
-| Busy overlay: no loader moves what is around it     | ✅ Done        |
-| Seamless art: the backdrop lands with the page      | ✅ Done        |
-| Header fit: every filter pill and Settings in reach | ✅ Done        |
-| Sheet in sight: `_meta/` on top, and said aloud     | ✅ Done        |
-| Poster pick: a chosen season poster always lands    | ✅ Done        |
-| Whole add: a title by hand, with all its art        | ✅ Done        |
-| Instant posters: every card's art there on Back     | ✅ Done        |
-| Reset round trip: link and import, all comes back   | ✅ Done        |
-| Replaced art: a re-chosen poster reaches the folder | ✅ Done        |
-| Second genre: Horror, then Comedy, on a Genre page  | ✅ Done        |
-| Lead genre only: a title under its first genre      | ✅ Done        |
-| Precise ratings: stars filled to the exact score    | ✅ Done        |
-| Rating bands: one star each, half stars on a switch | ✅ Done        |
-| End-to-end tests: Playwright over the real app      | ✅ Done        |
-| Library tree: every folder as a tree, searchable    | ✅ Done        |
-| Episode skip: next and previous in the player       | ✅ Done        |
-| Continue edit: take titles out of Continue Watching | ✅ Done        |
-| Watched edit: clearer marks, episodes and movies    | ✅ Done        |
-| Playlists: line up movies and series, and loop them | 🚧 In progress |
+| Feature                                             | Status     |
+| --------------------------------------------------- | ---------- |
+| Nx + Vite + React workspace scaffold                | ✅ Done    |
+| Claude Design handoff prototype                     | ✅ Done    |
+| Library core (movie model, SQLite, repository)      | ✅ Done    |
+| Browse grid — genre rows                            | ✅ Done    |
+| Card carousel — prev/next arrows, 15-per-row cap    | ✅ Done    |
+| Movie detail page (synopsis, director, cast)        | ✅ Done    |
+| Search + filter (title, genre, rating)              | ✅ Done    |
+| Genre page — every movie in one genre, uncapped     | ✅ Done    |
+| Sort (recent, A–Z, year, rating, unwatched)         | ✅ Done    |
+| Ratings — 5-star display + half-star picker         | ✅ Done    |
+| Favorites — mark + dedicated row                    | ✅ Done    |
+| Continue Watching row                               | ✅ Done    |
+| Built-in video player (playback, subtitles)         | ✅ Done    |
+| Watch tracking (watched / in-progress / resume)     | ✅ Done    |
+| Add Movie — manual file picker                      | ✅ Done    |
+| Edit a movie — amend metadata and files             | ✅ Done    |
+| Delete a movie — from the ⋯ menu, with confirmation | ✅ Done    |
+| Bulk import (Excel/CSV → library)                   | ✅ Done    |
+| Import progress console (scan/import, live log)     | ✅ Done    |
+| Export (library → CSV/Excel)                        | ✅ Done    |
+| Settings hub (six groups, Library to About)         | ✅ Done    |
+| Codec manager — view installed codecs               | ✅ Done    |
+| Codec manager — add a playback component            | ✅ Done    |
+| Subtitle preferences (preferred language)           | ✅ Done    |
+| Storage (media folder location, space used)         | ✅ Done    |
+| Snackbar system (info / success / warning / error)  | ✅ Done    |
+| Back-to-top FAB                                     | ✅ Done    |
+| Back navigation — one Back rule on every screen     | ✅ Done    |
+| Motion & interaction states (hover / press / focus) | ✅ Done    |
+| Series (TV) — tab, series page, seasons, episodes   | ✅ Done    |
+| Enrichment — TMDB metadata & posters sync           | ✅ Done    |
+| Network group — the TMDB key and the sync row       | ✅ Done    |
+| Electron desktop shell                              | ✅ Done    |
+| Desktop packaging (Windows installer)               | ✅ Done    |
+| Software update (check / install)                   | ✅ Done    |
+| Codecs page — the codec list on its own page        | ✅ Done    |
+| Ultrawide margins — side gutters for wide screens   | ✅ Done    |
+| Default poster — a fallback for titles without one  | ✅ Done    |
+| Add a series — the Add form for shows too           | ✅ Done    |
+| Library folders — several root folders at once      | ✅ Done    |
+| Export options — where to, and what travels         | ✅ Done    |
+| Single-title Sync — the ⋯ menu's fetch, one movie   | ✅ Done    |
+| Backdrop veil — full-screen art, accent-veiled      | ✅ Done    |
+| Open the media folder from Settings → Storage       | ✅ Done    |
+| Export name — the export folder's name as a field   | ✅ Done    |
+| Factory reset — erase everything, behind a dialog   | ✅ Done    |
+| Title editing — number, edit and delete a series    | ✅ Done    |
+| Season posters — TMDB art on each season card       | ✅ Done    |
+| Import review — folders + sheet, adjustments listed | ✅ Done    |
+| Link or copy — import without a second copy         | ✅ Done    |
+| Review at scale + Season art — grouped review       | ✅ Done    |
+| TMDB ratings — fetched stars until the family rates | ✅ Done    |
+| Episode stills — a frame from the file, as fallback | ✅ Done    |
+| Add and sync — add by files, TMDB fills the rest    | ✅ Done    |
+| Audio tracks — English by default, switch in player | ✅ Done    |
+| Manage library — every title, edit, clear, delete   | ✅ Done    |
+| Add a show folder — a show by its folder, numbered  | ✅ Done    |
+| Start on Series — open FamilyFlix on the Series tab | ✅ Done    |
+| Subtitle picker — choose a track in the player      | ✅ Done    |
+| Library audit: every Library flow, tested live      | ✅ Done    |
+| Keep originals: a Delete never touches your files   | ✅ Done    |
+| Loading states: the FF mark while an action runs    | ✅ Done    |
+| Scan new folders: and sync only what a run added    | ✅ Done    |
+| Intro animation: the FF mark opens FamilyFlix       | ✅ Done    |
+| Linux build: FamilyFlix on SteamOS, as an AppImage  | ✅ Done    |
+| Tidy into folders: each loose video its own folder  | ❌ Dropped |
+| Folder layout: one shape to scan, sync and export   | ✅ Done    |
+| Rebuild whole: every sheet field and series art     | ✅ Done    |
+| Rebuild edges: hand-kept sheets, growing folders    | ✅ Done    |
+| Export round trip: an Export gives it all back      | ✅ Done    |
+| Welcome tune: a tune in sync with the intro         | ✅ Done    |
+| Row view: genre rows or one grid, Movies and Series | ✅ Done    |
+| Rescan a folder: a year and `Season 1` optional     | ✅ Done    |
+| Show folder title: a pick reads its Folder key      | ✅ Done    |
+| Missing videos: a held title whose file is gone     | ✅ Done    |
+| Export paths: a nested Export imports back whole    | ✅ Done    |
+| Silent waits: every press shows it is working       | ✅ Done    |
+| Video quality: a 4K to SD tag on every poster       | ✅ Done    |
+| Busy overlay: no loader moves what is around it     | ✅ Done    |
+| Seamless art: the backdrop lands with the page      | ✅ Done    |
+| Header fit: every filter pill and Settings in reach | ✅ Done    |
+| Sheet in sight: `_meta/` on top, and said aloud     | ✅ Done    |
+| Poster pick: a chosen season poster always lands    | ✅ Done    |
+| Whole add: a title by hand, with all its art        | ✅ Done    |
+| Instant posters: every card's art there on Back     | ✅ Done    |
+| Reset round trip: link and import, all comes back   | ✅ Done    |
+| Replaced art: a re-chosen poster reaches the folder | ✅ Done    |
+| Second genre: Horror, then Comedy, on a Genre page  | ✅ Done    |
+| Lead genre only: a title under its first genre      | ✅ Done    |
+| Precise ratings: stars filled to the exact score    | ✅ Done    |
+| Rating bands: one star each, half stars on a switch | ✅ Done    |
+| End-to-end tests: Playwright over the real app      | ✅ Done    |
+| Library tree: every folder as a tree, searchable    | ✅ Done    |
+| Episode skip: next and previous in the player       | ✅ Done    |
+| Continue edit: take titles out of Continue Watching | ✅ Done    |
+| Watched edit: clearer marks, episodes and movies    | ✅ Done    |
+| Playlists: line up movies and series, and loop them | ✅ Done    |
 
 Steps 1 to 9 are the first build order, ending with Software update, which
 shipped as v0.2.0. From step 10 on, each step came out of using FamilyFlix
@@ -173,4 +173,4 @@ grilled; once it ships, it is one line and a link.
 68. ✅ **Episode skip**: the player gets _Previous episode_ and _Next episode_ controls while an Episode plays, so changing episode no longer means leaving the player. The pair sits after _Forward 10s_, with `p` and `n` as its keys, and walks the show in series order across seasons, disabled at its first and last episode; fullscreen, the audio and the subtitles carry over, the episode left keeps its place, and only one past 95% counts as watched ([log 86](design-logs/86-episode-skip.md)).
 69. ✅ **Continue edit**: an _Edit_ button on the Continue Watching row, Movies and Series alike, removes the titles nobody wants to continue, with _Undo_ for 7 seconds, so a title no longer has to be finished to leave the row; its progress is kept, and it comes back the next time it is watched ([log 87](design-logs/87-continue-edit.md), [handoff](handoff/handoff-continue-edit/README.md)).
 70. ✅ **Watched edit**: a rework of how episodes and movies are marked as watched, so a mark is quick to read, to make and to take back: a round button that shows an episode's progress, a ⋯ on each episode that also marks everything up to it or starts it over, a _Watched_ menu that marks or resets a season or a show, and _Undo_ for 7 seconds, on a half-watched movie too. The Season page changes a little with it: _Other seasons_, under the episodes, shows each season's poster card in place of a name pill ([log 88](design-logs/88-watched-edit.md), [handoff](handoff/handoff-watched-edit/README.md)).
-71. 🚧 **Playlists**: named playlists of movies, whole series and single seasons, played top to bottom, with a _Loop_ switch that starts the list again after its last title. They get their own _Playlists_ tab beside Movies and Series, with its own search and a card per playlist, and a page each: _Play_, or _Resume · 3 of 9_, over the titles, which move, leave and open their own pages. Titles go in from a _Playlists_ button on the Movie, Series and Season pages, or from _Add titles_, one at a time or by whole folders. The player's previous and next and its _Up next_ card follow the playlist, films included, and a Continue Watching card on both tabs picks up where the evening stopped. A title taken out and a playlist deleted have _Undo_ for 7 seconds; no title or file is ever deleted with one, and a Factory reset erases them all ([log 89](design-logs/89-playlists.md), [handoff](handoff/handoff-playlists/README.md)).
+71. ✅ **Playlists**: named playlists of movies, whole series and single seasons, played top to bottom, with a _Loop_ switch that starts the list again after its last title. They get their own _Playlists_ tab beside Movies and Series, with its own search and a card per playlist, and a page each: _Play_, or _Resume · 3 of 9_, over the titles, which move, leave and open their own pages. Titles go in from a _Playlists_ button on the Movie, Series and Season pages, or from _Add titles_, one at a time or by whole folders. The player's previous and next and its _Up next_ card follow the playlist, films included, and a Continue Watching card on both tabs picks up where the evening stopped. A title taken out and a playlist deleted have _Undo_ for 7 seconds; no title or file is ever deleted with one, and a Factory reset erases them all ([log 89](design-logs/89-playlists.md), [handoff](handoff/handoff-playlists/README.md)).
