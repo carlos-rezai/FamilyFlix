@@ -21,7 +21,7 @@ import { exportRows } from '../exportRows/exportRows';
 import { layoutCells } from '../layoutCells/layoutCells';
 import { readSheet } from '../readSheet/readSheet';
 import { sheetDialect } from '../sheetDialect/sheetDialect';
-import { sheetHashOf } from '../sheetHashOf/sheetHashOf';
+import { isForeignSheet, sheetHashOf } from '../sheetHashOf/sheetHashOf';
 import { sourceFoldersOf } from '../sourceFoldersOf/sourceFoldersOf';
 import { writeSheet } from '../writeSheet/writeSheet';
 
@@ -215,8 +215,7 @@ export function createLibrarySheet({
       storage.setSheetHash(folderId, sheetHashOf(bytes));
       return;
     }
-    const known = storage.sheetHash(folderId);
-    if (onDisk && known !== null && sheetHashOf(onDisk) !== known) {
+    if (onDisk && isForeignSheet(onDisk, storage.sheetHash(folderId))) {
       return;
     }
     const temporary = `${sheet}.tmp`;

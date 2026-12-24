@@ -52,7 +52,7 @@ import {
   showWithCells,
   type RowCellFiles,
 } from '../pathCellFills/pathCellFills';
-import { sheetHashOf } from '../sheetHashOf/sheetHashOf';
+import { isForeignSheet, sheetHashOf } from '../sheetHashOf/sheetHashOf';
 import { sheetRootOf } from '../sheetRootOf/sheetRootOf';
 import { sourceFolderOf } from '../sourceFolderOf/sourceFolderOf';
 import { placeFoundVideo } from '../placeFoundVideo/placeFoundVideo';
@@ -2993,20 +2993,16 @@ export function createImporter({
   };
 
   /**
-   * Whether a folder's **Library sheet** is a **Foreign sheet**: its hash is
-   * not the one stored. With none stored it is not, nor is one that cannot be
-   * read.
+   * Whether a folder's **Library sheet** is a **Foreign sheet**. One that
+   * cannot be read is not.
    */
   const holdsForeignSheet = async (
     folder: StoredLibraryFolder,
     sheet: string
   ): Promise<boolean> => {
-    const known = storage.sheetHash(folder.id);
-    if (known === null) {
-      return false;
-    }
+    const stored = storage.sheetHash(folder.id);
     try {
-      return sheetHashOf(await readFile(sheet)) !== known;
+      return isForeignSheet(await readFile(sheet), stored);
     } catch {
       return false;
     }
