@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { makePlaylist } from '@/test-support/makePlaylist/makePlaylist';
 import type { PlaylistDetail, PlaylistItem, PlaylistItemRef } from '@/types';
-import { playlistItemKey } from '@/utils/playlistItemKey/playlistItemKey';
+import { playlistItemKey } from '@/utils';
 import { withAddedItems } from './withAddedItems';
 
 const movie = (movieId: string): PlaylistItemRef => ({

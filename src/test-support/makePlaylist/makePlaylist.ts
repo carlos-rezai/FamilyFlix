@@ -1,5 +1,5 @@
 import type { Playlist, PlaylistItem } from '@/types';
-import { playlistItemKey } from '@/utils/playlistItemKey/playlistItemKey';
+import { playlistItemKey } from '@/utils';
 
 /** A **Playlist** as stored: _Friday family night_, empty and never played. */
 export function makePlaylist(overrides: Partial<Playlist> = {}): Playlist {

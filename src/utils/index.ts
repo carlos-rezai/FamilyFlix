@@ -50,7 +50,12 @@ export { moviePath } from './moviePath/moviePath';
 export { seriesPath } from './seriesPath/seriesPath';
 export { seriesTabPath } from './seriesTabPath/seriesTabPath';
 export { collageTiles } from './collageTiles/collageTiles';
+export { compareTitles } from './compareTitles/compareTitles';
 export { playlistCursorOf } from './playlistCursorOf/playlistCursorOf';
+export { playlistItemKey } from './playlistItemKey/playlistItemKey';
+export { queueEntryWord } from './queueEntryWord/queueEntryWord';
+export { queueIndexOf } from './queueIndexOf/queueIndexOf';
+export { totalRuntime } from './totalRuntime/totalRuntime';
 export { playlistPath } from './playlistPath/playlistPath';
 export {
   parsePlaylistPlace,

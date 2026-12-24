@@ -1,5 +1,5 @@
 import type { PlaylistDetail, PlaylistItem } from '@/types';
-import { playlistItemKey } from '@/utils/playlistItemKey/playlistItemKey';
+import { playlistItemKey } from '@/utils';
 import { withPlaylistItems } from '../withPlaylistItems/withPlaylistItems';
 
 /**

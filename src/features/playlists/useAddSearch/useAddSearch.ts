@@ -1,10 +1,10 @@
 import { useState } from 'react';
 
+import {
+  FIRST_PAGE,
+  PAGE,
+} from '@/features/library-tree/libraryTreeView/libraryTreeView';
 import type { TitleTab } from '@/types';
-
-/** The **Library tree**'s numbers: the first 25 titles, then 50 more a press. */
-const FIRST_PAGE = 25;
-export const PAGE = 50;
 
 /** What the **Add titles dialog** adds from. */
 export type AddTab = TitleTab | 'folders';
@@ -20,7 +20,10 @@ export interface AddSearch {
   showMore: () => void;
 }
 
-/** Where the **Add titles dialog** is: every tab and search opens at 25 rows. */
+/**
+ * Where the **Add titles dialog** is. Every tab and search opens at the
+ * **Library tree**'s first page of titles, and _Show more_ adds its next.
+ */
 export function useAddSearch(): AddSearch {
   const [tab, setTab] = useState<AddTab>('movies');
   const [query, setQuery] = useState('');

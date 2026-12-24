@@ -1,5 +1,5 @@
 import type { PlaylistItemRef } from '@/types';
-import { playlistItemKey } from '@/utils/playlistItemKey/playlistItemKey';
+import { playlistItemKey } from '@/utils';
 
 /** Whether a playlist's `items` hold the title. */
 export const holdsItem = (

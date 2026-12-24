@@ -3,10 +3,10 @@ import {
   collageTiles,
   formatEpisodeTag,
   gradientFromId,
+  queueEntryWord,
   toProgressPercent,
   toRuntimeSeconds,
 } from '@/utils';
-import { queueEntryWord } from '@/utils/queueEntryWord/queueEntryWord';
 
 /**
  * Maps a started playlist to the **Continue card** both tabs draw first:

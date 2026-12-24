@@ -1,7 +1,10 @@
 import type { Movie, PlaylistItem, PlaylistItemRef, Series } from '@/types';
-import { spellYearSpan, toRuntimeLabel } from '@/utils';
-import { compareTitles } from '@/utils/compareTitles/compareTitles';
-import { playlistItemKey } from '@/utils/playlistItemKey/playlistItemKey';
+import {
+  compareTitles,
+  playlistItemKey,
+  spellYearSpan,
+  toRuntimeLabel,
+} from '@/utils';
 
 /** A title as the **Add titles dialog** lists it. */
 export interface AddableTitle {

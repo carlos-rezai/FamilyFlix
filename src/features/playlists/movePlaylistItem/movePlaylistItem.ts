@@ -1,5 +1,5 @@
 import type { PlaylistItemRef } from '@/types';
-import { playlistItemKey } from '@/utils/playlistItemKey/playlistItemKey';
+import { playlistItemKey } from '@/utils';
 
 /** Which way a row's _Move up_ or _Move down_ takes it. */
 export type PlaylistMove = 'up' | 'down';

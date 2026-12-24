@@ -1,6 +1,5 @@
 import type { PlaylistDetail, PlaylistItemRef } from '@/types';
-import { playlistItemKey } from '@/utils/playlistItemKey/playlistItemKey';
-import { totalRuntime } from '@/utils/totalRuntime/totalRuntime';
+import { playlistItemKey, totalRuntime } from '@/utils';
 
 /**
  * A playlist's detail as the page draws it with `items` in place of its own,

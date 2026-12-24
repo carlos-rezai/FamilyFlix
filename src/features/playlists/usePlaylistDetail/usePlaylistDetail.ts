@@ -12,7 +12,7 @@ import type {
   PlaylistItem,
   PlaylistRowMenuItem,
 } from '@/types';
-import { playlistItemKey } from '@/utils/playlistItemKey/playlistItemKey';
+import { playlistItemKey } from '@/utils';
 import {
   deletePlaylist,
   renamePlaylist,

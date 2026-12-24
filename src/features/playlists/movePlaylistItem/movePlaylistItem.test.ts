@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 
 import { movePlaylistItem } from './movePlaylistItem';
 import type { PlaylistItemRef } from '@/types';
-import { playlistItemKey } from '@/utils/playlistItemKey/playlistItemKey';
+import { playlistItemKey } from '@/utils';
 
 const A: PlaylistItemRef = { kind: 'movie', movieId: 'a' };
 const B: PlaylistItemRef = { kind: 'movie', movieId: 'b' };

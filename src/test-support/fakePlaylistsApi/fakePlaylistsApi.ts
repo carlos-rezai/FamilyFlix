@@ -7,7 +7,7 @@ import type {
   PlaylistItemRef,
   QueueEntry,
 } from '@/types';
-import { playlistItemKey } from '@/utils/playlistItemKey/playlistItemKey';
+import { playlistItemKey } from '@/utils';
 import {
   conflictResponse,
   createdResponse,

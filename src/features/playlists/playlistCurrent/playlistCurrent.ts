@@ -1,7 +1,5 @@
 import type { PlaylistDetail, QueueEntry } from '@/types';
-import { formatEpisodeTag } from '@/utils';
-import { queueEntryWord } from '@/utils/queueEntryWord/queueEntryWord';
-import { queueIndexOf } from '@/utils/queueIndexOf/queueIndexOf';
+import { formatEpisodeTag, queueEntryWord, queueIndexOf } from '@/utils';
 
 /** Where a playlist is, as the **Playlist page** says it. */
 export interface PlaylistCurrent {
