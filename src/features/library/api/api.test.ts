@@ -1,6 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
-import { fetchGenrePayload, fetchHomePayload } from './api';
+import {
+  fetchGenrePayload,
+  fetchHomePayload,
+  savePlaylistContinueRemoved,
+} from './api';
 import type {
   GenrePayload,
   GenreQuery,
@@ -391,5 +395,39 @@ describe('fetchGenrePayload — asking for one genre', () => {
     expect(request.url.split('?')[0]).toBe('/api/genre/Science%20Fiction');
     expect(requestedQuery().get('q')).toBe('quiet');
     expect(requestedQuery().get('sort')).toBe('a-z');
+  });
+});
+
+/**
+ * 89, Playlists, the refactor (issue #860): a playlist **Removed from
+ * Continue**, or put back, on the wire.
+ */
+describe('savePlaylistContinueRemoved', () => {
+  it('POSTs the flag as JSON, and answers what the route stored', async () => {
+    fetchMock.mockResolvedValue(okResponse({ value: false }));
+
+    await expect(savePlaylistContinueRemoved('p1', true)).resolves.toBe(false);
+
+    const request = onlyRequest();
+    expect(request.url).toBe('/api/playlists/p1/continue-removed');
+    expect(request.method?.toUpperCase()).toBe('POST');
+    expect(request.contentType).toMatch(/application\/json/i);
+    expect(request.body).toEqual({ value: true });
+  });
+
+  it('encodes an id that would otherwise break the path', async () => {
+    fetchMock.mockResolvedValue(okResponse({ value: true }));
+
+    await savePlaylistContinueRemoved('a/1', true);
+
+    expect(onlyRequest().url).toBe('/api/playlists/a%2F1/continue-removed');
+  });
+
+  it('throws when the save does not succeed', async () => {
+    fetchMock.mockResolvedValue(serverErrorResponse());
+
+    await expect(savePlaylistContinueRemoved('p1', true)).rejects.toThrow(
+      /500/
+    );
   });
 });

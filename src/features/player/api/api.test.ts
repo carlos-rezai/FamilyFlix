@@ -1,7 +1,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
-import { fetchPlayback, fetchSubtitleCues, saveResume } from './api';
-import type { Cue, PlaybackRead, Playable } from '@/types';
+import {
+  fetchPlayback,
+  fetchSubtitleCues,
+  savePlaylistCursor,
+  saveResume,
+} from './api';
+import type { Cue, PlaybackRead, Playable, PlaylistCursor } from '@/types';
 import {
   notFoundResponse,
   okResponse,
@@ -203,6 +208,64 @@ describe('saveResume', () => {
     fetchMock.mockResolvedValue(serverErrorResponse());
 
     await expect(saveResume(MOVIE, 1840)).rejects.toThrow(/500/);
+  });
+});
+
+/**
+ * 89, Playlists, the refactor (issue #860): the **Playlist cursor** on the
+ * wire, `saveResume`'s contract with a `null` that is a value: the cursor
+ * cleared.
+ */
+describe('savePlaylistCursor', () => {
+  const CURSOR: PlaylistCursor = {
+    itemKey: 'season:harbor:1',
+    episodeId: 's1e2',
+  };
+
+  it('POSTs the cursor as JSON, and answers what the route stored', async () => {
+    const stored = { itemKey: 'movie:heat', episodeId: null };
+    fetchMock.mockResolvedValue(okResponse({ value: stored }));
+
+    await expect(savePlaylistCursor('p1', CURSOR)).resolves.toEqual(stored);
+
+    const request = onlyRequest();
+    expect(request.url).toBe('/api/playlists/p1/cursor');
+    expect(request.method?.toUpperCase()).toBe('POST');
+    expect(request.contentType).toMatch(/application\/json/i);
+    expect(request.body).toEqual({ value: CURSOR });
+  });
+
+  it('clears it with null', async () => {
+    fetchMock.mockResolvedValue(okResponse({ value: null }));
+
+    await expect(savePlaylistCursor('p1', null)).resolves.toBeNull();
+
+    expect(onlyRequest().body).toEqual({ value: null });
+  });
+
+  it('encodes an id that would otherwise break the path', async () => {
+    fetchMock.mockResolvedValue(okResponse({ value: null }));
+
+    await savePlaylistCursor('a/1', null);
+
+    expect(onlyRequest().url).toBe('/api/playlists/a%2F1/cursor');
+  });
+
+  it('survives the screen going away only when asked to', async () => {
+    fetchMock.mockResolvedValue(okResponse({ value: CURSOR }));
+
+    await savePlaylistCursor('p1', CURSOR);
+    await savePlaylistCursor('p1', CURSOR, { keepalive: true });
+
+    const [[, plain], [, leaving]] = fetchMock.mock.calls;
+    expect(plain?.keepalive).toBeFalsy();
+    expect(leaving?.keepalive).toBe(true);
+  });
+
+  it('throws when the save does not succeed', async () => {
+    fetchMock.mockResolvedValue(serverErrorResponse());
+
+    await expect(savePlaylistCursor('p1', CURSOR)).rejects.toThrow(/500/);
   });
 });
 
