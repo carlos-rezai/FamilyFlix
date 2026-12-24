@@ -235,7 +235,7 @@ describe('PlaylistPage: Add titles', () => {
     expect(dialog().getAttribute('aria-modal')).toBe('true');
   });
 
-  it('offers Movies and Series, opening on Movies, and no Folders', async () => {
+  it('offers Movies, Series and Folders, opening on Movies', async () => {
     await openFriday([]);
     await openDialog();
 
@@ -247,11 +247,11 @@ describe('PlaylistPage: Add titles', () => {
     ).toEqual([
       ['Movies', 'true'],
       ['Series', 'false'],
+      ['Folders', 'false'],
     ]);
-    expect(inDialog().queryByText(/folder/i)).toBeNull();
   });
 
-  it('says on both tabs that a season is added from its own page', async () => {
+  it('says on Movies and on Series that a season is added from its own page', async () => {
     await openFriday([]);
     await openDialog();
     const sentence = 'A season is added from its own page.';
