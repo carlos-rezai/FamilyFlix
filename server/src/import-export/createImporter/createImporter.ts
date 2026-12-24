@@ -873,6 +873,14 @@ interface ListedWalk {
   read: StoredLibraryFolder[];
 }
 
+/** What a sheet run's first pass came to: the folders read by their own sheet. */
+interface OwnSheetPass {
+  /** How many titles it imported. */
+  imported: number;
+  /** The folders it read, their Problems filed. */
+  read: ReadonlySet<StoredLibraryFolder>;
+}
+
 /**
  * A series the library already holds, as a run needs it: the series, the
  * `(season, episode)` tags it has, the **Source files** its episodes came
@@ -3014,13 +3022,63 @@ export function createImporter({
   };
 
   /**
-   * A sheet run: every listed folder walked, each **Sheet row** naming its
-   * folder through `matchRows`, in whichever listed folder it lies. A **New
-   * folder** with a **Library sheet** other than the upload, or a folder that
-   * holds a **Foreign sheet**, is first placed and imported by its own sheet,
-   * as a **Folder scan** would, so the uploaded rows meet its titles as held ones: a **Sheet fill** for a
-   * cell a title lacks, a **Sheet difference** for one the two sheets
-   * disagree on (the **Export round trip**). A film no row names is a `no-row`
+   * A sheet run's first pass: a **New folder** with a **Library sheet** other
+   * than the upload, or a folder that holds a **Foreign sheet**, is placed and
+   * imported by its own sheet, as a **Folder scan** would. The uploaded sheet
+   * is read once: a folder whose own sheet it is was read by the upload
+   * already. Answers what came in and which folders it read, or `null` once
+   * the run was cancelled.
+   */
+  const importByOwnSheets = async (
+    current: ImportRun,
+    walked: readonly WalkedFolder[],
+    sheetPath: string,
+    genres: GenreReader,
+    signal: AbortSignal
+  ): Promise<OwnSheetPass | null> => {
+    const ownSheetFirst: WalkedFolder[] = [];
+    for (const walkedFolder of walked) {
+      const { folder, sheet } = walkedFolder;
+      if (
+        sheet !== null &&
+        resolve(sheet) !== resolve(sheetPath) &&
+        (folder.scannedAt === null || (await holdsForeignSheet(folder, sheet)))
+      ) {
+        ownSheetFirst.push(walkedFolder);
+      }
+    }
+    if (ownSheetFirst.length === 0) {
+      return { imported: 0, read: new Set() };
+    }
+    const placed = await placeFolders(
+      current,
+      ownSheetFirst,
+      heldIndex(),
+      genres,
+      signal
+    );
+    if (placed === null) {
+      return null;
+    }
+    const imported = await importTitles(
+      current,
+      placed,
+      'Scan',
+      signal,
+      genres
+    );
+    return imported === null
+      ? null
+      : { imported, read: new Set(ownSheetFirst.map(({ folder }) => folder)) };
+  };
+
+  /**
+   * A sheet run: every listed folder walked, those with a sheet of their own to
+   * read first imported by it (`importByOwnSheets`), then each **Sheet row**
+   * naming its folder through `matchRows`, in whichever listed folder it lies.
+   * The uploaded rows meet the first pass's titles as held ones: a **Sheet
+   * fill** for a cell a title lacks, a **Sheet difference** for one the two
+   * sheets disagree on (the **Export round trip**). A film no row names is a `no-row`
    * **Problem** only when that first pass did not read its folder and the
    * library does not hold it; a show no row names is imported anyway, warned
    * of by the same rule. What failed in that pass keeps its one Problem, named
@@ -3051,44 +3109,16 @@ export function createImporter({
       }
     }
 
-    let earlier = 0;
-    // The uploaded sheet is read once: a folder whose own sheet it is was
-    // read by the upload already.
-    const ownSheetFirst: WalkedFolder[] = [];
-    for (const walkedFolder of walked) {
-      const { folder, sheet } = walkedFolder;
-      if (
-        sheet !== null &&
-        resolve(sheet) !== resolve(sheetPath) &&
-        (folder.scannedAt === null || (await holdsForeignSheet(folder, sheet)))
-      ) {
-        ownSheetFirst.push(walkedFolder);
-      }
+    const firstPass = await importByOwnSheets(
+      current,
+      walked,
+      sheetPath,
+      genres,
+      signal
+    );
+    if (firstPass === null) {
+      return;
     }
-    if (ownSheetFirst.length > 0) {
-      const placed = await placeFolders(
-        current,
-        ownSheetFirst,
-        heldIndex(),
-        genres,
-        signal
-      );
-      if (placed === null) {
-        return;
-      }
-      const imported = await importTitles(
-        current,
-        placed,
-        'Scan',
-        signal,
-        genres
-      );
-      if (imported === null) {
-        return;
-      }
-      earlier = imported;
-    }
-    const readByOwnSheet = new Set(ownSheetFirst.map(({ folder }) => folder));
 
     // Read after the first pass, so the uploaded rows meet the titles it placed.
     const { filmsByKey, missing, held, seriesByKey } = heldIndex();
@@ -3113,7 +3143,7 @@ export function createImporter({
     /** Whether the first pass read this folder, and so filed its Problems. */
     const settledFirst = (scan: FilmScan): boolean => {
       const libraryFolder = folderOf.get(scan);
-      return libraryFolder !== undefined && readByOwnSheet.has(libraryFolder);
+      return libraryFolder !== undefined && firstPass.read.has(libraryFolder);
     };
 
     // A Movie or Series row names a Title folder; a Season or Episode row is
@@ -3249,7 +3279,7 @@ export function createImporter({
       }
     }
     for (const { match, libraryFolder } of matchedShows) {
-      if (!readByOwnSheet.has(libraryFolder)) {
+      if (!firstPass.read.has(libraryFolder)) {
         fileUnplaced(current, match);
       }
     }
@@ -3315,7 +3345,7 @@ export function createImporter({
       'Import',
       signal,
       genres,
-      earlier
+      firstPass.imported
     );
   };
 
