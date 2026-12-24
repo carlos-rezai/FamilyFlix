@@ -60,6 +60,8 @@ const DANGER = 'rgb(201, 122, 106)';
 
 const WHAT_GOES = [
   'Every title, with its watch history, ratings and hearts',
+  // 89, Playlists, Phase 13 (issue #854): the playlists, second.
+  'Every playlist',
   'The library folders list',
   'Every setting, the TMDB key included',
   'Everything in the media folder',
