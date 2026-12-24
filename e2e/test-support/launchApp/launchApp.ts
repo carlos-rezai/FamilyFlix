@@ -4,11 +4,17 @@ import {
   type Page,
 } from '@playwright/test';
 
-import { repoRoot, type SpecSandbox } from '../specSandbox/specSandbox';
+import {
+  repoRoot,
+  type SandboxEnv,
+  type SpecSandbox,
+} from '../specSandbox/specSandbox';
 
 export interface LaunchOptions {
   /** A Fake TMDB server's origin, handed over as `FAMILYFLIX_TMDB_ORIGIN`. */
   tmdbOrigin?: string;
+  /** Another PC's environment (`anotherPc`), in place of the sandbox's own. */
+  env?: SandboxEnv;
 }
 
 export interface LaunchedApp {
@@ -53,7 +59,7 @@ export async function launchApp(
     env: {
       ...cleanEnv(),
       FAMILYFLIX_SHELL_PROD: '1',
-      ...sandbox.env,
+      ...(options.env ?? sandbox.env),
       ...(options.tmdbOrigin
         ? { FAMILYFLIX_TMDB_ORIGIN: options.tmdbOrigin }
         : {}),

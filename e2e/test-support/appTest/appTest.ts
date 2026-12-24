@@ -1,3 +1,5 @@
+import { rm } from 'node:fs/promises';
+
 import { test as base, type TestInfo } from '@playwright/test';
 
 import {
@@ -14,6 +16,13 @@ interface AppFixtures {
   sandbox: SpecSandbox;
   /** Launches the built app over `sandbox`; every launch is traced and closed. */
   launch: (options?: LaunchOptions) => Promise<LaunchedApp>;
+  /**
+   * Quits a launched app mid-spec, as closing its window does, so another can
+   * open: the app holds one window and one lock at a time.
+   */
+  quit: (app: LaunchedApp) => Promise<void>;
+  /** Every launch of this spec, `null` once quit: the harness's own. */
+  launched: (LaunchedApp | null)[];
   /** The app launched over `sandbox` with no TMDB origin: `launch()` once. */
   app: LaunchedApp;
 }
@@ -21,6 +30,10 @@ interface AppFixtures {
 function failed(testInfo: TestInfo): boolean {
   return testInfo.status !== testInfo.expectedStatus;
 }
+
+/** Where a launch's trace is kept, by its place among the spec's launches. */
+const tracePath = (testInfo: TestInfo, index: number): string =>
+  testInfo.outputPath(`trace-${index + 1}.zip`);
 
 /**
  * Playwright's `test` with the harness wired in: sandbox, then launch, then
@@ -37,8 +50,31 @@ export const test = base.extend<AppFixtures>({
     await sandbox.cleanup(!failed(testInfo));
   },
 
-  launch: async ({ sandbox }, provide, testInfo) => {
-    const launched: LaunchedApp[] = [];
+  // eslint-disable-next-line no-empty-pattern
+  launched: async ({}, provide, testInfo) => {
+    const launched: (LaunchedApp | null)[] = [];
+    await provide(launched);
+    for (const [index, app] of launched.entries()) {
+      const path = tracePath(testInfo, index);
+      if (app !== null) {
+        await app.electronApp
+          .context()
+          .tracing.stop(failed(testInfo) ? { path } : {});
+      }
+      if (failed(testInfo)) {
+        await testInfo.attach(`trace-${index + 1}`, {
+          path,
+          contentType: 'application/zip',
+        });
+      } else {
+        // A quit app's trace was written before the result was known.
+        await rm(path, { force: true });
+      }
+      await app?.electronApp.close();
+    }
+  },
+
+  launch: async ({ sandbox, launched }, provide) => {
     await provide(async (options) => {
       const app = await launchApp(sandbox, options);
       await app.electronApp
@@ -47,19 +83,17 @@ export const test = base.extend<AppFixtures>({
       launched.push(app);
       return app;
     });
-    for (const [index, { electronApp }] of launched.entries()) {
-      if (failed(testInfo)) {
-        const path = testInfo.outputPath(`trace-${index + 1}.zip`);
-        await electronApp.context().tracing.stop({ path });
-        await testInfo.attach(`trace-${index + 1}`, {
-          path,
-          contentType: 'application/zip',
-        });
-      } else {
-        await electronApp.context().tracing.stop();
-      }
-      await electronApp.close();
-    }
+  },
+
+  quit: async ({ launched }, provide, testInfo) => {
+    await provide(async (app) => {
+      const index = launched.indexOf(app);
+      await app.electronApp
+        .context()
+        .tracing.stop({ path: tracePath(testInfo, index) });
+      launched[index] = null;
+      await app.electronApp.close();
+    });
   },
 
   app: async ({ launch }, provide) => {
