@@ -10,26 +10,13 @@ import type {
   QueueEntry,
 } from '@/types';
 import {
-  formatEpisodeTag,
   parsePlaylistPlace,
   playlistCursorOf,
   playlistPath,
   playlistPlayPath,
 } from '@/utils';
 import { savePlaylistCursor } from '../api/api';
-
-/** What plays before or after the title playing, and what the card draws. */
-export interface Neighbour {
-  /** _S01E04_, or _Movie_. */
-  code: string;
-  title: string | null;
-  /** A movie's backdrop or an episode's **Still**; `null` draws the gradient. */
-  artPath: string | null;
-  /** The id its gradient is derived from: its own. */
-  gradientId: string;
-  /** The **Sideways move** onto it. */
-  play: () => void;
-}
+import { drawnFromEntry, type Neighbour } from '../neighbour/neighbour';
 
 /** The playlist a title is played in, as the player reads it. */
 export interface PlaylistQueue {
@@ -79,29 +66,6 @@ const newVisit = (key: string): Visit => ({
 export interface PlaylistMoveState {
   /** The move is onto the title already playing: open it at its beginning. */
   fromStart: true;
-}
-
-/** What the **Up next card** draws of an entry. */
-function drawnFrom({
-  playable,
-  title,
-  episode,
-  art,
-}: QueueEntry): Omit<Neighbour, 'play'> {
-  if (episode === null) {
-    return {
-      code: 'Movie',
-      title,
-      artPath: art.backdropPath,
-      gradientId: playable.id,
-    };
-  }
-  return {
-    code: formatEpisodeTag(episode),
-    title: episode.title ? `${title} · ${episode.title}` : title,
-    artPath: episode.stillPath,
-    gradientId: playable.id,
-  };
 }
 
 /**
@@ -264,7 +228,7 @@ export function usePlaylistQueue(playable: Playable): PlaylistQueue | null {
       ? { fromStart: true }
       : undefined;
     return {
-      ...drawnFrom(entry),
+      ...drawnFromEntry(entry),
       play: () => {
         decide(playlistCursorOf(entry));
         navigate(playlistPlayPath(place.playlistId, entry), {

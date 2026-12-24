@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { saveEpisodeWatched } from '@/api/saveEpisodeWatched/saveEpisodeWatched';
 import { saveWatched } from '@/api/saveWatched/saveWatched';
 import type { Playable } from '@/types';
-import type { Neighbour } from '../usePlaylistQueue/usePlaylistQueue';
+import type { Neighbour } from '../neighbour/neighbour';
 
 /** How close to the end of a title the **Up next card** appears. */
 const UP_NEXT_SECONDS = 15;

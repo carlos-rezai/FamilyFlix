@@ -3,7 +3,7 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { ThemeProvider } from 'styled-components';
 
 import { UpNextCard, type UpNextCardProps } from './UpNextCard';
-import type { Neighbour } from '../usePlaylistQueue/usePlaylistQueue';
+import type { Neighbour } from '../neighbour/neighbour';
 import { theme } from '@/styles/theme';
 import {
   normCss,

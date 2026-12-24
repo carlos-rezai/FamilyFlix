@@ -3,7 +3,7 @@ import { renderHook, act } from '@testing-library/react';
 
 import { okResponse } from '@/test-support/fakeResponse/fakeResponse';
 import type { Playable } from '@/types';
-import type { Neighbour } from '../usePlaylistQueue/usePlaylistQueue';
+import type { Neighbour } from '../neighbour/neighbour';
 import { useUpNext, type UpNextOptions } from './useUpNext';
 
 /**

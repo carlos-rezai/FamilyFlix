@@ -10,6 +10,7 @@ import {
   moveToEpisode,
   type SidewaysNavigate,
 } from '../moveToEpisode/moveToEpisode';
+import { drawnFromEpisode, type Neighbour } from '../neighbour/neighbour';
 import { PlayerControls } from '../PlayerControls/PlayerControls';
 import { PlayerNotice } from '../PlayerNotice/PlayerNotice';
 import type { PlayerNoticeKind } from '../PlayerNotice/PlayerNotice';
@@ -25,10 +26,7 @@ import {
 } from '../useOpeningReads/useOpeningReads';
 import { usePlayback } from '../usePlayback/usePlayback';
 import { usePlayerKeys } from '../usePlayerKeys/usePlayerKeys';
-import type {
-  Neighbour,
-  PlaylistQueue,
-} from '../usePlaylistQueue/usePlaylistQueue';
+import type { PlaylistQueue } from '../usePlaylistQueue/usePlaylistQueue';
 import { useSubtitles } from '../useSubtitles/useSubtitles';
 import { useUpNext } from '../useUpNext/useUpNext';
 import { useWatchReporter } from '../useWatchReporter/useWatchReporter';
@@ -116,10 +114,7 @@ function nextInShow(
     return next;
   }
   return {
-    code: formatEpisodeTag(next),
-    title: next.title,
-    artPath: next.stillPath,
-    gradientId: next.id,
+    ...drawnFromEpisode(next),
     play: () => moveToEpisode(navigate, next.id),
   };
 }

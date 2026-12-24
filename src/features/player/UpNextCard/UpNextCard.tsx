@@ -1,7 +1,7 @@
 import { Artwork } from '@/primitives';
 import { useImageFallback } from '@/hooks/useImageFallback/useImageFallback';
 import { gradientFromId, imageUrl } from '@/utils';
-import type { Neighbour } from '../usePlaylistQueue/usePlaylistQueue';
+import type { Neighbour } from '../neighbour/neighbour';
 import {
   Actions,
   Body,
