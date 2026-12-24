@@ -37,6 +37,17 @@ was said to be out of reach; back under a third letter, it played, and Library
 folders showed the new path. **It is not issue 873**: one PC, no real drive, no
 installed app.
 
+### Issue 873 is dropped for now
+
+The walk with a real drive and two PCs can't be done at this time, so the issue
+is closed as not planned, **with none of its criteria proved**. Its steps stay
+in the issue and in phase 9 of the plan, to be reopened when it can be. Still
+unproved: the installed app on two PCs, a real drive's import time, and a real
+drive unplugged and back.
+
+The plan's rule, no release until phase 9 passes, has not been lifted: whether
+to release without it is to be decided before the next release.
+
 ### What a later session should know
 
 - **`subst` can change a drive letter in a spec**, on Windows alone and with
@@ -51,7 +62,7 @@ installed app.
 Eleven slices, from `63078303`: the review made true, the **Foreign sheet**
 left alone, **Relocate** by hand and by itself, and the end-to-end walk. Step
 72 stays 🚧 until the refactor, and **there is no release until issue 873
-passes**: a real drive, two PCs. **16005 tests pass across 1185 files** (one
+passes**: a real drive, two PCs (since dropped for now, the entry above). **16005 tests pass across 1185 files** (one
 skipped); `tsc -b --force` is clean and `npm run e2e` passes its twelve tests.
 
 ### What shipped
