@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 import {
+  addLibraryFolder,
   startImport,
   fetchCurrentImport,
   cancelImport,
@@ -12,7 +13,7 @@ import {
   takeOutMissing,
   ImportBusyError,
 } from './api';
-import type { ExportResult, StartExport } from '@/types';
+import type { ExportResult, LibraryFolder, StartExport } from '@/types';
 import { makeImportRun } from '@/test-support/makeImportRun/makeImportRun';
 import {
   conflictResponse,
@@ -573,5 +574,77 @@ describe('startExport', () => {
     fetchMock.mockRejectedValue(new Error('offline'));
 
     await expect(startExport(REQUEST)).rejects.toThrow();
+  });
+});
+
+/**
+ * 90, Drive handover, the refactor (issue #877): the folder add's wire. A
+ * `201` is a folder listed and a `200` one **Relocated**, each handed back as
+ * the folder it is; a `400` or `409` is the route's sentence, for the screen
+ * to draw; anything else rejects.
+ */
+describe('addLibraryFolder', () => {
+  const PATH = 'F:\\Movies';
+  const FOLDER: LibraryFolder = {
+    id: 'folder-movies',
+    path: PATH,
+    titleCount: 12,
+    reachable: true,
+    scannedAt: '2026-12-24T12:00:00.000Z',
+  };
+
+  it('POSTs the path as JSON to the folders route', async () => {
+    fetchMock.mockResolvedValue(createdResponse(FOLDER));
+
+    await addLibraryFolder(PATH);
+
+    const request = onlyRequest();
+    expect(request.url).toBe('/api/library-folders');
+    expect(request.method).toBe('POST');
+    expect(request.headers).toMatchObject({
+      'Content-Type': 'application/json',
+    });
+    expect(JSON.parse(String(request.body))).toEqual({ path: PATH });
+  });
+
+  it.each([
+    ['listed, on a 201', createdResponse],
+    ['Relocated, on a 200', okResponse],
+  ])('answers the folder %s', async (_case, respond) => {
+    fetchMock.mockResolvedValue(respond(FOLDER));
+
+    await expect(addLibraryFolder(PATH)).resolves.toEqual({
+      kind: 'added',
+      folder: FOLDER,
+    });
+  });
+
+  it('answers refused with the sentence of a 400', async () => {
+    fetchMock.mockResolvedValue({
+      ok: false,
+      status: 400,
+      json: () => Promise.resolve({ error: 'No folder at that path.' }),
+    } as unknown as Response);
+
+    await expect(addLibraryFolder(PATH)).resolves.toEqual({
+      kind: 'refused',
+      sentence: 'No folder at that path.',
+    });
+  });
+
+  it('answers refused with the sentence of a 409', async () => {
+    const sentence = 'That folder is already in your library folders.';
+    fetchMock.mockResolvedValue(conflictResponse(sentence));
+
+    await expect(addLibraryFolder(PATH)).resolves.toEqual({
+      kind: 'refused',
+      sentence,
+    });
+  });
+
+  it('rejects on any other failure', async () => {
+    fetchMock.mockResolvedValue(serverErrorResponse());
+
+    await expect(addLibraryFolder(PATH)).rejects.toThrow();
   });
 });

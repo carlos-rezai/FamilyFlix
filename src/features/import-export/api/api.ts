@@ -345,7 +345,11 @@ export async function fetchLibraryFolders(): Promise<LibraryFolderView[]> {
   return (await response.json()) as LibraryFolderView[];
 }
 
-/** What an add came to: the folder the route added, or its one sentence. */
+/**
+ * What an add came to: the folder the route answered, or its one sentence. The
+ * folder may be one already listed, its id the same and its path the new one:
+ * a **Relocate**.
+ */
 export type AddFolderOutcome =
   | { kind: 'added'; folder: LibraryFolder }
   | { kind: 'refused'; sentence: string };
