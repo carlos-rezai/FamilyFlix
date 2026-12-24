@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
@@ -22,6 +21,7 @@ import { exportRows } from '../exportRows/exportRows';
 import { layoutCells } from '../layoutCells/layoutCells';
 import { readSheet } from '../readSheet/readSheet';
 import { sheetDialect } from '../sheetDialect/sheetDialect';
+import { sheetHashOf } from '../sheetHashOf/sheetHashOf';
 import { sourceFoldersOf } from '../sourceFoldersOf/sourceFoldersOf';
 import { writeSheet } from '../writeSheet/writeSheet';
 
@@ -52,6 +52,7 @@ export interface LibrarySheetDeps {
     | 'libraryTitles'
     | 'getMovie'
     | 'getSeriesDetail'
+    | 'sheetHash'
     | 'setSheetHash'
   >;
 }
@@ -100,11 +101,6 @@ async function settledMetaFolder(root: string): Promise<string> {
   return meta;
 }
 
-/** The SHA-256 of a sheet's bytes, in hex. */
-function hashOf(bytes: Buffer): string {
-  return createHash('sha256').update(bytes).digest('hex');
-}
-
 /** Whether the **Sheet reader** takes `bytes` as the Library sheet. */
 async function sheetReads(bytes: Buffer): Promise<boolean> {
   try {
@@ -149,8 +145,10 @@ async function readTitleFolders(
  * through a temporary file beside it and a rename, behind its BOM, in the
  * folder the **Meta move** settles (`settledMetaFolder`); a sheet whose bytes
  * already match is left alone. Either way the sheet's hash is then recorded on
- * its folder (`setSheetHash`). A sheet on disk keeps its **Sheet dialect**'s
- * separator (a `;` sheet is rewritten `;`, with decimal commas), always
+ * its folder (`setSheetHash`). A **Foreign sheet**, one on disk whose hash is
+ * not the one stored, is left alone until a run reads it, the Meta move still
+ * made; with none stored it is written over. A sheet on disk keeps its
+ * **Sheet dialect**'s separator (a `;` sheet is rewritten `;`, with decimal commas), always
  * rewritten UTF-8; a brand-new sheet is `,`. Every row is as wide as its
  * header, so a sheet written short before is rewritten once at its next touch
  * and then stays still. A library scanned back from its sheet writes that sheet
@@ -211,8 +209,14 @@ export function createLibrarySheet({
     }
     const separator = onDisk ? sheetDialect(onDisk).separator : ',';
     const bytes = await writeSheet(table, 'csv', separator);
+    // Before the Foreign skip: an app killed between a write and its record
+    // would otherwise call its own sheet Foreign.
     if (onDisk?.equals(bytes)) {
-      storage.setSheetHash(folderId, hashOf(bytes));
+      storage.setSheetHash(folderId, sheetHashOf(bytes));
+      return;
+    }
+    const known = storage.sheetHash(folderId);
+    if (onDisk && known !== null && sheetHashOf(onDisk) !== known) {
       return;
     }
     const temporary = `${sheet}.tmp`;
@@ -225,7 +229,7 @@ export function createLibrarySheet({
       await rm(temporary, { force: true });
       return;
     }
-    storage.setSheetHash(folderId, hashOf(bytes));
+    storage.setSheetHash(folderId, sheetHashOf(bytes));
   }
 
   /** Take every pending folder and queue its write behind any in flight. */

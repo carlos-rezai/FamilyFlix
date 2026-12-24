@@ -52,6 +52,7 @@ import {
   showWithCells,
   type RowCellFiles,
 } from '../pathCellFills/pathCellFills';
+import { sheetHashOf } from '../sheetHashOf/sheetHashOf';
 import { sheetRootOf } from '../sheetRootOf/sheetRootOf';
 import { sourceFolderOf } from '../sourceFolderOf/sourceFolderOf';
 import { placeFoundVideo } from '../placeFoundVideo/placeFoundVideo';
@@ -614,13 +615,14 @@ const REFUSAL = {
 const count = (n: number): string => n.toLocaleString('en-US');
 
 /**
- * What the sheet check answers: the rows, and every skip the reader
- * reported.
+ * What the sheet check answers: the rows, every skip the reader reported,
+ * and the hash of the bytes they were read from.
  */
 interface SheetRead {
   rows: SheetRow[];
   /** Each a **Log line** once the run exists, by `skipLine`. */
   skips: SheetSkip[];
+  hash: string;
 }
 
 /**
@@ -655,7 +657,7 @@ async function checkSheet(sheetPath: string): Promise<SheetRead> {
     const rows = await readSheet(bytes, sheetPath, (skip) => {
       skips.push(skip);
     });
-    return { rows, skips };
+    return { rows, skips, hash: sheetHashOf(bytes) };
   } catch (error) {
     throw new ImportStartError(
       'sheet',
@@ -1062,6 +1064,12 @@ export function createImporter({
     heldSheets.add(folderId);
     librarySheet.hold(folderId);
   };
+  /**
+   * The hash of each **Library sheet** the **Current run** read, by its Library
+   * folder's id: recorded only as the run reaches review, so a cancelled run
+   * leaves a **Foreign sheet** Foreign.
+   */
+  const readSheetHashes = new Map<string, string>();
   /** Release every folder the run held: the run has closed. */
   const releaseSheets = (): void => {
     for (const folderId of heldSheets) {
@@ -2309,7 +2317,7 @@ export function createImporter({
    * Before the completion line, the **Missing check** over the folders it
    * `read`, so the line's count of those needing attention includes each
    * `missing` film and show. Reaching review marks every folder the walk
-   * `read` as scanned, in the same step.
+   * `read` as scanned and records the hash of each sheet read, in the same step.
    */
   const importPlaced = async (
     current: ImportRun,
@@ -2337,6 +2345,9 @@ export function createImporter({
       read.map((folder) => folder.id),
       new Date().toISOString()
     );
+    for (const [folderId, hash] of readSheetHashes) {
+      storage.setSheetHash(folderId, hash);
+    }
     current.phase = 'review';
   };
 
@@ -2954,7 +2965,7 @@ export function createImporter({
    */
   const execute = async (
     current: ImportRun,
-    { rows, skips }: SheetRead,
+    { rows, skips, hash }: SheetRead,
     sheetPath: string,
     folders: StoredLibraryFolder[],
     signal: AbortSignal
@@ -2968,6 +2979,13 @@ export function createImporter({
     const { walked, read } = walk;
     for (const skip of skips) {
       log(current, skipLine(skip), 'warning');
+    }
+
+    // An upload that is a folder's own sheet counts as reading it.
+    for (const { folder, sheet } of walked) {
+      if (sheet !== null && resolve(sheet) === resolve(sheetPath)) {
+        readSheetHashes.set(folder.id, hash);
+      }
     }
 
     let earlier = 0;
@@ -3226,15 +3244,20 @@ export function createImporter({
    * reads until it closes. Each skip the reader reports is a **Warning line**
    * by `skipLine`, as an upload logs it; a sheet that cannot be read is one
    * too: the folder is scanned by its layout alone and the sheet left as it is.
+   * The hash of one that reads is kept for review.
    */
   const readMetaSheet = async (
     current: ImportRun,
+    folderId: string,
     sheetPath: string
   ): Promise<SheetRow[]> => {
     try {
-      return await readSheet(await readFile(sheetPath), sheetPath, (skip) => {
+      const bytes = await readFile(sheetPath);
+      const rows = await readSheet(bytes, sheetPath, (skip) => {
         log(current, skipLine(skip), 'warning');
       });
+      readSheetHashes.set(folderId, sheetHashOf(bytes));
+      return rows;
     } catch {
       log(
         current,
@@ -3350,7 +3373,8 @@ export function createImporter({
     const films: Placed<Match>[] = [];
     const shows: Placed<ShowMatch>[] = [];
     const foundAgain: Placed<FoundAgain>[] = [];
-    const rows = sheet === null ? [] : await readMetaSheet(current, sheet);
+    const rows =
+      sheet === null ? [] : await readMetaSheet(current, folder.id, sheet);
     if (signal.aborted) {
       return null;
     }
@@ -3538,6 +3562,7 @@ export function createImporter({
     run = current;
     listedPaths = runFolders;
     sheetRootPath = null;
+    readSheetHashes.clear();
     sources.clear();
     differing.clear();
     stop = new AbortController();
