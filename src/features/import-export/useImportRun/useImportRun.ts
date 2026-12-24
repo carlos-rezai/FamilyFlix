@@ -98,7 +98,8 @@ export interface ImportRunState {
   /**
    * _Import as_ on a `no-row` **Problem**: post it, and settle the row as
    * `pick` does — off on a `204` or a `404`, redrawn in place from a `200`.
-   * Rejects otherwise; the row stays.
+   * The `missing` row of a film it found again goes with it. Rejects
+   * otherwise; the row stays.
    */
   importAsGuessed: (id: string) => Promise<void>;
   /**
@@ -114,6 +115,27 @@ export interface ImportRunState {
    * with nothing sent. The row settles only once the hold is out.
    */
   rowPhase: (id: string) => BusyPhase;
+}
+
+/**
+ * `current` without the `missing` rows that `after`, a later read of the same
+ * run, no longer lists: their films were **Found again**. Nothing is ever put
+ * back, since another press may have settled a row since that read.
+ */
+function withoutFound(
+  current: ImportRun | null,
+  after: ImportRun
+): ImportRun | null {
+  if (current?.id !== after.id) {
+    return current;
+  }
+  const listed = new Set(after.problems.map((problem) => problem.id));
+  return {
+    ...current,
+    problems: current.problems.filter(
+      (problem) => problem.kind !== 'missing' || listed.has(problem.id)
+    ),
+  };
 }
 
 /**
@@ -133,7 +155,8 @@ export interface ImportRunState {
  *
  * A skip in review edits the snapshot in place rather than reading it again:
  * the run is not polled in review, and the route's answer already says the
- * problem is gone.
+ * problem is gone. An _Import as_ beside a `missing` row is the one press that
+ * reads the run again, once: it may have found that row's film.
  *
  * Every write runs on the **Loader timing** (log 69). A **Problem** row's
  * press runs under its id on `useDelayedBusyByKey`, answered as
@@ -277,11 +300,25 @@ export function useImportRun(): ImportRunState {
     [runRow, settle]
   );
 
+  const missingListed =
+    run?.problems.some((problem) => problem.kind === 'missing') ?? false;
   const importAsGuessed = useCallback(
     async (id: string) => {
-      settle(id, await runRow(id, () => importGuessed(id)));
+      const { redrawn, after } = await runRow(id, async () => {
+        const redrawn = await importGuessed(id);
+        // A read that fails leaves the `missing` rows as they are.
+        const after =
+          redrawn === null && missingListed
+            ? await fetchCurrentImport().catch(() => null)
+            : null;
+        return { redrawn, after };
+      });
+      settle(id, redrawn);
+      if (after !== null) {
+        setRun((current) => withoutFound(current, after));
+      }
     },
-    [runRow, settle]
+    [runRow, settle, missingListed]
   );
 
   const takeOut = useCallback(
