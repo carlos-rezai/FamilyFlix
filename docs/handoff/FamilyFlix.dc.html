@@ -554,6 +554,11 @@
           if(!/^[A-Za-z]:\\/.test(typed)){ this.setState({folderRefusal:'Type the folder’s full path, starting with its drive.'}); return; }
           const clash=this.folderClash(typed);
           if(clash){ this.setState({folderRefusal:clash}); return; }
+          // A Relocate: an Unreachable folder's path under another drive letter re-points its row in
+          // place, its id and count kept. The real proof is its videos; the sample's is the path.
+          const offDrive=p=>p.slice(1).replace(/[\\/]+$/,'').toLowerCase();
+          const moved=this.state.libraryFolders.find(f=>!f.reachable&&offDrive(f.path)===offDrive(typed));
+          if(moved){ this.setState(s=>({libraryFolders:s.libraryFolders.map(f=>f.id===moved.id?{...f,path:typed,reachable:true}:f),folderTyped:'',folderRefusal:null})); return; }
           this.setState(s=>({libraryFolders:[...s.libraryFolders,{id:'f'+Date.now(),path:typed,titleCount:0,reachable:true,scannedAt:null}],folderTyped:'',folderRefusal:null}));
         }
         browseFolders(){ this.addFolder('D:\\Films'); }

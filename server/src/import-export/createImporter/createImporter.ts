@@ -2910,7 +2910,8 @@ export function createImporter({
    * cell a title lacks, a **Sheet difference** for one the two sheets
    * disagree on (the **Export round trip**). A film no row names is a `no-row`
    * **Problem** only when that first pass did not read its folder and the
-   * library does not hold it.
+   * library does not hold it; a show no row names is imported anyway, warned
+   * of by the same rule.
    */
   const execute = async (
     current: ImportRun,
@@ -3114,29 +3115,29 @@ export function createImporter({
       fileUnplaced(current, match);
     }
     for (const folder of verdicts.unclaimed) {
-      // A show no row names imports anyway, under the title its folder
-      // suggests: a `no-row` Problem would open a form that cannot take a
-      // series.
       const show = showOf.get(folder);
       const libraryFolder = folderOf.get(folder);
-      if (show !== undefined && libraryFolder !== undefined) {
-        const row = guessedRow(show.name);
-        log(
-          current,
-          `⚠ ${titleWithYear(row.title, row.year)}: not in the spreadsheet, imported under its folder’s name`,
-          'warning'
-        );
-        const unnamed = showMatch(
-          row,
-          show,
-          heldShow(held, seriesByKey, libraryFolder, show, row)
-        );
-        fileUnplaced(current, unnamed);
-        matchedShows.push({ match: unnamed, libraryFolder });
-        continue;
-      }
       // Its folder's own sheet settled it already, or filed its one Problem.
       if (libraryFolder === undefined || readByOwnSheet.has(libraryFolder)) {
+        continue;
+      }
+      // A show no row names imports anyway, under the title its folder
+      // suggests: a `no-row` Problem would open a form that cannot take a
+      // series. A held one is only read for new episodes, so nothing is
+      // imported under its folder's name to warn of.
+      if (show !== undefined) {
+        const row = guessedRow(show.name);
+        const holder = heldShow(held, seriesByKey, libraryFolder, show, row);
+        if (holder === null) {
+          log(
+            current,
+            `⚠ ${titleWithYear(row.title, row.year)}: not in the spreadsheet, imported under its folder’s name`,
+            'warning'
+          );
+        }
+        const unnamed = showMatch(row, show, holder);
+        fileUnplaced(current, unnamed);
+        matchedShows.push({ match: unnamed, libraryFolder });
         continue;
       }
       const guess = guessedRow(folder.name);
