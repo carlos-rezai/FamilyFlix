@@ -57,7 +57,7 @@ export interface PlayerControlsProps {
   hasAudioTracks: boolean;
   /** Whether the **Subtitle overlay** is showing, which is the pill's face. */
   subtitlesOn: boolean;
-  /** Leave the player, back to the film's page. */
+  /** Leave the player, back to the screen it was opened from. */
   onBack: () => void;
   /** Stop a running film, or start a stopped one. */
   onTogglePlay: () => void;
@@ -147,8 +147,9 @@ const TOP_DRIFT = '-12px';
 const BOTTOM_DRIFT = '12px';
 
 /**
- * The **Chrome**: the player's two overlaid bars — Back pill and serif title
- * above, the transport row below — which fade in and out together as one thing.
+ * The **Chrome**: the player's two overlaid bars (Back pill, a playlist's chip
+ * and serif title above, the transport row below), which fade in and out
+ * together as one thing.
  *
  * It is presentational. It is handed what is true and what to call, and decides
  * nothing: whether the chrome may fade at all is `useControlsVisibility`'s

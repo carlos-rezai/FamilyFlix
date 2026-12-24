@@ -189,12 +189,15 @@ function noticeFor(
  * The player screen: the film, our **Chrome** over it, and whatever the centre
  * of the picture has to say.
  *
- * It owns the two reads the screen opens with — the movie record, for the name,
- * and the **Playback read**, for the path and the duration —
- * and hands everything else to a hook: `usePlayback` binds the element,
- * `useWatchReporter` decides when the watching gets written down,
- * `useControlsVisibility` decides whether the chrome is on screen, and the two
- * components below draw what they are told.
+ * It hands everything to a hook: `useOpeningReads` makes the reads the screen
+ * opens with, `usePlayback` binds the element, `useWatchReporter` decides when
+ * the watching gets written down, `useControlsVisibility` decides whether the
+ * chrome is on screen, and the components below draw what they are told.
+ *
+ * **In a playlist the `queue` decides what is around the title**: the skip
+ * pair, the **Up next card** and the end of the file follow its **Neighbours**
+ * rather than the show's, for a movie too, and it is told when the title is
+ * watched and finished, which moves the **Playlist cursor**.
  *
  * The record is what the film opens at, which is why this screen reads one at
  * all beyond the title: an in-progress film starts where it was left, silently.

@@ -41,7 +41,7 @@ export interface MainLayoutProps {
  * The **Header end** is the `headerEnd` slot and the gear in one box, never
  * split and never shrunk, pushed right by its own auto margin. The header wraps
  * by content alone: while the first line holds the Header end beside the search
- * at its floor, it sits at the right; when it cannot (below about 1347px), it
+ * at its floor, it sits at the right; when it cannot (below about 1425px), it
  * moves whole to a right-aligned second line, 12px below, and the search grows
  * into the room it left. No spacer, since its gap would wrap the line early,
  * and no breakpoint, so a long genre name moves the wrap rather than cutting a

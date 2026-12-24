@@ -7,6 +7,7 @@ import { Actions, List, ListHeading, Refusal } from './ResetDialog.styles';
 /** Everything a **Factory reset** erases, as the dialog lists it. */
 const WHAT_GOES = [
   'Every title, with its watch history, ratings and hearts',
+  'Every playlist',
   'The library folders list',
   'Every setting, the TMDB key included',
   'Everything in the media folder',

@@ -1352,7 +1352,7 @@ as desired.
 **The Header end** (log 73, `handoff-header-fit/`): the browse header's three pills and the
 Settings button are one unit, 24px apart, never split and never shrunk. It sits at the right
 of the first line (the Wordmark, the tabs, the search) while that line can hold it; when it
-cannot (below about 1347px), it moves whole to a second line, right-aligned, 12px below the
+cannot (below about 1425px since log 89 added the third tab), it moves whole to a second line, right-aligned, 12px below the
 first, and the search grows into the room it left. No breakpoint: the header wraps when its
 content does not fit. Its padding (16px, 32px) is unchanged; the strip is taller by a line.
 In code it is a structure-only box in `MainLayout` around the `headerEnd` slot and the gear.

@@ -11,6 +11,90 @@ Newest entry first.
 
 ---
 
+## 2026-12-24: Playlists, the build (issues 836 to 854)
+
+Nineteen slices, from `c8999461`: the prototype amended, a playlist made and
+filled, played with its place kept, edited with _Undo_, on the Continue
+Watching row, and the end-to-end walk. Step 71 stays 🚧 until the refactor.
+**15638 tests pass across 1137 files** (one skipped); `tsc -b --force` is clean
+and `npm run e2e` passes its seven specs.
+
+### What shipped
+
+- **836**: the handoff's prototype carried into `docs/handoff/` as log 89
+  amends it, and `COMPONENT-SPEC.md`.
+- **837**: migration 20's two tables, the third **Library tab**, **Title tab**
+  split from it, the name dialog and the **Playlist page**.
+- **838**: the header's search over the names, and _Start on: Playlists_.
+- **839**: the **Playlist button** on a film's page, and `useActionNotice`,
+  which `useUndoNotice` is now built on.
+- **840**: the page's rows and the card's **Poster collage** filled in.
+- **841**: the button on the Series and Season pages.
+- **842**: the **Playlist queue**, _Play_, and the skip pair fed by its
+  **Neighbours**.
+- **843**: the end of one title plays the next, films too.
+- **844** and **845**: the **Playlist cursor**: moved by a watch, by a move and
+  by leaving in the credits, and read back as _Resume · 3 of 9_.
+- **846**: the **Loop** switch.
+- **847**: _Move up_, _Move down_, _Remove from playlist_, and `before` with one
+  restore route for every _Undo_.
+- **848** and **849**: rename; delete, from the page and from the tab's edit
+  mode.
+- **850** and **851**: the **Add titles dialog**, and the **Library tree**'s
+  `playlist` mode in it.
+- **852** and **853**: a started playlist's **Continue card**, first on both
+  tabs, and its removal.
+- **854**: the **Reset dialog**'s _Every playlist_, and
+  `e2e/specs/playlists.spec.ts`.
+
+### The walk
+
+The spec found nothing to fix: made from a film's page, a season added, played,
+left and resumed, round on **Loop**, its Continue card removed and back once
+played again, deleted and undone.
+
+The header was measured in headless Edge at 1024, 1280, 1366, 1440, 1460 and
+1920px on all three tabs, with the default pills and with a rating band picked: nothing overlaps
+or is cut off. With the default pills the Movies and Series tabs keep one line
+from 1424px, where log 89 guessed about 1450, so a 1366px laptop now has two.
+The Playlists tab has one line at every width.
+
+Five reports from the slices were confirmed and filed, none fixed here:
+
+- **855**: a player opened by its own address loses its **Landing** after a
+  **Sideways move**, an episode's skip included.
+- **856**: Escape in a menu inside a dialog closes the dialog too, in the **Add
+  titles dialog** and the **Export dialog**.
+- **857**: a **Continue card**'s poster is cropped from the top, not at 25%.
+  Films and episodes alike, and it is older than playlists.
+- **858**: leaving before the player's read of the playlist lands saves no
+  cursor.
+- **859**: the Playlist page's backdrop is drawn before it is decoded.
+
+One could not be confirmed: `SeasonEpisodes.test.tsx`'s _the Undo notice_
+failing now and then. It passed 15 times alone, 10 times beside a full run of
+`src/`, and in all four long runs. It is not filed.
+
+### What a later session should know
+
+- **The playlist holds which title, the title holds the seconds.** There is no
+  second **Resume position** to go stale, and a film watched through a playlist
+  has a Continue card of its own as well.
+- **In a playlist a Watched title keeps its place**: `openAt` reads the **Resume
+  position** whether or not it is Watched, for a second round on **Loop**.
+- **A move decides the cursor.** After one, neither the way out nor a late
+  **Watch tick** of the title left writes it.
+- **`Player` is keyed on the history entry too**, so one title on **Loop** is a
+  fresh player. The move says `fromStart`, since the read can beat the finished
+  write.
+- **Saves of a playlist go out one at a time, in order**: each sends the whole
+  list. Any newer edit takes a standing _Undo_ off, which would reverse it too.
+- **`SeasonEpisodes.warm` and `MovieDetail.warm` failed once each** in the first
+  two full runs, each at _the gradient alone until the backdrop is decoded_, and
+  passed three times out of three alone. The third full run was green.
+
+---
+
 ## 2026-12-23: Watched edit, the refactor (issue 834)
 
 Every commit of `docs/refactor-plans/88-watched-edit-refactor.md`. This is the
