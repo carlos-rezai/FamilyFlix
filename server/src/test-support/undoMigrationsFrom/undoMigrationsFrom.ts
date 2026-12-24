@@ -47,6 +47,7 @@ const UNDO = new Map<number, (db: UndoableDb) => void>([
       dropTable(db, 'playlists');
     },
   ],
+  [21, (db) => dropColumn(db, 'library_folders', 'sheet_hash')],
 ]);
 
 /**
