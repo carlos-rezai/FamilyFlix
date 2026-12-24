@@ -1,0 +1,292 @@
+import type { ReactNode } from 'react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { act, renderHook } from '@testing-library/react';
+import { MemoryRouter, useLocation } from 'react-router-dom';
+
+import {
+  notFoundResponse,
+  okResponse,
+} from '@/test-support/fakeResponse/fakeResponse';
+import {
+  makePlaylist,
+  playlistDetailJson,
+} from '@/test-support/makePlaylist/makePlaylist';
+import {
+  episodeEntry,
+  movieEntry,
+} from '@/test-support/makeQueueEntry/makeQueueEntry';
+import type { Playable, PlaylistCursor, QueueEntry } from '@/types';
+import { playlistPlayPath } from '@/utils';
+import { usePlaylistQueue } from './usePlaylistQueue';
+
+/**
+ * 89, Playlists, the refactor (issue #860): the **Playlist queue** around the
+ * title playing, by itself: its two **Neighbours**, the wrap on **Loop**, and
+ * when the **Playlist cursor** is written. `Player.playlist` proves the same
+ * through the player; what the way out writes before the read lands is not
+ * claimed here.
+ */
+
+const SEASON_1 = 'season:harbor:1';
+const HEAT = movieEntry('heat', 'Heat');
+const S01E01 = episodeEntry(SEASON_1, 1, 1);
+const RONIN = movieEntry('ronin', 'Ronin');
+const QUEUE = [HEAT, S01E01, RONIN];
+
+const ON_HEAT: PlaylistCursor = { itemKey: 'movie:heat', episodeId: null };
+const ON_S01E01: PlaylistCursor = { itemKey: SEASON_1, episodeId: 's1e1' };
+const ON_RONIN: PlaylistCursor = { itemKey: 'movie:ronin', episodeId: null };
+
+const answer = (queue: QueueEntry[], loop = false) =>
+  okResponse({ ...playlistDetailJson(makePlaylist({ loop }), []), queue });
+
+let fetchMock: ReturnType<
+  typeof vi.fn<
+    (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
+  >
+>;
+/** Lands the read of the playlist. */
+let land: (response: Response) => Promise<void>;
+
+beforeEach(() => {
+  let resolveRead: (response: Response) => void = () => undefined;
+  fetchMock = vi.fn((_input, init) =>
+    init?.method === 'POST'
+      ? Promise.resolve(okResponse({ value: null }))
+      : new Promise<Response>((resolve) => {
+          resolveRead = resolve;
+        })
+  );
+  land = (response) => act(async () => resolveRead(response));
+  vi.stubGlobal('fetch', fetchMock);
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+/** Every cursor written, in the order sent. */
+const cursors = () =>
+  fetchMock.mock.calls
+    .filter(([, init]) => init?.method === 'POST')
+    .map(
+      ([, init]) =>
+        (JSON.parse(String(init?.body)) as { value: PlaylistCursor | null })
+          .value
+    );
+const reads = () =>
+  fetchMock.mock.calls.filter(([, init]) => init?.method !== 'POST');
+
+/** The title a play path names, as the player's route reads it. */
+function playableAt(pathname: string): Playable {
+  const [, kind, id] = pathname.split('/');
+  return { kind: kind === 'movie' ? 'movie' : 'episode', id };
+}
+
+/** The hook on the title at `path`, following every move it makes. */
+function renderQueue(path: string) {
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <MemoryRouter initialEntries={[path]}>{children}</MemoryRouter>
+  );
+  const { result } = renderHook(
+    () => {
+      const location = useLocation();
+      return {
+        queue: usePlaylistQueue(playableAt(location.pathname)),
+        at: `${location.pathname}${location.search}`,
+        state: location.state as unknown,
+      };
+    },
+    { wrapper }
+  );
+  return {
+    queue: () => result.current.queue,
+    at: () => result.current.at,
+    state: () => result.current.state,
+    next: () => act(() => result.current.queue?.next?.play()),
+    previous: () => act(() => result.current.queue?.previous?.play()),
+  };
+}
+
+const pathOf = (entry: QueueEntry) => playlistPlayPath('p1', entry);
+
+/** The hook on `entry` of the playlist, its read landed. */
+async function openedOn(entry: QueueEntry, queue = QUEUE, loop = false) {
+  const player = renderQueue(pathOf(entry));
+  await land(answer(queue, loop));
+  return player;
+}
+
+describe('usePlaylistQueue: the place', () => {
+  it('knows the way out before the read lands, and nothing else', () => {
+    expect(renderQueue(pathOf(HEAT)).queue()).toMatchObject({
+      name: null,
+      label: null,
+      previous: null,
+      next: undefined,
+      landing: '/playlist/p1',
+    });
+  });
+
+  it('says which of the queue it is, between its two Neighbours', async () => {
+    const player = await openedOn(S01E01);
+
+    expect(player.queue()).toMatchObject({
+      name: 'Friday family night',
+      label: 'Friday family night · 2 of 3',
+      previous: { code: 'Movie', title: 'Heat' },
+      next: { code: 'Movie', title: 'Ronin' },
+    });
+  });
+
+  it('has no Neighbour past either end', async () => {
+    const player = await openedOn(HEAT);
+    expect(player.queue()?.previous).toBeNull();
+
+    player.next();
+    player.next();
+
+    expect(player.at()).toBe(pathOf(RONIN));
+    expect(player.queue()?.next).toBeNull();
+  });
+
+  it('moves both ways on one read of the playlist', async () => {
+    const player = await openedOn(HEAT);
+
+    player.next();
+    expect(player.at()).toBe(pathOf(S01E01));
+    expect(player.queue()?.label).toBe('Friday family night · 2 of 3');
+
+    player.previous();
+    expect(player.at()).toBe(pathOf(HEAT));
+    expect(reads()).toHaveLength(1);
+  });
+});
+
+describe('usePlaylistQueue: Loop', () => {
+  it('meets the two ends', async () => {
+    const player = await openedOn(HEAT, QUEUE, true);
+    expect(player.queue()?.previous?.title).toBe('Ronin');
+
+    player.previous();
+
+    expect(player.at()).toBe(pathOf(RONIN));
+    expect(player.queue()?.next?.title).toBe('Heat');
+    expect(player.state()).toBeNull();
+  });
+
+  it('leads a queue of one onto itself, from the start', async () => {
+    const player = await openedOn(HEAT, [HEAT], true);
+
+    player.next();
+
+    expect(player.at()).toBe(pathOf(HEAT));
+    expect(player.state()).toEqual({ fromStart: true });
+  });
+});
+
+describe('usePlaylistQueue: the cursor', () => {
+  it('comes onto a title on its first Watch tick, once', async () => {
+    const player = await openedOn(S01E01);
+    expect(cursors()).toEqual([]);
+
+    act(() => player.queue()?.onWatched());
+    act(() => player.queue()?.onWatched());
+
+    expect(cursors()).toEqual([ON_S01E01]);
+  });
+
+  it('comes onto a title watched before the read, once it lands', async () => {
+    const player = renderQueue(pathOf(HEAT));
+    act(() => player.queue()?.onWatched());
+    expect(cursors()).toEqual([]);
+
+    await land(answer(QUEUE));
+
+    expect(cursors()).toEqual([ON_HEAT]);
+  });
+
+  it('goes to the target of a move', async () => {
+    const player = await openedOn(S01E01);
+
+    player.next();
+
+    expect(cursors()).toEqual([ON_RONIN]);
+  });
+
+  it('is decided by a move, whatever the title left says after it', async () => {
+    const player = await openedOn(S01E01);
+    const left = player.queue();
+
+    player.next();
+    act(() => {
+      left?.onWatched();
+      left?.onFinished();
+    });
+
+    expect(cursors()).toEqual([ON_RONIN]);
+  });
+
+  it('goes to the next title at the finish', async () => {
+    const player = await openedOn(HEAT);
+
+    act(() => player.queue()?.onFinished());
+
+    expect(cursors()).toEqual([ON_S01E01]);
+  });
+
+  it('is cleared at the finish of the last', async () => {
+    const player = await openedOn(RONIN);
+
+    act(() => player.queue()?.onFinished());
+
+    expect(cursors()).toEqual([null]);
+  });
+
+  it('goes to the first at the finish of the last on Loop', async () => {
+    const player = await openedOn(RONIN, QUEUE, true);
+
+    act(() => player.queue()?.onFinished());
+
+    expect(cursors()).toEqual([ON_HEAT]);
+  });
+
+  it('outlives the screen when the way out asks it to', async () => {
+    const player = await openedOn(HEAT);
+
+    act(() => player.queue()?.onWatched({ keepalive: true }));
+
+    const [, init] = fetchMock.mock.calls[1];
+    expect(init?.keepalive).toBe(true);
+  });
+});
+
+describe('usePlaylistQueue: no playlist to play', () => {
+  it('is null outside one, and reads nothing', () => {
+    expect(renderQueue('/movie/heat/play').queue()).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('is null once the playlist is found gone', async () => {
+    const player = renderQueue(pathOf(HEAT));
+
+    await land(notFoundResponse());
+
+    expect(player.queue()).toBeNull();
+  });
+
+  it('is null when the playlist no longer holds the item', async () => {
+    const player = await openedOn(HEAT, [S01E01, RONIN]);
+
+    expect(player.queue()).toBeNull();
+  });
+
+  it('is null when the item is another film’s than the one playing', async () => {
+    const { search } = new URL(pathOf(RONIN), 'http://app');
+    const player = renderQueue(`/movie/heat/play${search}`);
+
+    await land(answer(QUEUE));
+
+    expect(player.queue()).toBeNull();
+  });
+});
