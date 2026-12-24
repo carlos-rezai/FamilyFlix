@@ -320,7 +320,9 @@ export interface Importer {
    * _Import as_ on a `no-row` **Problem**: import its folder under the row a
    * **Folder scan** would give it — `guessedRow` — and take the Problem off,
    * `imported`; a folder holding no single video, or a copy that fails, is
-   * `redrawn` as {@link pick}'s are. `not-found` for an id that is not there,
+   * `redrawn` as {@link pick}'s are. A film the library holds at the press is
+   * linked to the folder instead, **Found again** when its video is missing,
+   * and answers `imported` with nothing added. `not-found` for an id that is not there,
    * for a Problem that is not a `no-row`, and when there is no run.
    */
   importGuessed(id: string): Promise<ReviewOutcome>;
@@ -2902,6 +2904,43 @@ export function createImporter({
   };
 
   /**
+   * _Import as_ on a film the library already holds: its `no-row` Problem
+   * comes off before any copy, and the film is linked to the folder. One whose
+   * video is missing is **Found again**, and its `missing` Problem comes off
+   * once the video is there; a copy that fails leaves that one listed.
+   */
+  const settleHeld = async (
+    current: ImportRun,
+    id: string,
+    heldId: string,
+    missing: Map<string, Movie>,
+    row: SheetRow,
+    scan: FilmScan,
+    libraryFolder: StoredLibraryFolder
+  ): Promise<ReviewOutcome> => {
+    takeOff(id);
+    linkHeld(heldId, libraryFolder, scan);
+    const again = foundAgainOf(missing, heldId, scan);
+    if (again === null) {
+      logAlreadyHeld(current, row);
+      return { kind: 'imported' };
+    }
+    await placeFoundAgain(current, again, libraryFolder, stop.signal);
+    const film = storage.getMovie(heldId);
+    const listed = current.problems.find(
+      (problem) => problem.kind === 'missing' && problem.movieId === heldId
+    );
+    if (
+      film !== null &&
+      listed !== undefined &&
+      playback.videoFile(film).kind !== 'missing'
+    ) {
+      takeOff(listed.id);
+    }
+    return { kind: 'imported' };
+  };
+
+  /**
    * A sheet run: every listed folder walked, each **Sheet row** naming its
    * folder through `matchRows`, in whichever listed folder it lies. A folder
    * never scanned that holds a **Library sheet** other than the upload is
@@ -3643,14 +3682,24 @@ export function createImporter({
       if (libraryFolder === null) {
         return { kind: 'refused', error: REFUSAL.unlisted };
       }
-      return importFromReview(
-        current,
-        id,
-        guessedRow(folder.name),
-        false,
-        folder,
-        libraryFolder
-      );
+      const row = guessedRow(folder.name);
+      // Asked of the library as it is at the press: a film added since the run
+      // read it, by hand or by the row before this one, is held.
+      const filmsByKey = heldFilmsByKey();
+      const missing = missingFilms(filmsByKey);
+      const heldId = heldFilm(filmsByKey, missing, libraryFolder, folder, row);
+      if (heldId !== null) {
+        return settleHeld(
+          current,
+          id,
+          heldId,
+          missing,
+          row,
+          folder,
+          libraryFolder
+        );
+      }
+      return importFromReview(current, id, row, false, folder, libraryFolder);
     },
 
     problem: (id) => {
