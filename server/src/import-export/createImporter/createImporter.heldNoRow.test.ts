@@ -10,7 +10,8 @@
 // - a held film in no row is linked to where it was found, **Found again** when
 //   its video was missing, and otherwise logged _Already in library_;
 // - a new film in no row is still a `no-row` Problem;
-// - a folder that failed under its own sheet is that one Problem alone.
+// - a folder that failed under its own sheet is that one Problem alone, named
+//   by the uploaded sheet too or not (issue #876).
 //
 // The runs are real: Library folders laid from nothing in a sandbox, a real
 // `Media` over a sandbox managed directory, and the absent **Playback
@@ -332,5 +333,72 @@ describe('createImporter.start: a held film no row names', () => {
     ]);
     expect(linesOf(run, '· Already in library')).toEqual([]);
     expect(problemsOf(run)).toEqual(['no-row: Aliens (1986)']);
+  });
+});
+
+describe('createImporter.start: a film both sheets name, failing under its own', () => {
+  it('files a folder of several videos once, as no-video', async () => {
+    const box = sandbox();
+    const one = layFolder(box, 'Movies', ['Heat (1995)/heat.mp4']);
+    const two = layFolder(box, 'More Movies', [
+      'Aliens (1986)/aliens.mp4',
+      'Aliens (1986)/making of.mp4',
+    ]);
+    const first = layOwnSheet(one, [HEAT, ALIENS]);
+    layOwnSheet(two, [ALIENS]);
+
+    const run = await upload(box, first);
+
+    expect(problemsOf(run)).toEqual(['no-video: Aliens']);
+  });
+
+  it('files a copy that failed once, as failed', async () => {
+    const box = sandbox((media) => ({
+      ...media,
+      copyIn: async (...args) => {
+        if (args[1].includes('aliens')) {
+          throw new Error('the disk is full');
+        }
+        return media.copyIn(...args);
+      },
+    }));
+    const one = layFolder(box, 'Movies', ['Heat (1995)/heat.mp4']);
+    const two = layFolder(box, 'More Movies', ['Aliens (1986)/aliens.mp4']);
+    const first = layOwnSheet(one, [HEAT, ALIENS]);
+    layOwnSheet(two, [ALIENS]);
+
+    const run = await upload(box, first, 'copy');
+
+    expect(titlesOf(box.storage)).toEqual(['Heat']);
+    expect(problemsOf(run)).toEqual(['failed: Aliens']);
+  });
+
+  it('files a show’s Unplaced videos once', async () => {
+    const box = sandbox();
+    const tidewater = 'Series,Tidewater (2018),,,Tidewater,2018,Drama';
+    const one = layFolder(box, 'Movies', ['Heat (1995)/heat.mp4']);
+    const two = layFolder(box, 'Series', [
+      'Tidewater (2018)/Season 01/Tidewater.S01E01.mp4',
+      'Tidewater (2018)/Season 01/behind the scenes.mp4',
+    ]);
+    const first = layOwnSheet(one, [HEAT, tidewater]);
+    layOwnSheet(two, [tidewater]);
+
+    const run = await upload(box, first);
+
+    expect(run.problems.map((problem) => problem.kind)).toEqual(['unplaced']);
+  });
+
+  it('still files one that fails in a folder no sheet of its own settled', async () => {
+    const box = sandbox();
+    const one = layFolder(box, 'Movies', ['Heat (1995)/heat.mp4']);
+    layFolder(box, 'More Movies', [
+      'Aliens (1986)/aliens.mp4',
+      'Aliens (1986)/making of.mp4',
+    ]);
+
+    const run = await upload(box, layOwnSheet(one, [HEAT, ALIENS]));
+
+    expect(problemsOf(run)).toEqual(['no-video: Aliens']);
   });
 });
