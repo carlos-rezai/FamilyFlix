@@ -928,8 +928,8 @@ describe('PlayerControls: Episode skip', () => {
 });
 
 /**
- * 91, Player list, Phase 2 (issue #883): _Episodes_, after the skip pair. In a
- * playlist nothing is drawn until the playlist's own issue.
+ * 91, Player list, Phase 2 (issue #883): _Episodes_, after the skip pair.
+ * Phase 3 (issue #884): _Playlist_ in a playlist.
  */
 describe('PlayerControls: the Player list', () => {
   const EPISODES = 'Episodes';
@@ -971,7 +971,7 @@ describe('PlayerControls: the Player list', () => {
     ).toBe(true);
   });
 
-  it('is drawn for an episode by itself, and absent for a movie and in a playlist', () => {
+  it('is drawn for an episode by itself, and absent for a movie', () => {
     const episode = renderControls({
       hasEpisodeSkip: true,
       playerList: listOf(),
@@ -979,13 +979,31 @@ describe('PlayerControls: the Player list', () => {
     expect(episodesButton()).toBeDefined();
     episode.unmount();
 
-    const movie = renderControls({ hasEpisodeSkip: false });
+    renderControls({ hasEpisodeSkip: false });
     expect(screen.queryByRole('button', { name: EPISODES })).toBeNull();
-    movie.unmount();
+  });
 
-    renderControls({ hasEpisodeSkip: true, inPlaylist: true });
+  it('is named Playlist in a playlist, in the same place', () => {
+    renderControls({
+      hasEpisodeSkip: true,
+      inPlaylist: true,
+      playerList: listOf(),
+    });
+
+    const playlist = screen.getByRole<HTMLButtonElement>('button', {
+      name: 'Playlist',
+    });
+    expect(playlist.disabled).toBe(false);
+    expect(
+      comesBefore(
+        screen.getByRole('button', { name: 'Next in playlist' }),
+        playlist
+      )
+    ).toBe(true);
+    expect(
+      comesBefore(playlist, screen.getByRole('button', { name: 'Mute' }))
+    ).toBe(true);
     expect(screen.queryByRole('button', { name: EPISODES })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Playlist' })).toBeNull();
   });
 
   it('is drawn disabled while the list is empty', () => {

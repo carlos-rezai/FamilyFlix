@@ -47,7 +47,11 @@ import {
   episodeEntry,
   movieEntry,
 } from '@/test-support/makeQueueEntry/makeQueueEntry';
-import { makeEpisode } from '@/test-support/makeSeriesDetail/makeSeriesDetail';
+import {
+  makeEpisode,
+  makeSeason,
+  makeSeriesDetail,
+} from '@/test-support/makeSeriesDetail/makeSeriesDetail';
 import { makeSettings } from '@/test-support/makeSettings/makeSettings';
 import { stubFullscreen } from '@/test-support/stubFullscreen/stubFullscreen';
 import {
@@ -81,6 +85,9 @@ import { gradientFromId } from '@/utils';
  * and a playlist of one film starts it again from its beginning.
  *
  * Issue #858: a title left before the playlist's read lands keeps its place.
+ *
+ * 91, Player list, Phase 3 (issue #884): _Playlist_ lists the queue over the
+ * film, and choosing a row is the move _Next_ makes.
  *
  * Rendered through `PlayerPage`, so that a press is a real change of route.
  */
@@ -294,13 +301,14 @@ const playNow = () => screen.findByRole('button', { name: 'Play now' });
 const FINISHED = 'Finished “Friday family night”.';
 
 /** A read of the playlist that waits, and what lands it. */
-function heldPlaylist() {
+function heldPlaylist(over: ReturnType<typeof reads> = {}) {
   let land: (response: Response) => void = () => undefined;
   answerWith({
     '/api/playlists/p1': () =>
       new Promise<Response>((resolve) => {
         land = resolve;
       }),
+    ...over,
   });
   return { land: (response: Response) => land(response) };
 }
@@ -1801,6 +1809,200 @@ describe('Player in a playlist: Loop', () => {
     expect(picture()).toBe(video);
     expect(cursors()).toEqual([ON_HEAT]);
     expect(screen.queryByText(FINISHED)).toBeNull();
+  });
+});
+
+describe('Player in a playlist: the Player list', () => {
+  stubMediaElement();
+
+  const SERIES = '/api/series/harbor';
+  const SHOW = {
+    ...makeSeriesDetail(),
+    seasons: [
+      makeSeason(1, [makeEpisode(1, 1), makeEpisode(1, 2)]),
+      makeSeason(2, [makeEpisode(2, 1)]),
+    ],
+  };
+
+  const playlistButton = () => button('Playlist');
+  const seriesReads = () =>
+    fetchMock.mock.calls.filter(([input]) => String(input) === SERIES);
+
+  async function openList(name = 'Playlist') {
+    await waitFor(() => expect(button(name).disabled).toBe(false));
+    fireEvent.click(button(name));
+    return within(screen.getByRole('menu'));
+  }
+
+  type List = Awaited<ReturnType<typeof openList>>;
+  const rowsOf = (list: List) => list.getAllByRole('menuitem');
+  const labelsOf = (list: List) => rowsOf(list).map((row) => row.textContent);
+  /** The places marked as playing, counted from 0. */
+  const markedIn = (list: List) =>
+    rowsOf(list).flatMap((row, index) =>
+      row.getAttribute('aria-current') === 'true' ? [index] : []
+    );
+
+  const LABELS = [
+    'Heat',
+    'Harbor & Vine · S01E01',
+    'Harbor & Vine · S01E02',
+    'Ronin',
+  ];
+
+  it('stands disabled after Next until the playlist lands', async () => {
+    const playlist = heldPlaylist();
+    renderAt(HEAT);
+    await runningOn(HEAT_STREAM);
+    expect(playlistButton().disabled).toBe(true);
+    expect(comesBefore(next(), playlistButton())).toBe(true);
+
+    playlist.land(okResponse(detailOf(QUEUE)));
+
+    await waitFor(() => expect(playlistButton().disabled).toBe(false));
+  });
+
+  it.each([
+    ['a film', HEAT, HEAT_STREAM, 0],
+    ['an episode', S01E02, S01E02_STREAM, 2],
+  ])(
+    'opens on %s with the queue under no heading, and reads no show',
+    async (_, entry, stream, place) => {
+      renderAt(entry);
+      await runningOn(stream);
+
+      const list = await openList();
+
+      expect(labelsOf(list)).toEqual(LABELS);
+      expect(list.queryAllByRole('separator')).toEqual([]);
+      expect(markedIn(list)).toEqual([place]);
+      expect(document.activeElement).toBe(rowsOf(list)[place]);
+      expect(screen.queryByRole('button', { name: 'Episodes' })).toBeNull();
+      expect(seriesReads()).toEqual([]);
+    }
+  );
+
+  it('plays an episode from a film, the chip, Next and the cursor following', async () => {
+    renderAt(HEAT);
+    await runningOn(HEAT_STREAM);
+    const list = await openList();
+
+    fireEvent.click(rowsOf(list)[2]);
+    await runningOn(S01E02_STREAM);
+
+    expect(navigationType()).toBe('REPLACE');
+    expect(address()).toEqual({
+      path: '/episode/s1e2/play',
+      playlist: 'p1',
+      item: SEASON_1,
+    });
+    expect(await chip('3 of 4')).toBeDefined();
+    expect(cursors()).toEqual([ON_S01E02]);
+
+    fireEvent.click(next());
+    await runningOn(RONIN_STREAM);
+    expect(cursors()).toEqual([ON_S01E02, ON_RONIN]);
+    expect(seriesReads()).toEqual([]);
+  });
+
+  it('only shuts on the title playing', async () => {
+    renderAt(HEAT);
+    const video = await runningOn(HEAT_STREAM);
+    const list = await openList();
+
+    fireEvent.click(rowsOf(list)[0]);
+    await settle();
+
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(navigationType()).toBe('POP');
+    expect(cursors()).toEqual([]);
+    expect(picture()).toBe(video);
+  });
+
+  it('plays the same title at its other place from its beginning', async () => {
+    answerWith({
+      '/api/playlists/p1': () =>
+        okResponse(
+          detailOf([
+            episodeEntry('series:harbor', 1, 1),
+            movieEntry('heat', 'Heat'),
+            episodeEntry(SEASON_1, 1, 1),
+          ])
+        ),
+      '/api/episodes/s1e1': () =>
+        okResponse(
+          makeEpisodeRead({
+            ...makeEpisode(1, 1, 'in-progress'),
+            resumePositionSeconds: 660,
+          })
+        ),
+    });
+    renderAt(S01E01);
+    const first = await runningOn(S01E01_STREAM);
+    expect(first.currentTime).toBe(660);
+    const list = await openList();
+    expect(markedIn(list)).toEqual([2]);
+
+    fireEvent.click(rowsOf(list)[0]);
+    await chip('1 of 3');
+    const second = await runningOn(S01E01_STREAM);
+
+    expect(second).not.toBe(first);
+    expect(second.currentTime).toBe(0);
+    expect(cursors()).toEqual([
+      { itemKey: 'series:harbor', episodeId: 's1e1' },
+    ]);
+  });
+
+  it('is disabled for a playlist of one title on Loop, though its pair is not', async () => {
+    answerWith({
+      '/api/playlists/p1': () =>
+        okResponse({
+          ...detailOf([movieEntry('heat', 'Heat')]),
+          playlist: makePlaylist({ loop: true }),
+        }),
+    });
+    renderAt(HEAT);
+    await runningOn(HEAT_STREAM);
+    await chip('1 of 1');
+
+    expect(next().disabled).toBe(false);
+    expect(previous().disabled).toBe(false);
+    expect(playlistButton().disabled).toBe(true);
+  });
+
+  it('gives an episode its show’s list when the playlist turns out gone', async () => {
+    const playlist = heldPlaylist({ [SERIES]: () => okResponse(SHOW) });
+    renderAt(S01E02);
+    await runningOn(S01E02_STREAM);
+    expect(playlistButton().disabled).toBe(true);
+    expect(seriesReads()).toEqual([]);
+
+    playlist.land(notFoundResponse('Playlist not found'));
+    await screen.findByRole('button', { name: 'Episodes' });
+
+    const list = await openList('Episodes');
+    expect(labelsOf(list)).toEqual(['S01E01', 'S01E02', 'S02E01']);
+    expect(markedIn(list)).toEqual([1]);
+    expect(seriesReads()).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Playlist' })).toBeNull();
+  });
+
+  it('leaves a film with the pair when the playlist turns out gone', async () => {
+    const playlist = heldPlaylist();
+    renderAt(HEAT);
+    await runningOn(HEAT_STREAM);
+    expect(playlistButton().disabled).toBe(true);
+
+    playlist.land(notFoundResponse('Playlist not found'));
+
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Playlist' })).toBeNull()
+    );
+    expect(
+      screen.queryByRole('button', { name: 'Next in playlist' })
+    ).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Episodes' })).toBeNull();
   });
 });
 

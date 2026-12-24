@@ -25,6 +25,9 @@ import { usePlaylistQueue } from './usePlaylistQueue';
  * when the **Playlist cursor** is written. `Player.playlist` proves the same
  * through the player. Issue #858: a title left before the read lands is written
  * from the address.
+ *
+ * 91, Player list, Phase 3 (issue #884): `rows`, the whole queue for the
+ * **Player list**, each row sharing the one move a **Neighbour** makes.
  */
 
 const SEASON_1 = 'season:harbor:1';
@@ -88,7 +91,7 @@ function renderQueue(path: string) {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <MemoryRouter initialEntries={[path]}>{children}</MemoryRouter>
   );
-  const { result, unmount } = renderHook(
+  const { result, rerender, unmount } = renderHook(
     () => {
       const location = useLocation();
       return {
@@ -105,6 +108,17 @@ function renderQueue(path: string) {
     state: () => result.current.state,
     next: () => act(() => result.current.queue?.next?.play()),
     previous: () => act(() => result.current.queue?.previous?.play()),
+    rows: () => result.current.queue?.rows,
+    /** Chooses the row at `index`, counted from 0. */
+    choose: (index: number) =>
+      act(() => {
+        const row = result.current.queue?.rows[index];
+        if (row === undefined) {
+          throw new Error(`no row at ${index}`);
+        }
+        row.play();
+      }),
+    rerender: () => rerender(),
     unmount,
   };
 }
@@ -259,6 +273,129 @@ describe('usePlaylistQueue: the cursor', () => {
 
     const [, init] = fetchMock.mock.calls[1];
     expect(init?.keepalive).toBe(true);
+  });
+});
+
+describe('usePlaylistQueue: the rows', () => {
+  const SERIES = 'series:harbor';
+  /** S01E01 by its series, _Heat_, then S01E01 again by its season. */
+  const TWICE = [episodeEntry(SERIES, 1, 1), HEAT, S01E01];
+
+  const marks = (player: ReturnType<typeof renderQueue>) =>
+    player.rows()?.map(({ label, playing }) => [label, playing]);
+
+  it('are empty until the read lands', async () => {
+    const player = renderQueue(pathOf(HEAT));
+    expect(player.rows()).toEqual([]);
+
+    await land(answer(QUEUE));
+
+    expect(player.rows()).toHaveLength(3);
+  });
+
+  it.each([
+    ['off', false],
+    ['on', true],
+  ])('are the whole queue in playing order with Loop %s', async (_, loop) => {
+    const player = await openedOn(S01E01, QUEUE, loop);
+
+    expect(marks(player)).toEqual([
+      ['Heat', false],
+      ['Harbor & Vine · S01E01', true],
+      ['Ronin', false],
+    ]);
+  });
+
+  it('read an episode’s show, tag and title', async () => {
+    const auction = episodeEntry(SEASON_1, 1, 4, {
+      episode: {
+        id: 's1e4',
+        season: 1,
+        number: 4,
+        title: 'The Auction',
+        stillPath: null,
+      },
+    });
+    const player = await openedOn(HEAT, [HEAT, auction]);
+
+    expect(player.rows()?.[1].label).toBe(
+      'Harbor & Vine · S01E04 · The Auction'
+    );
+  });
+
+  it('list an episode held twice twice, marking only the place playing', async () => {
+    const player = await openedOn(S01E01, TWICE);
+
+    expect(marks(player)).toEqual([
+      ['Harbor & Vine · S01E01', false],
+      ['Heat', false],
+      ['Harbor & Vine · S01E01', true],
+    ]);
+    expect(new Set(player.rows()?.map(({ key }) => key)).size).toBe(3);
+  });
+
+  it('move to the row chosen, with the cursor, the place and the mark', async () => {
+    const player = await openedOn(HEAT);
+
+    player.choose(2);
+
+    expect(cursors()).toEqual([ON_RONIN]);
+    expect(player.at()).toBe(pathOf(RONIN));
+    expect(player.state()).toBeNull();
+    expect(player.queue()?.label).toBe('Friday family night · 3 of 3');
+    expect(player.queue()?.previous?.title).toBe('Harbor & Vine');
+    expect(player.rows()?.map(({ playing }) => playing)).toEqual([
+      false,
+      false,
+      true,
+    ]);
+    expect(reads()).toHaveLength(1);
+  });
+
+  it('decide the cursor, whatever the title left says after it', async () => {
+    const player = await openedOn(HEAT);
+    const left = player.queue();
+
+    player.choose(2);
+    act(() => {
+      left?.onWatched();
+      left?.onFinished();
+    });
+
+    expect(cursors()).toEqual([ON_RONIN]);
+  });
+
+  it('decide it from the title playing after an earlier move too', async () => {
+    const player = await openedOn(HEAT);
+    player.choose(2);
+    const left = player.queue();
+
+    player.choose(1);
+    act(() => left?.onWatched());
+
+    expect(cursors()).toEqual([ON_RONIN, ON_S01E01]);
+    expect(player.at()).toBe(pathOf(S01E01));
+  });
+
+  it('open the same title at its other place from the start', async () => {
+    const player = await openedOn(S01E01, TWICE);
+
+    player.choose(0);
+
+    expect(player.at()).toBe(pathOf(TWICE[0]));
+    expect(player.state()).toEqual({ fromStart: true });
+    expect(cursors()).toEqual([{ itemKey: SERIES, episodeId: 's1e1' }]);
+    expect(player.queue()?.label).toBe('Friday family night · 1 of 3');
+  });
+
+  it('hold still from one playback tick to the next', async () => {
+    const player = await openedOn(HEAT);
+    const before = player.rows();
+
+    player.rerender();
+
+    expect(before).toHaveLength(3);
+    expect(player.rows()).toBe(before);
   });
 });
 

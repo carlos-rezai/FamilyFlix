@@ -14,6 +14,7 @@ import {
   makeSeason,
   makeSeriesDetail,
 } from '@/test-support/makeSeriesDetail/makeSeriesDetail';
+import type { PlayerListRow } from '../playerList/playerList';
 import type { PlaylistQueue } from '../usePlaylistQueue/usePlaylistQueue';
 import { usePlayerList, type PlayerListOptions } from './usePlayerList';
 
@@ -23,6 +24,9 @@ import { usePlayerList, type PlayerListOptions } from './usePlayerList';
  * The **Player list** of a show: the series read once the episode's read has
  * landed, answered as sections whose rows make the **Sideways move**. Empty
  * until it lands and when it is refused; a playlist's title reads no show.
+ *
+ * Phase 3 (issue #884): in a playlist, its queue's rows in one section with no
+ * heading.
  */
 const S01E01 = makeEpisodeRead(makeEpisode(1, 1));
 
@@ -35,12 +39,13 @@ const SHOW = {
   ],
 };
 
-/** A playlist whose read hasn't landed. */
-const makeQueue = (): PlaylistQueue => ({
+/** A playlist's queue of `rows`; with none, its read hasn't landed. */
+const makeQueue = (rows: PlayerListRow[] = []): PlaylistQueue => ({
   name: null,
   label: null,
   previous: null,
   next: undefined,
+  rows,
   landing: '/playlist/p1',
   onWatched: () => undefined,
   onFinished: () => undefined,
@@ -125,6 +130,40 @@ describe('usePlayerList: the read', () => {
 
     expect(requested()).toEqual(['/api/series/harbor']);
     expect(result.current).toHaveLength(3);
+  });
+});
+
+describe('usePlayerList: in a playlist', () => {
+  const makeRows = (): PlayerListRow[] => [
+    { key: '0', label: 'Heat', playing: true, play: vi.fn<() => void>() },
+    { key: '1', label: 'Ronin', playing: false, play: vi.fn<() => void>() },
+  ];
+
+  it.each([
+    ['a film', undefined],
+    ['an episode', S01E01],
+  ])(
+    'is the queue’s rows under no heading for %s, and reads no show',
+    (_case, episode) => {
+      const rows = makeRows();
+      const { result } = renderHook(() =>
+        usePlayerList({ episode, queue: makeQueue(rows), navigate })
+      );
+
+      expect(result.current).toEqual([{ heading: null, rows }]);
+      expect(requested()).toEqual([]);
+    }
+  );
+
+  it('keeps its answer while the rows are the same', () => {
+    const rows = makeRows();
+    const { result, rerender } = renderList({ queue: makeQueue(rows) });
+    const before = result.current;
+
+    rerender({ episode: S01E01, queue: makeQueue(rows) });
+
+    expect(before).toHaveLength(1);
+    expect(result.current).toBe(before);
   });
 });
 
