@@ -1,5 +1,6 @@
 import type { PlaylistDetail, QueueEntry } from '@/types';
 import { formatEpisodeTag } from '@/utils';
+import { queueEntryWord } from '@/utils/queueEntryWord/queueEntryWord';
 import { queueIndexOf } from '@/utils/queueIndexOf/queueIndexOf';
 
 /** Where a playlist is, as the **Playlist page** says it. */
@@ -30,7 +31,7 @@ export function playlistCurrent({
   }
 
   const entry = queue[index];
-  const word = entry.resumePositionSeconds > 0 ? 'Resume' : 'Up next';
+  const word = queueEntryWord(entry);
   return {
     entry,
     playLabel: `Resume · ${index + 1} of ${queue.length}`,

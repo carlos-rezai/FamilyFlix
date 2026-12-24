@@ -6,6 +6,7 @@ import {
   toProgressPercent,
   toRuntimeSeconds,
 } from '@/utils';
+import { queueEntryWord } from '@/utils/queueEntryWord/queueEntryWord';
 
 /**
  * Maps a started playlist to the **Continue card** both tabs draw first:
@@ -23,7 +24,6 @@ export function playlistContinueView({
   total,
 }: PlaylistContinueEntry): ContinueCardMovie {
   const { title, episode, resumePositionSeconds, runtimeMinutes } = current;
-  const word = resumePositionSeconds > 0 ? 'Resume' : 'Up next';
   const named = episode === null ? title : formatEpisodeTag(episode);
   const watched =
     toRuntimeSeconds(runtimeMinutes) === null
@@ -35,7 +35,7 @@ export function playlistContinueView({
     title: name,
     posterUrl: null,
     ...gradientFromId(id),
-    resumeLabel: `${position} of ${total} · ${word} ${named}`,
+    resumeLabel: `${position} of ${total} · ${queueEntryWord(current)} ${named}`,
     progress: ((position - 1) * 100 + watched) / total,
     playlist: true,
     collage: collageTiles(collage),
