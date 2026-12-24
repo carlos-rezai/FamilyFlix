@@ -19,6 +19,8 @@ const TITLE = 'Continue Watching';
 const TITLE_SIZE = 24;
 
 export interface ContinueRowProps {
+  /** The started playlists' cards, drawn before the titles. */
+  playlists?: ContinueCarouselItem[];
   movies: ContinueCardMovie[];
   /** Open one movie's detail page. */
   onOpenMovie?: (id: string) => void;
@@ -42,42 +44,54 @@ export interface ContinueRowProps {
  * shelf. A row with nowhere to resume is not a row.
  *
  * It owns the **Continue edit**, one boolean, and so stays mounted while it
- * draws nothing: a card that comes back finds the row still being edited.
+ * draws nothing: a card that comes back finds the row still being edited. A
+ * playlist's card can't be removed, so a row of playlists alone has no _Edit_,
+ * and the mode ends when the last title leaves them there.
  */
 export function ContinueRow({
+  playlists = [],
   movies,
   onOpenMovie,
   onRemove,
 }: ContinueRowProps) {
   const [editing, setEditing] = useState(false);
 
-  if (movies.length === 0) {
+  const removable = movies.length > 0;
+  if (!removable && playlists.length === 0) {
     return null;
   }
+  if (!removable && editing) {
+    setEditing(false);
+  }
 
-  const items: ContinueCarouselItem[] = movies.map((movie) => ({
-    movie,
-    onOpen: () => onOpenMovie?.(movie.id),
-    onRemove: () => onRemove(movie.id),
-  }));
+  const items: ContinueCarouselItem[] = [
+    ...playlists,
+    ...movies.map((movie) => ({
+      movie,
+      onOpen: () => onOpenMovie?.(movie.id),
+      onRemove: () => onRemove(movie.id),
+    })),
+  ];
 
   return (
     <RowSection
       title={TITLE}
       titleSize={TITLE_SIZE}
       beside={
-        <>
-          <RowEditButton
-            editing={editing}
-            rowName={TITLE}
-            onClick={() => setEditing(!editing)}
-          />
-          {editing && (
-            <Hint role="status">
-              Remove titles from this row. Your progress is kept.
-            </Hint>
-          )}
-        </>
+        removable ? (
+          <>
+            <RowEditButton
+              editing={editing}
+              rowName={TITLE}
+              onClick={() => setEditing(!editing)}
+            />
+            {editing && (
+              <Hint role="status">
+                Remove titles from this row. Your progress is kept.
+              </Hint>
+            )}
+          </>
+        ) : undefined
       }
     >
       <CardCarousel items={items} variant="continue" editing={editing} />

@@ -112,7 +112,11 @@ describe('GET /api/movies', () => {
 
     expect(response.status).toBe(200);
     const body = (await response.json()) as MovieGridPayload;
-    expect(Object.keys(body).sort()).toEqual(['continueWatching', 'movies']);
+    expect(Object.keys(body).sort()).toEqual([
+      'continuePlaylists',
+      'continueWatching',
+      'movies',
+    ]);
     expect(body.movies.map((m) => m.title)).toEqual([
       'Comic Caper',
       'Comic Relief',

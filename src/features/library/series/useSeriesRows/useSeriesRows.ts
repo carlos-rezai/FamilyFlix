@@ -12,6 +12,8 @@ import type {
 import { saveSeriesFavorite } from '@/api/saveSeriesFavorite/saveSeriesFavorite';
 import { useCardPreferences } from '@/App/useCardPreferences/useCardPreferences';
 import { fetchSeriesRows } from '../../api/api';
+import type { ContinueCarouselItem } from '../../CardCarousel/CardCarousel';
+import { usePlaylistContinueCards } from '../../usePlaylistContinueCards/usePlaylistContinueCards';
 import { useRowsLoad } from '../../useRowsLoad/useRowsLoad';
 import {
   withFavoriteInList,
@@ -27,6 +29,7 @@ const NO_PAYLOAD: SeriesRowsPayload = {
   other: null,
   favorites: [],
   continueWatching: [],
+  continuePlaylists: [],
 };
 
 /** A series row as the `GenreRow` an unchanged genre row draws. */
@@ -78,6 +81,8 @@ export interface UseSeriesRowsResult {
   rows: GenreRowModel[];
   /** The **Episode continue cards** above them. */
   continueWatching: ContinueCardMovie[];
+  /** The started playlists' cards, before those in the same row. */
+  continuePlaylists: ContinueCarouselItem[];
   /** The Favorites row's series, un-hearted ones kept with their flag off. */
   favorites: PosterCardMovie[];
   /** The genre-less series drawn last; `null` unless one came. */
@@ -125,12 +130,14 @@ export function useSeriesRows(): UseSeriesRowsResult {
   );
 
   const continueRow = useSeriesContinueRow(held.continueWatching, retry);
+  const continuePlaylists = usePlaylistContinueCards(held.continuePlaylists);
 
   return {
     status,
     query,
     ...sections,
     continueWatching: continueRow.cards,
+    continuePlaylists,
     retry,
     toggleFavorite,
     removeFromContinue: continueRow.remove,

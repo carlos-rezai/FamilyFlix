@@ -34,6 +34,7 @@ export function SeriesRows() {
     query,
     rows,
     continueWatching,
+    continuePlaylists,
     favorites,
     other,
     retry,
@@ -56,6 +57,17 @@ export function SeriesRows() {
     );
   }
 
+  const continueRow = (
+    <ContinueRow
+      playlists={continuePlaylists}
+      movies={continueWatching}
+      onOpenMovie={(id) => navigate(episodePlayPath(id))}
+      onRemove={removeFromContinue}
+    />
+  );
+
+  // The titles' sections: a started playlist is no title, so its card is drawn
+  // above whichever face speaks of them.
   const drawn = [
     rows,
     continueWatching,
@@ -65,10 +77,13 @@ export function SeriesRows() {
   if (drawn.every((section) => section.length === 0)) {
     if (query.search !== undefined) {
       return (
-        <LoadMessage
-          title="Nothing here"
-          body={`No series match “${query.search}”.`}
-        />
+        <>
+          {continueRow}
+          <LoadMessage
+            title="Nothing here"
+            body={`No series match “${query.search}”.`}
+          />
+        </>
       );
     }
     if (query.ratingBand !== undefined) {
@@ -81,6 +96,7 @@ export function SeriesRows() {
     }
     return (
       <section>
+        {continueRow}
         <LibraryGridHeading
           title={allTitlesLabel('series')}
           count="0 series · 0 episodes"
@@ -96,11 +112,7 @@ export function SeriesRows() {
 
   return (
     <>
-      <ContinueRow
-        movies={continueWatching}
-        onOpenMovie={(id) => navigate(episodePlayPath(id))}
-        onRemove={removeFromContinue}
-      />
+      {continueRow}
       <FavoritesRow
         movies={favorites}
         onOpenMovie={openSeries}

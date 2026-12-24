@@ -7,6 +7,7 @@
  */
 import type { Genre, Subtitle, WatchState, WatchStatus } from './movie';
 import type { DeleteFacts } from './libraryTitles';
+import type { PlaylistContinueEntry } from './playlists';
 import type { VideoQuality } from './quality';
 import type { NewSubtitle } from './write';
 
@@ -104,6 +105,8 @@ export interface SeriesHomePayload {
   /** Episodes across every series — the tab's `N series · M episodes`. */
   episodeCount: number;
   continueWatching: EpisodeContinueEntry[];
+  /** The started playlists, as `HomePayload`'s. */
+  continuePlaylists: PlaylistContinueEntry[];
 }
 
 /**
@@ -128,6 +131,8 @@ export interface SeriesRowsPayload {
   other: SeriesRow | null;
   favorites: Series[];
   continueWatching: EpisodeContinueEntry[];
+  /** The started playlists, as `HomePayload`'s. */
+  continuePlaylists: PlaylistContinueEntry[];
 }
 
 /**

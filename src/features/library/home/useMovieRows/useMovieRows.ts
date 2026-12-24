@@ -13,6 +13,8 @@ import { fetchHomePayload } from '../../api/api';
 import { toGenreRow } from '../toGenreRow/toGenreRow';
 import { useMovieContinueRow } from '../useMovieContinueRow/useMovieContinueRow';
 import { view } from '../../view/view';
+import type { ContinueCarouselItem } from '../../CardCarousel/CardCarousel';
+import { usePlaylistContinueCards } from '../../usePlaylistContinueCards/usePlaylistContinueCards';
 import { useRowsLoad } from '../../useRowsLoad/useRowsLoad';
 import { useSettledLibraryQuery } from '../../useSettledLibraryQuery/useSettledLibraryQuery';
 import { withFavorite, withShelved } from '../../withFavorite/withFavorite';
@@ -33,6 +35,7 @@ interface HomeSections {
 const NO_PAYLOAD: HomePayload = {
   rows: [],
   continueWatching: [],
+  continuePlaylists: [],
   favorites: [],
   other: null,
 };
@@ -94,6 +97,8 @@ export interface UseMovieRowsResult {
   rows: GenreRowModel[];
   /** The resume tiles to render above them; empty unless `status` is `ready`. */
   continueWatching: ContinueCardMovie[];
+  /** The started playlists' cards, before those in the same row. */
+  continuePlaylists: ContinueCarouselItem[];
   /** The favorites shelf between the two; empty unless `status` is `ready`. */
   favorites: PosterCardMovie[];
   /** The **Other row** drawn after the genre rows; `null` unless one came. */
@@ -154,12 +159,14 @@ export function useMovieRows(): UseMovieRowsResult {
   );
 
   const continueRow = useMovieContinueRow(held.continueWatching, retry);
+  const continuePlaylists = usePlaylistContinueCards(held.continuePlaylists);
 
   return {
     status,
     query,
     rows,
     continueWatching: continueRow.cards,
+    continuePlaylists,
     favorites,
     other,
     retry,

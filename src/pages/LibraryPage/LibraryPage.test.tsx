@@ -43,6 +43,7 @@ const HOME_PAYLOAD: HomeRow[] = [
  */
 function homeResponse(rows: HomeRow[]): Response {
   const payload: HomePayload = {
+    continuePlaylists: [],
     continueWatching: [],
     favorites: [],
     rows,
@@ -541,6 +542,7 @@ describe('LibraryPage — the Series tab', () => {
       },
     ],
     episodeCount: 2,
+    continuePlaylists: [],
     continueWatching: [],
   };
 
@@ -658,6 +660,7 @@ describe('LibraryPage: the launch on the Start tab', () => {
       },
     ],
     episodeCount: 2,
+    continuePlaylists: [],
     continueWatching: [],
   };
 
@@ -808,6 +811,7 @@ describe('LibraryPage: the launch on the Start tab', () => {
     const { land } = serveLaunch('series', {
       series: [],
       episodeCount: 0,
+      continuePlaylists: [],
       continueWatching: [],
     });
 
@@ -834,6 +838,7 @@ describe('LibraryPage: the Row view in the Genre pill', () => {
   const NO_SERIES: SeriesHomePayload = {
     series: [],
     episodeCount: 0,
+    continuePlaylists: [],
     continueWatching: [],
   };
 

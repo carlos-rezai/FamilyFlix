@@ -108,7 +108,12 @@ const heading = () =>
 
 describe('SeriesGrid — All series', () => {
   it('asks GET /api/series for the tab', async () => {
-    serve({ series: [], episodeCount: 0, continueWatching: [] });
+    serve({
+      series: [],
+      episodeCount: 0,
+      continuePlaylists: [],
+      continueWatching: [],
+    });
 
     renderHome();
     await heading();
@@ -125,6 +130,7 @@ describe('SeriesGrid — All series', () => {
         makeSeries({ id: 's2', title: 'Lighthouse Keepers' }),
       ],
       episodeCount: 5,
+      continuePlaylists: [],
       continueWatching: [],
     });
 
@@ -146,6 +152,7 @@ describe('SeriesGrid — All series', () => {
         makeSeries({ id: 's2', title: 'Lighthouse Keepers', watched: false }),
       ],
       episodeCount: 5,
+      continuePlaylists: [],
       continueWatching: [],
     });
 
@@ -169,6 +176,7 @@ describe('SeriesGrid — All series', () => {
         }),
       ],
       episodeCount: 5,
+      continuePlaylists: [],
       continueWatching: [],
     });
 
@@ -201,6 +209,7 @@ describe('SeriesGrid — All series', () => {
         makeSeries({ id: 's2', title: 'Lighthouse Keepers' }),
       ],
       episodeCount: 5,
+      continuePlaylists: [],
       continueWatching: [],
     });
 
@@ -213,6 +222,7 @@ describe('SeriesGrid — All series', () => {
     serve({
       series: [makeSeries({ id: 's1', title: 'Harbor & Vine' })],
       episodeCount: 1,
+      continuePlaylists: [],
       continueWatching: [],
     });
 
@@ -222,7 +232,12 @@ describe('SeriesGrid — All series', () => {
   });
 
   it('draws an empty library as the heading and 0 series · 0 episodes, and nothing else', async () => {
-    serve({ series: [], episodeCount: 0, continueWatching: [] });
+    serve({
+      series: [],
+      episodeCount: 0,
+      continuePlaylists: [],
+      continueWatching: [],
+    });
 
     const { container } = renderHome();
     await heading();
@@ -244,6 +259,7 @@ describe('SeriesGrid — opening a series', () => {
         makeSeries({ id: 's2', title: 'Lighthouse Keepers' }),
       ],
       episodeCount: 5,
+      continuePlaylists: [],
       continueWatching: [],
     });
 
@@ -326,6 +342,7 @@ describe('SeriesGrid — the heart', () => {
       makeSeries({ id: 's2', title: 'Lighthouse Keepers' }),
     ],
     episodeCount: 5,
+    continuePlaylists: [],
     continueWatching: [],
   });
 
@@ -405,6 +422,7 @@ const continueRegion = () =>
 describe('SeriesGrid — Continue Watching', () => {
   it('draws a Continue Watching row above All series', async () => {
     serve({
+      continuePlaylists: [],
       continueWatching: [makeEpisodeContinueEntry()],
       series: [makeSeries()],
       episodeCount: 8,
@@ -418,6 +436,7 @@ describe('SeriesGrid — Continue Watching', () => {
 
   it('reads each card as Series · SnnEnn over the Resume label', async () => {
     serve({
+      continuePlaylists: [],
       continueWatching: [
         makeEpisodeContinueEntry(),
         makeEpisodeContinueEntry(
@@ -451,6 +470,7 @@ describe('SeriesGrid — Continue Watching', () => {
 
   it('draws the cards in the order the payload gives them', async () => {
     serve({
+      continuePlaylists: [],
       continueWatching: [
         makeEpisodeContinueEntry(
           { id: 'l9', season: 1, number: 9 },
@@ -478,6 +498,7 @@ describe('SeriesGrid — Continue Watching', () => {
 
   it('opens the player on the episode when its card is pressed', async () => {
     serve({
+      continuePlaylists: [],
       continueWatching: [makeEpisodeContinueEntry()],
       series: [makeSeries()],
       episodeCount: 8,
@@ -501,6 +522,7 @@ describe('SeriesGrid — Continue Watching', () => {
 
   it('draws no Continue Watching row when nothing is part-watched', async () => {
     serve({
+      continuePlaylists: [],
       continueWatching: [],
       series: [makeSeries()],
       episodeCount: 8,
@@ -533,7 +555,12 @@ describe('SeriesGrid — the query', () => {
   }
 
   it('asks GET /api/series for the search, rating and sort the URL carries', async () => {
-    serve({ series: [], episodeCount: 0, continueWatching: [] });
+    serve({
+      series: [],
+      episodeCount: 0,
+      continuePlaylists: [],
+      continueWatching: [],
+    });
 
     renderHome('/?tab=series&q=harbor&genre=Drama&rating=8-10&sort=a-z');
     await waitFor(() => expect(seriesRequests()).toHaveLength(1));
@@ -547,7 +574,12 @@ describe('SeriesGrid — the query', () => {
   });
 
   it('carries no tab to the wire — the route is already the Series tab', async () => {
-    serve({ series: [], episodeCount: 0, continueWatching: [] });
+    serve({
+      series: [],
+      episodeCount: 0,
+      continuePlaylists: [],
+      continueWatching: [],
+    });
 
     renderHome('/?tab=series&q=harbor');
     await waitFor(() => expect(seriesRequests()).toHaveLength(1));
@@ -559,6 +591,7 @@ describe('SeriesGrid — the query', () => {
     serve({
       series: [makeSeries({ id: 's1', title: 'Harbor & Vine' })],
       episodeCount: 3,
+      continuePlaylists: [],
       continueWatching: [],
     });
 
@@ -568,7 +601,12 @@ describe('SeriesGrid — the query', () => {
   });
 
   it('reads a search that finds nothing as No series match “q”.', async () => {
-    serve({ series: [], episodeCount: 0, continueWatching: [] });
+    serve({
+      series: [],
+      episodeCount: 0,
+      continuePlaylists: [],
+      continueWatching: [],
+    });
 
     renderHome('/?tab=series&q=zzz');
 
@@ -578,7 +616,12 @@ describe('SeriesGrid — the query', () => {
   });
 
   it('reads filters that find nothing as No series match these filters', async () => {
-    serve({ series: [], episodeCount: 0, continueWatching: [] });
+    serve({
+      series: [],
+      episodeCount: 0,
+      continuePlaylists: [],
+      continueWatching: [],
+    });
 
     renderHome('/?tab=series&rating=8-10');
 
@@ -592,7 +635,12 @@ describe('SeriesGrid — the query', () => {
   });
 
   it('names the search, not the filters, when both find nothing', async () => {
-    serve({ series: [], episodeCount: 0, continueWatching: [] });
+    serve({
+      series: [],
+      episodeCount: 0,
+      continuePlaylists: [],
+      continueWatching: [],
+    });
 
     renderHome('/?tab=series&q=zzz&rating=8-10');
 
@@ -601,7 +649,12 @@ describe('SeriesGrid — the query', () => {
   });
 
   it('keeps a sort alone out of the no-results faces — an empty library is still empty', async () => {
-    serve({ series: [], episodeCount: 0, continueWatching: [] });
+    serve({
+      series: [],
+      episodeCount: 0,
+      continuePlaylists: [],
+      continueWatching: [],
+    });
 
     renderHome('/?tab=series&sort=a-z');
 
@@ -623,6 +676,7 @@ describe('SeriesGrid — Favorites', () => {
 
   it('draws a Favorites shelf of the hearted series, between Continue Watching and All series', async () => {
     serve({
+      continuePlaylists: [],
       continueWatching: [makeEpisodeContinueEntry()],
       series: [
         makeSeries({ id: 's1', title: 'Harbor & Vine', isFavorite: true }),
@@ -646,6 +700,7 @@ describe('SeriesGrid — Favorites', () => {
 
   it('draws no shelf when no series is hearted', async () => {
     serve({
+      continuePlaylists: [],
       continueWatching: [],
       series: [makeSeries()],
       episodeCount: 8,
@@ -661,7 +716,12 @@ describe('SeriesGrid — Favorites', () => {
     const series = Array.from({ length: 17 }, (_, i) =>
       makeSeries({ id: `s${i}`, title: `Show ${i}`, isFavorite: true })
     );
-    serve({ continueWatching: [], series, episodeCount: 17 });
+    serve({
+      continuePlaylists: [],
+      continueWatching: [],
+      series,
+      episodeCount: 17,
+    });
 
     renderHome();
 
@@ -767,6 +827,7 @@ describe('SeriesGrid — TMDB ratings on the cards', () => {
         }),
       ],
       episodeCount: 8,
+      continuePlaylists: [],
       continueWatching: [],
     });
   }
@@ -849,6 +910,7 @@ describe('SeriesGrid: Show video quality on the cards', () => {
         makeSeries({ id: 's1', title: 'Harbor & Vine', videoQuality: '1080p' }),
       ],
       episodeCount: 5,
+      continuePlaylists: [],
       continueWatching: [],
     });
 

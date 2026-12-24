@@ -100,6 +100,23 @@ export interface PlaylistDetail extends PlaylistSummary {
   queue: QueueEntry[];
 }
 
+/**
+ * A started playlist, as the **Continue Watching row**'s card reads it. Shaped
+ * for the row: which entry it is on, and how far into the queue that is.
+ */
+export interface PlaylistContinueEntry {
+  id: string;
+  name: string;
+  /** The first four titles', in playing order. */
+  collage: PlaylistArt[];
+  /** The entry the **Playlist cursor** is on: what a press plays. */
+  current: QueueEntry;
+  /** Its place in the **Playlist queue**, from 1. */
+  position: number;
+  /** How many entries the queue has. */
+  total: number;
+}
+
 /** What writing a playlist's items answers: it as it was, and as it is. */
 export interface PlaylistItemsAnswer {
   before: Playlist;

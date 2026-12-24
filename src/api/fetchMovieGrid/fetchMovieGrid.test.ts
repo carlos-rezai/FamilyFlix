@@ -15,6 +15,7 @@ import { fetchMovieGrid } from './fetchMovieGrid';
 
 const PAYLOAD: MovieGridPayload = {
   movies: [makeMovie()],
+  continuePlaylists: [],
   continueWatching: [],
 };
 

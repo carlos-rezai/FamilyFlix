@@ -80,7 +80,7 @@ export function PlaylistCard({
             <PlaylistIcon size={44} />
           </Glyph>
         ) : (
-          <PosterCollage tiles={collage} />
+          <PosterCollage tiles={collage} lazy />
         )}
         <Scrim />
         <TagCorner>

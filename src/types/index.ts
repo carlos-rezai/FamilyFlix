@@ -104,6 +104,7 @@ export type {
   NewPlaylist,
   Playlist,
   PlaylistArt,
+  PlaylistContinueEntry,
   PlaylistCursor,
   PlaylistDetail,
   PlaylistItem,

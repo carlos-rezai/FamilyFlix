@@ -19,6 +19,7 @@ import {
   shownRatingSql,
 } from '../../browse/browse';
 import { HOME_ROW_LIMIT } from '../../home/home';
+import type { PlaylistsRepository } from '../../playlists/playlists';
 import {
   genreChainSql,
   genreCountsSql,
@@ -135,7 +136,8 @@ function seriesWhere(
 export interface SeriesBrowse {
   /**
    * The series the query keeps in its sort, the episode total across them, and
-   * the Continue Watching entries narrowed by the same filters.
+   * the Continue Watching entries narrowed by the same filters, with the
+   * started playlists beside them.
    */
   getSeriesHome(query?: LibraryQuery): SeriesHomePayload;
   /**
@@ -176,12 +178,14 @@ export interface SeriesBrowse {
  *   flip is read by the next request without a restart.
  * @param leadGenreOnly the **Lead genre only** preference, asked the same way:
  *   on, the genre filter and the genre counts read a series' first genre alone.
+ * @param playlists what chooses the started playlists both Continue rows carry.
  */
 export function createSeriesBrowse(
   db: SqliteDatabase,
   reader: SeriesReader,
   tmdbRatings: () => boolean,
-  leadGenreOnly: () => boolean
+  leadGenreOnly: () => boolean,
+  { continuePlaylists }: Pick<PlaylistsRepository, 'continuePlaylists'>
 ): SeriesBrowse {
   // Continue Watching: per series, its earliest part-watched episode (not
   // watched, a resume position), most recently watched first, at most 15. A
@@ -282,6 +286,7 @@ export function createSeriesBrowse(
         series: listSeries(query, on),
         episodeCount: n,
         continueWatching: continueWatchingOf(where),
+        continuePlaylists: continuePlaylists(query),
       };
     },
 
@@ -325,6 +330,7 @@ export function createSeriesBrowse(
         continueWatching: continueWatchingOf(
           seriesWhere(query, on, leadGenreOnly())
         ),
+        continuePlaylists: continuePlaylists(query),
       };
     },
 

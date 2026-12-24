@@ -151,7 +151,13 @@ function homePayload(
   continueWatching: Movie[] = [],
   favorites: Movie[] = []
 ): HomePayload {
-  return { continueWatching, favorites, rows, other: null };
+  return {
+    continuePlaylists: [],
+    continueWatching,
+    favorites,
+    rows,
+    other: null,
+  };
 }
 
 let fetchMock: ReturnType<

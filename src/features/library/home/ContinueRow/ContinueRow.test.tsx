@@ -165,6 +165,24 @@ describe('ContinueRow: the Continue edit', () => {
     expect(onOpenMovie).not.toHaveBeenCalled();
   });
 
+  it('is out of edit mode when a card comes back to playlists left alone', () => {
+    const playlists = [
+      {
+        movie: makeContinueCardMovie({ id: 'fri', title: 'Friday' }),
+        onOpen: () => undefined,
+      },
+    ];
+    const { rerender } = render(row({ playlists }));
+    fireEvent.click(edit());
+
+    rerender(row({ playlists, movies: [] }));
+    expect(screen.getByRole('button', { name: 'Friday' })).toBeDefined();
+
+    rerender(row({ playlists }));
+    expect(edit()).toBeDefined();
+    expect(removes()).toEqual([]);
+  });
+
   it('draws nothing once emptied, and is still in edit mode when a card comes back', () => {
     const { container, rerender } = render(row());
     fireEvent.click(edit());

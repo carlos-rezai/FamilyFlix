@@ -19,6 +19,7 @@ const UNFILTERED: LibraryQuery = { sort: 'recently-added' };
 
 /** The named-section envelope `GET /api/home` answers with (issue #18). */
 const HOME_PAYLOAD: HomePayload = {
+  continuePlaylists: [],
   continueWatching: [],
   favorites: [],
   rows: [{ genre: 'Action', count: 3, movies: [] }],

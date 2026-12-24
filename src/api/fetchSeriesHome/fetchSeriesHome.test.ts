@@ -16,6 +16,7 @@ import { fetchSeriesHome } from './fetchSeriesHome';
 const PAYLOAD: SeriesHomePayload = {
   series: [makeSeries()],
   episodeCount: 9,
+  continuePlaylists: [],
   continueWatching: [],
 };
 

@@ -98,7 +98,7 @@ const twoFilms: Movie[] = [
 
 describe('MovieGrid: the sections', () => {
   it('asks GET /api/movies for the query the URL carries, not /api/home', async () => {
-    serve({ movies: twoFilms, continueWatching: [] });
+    serve({ movies: twoFilms, continuePlaylists: [], continueWatching: [] });
 
     renderGrid('/?q=die&sort=a-z');
     await heading();
@@ -117,6 +117,7 @@ describe('MovieGrid: the sections', () => {
         makeMovie({ id: 'm1', title: 'Die Hard', isFavorite: true }),
         makeMovie({ id: 'm2', title: 'Amelie' }),
       ],
+      continuePlaylists: [],
       continueWatching: [
         makeMovie({
           id: 'm2',
@@ -142,7 +143,7 @@ describe('MovieGrid: the sections', () => {
   });
 
   it('reads the count line in the plural', async () => {
-    serve({ movies: twoFilms, continueWatching: [] });
+    serve({ movies: twoFilms, continuePlaylists: [], continueWatching: [] });
 
     renderGrid();
 
@@ -150,7 +151,11 @@ describe('MovieGrid: the sections', () => {
   });
 
   it('reads one film in the singular', async () => {
-    serve({ movies: [twoFilms[0]], continueWatching: [] });
+    serve({
+      movies: [twoFilms[0]],
+      continuePlaylists: [],
+      continueWatching: [],
+    });
 
     renderGrid();
 
@@ -166,6 +171,7 @@ describe('MovieGrid: the Favorites row', () => {
         makeMovie({ id: 'm2', title: 'Amelie' }),
         makeMovie({ id: 'm3', title: 'Brazil', isFavorite: true }),
       ],
+      continuePlaylists: [],
       continueWatching: [],
     });
 
@@ -182,7 +188,7 @@ describe('MovieGrid: the Favorites row', () => {
     const movies = Array.from({ length: 17 }, (_, i) =>
       makeMovie({ id: `m${i}`, title: `Film ${i}`, isFavorite: true })
     );
-    serve({ movies, continueWatching: [] });
+    serve({ movies, continuePlaylists: [], continueWatching: [] });
 
     renderGrid();
 
@@ -195,7 +201,7 @@ describe('MovieGrid: the Favorites row', () => {
   });
 
   it('puts a film on the shelf the moment its heart is pressed in the grid', async () => {
-    serve({ movies: twoFilms, continueWatching: [] });
+    serve({ movies: twoFilms, continuePlaylists: [], continueWatching: [] });
 
     renderGrid();
     await heading();
@@ -214,7 +220,7 @@ describe('MovieGrid: the Favorites row', () => {
 
 describe('MovieGrid: opening a film', () => {
   it('opens the film’s page when its grid card is pressed', async () => {
-    serve({ movies: twoFilms, continueWatching: [] });
+    serve({ movies: twoFilms, continuePlaylists: [], continueWatching: [] });
 
     renderGrid();
     fireEvent.click(await screen.findByRole('button', { name: 'Amelie' }));
@@ -242,7 +248,7 @@ describe('MovieGrid: the faces', () => {
   });
 
   it('replaces the skeleton with the grid once the payload lands', async () => {
-    serve({ movies: twoFilms, continueWatching: [] });
+    serve({ movies: twoFilms, continuePlaylists: [], continueWatching: [] });
 
     renderGrid();
     await heading();
@@ -251,7 +257,7 @@ describe('MovieGrid: the faces', () => {
   });
 
   it('words an empty library as one, with no grid', async () => {
-    serve({ movies: [], continueWatching: [] });
+    serve({ movies: [], continuePlaylists: [], continueWatching: [] });
 
     renderGrid();
 
@@ -264,7 +270,7 @@ describe('MovieGrid: the faces', () => {
   });
 
   it('names the search that matched nothing', async () => {
-    serve({ movies: [], continueWatching: [] });
+    serve({ movies: [], continuePlaylists: [], continueWatching: [] });
 
     renderGrid('/?q=zzz');
 
@@ -277,7 +283,7 @@ describe('MovieGrid: the faces', () => {
   });
 
   it('words a filter that matched nothing as today', async () => {
-    serve({ movies: [], continueWatching: [] });
+    serve({ movies: [], continuePlaylists: [], continueWatching: [] });
 
     renderGrid('/?rating=8-10');
 
@@ -302,7 +308,7 @@ describe('MovieGrid: the faces', () => {
     fetchMock.mockResolvedValueOnce(serverErrorResponse());
     renderGrid();
     const retry = await screen.findByRole('button', { name: 'Retry' });
-    serve({ movies: twoFilms, continueWatching: [] });
+    serve({ movies: twoFilms, continuePlaylists: [], continueWatching: [] });
 
     fireEvent.click(retry);
 

@@ -5,6 +5,7 @@
  */
 
 import type { Genre, Movie } from './movie';
+import type { PlaylistContinueEntry } from './playlists';
 
 /**
  * The **wire's** sort vocabulary: every order a URL may name, a route will
@@ -219,6 +220,12 @@ export interface HomeRow {
  */
 export interface HomePayload {
   continueWatching: Movie[];
+  /**
+   * The started playlists not **Removed from Continue**, last played first, on
+   * top of the row's cap. A search narrows them by name; a **Rating band**
+   * leaves them out.
+   */
+  continuePlaylists: PlaylistContinueEntry[];
   favorites: Movie[];
   rows: HomeRow[];
   /**
@@ -239,6 +246,8 @@ export interface HomePayload {
 export interface MovieGridPayload {
   movies: Movie[];
   continueWatching: Movie[];
+  /** The started playlists, as {@link HomePayload}'s. */
+  continuePlaylists: PlaylistContinueEntry[];
 }
 
 /**

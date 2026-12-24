@@ -121,6 +121,7 @@ describe('GET /api/series/rows', () => {
     expect(response.status).toBe(200);
     const body = (await response.json()) as RowsBody;
     expect(Object.keys(body).sort()).toEqual([
+      'continuePlaylists',
       'continueWatching',
       'favorites',
       'other',

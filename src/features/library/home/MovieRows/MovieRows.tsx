@@ -70,6 +70,7 @@ export function MovieRows() {
     query,
     rows,
     continueWatching,
+    continuePlaylists,
     favorites,
     other,
     retry,
@@ -95,6 +96,16 @@ export function MovieRows() {
     );
   }
 
+  const openMovie = (id: string) => navigate(moviePath(id));
+  const continueRow = (
+    <ContinueRow
+      playlists={continuePlaylists}
+      movies={continueWatching}
+      onOpenMovie={openMovie}
+      onRemove={removeFromContinue}
+    />
+  );
+
   // Every section, as the cards it actually draws: one list, in the order the
   // screen draws them, rather than a term per section in a growing chain.
   //
@@ -105,6 +116,9 @@ export function MovieRows() {
   // length there once read a populated library off a shelf with nothing on it,
   // skipped all three messages, and left the screen blank (74). Any future
   // section rendering a derived view of its data joins the same rule.
+  //
+  // A started playlist is no title, so it is not one of them: its card is drawn
+  // above whichever message speaks of the titles.
   const drawn = [
     rows,
     continueWatching,
@@ -119,10 +133,13 @@ export function MovieRows() {
   if (drawn.every((section) => section.length === 0)) {
     if (search !== undefined) {
       return (
-        <LoadMessage
-          title="Nothing here"
-          body={`No movies match “${search}”. Try a different search or genre.`}
-        />
+        <>
+          {continueRow}
+          <LoadMessage
+            title="Nothing here"
+            body={`No movies match “${search}”. Try a different search or genre.`}
+          />
+        </>
       );
     }
 
@@ -136,14 +153,15 @@ export function MovieRows() {
     }
 
     return (
-      <LoadMessage
-        title="Your library is empty"
-        body="Add a movie to start filling your shelves."
-      />
+      <>
+        {continueRow}
+        <LoadMessage
+          title="Your library is empty"
+          body="Add a movie to start filling your shelves."
+        />
+      </>
     );
   }
-
-  const openMovie = (id: string) => navigate(moviePath(id));
 
   // The order the rows are actually in, carried to the genre page by
   // `genrePath`, which spells it the way that page reads it back. It comes from
@@ -155,11 +173,7 @@ export function MovieRows() {
 
   return (
     <>
-      <ContinueRow
-        movies={continueWatching}
-        onOpenMovie={openMovie}
-        onRemove={removeFromContinue}
-      />
+      {continueRow}
       <FavoritesRow
         movies={favorites}
         onOpenMovie={openMovie}

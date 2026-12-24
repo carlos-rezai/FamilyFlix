@@ -170,6 +170,7 @@ function answer(url: string, init?: RequestInit): Promise<Response> {
     const shelf = narrowed(MOVIES, params);
     const { rows } = rowsOf(shelf);
     const payload: HomePayload = {
+      continuePlaylists: [],
       continueWatching: [],
       favorites: shelf.map((e) => e.item).filter((m) => m.isFavorite),
       rows: rows.map(({ genre, count, items }) => ({
@@ -184,6 +185,7 @@ function answer(url: string, init?: RequestInit): Promise<Response> {
   if (path === '/api/movies') {
     const payload: MovieGridPayload = {
       movies: narrowed(MOVIES, params).map((e) => e.item),
+      continuePlaylists: [],
       continueWatching: [],
     };
     return Promise.resolve(okResponse(payload));
@@ -193,6 +195,7 @@ function answer(url: string, init?: RequestInit): Promise<Response> {
     const payload: SeriesHomePayload = {
       series,
       episodeCount: series.length * 10,
+      continuePlaylists: [],
       continueWatching: [],
     };
     return Promise.resolve(okResponse(payload));
@@ -211,6 +214,7 @@ function answer(url: string, init?: RequestInit): Promise<Response> {
           ? null
           : { genre: '', count: other.count, series: other.items },
       favorites: shelf.map((e) => e.item).filter((s) => s.isFavorite),
+      continuePlaylists: [],
       continueWatching: [],
     };
     return Promise.resolve(okResponse(payload));

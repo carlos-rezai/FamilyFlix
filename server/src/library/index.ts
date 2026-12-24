@@ -733,7 +733,8 @@ export function createSqliteStorage(dbPath: string): LibraryStorage {
   const reader = createMovieReader(db);
   const leadGenreOnly = () => settingsRepository.settings().leadGenreOnly;
   const browse = createBrowse(db, reader, tmdbRatings, leadGenreOnly);
-  const home = createHome(browse);
+  const playlists = createPlaylists(db);
+  const home = createHome(browse, playlists);
   const genre = createGenre(browse);
   const write = createWrite(db, reader);
   const watch = createWatch(db);
@@ -746,7 +747,8 @@ export function createSqliteStorage(dbPath: string): LibraryStorage {
     db,
     seriesReader,
     tmdbRatings,
-    leadGenreOnly
+    leadGenreOnly,
+    playlists
   );
   const seriesWrite = createSeriesWrite(db, seriesReader);
   const seriesCuration = createSeriesCuration(db);
@@ -758,7 +760,6 @@ export function createSqliteStorage(dbPath: string): LibraryStorage {
   const unmeasured = createUnmeasuredVideos(db);
   const held = createHeldArt(db);
   const fills = createFillRecords(db);
-  const playlists = createPlaylists(db);
   const { touch, folderOfTitle, onTitle, beforeTitle, onEpisode } = changes;
 
   return {

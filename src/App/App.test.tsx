@@ -195,6 +195,7 @@ beforeEach(() => {
     if (url.includes('/api/home')) {
       // The named-section envelope (issue #18); routing reads only `rows`.
       const payload: HomePayload = {
+        continuePlaylists: [],
         continueWatching: [],
         favorites: [],
         rows: homeRows(),
@@ -823,6 +824,7 @@ describe('App — a typed title becomes a row on the home screen', () => {
 
       if (url.includes('/api/home')) {
         const payload: HomePayload = {
+          continuePlaylists: [],
           continueWatching: [],
           favorites: [],
           rows: [{ genre: 'Action', count: library.length, movies: library }],
@@ -984,6 +986,7 @@ describe('App — a film filed under two genres reaches both rows', () => {
 
       if (url.includes('/api/home')) {
         const payload: HomePayload = {
+          continuePlaylists: [],
           continueWatching: [],
           favorites: [],
           rows: rowsFrom(library),
@@ -1777,6 +1780,7 @@ describe('App — the series page', () => {
         const payload: SeriesHomePayload = {
           series: SERIES,
           episodeCount: 0,
+          continuePlaylists: [],
           continueWatching: [],
         };
         return Promise.resolve(okResponse(payload));
@@ -2055,6 +2059,7 @@ describe('App: the launch on the Start tab', () => {
         const payload: SeriesHomePayload = {
           series: SERIES,
           episodeCount: 0,
+          continuePlaylists: [],
           continueWatching: [],
         };
         return Promise.resolve(okResponse(payload));

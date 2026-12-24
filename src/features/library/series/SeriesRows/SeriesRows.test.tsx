@@ -322,6 +322,7 @@ const EMPTY: SeriesRowsPayload = {
   rows: [],
   other: null,
   favorites: [],
+  continuePlaylists: [],
   continueWatching: [],
 };
 
@@ -423,6 +424,7 @@ describe('SeriesRows: one heart across rows and shelf', () => {
     ],
     other: null,
     favorites: [],
+    continuePlaylists: [],
     continueWatching: [],
   };
 

@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto';
 
 import type {
+  LibraryQuery,
   NewPlaylist,
   Playlist,
   PlaylistArt,
+  PlaylistContinueEntry,
   PlaylistCursor,
   PlaylistDetail,
   PlaylistItem,
@@ -11,6 +13,7 @@ import type {
   PlaylistItemsAnswer,
   PlaylistSummary,
 } from '@/types';
+import { playlistCursorOf } from '@/utils/playlistCursorOf/playlistCursorOf';
 import { playlistItemKey } from '@/utils/playlistItemKey/playlistItemKey';
 import type { SqliteDatabase } from '../../db';
 import {
@@ -49,6 +52,13 @@ export type PlaylistRenaming =
 /** The playlists slice: the household's named, ordered lists of titles. */
 export interface PlaylistsRepository {
   listPlaylists(): PlaylistSummary[];
+  /**
+   * The **Continue Watching row**'s playlists: those whose **Playlist cursor**
+   * is in their queue and that are not **Removed from Continue**, last played
+   * first. The query's search narrows them by name, as the Playlists tab's
+   * does; a **Rating band** leaves none, since a playlist has no rating.
+   */
+  continuePlaylists(query: LibraryQuery): PlaylistContinueEntry[];
   getPlaylist(id: string): PlaylistDetail | null;
   addPlaylist(input: NewPlaylist): PlaylistMaking;
   /**
@@ -178,6 +188,13 @@ export function createPlaylists(db: SqliteDatabase): PlaylistsRepository {
   // `rowid` settles two made in one millisecond.
   const selectAll = db.prepare(
     `SELECT ${columns} FROM playlists ORDER BY created_at, rowid`
+  );
+  // A removal lasts until the playlist is next played.
+  const selectContinue = db.prepare(
+    `SELECT ${columns} FROM playlists
+     WHERE cursor_item_key IS NOT NULL
+       AND (continue_removed_at IS NULL OR last_played_at > continue_removed_at)
+     ORDER BY last_played_at DESC, rowid`
   );
   const selectOne = db.prepare(`SELECT ${columns} FROM playlists WHERE id = ?`);
   // Season 0 counts as any season does, as on the series page. A `SUM` passes
@@ -323,6 +340,26 @@ export function createPlaylists(db: SqliteDatabase): PlaylistsRepository {
     return row === undefined ? null : toDetail(row);
   }
 
+  /** `null` for a playlist whose cursor isn't in its queue: not started. */
+  function toContinueEntry(row: PlaylistRow): PlaylistContinueEntry | null {
+    const { playlist, collage, queue } = toDetail(row);
+    const { id, name, cursor } = playlist;
+    const index = queue.findIndex((entry) => {
+      const { itemKey, episodeId } = playlistCursorOf(entry);
+      return itemKey === cursor?.itemKey && episodeId === cursor.episodeId;
+    });
+    return index === -1
+      ? null
+      : {
+          id,
+          name,
+          collage,
+          current: queue[index],
+          position: index + 1,
+          total: queue.length,
+        };
+  }
+
   function insertItems(id: string, items: PlaylistItemRef[]): void {
     items.forEach((item, position) => {
       insertItem.run(
@@ -435,6 +472,15 @@ export function createPlaylists(db: SqliteDatabase): PlaylistsRepository {
   return {
     listPlaylists() {
       return (selectAll.all() as PlaylistRow[]).map(toSummary);
+    },
+    continuePlaylists({ search = '', ratingBand }) {
+      if (ratingBand !== undefined) {
+        return [];
+      }
+      const term = folded(search.trim());
+      return (selectContinue.all() as PlaylistRow[])
+        .filter(({ name }) => folded(name).includes(term))
+        .flatMap((row) => toContinueEntry(row) ?? []);
     },
     getPlaylist,
     addPlaylist(input) {

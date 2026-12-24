@@ -75,6 +75,7 @@ beforeEach(() => {
     }
     if (url.includes('/api/home')) {
       const payload: HomePayload = {
+        continuePlaylists: [],
         continueWatching: [],
         favorites: [],
         rows: [{ genre: 'Action', count: 1, movies: [NORTHWIND] }],

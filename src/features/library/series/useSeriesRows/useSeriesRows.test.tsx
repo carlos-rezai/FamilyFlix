@@ -47,6 +47,7 @@ function makeSeries(overrides: Partial<Series> = {}): Series {
 
 /** `Lantern Road` on the shelf; `Northwind` and `Comet Season` in rows. */
 const ROWS_PAYLOAD: SeriesRowsPayload = {
+  continuePlaylists: [],
   continueWatching: [],
   favorites: [
     makeSeries({ id: 'f2', title: 'Lantern Road', isFavorite: true }),

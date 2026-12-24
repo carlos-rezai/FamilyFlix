@@ -61,10 +61,15 @@ const FILM = makeMovie({
   genres: [{ id: 'g1', name: 'Action' }],
 });
 
-const GRID: MovieGridPayload = { movies: [FILM], continueWatching: [] };
+const GRID: MovieGridPayload = {
+  movies: [FILM],
+  continuePlaylists: [],
+  continueWatching: [],
+};
 
 const HOME: HomePayload = {
   rows: [{ genre: 'Action', count: 1, movies: [FILM] }],
+  continuePlaylists: [],
   continueWatching: [],
   favorites: [],
   other: null,
@@ -75,6 +80,7 @@ const SHOW = makeSeries({ id: 's1', title: 'Harbor & Vine' });
 const SERIES_HOME: SeriesHomePayload = {
   series: [SHOW],
   episodeCount: 1,
+  continuePlaylists: [],
   continueWatching: [],
 };
 

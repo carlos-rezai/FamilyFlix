@@ -110,6 +110,7 @@ function answer(requested: string, init?: RequestInit): Promise<Response> {
   }
   if (path === '/api/home') {
     const payload: HomePayload = {
+      continuePlaylists: [],
       continueWatching: [],
       favorites: [],
       rows: rowsOf(MOVIES).map(({ genre, count, items }) => ({
@@ -124,6 +125,7 @@ function answer(requested: string, init?: RequestInit): Promise<Response> {
   if (path === '/api/movies') {
     const payload: MovieGridPayload = {
       movies: MOVIES.map((e) => e.item),
+      continuePlaylists: [],
       continueWatching: [],
     };
     return Promise.resolve(okResponse(payload));
@@ -132,6 +134,7 @@ function answer(requested: string, init?: RequestInit): Promise<Response> {
     const payload: SeriesHomePayload = {
       series: SERIES.map((e) => e.item),
       episodeCount: SERIES.length * 10,
+      continuePlaylists: [],
       continueWatching: [],
     };
     return Promise.resolve(okResponse(payload));
@@ -145,6 +148,7 @@ function answer(requested: string, init?: RequestInit): Promise<Response> {
       })),
       other: null,
       favorites: [],
+      continuePlaylists: [],
       continueWatching: [],
     };
     return Promise.resolve(okResponse(payload));

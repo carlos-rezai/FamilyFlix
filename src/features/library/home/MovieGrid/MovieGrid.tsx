@@ -12,6 +12,7 @@ import { SkeletonGrid } from '../../SkeletonGrid/SkeletonGrid';
 import { useBrowseLoad } from '@/hooks/useBrowseLoad/useBrowseLoad';
 import { useSettledLibraryQuery } from '../../useSettledLibraryQuery/useSettledLibraryQuery';
 import { useOptimisticSave } from '../../useOptimisticSave/useOptimisticSave';
+import { usePlaylistContinueCards } from '../../usePlaylistContinueCards/usePlaylistContinueCards';
 import { withFavoriteInList } from '../../withFavorite/withFavorite';
 import { view } from '../../view/view';
 import { ContinueRow } from '../ContinueRow/ContinueRow';
@@ -73,6 +74,7 @@ export function MovieGrid() {
     [cards]
   );
   const continueRow = useMovieContinueRow(data?.continueWatching, retry);
+  const continuePlaylists = usePlaylistContinueCards(data?.continuePlaylists);
 
   if (status === 'error') {
     return (
@@ -88,12 +90,26 @@ export function MovieGrid() {
     return <SkeletonGrid label="Loading your library" />;
   }
 
+  const openMovie = (id: string) => navigate(moviePath(id));
+  const row = (
+    <ContinueRow
+      playlists={continuePlaylists}
+      movies={continueRow.cards}
+      onOpenMovie={openMovie}
+      onRemove={continueRow.remove}
+    />
+  );
+
+  // The messages speak of films: a started playlist's card is drawn above them.
   if (data.movies.length === 0 && query.search !== undefined) {
     return (
-      <LoadMessage
-        title="Nothing here"
-        body={`No movies match “${query.search}”. Try a different search or genre.`}
-      />
+      <section>
+        {row}
+        <LoadMessage
+          title="Nothing here"
+          body={`No movies match “${query.search}”. Try a different search or genre.`}
+        />
+      </section>
     );
   }
 
@@ -108,22 +124,19 @@ export function MovieGrid() {
 
   if (data.movies.length === 0) {
     return (
-      <LoadMessage
-        title="Your library is empty"
-        body="Add a movie to start filling your shelves."
-      />
+      <section>
+        {row}
+        <LoadMessage
+          title="Your library is empty"
+          body="Add a movie to start filling your shelves."
+        />
+      </section>
     );
   }
 
-  const openMovie = (id: string) => navigate(moviePath(id));
-
   return (
     <section>
-      <ContinueRow
-        movies={continueRow.cards}
-        onOpenMovie={openMovie}
-        onRemove={continueRow.remove}
-      />
+      {row}
       <FavoritesRow
         movies={favoriteCards}
         onOpenMovie={openMovie}

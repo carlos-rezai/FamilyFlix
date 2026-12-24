@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { openDatabase, type SqliteDatabase } from '..';
 import { VIDEO_QUALITIES, type VideoQuality } from '@/types';
+import { createPlaylists } from '../../library/playlists/playlists';
 import { createSeriesReader } from '../../library/series/read/read';
 import { createSeriesBrowse } from '../../library/series/browse/browse';
 import { createSeriesWrite } from '../../library/series/write/write';
@@ -39,7 +40,8 @@ describe('seedSeries', () => {
       db,
       createSeriesReader(db),
       () => false,
-      () => false
+      () => false,
+      createPlaylists(db)
     ).getSeriesHome();
 
   it('writes every mock series and episode, with a video behind each', () => {
@@ -162,7 +164,8 @@ describe('seedSeries — the Series quality', () => {
       db,
       reader,
       () => false,
-      () => false
+      () => false,
+      createPlaylists(db)
     )
       .getSeriesHome()
       .series.map((series) => {

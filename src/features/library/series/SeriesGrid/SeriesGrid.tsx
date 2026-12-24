@@ -17,6 +17,7 @@ import {
 import { useBrowseLoad } from '@/hooks/useBrowseLoad/useBrowseLoad';
 import { useSettledLibraryQuery } from '../../useSettledLibraryQuery/useSettledLibraryQuery';
 import { useOptimisticSave } from '../../useOptimisticSave/useOptimisticSave';
+import { usePlaylistContinueCards } from '../../usePlaylistContinueCards/usePlaylistContinueCards';
 import { withFavoriteInList } from '../../withFavorite/withFavorite';
 import { seriesCardView } from '../seriesCardView/seriesCardView';
 import { useSeriesContinueRow } from '../useSeriesContinueRow/useSeriesContinueRow';
@@ -90,6 +91,7 @@ export function SeriesGrid() {
     [cards]
   );
   const continueRow = useSeriesContinueRow(data?.continueWatching, retry);
+  const continuePlaylists = usePlaylistContinueCards(data?.continuePlaylists);
 
   if (status === 'error') {
     return (
@@ -105,12 +107,25 @@ export function SeriesGrid() {
     return null;
   }
 
+  const row = (
+    <ContinueRow
+      playlists={continuePlaylists}
+      movies={continueRow.cards}
+      onOpenMovie={(id) => navigate(episodePlayPath(id))}
+      onRemove={continueRow.remove}
+    />
+  );
+
+  // The message speaks of series: a started playlist's card is drawn above it.
   if (data.series.length === 0 && query.search !== undefined) {
     return (
-      <LoadMessage
-        title="Nothing here"
-        body={`No series match “${query.search}”.`}
-      />
+      <section>
+        {row}
+        <LoadMessage
+          title="Nothing here"
+          body={`No series match “${query.search}”.`}
+        />
+      </section>
     );
   }
 
@@ -125,11 +140,7 @@ export function SeriesGrid() {
 
   return (
     <section>
-      <ContinueRow
-        movies={continueRow.cards}
-        onOpenMovie={(id) => navigate(episodePlayPath(id))}
-        onRemove={continueRow.remove}
-      />
+      {row}
       <FavoritesRow
         movies={favoriteCards}
         onOpenMovie={(id) => navigate(seriesPath(id))}

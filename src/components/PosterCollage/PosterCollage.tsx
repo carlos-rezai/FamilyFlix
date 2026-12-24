@@ -6,6 +6,8 @@ import { Root, Tile } from './PosterCollage.styles';
 export interface PosterCollageProps {
   /** One to four titles, in order. */
   tiles: PosterCollageTile[];
+  /** Each poster is a **Lazy poster**: a card in a long grid sets it. */
+  lazy?: boolean;
 }
 
 /**
@@ -14,21 +16,34 @@ export interface PosterCollageProps {
  * its **Gradient fallback**, without the Wordmark. Decorative: the card it
  * stands on is named.
  */
-export function PosterCollage({ tiles }: PosterCollageProps) {
+export function PosterCollage({ tiles, lazy = false }: PosterCollageProps) {
   return (
     <Root $count={tiles.length}>
       {tiles.map((tile, index) => (
         <Tile key={index} $index={index} $count={tiles.length}>
-          <TilePoster tile={tile} />
+          <TilePoster tile={tile} lazy={lazy} />
         </Tile>
       ))}
     </Root>
   );
 }
 
-function TilePoster({ tile }: { tile: PosterCollageTile }) {
+function TilePoster({
+  tile,
+  lazy,
+}: {
+  tile: PosterCollageTile;
+  lazy: boolean;
+}) {
   const { url, onError } = useImageFallback(tile.posterUrl);
   return (
-    <Artwork url={url} image lazy g1={tile.g1} g2={tile.g2} onError={onError} />
+    <Artwork
+      url={url}
+      image
+      lazy={lazy}
+      g1={tile.g1}
+      g2={tile.g2}
+      onError={onError}
+    />
   );
 }

@@ -17,6 +17,7 @@ import {
 
 /** One movie per row, so "the favorite in Action" is never ambiguous. */
 const HOME_PAYLOAD: HomePayload = {
+  continuePlaylists: [],
   continueWatching: [],
   favorites: [],
   rows: [
@@ -42,6 +43,7 @@ const HOME_PAYLOAD: HomePayload = {
  * builds it.
  */
 const STARTED_PAYLOAD: HomePayload = {
+  continuePlaylists: [],
   continueWatching: [
     makeMovie({
       id: 'a1',
@@ -60,6 +62,7 @@ const STARTED_PAYLOAD: HomePayload = {
  * isn't — so the mapped tiles cover both shapes of resume label.
  */
 const IN_PROGRESS_PAYLOAD: HomePayload = {
+  continuePlaylists: [],
   continueWatching: [
     makeMovie({
       id: 'a1',
@@ -87,6 +90,7 @@ const IN_PROGRESS_PAYLOAD: HomePayload = {
  * untagged, so the section carries a movie no genre row does.
  */
 const FAVORITES_PAYLOAD: HomePayload = {
+  continuePlaylists: [],
   continueWatching: [],
   favorites: [
     makeMovie({ id: 'a1', title: 'Northwind', isFavorite: true }),
@@ -108,6 +112,7 @@ const FAVORITES_PAYLOAD: HomePayload = {
  * about two spellings of it. `f2` is untagged — it reaches the shelf and no row.
  */
 const SHELF_PAYLOAD: HomePayload = {
+  continuePlaylists: [],
   continueWatching: [],
   favorites: [
     makeMovie({ id: 'a1', title: 'Northwind', isFavorite: true }),
@@ -137,6 +142,7 @@ const SHELF_PAYLOAD: HomePayload = {
 
 /** The same movie tagged with two genres — it earns a card in both rows. */
 const SHARED_MOVIE_PAYLOAD: HomePayload = {
+  continuePlaylists: [],
   continueWatching: [],
   favorites: [],
   rows: [
@@ -397,6 +403,7 @@ describe('useMovieRows — loading the library', () => {
 describe('useMovieRows — the settled query', () => {
   /** The same library narrowed by a search: Action matched nothing and was dropped. */
   const NARROWED_PAYLOAD: HomePayload = {
+    continuePlaylists: [],
     continueWatching: [],
     favorites: [],
     rows: [
@@ -929,6 +936,7 @@ describe('useMovieRows — one heart, two sections', () => {
 describe('useMovieRows — the sort order', () => {
   /** The same library the other way up, as a sorted request would answer it. */
   const SORTED_PAYLOAD: HomePayload = {
+    continuePlaylists: [],
     continueWatching: [],
     favorites: [],
     rows: [
@@ -1081,6 +1089,7 @@ describe('useMovieRows — a held ?genre=', () => {
 describe('useMovieRows: the Rating band', () => {
   /** The library narrowed to what is well rated, as a filtered request answers it. */
   const HIGHLY_RATED_PAYLOAD: HomePayload = {
+    continuePlaylists: [],
     continueWatching: [],
     favorites: [],
     rows: [
@@ -1219,6 +1228,7 @@ describe('useMovieRows: the Rating band', () => {
  * card there for the flag to flip.
  */
 const ROW_HEART_PAYLOAD: HomePayload = {
+  continuePlaylists: [],
   continueWatching: [],
   favorites: [
     makeMovie({
@@ -1256,6 +1266,7 @@ const ROW_HEART_PAYLOAD: HomePayload = {
  * it, so the reload is visible as the shelf changing order.
  */
 const ROW_HEART_SAVED_PAYLOAD: HomePayload = {
+  continuePlaylists: [],
   continueWatching: [],
   favorites: [
     ROW_HEART_PAYLOAD.favorites[0],

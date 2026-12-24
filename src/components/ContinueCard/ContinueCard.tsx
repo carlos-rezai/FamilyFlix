@@ -4,11 +4,14 @@ import { CloseIcon, PlayIcon, ProgressBar } from '@/primitives';
 import type { ContinueCardMovie } from '@/types';
 import { useImageFallback } from '@/hooks/useImageFallback/useImageFallback';
 import { openOnKey, stopActivationKey } from '@/utils';
+import { PlaylistTag } from '../PlaylistTag/PlaylistTag';
+import { PosterCollage } from '../PosterCollage/PosterCollage';
 import {
   Root,
   Tile,
   Art,
   Scrim,
+  TagCorner,
   TextWrap,
   Title,
   ResumeLabel,
@@ -26,7 +29,10 @@ export interface ContinueCardProps {
    * _Remove_.
    */
   editing?: boolean;
-  /** Take the title out of the row. Only raised while `editing`. */
+  /**
+   * Take the title out of the row. Only raised while `editing`; without it the
+   * card has no _Remove_.
+   */
   onRemove?: () => void;
   /** _Remove_ itself, for the row to focus. */
   removeRef?: Ref<HTMLButtonElement>;
@@ -38,6 +44,9 @@ export interface ContinueCardProps {
  * resume label, a 4px accent progress track pinned to the bottom edge, and a
  * play badge top-right. No favorite control. Presentational: the label and
  * percent arrive ready-made on the `ContinueCardMovie`.
+ *
+ * A started playlist's card draws its **Poster collage** in the poster's place,
+ * with no Wordmark, and wears the **Playlist tag**.
  *
  * The root is a `div` with the button role, a tab stop and `openOnKey`, as
  * `PosterCard`'s is, because a `<button>` can't hold another button. It is
@@ -85,15 +94,24 @@ export function ContinueCard({
   return (
     <Root {...opening} $editing={editing}>
       <Tile $editing={editing}>
-        <Art
-          url={posterUrl}
-          poster
-          image
-          g1={movie.g1}
-          g2={movie.g2}
-          onError={onError}
-        />
+        {movie.playlist ? (
+          <PosterCollage tiles={movie.collage ?? []} />
+        ) : (
+          <Art
+            url={posterUrl}
+            poster
+            image
+            g1={movie.g1}
+            g2={movie.g2}
+            onError={onError}
+          />
+        )}
         <Scrim />
+        {movie.playlist && (
+          <TagCorner>
+            <PlaylistTag />
+          </TagCorner>
+        )}
         <TextWrap>
           <Title>{movie.title}</Title>
           <ResumeLabel>{movie.resumeLabel}</ResumeLabel>
@@ -101,7 +119,7 @@ export function ContinueCard({
         <TrackWrap>
           <ProgressBar percent={movie.progress} height={4} track={false} />
         </TrackWrap>
-        {editing ? (
+        {editing && onRemove && (
           <RemoveButton
             ref={removeRef}
             label={`Remove “${movie.title}” from Continue Watching`}
@@ -112,7 +130,8 @@ export function ContinueCard({
           >
             <CloseIcon size={18} />
           </RemoveButton>
-        ) : (
+        )}
+        {!editing && (
           <PlayBadge>
             <PlayIcon size={16} />
           </PlayBadge>

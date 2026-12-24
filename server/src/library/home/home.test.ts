@@ -1167,6 +1167,7 @@ describe('library: getHome Other row', () => {
     expect(home.other).toBeNull();
     expect(Object.keys(home)).toEqual([
       'continueWatching',
+      'continuePlaylists',
       'favorites',
       'rows',
       'other',

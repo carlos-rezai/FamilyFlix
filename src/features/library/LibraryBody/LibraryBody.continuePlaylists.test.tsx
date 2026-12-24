@@ -12,6 +12,7 @@ import {
   continueRow,
   removeFromContinue,
 } from '@/test-support/continueRemoval/continueRemoval';
+import { comesBefore } from '@/test-support/comesBefore/comesBefore';
 import { okResponse } from '@/test-support/fakeResponse/fakeResponse';
 import { LocationProbe, url } from '@/test-support/LocationProbe/LocationProbe';
 import { makeDisplayPreferenceApi } from '@/test-support/makeDisplayPreferenceApi/makeDisplayPreferenceApi';
@@ -229,6 +230,55 @@ describe.each(BODIES)('Continue Watching’s playlists: $body', (body) => {
     );
 
     expect(await card('Friday family night')).toBeDefined();
+  });
+
+  it('says Nothing here below a playlist only its name brought up', async () => {
+    const joint = body.tab.includes('?') ? '&' : '?';
+    renderBody(
+      body,
+      { continuePlaylists: [FRIDAY] },
+      `${body.tab}${joint}q=friday`
+    );
+
+    const friday = await card('Friday family night');
+    expect(comesBefore(friday, screen.getByText('Nothing here'))).toBe(true);
+  });
+
+  it('says what an empty library says below a playlist', async () => {
+    renderBody(body, { continuePlaylists: [FRIDAY] });
+
+    const friday = await card('Friday family night');
+    const said = screen.getByText(
+      body.tab === '/' ? 'Your library is empty' : '0 series · 0 episodes'
+    );
+    expect(comesBefore(friday, said)).toBe(true);
+  });
+
+  it('draws no Edit over playlists alone', async () => {
+    renderBody(body, { continuePlaylists: [SUNDAY, FRIDAY] });
+
+    await card('Sunday');
+    expect(
+      screen.queryByRole('button', { name: /editing|Edit Continue/i })
+    ).toBeNull();
+  });
+
+  it('ends Continue edit when the last title goes', async () => {
+    renderBody(body, {
+      continuePlaylists: [SUNDAY],
+      continueWatching: [body.started[0]],
+    });
+    await removeFromContinue(body.cards[0]);
+
+    // The playlist's card opens again, and nothing offers to edit it.
+    expect(await card('Sunday')).toBeDefined();
+    expect(screen.queryByText(/^Remove titles from this row/)).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: /editing|Edit Continue/i })
+    ).toBeNull();
+    await screen.findByText(
+      `Removed “${body.cards[0]}” from Continue Watching.`
+    );
   });
 
   it('says Nothing here under a search that leaves no playlist either', async () => {

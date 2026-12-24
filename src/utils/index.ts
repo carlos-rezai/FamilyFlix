@@ -49,6 +49,7 @@ export { toGenreQueryParams } from './toGenreQueryParams/toGenreQueryParams';
 export { moviePath } from './moviePath/moviePath';
 export { seriesPath } from './seriesPath/seriesPath';
 export { seriesTabPath } from './seriesTabPath/seriesTabPath';
+export { collageTiles } from './collageTiles/collageTiles';
 export { playlistCursorOf } from './playlistCursorOf/playlistCursorOf';
 export { playlistPath } from './playlistPath/playlistPath';
 export {

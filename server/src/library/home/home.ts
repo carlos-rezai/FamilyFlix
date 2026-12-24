@@ -8,6 +8,7 @@ import {
   type MovieGridPayload,
 } from '@/types';
 import type { Browse } from '../browse/browse';
+import type { PlaylistsRepository } from '../playlists/playlists';
 
 /**
  * How many movies a single home section carries — a genre row, the continue
@@ -89,10 +90,16 @@ export interface Home {
  * from `listGenres()`, so "View all {count}" keeps reporting the genre's
  * unfiltered total however far the query narrows the row.
  *
+ * `continuePlaylists` are the playlists slice's to choose and to narrow; they
+ * come on top of the cap, and cost the continue section none of its movies.
+ *
  * Aggregating here keeps the home a single call for the route to serve, instead
  * of leaving the client to fan out a request per section.
  */
-export function createHome(browse: Browse): Home {
+export function createHome(
+  browse: Browse,
+  { continuePlaylists }: Pick<PlaylistsRepository, 'continuePlaylists'>
+): Home {
   function listRows(query: LibraryQuery): HomeRow[] {
     return browse
       .listGenres()
@@ -163,6 +170,7 @@ export function createHome(browse: Browse): Home {
       // obeying Sort. Both take their *filters* from the same query either way;
       // see this module's contract above.
       continueWatching: listSection(query, 'continueOnly', CONTINUE_SORT),
+      continuePlaylists: continuePlaylists(query),
       favorites: listSection(query, 'favoritesOnly', query.sort),
       rows: listRows(query),
       other: listOther(query),
@@ -178,6 +186,7 @@ export function createHome(browse: Browse): Home {
     return {
       movies: browse.listMovies(query),
       continueWatching: listSection(query, 'continueOnly', CONTINUE_SORT),
+      continuePlaylists: continuePlaylists(query),
     };
   }
 
