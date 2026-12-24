@@ -22,10 +22,7 @@ import { createApiRouter } from '.';
 import { createEnrichment } from '../enrichment/createEnrichment/createEnrichment';
 import { createImporter } from '../import-export/createImporter/createImporter';
 import { createLayoutFill } from '../import-export/createLayoutFill/createLayoutFill';
-import {
-  createRelocate,
-  type Relocate,
-} from '../import-export/createRelocate/createRelocate';
+import { createRelocate } from '../import-export/createRelocate/createRelocate';
 import { createSqliteStorage, type LibraryStorage } from '../library';
 import { createMedia, type Media } from '../media/createMedia/createMedia';
 import { createPlayback } from '../playback/createPlayback/createPlayback';
@@ -58,7 +55,8 @@ const LINKED_FILM = 'Die Hard (1988)/Die.Hard.1988.1080p.mp4';
 /**
  * A fresh library behind a listening API, listing one folder, `D/root`, with
  * Die Hard linked in it. Nothing is on either drive until `plugIn`. The look is
- * the real one, its one candidate `E/root`, and `looks()` counts it.
+ * the real one, its one candidate `E/root`, and `looks()` counts the times it
+ * asks where a folder may be now.
  */
 function freshApi({
   media: mediaSeam = (real) => real,
@@ -94,18 +92,15 @@ function freshApi({
     librarySheet: idleLibrarySheet(),
   });
 
+  let looks = 0;
   const relocate = createRelocate({
     storage,
     mediaPath,
-    candidatePaths: (path) => (path === library ? [moved] : []),
-  });
-  let looks = 0;
-  const counted: Relocate = {
-    lookForMoved: () => {
+    candidatePaths: (path) => {
       looks += 1;
-      return relocate.lookForMoved();
+      return path === library ? [moved] : [];
     },
-  };
+  });
 
   const app = express();
   app.use(
@@ -132,7 +127,7 @@ function freshApi({
       }),
       layoutFill,
       idleFrameFill(),
-      counted
+      relocate
     )
   );
   const server = app.listen(0);
