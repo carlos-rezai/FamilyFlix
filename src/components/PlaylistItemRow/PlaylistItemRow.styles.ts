@@ -1,12 +1,13 @@
 import styled, { css } from 'styled-components';
 
-import { IconButton } from '@/primitives';
 import {
   cardFocus,
   cardLift,
 } from '@/styles/interactionStates/interactionStates';
+import { hungMenu } from '../hungMenu.styles';
 import { Menu } from '../Menu/Menu';
-import { Panel } from '../Menu/Menu.styles';
+
+export { MoreButton } from '../hungMenu.styles';
 
 /**
  * The row while its menu is open, as the Episode row's: the lift held off, so
@@ -121,16 +122,5 @@ export const Controls = styled.div`
 
 /** The ⋯'s menu: 240px at least, 6px under it. */
 export const RowMenu = styled(Menu)`
-  ${Panel} {
-    top: calc(100% + 6px);
-    min-width: 240px;
-  }
-`;
-
-/** The ⋯, filled while its menu is open. */
-export const MoreButton = styled(IconButton)`
-  &[aria-expanded='true'] {
-    background: ${({ theme }) => theme.colors.surface};
-    color: ${({ theme }) => theme.colors.textDim};
-  }
+  ${hungMenu('240px')}
 `;

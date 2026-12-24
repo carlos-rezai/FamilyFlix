@@ -1,9 +1,10 @@
 import styled from 'styled-components';
 
 import { Menu } from '@/components';
-import { Panel } from '@/components/Menu/Menu.styles';
-import { IconButton } from '@/primitives';
+import { hungMenu } from '@/components/hungMenu.styles';
 import { controlStates } from '@/styles/interactionStates/interactionStates';
+
+export { MoreButton } from '@/components/hungMenu.styles';
 
 /**
  * One centred column at the **Page measure**, the Season page's: it holds
@@ -29,18 +30,7 @@ export const Column = styled.div`
 export const PageMenu = styled(Menu)`
   flex: 0 0 auto;
 
-  ${Panel} {
-    top: calc(100% + 6px);
-    min-width: 220px;
-  }
-`;
-
-/** The ⋯, filled while its menu is open. */
-export const MoreButton = styled(IconButton)`
-  &[aria-expanded='true'] {
-    background: ${({ theme }) => theme.colors.surface};
-    color: ${({ theme }) => theme.colors.textDim};
-  }
+  ${hungMenu('220px')}
 `;
 
 /** The meta line, and the playlist's controls at its end. */

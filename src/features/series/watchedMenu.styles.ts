@@ -1,7 +1,7 @@
 import styled from 'styled-components';
 
 import { Menu } from '@/components';
-import { Panel } from '@/components/Menu/Menu.styles';
+import { hungMenu } from '@/components/hungMenu.styles';
 
 /**
  * The **Watched menu** as both pages hang it, flat as
@@ -12,8 +12,5 @@ import { Panel } from '@/components/Menu/Menu.styles';
 export const WatchedMenu = styled(Menu)`
   flex: 0 0 auto;
 
-  ${Panel} {
-    top: calc(100% + 6px);
-    min-width: 240px;
-  }
+  ${hungMenu('240px')}
 `;
