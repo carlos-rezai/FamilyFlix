@@ -60,10 +60,13 @@ const QUARRY = 'Quarry Lane (2004)';
 function freshApi({
   importer,
   twoVideos = false,
+  twoFolders = false,
 }: {
   importer?: (composed: Importer) => Importer;
   /** Quarry Lane's folder holds a second video, so its guess cannot settle. */
   twoVideos?: boolean;
+  /** A second Library folder holds Ironwood too. */
+  twoFolders?: boolean;
 } = {}) {
   const storage = createSqliteStorage(':memory:');
   storages.push(storage);
@@ -79,6 +82,15 @@ function freshApi({
     copyFileSync(join(root, DIE_HARD), join(root, QUARRY, 'Extras.mp4'));
   }
   const folder = storage.addLibraryFolder(root);
+  if (twoFolders) {
+    const second = join(dir, 'second');
+    mkdirSync(join(second, IRONWOOD), { recursive: true });
+    copyFileSync(
+      join(root, DIE_HARD),
+      join(second, IRONWOOD, `${IRONWOOD}.mp4`)
+    );
+    storage.addLibraryFolder(second);
+  }
 
   const mediaDomain = createMedia(media, unfittedArt());
   const playback = createPlayback(
@@ -361,4 +373,37 @@ describe('POST /api/import/current/problems/import-guessed — 404', () => {
     const { error } = (await response.json()) as { error: unknown };
     expect(typeof error).toBe('string');
   });
+});
+
+// 90, Drive handover, Phase 2 (issue #864): each row asks whether its film is
+// held as its turn comes, so the second of two folders finds the first.
+describe('POST /api/import/current/problems/import-guessed: two folders of one film', () => {
+  it.each<ImportMode>(['link', 'copy'])(
+    'adds the film once in a %s run, and takes every row off',
+    async (mode) => {
+      const { baseUrl, storage, noRow } = await inReview(
+        { twoFolders: true },
+        mode
+      );
+      expect(noRow.map((problem) => problem.title).sort()).toEqual([
+        IRONWOOD,
+        IRONWOOD,
+        QUARRY,
+      ]);
+
+      const response = await postImportGuessed(baseUrl, {
+        ids: noRow.map((problem) => problem.id),
+      });
+
+      const echo = (await response.json()) as ImportRun;
+      expect(
+        echo.problems.filter((problem) => problem.kind === 'no-row')
+      ).toEqual([]);
+      const titles = storage
+        .listMovies({ sort: 'a-z' })
+        .map((movie) => movie.title);
+      expect(titles.filter((title) => title === 'Ironwood')).toHaveLength(1);
+      expect(titles).toContain('Quarry Lane');
+    }
+  );
 });
