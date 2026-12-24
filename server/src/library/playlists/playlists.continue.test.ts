@@ -4,8 +4,8 @@
 // payloads: the started playlists not **Removed from Continue**, last played
 // first, on top of the row's 15. A search narrows them by name; a **Rating
 // band** leaves them out. Through `LibraryStorage`, over a real `:memory:`
-// database; a removal is seeded by putting the whole playlist back, since no
-// route sets one yet.
+// database; a removal is seeded by putting the whole playlist back, at an
+// instant of its own. The route that sets one is `routes.continueRemoved`'s.
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 

@@ -48,7 +48,8 @@ import { gradientFromId } from '@/utils';
  * items that says what it does. Phase 8 (issue #847): each row has its ⋯, whose
  * own suite is `PlaylistPage.edit.test.tsx`. Phase 9 (issue #848): the page has
  * a ⋯ of its own, whose suite is `PlaylistPage.rename.test.tsx`. Phase 10 (issue
- * #850): _Add titles_, whose suite is `PlaylistPage.add.test.tsx`.
+ * #850): _Add titles_, whose suite is `PlaylistPage.add.test.tsx`. Phase 12
+ * (issue #853): one **Removed from Continue** still says _Resume_.
  */
 
 const SUNDAY = playlistDetailJson(
@@ -420,6 +421,24 @@ describe('PlaylistPage: where the playlist is', () => {
 
   const FILM: PlaylistCursor = { itemKey: 'movie:m1', episodeId: null };
   const IN_SERIES: PlaylistCursor = { itemKey: SERIES, episodeId: 's3e4' };
+
+  it('still says Resume once Removed from Continue', async () => {
+    mixed = {
+      ...MIXED,
+      playlist: {
+        ...MIXED.playlist,
+        cursor: FILM,
+        lastPlayedAt: '2026-12-10T20:00:00.000Z',
+        continueRemovedAt: '2026-12-11T09:00:00.000Z',
+      },
+      queue: leftAt(2),
+    };
+    renderAt(['/playlist/mix']);
+    await screen.findByRole('heading', { level: 1, name: 'Mixed' });
+
+    expect(plays()).toEqual(['Resume · 2 of 5']);
+    expect(lines()).toEqual([null, 'Resume', null, null]);
+  });
 
   it.each<[string, PlaylistCursor, string, string, object]>([
     [

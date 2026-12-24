@@ -165,24 +165,6 @@ describe('ContinueRow: the Continue edit', () => {
     expect(onOpenMovie).not.toHaveBeenCalled();
   });
 
-  it('is out of edit mode when a card comes back to playlists left alone', () => {
-    const playlists = [
-      {
-        movie: makeContinueCardMovie({ id: 'fri', title: 'Friday' }),
-        onOpen: () => undefined,
-      },
-    ];
-    const { rerender } = render(row({ playlists }));
-    fireEvent.click(edit());
-
-    rerender(row({ playlists, movies: [] }));
-    expect(screen.getByRole('button', { name: 'Friday' })).toBeDefined();
-
-    rerender(row({ playlists }));
-    expect(edit()).toBeDefined();
-    expect(removes()).toEqual([]);
-  });
-
   it('draws nothing once emptied, and is still in edit mode when a card comes back', () => {
     const { container, rerender } = render(row());
     fireEvent.click(edit());
@@ -194,5 +176,84 @@ describe('ContinueRow: the Continue edit', () => {
     expect(done()).toBeDefined();
     expect(screen.getByRole('status').textContent).toBe(HINT);
     expect(removes()).toHaveLength(1);
+  });
+});
+
+/**
+ * 89, Playlists, Phase 12 (issue #853): a playlist's card is edited as a
+ * title's is, and brings its own _Remove_.
+ */
+describe('ContinueRow: the Continue edit over playlists', () => {
+  const playlist = (id: string, title: string) => ({
+    movie: makeContinueCardMovie({ id, title, playlist: true }),
+    onOpen: vi.fn(),
+    onRemove: vi.fn(),
+  });
+
+  function row(props: Partial<ContinueRowProps> = {}) {
+    return (
+      <ThemeProvider theme={theme}>
+        <ContinueRow movies={STARTED} onRemove={() => undefined} {...props} />
+      </ThemeProvider>
+    );
+  }
+
+  const pressEdit = () =>
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Edit Continue Watching' })
+    );
+  const removes = () =>
+    screen
+      .queryAllByRole('button', { name: /^Remove “/ })
+      .map((button) => button.getAttribute('aria-label'));
+
+  it('is offered over playlists alone, with the hint', () => {
+    render(row({ movies: [], playlists: [playlist('fri', 'Friday')] }));
+
+    pressEdit();
+
+    expect(removes()).toEqual(['Remove “Friday” from Continue Watching']);
+    expect(screen.getByRole('status').textContent).toBe(
+      'Remove titles from this row. Your progress is kept.'
+    );
+  });
+
+  it('raises the playlist’s own removal, not a title’s, and opens nothing', () => {
+    const friday = playlist('fri', 'Friday');
+    const onRemove = vi.fn();
+    render(row({ playlists: [friday], onRemove }));
+    pressEdit();
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Remove “Friday” from Continue Watching',
+      })
+    );
+
+    expect(friday.onRemove).toHaveBeenCalledTimes(1);
+    expect(friday.onOpen).not.toHaveBeenCalled();
+    expect(onRemove).not.toHaveBeenCalled();
+  });
+
+  it('goes on when the last title leaves playlists alone', () => {
+    const playlists = [playlist('fri', 'Friday')];
+    const { rerender } = render(row({ playlists }));
+    pressEdit();
+
+    rerender(row({ playlists, movies: [] }));
+
+    expect(removes()).toEqual(['Remove “Friday” from Continue Watching']);
+  });
+
+  it('goes on when a playlist comes back to an emptied row', () => {
+    const playlists = [playlist('fri', 'Friday')];
+    const { container, rerender } = render(row({ playlists, movies: [] }));
+    pressEdit();
+
+    rerender(row({ movies: [] }));
+    expect(container.innerHTML).toBe('');
+
+    rerender(row({ playlists, movies: [] }));
+    expect(removes()).toEqual(['Remove “Friday” from Continue Watching']);
   });
 });

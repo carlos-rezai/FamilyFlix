@@ -3,7 +3,9 @@
 // 87, Continue edit, Phases 2 and 4 (issues #816, #818):
 // `POST /api/movies/:id/continue-removed` and its series twin, **Single-signal
 // writes**: body `{ value: boolean }`, answer `{ value }`. `true` takes the
-// title out of the Continue Watching row, `false` puts it back. Over a real
+// title out of the Continue Watching row, `false` puts it back. 89, Playlists,
+// Phase 12 (issue #853): the playlists' twin, on all four browse payloads,
+// until the playlist is next played. Over a real
 // listener and a real `:memory:` library, `routes.movieGrid`'s harness.
 
 import express from 'express';
@@ -28,7 +30,12 @@ import { idleFrameFill } from '../test-support/idleFrameFill/idleFrameFill';
 import { idleLibrarySheet } from '../test-support/idleLibrarySheet/idleLibrarySheet';
 import { createLayoutFill } from '../import-export/createLayoutFill/createLayoutFill';
 import { newMovie } from '../test-support/newMovie/newMovie';
-import type { HomePayload, SeriesHomePayload } from '@/types';
+import type {
+  HomePayload,
+  PlaylistCursor,
+  PlaylistDetail,
+  SeriesHomePayload,
+} from '@/types';
 
 const storages: LibraryStorage[] = [];
 const servers: Server[] = [];
@@ -98,7 +105,7 @@ function post(
   baseUrl: string,
   id: string,
   body: unknown,
-  kind: 'movies' | 'series' = 'movies'
+  kind: 'movies' | 'series' | 'playlists' = 'movies'
 ): Promise<Response> {
   return fetch(`${baseUrl}/api/${kind}/${id}/continue-removed`, {
     method: 'POST',
@@ -255,5 +262,173 @@ describe('POST /api/series/:id/continue-removed', () => {
     expect(response.status).toBe(404);
     expect(await response.json()).toEqual({ error: expect.any(String) });
     expect(await continueTitles(baseUrl)).toEqual(['Northwind']);
+  });
+});
+
+describe('POST /api/playlists/:id/continue-removed', () => {
+  /** The four browse payloads: both tabs in both **Row views**. */
+  const PAYLOADS = ['home', 'movies', 'series', 'series/rows'];
+
+  /** The playlists' cards each of the four payloads holds, by name. */
+  async function continuePlaylists(baseUrl: string): Promise<string[][]> {
+    return Promise.all(
+      PAYLOADS.map(async (payload) => {
+        const response = await fetch(`${baseUrl}/api/${payload}`);
+        const body = (await response.json()) as Pick<
+          HomePayload,
+          'continuePlaylists'
+        >;
+        return body.continuePlaylists.map(({ name }) => name);
+      })
+    );
+  }
+
+  const onAll = (...names: string[]) => PAYLOADS.map(() => names);
+
+  /** A playlist of one new film, 10 minutes in when `started`. */
+  function addPlaylist(storage: LibraryStorage, name: string, started = true) {
+    const film = storage.addMovie(
+      newMovie({
+        title: `A film in ${name}`,
+        videoPath: `${name}/film.mkv`,
+        resumePositionSeconds: 600,
+      })
+    );
+    const making = storage.addPlaylist({
+      name,
+      items: [{ kind: 'movie', movieId: film.id }],
+    });
+    if (making.kind !== 'made') throw new Error(`no playlist: ${making.kind}`);
+    const cursor: PlaylistCursor = {
+      itemKey: `movie:${film.id}`,
+      episodeId: null,
+    };
+    const { id } = making.playlist;
+    if (started) {
+      storage.savePlaylistCursor(id, cursor);
+    }
+    return { id, cursor };
+  }
+
+  async function readDetail(baseUrl: string, id: string) {
+    const response = await fetch(`${baseUrl}/api/playlists/${id}`);
+    return (await response.json()) as PlaylistDetail;
+  }
+
+  it('takes that playlist out of every row and puts it back, echoing each value', async () => {
+    const { baseUrl, storage } = freshApi();
+    const { id } = addPlaylist(storage, 'Friday');
+    // A stamp is to the millisecond: Sunday is played in a later one.
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    addPlaylist(storage, 'Sunday');
+    expect(await continuePlaylists(baseUrl)).toEqual(onAll('Sunday', 'Friday'));
+
+    const removed = await post(baseUrl, id, { value: true }, 'playlists');
+    expect(removed.status).toBe(200);
+    expect(await removed.json()).toEqual({ value: true });
+    expect(await continuePlaylists(baseUrl)).toEqual(onAll('Sunday'));
+
+    const restored = await post(baseUrl, id, { value: false }, 'playlists');
+    expect(restored.status).toBe(200);
+    expect(await restored.json()).toEqual({ value: false });
+    expect(await continuePlaylists(baseUrl)).toEqual(onAll('Sunday', 'Friday'));
+  });
+
+  it('keeps the playlist’s place, and changes nothing else of it', async () => {
+    const { baseUrl, storage } = freshApi();
+    const { id, cursor } = addPlaylist(storage, 'Friday');
+    const before = await readDetail(baseUrl, id);
+    expect(before.playlist.cursor).toEqual(cursor);
+
+    await post(baseUrl, id, { value: true }, 'playlists');
+    expect(await readDetail(baseUrl, id)).toEqual({
+      ...before,
+      playlist: {
+        ...before.playlist,
+        continueRemovedAt: expect.any(String) as string,
+      },
+    });
+
+    await post(baseUrl, id, { value: false }, 'playlists');
+    expect(await readDetail(baseUrl, id)).toEqual(before);
+  });
+
+  it('lasts until the playlist is played again', async () => {
+    const { baseUrl, storage } = freshApi();
+    const { id, cursor } = addPlaylist(storage, 'Friday');
+    const removal = await post(baseUrl, id, { value: true }, 'playlists');
+    expect(removal.status).toBe(200);
+    expect(await continuePlaylists(baseUrl)).toEqual(onAll());
+
+    // The player's own write, in a later millisecond, onto the same title.
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    const played = await fetch(`${baseUrl}/api/playlists/${id}/cursor`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ value: cursor }),
+    });
+
+    expect(played.status).toBe(200);
+    expect(await continuePlaylists(baseUrl)).toEqual(onAll('Friday'));
+  });
+
+  it('leaves the card of the film it is on in the row', async () => {
+    const { baseUrl, storage } = freshApi();
+    const { id } = addPlaylist(storage, 'Friday');
+
+    const response = await post(baseUrl, id, { value: true }, 'playlists');
+
+    expect(response.status).toBe(200);
+    expect(await continueTitles(baseUrl)).toEqual(['A film in Friday']);
+  });
+
+  it('accepts a playlist that is not started', async () => {
+    const { baseUrl, storage } = freshApi();
+    const { id } = addPlaylist(storage, 'Friday', false);
+
+    const response = await post(baseUrl, id, { value: true }, 'playlists');
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ value: true });
+  });
+
+  it.each([
+    ['a string', { value: 'true' }],
+    ['a number', { value: 1 }],
+    ['null', { value: null }],
+    ['nothing', {}],
+  ])('answers 400 to %s, and removes nothing', async (_name, body) => {
+    const { baseUrl, storage } = freshApi();
+    const { id } = addPlaylist(storage, 'Friday');
+
+    const response = await post(baseUrl, id, body, 'playlists');
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: expect.any(String) });
+    expect(await continuePlaylists(baseUrl)).toEqual(onAll('Friday'));
+  });
+
+  it.each([
+    ['an id the library does not hold', () => 'nobody'],
+    [
+      'a movie’s id',
+      ({ cursor }: { cursor: PlaylistCursor }) =>
+        cursor.itemKey.replace('movie:', ''),
+    ],
+  ])('answers a JSON 404 to %s, and removes nothing', async (_name, idOf) => {
+    const { baseUrl, storage } = freshApi();
+    const friday = addPlaylist(storage, 'Friday');
+
+    const response = await post(
+      baseUrl,
+      idOf(friday),
+      { value: true },
+      'playlists'
+    );
+
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({ error: expect.any(String) });
+    expect(await continuePlaylists(baseUrl)).toEqual(onAll('Friday'));
+    expect(await continueTitles(baseUrl)).toEqual(['A film in Friday']);
   });
 });
