@@ -33,6 +33,7 @@ import {
   paintedBackgrounds,
   paintedColour,
 } from '@/test-support/paintedBackgrounds/paintedBackgrounds';
+import { stubImage } from '@/test-support/stubImage/stubImage';
 import type { PlaylistCursor, QueueEntry } from '@/types';
 import { gradientFromId } from '@/utils';
 
@@ -50,6 +51,8 @@ import { gradientFromId } from '@/utils';
  * page has a ⋯ of its own, whose suite is `PlaylistPage.rename.test.tsx`. Phase
  * 10 (issue #850): _Add titles_, whose suite is `PlaylistPage.add.test.tsx`.
  * Phase 12 (issue #853): one **Removed from Continue** still says _Resume_.
+ * Issue #859: the backdrop is drawn once decoded, whose suite is
+ * `PlaylistPage.warm.test.tsx`.
  */
 
 const SUNDAY = playlistDetailJson(
@@ -676,6 +679,10 @@ describe('PlaylistPage: Loop', () => {
 });
 
 describe('PlaylistPage: the backdrop', () => {
+  // `warmArt` keeps what it warmed, or is warming, for the life of the page,
+  // so the test names a backdrop of its own.
+  const images = stubImage();
+
   /** Every background painted outside the rows and the page's controls. */
   function behind(container: HTMLElement): string {
     return Array.from(container.querySelectorAll('[aria-hidden="true"]'))
@@ -685,10 +692,14 @@ describe('PlaylistPage: the backdrop', () => {
   }
 
   it('draws the first title’s backdrop behind the page, and no other’s', async () => {
+    const [season, ...others] = MIXED.items;
+    const art = { ...season.art, backdropPath: 'behind/backdrop.jpg' };
+    mixed = { ...MIXED, items: [{ ...season, art }, ...others] };
     const { container } = renderAt(['/playlist/mix']);
     await screen.findByRole('heading', { level: 1 });
+    await images.decode('/api/images/behind/backdrop.jpg');
 
-    expect(behind(container)).toContain('/api/images/harbor/backdrop.jpg');
+    expect(behind(container)).toContain('/api/images/behind/backdrop.jpg');
     expect(behind(container)).not.toContain('/api/images/heat/backdrop.jpg');
   });
 
