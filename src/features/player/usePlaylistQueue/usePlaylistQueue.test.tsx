@@ -23,8 +23,8 @@ import { usePlaylistQueue } from './usePlaylistQueue';
  * 89, Playlists, the refactor (issue #860): the **Playlist queue** around the
  * title playing, by itself: its two **Neighbours**, the wrap on **Loop**, and
  * when the **Playlist cursor** is written. `Player.playlist` proves the same
- * through the player; what the way out writes before the read lands is not
- * claimed here.
+ * through the player. Issue #858: a title left before the read lands is written
+ * from the address.
  */
 
 const SEASON_1 = 'season:harbor:1';
@@ -88,7 +88,7 @@ function renderQueue(path: string) {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <MemoryRouter initialEntries={[path]}>{children}</MemoryRouter>
   );
-  const { result } = renderHook(
+  const { result, unmount } = renderHook(
     () => {
       const location = useLocation();
       return {
@@ -105,6 +105,7 @@ function renderQueue(path: string) {
     state: () => result.current.state,
     next: () => act(() => result.current.queue?.next?.play()),
     previous: () => act(() => result.current.queue?.previous?.play()),
+    unmount,
   };
 }
 
@@ -261,6 +262,60 @@ describe('usePlaylistQueue: the cursor', () => {
   });
 });
 
+describe('usePlaylistQueue: left before the read lands', () => {
+  it.each([
+    ['a movie', HEAT, ON_HEAT],
+    ['an episode', S01E01, ON_S01E01],
+  ])('leaves the cursor on %s that was watched', (_, entry, cursor) => {
+    const player = renderQueue(pathOf(entry));
+    act(() => player.queue()?.onWatched());
+    expect(cursors()).toEqual([]);
+
+    player.unmount();
+
+    expect(cursors()).toEqual([cursor]);
+    const [, init] = fetchMock.mock.calls[1];
+    expect(init?.keepalive).toBe(true);
+  });
+
+  it('leaves it on a title whose tick is still out, once', () => {
+    const player = renderQueue(pathOf(HEAT));
+    const left = player.queue();
+
+    player.unmount();
+    left?.onWatched({ keepalive: true });
+    left?.onWatched();
+
+    expect(cursors()).toEqual([ON_HEAT]);
+  });
+
+  it('leaves it on a title left finished, what follows being unknown', () => {
+    const player = renderQueue(pathOf(HEAT));
+    const left = player.queue();
+
+    player.unmount();
+    left?.onFinished({ keepalive: true });
+
+    expect(cursors()).toEqual([ON_HEAT]);
+  });
+
+  it('writes nothing for a title nobody watched', () => {
+    renderQueue(pathOf(HEAT)).unmount();
+
+    expect(cursors()).toEqual([]);
+  });
+
+  it('writes nothing more when the read lands after it', async () => {
+    const player = renderQueue(pathOf(HEAT));
+    act(() => player.queue()?.onWatched());
+    player.unmount();
+
+    await land(answer(QUEUE));
+
+    expect(cursors()).toEqual([ON_HEAT]);
+  });
+});
+
 describe('usePlaylistQueue: no playlist to play', () => {
   it('is null outside one, and reads nothing', () => {
     expect(renderQueue('/movie/heat/play').queue()).toBeNull();
@@ -279,6 +334,16 @@ describe('usePlaylistQueue: no playlist to play', () => {
     const player = await openedOn(HEAT, [S01E01, RONIN]);
 
     expect(player.queue()).toBeNull();
+  });
+
+  it('leaves its cursor alone when a title it no longer holds is left', async () => {
+    const player = renderQueue(pathOf(HEAT));
+    act(() => player.queue()?.onWatched());
+    await land(answer([S01E01, RONIN]));
+
+    player.unmount();
+
+    expect(cursors()).toEqual([]);
   });
 
   it('is null when the item is another film’s than the one playing', async () => {

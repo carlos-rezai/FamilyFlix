@@ -80,6 +80,8 @@ import { gradientFromId } from '@/utils';
  * Issue #846: with **Loop** on the Neighbours wrap, so nothing is _Finished_,
  * and a playlist of one film starts it again from its beginning.
  *
+ * Issue #858: a title left before the playlist's read lands keeps its place.
+ *
  * Rendered through `PlayerPage`, so that a press is a real change of route.
  */
 
@@ -1227,6 +1229,17 @@ describe('Player in a playlist: the way out', () => {
       expect(cursors()).toEqual([cursor]);
     }
   );
+
+  it('leaves it on a title stored before the read, when left before it too', async () => {
+    heldPlaylist();
+    renderAt('/playlist/p1', HEAT);
+    await watchTo(await runningOn(HEAT_STREAM), 600);
+    expect(cursors()).toEqual([]);
+
+    await leave();
+
+    expect(cursors()).toEqual([ON_HEAT]);
+  });
 
   it('moves it on from a title it had already come onto', async () => {
     renderAt('/playlist/p1', HEAT);
