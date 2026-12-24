@@ -1,11 +1,10 @@
 import type { PlaylistCursor } from '@/types';
+import { bodyValue } from '../bodyValue/bodyValue';
 import type { BodyRead } from '../enrichmentBody/enrichmentBody';
+import { isId } from '../isId/isId';
 
 const SHAPE_SENTENCE =
   'Body must be { value: { itemKey: string, episodeId: string | null } | null }';
-
-const isKey = (value: unknown): value is string =>
-  typeof value === 'string' && value !== '';
 
 /**
  * A **Playlist cursor** off the wire, its known fields only, or `null` for
@@ -24,7 +23,7 @@ export function readPlaylistCursor(
     return { ok: false, error: shapeSentence };
   }
   const { itemKey, episodeId } = value as Record<string, unknown>;
-  return isKey(itemKey) && (episodeId === null || isKey(episodeId))
+  return isId(itemKey) && (episodeId === null || isId(episodeId))
     ? { ok: true, value: { itemKey, episodeId } }
     : { ok: false, error: shapeSentence };
 }
@@ -33,9 +32,5 @@ export function readPlaylistCursor(
 export function playlistCursorBody(
   body: unknown
 ): BodyRead<PlaylistCursor | null> {
-  const value =
-    typeof body === 'object' && body !== null
-      ? (body as { value?: unknown }).value
-      : undefined;
-  return readPlaylistCursor(value, SHAPE_SENTENCE);
+  return readPlaylistCursor(bodyValue(body), SHAPE_SENTENCE);
 }

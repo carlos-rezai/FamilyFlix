@@ -1,19 +1,11 @@
 import type { EpisodeWatchState, WatchState } from '@/types';
 import type { BodyRead } from '../enrichmentBody/enrichmentBody';
+import { isIsoStamp } from '../isIsoStamp/isIsoStamp';
 
 const STATE_FIELDS =
   'watched: boolean, resumePositionSeconds: whole seconds from 0, lastWatchedAt: ISO string | null';
 const STATE_SENTENCE = `Body must be { ${STATE_FIELDS} }`;
 const STATES_SENTENCE = `Body must be { states: { id: string, ${STATE_FIELDS} }[] }`;
-
-/** Whether a stamp is one the library writes: `toISOString`'s own form. */
-export function isIsoStamp(value: unknown): value is string {
-  if (typeof value !== 'string') {
-    return false;
-  }
-  const at = new Date(value);
-  return !Number.isNaN(at.getTime()) && at.toISOString() === value;
-}
 
 /** A value as a **Watch state**, or `null` for any other shape. */
 function readState(value: unknown): WatchState | null {

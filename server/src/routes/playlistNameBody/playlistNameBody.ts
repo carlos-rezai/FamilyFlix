@@ -1,3 +1,4 @@
+import { bodyValue } from '../bodyValue/bodyValue';
 import type { BodyRead } from '../enrichmentBody/enrichmentBody';
 
 const SHAPE_SENTENCE = 'Body must be { value: string }';
@@ -22,9 +23,5 @@ export function readPlaylistName(
 
 /** `POST /api/playlists/:id/name`'s body → the name. */
 export function playlistNameBody(body: unknown): BodyRead<string> {
-  const value =
-    typeof body === 'object' && body !== null
-      ? (body as { value?: unknown }).value
-      : undefined;
-  return readPlaylistName(value, SHAPE_SENTENCE);
+  return readPlaylistName(bodyValue(body), SHAPE_SENTENCE);
 }

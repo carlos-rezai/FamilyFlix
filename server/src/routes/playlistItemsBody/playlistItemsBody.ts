@@ -1,12 +1,10 @@
 import type { PlaylistItemRef } from '@/types';
 import { playlistItemKey } from '@/utils/playlistItemKey/playlistItemKey';
 import type { BodyRead } from '../enrichmentBody/enrichmentBody';
+import { isId } from '../isId/isId';
 
 const SHAPE_SENTENCE =
   'Body must be { items: movies, series or seasons by id }';
-
-const isId = (value: unknown): value is string =>
-  typeof value === 'string' && value !== '';
 
 /** One **Playlist item** off the wire, its known fields only, or `null`. */
 function readItem(value: unknown): PlaylistItemRef | null {

@@ -1,8 +1,8 @@
 import type { Playlist } from '@/types';
 import type { BodyRead } from '../enrichmentBody/enrichmentBody';
+import { isIsoStamp } from '../isIsoStamp/isIsoStamp';
 import { playlistBody } from '../playlistBody/playlistBody';
 import { readPlaylistCursor } from '../playlistCursorBody/playlistCursorBody';
-import { isIsoStamp } from '../watchStatesBody/watchStatesBody';
 
 const SHAPE_SENTENCE =
   'Body must be a whole playlist: { id, name, loop, items, cursor, lastPlayedAt, continueRemovedAt, createdAt }';
