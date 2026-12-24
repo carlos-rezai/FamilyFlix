@@ -1593,6 +1593,18 @@ internet on the second.
 | **Folder picker** (updated)        | Since issue 879 a press on a film held by then links it to the picked folder, and the film takes its row's **Sheet fills**.                                                                                                                                                                  |                                              |
 | **Review outcome** (updated)       | Since issue 879 `redrawn` is also the row turned into the `differs` of a held film a **Folder picker** press found, in its place.                                                                                                                                                            |                                              |
 
+## Player list
+
+Design log 91: step 73, initiative `player-list`. Any title of the show or the
+playlist, chosen without leaving the player.
+
+| Term                        | Definition                                                                                                                                                                                                                                                                                                                     | Aliases to avoid                    |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------- |
+| **Player list** (new)       | The player's _Episodes_ button, _Playlist_ in a **Playlist**, after **Episode skip** in the transport row, and the `Menu` it opens upward (`PlayerListMenu`): every **Episode** of the show under a heading per season, or the **Playlist queue**. Drawn when **Episode skip** is, disabled until it lands and with one title. | queue, episode picker, up next list |
+| **Title line** (new)        | What the player's top bar says is playing, `Heat` or `Harbor & Vine · S02E04 · The Auction` (`titleLine`). A **Player list** row says the same, without the show's name in a show.                                                                                                                                             | header, caption, now playing        |
+| **Menu heading** (new)      | A group's name over its rows in a `Menu`, _Season 2_, which the arrow keys walk past (`MenuHeading`).                                                                                                                                                                                                                          | menu label, section title           |
+| **Sideways move** (updated) | Since log 91 choosing a **Player list** row is one too, the same move **Episode skip** makes there.                                                                                                                                                                                                                            |                                     |
+
 ## Relationships
 
 - A **Relocate** changes one **Library folder**'s path and nothing else; its titles, **Left-out videos** and **Fill records** follow its id (new, log 90).
@@ -1828,6 +1840,7 @@ internet on the second.
 - An **Episode** has at most two **Neighbour episodes**, always of its own **Series**; each is the other's inverse, so _Previous episode_ undoes _Next episode_ (new, log 86).
 - A title is **Removed from Continue** until it is watched again; a removal touches no **Resume position**, no **Watched** flag and no **Last watched at**, and removing an **Episode continue card** removes its whole **Series** (new, log 87).
 - Each removal raises one **Undo notice**, which goes after 7s or when its body unmounts; the **Snackbar stack**'s own timing rule is unchanged (new, log 87).
+- A **Player list** marks exactly one row, the title playing; in a show the row after it is always its next **Neighbour episode** (new, log 91).
 
 ## Example dialogue
 
@@ -2716,6 +2729,14 @@ Hard` gets found and `Die Hard\extras` doesn't become a second film."
 > **Dev:** "And if Windows calls the drive F: this time?"
 > **Domain expert:** "She presses _Play_. `F:\Movies` holds the same **Linked
 > videos**, so it's a **Moved folder** and the **Relocate** happens by itself."
+
+> **Dev:** "Mum is on S01E01 and wants S02E03. Does choosing it in the **Player
+> list** mark the ones between **Watched**?"
+> **Domain expert:** "No. It's a **Sideways move**, as _Next_ is. S01E01 keeps
+> its **Resume position**, and the ones she jumped over aren't touched."
+> **Dev:** "And in Friday's **Playlist**, with the show and its season 1 both in it?"
+> **Domain expert:** "Then S01E01 is listed twice, and only the place she is
+> at is marked. The **Playlist cursor** goes onto the row she chooses."
 
 ## Flagged ambiguities
 
@@ -3837,3 +3858,9 @@ Hard` gets found and `Die Hard\extras` doesn't become a second film."
   dropped.
 - **"Handover" is two things (new):** a **Drive handover** is between two PCs; a
   `docs/handoff/` folder is a prototype's. Never write one for the other.
+- **"Player list" is not a "Playlist" (new):** a **Playlist** is what the family
+  made, the **Playlist queue** what it plays, and the **Player list** the menu in
+  the player that shows it, or a show's episodes. Never shorten it to "list".
+- **"Choose", not "pick", in the player (new):** a row of the **Player list**, the
+  **Audio picker** or the **Subtitle picker** is chosen (`onChoose`); **Pick** is
+  the **Library tree**'s ticked titles.
