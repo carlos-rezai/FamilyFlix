@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 
-import type { BusyPhase, LibraryFolderView } from '@/types';
+import type { BusyPhase, LibraryFolder, LibraryFolderView } from '@/types';
 import { useDelayedBusy } from '@/hooks/useDelayedBusy/useDelayedBusy';
 import { useDelayedBusyByKey } from '@/hooks/useDelayedBusyByKey/useDelayedBusyByKey';
 import {
@@ -50,10 +50,30 @@ export interface LibraryFoldersState {
 }
 
 /**
+ * The list with the folder an add answered. An id already listed is a
+ * **Relocate**: its row is replaced in place, keeping the **Left-out videos**
+ * count the answer does not carry. A new one goes last, nothing left out yet.
+ */
+function withAnswered(
+  listed: LibraryFolderView[],
+  answered: LibraryFolder
+): LibraryFolderView[] {
+  if (!listed.some((folder) => folder.id === answered.id)) {
+    return [...listed, { ...answered, leftOut: 0 }];
+  }
+  return listed.map((folder) =>
+    folder.id === answered.id
+      ? { ...answered, leftOut: folder.leftOut }
+      : folder
+  );
+}
+
+/**
  * The **Library folders** the page draws: read once on mount — **Blank until
  * it lands** — then kept from the routes' echoes. An add appends the folder
- * the route answered and clears the refusal; refused, it holds the route's
- * sentence and keeps the list. A remove drops the row once the route agrees.
+ * the route answered, or redraws its row in place on a **Relocate**, and
+ * clears the refusal; refused, it holds the route's sentence and keeps the
+ * list. A remove drops the row once the route agrees.
  *
  * A row's remove and _Bring back_ run on the **Loader timing** under the
  * folder's id (`useDelayedBusyByKey`), answered as `rowPhase(id)`: the row
@@ -94,11 +114,7 @@ export function useLibraryFolders(): LibraryFoldersState {
           return false;
         }
         setRefusal(null);
-        // A folder just listed has nothing left out yet.
-        setFolders((listed) => [
-          ...(listed ?? []),
-          { ...outcome.folder, leftOut: 0 },
-        ]);
+        setFolders((listed) => withAnswered(listed ?? [], outcome.folder));
         return true;
       } catch {
         // A failure the route did not word leaves the list as it was.
