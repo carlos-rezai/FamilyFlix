@@ -11,6 +11,55 @@ Newest entry first.
 
 ---
 
+## 2026-12-24: Drive handover, the refactor (issue 877)
+
+Every commit of `docs/refactor-plans/90-drive-handover-refactor.md`. This is the
+initiative's closing round: step 72 is ✅ and issue 861 is done, **with issue
+873, the walk with a real drive and two PCs, still unproved**. **16037 tests
+pass across 1187 files** (one skipped), against 16014 across 1185 at the build's
+end. No claim was removed. `tsc -b --force` is clean and `npm run e2e` passes
+its twelve tests. Nothing a household sees changed.
+
+### What each commit changed
+
+- **One owner for each rule** (`5fcc1313` to `7bb7c822`). `isForeignSheet`
+  beside `sheetHashOf`, for the writer and the importer; `pathOverlap`, for the
+  folder add and a **Relocate**; `isLiveRun` in `utils/`, for the importer, the
+  routes and the run hook. `linkedVideos(id)` is `linkedVideoPaths(id)`.
+- **One look** (`e4f3f15a`, `d062f0f2`). `lookForMoved` reads every folder's
+  reach itself and looks only for the **Unreachable** ones, so the router says
+  when to look and never whether it is needed.
+- **The sheet run in steps** (`f919fff3` to `bc902ad1`). `linkHeld` answers the
+  **Found again** check; `importByOwnSheets` and `placeUnclaimed` come out of
+  `execute`.
+- **The suites and the prose** (`3d79f89c` to `01f54aef`). The folder add's wire
+  has its cases, a **Relocate** during a copying run is covered, and
+  `driveHandover.spec.ts` tells the topped-up drive once.
+- **The documents** (`754d911e`, and this entry).
+
+### What a later session should know
+
+- **A Relocate while a run is copying is harmless, and now tested**, over a
+  folder the run has already walked. One it is still walking is not covered.
+- **A list read during someone else's look waits for it**, even if its own
+  folders are back by then. It answers the same.
+- **The release checklist has a _Drive handover_ step**, 873's walk. No release
+  until it passes, unless the maintainer lifts that rule.
+- **The `decode()` race failed three full runs of nine**: `SeasonEpisodes.warm`,
+  `PlaylistPage.warm` with `SeriesDetail.warm`, and `PlaylistPage`'s own
+  backdrop case. A fourth lost `Player.episodeSkip` and
+  `EnrichmentFlow.startOnArrival`, the second new to this list. All passed
+  alone, and the last two full runs were green.
+
+### Deliberately not changed
+
+Everything in the plan's _Considered and kept_ and _Out of Scope_. Two likely
+defects there are read from the code, not reproduced and not filed: a show whose
+copy fails under its folder's own sheet may be listed twice, and the Folder
+picker never asks whether its film is held by then.
+
+---
+
 ## 2026-12-24: Drive handover, the three defects (issues 874 to 876)
 
 The three the walk of issue 872 filed, each a RED `test:` and a `fix:`. **16014
