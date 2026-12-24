@@ -182,3 +182,25 @@ describe('Artwork: the Lazy poster', () => {
     expect(eagerBackground).toContain(POSTER_URL);
   });
 });
+
+/**
+ * Issue #857: in `image` mode the picture's `height: 100%` needs a row of the
+ * frame's own height to be a share of. In an automatic one the picture takes
+ * its natural height, and is cropped from its top wherever its
+ * `object-position` anchors it. jsdom lays nothing out, so what is claimed is
+ * the row; the crop itself is measured in a browser.
+ */
+describe('Artwork: the picture covers its frame', () => {
+  it('gives the picture a row of the frame’s own height', () => {
+    render(
+      <ThemeProvider theme={theme}>
+        <div data-testid="frame">
+          <Artwork url={POSTER_URL} image g1={STOPS.g1} g2={STOPS.g2} />
+        </div>
+      </ThemeProvider>
+    );
+    const art = screen.getByTestId('frame').firstElementChild as Element;
+
+    expect(window.getComputedStyle(art).gridTemplateRows).toBe('100%');
+  });
+});
