@@ -4,6 +4,10 @@ import { makeMovie } from '@/test-support/makeMovie/makeMovie';
 import { makeSeries } from '@/test-support/makeSeriesDetail/makeSeriesDetail';
 import { addableMovie, addableSeries, matchingTitles } from './addableTitle';
 
+/**
+ * 89, Playlists, Phase 10 (issue #850): a movie or a series as the **Add titles
+ * dialog** lists it, and the search over them.
+ */
 describe('addableTitle', () => {
   it('draws a movie over its year and length, whichever are known', () => {
     const sub = (year: number | null, runtimeMinutes: number | null) =>

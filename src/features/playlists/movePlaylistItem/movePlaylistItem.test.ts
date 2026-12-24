@@ -13,6 +13,10 @@ const H2: PlaylistItemRef = { kind: 'season', seriesId: 's', season: 2 };
 
 const SHOWN = [A, B, C].map(playlistItemKey);
 
+/**
+ * 89, Playlists, Phase 8 (issue #847): _Move up_ and _Move down_ over the
+ * stored items, a hidden season stepped past.
+ */
 describe('movePlaylistItem', () => {
   it.each<[string, PlaylistItemRef, 'up' | 'down', PlaylistItemRef[]]>([
     ['up', B, 'up', [B, A, H1, H2, C]],

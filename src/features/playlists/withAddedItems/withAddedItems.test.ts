@@ -35,6 +35,10 @@ const DETAIL: PlaylistDetail = {
   queue: [],
 };
 
+/**
+ * 89, Playlists, Phase 11 (issue #851): a **Pick** put in at the end of a
+ * playlist, as the page draws it before the server answers.
+ */
 describe('withAddedItems', () => {
   it('puts the titles after what is there, each with its row', () => {
     const { playlist, items, titleCount, runtimeMinutes } = withAddedItems(

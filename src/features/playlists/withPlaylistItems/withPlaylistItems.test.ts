@@ -27,6 +27,10 @@ const DETAIL: PlaylistDetail = {
   queue: [movieEntry('m1', 'Heat'), movieEntry('m2', 'Ronin')],
 };
 
+/**
+ * 89, Playlists, Phase 8 (issue #847): a playlist's detail redrawn over a new
+ * list of items, before the server answers.
+ */
 describe('withPlaylistItems', () => {
   it('puts the rows and the queue in the new order, the place kept', () => {
     const after = withPlaylistItems(DETAIL, [RONIN, HIDDEN, HEAT]);

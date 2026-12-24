@@ -11,6 +11,10 @@ const SEASON: PlaylistItemRef = {
   season: 2,
 };
 
+/**
+ * 89, Playlists, Phase 10 (issue #850): a playlist's items after an _Add_
+ * toggle's or a menu row's press, and whether they hold the title.
+ */
 describe('afterPress', () => {
   it('adds at the end, and never twice', () => {
     expect(afterPress([SEASON], HARBOR, true)).toEqual([SEASON, HARBOR]);
