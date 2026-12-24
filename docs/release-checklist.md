@@ -302,6 +302,19 @@ electron/.ffmpeg/ffmpeg.exe -i release/smoke.mp4 -c:v libx265 -c:a copy release/
       dialog says so and stays open. _Delete playlist_ from its page: _Undo_
       on the tab brings it back with its place. Delete it for good: the
       titles and their files are all still there.
+- [ ] Drive handover, with a real drive and the installed app on two PCs, the
+      second with no internet. This is issue 873's walk, closed as not planned
+      and **never walked**. The plan's rule, no release until it passes, still
+      stands until the maintainer lifts it. Scan the drive once on each PC
+      first, and close FamilyFlix before unplugging it. The drive, Synced on
+      the first PC, imports on the second with nothing false in review; the
+      time it took goes in the journal. Under another drive letter, _Play_
+      plays a film, and Library folders shows the new path. Unplugged, the
+      drive is said to be out of reach; plugged back in with the app open,
+      _Play_ plays. Add a film on the first PC and Sync it, then heart another
+      on the second before scanning the drive there: the new film arrives
+      with its details. Back on the first PC, _Scan all folders_ brings that
+      heart in.
 
 ## 6. The slot over the default
 
