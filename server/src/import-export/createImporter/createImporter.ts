@@ -2312,7 +2312,7 @@ export function createImporter({
    * The **Import phase** both runs end in: the placed titles imported by
    * {@link importTitles}, and the completion line — `✓ Import complete` for
    * a sheet, `✓ Scan complete` for a **Folder scan**. `earlier` counts the
-   * titles a sheet run already imported from its unscanned folders' own
+   * titles a sheet run already imported from its folders' own
    * sheets. A cancel stops it where it is, and the run never reaches review.
    * Before the completion line, the **Missing check** over the folders it
    * `read`, so the line's count of those needing attention includes each
@@ -2952,11 +2952,31 @@ export function createImporter({
   };
 
   /**
+   * Whether a folder's **Library sheet** is a **Foreign sheet**: its hash is
+   * not the one stored. With none stored it is not, nor is one that cannot be
+   * read.
+   */
+  const holdsForeignSheet = async (
+    folder: StoredLibraryFolder,
+    sheet: string
+  ): Promise<boolean> => {
+    const known = storage.sheetHash(folder.id);
+    if (known === null) {
+      return false;
+    }
+    try {
+      return sheetHashOf(await readFile(sheet)) !== known;
+    } catch {
+      return false;
+    }
+  };
+
+  /**
    * A sheet run: every listed folder walked, each **Sheet row** naming its
-   * folder through `matchRows`, in whichever listed folder it lies. A folder
-   * never scanned that holds a **Library sheet** other than the upload is
-   * first placed and imported by its own sheet, as a **Folder scan** would,
-   * so the uploaded rows meet its titles as held ones: a **Sheet fill** for a
+   * folder through `matchRows`, in whichever listed folder it lies. A **New
+   * folder** with a **Library sheet** other than the upload, or a folder that
+   * holds a **Foreign sheet**, is first placed and imported by its own sheet,
+   * as a **Folder scan** would, so the uploaded rows meet its titles as held ones: a **Sheet fill** for a
    * cell a title lacks, a **Sheet difference** for one the two sheets
    * disagree on (the **Export round trip**). A film no row names is a `no-row`
    * **Problem** only when that first pass did not read its folder and the
@@ -2991,16 +3011,21 @@ export function createImporter({
     let earlier = 0;
     // The uploaded sheet is read once: a folder whose own sheet it is was
     // read by the upload already.
-    const unscanned = walked.filter(
-      ({ folder, sheet }) =>
-        folder.scannedAt === null &&
+    const ownSheetFirst: WalkedFolder[] = [];
+    for (const walkedFolder of walked) {
+      const { folder, sheet } = walkedFolder;
+      if (
         sheet !== null &&
-        resolve(sheet) !== resolve(sheetPath)
-    );
-    if (unscanned.length > 0) {
+        resolve(sheet) !== resolve(sheetPath) &&
+        (folder.scannedAt === null || (await holdsForeignSheet(folder, sheet)))
+      ) {
+        ownSheetFirst.push(walkedFolder);
+      }
+    }
+    if (ownSheetFirst.length > 0) {
       const placed = await placeFolders(
         current,
-        unscanned,
+        ownSheetFirst,
         heldIndex(),
         genres,
         signal
@@ -3020,7 +3045,7 @@ export function createImporter({
       }
       earlier = imported;
     }
-    const readByOwnSheet = new Set(unscanned.map(({ folder }) => folder));
+    const readByOwnSheet = new Set(ownSheetFirst.map(({ folder }) => folder));
 
     // Read after the first pass, so the uploaded rows meet the titles it placed.
     const { filmsByKey, missing, held, seriesByKey } = heldIndex();
@@ -3328,7 +3353,7 @@ export function createImporter({
   /**
    * Each walked folder placed in order (`placeFolder`), their titles gathered
    * into one for the Import phase: the Folder scan's whole walk, the sheet
-   * run's unscanned folders. `null` once the run was cancelled.
+   * run's folders read by their own sheet first. `null` once the run was cancelled.
    */
   const placeFolders = async (
     current: ImportRun,
