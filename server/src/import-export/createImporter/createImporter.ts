@@ -234,7 +234,8 @@ export interface ResolveSeriesForm {
  *
  * - `imported`: the title is in the library and the row is off;
  * - `redrawn`: the row became another **Problem** in its place — the folder's
- *   `no-video`, or the `failed` its copy filed — answered for the screen;
+ *   `no-video`, the `failed` its copy filed, or the `differs` of a film held
+ *   by then — answered for the screen;
  * - `not-found`: no such row, or no run;
  * - `refused`: a press the importer will not take, in its own sentence,
  *   before anything is copied.
@@ -313,7 +314,10 @@ export interface Importer {
    * from one of its own **Candidate folders** and take the Problem off —
    * `imported`. A candidate holding no single video turns the row into that
    * folder's `no-video` Problem in its place, and a copy that fails into its
-   * `failed` one — `redrawn`. `not-found` for an id that is not there, and
+   * `failed` one — `redrawn`. A film the library holds at the press is linked
+   * to the folder instead, as {@link importGuessed}'s is, and takes the row's
+   * **Sheet fills**; its **Sheet differences** redraw the row as `differs`.
+   * It takes turns with the _Import as_ presses. `not-found` for an id that is not there, and
    * when there is no run; `refused` for a folder that is not a candidate,
    * before anything is copied.
    */
@@ -2946,10 +2950,13 @@ export function createImporter({
   };
 
   /**
-   * _Import as_ on a film the library already holds: its `no-row` Problem
+   * A **Review step** press on a film the library already holds: its Problem
    * comes off before any copy, and the film is linked to the folder. One whose
    * video is missing is **Found again**, and its `missing` Problem comes off
-   * once the video is there; a copy that fails leaves that one listed.
+   * once the video is there; a copy that fails leaves that one listed. A film
+   * a **Sheet row** names (`named`) takes its **Sheet fills**, and its **Sheet
+   * differences** are the `differs` Problem the row is `redrawn` as, in its
+   * place; otherwise `imported`.
    */
   const settleHeld = async (
     current: ImportRun,
@@ -2957,14 +2964,30 @@ export function createImporter({
     heldId: string,
     missing: Map<string, Movie>,
     row: SheetRow,
+    named: boolean,
     scan: FilmScan,
     libraryFolder: StoredLibraryFolder
   ): Promise<ReviewOutcome> => {
+    const at = current.problems.findIndex((problem) => problem.id === id);
     takeOff(id);
     const again = linkHeld(missing, heldId, libraryFolder, scan);
+    const before = current.problems.length;
+    const filled =
+      named &&
+      fillHeld(current, { kind: 'movie', id: heldId }, row, genreReader());
+    const [differs] = current.problems.splice(before, 1);
+    if (differs !== undefined) {
+      current.problems.splice(at, 0, differs);
+    }
+    const outcome: ReviewOutcome =
+      differs === undefined
+        ? { kind: 'imported' }
+        : { kind: 'redrawn', problem: differs };
     if (again === null) {
-      logAlreadyHeld(current, row);
-      return { kind: 'imported' };
+      if (!filled) {
+        logAlreadyHeld(current, row);
+      }
+      return outcome;
     }
     await placeFoundAgain(current, again, libraryFolder, stop.signal);
     const film = storage.getMovie(heldId);
@@ -2978,11 +3001,54 @@ export function createImporter({
     ) {
       takeOff(listed.id);
     }
-    return { kind: 'imported' };
+    return outcome;
   };
 
-  /** The last _Import as_ sent, settled or not: the next waits for it. */
-  let guessing: Promise<unknown> = Promise.resolve();
+  /**
+   * One folder of a **Review step** press settled under its row: linked when
+   * its film is held, else imported. Asked of the library as it is at the
+   * press: a film added since the run read it, by hand or by another row, is
+   * held.
+   */
+  const settlePress = (
+    current: ImportRun,
+    id: string,
+    row: SheetRow,
+    named: boolean,
+    scan: FilmScan,
+    libraryFolder: StoredLibraryFolder
+  ): Promise<ReviewOutcome> => {
+    const filmsByKey = heldFilmsByKey();
+    const missing = missingFilms(filmsByKey);
+    const heldId = heldFilm(filmsByKey, missing, libraryFolder, scan, row);
+    return heldId === null
+      ? importFromReview(current, id, row, named, scan, libraryFolder)
+      : settleHeld(
+          current,
+          id,
+          heldId,
+          missing,
+          row,
+          named,
+          scan,
+          libraryFolder
+        );
+  };
+
+  /** The last press sent, settled or not: the next waits for it. */
+  let pressing: Promise<unknown> = Promise.resolve();
+
+  /**
+   * A **Folder picker** or _Import as_ press, made once those before it have
+   * settled, so it finds what they added.
+   */
+  const inTurn = (
+    press: () => Promise<ReviewOutcome>
+  ): Promise<ReviewOutcome> => {
+    const settled = pressing.then(press);
+    pressing = settled.catch(() => undefined);
+    return settled;
+  };
 
   /** One _Import as_, its turn come: run and library read as they are now. */
   const importGuessedNow = async (id: string): Promise<ReviewOutcome> => {
@@ -3002,23 +3068,36 @@ export function createImporter({
       return { kind: 'refused', error: REFUSAL.unlisted };
     }
     const row = guessedRow(folder.name);
-    // Asked of the library as it is at the press: a film added since the run
-    // read it, by hand or by the row before this one, is held.
-    const filmsByKey = heldFilmsByKey();
-    const missing = missingFilms(filmsByKey);
-    const heldId = heldFilm(filmsByKey, missing, libraryFolder, folder, row);
-    if (heldId !== null) {
-      return settleHeld(
-        current,
-        id,
-        heldId,
-        missing,
-        row,
-        folder,
-        libraryFolder
-      );
+    return settlePress(current, id, row, false, folder, libraryFolder);
+  };
+
+  /** One **Folder picker** press, its turn come, as {@link importGuessedNow}. */
+  const pickNow = async (
+    id: string,
+    folder: string
+  ): Promise<ReviewOutcome> => {
+    const current = run;
+    const source = sources.get(id);
+    if (
+      current === null ||
+      source === undefined ||
+      !current.problems.some((problem) => problem.id === id)
+    ) {
+      return { kind: 'not-found' };
     }
-    return importFromReview(current, id, row, false, folder, libraryFolder);
+    const candidate = source.candidates.find((each) => each.dir === folder);
+    const row = source.row;
+    if (candidate === undefined || row === null) {
+      return { kind: 'refused', error: REFUSAL.notCandidate };
+    }
+    const libraryFolder = listedFolderOf(
+      storage.libraryFolders(),
+      candidate.dir
+    );
+    if (libraryFolder === null) {
+      return { kind: 'refused', error: REFUSAL.unlisted };
+    }
+    return settlePress(current, id, row, true, candidate, libraryFolder);
   };
 
   /**
@@ -3825,36 +3904,9 @@ export function createImporter({
       return takeOff(id);
     },
 
-    pick: async (id, folder) => {
-      const current = run;
-      const source = sources.get(id);
-      if (
-        current === null ||
-        source === undefined ||
-        !current.problems.some((problem) => problem.id === id)
-      ) {
-        return { kind: 'not-found' };
-      }
-      const candidate = source.candidates.find((each) => each.dir === folder);
-      const row = source.row;
-      if (candidate === undefined || row === null) {
-        return { kind: 'refused', error: REFUSAL.notCandidate };
-      }
-      const libraryFolder = listedFolderOf(
-        storage.libraryFolders(),
-        candidate.dir
-      );
-      if (libraryFolder === null) {
-        return { kind: 'refused', error: REFUSAL.unlisted };
-      }
-      return importFromReview(current, id, row, true, candidate, libraryFolder);
-    },
+    pick: (id, folder) => inTurn(() => pickNow(id, folder)),
 
-    importGuessed: (id) => {
-      const settled = guessing.then(() => importGuessedNow(id));
-      guessing = settled.catch(() => undefined);
-      return settled;
-    },
+    importGuessed: (id) => inTurn(() => importGuessedNow(id)),
 
     problem: (id) => {
       const listed = run?.problems.find((problem) => problem.id === id);

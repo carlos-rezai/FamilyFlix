@@ -281,7 +281,11 @@ describe('createImporter.pick: a held film and its Sheet row', () => {
     const outcome = await box.importer.pick(ronin, folder);
 
     const run = runOf(box);
-    expect(problemsOf(run)).toEqual([BESIDE[0], 'differs: Ronin', BESIDE[1]]);
+    expect(problemsOf(run)).toEqual([
+      BESIDE[0],
+      'differs: Ronin (1998)',
+      BESIDE[1],
+    ]);
     expect(outcome).toEqual({ kind: 'redrawn', problem: run.problems[1] });
     expect(genresOf(box, id)).toEqual(['Comedy']);
   });
@@ -292,7 +296,7 @@ describe('createImporter.pick: a held film and its Sheet row', () => {
     await box.importer.pick(ronin, folder);
 
     const applied = box.importer.apply(
-      problemId(runOf(box), 'differs', 'Ronin'),
+      problemId(runOf(box), 'differs', 'Ronin (1998)'),
       { genres: 'sheet' }
     );
 

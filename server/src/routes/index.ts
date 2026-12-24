@@ -3804,7 +3804,7 @@ export function createApiRouter(
   // A press on an `ambiguous` row's **Folder picker**: the body read by
   // `importBody`, then the importer imports the row from that **Candidate
   // folder** — `204` — or redraws it as the folder's `no-video` or `failed`
-  // Problem — `200` with it. Its refusal is the `400`, in its words; a row
+  // Problem, or a held film's `differs` — `200` with it. Its refusal is the `400`, in its words; a row
   // not there the `404`, the Skip's own.
   router.post(
     '/import/current/problems/:id/pick',

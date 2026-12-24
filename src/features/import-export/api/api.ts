@@ -184,9 +184,10 @@ export async function takeOutMissing(id: string): Promise<true | null> {
 /**
  * A press on an `ambiguous` **Problem**'s **Folder picker**: `POST` the
  * **Candidate folder** to the Problem's pick route. A `200` answers the row
- * redrawn — that folder's `no-video` or `failed` Problem; the `204` and the
- * `404` both answer `null`, the Problem not there any more. Anything else
- * rejects, and so does a request that could not be made.
+ * redrawn — that folder's `no-video` or `failed` Problem, or the `differs` of
+ * a film held by then; the `204` and the `404` both answer `null`, the Problem
+ * not there any more. Anything else rejects, and so does a request that could
+ * not be made.
  */
 export async function pickCandidateFolder(
   id: string,

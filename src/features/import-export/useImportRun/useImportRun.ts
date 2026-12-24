@@ -89,7 +89,8 @@ export interface ImportRunState {
   /**
    * A press on an `ambiguous` **Problem**'s **Folder picker**: post the
    * folder, and take the row off on a `204` or a `404`, or redraw it in
-   * place from a `200`'s Problem. Rejects otherwise; the row stays.
+   * place from a `200`'s Problem. The `missing` row of a film it found again
+   * goes with it. Rejects otherwise; the row stays.
    */
   pick: (id: string, folder: string) => Promise<void>;
   /**
@@ -290,22 +291,20 @@ export function useImportRun(): ImportRunState {
     [takeOff]
   );
 
-  const pick = useCallback(
-    async (id: string, folder: string) => {
-      settle(id, await runRow(id, () => pickCandidateFolder(id, folder)));
-    },
-    [runRow, settle]
-  );
-
   const missingListed =
     run?.problems.some((problem) => problem.kind === 'missing') ?? false;
-  const importAsGuessed = useCallback(
-    async (id: string) => {
+  /**
+   * A press that settles one folder: the row settled as the route answered
+   * it, and the `missing` rows of films it found again taken off with it.
+   */
+  const settleFolder = useCallback(
+    async (id: string, press: () => Promise<ImportProblem | null>) => {
       const { redrawn, after } = await runRow(id, async () => {
-        const redrawn = await importGuessed(id);
+        const redrawn = await press();
+        // Only a held film is Found again: off the list, or its `differs`.
         // A read that fails leaves the `missing` rows as they are.
         const after =
-          redrawn === null && missingListed
+          missingListed && (redrawn === null || redrawn.kind === 'differs')
             ? await fetchCurrentImport().catch(() => null)
             : null;
         return { redrawn, after };
@@ -316,6 +315,17 @@ export function useImportRun(): ImportRunState {
       }
     },
     [runRow, settle, missingListed]
+  );
+
+  const pick = useCallback(
+    (id: string, folder: string) =>
+      settleFolder(id, () => pickCandidateFolder(id, folder)),
+    [settleFolder]
+  );
+
+  const importAsGuessed = useCallback(
+    (id: string) => settleFolder(id, () => importGuessed(id)),
+    [settleFolder]
   );
 
   const takeOut = useCallback(
