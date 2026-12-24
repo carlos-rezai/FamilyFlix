@@ -32,6 +32,7 @@ export {
 export { libraryTabOptions } from './libraryTabOptions/libraryTabOptions';
 export { openOnKey } from './openOnKey/openOnKey';
 export { stopActivationKey } from './stopActivationKey/stopActivationKey';
+export { stopHeldKey } from './stopHeldKey/stopHeldKey';
 export { swallowNextClick } from './swallowNextClick/swallowNextClick';
 export { range } from './range/range';
 export { inTrackOrder } from './inTrackOrder/inTrackOrder';

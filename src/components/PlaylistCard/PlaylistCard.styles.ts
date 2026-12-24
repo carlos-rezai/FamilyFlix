@@ -1,10 +1,11 @@
 import styled, { css } from 'styled-components';
 
-import { IconButton } from '@/primitives';
 import {
   cardFocus,
   cardLift,
 } from '@/styles/interactionStates/interactionStates';
+
+export { CornerButton as DeleteButton, TagCorner } from '../cardCorner.styles';
 
 export const Root = styled.div<{ $editing: boolean }>`
   width: 100%;
@@ -49,33 +50,6 @@ export const Scrim = styled.div`
     rgba(0, 0, 0, 0) 45%,
     rgba(0, 0, 0, 0.82) 100%
   );
-`;
-
-/** Where the **Playlist tag** stands. */
-export const TagCorner = styled.div`
-  position: absolute;
-  top: 12px;
-  left: 12px;
-  display: flex;
-`;
-
-/** _Delete_: the Continue card's _Remove_, in this card's corner. */
-export const DeleteButton = styled(IconButton)`
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  pointer-events: auto;
-  background: rgba(18, 14, 10, 0.72);
-  backdrop-filter: blur(4px);
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  color: #fff;
-
-  &:hover:not(:disabled) {
-    background: ${({ theme }) => theme.colors.danger};
-    border-color: ${({ theme }) => theme.colors.danger};
-    color: #1a1109;
-    transform: none;
-  }
 `;
 
 export const Words = styled.div`

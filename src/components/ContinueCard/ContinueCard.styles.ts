@@ -1,10 +1,13 @@
 import styled, { css } from 'styled-components';
 
-import { Artwork, IconButton } from '@/primitives';
+import { Artwork } from '@/primitives';
 import {
   cardFocus,
   cardLift,
 } from '@/styles/interactionStates/interactionStates';
+
+/** _Remove_ stands in the play badge's place, at its size. */
+export { CornerButton as RemoveButton, TagCorner } from '../cardCorner.styles';
 
 /**
  * The focusable root carries the Card's keyboard outline, rounded to the
@@ -48,14 +51,6 @@ export const Scrim = styled.div`
     rgba(0, 0, 0, 0) 35%,
     rgba(0, 0, 0, 0.78) 100%
   );
-`;
-
-/** Where a playlist's **Playlist tag** stands. */
-export const TagCorner = styled.div`
-  position: absolute;
-  top: 12px;
-  left: 12px;
-  display: flex;
 `;
 
 export const TextWrap = styled.div`
@@ -106,25 +101,6 @@ export const PlayBadge = styled.div`
   place-items: center;
   border: 1px solid rgba(255, 255, 255, 0.25);
   color: #fff;
-`;
-
-/** _Remove_, in the play badge's place and at its size. */
-export const RemoveButton = styled(IconButton)`
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  pointer-events: auto;
-  background: rgba(18, 14, 10, 0.72);
-  backdrop-filter: blur(4px);
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  color: #fff;
-
-  &:hover:not(:disabled) {
-    background: ${({ theme }) => theme.colors.danger};
-    border-color: ${({ theme }) => theme.colors.danger};
-    color: #1a1109;
-    transform: none;
-  }
 `;
 
 /**

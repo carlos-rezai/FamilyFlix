@@ -1,9 +1,9 @@
-import type { KeyboardEvent, MouseEvent, Ref } from 'react';
+import type { MouseEvent, Ref } from 'react';
 
 import { CloseIcon, PlayIcon, ProgressBar } from '@/primitives';
 import type { ContinueCardMovie } from '@/types';
 import { useImageFallback } from '@/hooks/useImageFallback/useImageFallback';
-import { openOnKey, stopActivationKey } from '@/utils';
+import { openOnKey, stopHeldKey } from '@/utils';
 import { PlaylistTag } from '../PlaylistTag/PlaylistTag';
 import { PosterCollage } from '../PosterCollage/PosterCollage';
 import {
@@ -72,15 +72,6 @@ export function ContinueCard({
     onRemove?.();
   };
 
-  const handleRemoveKey = (event: KeyboardEvent<HTMLButtonElement>) => {
-    stopActivationKey(event);
-    // The next card's Remove takes the focus under a key still held, and each
-    // repeat would click it: one press removes one title.
-    if (event.key === 'Enter' && event.repeat) {
-      event.preventDefault();
-    }
-  };
-
   const opening = editing
     ? {}
     : {
@@ -126,7 +117,7 @@ export function ContinueCard({
             title="Remove from Continue Watching"
             size={40}
             onClick={handleRemove}
-            onKeyDown={handleRemoveKey}
+            onKeyDown={stopHeldKey}
           >
             <CloseIcon size={18} />
           </RemoveButton>

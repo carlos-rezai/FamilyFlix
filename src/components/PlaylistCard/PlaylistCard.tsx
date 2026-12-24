@@ -1,8 +1,8 @@
-import type { KeyboardEvent, MouseEvent, Ref } from 'react';
+import type { MouseEvent, Ref } from 'react';
 
 import { BinIcon, PlaylistIcon } from '@/primitives';
 import type { PlaylistCardPlaylist } from '@/types';
-import { openOnKey, stopActivationKey } from '@/utils';
+import { openOnKey, stopHeldKey } from '@/utils';
 import { PlaylistTag } from '../PlaylistTag/PlaylistTag';
 import { PosterCollage } from '../PosterCollage/PosterCollage';
 import {
@@ -53,15 +53,6 @@ export function PlaylistCard({
     onRemove?.();
   };
 
-  const handleRemoveKey = (event: KeyboardEvent<HTMLButtonElement>) => {
-    stopActivationKey(event);
-    // The next card's Delete takes the focus under a key still held, and each
-    // repeat would click it: one press asks of one playlist.
-    if (event.key === 'Enter' && event.repeat) {
-      event.preventDefault();
-    }
-  };
-
   const opening = editing
     ? {}
     : {
@@ -93,7 +84,7 @@ export function PlaylistCard({
             title="Delete playlist"
             size={40}
             onClick={handleRemove}
-            onKeyDown={handleRemoveKey}
+            onKeyDown={stopHeldKey}
           >
             <BinIcon size={18} />
           </DeleteButton>
