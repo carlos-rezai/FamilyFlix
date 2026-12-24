@@ -944,6 +944,8 @@ decode leaves the gradient alone. `DetailBackdrop` itself draws whatever `url` i
 
 Target: `components/Menu/` · the dropdown both ⋯ menus and the Title row's two menus open:
 a trigger the caller draws, a panel of `MenuItem`s, Escape and an outside press closing it.
+That Escape does nothing else, so a menu in a `Modal` shuts alone and the next one closes the
+dialog.
 A `MenuItem` takes `glyph`, `danger` (the **Danger row**), `hint` — a second 13px line in
 `--color-text-faint` under the label, the row's accessible description — and `disabled`,
 drawn at reduced ink and `aria-disabled` rather than `disabled`, so it stays in the tab order

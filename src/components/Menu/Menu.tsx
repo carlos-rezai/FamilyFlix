@@ -268,7 +268,8 @@ export function MenuDivider() {
  * an item all shut it, and each one hands focus back to the trigger, so a
  * keyboard user is never dropped at the top of the document. That, rather than
  * the panel's border and shadow, is the part worth having in one place: it is
- * the half that is easy to half-implement.
+ * the half that is easy to half-implement. The Escape that shuts it does
+ * nothing else, so a menu in a `Modal` shuts alone.
  *
  * The other half is the WAI-ARIA menu pattern the trigger announces with
  * `aria-haspopup="menu"`: a `role="menu"` panel over `role="menuitem"` rows,
@@ -323,8 +324,11 @@ export function Menu({
       return;
     }
 
+    // Taken on its way down, so one Escape shuts one thing: neither the dialog
+    // around the menu nor the player under it hears the press.
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        event.stopPropagation();
         close();
       }
     };
@@ -342,11 +346,11 @@ export function Menu({
       }
     };
 
-    document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('keydown', onKeyDown, true);
     document.addEventListener('pointerdown', onPointerDown);
 
     return () => {
-      document.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('keydown', onKeyDown, true);
       document.removeEventListener('pointerdown', onPointerDown);
     };
   }, [open, close, shieldsPage]);
