@@ -323,7 +323,8 @@ export interface Importer {
    * `imported`; a folder holding no single video, or a copy that fails, is
    * `redrawn` as {@link pick}'s are. A film the library holds at the press is
    * linked to the folder instead, **Found again** when its video is missing,
-   * and answers `imported` with nothing added. `not-found` for an id that is not there,
+   * and answers `imported` with nothing added. Presses at once take turns, so
+   * the second of two folders finds what the first added. `not-found` for an id that is not there,
    * for a Problem that is not a `no-row`, and when there is no run.
    */
   importGuessed(id: string): Promise<ReviewOutcome>;
@@ -2951,6 +2952,46 @@ export function createImporter({
     return { kind: 'imported' };
   };
 
+  /** The last _Import as_ sent, settled or not: the next waits for it. */
+  let guessing: Promise<unknown> = Promise.resolve();
+
+  /** One _Import as_, its turn come: the run and the library read as they are now. */
+  const importGuessedNow = async (id: string): Promise<ReviewOutcome> => {
+    const current = run;
+    const listed = current?.problems.find((problem) => problem.id === id);
+    const folder = sources.get(id)?.folder ?? null;
+    if (
+      current === null ||
+      listed === undefined ||
+      listed.kind !== 'no-row' ||
+      folder === null
+    ) {
+      return { kind: 'not-found' };
+    }
+    const libraryFolder = listedFolderOf(storage.libraryFolders(), folder.dir);
+    if (libraryFolder === null) {
+      return { kind: 'refused', error: REFUSAL.unlisted };
+    }
+    const row = guessedRow(folder.name);
+    // Asked of the library as it is at the press: a film added since the run
+    // read it, by hand or by the row before this one, is held.
+    const filmsByKey = heldFilmsByKey();
+    const missing = missingFilms(filmsByKey);
+    const heldId = heldFilm(filmsByKey, missing, libraryFolder, folder, row);
+    if (heldId !== null) {
+      return settleHeld(
+        current,
+        id,
+        heldId,
+        missing,
+        row,
+        folder,
+        libraryFolder
+      );
+    }
+    return importFromReview(current, id, row, false, folder, libraryFolder);
+  };
+
   /**
    * Whether a folder's **Library sheet** is a **Foreign sheet**: its hash is
    * not the one stored. With none stored it is not, nor is one that cannot be
@@ -3713,43 +3754,10 @@ export function createImporter({
       return importFromReview(current, id, row, true, candidate, libraryFolder);
     },
 
-    importGuessed: async (id) => {
-      const current = run;
-      const listed = current?.problems.find((problem) => problem.id === id);
-      const folder = sources.get(id)?.folder ?? null;
-      if (
-        current === null ||
-        listed === undefined ||
-        listed.kind !== 'no-row' ||
-        folder === null
-      ) {
-        return { kind: 'not-found' };
-      }
-      const libraryFolder = listedFolderOf(
-        storage.libraryFolders(),
-        folder.dir
-      );
-      if (libraryFolder === null) {
-        return { kind: 'refused', error: REFUSAL.unlisted };
-      }
-      const row = guessedRow(folder.name);
-      // Asked of the library as it is at the press: a film added since the run
-      // read it, by hand or by the row before this one, is held.
-      const filmsByKey = heldFilmsByKey();
-      const missing = missingFilms(filmsByKey);
-      const heldId = heldFilm(filmsByKey, missing, libraryFolder, folder, row);
-      if (heldId !== null) {
-        return settleHeld(
-          current,
-          id,
-          heldId,
-          missing,
-          row,
-          folder,
-          libraryFolder
-        );
-      }
-      return importFromReview(current, id, row, false, folder, libraryFolder);
+    importGuessed: (id) => {
+      const settled = guessing.then(() => importGuessedNow(id));
+      guessing = settled.catch(() => undefined);
+      return settled;
     },
 
     problem: (id) => {
