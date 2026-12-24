@@ -1574,8 +1574,25 @@ and the place kept.
 | **Removed from Continue** (updated) | Since log 89 a **Playlist** can be, until it is next played: its `continue_removed_at` against its `last_played_at`.                                                                                                                                                                                                             |                                        |
 | **Undo notice** (updated)           | Since log 89 its timing is `useActionNotice`'s, which also serves the _Open_ notice after _New playlist…_ on a title's page.                                                                                                                                                                                                     |                                        |
 
+## Drive handover
+
+Design log 90: step 72, initiative `drive-handover`. One drive, two PCs, no
+internet on the second.
+
+| Term                       | Definition                                                                                                                                                                              | Aliases to avoid                             |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| **Drive handover** (new)   | A drive of **Library folders** Synced on one PC and opened on another that has no internet, everything coming from its **Title folders** and **Library sheets**.                        | migration, transfer, sync (that is TMDB's)   |
+| **Foreign sheet** (new)    | A **Library sheet** on disk that this library neither wrote nor read last, by its `sheet_hash`: the other PC's, or one edited by hand. The writer leaves it alone until a run reads it. | newer sheet, conflicting sheet, unread sheet |
+| **Relocate** (new)         | Re-pointing a listed **Library folder**'s path with its id kept, so its **Linked videos** play again. Done by FamilyFlix for a changed drive letter, or by adding the folder again.     | re-link, remap, move (no file moves)         |
+| **Moved folder** (new)     | A path that holds more than half of a sample of an **Unreachable** folder's **Linked videos**, under the same relative paths. What a **Relocate** needs.                                | new location, same folder                    |
+| **Unreachable** (updated)  | Since log 90 a folder is looked for under the other drive letters before it is said to be so.                                                                                           |                                              |
+| **Spec sandbox** (updated) | Since log 90 it can hold a second PC (`anotherPc`): a `userData`, database, media and slot of its own, sharing only the bundled FFmpeg.                                                 |                                              |
+
 ## Relationships
 
+- A **Relocate** changes one **Library folder**'s path and nothing else; its titles, **Left-out videos** and **Fill records** follow its id (new, log 90).
+- A **Library folder** has at most one **Library sheet**, which is a **Foreign sheet** or this library's own; a run that reads a Foreign sheet makes it its own (new, log 90).
+- A `no-row` **Problem** is only ever about a film the library doesn't hold (new, log 90).
 - A **Playlist** holds any number of **Playlist items**, each naming exactly one **Movie**, **Series** or **Season**; a title can be in any number of playlists (new, log 89).
 - A **Playlist** has at most one **Playlist cursor**, on one entry of its own **Playlist queue**; the seconds are always the title's **Resume position**, so a film has one place however it is opened (new, log 89).
 - An **Episode** is in a **Playlist queue** once per item that holds it, so twice when its **Series** and its **Season** are both in; the cursor's item key tells the two apart (new, log 89).
@@ -2686,6 +2703,14 @@ Hard` gets found and `Die Hard\extras` doesn't become a second film."
 > **Dev:** "And if a new episode of season 1 turns up?"
 > **Domain expert:** "It's in the **Playlist queue** on the next read. The item is
 > the season, not a list of episodes."
+
+> **Dev:** "The drive is back with Heat on it, and Mum hearts Amelie before anyone
+> scans. Does her PC rewrite the sheet?"
+> **Domain expert:** "No, it's a **Foreign sheet**. Her heart is in her library.
+> The scan reads Heat's row first, then writes both."
+> **Dev:** "And if Windows calls the drive F: this time?"
+> **Domain expert:** "She presses _Play_. `F:\Movies` holds the same **Linked
+> videos**, so it's a **Moved folder** and the **Relocate** happens by itself."
 
 ## Flagged ambiguities
 
@@ -3802,3 +3827,8 @@ Hard` gets found and `Die Hard\extras` doesn't become a second film."
   the **Next episode**, which is what _Resume_ plays on a **Series**.
 - **"Remove" and "Delete" on a playlist (new):** _Remove_ takes an item out of a
   playlist; _Delete_ deletes the playlist. Neither touches a title or a file.
+- **"Relocate" moves no file (new):** the drive or folder has already moved; a
+  **Relocate** only follows it. **Tidy** was the one that moved files, and is
+  dropped.
+- **"Handover" is two things (new):** a **Drive handover** is between two PCs; a
+  `docs/handoff/` folder is a prototype's. Never write one for the other.
