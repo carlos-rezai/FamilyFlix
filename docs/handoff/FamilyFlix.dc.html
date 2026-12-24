@@ -372,7 +372,7 @@
           plSeq:3, plId:null, plMenu:null, plNameModal:null, plNameValue:'', plNameError:'', plAddOpen:false, plAddQuery:'', plAddTab:'movies', plAddLimit:25, plTreeSel:[], plEditing:false, plConfirmDel:null, plPlay:null, continueEditing:false, continueHidden:{}, favorites:[4,12,16],
           genreView:null, genreOther:false, genreKind:'movies', genreSearch:'', genreSecond:null, genreThird:null, detailReturn:'browse',
           rowViews:{movies:'genre',series:'all'},
-          playing:true, currentTime:0, subsOn:false, subTrack:0, subtitleMenuOpen:false, subtitleChoice:undefined, muted:false, volume:0.8, controlsVisible:true, playNotice:null, audioTrack:0, audioMenuOpen:false,
+          playing:true, currentTime:0, subsOn:false, subTrack:0, subtitleMenuOpen:false, subtitleChoice:undefined, muted:false, volume:0.8, controlsVisible:true, playNotice:null, audioTrack:0, audioMenuOpen:false, playerListOpen:false,
           addMode:'folder', folderPath:'', scanned:false,
           fTitle:'', fYear:'', fDirector:'', fCast:'', fDescription:'', fGenres:[], fVideo:'', fPoster:'', fSubs:[], fKind:'movie', fEpisodes:[], fSeasonPosters:{}, fShowFolder:'', fShowFolderRefusal:'', fShowFolderPicks:0, fStray:0, fMode:'link', fLinkOff:false, fVideoLinkOff:false, fVideoPicks:0, subLangOpen:null,
           addContext:null, resolveId:null,
@@ -406,7 +406,7 @@
 
         componentDidMount(){
           this._continueAt=this.continuePlace();
-          this._onKey=(e)=>{ if(e.key==='Escape' && this.state.subtitleMenuOpen) this.setState({subtitleMenuOpen:false}); };
+          this._onKey=(e)=>{ if(e.key==='Escape' && (this.state.subtitleMenuOpen || this.state.playerListOpen)) this.setState({subtitleMenuOpen:false,playerListOpen:false}); };
           window.addEventListener('keydown', this._onKey);
           this._updateTimer = setTimeout(()=>this.offerUpdate(), 1600);
           this.timer = setInterval(()=>{
@@ -415,7 +415,7 @@
               const dur=this.durationOf(); const patch={};
               if(s.playing && s.currentTime<dur) patch.currentTime=Math.min(dur,s.currentTime+0.25);
               // Chrome never idles away behind a notice — Back stays reachable.
-              if(s.playing && !s.playNotice && !s.audioMenuOpen && !s.subtitleMenuOpen && Date.now()-this.lastMove>3000 && s.controlsVisible) patch.controlsVisible=false;
+              if(s.playing && !s.playNotice && !s.audioMenuOpen && !s.subtitleMenuOpen && !s.playerListOpen && Date.now()-this.lastMove>3000 && s.controlsVisible) patch.controlsVisible=false;
               // Playlists (step 71): the end of a title moves the playlist on (or, with the card Cancelled, stops there).
               if(s.plPlay && s.playing && !s.playNotice && dur>0 && s.currentTime>=dur-0.3 && !this._plBusy){ if(s.autoNextCancelled){ this.setState({playing:false}); } else { this.plAdvance(1,'finished'); } return; }
               if(!s.plPlay && s.playingEp && s.playing && dur>0 && s.currentTime>=dur-0.3){ this.playNextEpisode(); return; }
@@ -741,11 +741,11 @@
           this.setState({fTitle:x.title,fYear:x.ye?(x.ys===x.ye?String(x.ys):x.ys+'\u2013'+x.ye):(x.ys+'\u2013'),fDirector:x.creator,fCast:x.cast.join(', '),fDescription:x.syn,fGenres:[...x.genres],
             fPoster:'poster.jpg',fVideo:'',fSubs:[],fKind:'series',fEpisodes:eps,fSeasonPosters:Object.fromEntries(Object.keys(x.seasonPosters||{}).map(n=>[n,'S'+String(n).padStart(2,'0')+'-poster.jpg'])),fRating:x.rating,fRatingHover:null,screen:'add',seriesMenuOpen:false,addContext:'seriesEdit',resolveId:null}); }
         enrichSeries(){ const x=this.seriesById(this.state.seriesId); if(!x) return; this.setState({screen:'enrich',enReturn:'series',enStep:'setup',enSingleTitle:x.title,enSingleKind:'series',enSeriesId:x.id,enSeasonPicks:{},enSeasonRefused:null,enSeasonTried:{},enScope:'single',seriesMenuOpen:false}); }
-        playMovie(){ const m=this.cur(); if(!m)return; this.unhideContinue('m:'+m.id); const resume=this.eff(m)==='progress'? m.runtime*60*m.prog/100 : 0; this.lastMove=Date.now(); const broken=this.playability[m.id]||null; clearTimeout(this._bufferTimer); const opensBuffering = !broken || broken==='could-not-start'; const tracks=m.audio||[]; const pref=tracks.findIndex(t=>t.language&&t.language.toLowerCase()===this.state.settingsAudioLang.toLowerCase()); this.setState({screen:'player',playingEp:null,currentTime:resume,playing:false,controlsVisible:true,subsOn:false,subTrack:this.pickSubtitle(this.subtitlesOf(m,null),undefined),subtitleMenuOpen:false,subtitleChoice:undefined,audioTrack:pref>=0?pref:0,audioMenuOpen:false,playNotice:opensBuffering?'buffering':broken}); if(opensBuffering) this._bufferTimer=setTimeout(()=>this.setState(broken?{playNotice:broken}:{playNotice:null,playing:true}), 1100); }
+        playMovie(){ const m=this.cur(); if(!m)return; this.unhideContinue('m:'+m.id); const resume=this.eff(m)==='progress'? m.runtime*60*m.prog/100 : 0; this.lastMove=Date.now(); const broken=this.playability[m.id]||null; clearTimeout(this._bufferTimer); const opensBuffering = !broken || broken==='could-not-start'; const tracks=m.audio||[]; const pref=tracks.findIndex(t=>t.language&&t.language.toLowerCase()===this.state.settingsAudioLang.toLowerCase()); this.setState({screen:'player',playingEp:null,currentTime:resume,playing:false,controlsVisible:true,subsOn:false,subTrack:this.pickSubtitle(this.subtitlesOf(m,null),undefined),subtitleMenuOpen:false,subtitleChoice:undefined,audioTrack:pref>=0?pref:0,audioMenuOpen:false,playerListOpen:false,playNotice:opensBuffering?'buffering':broken}); if(opensBuffering) this._bufferTimer=setTimeout(()=>this.setState(broken?{playNotice:broken}:{playNotice:null,playing:true}), 1100); }
 
         // ---- player ----
         onPlayerMove(){ this.lastMove=Date.now(); if(!this.state.controlsVisible) this.setState({controlsVisible:true}); }
-        togglePlay(){ this.lastMove=Date.now(); this.setState(s=>s.subtitleMenuOpen?{subtitleMenuOpen:false}:s.playNotice?{controlsVisible:true}:({playing:!s.playing,controlsVisible:true})); }
+        togglePlay(){ this.lastMove=Date.now(); this.setState(s=>s.subtitleMenuOpen||s.playerListOpen?{subtitleMenuOpen:false,playerListOpen:false}:s.playNotice?{controlsVisible:true}:({playing:!s.playing,controlsVisible:true})); }
         skipBack(){ this.lastMove=Date.now(); this.setState(s=>({currentTime:Math.max(0,s.currentTime-10),controlsVisible:true})); }
         skipFwd(){ this.lastMove=Date.now(); this.setState(s=>({currentTime:Math.min(this.durationOf(),s.currentTime+10),controlsVisible:true})); }
         toggleMute(){ this.setState(s=>({muted:!s.muted})); }
@@ -762,16 +762,29 @@
         // The pill and c: on shows the last-picked track (else the rule's), off hides it. Either is the Subtitle choice.
         toggleSubs(){ const rows=this.playingSubtitles(); this.setState(s=>({subsOn:!s.subsOn,subtitleMenuOpen:false,subtitleChoice:s.subsOn?null:rows[s.subTrack].language})); }
         onSubsPress(){ if(this.playingSubtitles().length>=2) this.toggleSubtitleMenu(); else this.toggleSubs(); }
-        toggleSubtitleMenu(){ this.lastMove=Date.now(); this.setState(s=>({subtitleMenuOpen:!s.subtitleMenuOpen,controlsVisible:true})); }
+        toggleSubtitleMenu(){ this.lastMove=Date.now(); this.setState(s=>({subtitleMenuOpen:!s.subtitleMenuOpen,playerListOpen:false,controlsVisible:true})); }
         // A pick switches there and then, mid-film; Off hides the box.
         chooseSubtitle(i){ this.lastMove=Date.now(); const rows=this.playingSubtitles();
           if(i===null){ this.setState({subsOn:false,subtitleMenuOpen:false,subtitleChoice:null}); return; }
           this.setState({subsOn:true,subTrack:i,subtitleMenuOpen:false,subtitleChoice:rows[i].language}); }
-        toggleAudioMenu(){ this.lastMove=Date.now(); this.setState(s=>({audioMenuOpen:!s.audioMenuOpen,controlsVisible:true})); }
+        toggleAudioMenu(){ this.lastMove=Date.now(); this.setState(s=>({audioMenuOpen:!s.audioMenuOpen,playerListOpen:false,controlsVisible:true})); }
+        // ---- Player list (log 91) ----
+        // What can be played from here, as one flat list: the playlist's queue in playing order, or the show's episodes under a
+        // heading per season, in the order Previous and Next walk. A row says what the title line will, without the show's name in a show.
+        playerListOf(plx,pep){ const code=(e)=>'S'+String(e.season).padStart(2,'0')+'E'+String(e.number).padStart(2,'0')+(e.title?' \u00b7 '+e.title:'');
+          if(plx) return plx.q.map((x,j)=>({label:x.kind==='movie'?x.title:this.seriesById(x.ep.sid).title+' \u00b7 '+code(x.ep),playing:j===plx.i,play:()=>this.plMoveTo(j)}));
+          if(!pep) return [];
+          return this.allEpisodes(pep.sid).reduce((out,e,i,all)=>{ if(!i||all[i-1].season!==e.season) out.push({isHeading:true,label:'Season '+e.season});
+            out.push({label:code(e),playing:e.key===pep.key,play:()=>this.skipToEpisode(e)}); return out; },[]); }
+        // Opens on the title playing, scrolled into view.
+        togglePlayerList(){ this.lastMove=Date.now(); this.setState(s=>({playerListOpen:!s.playerListOpen,audioMenuOpen:false,subtitleMenuOpen:false,controlsVisible:true}),
+            ()=>setTimeout(()=>{ const at=document.querySelector('[data-player-list] [aria-current="true"]'); if(at) at.scrollIntoView({block:'nearest'}); },0)); }
+        // The title playing only shuts the list; any other plays as the skip buttons play theirs, the place of the one left kept.
+        choosePlayerListRow(row){ this.lastMove=Date.now(); this.setState({playerListOpen:false}); if(!row.playing) row.play(); }
         // A switch keeps the position and the play/pause state: the buffering circle while the stream restarts on the chosen track, then on from where it was.
         chooseAudio(i){ this.lastMove=Date.now(); if(i===this.state.audioTrack){ this.setState({audioMenuOpen:false}); return; } const wasPlaying=this.state.playing; clearTimeout(this._bufferTimer);
           this.setState({audioTrack:i,audioMenuOpen:false,playing:false,playNotice:'buffering'}); this._bufferTimer=setTimeout(()=>this.setState({playNotice:null,playing:wasPlaying}), 900); }
-        exitPlayer(){ clearTimeout(this._bufferTimer); this.setState({audioMenuOpen:false,subtitleMenuOpen:false}); const now=this.plNow(); if(now){ const ct=this.state.currentTime, dur=this.durationOf(); this.plSave(now.cur,ct,dur);
+        exitPlayer(){ clearTimeout(this._bufferTimer); this.setState({audioMenuOpen:false,subtitleMenuOpen:false,playerListOpen:false}); const now=this.plNow(); if(now){ const ct=this.state.currentTime, dur=this.durationOf(); this.plSave(now.cur,ct,dur);
           // Leaving past the Finish threshold is finishing: the cursor goes to the next entry, or the playlist is finished. Under 5 seconds of movement it stays where it was (log 89 Q12).
           if(dur>0&&ct/dur>=0.95){ if(!now.next){ this.plFinish(now.pl); return; } this.plSet(now.pl.id,{cursor:this.plCursorOf(now.next)}); }
           else if(this.plMoved(ct)) this.plSet(now.pl.id,{cursor:this.plCursorOf(now.cur)});
@@ -961,6 +974,10 @@
           const j=dir>0?(i<q.length-1?i+1:0):(i>0?i-1:q.length-1);
           this.plSet(pl.id,{cursor:this.plCursorOf(target)});
           this.setState({plPlay:{id:pl.id,i:j},autoNextCancelled:false},()=>this.startPlayable(q[j],q[j].key===cur.key?0:q[j].at)); } // onto the same title again: from its start (log 89 Q17)
+        // Player list (log 91): any entry of the queue, by its place, the cursor written onto it first. The title left keeps its place.
+        plMoveTo(j){ const now=this.plNow(); if(!now||this._plBusy||!now.q[j]) return; const {pl,q,cur}=now; this._plBusy=true;
+          this.plSave(cur,this.state.currentTime,this.durationOf()); this.plSet(pl.id,{cursor:this.plCursorOf(q[j])});
+          this.setState({plPlay:{id:pl.id,i:j},autoNextCancelled:false},()=>this.startPlayable(q[j],q[j].key===cur.key?0:q[j].at)); } // the same title at its other place: from its start
         plFinish(pl){ this.plSet(pl.id,{cursor:null}); clearTimeout(this._bufferTimer);
           this.setState({screen:'playlist',plId:pl.id,plPlay:null,playingEp:null,playing:false,playNotice:null});
           this.pushSnack({variant:'info',message:'Finished \u201c'+pl.name+'\u201d.',dismissible:true,duration:5000}); }
@@ -1059,7 +1076,7 @@
         }
         playEpisode(ep,sitting){ if(!ep) return; this.unhideContinue('s:'+ep.sid); this.setState({watchMenu:null}); const resume=ep.progress>0&&ep.progress<100 ? ep.runtime*60*ep.progress/100 : 0;
           const choice=sitting?this.state.subtitleChoice:undefined; const rows=this.subtitlesOf(null,ep);
-          this.lastMove=Date.now(); this.setState({screen:'player',playingEp:ep,currentTime:resume,playing:true,controlsVisible:true,subsOn:typeof choice==='string',subTrack:this.pickSubtitle(rows,choice),subtitleMenuOpen:false,subtitleChoice:choice,autoNextCancelled:false}); }
+          this.lastMove=Date.now(); this.setState({screen:'player',playingEp:ep,currentTime:resume,playing:true,controlsVisible:true,subsOn:typeof choice==='string',subTrack:this.pickSubtitle(rows,choice),subtitleMenuOpen:false,playerListOpen:false,subtitleChoice:choice,autoNextCancelled:false}); }
         playNextEpisode(){ const nx=this.episodeAfter(this.state.playingEp);
           this.setState(st=>{ const cur=st.playingEp; const patch={...st.epState}; if(cur) patch[cur.key]={watched:true,progress:0}; return {epState:patch}; });
           if(nx) setTimeout(()=>this.playEpisode(nx,true),0); else this.setState({screen:'season',playingEp:null,playing:false}); }
@@ -1314,6 +1331,10 @@
           const nextEp=pep?this.episodeAfter(pep):null;
           const previousEp=pep?this.episodeBefore(pep):null;
           const episodeSkipBtn=(on)=>({display:'grid',placeItems:'center',width:'44px',height:'44px',background:'transparent',border:'none',borderRadius:'99px',color:'#fff',cursor:on?'pointer':'default',opacity:on?1:.5,'--hbg':on?'rgba(255,255,255,.12)':'transparent'});
+          const playerListRows=this.playerListOf(plx,pep);
+          const playerListOn=playerListRows.filter(r=>!r.isHeading).length>=2;
+          const playerListItems=playerListRows.map(r=>r.isHeading?r:{label:r.label,isRow:true,playing:r.playing?'true':undefined,onChoose:()=>this.choosePlayerListRow(r),
+            style:{...subItemStyle(r.playing),overflow:'hidden',textOverflow:'ellipsis'}});
           const nextView = plx ? (plx.next?{label:plx.next.label,title:plx.next.short,g1:plx.next.g1,g2:plx.next.g2}:null) : (nextEp?{label:'S'+String(nextEp.season).padStart(2,'0')+'E'+String(nextEp.number).padStart(2,'0'),title:nextEp.title,g1:nextEp.g1,g2:nextEp.g2}:null);
           const skipPrev = plx ? plx.prev : previousEp, skipNext = plx ? plx.next : nextEp;
           const playerTitle=pep&&pseries ? (pseries.title+'  \u00b7  S'+String(pep.season).padStart(2,'0')+'E'+String(pep.number).padStart(2,'0')+'  \u00b7  '+pep.title) : detail.title;
@@ -1603,6 +1624,8 @@
               hasEpisodeSkip:!!pep||!!plx, previousEpDisabled:!skipPrev, nextEpDisabled:!skipNext,
               previousEpStyle:episodeSkipBtn(!!skipPrev), nextEpStyle:episodeSkipBtn(!!skipNext),
               onPreviousEpisode:()=>plx?this.plAdvance(-1,'skip'):this.skipToEpisode(previousEp), onNextEpisode:()=>plx?this.plAdvance(1,'skip'):this.skipToEpisode(nextEp),
+              playerListName:plx?'Playlist':'Episodes', playerListItems, playerListOpen:s.playerListOpen&&playerListOn, playerListDisabled:!playerListOn,
+              playerListBtnStyle:{...episodeSkipBtn(playerListOn),background:s.playerListOpen&&playerListOn?'rgba(255,255,255,.16)':'transparent'}, togglePlayerList:()=>this.togglePlayerList(),
               playlistLabel: plx ? plx.pl.name+' \u00b7 '+(plx.i+1)+' of '+plx.q.length : '', previousTitle: plx?'Previous in playlist':'Previous episode', nextTitle: plx?'Next in playlist':'Next episode',
               showBigPlay:!s.playing && !s.playNotice, showSubtitle:s.subsOn && hasSubs && !s.playNotice,
               showBuffering:s.playNotice==='buffering', showUnavailable:['missing-file','cannot-play','could-not-start','unreachable'].includes(s.playNotice),
