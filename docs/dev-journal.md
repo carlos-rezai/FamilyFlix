@@ -11,6 +11,41 @@ Newest entry first.
 
 ---
 
+## 2026-12-24: Drive handover, the three defects (issues 874 to 876)
+
+The three the walk of issue 872 filed, each a RED `test:` and a `fix:`. **16014
+tests pass across 1185 files** (one skipped); `tsc -b --force` is clean and
+`npm run e2e` passes its twelve tests.
+
+### What each fix changed
+
+- **874** (`9fc0b061`): `importGuessed` presses take turns in the importer, so
+  the second of two folders finds the film the first added.
+- **875** (`0976277d`): an _Import as_ beside a `missing` row reads the run
+  once more, and drops the `missing` rows it no longer lists. It never puts a
+  row back, since another press may have settled one meanwhile.
+- **876** (`63f126f8`): what a folder's own sheet settled in the first pass is
+  not filed again by the uploaded rows. A show's **Unplaced videos** were listed
+  twice the same way, and are covered too.
+
+### A rehearsal of issue 873
+
+A throwaway spec, not committed, mapped a sandbox to a drive letter with
+`subst` and moved it to another, over the built app: a half-watched film resumed
+under the new letter with nothing added again; unplugged with the app open, it
+was said to be out of reach; back under a third letter, it played, and Library
+folders showed the new path. **It is not issue 873**: one PC, no real drive, no
+installed app.
+
+### What a later session should know
+
+- **`subst` can change a drive letter in a spec**, on Windows alone and with
+  letters that must be free, so none is committed.
+- **A show's copy that fails under its folder's own sheet** is still tried again
+  by the uploaded rows, and may be listed twice. Read from the code; not filed.
+
+---
+
 ## 2026-12-24: Drive handover, the build (issues 862 to 872)
 
 Eleven slices, from `63078303`: the review made true, the **Foreign sheet**
@@ -40,7 +75,7 @@ The three new tests pass, and each fails over the code as it was before 862 on
 the defect it is for: Heat listed as _isn't in the spreadsheet_, the drive's
 sheet written over by a heart, and the old row left under its old path.
 
-Reading what was built found three defects in review, filed and still open:
+Reading what was built found three defects in review, filed, and since fixed (the entry above):
 
 - **874**: two _Import as_ presses at once add one film twice, in Link and in
   Copy mode.
