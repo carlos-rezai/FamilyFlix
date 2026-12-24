@@ -1,10 +1,8 @@
 import type { LibraryStorage, StoredLibraryFolder } from '../../library';
-import {
-  folderOverlap,
-  type FolderClash,
-} from '../../library/folders/folderOverlap/folderOverlap';
+import type { FolderClash } from '../../library/folders/folderOverlap/folderOverlap';
 import { isMovedFolder } from '../../media/isMovedFolder/isMovedFolder';
 import { readableFolder } from '../../media/readableFolder/readableFolder';
+import { pathOverlap } from '../pathOverlap/pathOverlap';
 import type { LibraryFolder } from '@/types';
 
 /**
@@ -23,24 +21,6 @@ export type FolderAdmission =
 type FolderTurnedAway =
   | { kind: 'refused'; refusal: FolderRefusal }
   | { kind: 'clash'; clash: FolderClash };
-
-/** The overlap that keeps a path off the list as it is now, `null` for none. */
-function overlapOf(
-  storage: LibraryStorage,
-  path: string,
-  mediaPath: string
-): FolderTurnedAway | null {
-  const clash = folderOverlap(
-    path,
-    storage.libraryFolders().map((folder) => folder.path)
-  );
-  if (clash !== null) {
-    return { kind: 'clash', clash };
-  }
-  return folderOverlap(path, [mediaPath]) === null
-    ? null
-    : { kind: 'refused', refusal: 'media' };
-}
 
 /**
  * The first listed **Unreachable** folder that `path` proves to be the
@@ -88,13 +68,13 @@ export async function admitFolder(
   if (reading !== 'readable') {
     return { kind: 'refused', refusal: 'missing' };
   }
-  const overlap = overlapOf(storage, path, mediaPath);
+  const overlap = pathOverlap(storage, path, mediaPath);
   if (overlap !== null) {
     return overlap;
   }
   const moved = await movedFrom(storage, path);
   // Asked again: the proof waited on the disk, and another add may have landed.
-  const overlapNow = overlapOf(storage, path, mediaPath);
+  const overlapNow = pathOverlap(storage, path, mediaPath);
   if (overlapNow !== null) {
     return overlapNow;
   }

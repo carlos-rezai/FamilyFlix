@@ -1,7 +1,7 @@
 import type { LibraryStorage, StoredLibraryFolder } from '../../library';
-import { folderOverlap } from '../../library/folders/folderOverlap/folderOverlap';
 import { isMovedFolder } from '../../media/isMovedFolder/isMovedFolder';
 import { readableFolder } from '../../media/readableFolder/readableFolder';
+import { pathOverlap } from '../pathOverlap/pathOverlap';
 
 export interface RelocateDeps {
   storage: LibraryStorage;
@@ -27,26 +27,23 @@ export function createRelocate({
   mediaPath,
   candidatePaths,
 }: RelocateDeps): Relocate {
-  const overlaps = (path: string): boolean =>
-    folderOverlap(path, [
-      mediaPath,
-      ...storage.libraryFolders().map((folder) => folder.path),
-    ]) !== null;
-
   async function lookFor(folder: StoredLibraryFolder): Promise<void> {
     if ((await readableFolder(folder.path)) === 'readable') {
       return;
     }
     const linkedVideos = storage.linkedVideos(folder.id);
     const candidates = candidatePaths(folder.path).filter(
-      (path) => !overlaps(path)
+      (path) => pathOverlap(storage, path, mediaPath) === null
     );
     const proofs = await Promise.all(
       candidates.map((path) => isMovedFolder(path, linkedVideos))
     );
     const moved = candidates.filter((_, index) => proofs[index]);
     // Asked again: the proof waited on the disk, and an add may have landed.
-    if (moved.length === 1 && !overlaps(moved[0])) {
+    if (
+      moved.length === 1 &&
+      pathOverlap(storage, moved[0], mediaPath) === null
+    ) {
       storage.relocateLibraryFolder(folder.id, moved[0]);
     }
   }
