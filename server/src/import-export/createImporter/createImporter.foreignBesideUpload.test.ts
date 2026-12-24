@@ -104,7 +104,9 @@ function layFilm(root: string, name: string): void {
   );
 }
 
-/** The snapshot once the run has reached review, or a failure if it never does. */
+/**
+ * The snapshot once the run has reached review, or a failure if it never does.
+ */
 async function untilReview(importer: Importer): Promise<ImportRun> {
   const deadline = Date.now() + 10_000;
   for (;;) {

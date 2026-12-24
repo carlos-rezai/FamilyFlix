@@ -1261,8 +1261,7 @@ describe('POST /api/playback/component — the pair goes live', () => {
     // report and pressing Play could then disagree. (The sixth the router does
     // take is the `enrichment/` domain, issue #203 — not the component; the
     // seventh is the Layout fill, issue #545; the eighth the Frame fill,
-    // issue #720; the ninth the Relocate,
-    // issue #870.)
+    // issue #720; the ninth the Relocate, issue #870.)
     expect(createApiRouter).toHaveLength(9);
 
     const { baseUrl } = freshApi({ slot: uploadableSlot().slot });
@@ -1448,8 +1447,8 @@ describe('POST /api/playback/component — what the router was composed with', (
     // resolution of the component, and the report and pressing Play could
     // then disagree. (The sixth the router does take is the `enrichment/`
     // domain, issue #203 — not the component; the seventh is the Layout fill,
-    // issue #545; the eighth the Frame fill, issue #720; the ninth the Relocate,
-    // issue #870.)
+    // issue #545; the eighth the Frame fill, issue #720; the ninth the
+    // Relocate, issue #870.)
     expect(createApiRouter).toHaveLength(9);
   });
 });

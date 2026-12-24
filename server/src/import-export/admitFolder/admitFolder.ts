@@ -47,9 +47,9 @@ async function movedFrom(
  * folder already listed, and no overlap with the **Managed media directory**
  * (the **Media directory refusal**). Past them all, a path that proves to be
  * an **Unreachable** folder's **Moved folder** **Relocates** that one, its id
- * kept, and only another is added as new. Answers a value and never throws — two
- * adds racing past the overlap check meet the schema's unique path, and the
- * one that loses is answered as the `same` clash it is.
+ * kept, and only another is added as new. Answers a value and never throws:
+ * two adds racing past the overlap check meet the schema's unique path, and
+ * the one that loses is answered as the `same` clash it is.
  *
  * The folder answered is `reachable`: it has just been read.
  */

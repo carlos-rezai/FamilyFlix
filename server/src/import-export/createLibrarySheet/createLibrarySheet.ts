@@ -148,16 +148,16 @@ async function readTitleFolders(
  * its folder (`setSheetHash`). A **Foreign sheet**, one on disk whose hash is
  * not the one stored, is left alone until a run reads it, the Meta move still
  * made; with none stored it is written over. A sheet on disk keeps its
- * **Sheet dialect**'s separator (a `;` sheet is rewritten `;`, with decimal commas), always
- * rewritten UTF-8; a brand-new sheet is `,`. Every row is as wide as its
- * header, so a sheet written short before is rewritten once at its next touch
- * and then stays still. A library scanned back from its sheet writes that sheet
- * again byte for byte: the **Round trip**. A folder no longer listed (a
- * **Factory reset**'s), a **New folder** or an **Unreachable** one is skipped,
- * as is a sheet on disk the **Sheet reader** refuses, left until it reads or is
- * removed; a later touch that finds it scanned and reachable writes it. The one
- * replacer inside a Library folder, and only of that one file, and the one
- * mover, only of the Old Meta folder.
+ * **Sheet dialect**'s separator (a `;` sheet is rewritten `;`, with decimal
+ * commas), always rewritten UTF-8; a brand-new sheet is `,`. Every row is as
+ * wide as its header, so a sheet written short before is rewritten once at its
+ * next touch and then stays still. A library scanned back from its sheet writes
+ * that sheet again byte for byte: the **Round trip**. A folder no longer
+ * listed (a **Factory reset**'s), a **New folder** or an **Unreachable** one is
+ * skipped, as is a sheet on disk the **Sheet reader** refuses, left until it
+ * reads or is removed; a later touch that finds it scanned and reachable writes
+ * it. The one replacer inside a Library folder, and only of that one file, and
+ * the one mover, only of the Old Meta folder.
  */
 export function createLibrarySheet({
   storage,

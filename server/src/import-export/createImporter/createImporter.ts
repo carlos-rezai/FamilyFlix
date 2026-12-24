@@ -325,8 +325,9 @@ export interface Importer {
    * `redrawn` as {@link pick}'s are. A film the library holds at the press is
    * linked to the folder instead, **Found again** when its video is missing,
    * and answers `imported` with nothing added. Presses at once take turns, so
-   * the second of two folders finds what the first added. `not-found` for an id that is not there,
-   * for a Problem that is not a `no-row`, and when there is no run.
+   * the second of two folders finds what the first added. `not-found` for an
+   * id that is not there, for a Problem that is not a `no-row`, and when there
+   * is no run.
    */
   importGuessed(id: string): Promise<ReviewOutcome>;
   /**
@@ -882,7 +883,7 @@ interface MatchableScans {
   showOf: ReadonlyMap<FilmScan, ShowScan>;
 }
 
-/** What a sheet run's first pass came to: the folders read by their own sheet. */
+/** What a sheet run's first pass, folders read by their own sheet, came to. */
 interface OwnSheetPass {
   /** How many titles it imported. */
   imported: number;
@@ -2331,12 +2332,12 @@ export function createImporter({
    * The **Import phase** both runs end in: the placed titles imported by
    * {@link importTitles}, and the completion line — `✓ Import complete` for
    * a sheet, `✓ Scan complete` for a **Folder scan**. `earlier` counts the
-   * titles a sheet run already imported from its folders' own
-   * sheets. A cancel stops it where it is, and the run never reaches review.
-   * Before the completion line, the **Missing check** over the folders it
-   * `read`, so the line's count of those needing attention includes each
-   * `missing` film and show. Reaching review marks every folder the walk
-   * `read` as scanned and records the hash of each sheet read, in the same step.
+   * titles a sheet run already imported from its folders' own sheets. A cancel
+   * stops it where it is, and the run never reaches review. Before the
+   * completion line, the **Missing check** over the folders it `read`, so the
+   * line's count of those needing attention includes each `missing` film and
+   * show. Reaching review marks every folder the walk `read` as scanned and
+   * records the hash of each sheet read, in the same step.
    */
   const importPlaced = async (
     current: ImportRun,
@@ -2977,7 +2978,7 @@ export function createImporter({
   /** The last _Import as_ sent, settled or not: the next waits for it. */
   let guessing: Promise<unknown> = Promise.resolve();
 
-  /** One _Import as_, its turn come: the run and the library read as they are now. */
+  /** One _Import as_, its turn come: run and library read as they are now. */
   const importGuessedNow = async (id: string): Promise<ReviewOutcome> => {
     const current = run;
     const listed = current?.problems.find((problem) => problem.id === id);
@@ -3467,7 +3468,8 @@ export function createImporter({
   /**
    * Each walked folder placed in order (`placeFolder`), their titles gathered
    * into one for the Import phase: the Folder scan's whole walk, the sheet
-   * run's folders read by their own sheet first. `null` once the run was cancelled.
+   * run's folders read by their own sheet first. `null` once the run was
+   * cancelled.
    */
   const placeFolders = async (
     current: ImportRun,

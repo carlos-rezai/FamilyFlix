@@ -169,7 +169,10 @@ const problemsOf = (run: ImportRun): string[] =>
   run.problems.map((problem) => `${problem.kind}: ${problem.title}`);
 
 describe('createImporter.start: a held show no row names', () => {
-  /** Tidewater held from an earlier sheet, beside Heat; the next names only Heat. */
+  /**
+   * Tidewater held from an earlier sheet, beside Heat; the next names only
+   * Heat.
+   */
   async function heldTidewater(
     box: Sandbox
   ): Promise<{ folder: StoredLibraryFolder; sheet: string }> {

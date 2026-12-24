@@ -56,7 +56,7 @@ export function createRelocate({
     );
     // In turn: one Relocate changes what the next folder's may overlap.
     for (const folder of unreachable) {
-      // One folder's failure leaves that one as it was, and the rest looked for.
+      // One folder's failure leaves it as it was, and the rest looked for.
       await lookFor(folder).catch(() => undefined);
     }
   }

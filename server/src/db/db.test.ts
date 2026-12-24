@@ -44,8 +44,8 @@ const EXPECTED_GENRES = [
   'Crime',
 ];
 
-// The version a fresh database migrates to: migration 21, a folder's
-// sheet hash (issue #865). Every "at the latest version" assertion reads it, so the next
+// The version a fresh database migrates to: migration 21, a folder's sheet hash
+// (issue #865). Every "at the latest version" assertion reads it, so the next
 // migration moves one number rather than ten.
 const LATEST_VERSION = 21;
 

@@ -248,7 +248,7 @@ describe('createImporter.start: folders that each hold their own sheet', () => {
 });
 
 describe('createImporter.start: a held film no row names', () => {
-  /** Heat, named by the uploaded sheet, beside Ronin and Aliens, which aren't. */
+  /** Heat, named by the uploaded sheet, beside Ronin and Aliens, not named. */
   function unnamedBeside(box: Sandbox): {
     folder: StoredLibraryFolder;
     sheet: string;

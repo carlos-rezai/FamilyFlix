@@ -885,8 +885,8 @@ const RESET_REFUSALS: Record<
  *
  * `relocate` is the look for a moved drive, which a playback read makes when
  * its video's Library folder is **Unreachable**, and the folder lists and the
- * run starts when any listed one is; injected so no route learns there are
- * drive letters.
+ * run starts make first, the look finding which listed folders need it;
+ * injected so no route learns there are drive letters.
  *
  * All nine are required, `media` included. It used to default to the domain
  * over `mediaPath` so that a test could compose the router with three
@@ -2930,10 +2930,9 @@ export function createApiRouter(
   });
 
   // Add one folder: `201` with it, or `200` with the listed one it
-  // **Relocated**; `400` for no path, a relative one or one
-  // that is not a readable directory, `409` for a folder that is, is inside
-  // or holds one already listed or the media directory. Every refusal is one
-  // sentence.
+  // **Relocated**; `400` for no path, a relative one or one that is not a
+  // readable directory, `409` for a folder that is, is inside or holds one
+  // already listed or the media directory. Every refusal is one sentence.
   router.post('/library-folders', async (req: Request, res: Response) => {
     const { path } = (req.body ?? {}) as { path?: unknown };
     const admission = await admitFolder(

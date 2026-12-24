@@ -225,7 +225,7 @@ describe('useImportRun — importAsGuessed', () => {
   });
 });
 
-describe('useImportRun — importAsGuessed beside a missing row', () => {
+describe('useImportRun: importAsGuessed beside a missing row', () => {
   const missingRow = (id: string, title: string): ImportProblem => ({
     id,
     kind: 'missing',
