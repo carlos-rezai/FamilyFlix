@@ -3022,7 +3022,8 @@ export function createImporter({
    * disagree on (the **Export round trip**). A film no row names is a `no-row`
    * **Problem** only when that first pass did not read its folder and the
    * library does not hold it; a show no row names is imported anyway, warned
-   * of by the same rule.
+   * of by the same rule. What failed in that pass keeps its one Problem, named
+   * by the uploaded rows too or not.
    */
   const execute = async (
     current: ImportRun,
@@ -3108,6 +3109,12 @@ export function createImporter({
       }
     }
 
+    /** Whether the first pass read this folder, and so filed its Problems. */
+    const settledFirst = (scan: FilmScan): boolean => {
+      const libraryFolder = folderOf.get(scan);
+      return libraryFolder !== undefined && readByOwnSheet.has(libraryFolder);
+    };
+
     // A Movie or Series row names a Title folder; a Season or Episode row is
     // read with the series its Folder key names, never matched on its own.
     const titleRows = rows.filter(isTitleRow);
@@ -3176,6 +3183,10 @@ export function createImporter({
         }
         continue;
       }
+      // It failed under its folder's own sheet, which filed its one Problem.
+      if (settledFirst(match.folder)) {
+        continue;
+      }
       matched.push({
         match: {
           ...match,
@@ -3212,7 +3223,10 @@ export function createImporter({
         ) {
           logAlreadyHeld(current, row);
         }
-      } else {
+      } else if (kind !== 'no-video' || !candidates.some(settledFirst)) {
+        // A folder with no single video that its own sheet settled has its
+        // Problem already.
+        //
         // The first folder weighed is the one the detail is about — the one
         // an `ambiguous` prefills from, the one a `no-video` matched — and
         // only an `ambiguous` has others to name.
@@ -3234,14 +3248,16 @@ export function createImporter({
         );
       }
     }
-    for (const { match } of matchedShows) {
-      fileUnplaced(current, match);
+    for (const { match, libraryFolder } of matchedShows) {
+      if (!readByOwnSheet.has(libraryFolder)) {
+        fileUnplaced(current, match);
+      }
     }
     for (const folder of verdicts.unclaimed) {
       const show = showOf.get(folder);
       const libraryFolder = folderOf.get(folder);
       // Its folder's own sheet settled it already, or filed its one Problem.
-      if (libraryFolder === undefined || readByOwnSheet.has(libraryFolder)) {
+      if (libraryFolder === undefined || settledFirst(folder)) {
         continue;
       }
       // A show no row names imports anyway, under the title its folder
