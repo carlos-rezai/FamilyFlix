@@ -4,6 +4,6 @@ import type { PlaylistCursor, QueueEntry } from '@/types';
 export function playlistCursorOf({
   itemKey,
   playable: { kind, id },
-}: QueueEntry): PlaylistCursor {
+}: Pick<QueueEntry, 'itemKey' | 'playable'>): PlaylistCursor {
   return { itemKey, episodeId: kind === 'episode' ? id : null };
 }
