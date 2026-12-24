@@ -94,7 +94,6 @@ import {
 
 export type { MovieEnrichment, TitleSource } from './enrich/enrich';
 export type { FolderRemoval, StoredLibraryFolder } from './folders/folders';
-export type { PlaylistMaking } from './playlists/playlists';
 export type { HeldTitle } from './holding/holding';
 export type { LeftOutVideo } from './leftOut/leftOut';
 export type { FileStamp, FillRecord } from './fillRecords/fillRecords';
