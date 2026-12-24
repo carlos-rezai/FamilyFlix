@@ -14,9 +14,10 @@ export interface RelocateDeps {
 export interface Relocate {
   /**
    * Look for every **Unreachable** folder's **Moved folder**, and **Relocate**
-   * the folder when exactly one candidate is it. Calls at the same time share
-   * one look. Never throws: what could not be read or written leaves the
-   * folder as it was.
+   * the folder when exactly one candidate is it; with every folder reachable,
+   * nothing is looked for. Calls at the same time share one look. Never throws:
+   * what could not be read or written leaves the folder as it was. It may
+   * re-point a folder, so read the folders after it.
    */
   lookForMoved(): Promise<void>;
 }
@@ -28,9 +29,6 @@ export function createRelocate({
   candidatePaths,
 }: RelocateDeps): Relocate {
   async function lookFor(folder: StoredLibraryFolder): Promise<void> {
-    if ((await readableFolder(folder.path)) === 'readable') {
-      return;
-    }
     const linkedVideoPaths = storage.linkedVideoPaths(folder.id);
     const candidates = candidatePaths(folder.path).filter(
       (path) => pathOverlap(storage, path, mediaPath) === null
@@ -49,7 +47,15 @@ export function createRelocate({
   }
 
   async function look(): Promise<void> {
-    for (const folder of storage.libraryFolders()) {
+    const folders = storage.libraryFolders();
+    const readings = await Promise.all(
+      folders.map((folder) => readableFolder(folder.path))
+    );
+    const unreachable = folders.filter(
+      (_, index) => readings[index] !== 'readable'
+    );
+    // In turn: one Relocate changes what the next folder's may overlap.
+    for (const folder of unreachable) {
       // One folder's failure leaves that one as it was, and the rest looked for.
       await lookFor(folder).catch(() => undefined);
     }
