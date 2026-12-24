@@ -76,6 +76,7 @@ import type {
 import type { Playback } from '../playback/createPlayback/createPlayback';
 import { derivedVideoFacts } from '../playback/derivedVideoFacts/derivedVideoFacts';
 import { genreChain } from '@/utils/genreChain/genreChain';
+import { isLiveRun } from '@/utils/isLiveRun/isLiveRun';
 import { exportBody } from './exportBody/exportBody';
 import { pickBody } from './pickBody/pickBody';
 import { playlistBody } from './playlistBody/playlistBody';
@@ -936,8 +937,7 @@ export function createApiRouter(
    * then could re-point a folder that run is walking.
    */
   async function lookBeforeRun(): Promise<void> {
-    const run = importer.current();
-    if (run !== null && run.phase !== 'review') {
+    if (isLiveRun(importer.current())) {
       throw new ImportBusyError();
     }
     await lookIfUnreachable();
@@ -3254,14 +3254,12 @@ export function createApiRouter(
   // folders** on disk are never touched: nothing here knows where they are
   // any more.
   router.post('/reset', async (_req: Request, res: Response) => {
-    const run = importer.current();
-    if (run !== null && run.phase !== 'review') {
+    if (isLiveRun(importer.current())) {
       const { status, error } = RESET_REFUSALS.import;
       res.status(status).json({ error });
       return;
     }
-    const sync = enrichment.current();
-    if (sync !== null && sync.phase !== 'review') {
+    if (isLiveRun(enrichment.current())) {
       const { status, error } = RESET_REFUSALS.sync;
       res.status(status).json({ error });
       return;

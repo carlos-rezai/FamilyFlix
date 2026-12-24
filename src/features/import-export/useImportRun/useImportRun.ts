@@ -10,6 +10,7 @@ import type {
   ImportRun,
   SheetChoices,
 } from '@/types';
+import { isLiveRun } from '@/utils';
 import {
   applySheetChoices,
   cancelImport,
@@ -25,10 +26,6 @@ import {
 
 /** How often the **Current run** is read while it is still going. */
 const POLL_INTERVAL_MS = 500;
-
-/** Whether a run at this phase is still going, and so still worth polling. */
-const isLive = (run: ImportRun | null): boolean =>
-  run !== null && run.phase !== 'review';
 
 export interface ImportRunState {
   /** The **Current run** as last read — `null` when there is none. */
@@ -330,7 +327,7 @@ export function useImportRun(): ImportRunState {
     [runRow, takeOff]
   );
 
-  const live = isLive(run);
+  const live = isLiveRun(run);
   useEffect(() => {
     if (!live) {
       return undefined;

@@ -105,6 +105,7 @@ import type {
   StoredVideo,
 } from '@/types';
 import { SHEET_FIELDS } from '@/types';
+import { isLiveRun } from '@/utils/isLiveRun/isLiveRun';
 
 /**
  * A start refused before any run exists, naming what it refuses on — the
@@ -3607,7 +3608,7 @@ export function createImporter({
    * _Finish_ lets it go from the screen, so a run left there by Back would
    * otherwise refuse every start onto its stale review until the app restarts.
    */
-  const busy = (): boolean => run !== null && run.phase !== 'review';
+  const busy = (): boolean => isLiveRun(run);
 
   /**
    * Make a new run the **Current run**, for either start: refused with

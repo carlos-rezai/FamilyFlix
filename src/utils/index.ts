@@ -25,6 +25,7 @@ export { toRuntimeSeconds } from './toRuntimeSeconds/toRuntimeSeconds';
 export { isMovieSort } from './isMovieSort/isMovieSort';
 export { isLibraryTab } from './isLibraryTab/isLibraryTab';
 export { isRowView } from './isRowView/isRowView';
+export { isLiveRun } from './isLiveRun/isLiveRun';
 export {
   isLaunchEntry,
   type EntryLocation,
