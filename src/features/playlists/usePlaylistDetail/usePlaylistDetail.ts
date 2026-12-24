@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 
 import { fetchPlaylist } from '@/api/fetchPlaylist/fetchPlaylist';
 import {
@@ -31,18 +31,19 @@ import {
   playlistItemName,
   removedNotice,
 } from '../playlistNotice/playlistNotice';
+import { useOrderedEdits } from '../useOrderedEdits/useOrderedEdits';
 import { withAddedItems } from '../withAddedItems/withAddedItems';
 import { withPlaylistItems } from '../withPlaylistItems/withPlaylistItems';
 
 const RENAME_FAILED = 'Couldn’t rename the playlist. Try again.';
 
-/** One edit of the playlist, shown at once and saved in its turn. */
-interface Edit {
-  /** The playlist as the edit leaves it. */
-  apply: (detail: PlaylistDetail) => PlaylistDetail;
-  /** Saves it over the playlist as stored, and answers what is stored then. */
-  save: (stored: PlaylistDetail) => Promise<PlaylistDetail>;
-}
+/** What an edit that shows nothing before it is stored makes of the page. */
+const unchanged = (detail: PlaylistDetail) => detail;
+
+const withLoop = (detail: PlaylistDetail, loop: boolean): PlaylistDetail => ({
+  ...detail,
+  playlist: { ...detail.playlist, loop },
+});
 
 export interface UsePlaylistDetailResult extends Pick<
   BrowseLoadResult<PlaylistDetail | null>,
@@ -72,29 +73,21 @@ export interface UsePlaylistDetailResult extends Pick<
  * page mounts it afresh for another. `data` is `null` for a playlist that isn't
  * there.
  *
- * An edit shows at once and its save waits for the one before it, **Loop**'s
- * and an _Undo_'s included, since an _Undo_ writes the whole playlist. What is
- * shown is what the server holds with the edits still out laid over it, so a
- * refused one is put back, in silence, by being dropped. The saves go on after
- * the page is left. A remove, once stored, raises an **Undo notice**, as an added
- * **Pick** does, and every edit takes the standing one off. An _Add_ toggle raises none: pressed again,
- * it is its own undo. A rename alone shows only once stored, since
- * its dialog stands over the page until then and says why one is refused. So
- * does a delete, whose _Undo_ is the Playlists tab's to raise; an edit waiting
- * behind it is dropped.
+ * Every edit is saved in its turn (`useOrderedEdits`), **Loop**'s and an
+ * _Undo_'s included, since an _Undo_ writes the whole playlist. A remove, once
+ * stored, raises an **Undo notice**, as an added **Pick** does, and every edit
+ * takes the standing one off. An _Add_ toggle raises none: pressed again, it is
+ * its own undo. A rename alone shows only once stored, since its dialog stands
+ * over the page until then and says why one is refused. So does a delete, whose
+ * _Undo_ is the Playlists tab's to raise; an edit waiting behind it is dropped.
  */
 export function usePlaylistDetail(id: string): UsePlaylistDetailResult {
   const { status, data, setData, retry } = useBrowseLoad(
     () => fetchPlaylist(id),
     id
   );
-  const [waiting, setWaiting] = useState<Edit[]>([]);
-  // What the server holds, for a save that outlives the render it began in.
-  const stored = useRef<PlaylistDetail | null>(null);
-  stored.current = data;
-  const lastSave = useRef<Promise<void>>(Promise.resolve());
+  const { shown, run, close } = useOrderedEdits(data, setData);
   const startEdit = useMarkUndo(id);
-  const deleted = useRef(false);
   const onPage = useRef(false);
   useEffect(() => {
     onPage.current = true;
@@ -102,31 +95,6 @@ export function usePlaylistDetail(id: string): UsePlaylistDetailResult {
       onPage.current = false;
     };
   }, []);
-
-  const shown =
-    data === null
-      ? null
-      : waiting.reduce((detail, edit) => edit.apply(detail), data);
-
-  const save = async (edit: Edit): Promise<void> => {
-    try {
-      if (stored.current !== null && !deleted.current) {
-        const saved = await edit.save(stored.current);
-        stored.current = saved;
-        setData(saved);
-      }
-    } catch {
-      // Put back below, as the edit leaves the ones waiting.
-    }
-    setWaiting((edits) => edits.filter((other) => other !== edit));
-  };
-
-  /** Answers once the edit is saved or dropped. */
-  const run = (edit: Edit): Promise<void> => {
-    setWaiting((edits) => [...edits, edit]);
-    lastSave.current = lastSave.current.then(() => save(edit));
-    return lastSave.current;
-  };
 
   /** Put the playlist back as it was, `was` being what the page drew then. */
   const undo = (before: Playlist, was: PlaylistDetail) =>
@@ -137,7 +105,11 @@ export function usePlaylistDetail(id: string): UsePlaylistDetailResult {
         // Read again for its rows. Refused, it is still stored: the rows held
         // stand in for them.
         const read = await fetchPlaylist(id).catch(() => null);
-        return read ?? { ...withPlaylistItems(was, playlist.items), playlist };
+        const back = read ?? {
+          ...withPlaylistItems(was, playlist.items),
+          playlist,
+        };
+        return () => back;
       },
     });
 
@@ -155,8 +127,13 @@ export function usePlaylistDetail(id: string): UsePlaylistDetailResult {
     startEdit();
     void run({
       apply,
-      save: async (held) =>
-        (await savePlaylistItems(id, apply(held).playlist.items)).detail,
+      save: async (held) => {
+        const { detail } = await savePlaylistItems(
+          id,
+          apply(held).playlist.items
+        );
+        return () => detail;
+      },
     });
   };
 
@@ -177,7 +154,7 @@ export function usePlaylistDetail(id: string): UsePlaylistDetailResult {
         offerUndo(removedNotice(playlistItemName(item), before.name), () =>
           undo(before, held)
         );
-        return detail;
+        return () => detail;
       },
     });
   };
@@ -198,8 +175,13 @@ export function usePlaylistDetail(id: string): UsePlaylistDetailResult {
     startEdit();
     void run({
       apply,
-      save: async (held) =>
-        (await savePlaylistItems(id, apply(held).playlist.items)).detail,
+      save: async (held) => {
+        const { detail } = await savePlaylistItems(
+          id,
+          apply(held).playlist.items
+        );
+        return () => detail;
+      },
     });
   };
 
@@ -218,21 +200,20 @@ export function usePlaylistDetail(id: string): UsePlaylistDetailResult {
             undo(before, held)
           );
         }
-        return detail;
+        return () => detail;
       },
     });
   };
 
   const toggleLoop = () => {
-    const withLoop = (detail: PlaylistDetail, loop: boolean) => ({
-      ...detail,
-      playlist: { ...detail.playlist, loop },
-    });
     const next = !shown?.playlist.loop;
     startEdit();
     void run({
       apply: (detail) => withLoop(detail, next),
-      save: async (held) => withLoop(held, await savePlaylistLoop(id, next)),
+      save: async () => {
+        const saved = await savePlaylistLoop(id, next);
+        return (held) => withLoop(held, saved);
+      },
     });
   };
 
@@ -240,12 +221,16 @@ export function usePlaylistDetail(id: string): UsePlaylistDetailResult {
     let renaming: PlaylistRenaming = { ok: false, refusal: RENAME_FAILED };
     startEdit();
     await run({
-      apply: (detail) => detail,
-      save: async (held) => {
-        renaming = await renamePlaylist(id, name);
-        return renaming.ok
-          ? { ...held, playlist: { ...held.playlist, name: renaming.name } }
-          : held;
+      apply: unchanged,
+      save: async () => {
+        const answer = await renamePlaylist(id, name);
+        renaming = answer;
+        return answer.ok
+          ? (held) => ({
+              ...held,
+              playlist: { ...held.playlist, name: answer.name },
+            })
+          : unchanged;
       },
     });
     return renaming;
@@ -254,14 +239,14 @@ export function usePlaylistDetail(id: string): UsePlaylistDetailResult {
   const remove = (onDeleted: (before: Playlist) => void) => {
     startEdit();
     void run({
-      apply: (detail) => detail,
-      save: async (held) => {
+      apply: unchanged,
+      save: async () => {
         const before = await deletePlaylist(id);
-        deleted.current = true;
+        close();
         if (onPage.current) {
           onDeleted(before);
         }
-        return held;
+        return unchanged;
       },
     });
   };
