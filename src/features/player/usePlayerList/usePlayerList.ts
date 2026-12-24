@@ -27,13 +27,14 @@ export interface PlayerListOptions {
 const NO_SEASONS: SeasonSummary[] = [];
 
 /**
- * The **Player list** of a show: every **Episode** of it under its season, each
- * row playing its own by a **Sideways move**.
+ * The **Player list**: every **Episode** of a show under its season, or in a
+ * playlist its **Playlist queue** under no heading, each row playing its own by
+ * a **Sideways move**.
  *
  * The show is read once the episode's read has landed, apart from the opening
  * reads, so the film never waits on it. Empty until it lands, and for good when
  * it is refused or gone: the button stays disabled and the film plays on. In a
- * playlist no show is read and the list is empty.
+ * playlist no show is read, unless the playlist turns out gone.
  */
 export function usePlayerList({
   episode,
@@ -44,7 +45,9 @@ export function usePlayerList({
 
   // Whether there is a queue, never the queue itself: it is a new object on
   // every render, and the show would be read again at each playback tick.
+  // Its rows do hold still, so the answer can hang on them.
   const inPlaylist = queue !== null;
+  const rows = queue?.rows;
   const seriesId = inPlaylist ? undefined : episode?.series.id;
   const episodeId = episode?.episode.id;
 
@@ -68,13 +71,14 @@ export function usePlayerList({
     };
   }, [seriesId]);
 
-  return useMemo(
-    () =>
-      inPlaylist || episodeId === undefined
-        ? []
-        : sectionsFromSeasons(seasons, episodeId, (id) =>
-            moveToEpisode(navigate, id)
-          ),
-    [inPlaylist, seasons, episodeId, navigate]
-  );
+  return useMemo(() => {
+    if (rows !== undefined) {
+      return rows.length === 0 ? [] : [{ heading: null, rows }];
+    }
+    return episodeId === undefined
+      ? []
+      : sectionsFromSeasons(seasons, episodeId, (id) =>
+          moveToEpisode(navigate, id)
+        );
+  }, [rows, seasons, episodeId, navigate]);
 }

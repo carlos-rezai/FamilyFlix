@@ -6,7 +6,7 @@ import type { PlayerListSection } from '../playerList/playerList';
 import { Root, RowLabel } from './PlayerListMenu.styles';
 
 export interface PlayerListMenuProps {
-  /** The button's name, label and tooltip alike: _Episodes_ in a show. */
+  /** The button's name, label and tooltip alike: _Episodes_ or _Playlist_. */
   name: string;
   /** What can be played from here; empty until it lands. */
   sections: PlayerListSection[];

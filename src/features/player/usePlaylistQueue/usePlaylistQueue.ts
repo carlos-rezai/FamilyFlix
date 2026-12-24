@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 
 import { fetchPlaylist } from '@/api/fetchPlaylist/fetchPlaylist';
@@ -17,6 +17,8 @@ import {
 } from '@/utils';
 import { savePlaylistCursor } from '../api/api';
 import { drawnFromEntry, type Neighbour } from '../neighbour/neighbour';
+import type { PlayerListRow } from '../playerList/playerList';
+import { titleLine } from '../titleLine/titleLine';
 
 /** The playlist a title is played in, as the player reads it. */
 export interface PlaylistQueue {
@@ -31,6 +33,11 @@ export interface PlaylistQueue {
    * lands.
    */
   next: Neighbour | null | undefined;
+  /**
+   * The whole queue in playing order, for the **Player list**; empty until the
+   * read lands. The same array until the place in it changes.
+   */
+  rows: PlayerListRow[];
   /** The player's **Landing** in a playlist: the **Playlist page**. */
   landing: string;
   /**
@@ -46,6 +53,9 @@ export interface PlaylistQueue {
    */
   onFinished: (options?: PostOptions) => void;
 }
+
+/** The rows until there is a queue. One array, so the answer holds still. */
+const NO_ROWS: PlayerListRow[] = [];
 
 /** One title's stay in the player, from one move to the next. */
 interface Visit {
@@ -162,6 +172,23 @@ export function usePlaylistQueue(playable: Playable): PlaylistQueue | null {
         );
   const current = detail?.queue[index];
 
+  // Read through a ref when a row is chosen: the rows outlive the render that
+  // made them, and a move must decide the visit it is made from.
+  const latestMove = useRef<(entry: QueueEntry) => void>(() => undefined);
+  const rows = useMemo(
+    () =>
+      detail === null || index === -1
+        ? NO_ROWS
+        : detail.queue.map((entry, at) => ({
+            // Its place, since an episode in two items is in the queue twice.
+            key: String(at),
+            label: titleLine(entry.title, entry.episode),
+            playing: at === index,
+            play: () => latestMove.current(entry),
+          })),
+    [detail, index]
+  );
+
   const writeWatched = (options?: PostOptions) => {
     // The way out can't wait for the read, so it takes the address's word that
     // the playlist holds the title. `keepalive` is asked for there alone.
@@ -232,6 +259,7 @@ export function usePlaylistQueue(playable: Playable): PlaylistQueue | null {
       label: null,
       previous: null,
       next: undefined,
+      rows,
       landing,
       onWatched,
       onFinished,
@@ -242,33 +270,34 @@ export function usePlaylistQueue(playable: Playable): PlaylistQueue | null {
   }
   const { playlist, queue } = detail;
 
-  const neighbour = (entry: QueueEntry | undefined): Neighbour | null => {
-    if (entry === undefined) {
-      return null;
-    }
+  // The one move, a **Neighbour**'s and a row's alike: the cursor, then the
+  // `replace`.
+  const moveTo = (entry: QueueEntry) => {
     const state: PlaylistMoveState | undefined = isSame(
       entry.playable,
       playable
     )
       ? { fromStart: true }
       : undefined;
-    return {
-      ...drawnFromEntry(entry),
-      play: () => {
-        decide(playlistCursorOf(entry));
-        navigate(playlistPlayPath(place.playlistId, entry), {
-          replace: true,
-          state,
-        });
-      },
-    };
+    decide(playlistCursorOf(entry));
+    navigate(playlistPlayPath(place.playlistId, entry), {
+      replace: true,
+      state,
+    });
   };
+  latestMove.current = moveTo;
+
+  const neighbour = (entry: QueueEntry | undefined): Neighbour | null =>
+    entry === undefined
+      ? null
+      : { ...drawnFromEntry(entry), play: () => moveTo(entry) };
 
   return {
     name: playlist.name,
     label: `${playlist.name} · ${index + 1} of ${queue.length}`,
     previous: neighbour(entryAt(detail, index - 1)),
     next: neighbour(entryAt(detail, index + 1)),
+    rows,
     landing,
     onWatched,
     onFinished,

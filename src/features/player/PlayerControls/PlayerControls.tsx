@@ -116,8 +116,8 @@ export interface PlayerControlsProps {
    */
   hasEpisodeSkip: boolean;
   /**
-   * Whether the title is played in a playlist: the pair is then named for the
-   * **Playlist queue** it walks.
+   * Whether the title is played in a playlist: the pair and the **Player list**
+   * are then named for its **Playlist queue**.
    */
   inPlaylist: boolean;
   /**
@@ -134,8 +134,8 @@ export interface PlayerControlsProps {
   /** Play the title after this one, or `null`, as above. */
   onNextEpisode: (() => void) | null;
   /**
-   * The **Player list**, drawn when the skip pair is, but not yet in a
-   * playlist; empty until it lands, and the button is then disabled.
+   * The **Player list**, drawn when the skip pair is; empty until it lands, and
+   * the button is then disabled.
    */
   playerList: PlayerListSection[];
   /** Told when the list opens or shuts, so the screen can hold the chrome up. */
@@ -298,13 +298,11 @@ export function PlayerControls({
                   >
                     <NextIcon size={22} />
                   </ChromeIconButton>
-                  {inPlaylist ? null : (
-                    <PlayerListMenu
-                      name="Episodes"
-                      sections={playerList}
-                      onOpenChange={onPlayerListChange}
-                    />
-                  )}
+                  <PlayerListMenu
+                    name={inPlaylist ? 'Playlist' : 'Episodes'}
+                    sections={playerList}
+                    onOpenChange={onPlayerListChange}
+                  />
                 </>
               ) : null}
               <VolumeSlider
