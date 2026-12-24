@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 
 import App from './App';
-import type { LibraryTab } from '@/types';
+import type { LibraryTab, PlaylistContinueEntry } from '@/types';
 import {
   LocationProbe,
   pathname,
@@ -21,23 +21,29 @@ import {
   playlistDetailJson,
   playlistSummaryJson,
 } from '@/test-support/makePlaylist/makePlaylist';
+import { movieEntry } from '@/test-support/makeQueueEntry/makeQueueEntry';
 import { makeSettings } from '@/test-support/makeSettings/makeSettings';
+import { stubMediaElement } from '@/test-support/stubMediaElement/stubMediaElement';
 
 /**
  * 89, Playlists, Phase 2 (issue #837): the Playlists tab and the **Playlist
  * page** through the real route table, from the third pill to a made
  * playlist's page. Issue #838: the header's search over the names, and
  * _Start on: Playlists_. Issue #840: a row opens its film, and Back returns.
+ * Issue #852: a playlist's Continue card plays, and Back returns to the home.
  */
 
 /** What `GET /api/settings` answers as the **Start tab**. */
 let startTab: LibraryTab;
 /** What `GET /api/playlists` answers. */
 let listed: unknown[];
+/** The started playlists `GET /api/home` answers. */
+let continuePlaylists: PlaylistContinueEntry[];
 
 beforeEach(() => {
   startTab = 'movies';
   listed = [];
+  continuePlaylists = [];
   vi.stubGlobal(
     'fetch',
     vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
@@ -78,6 +84,7 @@ beforeEach(() => {
         return Promise.resolve(
           okResponse({
             continueWatching: [],
+            continuePlaylists,
             favorites: [],
             rows: [],
             other: null,
@@ -162,6 +169,34 @@ describe('App: a title opened from its playlist', () => {
       await screen.findByRole('heading', { level: 1, name: 'Sunday' })
     ).toBeDefined();
     expect(pathname()).toBe('/playlist/sun');
+  });
+});
+
+describe('App: a playlist played from Continue Watching', () => {
+  stubMediaElement();
+
+  it('plays its film at once, and Back returns to the home as it was', async () => {
+    continuePlaylists = [
+      {
+        id: 'sun',
+        name: 'Sunday',
+        collage: [{ titleId: 'm1', posterPath: null, backdropPath: null }],
+        current: movieEntry('m1', 'Heat', { resumePositionSeconds: 600 }),
+        position: 1,
+        total: 1,
+      },
+    ];
+    renderApp('/?q=sun');
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Sunday' })
+    );
+    expect(url()).toBe('/movie/m1/play?playlist=sun&item=movie%3Am1');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Back' }));
+
+    expect(url()).toBe('/?q=sun');
+    expect(await screen.findByRole('button', { name: 'Sunday' })).toBeDefined();
   });
 });
 

@@ -185,6 +185,7 @@ describe('GET /api/series/rows', () => {
       other: null,
       favorites: [],
       continueWatching: [],
+      continuePlaylists: [],
     });
   });
 });

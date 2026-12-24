@@ -779,6 +779,7 @@ describe('library: getHome payload shape', () => {
     // rows, then the Other row.
     expect(storage.getHome()).toEqual({
       continueWatching: [],
+      continuePlaylists: [],
       favorites: [],
       rows: [],
       other: null,

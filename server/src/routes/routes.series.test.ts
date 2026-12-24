@@ -809,6 +809,7 @@ describe('GET /api/series — the query', () => {
       series: [],
       episodeCount: 0,
       continueWatching: [],
+      continuePlaylists: [],
     });
   });
 

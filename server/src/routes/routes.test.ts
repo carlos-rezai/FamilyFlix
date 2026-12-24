@@ -288,6 +288,7 @@ describe('GET /api/home', () => {
     // normal answer the screen renders as "No results".
     expect(home).toEqual({
       continueWatching: [],
+      continuePlaylists: [],
       favorites: [],
       rows: [],
       other: null,

@@ -121,6 +121,7 @@ describe('series browse: getSeriesHome', () => {
       series: [],
       episodeCount: 0,
       continueWatching: [],
+      continuePlaylists: [],
     });
   });
 });

@@ -57,6 +57,13 @@ describe('PlaylistCard', () => {
     );
   });
 
+  // Issue #852: the Continue card draws the same collage and is never lazy.
+  it('loads its collage lazily, as a card in a grid does', () => {
+    renderCard(undefined, [HEAT]);
+
+    expect(card().querySelector('img')?.getAttribute('loading')).toBe('lazy');
+  });
+
   it.each([
     ['with titles', [HEAT]],
     ['with none', []],
