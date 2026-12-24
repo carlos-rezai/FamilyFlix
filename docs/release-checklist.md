@@ -288,6 +288,20 @@ electron/.ffmpeg/ffmpeg.exe -i release/smoke.mp4 -c:v libx265 -c:a copy release/
       Back. With a menu open, a press on a row only shuts it. An _Other
       seasons_ card opens that season, and one Back reaches the show. The
       film's check offers _Undo_, and _Resume_ comes back.
+- [ ] Playlists, with two films and a show of two seasons: _New playlist…_
+      from a film's page, and _Open_ on its notice. Add a season from its own
+      page, the other film from _Add titles_, then a folder's titles from
+      _Folders_. _Play_, then _Next_ into the season, and leave part-way: the
+      page says _Resume_ and how far, and the season's row says which episode.
+      Its Continue card is first on Movies and on Series, and plays that
+      episode. Remove the card: it is back once the playlist is played again.
+      Previous is off at the first title and Next at the last. The last
+      title's end says _Finished_ and goes back; with **Loop** on it starts
+      over from the first, and neither button is off. _Move up_ a title, then
+      _Remove from playlist_ and _Undo_. Rename it to a name in use: the
+      dialog says so and stays open. _Delete playlist_ from its page: _Undo_
+      on the tab brings it back with its place. Delete it for good: the
+      titles and their files are all still there.
 
 ## 6. The slot over the default
 
