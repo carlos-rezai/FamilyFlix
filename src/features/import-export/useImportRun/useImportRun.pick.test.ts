@@ -21,6 +21,9 @@ import {
  * `200`'s `ImportProblem`, that folder's `no-video` Problem. Any other answer
  * (a `400` among them) keeps the row and rejects. The run is in review, so it
  * is not polled for any of it.
+ *
+ * With a `missing` row listed, the pick may have found its film again, so the
+ * run is read once after it, as after an _Import as_ (issue #879).
  */
 
 type FetchArgs = [RequestInfo | URL, RequestInit?];
@@ -252,4 +255,68 @@ describe('useImportRun — pick', () => {
 
     expect(fetchMock.mock.calls.filter(isCurrent)).toHaveLength(before);
   });
+});
+
+describe('useImportRun: pick beside a missing row', () => {
+  const MISSING: ImportProblem = {
+    id: 'm1',
+    kind: 'missing',
+    title: 'The Tower Job',
+    reason: 'Its video is gone.',
+    movieId: 'film-m1',
+    takeOut: 'Take out of library',
+  };
+
+  /** What a `200` redraws the row as: the held film's `differs` Problem. */
+  const DIFFERS: ImportProblem = {
+    id: 'd1',
+    kind: 'differs',
+    title: 'Die Hard',
+    reason: 'The spreadsheet has different values.',
+    movieId: 'film-m1',
+    differences: [{ field: 'rating', label: 'Rating', mine: '9', sheet: '8' }],
+  };
+
+  /** Mount onto the run and a `missing` row, off it once a pick is sent. */
+  async function mountWithMissing(answer: () => Response) {
+    let picked = false;
+    fetchMock.mockImplementation((input, init) => {
+      const call: FetchArgs = [input, init];
+      if (isPick(call)) {
+        picked = true;
+        return Promise.resolve(answer());
+      }
+      if (isCurrent(call)) {
+        const { problems } = inReview();
+        return Promise.resolve(
+          okResponse({
+            ...inReview(),
+            problems: picked ? problems : [...problems, MISSING],
+          })
+        );
+      }
+      return Promise.reject(new Error(`Unexpected request: ${String(input)}`));
+    });
+    const rendered = renderHook(() => useImportRun());
+    await elapse(0);
+    return rendered;
+  }
+
+  it.each([
+    ['taken off', noContentResponse, ['p1', 'p3']],
+    ['redrawn as differs', () => okResponse(DIFFERS), ['p1', 'd1', 'p3']],
+  ])(
+    'takes the found film’s missing row off with a row %s',
+    async (_name, answer, left) => {
+      const { result } = await mountWithMissing(answer);
+
+      await act(async () => {
+        await result.current.pick('p2', FOLDER);
+      });
+
+      expect(result.current.run?.problems.map((problem) => problem.id)).toEqual(
+        left
+      );
+    }
+  );
 });
