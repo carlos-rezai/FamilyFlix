@@ -2901,12 +2901,16 @@ export function createImporter({
     return placeFoundVideo(storage.libraryFolders(), slot.found, current.mode);
   };
 
-  /** A held film linked to where it was found. */
+  /**
+   * A held film linked to where it was found, answering whether it is **Found
+   * again** there: what to place when its video is missing, else `null`.
+   */
   const linkHeld = (
+    missing: Map<string, Movie>,
     heldId: string,
     folder: StoredLibraryFolder,
     scan: FilmScan
-  ): void => {
+  ): FoundAgain | null => {
     const source = filmSourceOf(folder, scan);
     storage.setSourceFolder(
       heldId,
@@ -2914,6 +2918,7 @@ export function createImporter({
       source.sourceFolder,
       source.sourceFile
     );
+    return foundAgainOf(missing, heldId, scan);
   };
 
   /**
@@ -2932,8 +2937,7 @@ export function createImporter({
     libraryFolder: StoredLibraryFolder
   ): Promise<ReviewOutcome> => {
     takeOff(id);
-    linkHeld(heldId, libraryFolder, scan);
-    const again = foundAgainOf(missing, heldId, scan);
+    const again = linkHeld(missing, heldId, libraryFolder, scan);
     if (again === null) {
       logAlreadyHeld(current, row);
       return { kind: 'imported' };
@@ -3162,8 +3166,7 @@ export function createImporter({
         // remembered — the backfill for a library imported before this was —
         // and its empty fields take the row's **Sheet fills**. A film whose
         // video is missing is **Found again**, in the Import phase.
-        linkHeld(heldId, libraryFolder, match.folder);
-        const again = foundAgainOf(missing, heldId, match.folder);
+        const again = linkHeld(missing, heldId, libraryFolder, match.folder);
         if (again !== null) {
           foundAgain.push({ match: again, libraryFolder });
         }
@@ -3287,8 +3290,7 @@ export function createImporter({
       if (heldId !== null) {
         // Held: linked to where it was found, and **Found again** when its
         // video is missing, as a film a row names is.
-        linkHeld(heldId, libraryFolder, folder);
-        const again = foundAgainOf(missing, heldId, folder);
+        const again = linkHeld(missing, heldId, libraryFolder, folder);
         if (again !== null) {
           foundAgain.push({ match: again, libraryFolder });
         } else {
@@ -3494,8 +3496,7 @@ export function createImporter({
         // Held: linked to where it was found, and nothing is added; a film
         // whose video is missing is **Found again**, in the Import phase.
         // A row naming it fills its empty fields.
-        const again = foundAgainOf(missing, heldId, scan);
-        linkHeld(heldId, folder, scan);
+        const again = linkHeld(missing, heldId, folder, scan);
         if (again !== null) {
           foundAgain.push({ match: again, libraryFolder: folder });
         }
