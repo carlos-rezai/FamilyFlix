@@ -9,7 +9,9 @@
 //   logged _Already in library_ and answered `imported`; nothing is added and
 //   its row comes off;
 // - a held film whose video is missing is **Found again**, and its `missing`
-//   row comes off with the `no-row` one.
+//   row comes off with the `no-row` one;
+// - two presses at once take turns, so the second finds what the first added
+//   (issue #874).
 //
 // _Import all as guessed_ over two folders of one film is
 // `routes.importManyGuessed.test.ts`'; a film not held, imported as before, is
@@ -301,4 +303,36 @@ describe('createImporter.importGuessed: a held film whose video is missing', () 
 
     expect(problemsOf(runOf(box))).toEqual([]);
   });
+});
+
+describe('createImporter.importGuessed: two presses at once', () => {
+  it.each(['link', 'copy'] as const)(
+    'adds one film for its two folders, in %s mode',
+    async (mode) => {
+      const box = sandbox();
+      layFolder(box, 'Movies', [
+        'Heat (1995)/heat.mp4',
+        'Ronin (1998)/ronin.mp4',
+      ]);
+      layFolder(box, 'More Movies', ['Ronin (1998)/ronin.mp4']);
+      await box.importer.start(
+        writeRows(join(box.dir, 'sheet.csv'), [HEAT]),
+        false,
+        mode
+      );
+      const { problems } = await untilReview(box.importer);
+      expect(problems.map((problem) => problem.kind)).toEqual([
+        'no-row',
+        'no-row',
+      ]);
+
+      const outcomes = await Promise.all(
+        problems.map((problem) => box.importer.importGuessed(problem.id))
+      );
+
+      expect(outcomes).toEqual([{ kind: 'imported' }, { kind: 'imported' }]);
+      expect(titlesOf(box.storage)).toEqual(['Heat', 'Ronin']);
+      expect(problemsOf(runOf(box))).toEqual([]);
+    }
+  );
 });
