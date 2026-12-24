@@ -11,6 +11,7 @@ import type {
 } from '@/types';
 import {
   NO_PICK,
+  isPicked,
   pickOf,
   pickedTitles,
   tickTitle as tickedTitle,
@@ -75,7 +76,7 @@ export interface LibraryTreeState {
   toggleSelect: () => void;
   /** Each drawn row's tick under Select, by its key; `null` off Select. */
   ticks: Readonly<Record<string, RowTick>> | null;
-  /** A Title folder row's tick pressed. */
+  /** A Title folder row's tick pressed; nothing for one in the playlist. */
   tickTitle: (title: LibraryTitle) => void;
   /** A root's tick pressed: its matching titles picked, or let go. */
   tickFolder: (folder: LibraryTreeFolder) => void;
@@ -110,12 +111,17 @@ export interface LibraryTreeState {
 }
 
 /**
- * A **Pick** its host holds, `pick` mode's: drawn as handed, each change
- * handed to `onPick`.
+ * A **Pick** its host holds, `pick` and `playlist` modes': drawn as handed,
+ * each change handed to `onPick`.
  */
 export interface HeldPick {
   pick: TitlePick;
   onPick: (pick: TitlePick) => void;
+  /**
+   * `playlist` mode's: the titles already in, which can't be ticked. Given, the
+   * tree starts clean on every mount, outside the **Tree memory**.
+   */
+  inPlaylist?: TitlePick;
 }
 
 /**
@@ -128,16 +134,18 @@ export interface HeldPick {
  * **Pick** are kept in the memory too, the Pick dropping what a Delete took. A
  * Clear or a Delete, of one title or a Pick, redraws the tree from the answer,
  * each with its in-flight state. Handed a {@link HeldPick}, it ticks from
- * arrival and draws the host's **Pick**, keeping none of its own.
+ * arrival and draws the host's **Pick**, keeping none of its own; its
+ * `inPlaylist` titles have no tick, and their folder's leaves them out.
  */
 export function useLibraryTree(held?: HeldPick): LibraryTreeState {
   const [tree, setTree] = useState<LibraryTree | null>(null);
   const [files, setFiles] = useState<Readonly<Record<string, TitleFiles>>>({});
   const asked = useRef(new Set<string>());
-  const [memory, updateMemory] = useTreeMemory();
+  const [memory, updateMemory] = useTreeMemory(held?.inPlaylist === undefined);
   const { filter, open, closed, shown } = memory;
   const selecting = held !== undefined || memory.selecting;
   const pick = held?.pick ?? memory.pick;
+  const inPlaylist = held?.inPlaylist ?? NO_PICK;
   const hostPick = held?.pick;
   const onPick = held?.onPick;
   // A host holding the Pick is handed each Pick a change would make; the
@@ -256,12 +264,31 @@ export function useLibraryTree(held?: HeldPick): LibraryTreeState {
     }
   }, [rows]);
 
+  /** The tree less the titles already in the playlist: what can be ticked. */
+  const pickable = useMemo(
+    () =>
+      tree === null
+        ? null
+        : {
+            ...tree,
+            titles: tree.titles.filter((title) => !isPicked(title, inPlaylist)),
+          },
+    [tree, inPlaylist]
+  );
+
   const ticks = useMemo(
     () =>
-      tree === null || rows === null || !selecting
+      pickable === null || rows === null || !selecting
         ? null
-        : rowTicks(tree, filter, rows, pick),
-    [tree, rows, selecting, filter, pick]
+        : rowTicks(
+            pickable,
+            filter,
+            rows.filter(
+              (row) => row.kind !== 'title' || !isPicked(row.title, inPlaylist)
+            ),
+            pick
+          ),
+    [pickable, rows, selecting, filter, pick, inPlaylist]
   );
 
   const picked = useMemo(
@@ -287,22 +314,25 @@ export function useLibraryTree(held?: HeldPick): LibraryTreeState {
 
   const tickTitle = useCallback(
     (title: LibraryTitle) => {
+      if (isPicked(title, inPlaylist)) {
+        return;
+      }
       update((held) => ({ ...held, pick: tickedTitle(title, held.pick) }));
     },
-    [update]
+    [update, inPlaylist]
   );
 
   const tickFolder = useCallback(
     (folder: LibraryTreeFolder) => {
-      if (tree === null) {
+      if (pickable === null) {
         return;
       }
       update((held) => ({
         ...held,
-        pick: tickedFolder(tree, held.filter, folder, held.pick),
+        pick: tickedFolder(pickable, held.filter, folder, held.pick),
       }));
     },
-    [tree, update]
+    [pickable, update]
   );
 
   /** The tree redrawn from an answer, the **Pick** kept to what it holds. */

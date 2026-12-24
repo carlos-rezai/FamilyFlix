@@ -102,6 +102,7 @@ function PlaylistBody({ id }: { id: string }) {
     remove,
     holds,
     toggleItem,
+    addItems,
     menuItemsFor,
   } = usePlaylistDetail(id);
   const { adding, addButton, startAdd, endAdd } = useAddTitles();
@@ -253,6 +254,7 @@ function PlaylistBody({ id }: { id: string }) {
           playlist={data}
           holds={holds}
           onToggle={toggleItem}
+          onAdd={addItems}
           onClose={endAdd}
         />
       ) : null}

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useDisplayPreference } from '@/App/useDisplayPreference/useDisplayPreference';
 import { useSnackbar } from '@/App/useSnackbar/useSnackbar';
 import type { BusyPhase, LibraryTitle, TitlePick, TreeMode } from '@/types';
-import { spellCount } from '@/utils';
+import { NO_PICK, isPicked, spellCount } from '@/utils';
 import { BulkBar } from '../BulkBar/BulkBar';
 import { ClearDialog } from '../ClearDialog/ClearDialog';
 import { DeleteTitleDialog } from '../DeleteTitleDialog/DeleteTitleDialog';
@@ -29,8 +29,10 @@ export interface LibraryTreeProps {
   onOpenTitle?: (title: LibraryTitle) => void;
   /** Above 0, the tree scrolls within this many pixels. */
   height?: number;
-  /** The **Pick** its host holds, `pick` mode's: the ticks drawn. */
+  /** The **Pick** its host holds, `pick` and `playlist` modes': the ticks. */
   pick?: TitlePick;
+  /** The titles already in the playlist, `playlist` mode's: never ticked. */
+  inPlaylist?: TitlePick;
   /** A tick, a folder's tick or _Clear selection_: the Pick it would make. */
   onPick?: (pick: TitlePick) => void;
 }
@@ -59,6 +61,9 @@ const named = (titles: readonly LibraryTitle[]) =>
  * hands its title to `onOpenTitle`; with a `height` it scrolls within it.
  * In `pick` mode every row ticks from arrival over the `pick` its host
  * holds, each change handed to `onPick`; the bar only counts the Pick.
+ * `playlist` mode is `pick`, but a Title folder row is a leaf whose press ticks
+ * it, those of `inPlaylist` read _In playlist_ and can't be ticked, and it
+ * starts over on every mount.
  * The organism holds only which dialog is open, and for which titles.
  */
 export function LibraryTree({
@@ -70,6 +75,7 @@ export function LibraryTree({
   onOpenTitle,
   height = 0,
   pick,
+  inPlaylist = NO_PICK,
   onPick,
 }: LibraryTreeProps) {
   const {
@@ -95,18 +101,31 @@ export function LibraryTree({
     deleteFailed,
     deleteTitles,
   } = useLibraryTree(
-    mode === 'pick' && pick !== undefined && onPick !== undefined
-      ? { pick, onPick }
+    (mode === 'pick' || mode === 'playlist') &&
+      pick !== undefined &&
+      onPick !== undefined
+      ? {
+          pick,
+          onPick,
+          inPlaylist: mode === 'playlist' ? inPlaylist : undefined,
+        }
       : undefined
   );
   // The titles each dialog is open over: one title's, or the **Pick**'s.
   const [asked, setAsked] = useState<LibraryTitle[] | null>(null);
   const [doomed, setDoomed] = useState<LibraryTitle[] | null>(null);
   const { tmdbRatings } = useDisplayPreference();
-  // A `peek` Title folder is a leaf: → opens nothing, as its press doesn't.
+  // What a Title folder's press does where it is a leaf, opening nothing.
+  const pressTitle =
+    mode === 'peek'
+      ? (title: LibraryTitle) => onOpenTitle?.(title)
+      : mode === 'playlist'
+        ? tickTitle
+        : undefined;
+  // → opens no leaf, as its press doesn't.
   const keyToggle = (key: string) => {
     if (
-      mode === 'peek' &&
+      pressTitle !== undefined &&
       rows?.find((row) => row.key === key)?.kind === 'title'
     ) {
       return;
@@ -178,8 +197,11 @@ export function LibraryTree({
                 menu={menu}
                 tick={ticks === null ? undefined : (ticks[row.key] ?? null)}
                 onTick={() => onTick(row)}
-                onOpenTitle={
-                  mode === 'peek' ? (title) => onOpenTitle?.(title) : undefined
+                onPressTitle={pressTitle}
+                inPlaylist={
+                  mode === 'playlist' && row.kind === 'title'
+                    ? isPicked(row.title, inPlaylist)
+                    : undefined
                 }
               />
             );

@@ -47,19 +47,18 @@ const memories = new WeakMap<object, Map<string, TreeMemory>>();
 
 /**
  * The **Tree memory** of the history entry drawn, clean on a new one, and its
- * writer.
+ * writer. Not `kept`, it starts clean on every mount and is gone on unmount.
  */
-export function useTreeMemory(): [
-  TreeMemory,
-  (change: (held: TreeMemory) => TreeMemory) => void,
-] {
+export function useTreeMemory(
+  kept = true
+): [TreeMemory, (change: (held: TreeMemory) => TreeMemory) => void] {
   const { navigator } = useContext(NavigationContext);
   const { key } = useLocation();
   const entries = memories.get(navigator) ?? new Map<string, TreeMemory>();
   memories.set(navigator, entries);
 
   const [memory, setMemory] = useState<TreeMemory>(
-    () => entries.get(key) ?? CLEAN
+    () => (kept ? entries.get(key) : undefined) ?? CLEAN
   );
   // The writer keeps the entry's memory up to date at once, so a change made
   // as the tree leaves (a search settled on unmount) is kept too.
@@ -68,10 +67,12 @@ export function useTreeMemory(): [
     (change: (current: TreeMemory) => TreeMemory) => {
       const next = change(held.current);
       held.current = next;
-      entries.set(key, next);
+      if (kept) {
+        entries.set(key, next);
+      }
       setMemory(next);
     },
-    [entries, key]
+    [entries, key, kept]
   );
   return [memory, update];
 }

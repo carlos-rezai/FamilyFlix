@@ -27,9 +27,11 @@ import {
   type PlaylistMove,
 } from '../movePlaylistItem/movePlaylistItem';
 import {
+  addedCountNotice,
   playlistItemName,
   removedNotice,
 } from '../playlistNotice/playlistNotice';
+import { withAddedItems } from '../withAddedItems/withAddedItems';
 import { withPlaylistItems } from '../withPlaylistItems/withPlaylistItems';
 
 const RENAME_FAILED = 'Couldn’t rename the playlist. Try again.';
@@ -59,6 +61,8 @@ export interface UsePlaylistDetailResult extends Pick<
   holds: (item: PlaylistItem) => boolean;
   /** Put a title in at the end, or take it out: an _Add_ toggle's press. */
   toggleItem: (item: PlaylistItem) => void;
+  /** Put titles in at the end, in one save with one **Undo notice**. */
+  addItems: (items: PlaylistItem[]) => void;
   /** What a row's ⋯ offers, in order. */
   menuItemsFor: (item: PlaylistItem) => PlaylistRowMenuItem[];
 }
@@ -72,8 +76,8 @@ export interface UsePlaylistDetailResult extends Pick<
  * and an _Undo_'s included, since an _Undo_ writes the whole playlist. What is
  * shown is what the server holds with the edits still out laid over it, so a
  * refused one is put back, in silence, by being dropped. The saves go on after
- * the page is left. A remove, once stored, raises an **Undo notice**, and every
- * edit takes the standing one off. An _Add_ toggle raises none: pressed again,
+ * the page is left. A remove, once stored, raises an **Undo notice**, as an added
+ * **Pick** does, and every edit takes the standing one off. An _Add_ toggle raises none: pressed again,
  * it is its own undo. A rename alone shows only once stored, since
  * its dialog stands over the page until then and says why one is refused. So
  * does a delete, whose _Undo_ is the Playlists tab's to raise; an edit waiting
@@ -199,6 +203,26 @@ export function usePlaylistDetail(id: string): UsePlaylistDetailResult {
     });
   };
 
+  const addItems = (items: PlaylistItem[]) => {
+    const apply = (detail: PlaylistDetail) => withAddedItems(detail, items);
+    const offerUndo = startEdit();
+    void run({
+      apply,
+      save: async (held) => {
+        const next = apply(held).playlist.items;
+        const { before, detail } = await savePlaylistItems(id, next);
+        const count = next.length - held.playlist.items.length;
+        // None, when an edit refused meanwhile had left them all in.
+        if (count > 0) {
+          offerUndo(addedCountNotice(count, before.name), () =>
+            undo(before, held)
+          );
+        }
+        return detail;
+      },
+    });
+  };
+
   const toggleLoop = () => {
     const withLoop = (detail: PlaylistDetail, loop: boolean) => ({
       ...detail,
@@ -268,6 +292,7 @@ export function usePlaylistDetail(id: string): UsePlaylistDetailResult {
     remove,
     holds,
     toggleItem,
+    addItems,
     menuItemsFor,
   };
 }

@@ -1,13 +1,13 @@
 import { Modal, PillTabs, SearchBar } from '@/components';
-import { Button, CloseIcon, IconButton } from '@/primitives';
+import { CloseIcon, IconButton } from '@/primitives';
 import type { PlaylistDetail, PlaylistItem, TitleTab } from '@/types';
+import { PlaylistAddFolders } from '../PlaylistAddFolders/PlaylistAddFolders';
+import { PlaylistAddFoot } from '../PlaylistAddFoot/PlaylistAddFoot';
 import { PlaylistAddList } from '../PlaylistAddList/PlaylistAddList';
 import { playlistMeta } from '../playlistMeta/playlistMeta';
-import { useAddSearch } from '../useAddSearch/useAddSearch';
+import { useAddSearch, type AddTab } from '../useAddSearch/useAddSearch';
 import {
   Count,
-  Foot,
-  FootNote,
   Head,
   Heading,
   Search,
@@ -23,12 +23,15 @@ export interface PlaylistAddModalProps {
   holds: (item: PlaylistItem) => boolean;
   /** Put the title in, or take it out. */
   onToggle: (item: PlaylistItem) => void;
+  /** Put a **Pick** in at the end, in one press. */
+  onAdd: (items: PlaylistItem[]) => void;
   onClose: () => void;
 }
 
-const TABS: { value: TitleTab; label: string }[] = [
+const TABS: { value: AddTab; label: string }[] = [
   { value: 'movies', label: 'Movies' },
   { value: 'series', label: 'Series' },
+  { value: 'folders', label: 'Folders' },
 ];
 
 const PLACEHOLDERS: Record<TitleTab, string> = {
@@ -38,14 +41,16 @@ const PLACEHOLDERS: Record<TitleTab, string> = {
 
 /**
  * The **Add titles dialog** (`feat.PlaylistAddModal`): the library's movies and
- * whole series, each with a toggle that acts at once, so _Done_ only closes.
- * One size whatever it lists: the list scrolls, and the rest stays put. Mounted
+ * whole series, each with a toggle that acts at once, so _Done_ only closes; and
+ * _Folders_, the **Library tree**, whose **Pick** is added in one press. One
+ * size whatever it lists: the list scrolls, and the rest stays put. Mounted
  * as it opens, on _Movies_ with nothing searched.
  */
 export function PlaylistAddModal({
   playlist,
   holds,
   onToggle,
+  onAdd,
   onClose,
 }: PlaylistAddModalProps) {
   const { tab, query, limit, onTab, onQuery, showMore } = useAddSearch();
@@ -65,13 +70,15 @@ export function PlaylistAddModal({
           </IconButton>
         </Head>
         <Toolbar>
-          <Search>
-            <SearchBar
-              value={query}
-              placeholder={PLACEHOLDERS[tab]}
-              onChange={onQuery}
-            />
-          </Search>
+          {tab === 'folders' ? null : (
+            <Search>
+              <SearchBar
+                value={query}
+                placeholder={PLACEHOLDERS[tab]}
+                onChange={onQuery}
+              />
+            </Search>
+          )}
           <Tabs>
             <PillTabs
               label="Add from"
@@ -81,20 +88,30 @@ export function PlaylistAddModal({
             />
           </Tabs>
         </Toolbar>
-        <PlaylistAddList
-          key={tab}
-          tab={tab}
-          query={query}
-          limit={limit}
-          playlistName={name}
-          holds={holds}
-          onToggle={onToggle}
-          onMore={showMore}
-        />
-        <Foot>
-          <FootNote>A season is added from its own page.</FootNote>
-          <Button label="Done" onClick={onClose} />
-        </Foot>
+        {tab === 'folders' ? (
+          <PlaylistAddFolders
+            items={playlist.playlist.items}
+            onAdd={onAdd}
+            onClose={onClose}
+          />
+        ) : (
+          <>
+            <PlaylistAddList
+              key={tab}
+              tab={tab}
+              query={query}
+              limit={limit}
+              playlistName={name}
+              holds={holds}
+              onToggle={onToggle}
+              onMore={showMore}
+            />
+            <PlaylistAddFoot
+              note="A season is added from its own page."
+              onClose={onClose}
+            />
+          </>
+        )}
       </Sheet>
     </Modal>
   );

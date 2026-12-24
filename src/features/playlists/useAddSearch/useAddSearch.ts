@@ -6,20 +6,23 @@ import type { TitleTab } from '@/types';
 const FIRST_PAGE = 25;
 export const PAGE = 50;
 
+/** What the **Add titles dialog** adds from. */
+export type AddTab = TitleTab | 'folders';
+
 export interface AddSearch {
-  tab: TitleTab;
+  tab: AddTab;
   query: string;
   /** How many titles are drawn at most. */
   limit: number;
   /** Turn to a tab, its search empty. */
-  onTab: (tab: TitleTab) => void;
+  onTab: (tab: AddTab) => void;
   onQuery: (query: string) => void;
   showMore: () => void;
 }
 
 /** Where the **Add titles dialog** is: every tab and search opens at 25 rows. */
 export function useAddSearch(): AddSearch {
-  const [tab, setTab] = useState<TitleTab>('movies');
+  const [tab, setTab] = useState<AddTab>('movies');
   const [query, setQuery] = useState('');
   const [limit, setLimit] = useState(FIRST_PAGE);
 

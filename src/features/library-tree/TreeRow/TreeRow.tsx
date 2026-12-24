@@ -74,10 +74,15 @@ export interface TreeRowProps {
   /** The row's tick pressed. */
   onTick?: () => void;
   /**
-   * `peek` mode's: a Title folder row is a leaf, no chevron, whose press
-   * hands its title here instead of opening it.
+   * `peek` and `playlist` modes': a Title folder row is a leaf, no chevron,
+   * whose press hands its title here instead of opening it.
    */
-  onOpenTitle?: (title: LibraryTitle) => void;
+  onPressTitle?: (title: LibraryTitle) => void;
+  /**
+   * `playlist` mode's: whether the title is in the playlist already, its badge
+   * _In playlist_ or none; absent, the badge is _Linked_ or _Copied_.
+   */
+  inPlaylist?: boolean;
 }
 
 /** What a Title folder row's ⋯ hands its title to. */
@@ -99,10 +104,11 @@ export interface TitleMenu {
  * episodes; a file row, its icon what it is on disk; _Show 50 more_ with _N
  * left_; or a note. A Title folder row in `manage` mode ends in its ⋯: _Edit
  * details_, _Sync with TMDB_, _Clear details_ (disabled at _No details_), then,
- * below a divider, _Delete…_, each with its hint. In `peek` mode a Title folder
- * row is a leaf, its chevron's place kept, whose press hands its title to
- * `onOpenTitle`. Under **Select** a Library folder or Title folder row opens on
- * its tick, in the Tab order only beside the row's own press.
+ * below a divider, _Delete…_, each with its hint. In `peek` and `playlist`
+ * modes a Title folder row is a leaf, its chevron's place kept, whose press
+ * hands its title to `onPressTitle`. Under **Select** a Library folder or Title
+ * folder row opens on its tick, in the Tab order only beside the row's own
+ * press.
  */
 export function TreeRow({
   row,
@@ -117,12 +123,13 @@ export function TreeRow({
   menu,
   tick,
   onTick,
-  onOpenTitle,
+  onPressTitle,
+  inPlaylist,
 }: TreeRowProps) {
   const folder = row.kind === 'folder';
   const opens =
     row.kind === 'folder' ||
-    (row.kind === 'title' && onOpenTitle === undefined) ||
+    (row.kind === 'title' && onPressTitle === undefined) ||
     row.kind === 'season';
   const tabIndex = tabbable ? 0 : -1;
   return (
@@ -179,11 +186,12 @@ export function TreeRow({
           tabIndex={tabIndex}
           focusRef={focusRef}
           onPress={
-            onOpenTitle === undefined
+            onPressTitle === undefined
               ? () => onToggle(row.key)
-              : () => onOpenTitle(row.title)
+              : () => onPressTitle(row.title)
           }
-          leaf={onOpenTitle !== undefined}
+          leaf={onPressTitle !== undefined}
+          inPlaylist={inPlaylist}
         />
       ) : null}
 
@@ -316,17 +324,21 @@ function TitleBody({
   focusRef,
   onPress,
   leaf,
+  inPlaylist,
 }: {
   row: TitleTreeRow;
   tmdbRatings: boolean;
   tabIndex: number;
   focusRef: (element: HTMLElement | null) => void;
   onPress: () => void;
-  /** `peek` mode's: the row opens nothing, its chevron keeps its place. */
+  /** The row opens nothing, its chevron keeps its place. */
   leaf: boolean;
+  inPlaylist?: boolean;
 }) {
   const view = titleFolderView(row.title);
   const rating = titleRating(row.title, tmdbRatings);
+  const badge =
+    inPlaylist === undefined ? view.badge : inPlaylist ? 'In playlist' : null;
   return (
     <MainButton
       ref={focusRef}
@@ -365,7 +377,7 @@ function TitleBody({
           {row.title.folderName === '' ? null : (
             <Sub>{row.title.folderName}</Sub>
           )}
-          <Badge>{view.badge}</Badge>
+          {badge === null ? null : <Badge>{badge}</Badge>}
           <span>{view.files}</span>
           <State>
             <Dot $tone={view.dot.tone} aria-hidden="true" />
