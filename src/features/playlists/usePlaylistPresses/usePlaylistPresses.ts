@@ -1,23 +1,23 @@
-import { useCallback, useRef, useState } from 'react';
-
 import { useBrowseLoad } from '@/hooks/useBrowseLoad/useBrowseLoad';
 import { useMarkUndo } from '@/hooks/useMarkUndo/useMarkUndo';
 import type { Playlist, PlaylistItemRef, PlaylistSummary } from '@/types';
 import { fetchPlaylists, restorePlaylist, savePlaylistItems } from '../api/api';
 import { afterPress, holdsItem } from '../afterPress/afterPress';
 import { addedNotice, removedNotice } from '../playlistNotice/playlistNotice';
-
-/** One edit of a playlist, shown at once and saved in its turn. */
-interface Edit {
-  playlistId: string;
-  /** The playlist's items as the edit leaves them. */
-  apply: (items: PlaylistItemRef[]) => PlaylistItemRef[];
-  /** Saves it over the items as stored, and answers what is stored then. */
-  save: (stored: PlaylistItemRef[]) => Promise<Listed>;
-}
+import { useOrderedEdits } from '../useOrderedEdits/useOrderedEdits';
 
 /** All a menu needs of a playlist's read: one just made has no more yet. */
 type Listed = Pick<PlaylistSummary, 'playlist'>;
+
+/** The playlists with the one under `id` changed, the others as they were. */
+const withListed = (
+  playlists: Listed[],
+  id: string,
+  change: (listed: Listed) => Listed
+): Listed[] =>
+  playlists.map((listed) =>
+    listed.playlist.id === id ? change(listed) : listed
+  );
 
 /** A playlist as a title's menu lists it. */
 export interface PlaylistTick {
@@ -41,11 +41,8 @@ export interface PlaylistPresses {
 
 /**
  * The playlists as one title's **Playlist button** ticks them. A press, or its
- * _Undo_, shows at once and its save waits for the one before it. What is shown
- * is what the server holds with the edits still out laid over it, so a refused
- * one is put back by being dropped, and the next save is worked out from the
- * list as stored. The saves go on after the page is left. A refused read lists
- * nothing, in silence.
+ * _Undo_, is saved in its turn (`useOrderedEdits`), over the playlist it names
+ * alone. A refused read lists nothing, in silence.
  *
  * Only the latest edit can be undone, which is `useMarkUndo`'s to keep, by the
  * movie or the series: a standing _Undo_ outlasts a **Sideways move** to
@@ -60,64 +57,46 @@ export function usePlaylistPresses(
     fetchPlaylists,
     'playlists'
   );
-  const [waiting, setWaiting] = useState<Edit[]>([]);
-  // What the server holds, for a save that outlives the render it began in.
-  const stored = useRef<Listed[] | null>(null);
-  stored.current = data;
-  const lastSave = useRef<Promise<void>>(Promise.resolve());
+  const { shown, run } = useOrderedEdits(data, setData);
   const startEdit = useMarkUndo(
     item.kind === 'movie' ? item.movieId : item.seriesId
   );
 
-  const store = useCallback(
-    (playlists: Listed[]) => {
-      stored.current = playlists;
-      setData(playlists);
-    },
-    [setData]
-  );
-
-  const save = async (edit: Edit): Promise<void> => {
-    const { playlistId } = edit;
-    const held = stored.current?.find(
-      ({ playlist }) => playlist.id === playlistId
-    );
-    try {
-      if (held !== undefined) {
-        const saved = await edit.save(held.playlist.items);
-        store(
-          (stored.current ?? []).map((summary) =>
-            summary.playlist.id === playlistId ? saved : summary
-          )
-        );
-      }
-    } catch {
-      // Put back below, as the edit leaves the ones waiting.
-    }
-    setWaiting((edits) => edits.filter((other) => other !== edit));
-  };
-
-  const run = (edit: Edit) => {
-    setWaiting((edits) => [...edits, edit]);
-    lastSave.current = lastSave.current.then(() => save(edit));
-  };
-
-  const undo = (before: Playlist) =>
-    run({
-      playlistId: before.id,
-      apply: () => before.items,
-      save: async () => ({ playlist: await restorePlaylist(before) }),
+  /**
+   * Edit one playlist's items: what the edit makes of them, and its save over
+   * them as stored, answering the playlist as it is then.
+   */
+  const editItems = (
+    id: string,
+    apply: (items: PlaylistItemRef[]) => PlaylistItemRef[],
+    save: (stored: PlaylistItemRef[]) => Promise<Listed>
+  ) =>
+    void run({
+      apply: (playlists) =>
+        withListed(playlists, id, ({ playlist }) => ({
+          playlist: { ...playlist, items: apply(playlist.items) },
+        })),
+      save: async (stored) => {
+        const held = stored.find(({ playlist }) => playlist.id === id);
+        if (held === undefined) {
+          return (playlists) => playlists;
+        }
+        const saved = await save(held.playlist.items);
+        return (playlists) => withListed(playlists, id, () => saved);
+      },
     });
 
-  const ticks = (data ?? []).map(({ playlist }) => ({
+  const undo = (before: Playlist) =>
+    editItems(
+      before.id,
+      () => before.items,
+      async () => ({ playlist: await restorePlaylist(before) })
+    );
+
+  const ticks = (shown ?? []).map(({ playlist }) => ({
     id: playlist.id,
     name: playlist.name,
-    holds: holdsItem(
-      waiting
-        .filter(({ playlistId }) => playlistId === playlist.id)
-        .reduce((items, edit) => edit.apply(items), playlist.items),
-      item
-    ),
+    holds: holdsItem(playlist.items, item),
   }));
 
   return {
@@ -126,29 +105,29 @@ export function usePlaylistPresses(
       const add = !tick.holds;
       const apply = (items: PlaylistItemRef[]) => afterPress(items, item, add);
       const offerUndo = startEdit();
-      run({
-        playlistId: tick.id,
-        apply,
-        save: async (stored) => {
-          const { before, detail } = await savePlaylistItems(
-            tick.id,
-            apply(stored)
-          );
-          const notice = add ? addedNotice : removedNotice;
-          offerUndo(notice(title, before.name), () => undo(before));
-          return detail;
-        },
+      editItems(tick.id, apply, async (stored) => {
+        const { before, detail } = await savePlaylistItems(
+          tick.id,
+          apply(stored)
+        );
+        const notice = add ? addedNotice : removedNotice;
+        offerUndo(notice(title, before.name), () => undo(before));
+        return detail;
       });
     },
     addMade: (playlist) => {
       startEdit();
-      const held = stored.current;
-      if (held === null) {
+      if (data === null) {
         // Nothing read yet, or refused: a fresh read lists it with the rest.
         retry();
-      } else if (!held.some((summary) => summary.playlist.id === playlist.id)) {
-        store([...held, { playlist }]);
+        return;
       }
+      setData((held) =>
+        held === null ||
+        held.some((listed) => listed.playlist.id === playlist.id)
+          ? held
+          : [...held, { playlist }]
+      );
     },
   };
 }
