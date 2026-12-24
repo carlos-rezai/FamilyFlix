@@ -1,5 +1,6 @@
-import type { PlaylistCursor, PlaylistDetail, QueueEntry } from '@/types';
-import { formatEpisodeTag, playlistCursorOf } from '@/utils';
+import type { PlaylistDetail, QueueEntry } from '@/types';
+import { formatEpisodeTag } from '@/utils';
+import { queueIndexOf } from '@/utils/queueIndexOf/queueIndexOf';
 
 /** Where a playlist is, as the **Playlist page** says it. */
 export interface PlaylistCurrent {
@@ -11,11 +12,6 @@ export interface PlaylistCurrent {
   rowLabel: string;
 }
 
-function isOn(cursor: PlaylistCursor, entry: QueueEntry): boolean {
-  const { itemKey, episodeId } = playlistCursorOf(entry);
-  return cursor.itemKey === itemKey && cursor.episodeId === episodeId;
-}
-
 /**
  * The entry a playlist is on, and the words for it. One whose **Playlist
  * cursor** isn't in the **Playlist queue** is not started, so it is on the
@@ -25,8 +21,7 @@ export function playlistCurrent({
   playlist: { cursor },
   queue,
 }: PlaylistDetail): PlaylistCurrent | null {
-  const index =
-    cursor === null ? -1 : queue.findIndex((entry) => isOn(cursor, entry));
+  const index = queueIndexOf(queue, cursor);
   if (index === -1) {
     const [first] = queue;
     return first === undefined

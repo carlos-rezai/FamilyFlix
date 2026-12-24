@@ -13,8 +13,8 @@ import type {
   PlaylistItemsAnswer,
   PlaylistSummary,
 } from '@/types';
-import { playlistCursorOf } from '@/utils/playlistCursorOf/playlistCursorOf';
 import { playlistItemKey } from '@/utils/playlistItemKey/playlistItemKey';
+import { queueIndexOf } from '@/utils/queueIndexOf/queueIndexOf';
 import type { SqliteDatabase } from '../../db';
 import {
   playlistQueue,
@@ -352,10 +352,7 @@ export function createPlaylists(db: SqliteDatabase): PlaylistsRepository {
   function toContinueEntry(row: PlaylistRow): PlaylistContinueEntry | null {
     const { playlist, collage, queue } = toDetail(row);
     const { id, name, cursor } = playlist;
-    const index = queue.findIndex((entry) => {
-      const { itemKey, episodeId } = playlistCursorOf(entry);
-      return itemKey === cursor?.itemKey && episodeId === cursor.episodeId;
-    });
+    const index = queueIndexOf(queue, cursor);
     return index === -1
       ? null
       : {
