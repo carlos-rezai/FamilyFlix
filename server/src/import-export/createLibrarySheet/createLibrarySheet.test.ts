@@ -17,6 +17,7 @@
 // through the **Sheet reader**; only `setTimeout` is faked, so the disk runs
 // for real.
 
+import { createHash } from 'node:crypto';
 import {
   existsSync,
   mkdirSync,
@@ -343,6 +344,12 @@ describe('createLibrarySheet: hold and release', () => {
     await sheet.flush();
     const fromLibrary = readFileSync(sheetOf(pathA));
     writeFileSync(sheetOf(pathA), 'Type,Folder,Title\n');
+    storage.setSheetHash(
+      a.id,
+      createHash('sha256')
+        .update(readFileSync(sheetOf(pathA)))
+        .digest('hex')
+    );
 
     sheet.hold(a.id);
     sheet.release(a.id);

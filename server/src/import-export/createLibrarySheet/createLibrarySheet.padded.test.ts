@@ -12,6 +12,7 @@
 // Real in-memory SQLite, a real temporary Library folder; only `setTimeout`
 // is faked.
 
+import { createHash } from 'node:crypto';
 import {
   mkdirSync,
   readFileSync,
@@ -75,7 +76,7 @@ function world() {
   storage.setSourceFolder(series.id, folder.id, 'Harbor (2020)');
 
   const sheet = createLibrarySheet({ storage });
-  return { root, folder, sheet };
+  return { root, storage, folder, sheet };
 }
 
 const sheetOf = (root: string): string => join(root, LIBRARY_SHEET);
@@ -159,7 +160,7 @@ describe('createLibrarySheet: every row as wide as its header', () => {
     });
 
     it(`rewrites a short-rowed \`${separator}\` sheet once, then a touch writes nothing`, async () => {
-      const { root, folder, sheet } = world();
+      const { root, storage, folder, sheet } = world();
       mkdirSync(dirname(sheetOf(root)), { recursive: true });
       writeFileSync(
         sheetOf(root),
@@ -171,6 +172,13 @@ describe('createLibrarySheet: every row as wide as its header', () => {
       sheet.touch([folder.id]);
       await sheet.flush();
       unpad(root, separator);
+      // This library's own sheet, not a **Foreign sheet**.
+      storage.setSheetHash(
+        folder.id,
+        createHash('sha256')
+          .update(readFileSync(sheetOf(root)))
+          .digest('hex')
+      );
       ageSheet(root);
 
       sheet.touch([folder.id]);

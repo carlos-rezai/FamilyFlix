@@ -1,18 +1,23 @@
 // @vitest-environment node
 //
-// 90, Drive handover, Phase 3 (issue #865): the sheet's hash is kept.
+// 90, Drive handover, Phase 3 (issues #865, #866): the sheet's hash is kept,
+// and a Foreign sheet is left alone.
 //
 // The **Library sheet writer** records the SHA-256 of every sheet it writes,
 // or finds already holding the bytes it would write, on the sheet's **Library
-// folder**. It skips no sheet for its hash yet.
+// folder**. A **Foreign sheet**, one on disk whose hash differs from the stored
+// one, it leaves byte for byte, its hash not recorded; the **Meta move** is
+// still made beside it.
 //
 // Real in-memory SQLite, a real temporary Library folder, the hash taken here
 // from the bytes on disk; only `setTimeout` is faked.
 
 import { createHash } from 'node:crypto';
 import {
+  existsSync,
   mkdirSync,
   readFileSync,
+  renameSync,
   statSync,
   utimesSync,
   writeFileSync,
@@ -21,11 +26,19 @@ import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { SHEET_COLUMNS } from '@/types';
+import {
+  META_FOLDER,
+  OLD_META_FOLDER,
+} from '../../media/folderLayout/folderLayout';
 import { freshStorage } from '../../test-support/freshStorage/freshStorage';
 import { newMovie } from '../../test-support/newMovie/newMovie';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
 import { readSheet } from '../readSheet/readSheet';
-import { createLibrarySheet, LIBRARY_SHEET } from './createLibrarySheet';
+import {
+  createLibrarySheet,
+  LIBRARY_SHEET,
+  LIBRARY_SHEET_DELAY_MS,
+} from './createLibrarySheet';
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
@@ -61,7 +74,7 @@ function libraryOver(root: string) {
     await sheet.flush();
   }
 
-  return { storage, folder, rate };
+  return { storage, folder, heat, sheet, rate };
 }
 
 /** A Library folder on disk with Heat in it and no sheet. */
@@ -127,20 +140,6 @@ describe('createLibrarySheet: the hash of a sheet it writes', () => {
     expect(hashOnDisk(root)).not.toBe(first);
     expect(storage.sheetHash(folder.id)).toBe(hashOnDisk(root));
   });
-
-  // Issue #866 turns this one around: such a sheet is a **Foreign sheet**,
-  // which the writer then leaves alone.
-  it('is recorded over another hash stored, the sheet not skipped for it', async () => {
-    const root = folderOnDisk();
-    placeOtherSheet(root);
-    const { storage, folder, rate } = libraryOver(root);
-    storage.setSheetHash(folder.id, STALE_HASH);
-
-    await rate(8);
-
-    expect(await ratingOnDisk(root)).toBe(8);
-    expect(storage.sheetHash(folder.id)).toBe(hashOnDisk(root));
-  });
 });
 
 describe('createLibrarySheet: the hash of a sheet already holding its bytes', () => {
@@ -162,5 +161,60 @@ describe('createLibrarySheet: the hash of a sheet already holding its bytes', ()
 
     expect(statSync(sheetOf(root)).mtimeMs).toBe(long.getTime());
     expect(storage.sheetHash(folder.id)).toBe(hashOnDisk(root));
+  });
+});
+
+describe('createLibrarySheet: a Foreign sheet', () => {
+  it("is left alone by a touch and by a flush, the other PC's", async () => {
+    const root = folderOnDisk();
+    placeOtherSheet(root);
+    const { storage, folder, heat, sheet, rate } = libraryOver(root);
+    storage.setSheetHash(folder.id, STALE_HASH);
+    const foreign = readFileSync(sheetOf(root));
+
+    storage.setRating(heat.id, 8);
+    sheet.touch([folder.id]);
+    await vi.advanceTimersByTimeAsync(LIBRARY_SHEET_DELAY_MS);
+    // Nothing is pending: this only waits for the touch's own write.
+    await sheet.flush();
+    expect(readFileSync(sheetOf(root)).equals(foreign)).toBe(true);
+
+    await rate(6);
+    expect(readFileSync(sheetOf(root)).equals(foreign)).toBe(true);
+    expect(storage.sheetHash(folder.id)).toBe(STALE_HASH);
+  });
+
+  it('is left alone when it is its own sheet, edited by hand', async () => {
+    const root = folderOnDisk();
+    const { storage, folder, rate } = libraryOver(root);
+    await rate(8);
+    const written = hashOnDisk(root);
+    writeFileSync(
+      sheetOf(root),
+      readFileSync(sheetOf(root), 'utf8').replace(',Heat,', ',Heat!,')
+    );
+    const edited = readFileSync(sheetOf(root));
+    expect(hashOnDisk(root)).not.toBe(written);
+
+    await rate(6);
+
+    expect(readFileSync(sheetOf(root)).equals(edited)).toBe(true);
+    expect(storage.sheetHash(folder.id)).toBe(written);
+  });
+
+  it('still has the Meta move made, its bytes the same', async () => {
+    const root = folderOnDisk();
+    placeOtherSheet(root);
+    renameSync(join(root, META_FOLDER), join(root, OLD_META_FOLDER));
+    const { storage, folder, rate } = libraryOver(root);
+    storage.setSheetHash(folder.id, STALE_HASH);
+
+    await rate(8);
+
+    expect(existsSync(join(root, OLD_META_FOLDER))).toBe(false);
+    expect(readFileSync(sheetOf(root), 'utf8')).toBe(
+      `${SHEET_COLUMNS.join(',')}\r\n`
+    );
+    expect(storage.sheetHash(folder.id)).toBe(STALE_HASH);
   });
 });
