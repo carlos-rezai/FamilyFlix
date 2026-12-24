@@ -25,6 +25,7 @@ import { createPlayback } from '../playback/createPlayback/createPlayback';
 import { fixedSlot } from '../test-support/fixedSlot/fixedSlot';
 import { idleLayoutFill } from '../test-support/idleLayoutFill/idleLayoutFill';
 import { idleFrameFill } from '../test-support/idleFrameFill/idleFrameFill';
+import { idleRelocate } from '../test-support/idleRelocate/idleRelocate';
 import { idleLibrarySheet } from '../test-support/idleLibrarySheet/idleLibrarySheet';
 import { offlineTmdb } from '../test-support/offlineTmdb/offlineTmdb';
 import { sandboxRoot } from '../test-support/sandboxRoot/sandboxRoot';
@@ -79,7 +80,8 @@ function launch(dbPath: string, media: string): Launch {
         layoutFill,
       }),
       layoutFill,
-      idleFrameFill()
+      idleFrameFill(),
+      idleRelocate()
     )
   );
   const server: Server = app.listen(0);

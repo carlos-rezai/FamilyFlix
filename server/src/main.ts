@@ -7,6 +7,8 @@ import { tmdbOrigin } from './enrichment/tmdbOrigin/tmdbOrigin';
 import { createImporter } from './import-export/createImporter/createImporter';
 import { createLayoutFill } from './import-export/createLayoutFill/createLayoutFill';
 import { createLibrarySheet } from './import-export/createLibrarySheet/createLibrarySheet';
+import { createRelocate } from './import-export/createRelocate/createRelocate';
+import { drivePaths } from './import-export/drivePaths/drivePaths';
 import { createSqliteStorage } from './library';
 import { createArtSweep } from './media/createArtSweep/createArtSweep';
 import { createMedia } from './media/createMedia/createMedia';
@@ -115,6 +117,13 @@ async function start(): Promise<Started> {
     layoutFill,
   });
 
+  // The look for a Library folder whose drive came back under another letter.
+  const relocate = createRelocate({
+    storage,
+    mediaPath: MEDIA_PATH,
+    candidatePaths: (path) => drivePaths(path),
+  });
+
   // The **Loopback guard**, in front of everything: only this machine, and
   // only through FamilyFlix's own origin. It learns the bound port after
   // `listen`, since under the shell that may be an ephemeral one.
@@ -132,7 +141,8 @@ async function start(): Promise<Started> {
       importer,
       enrichment,
       layoutFill,
-      frameFill
+      frameFill,
+      relocate
     )
   );
   mountRenderer(app, RENDERER_PATH);

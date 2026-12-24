@@ -57,6 +57,7 @@ import {
 import { fixedSlot } from '../test-support/fixedSlot/fixedSlot';
 import { closeTracked, track } from '../test-support/freshStorage/freshStorage';
 import { idleFrameFill } from '../test-support/idleFrameFill/idleFrameFill';
+import { idleRelocate } from '../test-support/idleRelocate/idleRelocate';
 import { LIBRARY_FIXTURE } from '../test-support/libraryFixture/libraryFixture';
 import { sandboxRoot } from '../test-support/sandboxRoot/sandboxRoot';
 import { SERIES_FIXTURE } from '../test-support/seriesFixture/seriesFixture';
@@ -220,7 +221,8 @@ function freshApi(): Api {
       importer,
       enrichment,
       layoutFill,
-      frameFill
+      frameFill,
+      idleRelocate()
     )
   );
   const server = app.listen(0);

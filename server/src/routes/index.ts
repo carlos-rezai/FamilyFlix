@@ -41,6 +41,7 @@ import {
   type FoundArt,
 } from '../import-export/copyFoundArt/copyFoundArt';
 import type { LayoutFill } from '../import-export/createLayoutFill/createLayoutFill';
+import type { Relocate } from '../import-export/createRelocate/createRelocate';
 import { exportSummary } from '../import-export/exportSummary/exportSummary';
 import {
   placeFilmFolder,
@@ -881,7 +882,11 @@ const RESET_REFUSALS: Record<
  * for it; injected so no route learns there is an FFmpeg behind a Frame
  * still.
  *
- * All eight are required, `media` included. It used to default to the domain
+ * `relocate` is the look for a moved drive, which a playback read makes when
+ * its video's Library folder is **Unreachable**; injected so no route learns
+ * there are drive letters.
+ *
+ * All nine are required, `media` included. It used to default to the domain
  * over `mediaPath` so that a test could compose the router with three
  * arguments — which made it a seam pointed at the tests rather than at the
  * app, and left two places able to decide what the router is made of. `playback`, the seam this
@@ -896,7 +901,8 @@ export function createApiRouter(
   importer: Importer,
   enrichment: Enrichment,
   layoutFill: LayoutFill,
-  frameFill: FrameFill
+  frameFill: FrameFill,
+  relocate: Relocate
 ): Router {
   const router = express.Router();
 
@@ -3307,11 +3313,17 @@ export function createApiRouter(
   } of playables) {
     router.get(
       `/${kind}s/:id/playback`,
-      (req: Request<{ id: string }>, res) => {
+      async (req: Request<{ id: string }>, res) => {
         const { id } = req.params;
         const playable = playableOr404(id, res);
         if (!playable) {
           return;
+        }
+
+        // The drive may be back under another letter: one look, and the video
+        // is resolved again below, before any `503`.
+        if (playback.videoFile(playable).kind === 'unreachable') {
+          await relocate.lookForMoved();
         }
 
         const file = videoFileOrRefusal(playback, playable, kind, id, res);

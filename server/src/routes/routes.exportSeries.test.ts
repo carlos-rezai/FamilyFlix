@@ -38,6 +38,7 @@ import { newMovie } from '../test-support/newMovie/newMovie';
 import { sandboxRoot } from '../test-support/sandboxRoot/sandboxRoot';
 import { idleLayoutFill } from '../test-support/idleLayoutFill/idleLayoutFill';
 import { idleFrameFill } from '../test-support/idleFrameFill/idleFrameFill';
+import { idleRelocate } from '../test-support/idleRelocate/idleRelocate';
 import { idleLibrarySheet } from '../test-support/idleLibrarySheet/idleLibrarySheet';
 import { SHEET_COLUMNS, EXPORT_FORMATS } from '@/types';
 import type { ExportFormat, ExportResult, ImportRun } from '@/types';
@@ -113,7 +114,8 @@ function freshApi(): {
         media: mediaDomain,
         librarySheet: idleLibrarySheet(),
       }),
-      idleFrameFill()
+      idleFrameFill(),
+      idleRelocate()
     )
   );
 
