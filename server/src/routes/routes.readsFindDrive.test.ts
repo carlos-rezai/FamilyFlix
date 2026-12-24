@@ -12,10 +12,10 @@
 // test can change a drive letter.
 
 import express from 'express';
-import { mkdirSync } from 'node:fs';
+import { cpSync, mkdirSync, renameSync } from 'node:fs';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { createApiRouter } from '.';
@@ -55,8 +55,8 @@ const LINKED_FILM = 'Die Hard (1988)/Die.Hard.1988.1080p.mp4';
 /**
  * A fresh library behind a listening API, listing one folder, `D/root`, with
  * Die Hard linked in it. Nothing is on either drive until `plugIn`. The look is
- * the real one, its one candidate `E/root`, and `looks()` counts the times it
- * asks where a folder may be now.
+ * the real one, a `D` folder's one candidate the same path on `E`, and
+ * `looks()` counts the times it asks where a folder may be now.
  */
 function freshApi({
   media: mediaSeam = (real) => real,
@@ -98,7 +98,10 @@ function freshApi({
     mediaPath,
     candidatePaths: (path) => {
       looks += 1;
-      return path === library ? [moved] : [];
+      const onD = join(disk, 'D');
+      return path.startsWith(onD)
+        ? [join(disk, 'E', path.slice(onD.length))]
+        : [];
     },
   });
 
@@ -347,5 +350,56 @@ describe('a start refused with a folder out of reach', () => {
       field: 'sheet',
     });
     expect((await fetch(`${api.baseUrl}/api/import/current`)).status).toBe(404);
+  });
+});
+
+describe('a Library tree read while a run is copying', () => {
+  it('Relocates another folder the run has walked, and the run ends as ever', async () => {
+    const hold = heldCopy('Amelie.mp4');
+    const api = freshApi({ media: hold.seam });
+    plugIn(api, 'D');
+    const more = join(api.disk, 'D', 'more');
+    const moreMoved = join(api.disk, 'E', 'more');
+    const film = 'Heat (1995)/heat.mp4';
+    mkdirSync(dirname(join(more, film)), { recursive: true });
+    cpSync(join(api.library, LINKED_FILM), join(more, film));
+    const moreId = api.storage.addLibraryFolder(more).id;
+    const heatId = api.storage.addMovie({
+      title: 'Heat',
+      year: 1995,
+      videoPath: film,
+      videoFolderId: moreId,
+      mediaFolder: 'heat-1995',
+    }).id;
+    api.storage.markScanned([moreId], '2026-12-24T12:00:00.000Z');
+
+    expect((await scanOf('all')(api, 'copy')).status).toBe(201);
+    await hold.reached;
+    mkdirSync(join(api.disk, 'E'));
+    renameSync(more, moreMoved);
+    const folders = await readFolders(api, 'tree');
+    hold.release();
+    const run = await untilReview(api);
+
+    expect(folders).toEqual([
+      { id: api.folderId, path: api.library, reachable: true },
+      { id: moreId, path: moreMoved, reachable: true },
+    ]);
+    expect(folderLines(run)).toEqual([
+      `Scanning   ${api.library}`,
+      `Scanning   ${more}`,
+    ]);
+    expect(run.problems).toEqual([]);
+    expect(api.storage.libraryFolders()[1]).toMatchObject({
+      id: moreId,
+      path: moreMoved,
+      scannedAt: expect.any(String),
+    });
+    expect(api.storage.getMovie(heatId)).toMatchObject({
+      videoPath: film,
+      videoFolderId: moreId,
+    });
+    // Die Hard and Heat were held; Amelie came in from the first folder.
+    expect(filmCount(api)).toBe(3);
   });
 });
