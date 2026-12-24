@@ -3,7 +3,7 @@
 // 90, Drive handover, Phase 5 (issue #868): the folders slice re-points a
 // **Library folder** and lists its **Linked videos**.
 //
-// - `linkedVideos(id)`: the relative paths of every film and episode whose
+// - `linkedVideoPaths(id)`: the relative paths of every film and episode whose
 //   video is linked into that folder;
 // - `relocateLibraryFolder(id, path)`: the path changed and the id kept, so
 //   Linked videos, **Source folders**, **Left-out videos** and **Fill
@@ -21,7 +21,7 @@ import { newMovie } from '../../test-support/newMovie/newMovie';
 const OLD = join('E:', 'Movies');
 const NEW = join('F:', 'Movies');
 
-describe('library: linkedVideos', () => {
+describe('library: linkedVideoPaths', () => {
   it('lists the films and the episodes linked into that folder only', () => {
     const storage = freshStorage();
     const movies = storage.addLibraryFolder(OLD);
@@ -48,7 +48,7 @@ describe('library: linkedVideos', () => {
       },
     ]);
 
-    expect([...storage.linkedVideos(movies.id)].sort()).toEqual([
+    expect([...storage.linkedVideoPaths(movies.id)].sort()).toEqual([
       'Heat (1995)/Heat.mkv',
       'T/e01.mp4',
       'T/e02.mp4',
@@ -59,7 +59,7 @@ describe('library: linkedVideos', () => {
     const storage = freshStorage();
     const movies = storage.addLibraryFolder(OLD);
 
-    expect(storage.linkedVideos(movies.id)).toEqual([]);
+    expect(storage.linkedVideoPaths(movies.id)).toEqual([]);
   });
 });
 
@@ -110,7 +110,9 @@ describe('library: relocateLibraryFolder', () => {
 
     storage.relocateLibraryFolder(movies.id, NEW);
 
-    expect(storage.linkedVideos(movies.id)).toEqual(['Heat (1995)/Heat.mkv']);
+    expect(storage.linkedVideoPaths(movies.id)).toEqual([
+      'Heat (1995)/Heat.mkv',
+    ]);
     expect(storage.sourcePath(heat.id)).toBe(join(NEW, 'Heat (1995)'));
     expect([...storage.leftOut(movies.id)]).toEqual(['Gone/Gone.mkv']);
     expect(storage.fillRecordsIn(movies.id, [fill.path])).toEqual([fill]);

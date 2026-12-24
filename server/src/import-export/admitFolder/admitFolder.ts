@@ -33,7 +33,7 @@ async function movedFrom(
   for (const folder of storage.libraryFolders()) {
     if (
       (await readableFolder(folder.path)) !== 'readable' &&
-      (await isMovedFolder(path, storage.linkedVideos(folder.id)))
+      (await isMovedFolder(path, storage.linkedVideoPaths(folder.id)))
     ) {
       return folder;
     }

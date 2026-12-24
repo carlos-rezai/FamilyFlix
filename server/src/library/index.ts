@@ -635,7 +635,7 @@ export interface LibraryStorage {
    * The folder's **Linked videos**: the relative path of every film and
    * episode playing from it, by path.
    */
-  linkedVideos(id: string): string[];
+  linkedVideoPaths(id: string): string[];
   /**
    * **Relocate** a folder: its path changed, its id and all recorded against
    * it kept. Throws on a path already listed, changing nothing.
@@ -892,7 +892,7 @@ export function createSqliteStorage(dbPath: string): LibraryStorage {
     sheetHash: folders.sheetHash,
     // No touch: the Library sheet writer calls it, and would write forever.
     setSheetHash: folders.setSheetHash,
-    linkedVideos: folders.linkedVideos,
+    linkedVideoPaths: folders.linkedVideoPaths,
     relocateLibraryFolder(id, path) {
       folders.relocateLibraryFolder(id, path);
       touch([id]);

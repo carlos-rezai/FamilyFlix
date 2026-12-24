@@ -31,12 +31,12 @@ export function createRelocate({
     if ((await readableFolder(folder.path)) === 'readable') {
       return;
     }
-    const linkedVideos = storage.linkedVideos(folder.id);
+    const linkedVideoPaths = storage.linkedVideoPaths(folder.id);
     const candidates = candidatePaths(folder.path).filter(
       (path) => pathOverlap(storage, path, mediaPath) === null
     );
     const proofs = await Promise.all(
-      candidates.map((path) => isMovedFolder(path, linkedVideos))
+      candidates.map((path) => isMovedFolder(path, linkedVideoPaths))
     );
     const moved = candidates.filter((_, index) => proofs[index]);
     // Asked again: the proof waited on the disk, and an add may have landed.

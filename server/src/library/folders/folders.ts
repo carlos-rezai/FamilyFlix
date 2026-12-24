@@ -39,7 +39,7 @@ export interface FoldersRepository {
   markScanned(ids: readonly string[], at: string): void;
   sheetHash(id: string): string | null;
   setSheetHash(id: string, hash: string): void;
-  linkedVideos(id: string): string[];
+  linkedVideoPaths(id: string): string[];
   relocateLibraryFolder(id: string, path: string): void;
 }
 
@@ -76,7 +76,7 @@ export function createFolders(db: SqliteDatabase): FoldersRepository {
     'UPDATE library_folders SET path = ? WHERE id = ?'
   );
   // One file two episodes share is one Linked video.
-  const selectLinkedVideos = db
+  const selectLinkedVideoPaths = db
     .prepare(
       `SELECT video_path FROM movies WHERE video_folder_id = @id
        UNION SELECT video_path FROM episodes WHERE video_folder_id = @id
@@ -132,8 +132,8 @@ export function createFolders(db: SqliteDatabase): FoldersRepository {
     updateSheetHash.run(hash, id);
   }
 
-  function linkedVideos(id: string): string[] {
-    return selectLinkedVideos.all({ id }) as string[];
+  function linkedVideoPaths(id: string): string[] {
+    return selectLinkedVideoPaths.all({ id }) as string[];
   }
 
   /** Throws on a path already listed: the schema holds it unique. */
@@ -148,7 +148,7 @@ export function createFolders(db: SqliteDatabase): FoldersRepository {
     markScanned,
     sheetHash,
     setSheetHash,
-    linkedVideos,
+    linkedVideoPaths,
     relocateLibraryFolder,
   };
 }
