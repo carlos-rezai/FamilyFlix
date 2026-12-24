@@ -54,9 +54,14 @@ its twelve tests. Nothing a household sees changed.
 ### Deliberately not changed
 
 Everything in the plan's _Considered and kept_ and _Out of Scope_. Two likely
-defects there are read from the code, not reproduced and not filed: a show whose
-copy fails under its folder's own sheet may be listed twice, and the Folder
-picker never asks whether its film is held by then.
+defects there are read from the code, not reproduced, and since filed:
+
+- **878**: a show whose copy fails under its folder's own sheet may be listed
+  twice.
+- **879**: the Folder picker never asks whether its film is held by then.
+
+Each starts with its RED test. If that passes as written, the test stays and the
+issue is closed as not a bug.
 
 ---
 
@@ -102,7 +107,8 @@ to release without it is to be decided before the next release.
 - **`subst` can change a drive letter in a spec**, on Windows alone and with
   letters that must be free, so none is committed.
 - **A show's copy that fails under its folder's own sheet** is still tried again
-  by the uploaded rows, and may be listed twice. Read from the code; not filed.
+  by the uploaded rows, and may be listed twice. Read from the code; since
+  filed as 878.
 
 ---
 
