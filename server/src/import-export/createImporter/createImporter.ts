@@ -1829,7 +1829,7 @@ export function createImporter({
    * mode**: a new series' **Poster** and **Backdrop** with it, each **Season
    * poster** once its season holds an episode, each **Still** on its episode
    * as a picked one. An art copy that fails is filed on the show's one
-   * `failed` Problem.
+   * `failed` Problem. A show already listed as `failed` is not listed again.
    *
    * A show **Already in library** joins the series it matched: only its
    * `episodes` — those with no held `(season, episode)` — are copied, into
@@ -2030,7 +2030,13 @@ export function createImporter({
       }
     }
 
-    if (failures.length > 0 || artFailures.length > 0) {
+    // Art that failed under the folder's own sheet is tried again by the
+    // uploaded one, and the show keeps the one Problem it has.
+    const filed = current.problems.some(
+      ({ id, kind }) =>
+        kind === 'failed' && sources.get(id)?.folder?.dir === show.dir
+    );
+    if (!filed && (failures.length > 0 || artFailures.length > 0)) {
       file(
         current,
         problemOf(
@@ -3233,6 +3239,18 @@ export function createImporter({
       }
       const show = showOf.get(match.folder);
       if (show !== undefined) {
+        const holder = heldShow(
+          held,
+          seriesByKey,
+          libraryFolder,
+          show,
+          match.row
+        );
+        const settled = settledFirst(match.folder);
+        // As a film below: it failed under its folder's own sheet.
+        if (settled && holder === null) {
+          continue;
+        }
         const joined = showMatch(
           match.row,
           await showWithCells(
@@ -3241,9 +3259,13 @@ export function createImporter({
             partRowsOf(rows, match.row.folder),
             sheetRoot
           ),
-          heldShow(held, seriesByKey, libraryFolder, show, match.row),
+          holder,
           episodeRowsOf(rows, match.row.folder)
         );
+        if (settled) {
+          // An episode it still lacks failed there too, and is on its Problem.
+          joined.episodes = [];
+        }
         if (joined.held !== null) {
           joined.filled = writeHeldFill(
             current,
