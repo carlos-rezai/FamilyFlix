@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 
 import { useImportRun } from './useImportRun';
-import type { ImportRun } from '@/types';
+import type { ImportProblem, ImportRun } from '@/types';
 import { makeImportRun } from '@/test-support/makeImportRun/makeImportRun';
 import {
   noContentResponse,
@@ -21,6 +21,10 @@ import {
  * from a `200`'s Problem, `pick`'s answer (issue #336). Any other answer keeps
  * the row and rejects. The run is in review, so it is not polled for any of
  * it.
+ *
+ * With a `missing` row listed, the press may have found its film again and
+ * taken that one off too, so the run is read once after it and the `missing`
+ * rows it no longer lists go with the pressed one (issue #875).
  */
 
 type FetchArgs = [RequestInfo | URL, RequestInit?];
@@ -218,5 +222,85 @@ describe('useImportRun — importAsGuessed', () => {
     await elapse(2000);
 
     expect(fetchMock.mock.calls.filter(isCurrent)).toHaveLength(before);
+  });
+});
+
+describe('useImportRun — importAsGuessed beside a missing row', () => {
+  const missingRow = (id: string, title: string): ImportProblem => ({
+    id,
+    kind: 'missing',
+    title,
+    reason: 'Its video is gone.',
+    movieId: `film-${id}`,
+    takeOut: 'Take out of library',
+  });
+
+  /** The run in review, with a `missing` row of each of two films. */
+  const withMissing = (): ImportRun => ({
+    ...inReview(),
+    problems: [
+      ...inReview().problems,
+      missingRow('m1', 'Ironwood'),
+      missingRow('m2', 'Ronin'),
+    ],
+  });
+
+  /** Mount onto it; each read after the press answers `after()`. */
+  async function mountWithMissing(after: () => Response) {
+    let pressed = false;
+    fetchMock.mockImplementation((input, init) => {
+      const call: FetchArgs = [input, init];
+      if (isImportAs(call)) {
+        pressed = true;
+        return Promise.resolve(noContentResponse());
+      }
+      if (isCurrent(call)) {
+        return Promise.resolve(pressed ? after() : okResponse(withMissing()));
+      }
+      return Promise.reject(new Error(`Unexpected request: ${String(input)}`));
+    });
+    const rendered = renderHook(() => useImportRun());
+    await elapse(0);
+    return rendered;
+  }
+
+  const idsOf = (run: ImportRun | null) =>
+    run?.problems.map((problem) => problem.id);
+
+  it('takes off the missing row of the film it found again, and no other', async () => {
+    const { result } = await mountWithMissing(() =>
+      okResponse({
+        ...withMissing(),
+        problems: withMissing().problems.filter(
+          ({ id }) => id !== 'p2' && id !== 'm1'
+        ),
+      })
+    );
+
+    await act(async () => {
+      await result.current.importAsGuessed('p2');
+    });
+
+    expect(idsOf(result.current.run)).toEqual(['p1', 'p3', 'm2']);
+  });
+
+  it('never puts back a row settled while the read was on its way', async () => {
+    const { result } = await mountWithMissing(() => okResponse(withMissing()));
+
+    await act(async () => {
+      await result.current.importAsGuessed('p2');
+    });
+
+    expect(idsOf(result.current.run)).toEqual(['p1', 'p3', 'm1', 'm2']);
+  });
+
+  it('still takes the pressed row off when the read fails', async () => {
+    const { result } = await mountWithMissing(() => serverErrorResponse());
+
+    await act(async () => {
+      await result.current.importAsGuessed('p2');
+    });
+
+    expect(idsOf(result.current.run)).toEqual(['p1', 'p3', 'm1', 'm2']);
   });
 });
