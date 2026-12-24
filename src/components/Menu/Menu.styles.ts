@@ -148,3 +148,14 @@ export const Divider = styled.div`
   margin: 4px 6px;
   background: ${({ theme }) => theme.colors.borderSoft};
 `;
+
+/** The words over a group of rows, in the **Group heading** face. */
+export const Heading = styled.div`
+  padding: 12px 12px 6px;
+  font-family: ${({ theme }) => theme.fonts.sans};
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.9px;
+  text-transform: uppercase;
+  color: ${({ theme }) => theme.colors.textFaint};
+`;

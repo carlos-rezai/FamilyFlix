@@ -26,6 +26,7 @@ import {
   Label,
   Hint,
   Divider,
+  Heading,
 } from './Menu.styles';
 
 /**
@@ -261,6 +262,27 @@ export function MenuDivider() {
   return <Divider role="separator" />;
 }
 
+export interface MenuHeadingProps {
+  /** The heading's words, and its accessible name. */
+  children: string;
+}
+
+/**
+ * Names the rows under it: _Season 2_ in the **Player list**. A separator, and
+ * never a stop, as `MenuDivider` is. The name is given outright because a
+ * separator takes none from its content.
+ */
+export function MenuHeading({ children }: MenuHeadingProps) {
+  return (
+    <Heading role="separator" aria-label={children}>
+      {children}
+    </Heading>
+  );
+}
+
+/** The parts of a menu that are not rows. */
+const NOT_ROWS: unknown[] = [MenuDivider, MenuHeading];
+
 /**
  * A popup menu: the panel, and the whole contract for getting rid of it.
  *
@@ -313,10 +335,10 @@ export function Menu({
 
   const setActive = useCallback((index: number) => setActiveIndex(index), []);
 
-  // The rows the roving focus walks, a divider and an absent row left out.
+  // The rows the roving focus walks, dividers, headings and absent rows left out.
   const shown = Children.toArray(children);
   const rows = shown.filter(
-    (child) => !(isValidElement(child) && child.type === MenuDivider)
+    (child) => !(isValidElement(child) && NOT_ROWS.includes(child.type))
   );
 
   useEffect(() => {

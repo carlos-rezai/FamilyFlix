@@ -17,8 +17,10 @@ export { SearchBar, type SearchBarProps } from './SearchBar/SearchBar';
 export {
   Menu,
   MenuDivider,
+  MenuHeading,
   MenuItem,
   type MenuProps,
+  type MenuHeadingProps,
   type MenuItemProps,
   type MenuTriggerProps,
 } from './Menu/Menu';
