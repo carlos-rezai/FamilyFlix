@@ -883,8 +883,9 @@ const RESET_REFUSALS: Record<
  * still.
  *
  * `relocate` is the look for a moved drive, which a playback read makes when
- * its video's Library folder is **Unreachable**; injected so no route learns
- * there are drive letters.
+ * its video's Library folder is **Unreachable**, and the folder lists and the
+ * run starts when any listed one is; injected so no route learns there are
+ * drive letters.
  *
  * All nine are required, `media` included. It used to default to the domain
  * over `mediaPath` so that a test could compose the router with three
@@ -915,6 +916,32 @@ export function createApiRouter(
       () => undefined,
       () => undefined
     );
+
+  /**
+   * The look for a moved drive, made only when a listed **Library folder** is
+   * **Unreachable**. It may re-point a folder, so read the folders after it.
+   */
+  async function lookIfUnreachable(): Promise<void> {
+    const readings = await Promise.all(
+      storage.libraryFolders().map((folder) => readableFolder(folder.path))
+    );
+    if (readings.some((reading) => reading !== 'readable')) {
+      await relocate.lookForMoved();
+    }
+  }
+
+  /**
+   * The look before a run starts. A start the **Current run** refuses is
+   * refused here first, with the importer's own {@link ImportBusyError}: a look
+   * then could re-point a folder that run is walking.
+   */
+  async function lookBeforeRun(): Promise<void> {
+    const run = importer.current();
+    if (run !== null && run.phase !== 'review') {
+      throw new ImportBusyError();
+    }
+    await lookIfUnreachable();
+  }
 
   // The default limit holds about 800 **Watch states**; a long show has more.
   router.use(express.json({ limit: '1mb' }));
@@ -2843,8 +2870,10 @@ export function createApiRouter(
 
   // The **Library folders** list. `reachable` is the disk's answer, read
   // afresh on every list rather than stored, so a drive unplugged since the
-  // add reads false on the next visit and true again once it is back.
+  // add reads false on the next visit and true again once it is back, under
+  // another letter too: the look comes first.
   router.get('/library-folders', async (_req: Request, res: Response) => {
+    await lookIfUnreachable();
     const listed = storage.libraryFolders();
     const folders: LibraryFolderView[] = await Promise.all(
       listed.map(async (folder) => ({
@@ -2859,8 +2888,10 @@ export function createApiRouter(
   // The **Library tree**'s one read, `media/`'s `libraryTree`: the roots,
   // each folder's reach read now, then every title A–Z, its paths absolute
   // and its **Linked files** read against the disk now. The clear's echo
-  // reads the same tree.
+  // reads the same tree. The look for a moved drive comes first, as the
+  // list's does.
   router.get('/library-tree', async (_req: Request, res: Response) => {
+    await lookIfUnreachable();
     res.json(await libraryTree(storage, mediaPath));
   });
 
@@ -2985,12 +3016,14 @@ export function createApiRouter(
       res.status(400).json({ error: 'Add a library folder to scan first.' });
       return;
     }
-    const folders = foldersToScan(listed, scope);
-    if (folders.length === 0) {
+    if (foldersToScan(listed, scope).length === 0) {
       res.status(400).json({ error: 'No new folders to scan.' });
       return;
     }
     try {
+      await lookBeforeRun();
+      // Read again: the look may have re-pointed one.
+      const folders = foldersToScan(storage.libraryFolders(), scope);
       res.status(201).json(await importer.scan(folders, enrich, mode));
     } catch (error) {
       if (error instanceof ImportBusyError) {
@@ -3630,6 +3663,7 @@ export function createApiRouter(
     const { enrich, mode } = read.value;
 
     try {
+      await lookBeforeRun();
       res.status(201).json(await importer.start(sheetPath, enrich, mode));
     } catch (error) {
       if (error instanceof ImportStartError) {
