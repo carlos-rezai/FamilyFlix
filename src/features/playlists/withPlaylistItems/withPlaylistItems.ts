@@ -1,5 +1,6 @@
 import type { PlaylistDetail, PlaylistItemRef } from '@/types';
 import { playlistItemKey } from '@/utils/playlistItemKey/playlistItemKey';
+import { totalRuntime } from '@/utils/totalRuntime/totalRuntime';
 
 /**
  * A playlist's detail as the page draws it with `items` in place of its own,
@@ -15,7 +16,6 @@ export function withPlaylistItems(
   const rows = keys.flatMap(
     (key) => detail.items.find((row) => row.key === key) ?? []
   );
-  const runtimes = rows.flatMap(({ runtimeMinutes }) => runtimeMinutes ?? []);
   const { cursor } = detail.playlist;
   return {
     ...detail,
@@ -29,9 +29,6 @@ export function withPlaylistItems(
       detail.queue.filter(({ itemKey }) => itemKey === key)
     ),
     titleCount: rows.length,
-    runtimeMinutes:
-      runtimes.length === 0
-        ? null
-        : runtimes.reduce((total, minutes) => total + minutes, 0),
+    runtimeMinutes: totalRuntime(rows),
   };
 }

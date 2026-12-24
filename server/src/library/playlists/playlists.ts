@@ -15,6 +15,7 @@ import type {
 } from '@/types';
 import { playlistItemKey } from '@/utils/playlistItemKey/playlistItemKey';
 import { queueIndexOf } from '@/utils/queueIndexOf/queueIndexOf';
+import { totalRuntime } from '@/utils/totalRuntime/totalRuntime';
 import type { SqliteDatabase } from '../../db';
 import {
   playlistQueue,
@@ -172,14 +173,6 @@ function toListItem(row: ItemRow): PlaylistItem {
  */
 const isShown = ({ ref, episodeCount }: PlaylistItem): boolean =>
   ref.kind !== 'season' || episodeCount !== 0;
-
-/** The known runtimes added up, or `null` when none is known. */
-function totalRuntime(items: PlaylistItem[]): number | null {
-  const known = items.flatMap(({ runtimeMinutes }) => runtimeMinutes ?? []);
-  return known.length === 0
-    ? null
-    : known.reduce((total, minutes) => total + minutes, 0);
-}
 
 /** How many titles a **Poster collage** draws. */
 const COLLAGE_TITLES = 4;
