@@ -11,6 +11,35 @@ Newest entry first.
 
 ---
 
+## 2026-12-24: Drive handover, the two filed defects (issues 878 and 879)
+
+The two the refactor filed, each a RED `test:` and a `fix:`. Both were real.
+**16052 tests pass across 1188 files** (one skipped), and `tsc -b --force` is
+clean. `npm run e2e` was not run.
+
+### What each fix changed
+
+- **878** (`eba6e4e8`): a show that failed under its folder's own sheet is not
+  tried again by the uploaded row, so it is listed once. One that partly came in
+  still takes that row's **Sheet fills**. Its art is still tried again, since the
+  uploaded sheet's cells may name some, but never files a second Problem.
+- **879** (`bc88d821`): the **Folder picker** asks whether the film is held at
+  the press, as _Import as_ does, and the two take turns. A pick has a sheet row,
+  so a held film takes its Sheet fills, and its **Sheet differences** redraw the
+  row as `differs`. A held film's folder of several videos is linked, not redrawn
+  as `no-video`. The screen drops the `missing` row of a film found again.
+
+### What a later session should know
+
+- **The Folder picker imports a show as a film.** A Series row with a Title
+  folder in each of two **Library folders** is `ambiguous`, and picking one adds
+  its first episode as a movie. Reproduced in a throwaway test, older than both
+  fixes, and not filed yet.
+- **`SeriesDetail.warm` failed both full runs**, a different test each time, and
+  passed alone: the `decode()` race of the entry below.
+
+---
+
 ## 2026-12-24: Drive handover, the refactor (issue 877)
 
 Every commit of `docs/refactor-plans/90-drive-handover-refactor.md`. This is the
