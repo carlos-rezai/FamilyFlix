@@ -2908,7 +2908,9 @@ export function createImporter({
    * first placed and imported by its own sheet, as a **Folder scan** would,
    * so the uploaded rows meet its titles as held ones: a **Sheet fill** for a
    * cell a title lacks, a **Sheet difference** for one the two sheets
-   * disagree on (the **Export round trip**).
+   * disagree on (the **Export round trip**). A film no row names is a `no-row`
+   * **Problem** only when that first pass did not read its folder and the
+   * library does not hold it.
    */
   const execute = async (
     current: ImportRun,
@@ -2960,6 +2962,7 @@ export function createImporter({
       }
       earlier = imported;
     }
+    const readByOwnSheet = new Set(unscanned.map(({ folder }) => folder));
 
     // Read after the first pass, so the uploaded rows meet the titles it placed.
     const { filmsByKey, missing, held, seriesByKey } = heldIndex();
@@ -3132,7 +3135,30 @@ export function createImporter({
         matchedShows.push({ match: unnamed, libraryFolder });
         continue;
       }
+      // Its folder's own sheet settled it already, or filed its one Problem.
+      if (libraryFolder === undefined || readByOwnSheet.has(libraryFolder)) {
+        continue;
+      }
       const guess = guessedRow(folder.name);
+      const heldId = heldFilm(
+        filmsByKey,
+        missing,
+        libraryFolder,
+        folder,
+        guess
+      );
+      if (heldId !== null) {
+        // Held: linked to where it was found, and **Found again** when its
+        // video is missing, as a film a row names is.
+        linkHeld(heldId, libraryFolder, folder);
+        const again = foundAgainOf(missing, heldId, folder);
+        if (again !== null) {
+          foundAgain.push({ match: again, libraryFolder });
+        } else {
+          logAlreadyHeld(current, guess);
+        }
+        continue;
+      }
       file(
         current,
         {
