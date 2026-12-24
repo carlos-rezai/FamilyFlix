@@ -12,7 +12,6 @@ import type {
   PlaylistItem,
   PlaylistRowMenuItem,
 } from '@/types';
-import { playlistItemKey } from '@/utils';
 import {
   deletePlaylist,
   renamePlaylist,
@@ -113,8 +112,33 @@ export function usePlaylistDetail(id: string): UsePlaylistDetailResult {
       },
     });
 
-  const move = (key: string, direction: PlaylistMove) => {
-    const apply = (detail: PlaylistDetail) =>
+  /**
+   * Edit the items: what the edit makes of the playlist, saved as its whole
+   * list. `noticeFor` words the **Undo notice** of one that offers an _Undo_,
+   * told how many titles it added; `null` offers none.
+   */
+  const editItems = (
+    apply: (detail: PlaylistDetail) => PlaylistDetail,
+    noticeFor: (before: Playlist, added: number) => string | null = () => null
+  ) => {
+    const offerUndo = startEdit();
+    void run({
+      apply,
+      save: async (held) => {
+        const { items } = apply(held).playlist;
+        const { before, detail } = await savePlaylistItems(id, items);
+        const added = items.length - held.playlist.items.length;
+        const notice = noticeFor(before, added);
+        if (notice !== null) {
+          offerUndo(notice, () => undo(before, held));
+        }
+        return () => detail;
+      },
+    });
+  };
+
+  const move = (key: string, direction: PlaylistMove) =>
+    editItems((detail) =>
       withPlaylistItems(
         detail,
         movePlaylistItem(
@@ -123,41 +147,18 @@ export function usePlaylistDetail(id: string): UsePlaylistDetailResult {
           key,
           direction
         )
-      );
-    startEdit();
-    void run({
-      apply,
-      save: async (held) => {
-        const { detail } = await savePlaylistItems(
-          id,
-          apply(held).playlist.items
-        );
-        return () => detail;
-      },
-    });
-  };
+      )
+    );
 
-  const removeItem = (item: PlaylistItem) => {
-    const apply = (detail: PlaylistDetail) =>
-      withPlaylistItems(
-        detail,
-        detail.playlist.items.filter((ref) => playlistItemKey(ref) !== item.key)
-      );
-    const offerUndo = startEdit();
-    void run({
-      apply,
-      save: async (held) => {
-        const { before, detail } = await savePlaylistItems(
-          id,
-          apply(held).playlist.items
-        );
-        offerUndo(removedNotice(playlistItemName(item), before.name), () =>
-          undo(before, held)
-        );
-        return () => detail;
-      },
-    });
-  };
+  const removeItem = (item: PlaylistItem) =>
+    editItems(
+      (detail) =>
+        withPlaylistItems(
+          detail,
+          afterPress(detail.playlist.items, item.ref, false)
+        ),
+      ({ name }) => removedNotice(playlistItemName(item), name)
+    );
 
   const holds = (item: PlaylistItem) =>
     holdsItem(shown?.playlist.items ?? [], item.ref);
@@ -165,45 +166,22 @@ export function usePlaylistDetail(id: string): UsePlaylistDetailResult {
   const toggleItem = (item: PlaylistItem) => {
     const add = !holds(item);
     // The title's own row goes in with it: the server's comes with the save.
-    const apply = (detail: PlaylistDetail) =>
+    editItems((detail) =>
       withPlaylistItems(
         detail.items.some((row) => row.key === item.key)
           ? detail
           : { ...detail, items: [...detail.items, item] },
         afterPress(detail.playlist.items, item.ref, add)
-      );
-    startEdit();
-    void run({
-      apply,
-      save: async (held) => {
-        const { detail } = await savePlaylistItems(
-          id,
-          apply(held).playlist.items
-        );
-        return () => detail;
-      },
-    });
+      )
+    );
   };
 
-  const addItems = (items: PlaylistItem[]) => {
-    const apply = (detail: PlaylistDetail) => withAddedItems(detail, items);
-    const offerUndo = startEdit();
-    void run({
-      apply,
-      save: async (held) => {
-        const next = apply(held).playlist.items;
-        const { before, detail } = await savePlaylistItems(id, next);
-        const count = next.length - held.playlist.items.length;
-        // None, when an edit refused meanwhile had left them all in.
-        if (count > 0) {
-          offerUndo(addedCountNotice(count, before.name), () =>
-            undo(before, held)
-          );
-        }
-        return () => detail;
-      },
-    });
-  };
+  const addItems = (items: PlaylistItem[]) =>
+    editItems(
+      (detail) => withAddedItems(detail, items),
+      // None, when an edit refused meanwhile had left them all in.
+      ({ name }, added) => (added > 0 ? addedCountNotice(added, name) : null)
+    );
 
   const toggleLoop = () => {
     const next = !shown?.playlist.loop;
