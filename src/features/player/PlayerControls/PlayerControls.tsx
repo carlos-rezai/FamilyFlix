@@ -117,12 +117,12 @@ export interface PlayerControlsProps {
    * Whether the title is played in a playlist: the pair is then named for the
    * **Playlist queue** it walks.
    */
-  inPlaylist?: boolean;
+  inPlaylist: boolean;
   /**
    * The playlist and the place in it, _Friday family night · 3 of 9_, on a chip
    * before the title; `null` draws none.
    */
-  playlistLabel?: string | null;
+  playlistLabel: string | null;
   /**
    * Play the title before this one, or `null` where there is none to go to: the
    * button is then disabled rather than absent, so nothing moves under the
@@ -202,8 +202,8 @@ export function PlayerControls({
   onChooseSubtitle,
   onSubtitleMenuChange,
   hasEpisodeSkip,
-  inPlaylist = false,
-  playlistLabel = null,
+  inPlaylist,
+  playlistLabel,
   onPreviousEpisode,
   onNextEpisode,
 }: PlayerControlsProps) {

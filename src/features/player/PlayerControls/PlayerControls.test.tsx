@@ -73,6 +73,8 @@ function renderControls(
         onChooseSubtitle={vi.fn()}
         onSubtitleMenuChange={vi.fn()}
         hasEpisodeSkip={false}
+        inPlaylist={false}
+        playlistLabel={null}
         onPreviousEpisode={null}
         onNextEpisode={null}
         {...overrides}
@@ -232,6 +234,8 @@ describe('PlayerControls — the transport row', () => {
           onChooseSubtitle={vi.fn()}
           onSubtitleMenuChange={vi.fn()}
           hasEpisodeSkip={false}
+          inPlaylist={false}
+          playlistLabel={null}
           onPreviousEpisode={null}
           onNextEpisode={null}
         />
