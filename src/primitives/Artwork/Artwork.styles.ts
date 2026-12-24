@@ -24,6 +24,7 @@ export const Root = styled.div<{
   inset: 0;
   container-type: size;
   display: grid;
+  grid-template-rows: 100%;
   place-items: center;
   background-image: ${({ $url, $g1, $g2 }) => {
     const gradient = `linear-gradient(155deg, ${$g1} 0%, ${$g2} 100%)`;
@@ -49,7 +50,9 @@ export const PosterMark = styled.span`
 
 /**
  * The url drawn as an `<img>`, in `image` mode: a block, so no inline baseline
- * gap opens under it, covering the frame edge to edge.
+ * gap opens under it, covering the frame edge to edge. Its height is a share of
+ * the frame's one row, which is the frame's own height; in an automatic row it
+ * would take its natural height and be cropped from the top.
  */
 export const Image = styled.img`
   display: block;
