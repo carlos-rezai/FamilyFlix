@@ -47,12 +47,12 @@ export function useEpisodeSkip({
       return { previous: null, next: undefined };
     }
     const neighbour = (ref: EpisodeRef | null): Neighbour | null =>
-      ref === null
-        ? null
-        : {
+      ref
+        ? {
             ...drawnFromEpisode(ref),
             play: () => moveToEpisode(navigate, ref.id),
-          };
+          }
+        : null;
     return {
       previous: neighbour(episode.previous),
       next: neighbour(episode.next),
