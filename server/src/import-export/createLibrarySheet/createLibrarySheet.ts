@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
@@ -47,7 +48,11 @@ interface FolderContent {
 export interface LibrarySheetDeps {
   storage: Pick<
     LibraryStorage,
-    'libraryFolders' | 'libraryTitles' | 'getMovie' | 'getSeriesDetail'
+    | 'libraryFolders'
+    | 'libraryTitles'
+    | 'getMovie'
+    | 'getSeriesDetail'
+    | 'setSheetHash'
   >;
 }
 
@@ -95,6 +100,11 @@ async function settledMetaFolder(root: string): Promise<string> {
   return meta;
 }
 
+/** The SHA-256 of a sheet's bytes, in hex. */
+function hashOf(bytes: Buffer): string {
+  return createHash('sha256').update(bytes).digest('hex');
+}
+
 /** Whether the **Sheet reader** takes `bytes` as the Library sheet. */
 async function sheetReads(bytes: Buffer): Promise<boolean> {
   try {
@@ -138,7 +148,8 @@ async function readTitleFolders(
  * **Path cells** from each Title folder's **Layout read**, `layoutCells`),
  * through a temporary file beside it and a rename, behind its BOM, in the
  * folder the **Meta move** settles (`settledMetaFolder`); a sheet whose bytes
- * already match is left alone. A sheet on disk keeps its **Sheet dialect**'s
+ * already match is left alone. Either way the sheet's hash is then recorded on
+ * its folder (`setSheetHash`). A sheet on disk keeps its **Sheet dialect**'s
  * separator (a `;` sheet is rewritten `;`, with decimal commas), always
  * rewritten UTF-8; a brand-new sheet is `,`. Every row is as wide as its
  * header, so a sheet written short before is rewritten once at its next touch
@@ -201,6 +212,7 @@ export function createLibrarySheet({
     const separator = onDisk ? sheetDialect(onDisk).separator : ',';
     const bytes = await writeSheet(table, 'csv', separator);
     if (onDisk?.equals(bytes)) {
+      storage.setSheetHash(folderId, hashOf(bytes));
       return;
     }
     const temporary = `${sheet}.tmp`;
@@ -211,7 +223,9 @@ export function createLibrarySheet({
     } catch {
       // A sheet that cannot land now is written by the folder's next touch.
       await rm(temporary, { force: true });
+      return;
     }
+    storage.setSheetHash(folderId, hashOf(bytes));
   }
 
   /** Take every pending folder and queue its write behind any in flight. */

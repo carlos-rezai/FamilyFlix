@@ -625,6 +625,13 @@ export interface LibraryStorage {
   /** Stamp exactly the folders named as read by a run at `at`, an ISO moment. */
   markScanned(ids: readonly string[], at: string): void;
   /**
+   * The SHA-256, in hex, of a folder's **Library sheet** as this library last
+   * wrote or read it; `null` when it has done neither.
+   */
+  sheetHash(id: string): string | null;
+  /** Store a folder's sheet hash. */
+  setSheetHash(id: string, hash: string): void;
+  /**
    * The **Manage library page**'s raw facts: every film and every series, each
    * list A–Z by title, with its **Details state**, its counts, its Library,
    * Source and Media folders as recorded, and its linked videos.
@@ -872,6 +879,9 @@ export function createSqliteStorage(dbPath: string): LibraryStorage {
       folders.markScanned(ids, at);
       touch(ids);
     },
+    sheetHash: folders.sheetHash,
+    // No touch: the Library sheet writer calls it, and would write forever.
+    setSheetHash: folders.setSheetHash,
     libraryTitles: titles.libraryTitles,
     clearMovieDetails: onTitle(titles.clearMovieDetails),
     clearSeriesDetails: onTitle(titles.clearSeriesDetails),

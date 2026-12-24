@@ -498,4 +498,13 @@ export const migrations: readonly Migration[] = [
       `);
     },
   },
+  {
+    // A folder's `sheet_hash`: the SHA-256, in hex, of its Library sheet as
+    // this library last wrote or read it, `NULL` until it has. Nothing is
+    // backfilled.
+    version: 21,
+    up(db) {
+      db.exec('ALTER TABLE library_folders ADD COLUMN sheet_hash TEXT');
+    },
+  },
 ];

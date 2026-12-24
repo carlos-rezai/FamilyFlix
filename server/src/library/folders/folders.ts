@@ -28,14 +28,17 @@ export type FolderRemoval =
   | { kind: 'in-use'; titles: number };
 
 /**
- * The folders slice: the list, an add, a remove that keeps the titles, and
- * the mark a run sets on the folders it read.
+ * The folders slice: the list, an add, a remove that keeps the titles, the
+ * mark a run sets on the folders it read, and the read and write of a
+ * folder's sheet hash.
  */
 export interface FoldersRepository {
   libraryFolders(): StoredLibraryFolder[];
   addLibraryFolder(path: string): StoredLibraryFolder;
   removeLibraryFolder(id: string): FolderRemoval;
   markScanned(ids: readonly string[], at: string): void;
+  sheetHash(id: string): string | null;
+  setSheetHash(id: string, hash: string): void;
 }
 
 export function createFolders(db: SqliteDatabase): FoldersRepository {
@@ -60,6 +63,12 @@ export function createFolders(db: SqliteDatabase): FoldersRepository {
   const deleteFolder = db.prepare('DELETE FROM library_folders WHERE id = ?');
   const stampFolder = db.prepare(
     'UPDATE library_folders SET scanned_at = ? WHERE id = ?'
+  );
+  const selectSheetHash = db
+    .prepare('SELECT sheet_hash FROM library_folders WHERE id = ?')
+    .pluck();
+  const updateSheetHash = db.prepare(
+    'UPDATE library_folders SET sheet_hash = ? WHERE id = ?'
   );
   // A series is one title however many of its episodes play from the folder.
   const selectLinked = db.prepare(`
@@ -101,10 +110,21 @@ export function createFolders(db: SqliteDatabase): FoldersRepository {
     }
   });
 
+  /** `null` with no hash stored, and for an id the list does not hold. */
+  function sheetHash(id: string): string | null {
+    return (selectSheetHash.get(id) as string | null | undefined) ?? null;
+  }
+
+  function setSheetHash(id: string, hash: string): void {
+    updateSheetHash.run(hash, id);
+  }
+
   return {
     libraryFolders,
     addLibraryFolder,
     removeLibraryFolder,
     markScanned,
+    sheetHash,
+    setSheetHash,
   };
 }
