@@ -2905,7 +2905,8 @@ export function createApiRouter(
     res.json(await deletePickedTitles(storage, media, mediaPath, read.value));
   });
 
-  // Add one folder: `201` with it, `400` for no path, a relative one or one
+  // Add one folder: `201` with it, or `200` with the listed one it
+  // **Relocated**; `400` for no path, a relative one or one
   // that is not a readable directory, `409` for a folder that is, is inside
   // or holds one already listed or the media directory. Every refusal is one
   // sentence.
@@ -2919,6 +2920,9 @@ export function createApiRouter(
     switch (admission.kind) {
       case 'added':
         res.status(201).json(admission.folder);
+        return;
+      case 'relocated':
+        res.status(200).json(admission.folder);
         return;
       case 'refused': {
         const { status, error } = FOLDER_REFUSALS[admission.refusal];

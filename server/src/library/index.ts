@@ -632,6 +632,16 @@ export interface LibraryStorage {
   /** Store a folder's sheet hash. */
   setSheetHash(id: string, hash: string): void;
   /**
+   * The folder's **Linked videos**: the relative path of every film and
+   * episode playing from it, by path.
+   */
+  linkedVideos(id: string): string[];
+  /**
+   * **Relocate** a folder: its path changed, its id and all recorded against
+   * it kept. Throws on a path already listed, changing nothing.
+   */
+  relocateLibraryFolder(id: string, path: string): void;
+  /**
    * The **Manage library page**'s raw facts: every film and every series, each
    * list A–Z by title, with its **Details state**, its counts, its Library,
    * Source and Media folders as recorded, and its linked videos.
@@ -882,6 +892,11 @@ export function createSqliteStorage(dbPath: string): LibraryStorage {
     sheetHash: folders.sheetHash,
     // No touch: the Library sheet writer calls it, and would write forever.
     setSheetHash: folders.setSheetHash,
+    linkedVideos: folders.linkedVideos,
+    relocateLibraryFolder(id, path) {
+      folders.relocateLibraryFolder(id, path);
+      touch([id]);
+    },
     libraryTitles: titles.libraryTitles,
     clearMovieDetails: onTitle(titles.clearMovieDetails),
     clearSeriesDetails: onTitle(titles.clearSeriesDetails),

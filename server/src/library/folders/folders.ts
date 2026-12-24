@@ -29,8 +29,8 @@ export type FolderRemoval =
 
 /**
  * The folders slice: the list, an add, a remove that keeps the titles, the
- * mark a run sets on the folders it read, and the read and write of a
- * folder's sheet hash.
+ * mark a run sets on the folders it read, the read and write of a folder's
+ * sheet hash, a folder's **Linked videos**, and its **Relocate**.
  */
 export interface FoldersRepository {
   libraryFolders(): StoredLibraryFolder[];
@@ -39,6 +39,8 @@ export interface FoldersRepository {
   markScanned(ids: readonly string[], at: string): void;
   sheetHash(id: string): string | null;
   setSheetHash(id: string, hash: string): void;
+  linkedVideos(id: string): string[];
+  relocateLibraryFolder(id: string, path: string): void;
 }
 
 export function createFolders(db: SqliteDatabase): FoldersRepository {
@@ -70,6 +72,17 @@ export function createFolders(db: SqliteDatabase): FoldersRepository {
   const updateSheetHash = db.prepare(
     'UPDATE library_folders SET sheet_hash = ? WHERE id = ?'
   );
+  const updatePath = db.prepare(
+    'UPDATE library_folders SET path = ? WHERE id = ?'
+  );
+  // One file two episodes share is one Linked video.
+  const selectLinkedVideos = db
+    .prepare(
+      `SELECT video_path FROM movies WHERE video_folder_id = @id
+       UNION SELECT video_path FROM episodes WHERE video_folder_id = @id
+       ORDER BY video_path`
+    )
+    .pluck();
   // A series is one title however many of its episodes play from the folder.
   const selectLinked = db.prepare(`
     SELECT
@@ -119,6 +132,15 @@ export function createFolders(db: SqliteDatabase): FoldersRepository {
     updateSheetHash.run(hash, id);
   }
 
+  function linkedVideos(id: string): string[] {
+    return selectLinkedVideos.all({ id }) as string[];
+  }
+
+  /** Throws on a path already listed: the schema holds it unique. */
+  function relocateLibraryFolder(id: string, path: string): void {
+    updatePath.run(path, id);
+  }
+
   return {
     libraryFolders,
     addLibraryFolder,
@@ -126,5 +148,7 @@ export function createFolders(db: SqliteDatabase): FoldersRepository {
     markScanned,
     sheetHash,
     setSheetHash,
+    linkedVideos,
+    relocateLibraryFolder,
   };
 }
