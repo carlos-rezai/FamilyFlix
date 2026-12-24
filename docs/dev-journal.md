@@ -11,6 +11,42 @@ Newest entry first.
 
 ---
 
+## 2026-12-24: Playlists, the five defects (issues 855 to 859)
+
+The five the walk of issue 854 filed, each a RED `test:` and a `fix:`. **15863
+tests across 1162 files** (one skipped); `tsc -b --force` is clean and
+`npm run e2e` passes its seven specs.
+
+### What each fix changed
+
+- **855** (`a807d616`): `useGoBack` asks whether the entry is the session's
+  first by the `idx` React Router's browser history keeps on it, which a
+  replace leaves alone, where the key changes. A `MemoryRouter` keeps none, so
+  the key still answers there.
+- **856** (`32d36e40`): `Menu` takes its Escape in the capture phase and stops
+  it, so neither a `Modal` around it nor the player's keys hear it.
+- **857** (`f8b054c2`): `Artwork`'s grid has one row of the frame's own height,
+  so every `image` mode picture covers its frame and obeys its
+  `object-position`. Measured in Edge: jsdom lays nothing out.
+- **858** (`f1b169a4`): a title left before the playlist's read lands has its
+  **Playlist cursor** written from the address.
+- **859** (`802d68b9`): the **Playlist page**'s backdrop goes through
+  `useDecodedArt`.
+
+### What a later session should know
+
+- **A tick mid-play still waits for the read**, so an item the playlist no
+  longer holds can't move its place. Only the way out takes the address's word.
+- **Left in its credits before the read lands**, a title keeps the cursor: what
+  follows it isn't known.
+- **A suite that draws the Playlist page with a backdrop needs `stubImage`**:
+  jsdom's `Image` has no `decode()`.
+- **Two suites failed once under load** and passed three times out of three
+  alone: `SeasonEpisodes` (_stays over a Sideways move_) and `App.playlists`
+  (_narrows the cards as it settles_).
+
+---
+
 ## 2026-12-24: Playlists, the refactor (issue 860)
 
 Every commit of `docs/refactor-plans/89-playlists-refactor.md`, and one more.
