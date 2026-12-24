@@ -11,14 +11,16 @@
 //   its video was missing, and otherwise logged _Already in library_;
 // - a new film in no row is still a `no-row` Problem;
 // - a folder that failed under its own sheet is that one Problem alone, named
-//   by the uploaded sheet too or not (issue #876).
+//   by the uploaded sheet too or not (issue #876);
+// - a show that failed there is not tried again by the uploaded row, and one
+//   that partly came in still takes that row's **Sheet fills** (issue #878).
 //
 // The runs are real: Library folders laid from nothing in a sandbox, a real
 // `Media` over a sandbox managed directory, and the absent **Playback
 // component**, resolving a **Linked video** under its Library folder.
 
 import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { createImporter, type Importer } from './createImporter';
@@ -400,5 +402,86 @@ describe('createImporter.start: a film both sheets name, failing under its own',
     const run = await upload(box, layOwnSheet(one, [HEAT, ALIENS]));
 
     expect(problemsOf(run)).toEqual(['no-video: Aliens']);
+  });
+});
+
+describe('createImporter.start: a show both sheets name, failing under its own', () => {
+  const E01 = 'Tidewater.S01E01.mp4';
+  const E02 = 'Tidewater.S01E02.mp4';
+  const POSTER = 'tidewater-poster.jpg';
+
+  const tidewater = (genres: string): string =>
+    `Series,Tidewater (2018),,,Tidewater,2018,${genres}`;
+
+  /**
+   * One Copy run of a sheet naming Heat and the show, whose own folder's sheet
+   * gives it no genre, every copy of a file in `failing` throwing. `tried` is
+   * the name of each file of the show a copy was asked for, in order.
+   */
+  async function uploadShow(
+    failing: string[]
+  ): Promise<{ box: Sandbox; run: ImportRun; tried: string[] }> {
+    const tried: string[] = [];
+    const box = sandbox((media) => ({
+      ...media,
+      copyIn: async (...args) => {
+        const name = basename(args[1]);
+        if (args[1].includes('Tidewater')) {
+          tried.push(name);
+        }
+        if (failing.includes(name)) {
+          throw new Error('the disk is full');
+        }
+        return media.copyIn(...args);
+      },
+    }));
+    const one = layFolder(box, 'Movies', ['Heat (1995)/heat.mp4']);
+    const two = layFolder(box, 'Series', [
+      `Tidewater (2018)/Season 01/${E01}`,
+      `Tidewater (2018)/Season 01/${E02}`,
+    ]);
+    const images = join(two.path, 'Tidewater (2018)', 'Images');
+    mkdirSync(images);
+    writeFileSync(join(images, POSTER), 'a poster');
+    const first = layOwnSheet(one, [HEAT, tidewater('Drama')]);
+    layOwnSheet(two, [tidewater('')]);
+
+    const run = await upload(box, first, 'copy');
+    return { box, run, tried };
+  }
+
+  it('files one whose every copy failed once, and tries it once', async () => {
+    const { box, run, tried } = await uploadShow([E01, E02]);
+
+    expect(problemsOf(run)).toEqual(['failed: Tidewater']);
+    expect(tried).toEqual([E01, E02]);
+    expect(box.storage.getSeriesHome().series).toEqual([]);
+  });
+
+  it('files one that partly copied once, and tries its failed episode once', async () => {
+    const { box, run, tried } = await uploadShow([E02]);
+
+    expect(problemsOf(run)).toEqual(['failed: Tidewater']);
+    expect(run.problems[0].reason).toBe(
+      "1 episode couldn't be copied: the disk is full."
+    );
+    expect(tried.filter((name) => name === E02)).toEqual([E02]);
+    const [series] = box.storage.getSeriesHome().series;
+    expect(
+      box.storage.listEpisodes(series.id).map((episode) => episode.number)
+    ).toEqual([1]);
+  });
+
+  it('still fills one that partly copied from the uploaded row', async () => {
+    const { box } = await uploadShow([E02]);
+
+    const [series] = box.storage.getSeriesHome().series;
+    expect(series.genres.map((genre) => genre.name)).toEqual(['Drama']);
+  });
+
+  it('files one whose poster failed once', async () => {
+    const { run } = await uploadShow([POSTER]);
+
+    expect(problemsOf(run)).toEqual(['failed: Tidewater']);
   });
 });
