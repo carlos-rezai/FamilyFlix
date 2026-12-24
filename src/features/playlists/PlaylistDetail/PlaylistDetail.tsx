@@ -10,6 +10,7 @@ import {
   PlaylistItemRow,
   PlaylistNameModal,
 } from '@/components';
+import { useDecodedArt } from '@/hooks/useDecodedArt/useDecodedArt';
 import { useGoBack } from '@/hooks/useGoBack/useGoBack';
 import { Button, MoreIcon, RepeatIcon } from '@/primitives';
 import {
@@ -74,6 +75,9 @@ const LANDING = playlistsTabPath();
  * **Loop** pill turns Loop on and off, and the sentence under the rows says
  * what it does. _Add titles_, offered again by the empty words, opens the **Add
  * titles dialog**. One that isn't there says so and leads back to the tab.
+ *
+ * The backdrop is drawn once decoded (`useDecodedArt`), as the title pages draw
+ * theirs: the gradient alone until then, then the whole picture.
  */
 export function PlaylistDetail() {
   const { id = '' } = useParams<{ id: string }>();
@@ -114,6 +118,8 @@ function PlaylistBody({ id }: { id: string }) {
       })
     )
   );
+  const first = data?.items[0];
+  const backdropUrl = useDecodedArt(imageUrl(first?.art.backdropPath ?? null));
 
   if (status === 'loading') {
     return null;
@@ -142,7 +148,6 @@ function PlaylistBody({ id }: { id: string }) {
     );
   }
 
-  const [first] = data.items;
   const current = playlistCurrent(data);
   const { loop } = data.playlist;
   const loopWords = loop ? LOOP_WORDS.on : LOOP_WORDS.off;
@@ -151,7 +156,7 @@ function PlaylistBody({ id }: { id: string }) {
     <>
       {first === undefined ? null : (
         <DetailBackdrop
-          url={imageUrl(first.art.backdropPath)}
+          url={backdropUrl}
           {...gradientFromId(first.art.titleId)}
         />
       )}

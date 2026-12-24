@@ -16,6 +16,7 @@ import { makeMovie } from '@/test-support/makeMovie/makeMovie';
 import { makePlaylist } from '@/test-support/makePlaylist/makePlaylist';
 import { makeSeries } from '@/test-support/makeSeriesDetail/makeSeriesDetail';
 import { resolvedStyle } from '@/test-support/resolvedStyle/resolvedStyle';
+import { stubImage } from '@/test-support/stubImage/stubImage';
 import type { Movie, PlaylistItemRef, Series } from '@/types';
 
 /**
@@ -86,6 +87,9 @@ function sorted<T extends { title: string }>(titles: T[], sort: string | null) {
       )
     : titles;
 }
+
+// The page decodes its backdrop before drawing it, which jsdom can't.
+stubImage();
 
 beforeEach(() => {
   films = FILMS;

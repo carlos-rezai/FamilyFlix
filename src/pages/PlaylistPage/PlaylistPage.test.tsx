@@ -110,6 +110,9 @@ const MIXED = {
   runtimeMinutes: 1706,
 };
 
+// The page decodes its backdrop before drawing it, which jsdom can't.
+const images = stubImage();
+
 /** What `/api/playlists/mix` answers. */
 let mixed: Omit<typeof MIXED, 'queue'> & { queue: QueueEntry[] };
 
@@ -679,10 +682,6 @@ describe('PlaylistPage: Loop', () => {
 });
 
 describe('PlaylistPage: the backdrop', () => {
-  // `warmArt` keeps what it warmed, or is warming, for the life of the page,
-  // so the test names a backdrop of its own.
-  const images = stubImage();
-
   /** Every background painted outside the rows and the page's controls. */
   function behind(container: HTMLElement): string {
     return Array.from(container.querySelectorAll('[aria-hidden="true"]'))
@@ -692,6 +691,8 @@ describe('PlaylistPage: the backdrop', () => {
   }
 
   it('draws the first title’s backdrop behind the page, and no other’s', async () => {
+    // `warmArt` keeps what it warmed, or is warming, for the life of the page,
+    // so the test names a backdrop of its own.
     const [season, ...others] = MIXED.items;
     const art = { ...season.art, backdropPath: 'behind/backdrop.jpg' };
     mixed = { ...MIXED, items: [{ ...season, art }, ...others] };
