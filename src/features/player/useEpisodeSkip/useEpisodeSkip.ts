@@ -1,30 +1,33 @@
 import { useMemo } from 'react';
 
-import type { EpisodeRead } from '@/types';
+import type { EpisodeRead, EpisodeRef, Playable } from '@/types';
 import {
   moveToEpisode,
   type SidewaysNavigate,
 } from '../moveToEpisode/moveToEpisode';
+import { drawnFromEpisode, type Neighbour } from '../neighbour/neighbour';
 
-/** What the rules read: the episode playing, and the way to another. */
+/** What the rules read: the title playing, and the way to another. */
 export interface EpisodeSkipOptions {
+  /** A movie has no **Neighbours** of its own, and no read to wait for. */
+  kind: Playable['kind'];
   /** The episode's read, or absent for a film and until the read lands. */
   episode: EpisodeRead | undefined;
   /** The router's navigate. */
   navigate: SidewaysNavigate;
 }
 
-/** Each side's handler, or `null` where there is nowhere to go. */
+/** The two **Neighbours** in the show, `null` where there is nowhere to go. */
 export interface EpisodeSkip {
-  /** _Previous episode_: play the episode before this one. */
-  previousEpisode: (() => void) | null;
-  /** _Next episode_: play the episode after this one. */
-  nextEpisode: (() => void) | null;
+  /** The episode before this one; `null` until the read lands too. */
+  previous: Neighbour | null;
+  /** The episode after this one; `undefined` until the read lands. */
+  next: Neighbour | null | undefined;
 }
 
 /**
- * **Episode skip**: a **Sideways move** to a **Neighbour episode**, at any
- * moment of this one.
+ * **Episode skip** in a show: the **Neighbour episodes** of the one playing,
+ * each played by a **Sideways move**, at any moment of this one.
  *
  * It writes nothing: what becomes of the episode left is the **Watch
  * reporter**'s on the way out, its position kept or, past the **Finish
@@ -32,15 +35,27 @@ export interface EpisodeSkip {
  * on the card doesn't reach it.
  */
 export function useEpisodeSkip({
+  kind,
   episode,
   navigate,
 }: EpisodeSkipOptions): EpisodeSkip {
-  const previousId = episode?.previous?.id ?? null;
-  const nextId = episode?.next?.id ?? null;
-
   return useMemo(() => {
-    const moveTo = (id: string | null) =>
-      id === null ? null : () => moveToEpisode(navigate, id);
-    return { previousEpisode: moveTo(previousId), nextEpisode: moveTo(nextId) };
-  }, [previousId, nextId, navigate]);
+    if (kind === 'movie') {
+      return { previous: null, next: null };
+    }
+    if (episode === undefined) {
+      return { previous: null, next: undefined };
+    }
+    const neighbour = (ref: EpisodeRef | null): Neighbour | null =>
+      ref === null
+        ? null
+        : {
+            ...drawnFromEpisode(ref),
+            play: () => moveToEpisode(navigate, ref.id),
+          };
+    return {
+      previous: neighbour(episode.previous),
+      next: neighbour(episode.next),
+    };
+  }, [kind, episode, navigate]);
 }

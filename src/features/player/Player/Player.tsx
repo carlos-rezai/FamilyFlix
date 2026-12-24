@@ -6,11 +6,6 @@ import { useSnackbar } from '@/App/useSnackbar/useSnackbar';
 import { useGoBack } from '@/hooks/useGoBack/useGoBack';
 import type { Episode, EpisodeRead, Movie, Playable } from '@/types';
 import { formatEpisodeTag, moviePath, seasonPath } from '@/utils';
-import {
-  moveToEpisode,
-  type SidewaysNavigate,
-} from '../moveToEpisode/moveToEpisode';
-import { drawnFromEpisode, type Neighbour } from '../neighbour/neighbour';
 import { PlayerControls } from '../PlayerControls/PlayerControls';
 import { PlayerNotice } from '../PlayerNotice/PlayerNotice';
 import type { PlayerNoticeKind } from '../PlayerNotice/PlayerNotice';
@@ -99,24 +94,6 @@ function episodeTitle({ series, episode }: EpisodeRead): string {
   return [series.title, code, episode.title]
     .filter((part) => part !== null && part !== '')
     .join(' · ');
-}
-
-/**
- * What follows an episode in its own show: `null` after the last one,
- * `undefined` until its read lands.
- */
-function nextInShow(
-  episode: EpisodeRead | undefined,
-  navigate: SidewaysNavigate
-): Neighbour | null | undefined {
-  const next = episode?.next;
-  if (!next) {
-    return next;
-  }
-  return {
-    ...drawnFromEpisode(next),
-    play: () => moveToEpisode(navigate, next.id),
-  };
 }
 
 /**
@@ -402,36 +379,29 @@ export function Player({
     leave();
   };
 
-  // **Up next**: the card in a title's last 15 seconds and what the end of its
-  // file does. The rules are the hook's; the screen draws its answer. In a
-  // playlist it is fed the queue's **Neighbour** alone, for a movie too: the
-  // show's next episode would walk the family out of the queue. By itself, an
-  // episode follows its show and leaves after the last one, and a movie stays
-  // at its end.
+  // The one pair of **Neighbours**, for **Up next**, the skip buttons and their
+  // keys: the queue's in a playlist, for a movie too, since the show's next
+  // episode would walk the family out of it; the show's otherwise.
   const navigate = useNavigate();
-  const ownNext = kind === 'movie' ? null : nextInShow(episode, navigate);
+  const inShow = useEpisodeSkip({ kind, episode, navigate });
+  const { previous, next } = queue ?? inShow;
+  const playPrevious = previous?.play ?? null;
+  const playNext = next?.play ?? null;
+
+  // **Up next**: the card in a title's last 15 seconds and what the end of its
+  // file does. The rules are the hook's; the screen draws its answer. By
+  // itself, an episode follows its show and leaves after the last one, and a
+  // movie stays at its end.
   const ownLast = kind === 'movie' ? null : leave;
   const { upNext, secondsLeft, showUpNext, playNow, cancel } = useUpNext({
     playable,
-    next: queue === null ? ownNext : queue.next,
+    next,
     position,
     duration,
     ended,
     onLast: queue === null ? ownLast : finishPlaylist,
     onCancelledEnd: () => queue?.onFinished(),
   });
-
-  // **Episode skip**: the neighbours of this episode, at any moment of it.
-  const { previousEpisode, nextEpisode } = useEpisodeSkip({
-    episode,
-    navigate,
-  });
-
-  // The one pair of **Neighbours** the skip buttons and their keys are handed:
-  // the queue's in a playlist, for a movie too, and the episode's otherwise.
-  const playPrevious =
-    queue === null ? previousEpisode : (queue.previous?.play ?? null);
-  const playNext = queue === null ? nextEpisode : (queue.next?.play ?? null);
 
   // The keyboard, handed the same handlers the chrome below is handed — which
   // is what makes a key and its button one behaviour rather than two. C is
