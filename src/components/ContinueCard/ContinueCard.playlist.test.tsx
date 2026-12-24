@@ -31,7 +31,6 @@ function renderPlaylist(collage = POSTERS.map(tile), onOpen = vi.fn()) {
           title: 'Friday family night',
           resumeLabel: '3 of 9 · Resume S01E04',
           progress: 25,
-          playlist: true,
           collage,
         })}
         onOpen={onOpen}

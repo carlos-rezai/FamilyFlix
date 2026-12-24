@@ -185,7 +185,7 @@ describe('ContinueRow: the Continue edit', () => {
  */
 describe('ContinueRow: the Continue edit over playlists', () => {
   const playlist = (id: string, title: string) => ({
-    movie: makeContinueCardMovie({ id, title, playlist: true }),
+    movie: makeContinueCardMovie({ id, title, collage: [] }),
     onOpen: vi.fn(),
     onRemove: vi.fn(),
   });

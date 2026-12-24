@@ -92,11 +92,9 @@ export interface ContinueCardMovie {
   resumeLabel: string;
   progress: number;
   /**
-   * The card is a started **Playlist**'s: it wears the **Playlist tag**, and
-   * its `collage` is drawn in place of the poster.
+   * Given only for a started **Playlist**'s card: its first four titles, in
+   * playing order, drawn in place of the poster under the **Playlist tag**.
    */
-  playlist?: boolean;
-  /** A playlist's first four titles, in playing order. */
   collage?: PosterCollageTile[];
 }
 

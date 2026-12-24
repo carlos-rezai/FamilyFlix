@@ -65,6 +65,7 @@ export function ContinueCard({
   onRemove,
   removeRef,
 }: ContinueCardProps) {
+  const { collage } = movie;
   const { url: posterUrl, onError } = useImageFallback(movie.posterUrl);
 
   const handleRemove = (event: MouseEvent<HTMLButtonElement>) => {
@@ -85,9 +86,7 @@ export function ContinueCard({
   return (
     <Root {...opening} $editing={editing}>
       <Tile $editing={editing}>
-        {movie.playlist ? (
-          <PosterCollage tiles={movie.collage ?? []} />
-        ) : (
+        {collage === undefined ? (
           <Art
             url={posterUrl}
             poster
@@ -96,9 +95,11 @@ export function ContinueCard({
             g2={movie.g2}
             onError={onError}
           />
+        ) : (
+          <PosterCollage tiles={collage} />
         )}
         <Scrim />
-        {movie.playlist && (
+        {collage !== undefined && (
           <TagCorner>
             <PlaylistTag />
           </TagCorner>

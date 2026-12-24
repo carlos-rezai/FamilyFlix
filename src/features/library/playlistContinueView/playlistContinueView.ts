@@ -37,7 +37,6 @@ export function playlistContinueView({
     ...gradientFromId(id),
     resumeLabel: `${position} of ${total} · ${queueEntryWord(current)} ${named}`,
     progress: ((position - 1) * 100 + watched) / total,
-    playlist: true,
     collage: collageTiles(collage),
   };
 }
