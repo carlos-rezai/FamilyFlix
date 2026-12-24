@@ -8,6 +8,7 @@ import type {
 import { linkedFiles } from '../linkedFiles/linkedFiles';
 import { readableFolder } from '../readableFolder/readableFolder';
 import type { LibraryTitle, LibraryTree, LibraryTreeFolder } from '@/types';
+import { compareTitles } from '@/utils/compareTitles/compareTitles';
 
 /**
  * The **Library tree**'s one read. Its roots: each listed **Library folder**
@@ -131,7 +132,7 @@ export async function libraryTree(
       seasons: show.seasons,
       episodes: show.episodes,
     })),
-  ].sort((a, b) => byTitle(a.title, b.title));
+  ].sort((a, b) => compareTitles(a.title, b.title));
 
   if (titles.some((title) => title.libraryFolderId === null)) {
     roots.push({
@@ -142,16 +143,6 @@ export async function libraryTree(
     });
   }
   return { folders: roots, titles };
-}
-
-/**
- * A to Z as the stored lists are (`COLLATE NOCASE`): ASCII letters folded,
- * so films and series merge in the order each list already holds.
- */
-function byTitle(a: string, b: string): number {
-  const left = a.replace(/[A-Z]/g, (letter) => letter.toLowerCase());
-  const right = b.replace(/[A-Z]/g, (letter) => letter.toLowerCase());
-  return left < right ? -1 : left > right ? 1 : 0;
 }
 
 /**

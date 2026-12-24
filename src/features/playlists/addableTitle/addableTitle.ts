@@ -1,5 +1,6 @@
 import type { Movie, PlaylistItem, PlaylistItemRef, Series } from '@/types';
 import { spellYearSpan, toRuntimeLabel } from '@/utils';
+import { compareTitles } from '@/utils/compareTitles/compareTitles';
 import { playlistItemKey } from '@/utils/playlistItemKey/playlistItemKey';
 
 /** A title as the **Add titles dialog** lists it. */
@@ -46,16 +47,9 @@ export function addableSeries(series: Series): AddableTitle {
   };
 }
 
-/** ASCII letters folded, as the stored lists fold them (`COLLATE NOCASE`). */
-const folded = (title: string) =>
-  title.replace(/[A-Z]/g, (letter) => letter.toLowerCase());
-
 /** Movies and series in one A to Z, the order the **Library tree** lists. */
 export const inTitleOrder = (items: PlaylistItem[]): PlaylistItem[] =>
-  items
-    .map((item) => ({ item, name: folded(item.title) }))
-    .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
-    .map(({ item }) => item);
+  [...items].sort((a, b) => compareTitles(a.title, b.title));
 
 /** The titles whose name holds what was typed, whatever the case. */
 export function matchingTitles(
