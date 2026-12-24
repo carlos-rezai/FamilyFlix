@@ -497,8 +497,9 @@ describe('PlayerScreen: the Subtitle choice lasts the sitting', () => {
 
     const urls = fetchMock.mock.calls.map(([input]) => String(input));
     expect(urls.filter((url) => url.startsWith('/api/settings/'))).toEqual([]);
+    // The show's own read is the **Player list**'s, not the choice's.
     const known =
-      /^\/api\/(settings|episodes\/e2[45](|\/playback|\/resume|\/watched|\/subtitles\/[^/]+))$/;
+      /^\/api\/(settings|series\/harbor|episodes\/e2[45](|\/playback|\/resume|\/watched|\/subtitles\/[^/]+))$/;
     expect(urls.filter((url) => !known.test(url))).toEqual([]);
   });
 });

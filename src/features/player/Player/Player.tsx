@@ -4,12 +4,13 @@ import { useNavigate } from 'react-router-dom';
 
 import { useSnackbar } from '@/App/useSnackbar/useSnackbar';
 import { useGoBack } from '@/hooks/useGoBack/useGoBack';
-import type { Episode, EpisodeRead, Movie, Playable } from '@/types';
-import { formatEpisodeTag, moviePath, seasonPath } from '@/utils';
+import type { Episode, Movie, Playable } from '@/types';
+import { moviePath, seasonPath } from '@/utils';
 import { PlayerControls } from '../PlayerControls/PlayerControls';
 import { PlayerNotice } from '../PlayerNotice/PlayerNotice';
 import type { PlayerNoticeKind } from '../PlayerNotice/PlayerNotice';
 import { SubtitleOverlay } from '../SubtitleOverlay/SubtitleOverlay';
+import { titleLine } from '../titleLine/titleLine';
 import { UpNextCard } from '../UpNextCard/UpNextCard';
 import { useAudioTracks } from '../useAudioTracks/useAudioTracks';
 import { useControlsVisibility } from '../useControlsVisibility/useControlsVisibility';
@@ -21,6 +22,7 @@ import {
 } from '../useOpeningReads/useOpeningReads';
 import { usePlayback } from '../usePlayback/usePlayback';
 import { usePlayerKeys } from '../usePlayerKeys/usePlayerKeys';
+import { usePlayerList } from '../usePlayerList/usePlayerList';
 import type { PlaylistQueue } from '../usePlaylistQueue/usePlaylistQueue';
 import { useSubtitles } from '../useSubtitles/useSubtitles';
 import { useUpNext } from '../useUpNext/useUpNext';
@@ -83,17 +85,6 @@ interface PlayerProps {
  */
 function streamUrl({ kind, id }: Playable): string {
   return `/api/${kind}s/${encodeURIComponent(id)}/stream`;
-}
-
-/**
- * An episode's title line: `Harbor & Vine · S02E04 · The Auction`, or
- * `Harbor & Vine · S02E04` for an episode with no title.
- */
-function episodeTitle({ series, episode }: EpisodeRead): string {
-  const code = formatEpisodeTag(episode);
-  return [series.title, code, episode.title]
-    .filter((part) => part !== null && part !== '')
-    .join(' · ');
 }
 
 /**
@@ -234,12 +225,13 @@ export function Player({
     choice: audioChoice,
     onChoice: onAudioChoice,
   });
-  // An open menu, the Audio picker's or the Subtitle picker's, holds the
-  // chrome up, as a paused film does. One flag per menu: a menu shuts on
-  // Escape or a press outside, not when focus leaves it, so both can be open.
+  // An open menu, a picker's or the **Player list**, holds the chrome up, as a
+  // paused film does. One flag per menu: a menu shuts on Escape or a press
+  // outside, not when focus leaves it, so more than one can be open.
   const [audioMenuOpen, setAudioMenuOpen] = useState(false);
   const [subtitleMenuOpen, setSubtitleMenuOpen] = useState(false);
-  const menuOpen = audioMenuOpen || subtitleMenuOpen;
+  const [playerListOpen, setPlayerListOpen] = useState(false);
+  const menuOpen = audioMenuOpen || subtitleMenuOpen || playerListOpen;
 
   const {
     src,
@@ -387,6 +379,7 @@ export function Player({
   const { previous, next } = queue ?? inShow;
   const playPrevious = previous?.play ?? null;
   const playNext = next?.play ?? null;
+  const playerList = usePlayerList({ episode, queue, navigate });
 
   // **Up next**: the card in a title's last 15 seconds and what the end of its
   // file does. The rules are the hook's; the screen draws its answer. By
@@ -460,9 +453,9 @@ export function Player({
       <PlayerControls
         title={
           movie !== null
-            ? movie.title
+            ? titleLine(movie.title, null)
             : episode !== undefined
-              ? episodeTitle(episode)
+              ? titleLine(episode.series.title, episode.episode)
               : ''
         }
         visible={visible}
@@ -496,6 +489,8 @@ export function Player({
         playlistLabel={queue?.label ?? null}
         onPreviousEpisode={playPrevious}
         onNextEpisode={playNext}
+        playerList={playerList}
+        onPlayerListChange={setPlayerListOpen}
       />
     </Stage>
   );

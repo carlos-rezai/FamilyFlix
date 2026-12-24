@@ -241,6 +241,8 @@ describe('PlayerControls — the transport row', () => {
           playlistLabel={null}
           onPreviousEpisode={null}
           onNextEpisode={null}
+          playerList={[]}
+          onPlayerListChange={vi.fn()}
         />
       </ThemeProvider>
     );

@@ -13,6 +13,8 @@ import {
 import type { AudioTrack, Subtitle } from '@/types';
 
 import { AudioMenu } from '../AudioMenu/AudioMenu';
+import type { PlayerListSection } from '../playerList/playerList';
+import { PlayerListMenu } from '../PlayerListMenu/PlayerListMenu';
 import { PlayerScrubber } from '../PlayerScrubber/PlayerScrubber';
 import { SubtitleMenu } from '../SubtitleMenu/SubtitleMenu';
 import { VolumeSlider } from '../VolumeSlider/VolumeSlider';
@@ -131,6 +133,13 @@ export interface PlayerControlsProps {
   onPreviousEpisode: (() => void) | null;
   /** Play the title after this one, or `null`, as above. */
   onNextEpisode: (() => void) | null;
+  /**
+   * The **Player list**, drawn when the skip pair is, but not yet in a
+   * playlist; empty until it lands, and the button is then disabled.
+   */
+  playerList: PlayerListSection[];
+  /** Told when the list opens or shuts, so the screen can hold the chrome up. */
+  onPlayerListChange: (open: boolean) => void;
 }
 
 /**
@@ -172,6 +181,7 @@ const BOTTOM_DRIFT = '12px';
  * disabled at the first or last episode of the show, or title of the playlist.
  * CC is missing for a whole film, while this pair changes from one press to the
  * next, and a button that came and went would move the other under the pointer.
+ * The **Player list**'s button stands beside it by the same rule.
  */
 export function PlayerControls({
   title,
@@ -206,6 +216,8 @@ export function PlayerControls({
   playlistLabel,
   onPreviousEpisode,
   onNextEpisode,
+  playerList,
+  onPlayerListChange,
 }: PlayerControlsProps) {
   const previousLabel = inPlaylist
     ? 'Previous in playlist'
@@ -286,6 +298,13 @@ export function PlayerControls({
                   >
                     <NextIcon size={22} />
                   </ChromeIconButton>
+                  {inPlaylist ? null : (
+                    <PlayerListMenu
+                      name="Episodes"
+                      sections={playerList}
+                      onOpenChange={onPlayerListChange}
+                    />
+                  )}
                 </>
               ) : null}
               <VolumeSlider

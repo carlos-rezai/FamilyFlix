@@ -160,14 +160,18 @@ async function runningOn(
   container: HTMLElement,
   stream: string
 ): Promise<HTMLVideoElement> {
-  return waitFor(() => {
-    const video = container.querySelector('video');
-    if (video === null || video.getAttribute('src') !== stream) {
+  const video = await waitFor(() => {
+    const found = container.querySelector('video');
+    if (found === null || found.getAttribute('src') !== stream) {
       throw new Error(`no picture on ${stream}`);
     }
-    expect(video.paused).toBe(false);
-    return video;
+    expect(found.paused).toBe(false);
+    return found;
   });
+  // The element runs before the screen has heard it: a move made in between
+  // would be where the film started playing, and nothing to write.
+  await settle();
+  return video;
 }
 
 function moveTo(video: HTMLVideoElement, seconds: number) {

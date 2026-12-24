@@ -65,6 +65,7 @@ export { CrossCircleIcon } from './Icon/CrossCircleIcon';
 export { ArrowUpIcon } from './Icon/ArrowUpIcon';
 export { PlusIcon } from './Icon/PlusIcon';
 export { PlaylistIcon } from './Icon/PlaylistIcon';
+export { ListIcon } from './Icon/ListIcon';
 export { RepeatIcon } from './Icon/RepeatIcon';
 export { PencilIcon } from './Icon/PencilIcon';
 export { CloseIcon } from './Icon/CloseIcon';
