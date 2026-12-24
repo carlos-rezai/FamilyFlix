@@ -77,24 +77,24 @@ export function savePlaylistLoop(id: string, loop: boolean): Promise<boolean> {
   );
 }
 
-/** What a rename came to: the name stored, or the sentence it is refused by. */
-export type PlaylistRenaming =
-  | { ok: true; name: string }
-  | { ok: false; refusal: string };
+/** A name in use, in the route's own sentence. */
+interface NameRefused {
+  ok: false;
+  refusal: string;
+}
 
 /**
- * Rename a playlist. A `409`, a name in use, resolves with the route's own
- * sentence; any other failure rejects.
+ * `POST` a body that names a playlist, answering the response. A `409`, a name
+ * in use, resolves with the route's own sentence; any other failure rejects.
  */
-export async function renamePlaylist(
-  id: string,
-  name: string
-): Promise<PlaylistRenaming> {
-  const endpoint = `${PLAYLISTS_ENDPOINT}/${encodeURIComponent(id)}/name`;
+async function postName(
+  endpoint: string,
+  body: unknown
+): Promise<{ ok: true; response: Response } | NameRefused> {
   const response = await fetch(endpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ value: name }),
+    body: JSON.stringify(body),
   });
   if (response.status === 409) {
     const refusal = await refusalSentence(response);
@@ -105,35 +105,35 @@ export async function renamePlaylist(
   if (!response.ok) {
     throw new Error(`POST ${endpoint} failed: ${response.status}`);
   }
-  const { value } = (await response.json()) as { value: string };
+  return { ok: true, response };
+}
+
+/** What a rename came to: the name stored, or the sentence it is refused by. */
+export type PlaylistRenaming = { ok: true; name: string } | NameRefused;
+
+/** Rename a playlist. Rejects as `postName` does. */
+export async function renamePlaylist(
+  id: string,
+  name: string
+): Promise<PlaylistRenaming> {
+  const endpoint = `${PLAYLISTS_ENDPOINT}/${encodeURIComponent(id)}/name`;
+  const answer = await postName(endpoint, { value: name });
+  if (!answer.ok) {
+    return answer;
+  }
+  const { value } = (await answer.response.json()) as { value: string };
   return { ok: true, name: value };
 }
 
 /** What making a playlist came to: it, or the sentence its name is refused by. */
-export type PlaylistCreation =
-  | { ok: true; playlist: Playlist }
-  | { ok: false; refusal: string };
+export type PlaylistCreation = { ok: true; playlist: Playlist } | NameRefused;
 
-/**
- * Make a playlist. A `409`, a name in use, resolves with the route's own
- * sentence; any other failure rejects.
- */
+/** Make a playlist. Rejects as `postName` does. */
 export async function createPlaylist(
   input: NewPlaylist
 ): Promise<PlaylistCreation> {
-  const response = await fetch(PLAYLISTS_ENDPOINT, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(input),
-  });
-  if (response.status === 409) {
-    const refusal = await refusalSentence(response);
-    if (refusal !== null) {
-      return { ok: false, refusal };
-    }
-  }
-  if (!response.ok) {
-    throw new Error(`POST ${PLAYLISTS_ENDPOINT} failed: ${response.status}`);
-  }
-  return { ok: true, playlist: (await response.json()) as Playlist };
+  const answer = await postName(PLAYLISTS_ENDPOINT, input);
+  return answer.ok
+    ? { ok: true, playlist: (await answer.response.json()) as Playlist }
+    : answer;
 }
