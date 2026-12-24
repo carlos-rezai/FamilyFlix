@@ -676,6 +676,11 @@ export interface LibraryStorage {
    */
   savePlaylistCursor(id: string, cursor: PlaylistCursor | null): boolean;
   /**
+   * {@link setContinueRemoved} over a playlist, until it is next played: `false`
+   * for an id not held.
+   */
+  setPlaylistContinueRemoved(id: string, removed: boolean): boolean;
+  /**
    * Delete a playlist and its list, answering it as it was, or `null` for an id
    * not held. Its titles and their watch history are left alone.
    */
@@ -880,6 +885,7 @@ export function createSqliteStorage(dbPath: string): LibraryStorage {
     savePlaylistName: playlists.savePlaylistName,
     savePlaylistLoop: playlists.savePlaylistLoop,
     savePlaylistCursor: playlists.savePlaylistCursor,
+    setPlaylistContinueRemoved: playlists.setPlaylistContinueRemoved,
     deletePlaylist: playlists.deletePlaylist,
     reset() {
       resetDatabase(db);

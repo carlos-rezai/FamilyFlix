@@ -2808,6 +2808,25 @@ export function createApiRouter(
     res.json({ value: read.value });
   });
 
+  // A playlist's **Removed from Continue**, the movie's route over the
+  // playlist: exactly a boolean or `400`, an unknown playlist a `404`, and the
+  // echo. One that is not started is accepted.
+  router.post(
+    '/playlists/:id/continue-removed',
+    (req: Request<{ id: string }>, res) => {
+      const { value } = req.body as { value?: unknown };
+      if (typeof value !== 'boolean') {
+        res.status(400).json({ error: 'Body must be { value: boolean }' });
+        return;
+      }
+      if (!storage.setPlaylistContinueRemoved(req.params.id, value)) {
+        res.status(404).json({ error: `No playlist ${req.params.id}` });
+        return;
+      }
+      res.json({ value });
+    }
+  );
+
   // The listed **Library folder** a path lies under, or `null` — what the
   // movie add asks the moment a video is picked, to say whether Link can be.
   router.get('/library-folders/containing', (req: Request, res: Response) => {

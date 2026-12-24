@@ -52,7 +52,8 @@ function seriesCountLabel({ series, episodeCount }: SeriesHomePayload): string {
  * once and put back if the save is refused, and the shelf follows it, because
  * the shelf is read off the same loaded series rather than held apart. A
  * removal from the Continue row, saved under the series' id, and its reload are
- * {@link useSeriesContinueRow}'s.
+ * {@link useSeriesContinueRow}'s, or {@link usePlaylistContinueCards}' for a
+ * playlist's card.
  */
 export function SeriesGrid() {
   const navigate = useNavigate();
@@ -91,7 +92,10 @@ export function SeriesGrid() {
     [cards]
   );
   const continueRow = useSeriesContinueRow(data?.continueWatching, retry);
-  const continuePlaylists = usePlaylistContinueCards(data?.continuePlaylists);
+  const continuePlaylists = usePlaylistContinueCards(
+    data?.continuePlaylists,
+    retry
+  );
 
   if (status === 'error') {
     return (

@@ -36,7 +36,8 @@ function movieCountLabel(count: number): string {
  * and the **Library grid**. A card opens the film's page; a heart saves through
  * `saveFavorite`, filled at once and put back if refused, and the shelf follows
  * it because it is read off the same loaded movies. A removal from the Continue
- * row, and its reload, are {@link useMovieContinueRow}'s. A skeleton grid holds
+ * row, and its reload, are {@link useMovieContinueRow}'s, or
+ * {@link usePlaylistContinueCards}' for a playlist's card. A skeleton grid holds
  * the place until the payload lands; a search or filter that keeps nothing is a
  * no-results face, and an empty library is worded as one, as `MovieRows` has it.
  */
@@ -74,7 +75,10 @@ export function MovieGrid() {
     [cards]
   );
   const continueRow = useMovieContinueRow(data?.continueWatching, retry);
-  const continuePlaylists = usePlaylistContinueCards(data?.continuePlaylists);
+  const continuePlaylists = usePlaylistContinueCards(
+    data?.continuePlaylists,
+    retry
+  );
 
   if (status === 'error') {
     return (

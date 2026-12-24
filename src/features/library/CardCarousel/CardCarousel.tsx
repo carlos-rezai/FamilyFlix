@@ -57,11 +57,8 @@ export interface PosterCarouselItem {
 export interface ContinueCarouselItem {
   movie: ContinueCardMovie;
   onOpen: () => void;
-  /**
-   * Take the title out of the row, raised only while the row is edited.
-   * Without it the card has no _Remove_.
-   */
-  onRemove?: () => void;
+  /** Take the card out of the row, raised only while the row is edited. */
+  onRemove: () => void;
 }
 
 /**
@@ -187,13 +184,10 @@ export function CardCarousel(props: CardCarouselProps) {
                   movie={movie}
                   onOpen={onOpen}
                   editing={props.editing}
-                  onRemove={
-                    onRemove &&
-                    (() => {
-                      removeFocus.onPress(movie.id);
-                      onRemove();
-                    })
-                  }
+                  onRemove={() => {
+                    removeFocus.onPress(movie.id);
+                    onRemove();
+                  }}
                   removeRef={removeFocus.register(movie.id)}
                 />
               )

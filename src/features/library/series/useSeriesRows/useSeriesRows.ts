@@ -104,7 +104,8 @@ export interface UseSeriesRowsResult {
  * series is carried, put back if the save is refused, and settled by one
  * reload once every confirmed heart has landed, as the movie rows are. A
  * removal from the Continue row, and its reload, are
- * {@link useSeriesContinueRow}'s.
+ * {@link useSeriesContinueRow}'s, or {@link usePlaylistContinueCards}' for a
+ * playlist's card.
  */
 export function useSeriesRows(): UseSeriesRowsResult {
   const { settled, query } = useSettledLibraryQuery();
@@ -130,7 +131,10 @@ export function useSeriesRows(): UseSeriesRowsResult {
   );
 
   const continueRow = useSeriesContinueRow(held.continueWatching, retry);
-  const continuePlaylists = usePlaylistContinueCards(held.continuePlaylists);
+  const continuePlaylists = usePlaylistContinueCards(
+    held.continuePlaylists,
+    retry
+  );
 
   return {
     status,

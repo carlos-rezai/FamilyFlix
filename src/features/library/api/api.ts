@@ -112,6 +112,10 @@ const continueRemovedEndpoint = (id: string) =>
 const seriesContinueRemovedEndpoint = (id: string) =>
   `/api/series/${encodeURIComponent(id)}/continue-removed`;
 
+/** Where one playlist's is saved. */
+const playlistContinueRemovedEndpoint = (id: string) =>
+  `/api/playlists/${encodeURIComponent(id)}/continue-removed`;
+
 /** What a continue-removed route accepts as an echo of what it stored. */
 function isRemovedEcho(echoed: unknown): echoed is boolean {
   return typeof echoed === 'boolean';
@@ -135,6 +139,14 @@ export function saveSeriesContinueRemoved(
   removed: boolean
 ): Promise<boolean> {
   return postValue(seriesContinueRemovedEndpoint(id), removed, isRemovedEcho);
+}
+
+/** {@link saveContinueRemoved} over a playlist, by its own id. */
+export function savePlaylistContinueRemoved(
+  id: string,
+  removed: boolean
+): Promise<boolean> {
+  return postValue(playlistContinueRemovedEndpoint(id), removed, isRemovedEcho);
 }
 
 /** Series under **By genre**: the rows, Other, the favorites and Continue. */

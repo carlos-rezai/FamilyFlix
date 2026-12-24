@@ -77,6 +77,11 @@ export interface PlaylistsRepository {
   savePlaylistLoop(id: string, loop: boolean): boolean;
   /** Stamps last played at too; `false` for a playlist not held. */
   savePlaylistCursor(id: string, cursor: PlaylistCursor | null): boolean;
+  /**
+   * Takes it out of the **Continue Watching row** (**Removed from Continue**),
+   * or puts it back, its cursor untouched; `false` for a playlist not held.
+   */
+  setPlaylistContinueRemoved(id: string, removed: boolean): boolean;
   /** Answers it as it was; `null` for a playlist not held. */
   deletePlaylist(id: string): Playlist | null;
 }
@@ -261,6 +266,9 @@ export function createPlaylists(db: SqliteDatabase): PlaylistsRepository {
     `UPDATE playlists
      SET cursor_item_key = NULL, cursor_episode_id = NULL
      WHERE id = ?`
+  );
+  const updateContinueRemoved = db.prepare(
+    'UPDATE playlists SET continue_removed_at = ? WHERE id = ?'
   );
   const updateWhole = db.prepare(
     `UPDATE playlists
@@ -506,6 +514,10 @@ export function createPlaylists(db: SqliteDatabase): PlaylistsRepository {
         id
       );
       return changes > 0;
+    },
+    setPlaylistContinueRemoved(id, removed) {
+      const stamp = removed ? new Date().toISOString() : null;
+      return updateContinueRemoved.run(stamp, id).changes > 0;
     },
     deletePlaylist(id) {
       return deletePlaylist(id);

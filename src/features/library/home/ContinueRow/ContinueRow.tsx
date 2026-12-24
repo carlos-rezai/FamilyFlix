@@ -19,7 +19,8 @@ const TITLE = 'Continue Watching';
 const TITLE_SIZE = 24;
 
 export interface ContinueRowProps {
-  /** The started playlists' cards, drawn before the titles. */
+  /** The started playlists' cards, drawn before the titles: each brings its own
+   *  opening and removal. */
   playlists?: ContinueCarouselItem[];
   movies: ContinueCardMovie[];
   /** Open one movie's detail page. */
@@ -45,8 +46,7 @@ export interface ContinueRowProps {
  *
  * It owns the **Continue edit**, one boolean, and so stays mounted while it
  * draws nothing: a card that comes back finds the row still being edited. A
- * playlist's card can't be removed, so a row of playlists alone has no _Edit_,
- * and the mode ends when the last title leaves them there.
+ * playlist's card is removed as a title's is.
  */
 export function ContinueRow({
   playlists = [],
@@ -56,12 +56,8 @@ export function ContinueRow({
 }: ContinueRowProps) {
   const [editing, setEditing] = useState(false);
 
-  const removable = movies.length > 0;
-  if (!removable && playlists.length === 0) {
+  if (movies.length === 0 && playlists.length === 0) {
     return null;
-  }
-  if (!removable && editing) {
-    setEditing(false);
   }
 
   const items: ContinueCarouselItem[] = [
@@ -78,20 +74,18 @@ export function ContinueRow({
       title={TITLE}
       titleSize={TITLE_SIZE}
       beside={
-        removable ? (
-          <>
-            <RowEditButton
-              editing={editing}
-              rowName={TITLE}
-              onClick={() => setEditing(!editing)}
-            />
-            {editing && (
-              <Hint role="status">
-                Remove titles from this row. Your progress is kept.
-              </Hint>
-            )}
-          </>
-        ) : undefined
+        <>
+          <RowEditButton
+            editing={editing}
+            rowName={TITLE}
+            onClick={() => setEditing(!editing)}
+          />
+          {editing && (
+            <Hint role="status">
+              Remove titles from this row. Your progress is kept.
+            </Hint>
+          )}
+        </>
       }
     >
       <CardCarousel items={items} variant="continue" editing={editing} />
