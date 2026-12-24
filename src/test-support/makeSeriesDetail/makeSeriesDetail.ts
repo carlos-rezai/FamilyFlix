@@ -1,4 +1,10 @@
-import type { Episode, Series, SeriesDetail, WatchStatus } from '@/types';
+import type {
+  Episode,
+  SeasonSummary,
+  Series,
+  SeriesDetail,
+  WatchStatus,
+} from '@/types';
 import { nextEpisodeOf } from '@/utils/nextEpisodeOf/nextEpisodeOf';
 
 /**
@@ -56,6 +62,14 @@ export function makeEpisode(
     sourceFile: null,
     lastWatchedAt: null,
   };
+}
+
+/**
+ * One season holding `episodes`, for a suite whose show has a **Season** 0, or
+ * episodes with titles of their own.
+ */
+export function makeSeason(number: number, episodes: Episode[]): SeasonSummary {
+  return { number, episodes, next: nextEpisodeOf(episodes), posterPath: null };
 }
 
 /**

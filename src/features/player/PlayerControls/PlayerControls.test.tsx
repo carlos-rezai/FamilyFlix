@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { PlayerControls } from './PlayerControls';
 import { theme } from '@/styles/theme';
 import type { AudioTrack, Subtitle } from '@/types';
+import type { PlayerListSection } from '../playerList/playerList';
 import { comesBefore } from '@/test-support/comesBefore/comesBefore';
 import { ChromeIconButton } from './PlayerControls.styles';
 import {
@@ -77,6 +78,8 @@ function renderControls(
         playlistLabel={null}
         onPreviousEpisode={null}
         onNextEpisode={null}
+        playerList={[]}
+        onPlayerListChange={vi.fn()}
         {...overrides}
       />
     </ThemeProvider>
@@ -919,5 +922,90 @@ describe('PlayerControls: Episode skip', () => {
     renderPair({ onNextEpisode: null });
     expect(button('Previous episode').disabled).toBe(false);
     expect(button('Next episode').disabled).toBe(true);
+  });
+});
+
+/**
+ * 91, Player list, Phase 2 (issue #883): _Episodes_, after the skip pair. In a
+ * playlist nothing is drawn until the playlist's own issue.
+ */
+describe('PlayerControls: the Player list', () => {
+  const EPISODES = 'Episodes';
+
+  const episodesButton = () =>
+    screen.getByRole<HTMLButtonElement>('button', { name: EPISODES });
+
+  function listOf(play: () => void = () => undefined): PlayerListSection[] {
+    return [
+      {
+        heading: 'Season 1',
+        rows: [
+          {
+            key: 's1e1',
+            label: 'S01E01',
+            playing: true,
+            play: () => undefined,
+          },
+          { key: 's1e2', label: 'S01E02', playing: false, play },
+        ],
+      },
+    ];
+  }
+
+  it('stands after Next episode and before the volume', () => {
+    renderControls({ hasEpisodeSkip: true, playerList: listOf() });
+
+    expect(
+      comesBefore(
+        screen.getByRole('button', { name: 'Next episode' }),
+        episodesButton()
+      )
+    ).toBe(true);
+    expect(
+      comesBefore(
+        episodesButton(),
+        screen.getByRole('button', { name: 'Mute' })
+      )
+    ).toBe(true);
+  });
+
+  it('is drawn for an episode by itself, and absent for a movie and in a playlist', () => {
+    const episode = renderControls({
+      hasEpisodeSkip: true,
+      playerList: listOf(),
+    });
+    expect(episodesButton()).toBeDefined();
+    episode.unmount();
+
+    const movie = renderControls({ hasEpisodeSkip: false });
+    expect(screen.queryByRole('button', { name: EPISODES })).toBeNull();
+    movie.unmount();
+
+    renderControls({ hasEpisodeSkip: true, inPlaylist: true });
+    expect(screen.queryByRole('button', { name: EPISODES })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Playlist' })).toBeNull();
+  });
+
+  it('is drawn disabled while the list is empty', () => {
+    renderControls({ hasEpisodeSkip: true, playerList: [] });
+
+    expect(episodesButton().disabled).toBe(true);
+  });
+
+  it('plays the row chosen, and says when its menu opens and shuts', () => {
+    const play = vi.fn<() => void>();
+    const onPlayerListChange = vi.fn<(open: boolean) => void>();
+    renderControls({
+      hasEpisodeSkip: true,
+      playerList: listOf(play),
+      onPlayerListChange,
+    });
+
+    fireEvent.click(episodesButton());
+    expect(onPlayerListChange).toHaveBeenLastCalledWith(true);
+
+    fireEvent.click(screen.getByRole('menuitem', { name: 'S01E02' }));
+    expect(play).toHaveBeenCalledTimes(1);
+    expect(onPlayerListChange).toHaveBeenLastCalledWith(false);
   });
 });
