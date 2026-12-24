@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import { ThemeProvider } from 'styled-components';
 
-import { Menu, MenuItem } from '@/components';
+import { Menu, MenuItem, Modal } from '@/components';
 import { theme } from '@/styles/theme';
 import { comesBefore } from '@/test-support/comesBefore/comesBefore';
 import { resolvedStyle } from '@/test-support/resolvedStyle/resolvedStyle';
@@ -881,5 +881,56 @@ describe('MenuItem: checked', () => {
     expect(onSelect).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('menu')).toBeNull();
     expect(document.activeElement).toBe(control);
+  });
+});
+
+/**
+ * Issue #856: a menu in a dialog, the **Library tree**'s _Genre_ in the **Add
+ * titles dialog** say. One Escape shuts one thing.
+ */
+describe('Menu: inside a dialog', () => {
+  function renderInDialog(onClose: () => void) {
+    return render(
+      <ThemeProvider theme={theme}>
+        <Modal open title="Add titles" onClose={onClose}>
+          <Menu trigger={(props) => <button {...props}>Options</button>}>
+            <MenuItem onSelect={() => undefined}>Edit details</MenuItem>
+          </Menu>
+        </Modal>
+      </ThemeProvider>
+    );
+  }
+
+  /** Pressed where a keyboard user presses it: on whatever holds focus. */
+  const pressEscape = () =>
+    fireEvent.keyDown(document.activeElement ?? document.body, {
+      key: 'Escape',
+    });
+
+  it('shuts alone on Escape, and the next Escape is the dialog’s', () => {
+    const onClose = vi.fn();
+    renderInDialog(onClose);
+    const control = openMenu();
+
+    pressEscape();
+
+    expect(item()).toBeNull();
+    expect(document.activeElement).toBe(control);
+    expect(onClose).not.toHaveBeenCalled();
+
+    pressEscape();
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('shuts alone on Escape pressed on its trigger', () => {
+    const onClose = vi.fn();
+    renderInDialog(onClose);
+    openMenu().focus();
+
+    pressEscape();
+
+    expect(item()).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
   });
 });
