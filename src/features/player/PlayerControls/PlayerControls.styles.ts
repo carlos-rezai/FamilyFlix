@@ -42,9 +42,9 @@ export const TopBar = styled.div<{ $visible: boolean; $drift: string }>`
  * The bottom bar: the transport, over an upward scrim.
  *
  * `$raised` puts it, and so the menu hanging from it, above the **Up next
- * card** (40) and the **Subtitle overlay** (25). Only while a menu is open:
- * otherwise the subtitle line is drawn over the bar on purpose. The bar is
- * shorter than the 150px the card stands up, so raising it covers nothing of
+ * card** (40) and the **Subtitle overlay** (25). Only until a menu's panel has
+ * gone: otherwise the subtitle line is drawn over the bar on purpose. The bar
+ * is shorter than the 150px the card stands up, so raising it covers nothing of
  * the card but what the menu does.
  */
 export const BottomBar = styled.div<{

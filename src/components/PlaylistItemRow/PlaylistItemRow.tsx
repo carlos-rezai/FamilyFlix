@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import { useExit } from '@/hooks/useExit/useExit';
 import { useImageFallback } from '@/hooks/useImageFallback/useImageFallback';
 import { Artwork, MoreIcon } from '@/primitives';
 import type { PlaylistItemRowItem, PlaylistRowMenuItem } from '@/types';
@@ -33,7 +34,7 @@ export interface PlaylistItemRowProps {
  * title over its line, and its kind, then a ⋯. The row the playlist is on is
  * marked, with a third line that says so. Presentational. One control, named by
  * the title and the kind; the ⋯ is a tab stop of its own that never opens the
- * title. While its menu is open the row stands above its neighbours.
+ * title. Until its menu's panel has gone the row stands above its neighbours.
  */
 export function PlaylistItemRow({
   item,
@@ -41,6 +42,8 @@ export function PlaylistItemRow({
   onOpen,
 }: PlaylistItemRowProps) {
   const [menuOpen, setMenuOpen] = useState(false);
+  // Held through the menu's Exit: its panel still lies over the rows below.
+  const raised = useExit(menuOpen || null).shown !== null;
   const { position, title, sub, tag, currentLabel, g1, g2 } = item;
   const current = currentLabel !== null;
   const { url, onError } = useImageFallback(item.backdropUrl);
@@ -48,7 +51,7 @@ export function PlaylistItemRow({
   return (
     <Root
       $current={current}
-      $menuOpen={menuOpen}
+      $raised={raised}
       role="button"
       tabIndex={0}
       aria-label={`${title}, ${tag}`}

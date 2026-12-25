@@ -1,3 +1,4 @@
+import { useExit } from '@/hooks/useExit/useExit';
 import {
   ChevronLeftIcon,
   FullscreenIcon,
@@ -143,7 +144,7 @@ export interface PlayerControlsProps {
   /**
    * Whether any of the three menus is open. The bottom bar then stands above
    * the **Up next card** and the subtitle line: a menu opened by hand is drawn
-   * over what appears by itself.
+   * over what appears by itself. It stays there until the panel has gone.
    */
   menuOpen: boolean;
 }
@@ -226,6 +227,7 @@ export function PlayerControls({
   onPlayerListChange,
   menuOpen,
 }: PlayerControlsProps) {
+  const raised = useExit(menuOpen || null).shown !== null;
   const previousLabel = inPlaylist
     ? 'Previous in playlist'
     : 'Previous episode';
@@ -252,7 +254,7 @@ export function PlayerControls({
       <BottomBar
         $visible={visible}
         $drift={BOTTOM_DRIFT}
-        $raised={menuOpen}
+        $raised={raised}
         aria-hidden={!visible}
       >
         {visible ? (

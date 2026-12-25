@@ -12,11 +12,12 @@ export { MoreButton } from '../hungMenu.styles';
 /**
  * The row, a **Row card**: `rowCard` under the pointer and `cardFocus` under the
  * keyboard, never moving or recolouring its fill. It stands above its
- * neighbours while its menu is open, since the panel hangs over the rows below.
+ * neighbours until its menu's panel has gone, since that hangs over the rows
+ * below.
  */
-export const Root = styled.div<{ $menuOpen: boolean }>`
+export const Root = styled.div<{ $raised: boolean }>`
   position: relative;
-  z-index: ${({ $menuOpen }) => ($menuOpen ? 20 : 0)};
+  z-index: ${({ $raised }) => ($raised ? 20 : 0)};
   display: flex;
   align-items: center;
   gap: 16px;

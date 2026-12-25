@@ -430,7 +430,8 @@ describe('Player: the Player list over the Up next card', () => {
     fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
 
     expect(screen.queryByRole('menu')).toBeNull();
-    expect(barLayer()).toBeLessThan(layerOf(card));
+    // The bar stays raised until the menu's panel has gone (issue #905).
+    await waitFor(() => expect(barLayer()).toBeLessThan(layerOf(card)));
     fireEvent.click(card);
     expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
   });

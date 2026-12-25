@@ -1,4 +1,4 @@
-import styled from 'styled-components';
+import styled, { css } from 'styled-components';
 
 /**
  * The box the panel is positioned against, and the box an outside pointerdown
@@ -12,8 +12,12 @@ export const Slot = styled.div`
 
 /**
  * The popup itself, hanging under the trigger from the edge `$align` names.
+ * Leaving, it folds back the way it came, its last frame held until removed.
  */
-export const Panel = styled.div<{ $align: 'left' | 'right' }>`
+export const Panel = styled.div<{
+  $align: 'left' | 'right';
+  $leaving: boolean;
+}>`
   position: absolute;
   top: 52px;
   ${({ $align }) => $align}: 0;
@@ -30,6 +34,13 @@ export const Panel = styled.div<{ $align: 'left' | 'right' }>`
   animation: ffMenu ${({ theme }) => theme.motion.durFast}
     ${({ theme }) => theme.motion.easeOut};
   z-index: 30;
+
+  ${({ $leaving }) =>
+    $leaving &&
+    css`
+      animation: ffMenuOut ${({ theme }) => theme.motion.durFast}
+        ${({ theme }) => theme.motion.easeIn} forwards;
+    `}
 `;
 
 /**

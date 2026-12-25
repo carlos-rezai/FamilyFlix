@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import { Artwork, MoreIcon, PlayIcon, ProgressBar } from '@/primitives';
 import type { EpisodeMenuItem, EpisodeRowEpisode } from '@/types';
+import { useExit } from '@/hooks/useExit/useExit';
 import { useImageFallback } from '@/hooks/useImageFallback/useImageFallback';
 import { formatEpisodeTag, openOnKey, stopActivationKey } from '@/utils';
 import {
@@ -40,8 +41,8 @@ export interface EpisodeRowProps {
  * air date and the **Resume label**, then the **Watched button** and the ⋯ of
  * its **Episode menu**. The row is a **Row card**
  * (`rowCard`, `cardFocus`) and one tab stop; the two buttons are tab stops of
- * their own that never open the episode. While the menu is open the row stands
- * above its neighbours. Bar and ring both follow the
+ * their own that never open the episode. Until the menu's panel has gone the row
+ * stands above its neighbours. Bar and ring both follow the
  * episode's `status`, never the percent.
  * Presentational — it knows no route and saves nothing.
  */
@@ -52,13 +53,15 @@ export function EpisodeRow({
   menuItems,
 }: EpisodeRowProps) {
   const [menuOpen, setMenuOpen] = useState(false);
+  // Held through the menu's Exit: its panel still lies over the rows below.
+  const raised = useExit(menuOpen || null).shown !== null;
   const code = formatEpisodeTag(episode);
   const title = episode.title || 'Untitled episode';
   const { url: stillUrl, onError } = useImageFallback(episode.stillUrl);
 
   return (
     <Root
-      $menuOpen={menuOpen}
+      $raised={raised}
       role="button"
       tabIndex={0}
       aria-label={`${code} ${title}`}

@@ -81,6 +81,10 @@ export const GlobalStyle = createGlobalStyle`
     from { opacity: 0; transform: translateY(-6px) scale(0.97); }
     to { opacity: 1; transform: none; }
   }
+  @keyframes ffMenuOut {
+    from { opacity: 1; transform: none; }
+    to { opacity: 0; transform: translateY(-6px) scale(0.97); }
+  }
   @keyframes ffSpin {
     to { transform: rotate(360deg); }
   }

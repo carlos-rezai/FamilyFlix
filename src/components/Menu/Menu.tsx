@@ -13,6 +13,7 @@ import {
   type Ref,
 } from 'react';
 
+import { useExit } from '@/hooks/useExit/useExit';
 import { CheckIcon } from '@/primitives';
 import { swallowNextClick } from '@/utils';
 import {
@@ -299,6 +300,11 @@ const NOT_ROWS: unknown[] = [MenuDivider, MenuHeading];
  * between rows, Home and End jumping to the ends, and a roving tabindex so a
  * keyboard user Tabs past the menu rather than through every option in it.
  *
+ * Closed, the panel is held for its **Exit** (`useExit`) with the rows it had.
+ * By then it is only a picture: inert, so a press lands on the page under it,
+ * its focus already handed back and its caller already told. Opened again
+ * meanwhile, the picture goes and the menu opens afresh.
+ *
  * The trigger is the caller's, because the menus that need this behaviour look
  * nothing like each other. What the caller gets handed is a ref (so focus can
  * come back to it) and the two ARIA attributes that say what it opens and
@@ -313,11 +319,15 @@ export function Menu({
   onOpenChange,
 }: MenuProps) {
   const [open, setOpen] = useState(false);
+  // Which opening this is, the panel's key: each one mounts it afresh.
+  const [opening, setOpening] = useState(0);
+  const { shown, leaving } = useExit(open ? { children, align } : null);
   const onOpenChangeRef = useRef(onOpenChange);
   onOpenChangeRef.current = onOpenChange;
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const slotRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
 
   const close = useCallback(() => {
     setOpen(false);
@@ -325,19 +335,26 @@ export function Menu({
     // is marked by then.
     setActiveIndex(null);
     triggerRef.current?.focus();
+    // The trigger can be gone, and the leaving panel is still drawn: focus then
+    // falls to the page rather than staying in it.
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && panelRef.current?.contains(active)) {
+      active.blur();
+    }
     onOpenChangeRef.current?.(false);
   }, []);
 
   const openPanel = useCallback(() => {
     setOpen(true);
+    setOpening((count) => count + 1);
     onOpenChangeRef.current?.(true);
   }, []);
 
   const setActive = useCallback((index: number) => setActiveIndex(index), []);
 
   // The rows the roving focus walks, dividers, headings and absent rows left out.
-  const shown = Children.toArray(children);
-  const rows = shown.filter(
+  const parts = Children.toArray(shown?.children);
+  const rows = parts.filter(
     (child) => !(isValidElement(child) && NOT_ROWS.includes(child.type))
   );
 
@@ -408,12 +425,21 @@ export function Menu({
         'aria-expanded': open,
         onClick: () => (open ? close() : openPanel()),
       })}
-      {open ? (
+      {shown === null ? null : (
         <CloseContext.Provider value={close}>
-          <Panel role="menu" $align={align} onKeyDown={onPanelKeyDown}>
+          <Panel
+            key={opening}
+            ref={panelRef}
+            role="menu"
+            $align={shown.align}
+            $leaving={leaving}
+            inert={leaving || undefined}
+            aria-hidden={leaving ? 'true' : undefined}
+            onKeyDown={onPanelKeyDown}
+          >
             {/* Each row is told where it sits, which is all it needs in order
                 to know whether it is the one holding the tab stop. */}
-            {shown.map((child) => {
+            {parts.map((child) => {
               const index = rows.indexOf(child);
               return index === -1 ? (
                 child
@@ -428,7 +454,7 @@ export function Menu({
             })}
           </Panel>
         </CloseContext.Provider>
-      ) : null}
+      )}
     </Slot>
   );
 }

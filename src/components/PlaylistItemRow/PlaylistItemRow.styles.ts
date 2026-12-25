@@ -11,11 +11,11 @@ export { MoreButton } from '../hungMenu.styles';
 
 /**
  * The row: a **Row card**, as the Episode row is, edged when it is the current one.
- * It stands above its neighbours while its menu is open.
+ * It stands above its neighbours until its menu's panel has gone.
  */
-export const Root = styled.div<{ $current: boolean; $menuOpen: boolean }>`
+export const Root = styled.div<{ $current: boolean; $raised: boolean }>`
   position: relative;
-  z-index: ${({ $menuOpen }) => ($menuOpen ? 20 : 0)};
+  z-index: ${({ $raised }) => ($raised ? 20 : 0)};
   display: flex;
   align-items: center;
   gap: 16px;
