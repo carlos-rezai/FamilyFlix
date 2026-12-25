@@ -22,7 +22,6 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
-import { PassThrough } from 'node:stream';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createApiRouter } from '.';
@@ -46,6 +45,7 @@ import { idleLibrarySheet } from '../test-support/idleLibrarySheet/idleLibrarySh
 import { newMovie } from '../test-support/newMovie/newMovie';
 import { offlineTmdb } from '../test-support/offlineTmdb/offlineTmdb';
 import { sandboxRoot } from '../test-support/sandboxRoot/sandboxRoot';
+import { scriptedProcess } from '../test-support/scriptedProcess/scriptedProcess';
 import type { Movie, Series, SeriesDetail, Settings } from '@/types';
 
 const storages: LibraryStorage[] = [];
@@ -86,13 +86,10 @@ const cuttingComponent = (): PlaybackComponent => ({
     durationSeconds: 8100,
   }),
   spawn: () => {
-    const stdout = new PassThrough();
-    stdout.end('ten silent seconds');
-    return {
-      stdout,
-      exited: new Promise((resolve) => setImmediate(() => resolve(0))),
-      kill: () => undefined,
-    };
+    const cut = scriptedProcess();
+    cut.stdout.end('ten silent seconds');
+    setImmediate(() => cut.exit(0));
+    return cut;
   },
 });
 

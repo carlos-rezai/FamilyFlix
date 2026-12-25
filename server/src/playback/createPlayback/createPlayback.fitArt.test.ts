@@ -18,18 +18,20 @@
 
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
-import { PassThrough } from 'node:stream';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { pictureSize } from '../../media/pictureSize/pictureSize';
 import { fixedSlot } from '../../test-support/fixedSlot/fixedSlot';
 import { pngBytes } from '../../test-support/pictureBytes/pictureBytes';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
+import {
+  type ScriptedProcess,
+  scriptedProcess,
+} from '../../test-support/scriptedProcess/scriptedProcess';
 import { EXE, ffmpegBinary } from '../ffmpegBinary/ffmpegBinary';
 import {
   ffmpegComponent,
   type PlaybackComponent,
-  type PlaybackProcess,
   type SpawnOptions,
 } from '../ffmpegComponent/ffmpegComponent';
 import { fitArgs } from '../fitArgs/fitArgs';
@@ -51,45 +53,38 @@ interface Spawned {
 
 interface ScriptedComponent extends PlaybackComponent {
   spawned: Spawned[];
-  killed: number;
+  /** How many times the process spawned last was killed. */
+  readonly killed: number;
 }
 
 const BACKDROP = pngBytes(3840, 2160);
 const FITTED = Buffer.from('the fitted picture');
 
 function scriptedComponent(script: Script): ScriptedComponent {
+  let running: ScriptedProcess | null = null;
   const component: ScriptedComponent = {
     spawned: [],
-    killed: 0,
+    get killed() {
+      return running?.kills ?? 0;
+    },
     hardwareEncoder: null,
     decoders: () => null,
     probe: () => null,
-    spawn: (args: string[], options?: SpawnOptions): PlaybackProcess => {
+    spawn: (args: string[], options?: SpawnOptions) => {
       component.spawned.push({ args, input: options?.input });
       if (script.kind === 'spawn-throws') {
         throw new Error('spawn ENOENT');
       }
-      const stdout = new PassThrough();
-      let exit: (code: number | null) => void = () => undefined;
-      const exited = new Promise<number | null>((resolve) => {
-        exit = resolve;
-      });
+      const fit = scriptedProcess();
+      running = fit;
       if (script.kind === 'fits') {
-        stdout.end(script.bytes);
-        setImmediate(() => exit(0));
+        fit.stdout.end(script.bytes);
+        setImmediate(() => fit.exit(0));
       } else if (script.kind === 'exits') {
-        stdout.end(script.bytes);
-        setImmediate(() => exit(script.code));
+        fit.stdout.end(script.bytes);
+        setImmediate(() => fit.exit(script.code));
       }
-      return {
-        stdout,
-        exited,
-        kill: () => {
-          component.killed += 1;
-          stdout.destroy();
-          exit(null);
-        },
-      };
+      return fit;
     },
   };
   return component;

@@ -13,17 +13,20 @@
 
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { PassThrough, type Readable } from 'node:stream';
+import type { Readable } from 'node:stream';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { StoredVideo } from '@/types';
 
 import { fixedSlot } from '../../test-support/fixedSlot/fixedSlot';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
+import {
+  type ScriptedProcess,
+  scriptedProcess,
+} from '../../test-support/scriptedProcess/scriptedProcess';
 import { clipArgs } from '../clipArgs/clipArgs';
 import type {
   PlaybackComponent,
-  PlaybackProcess,
   SpawnOptions,
 } from '../ffmpegComponent/ffmpegComponent';
 import { FRAME_POINT } from '../frameArgs/frameArgs';
@@ -49,7 +52,8 @@ interface Spawned {
 
 interface ScriptedComponent extends PlaybackComponent {
   spawned: Spawned[];
-  killed: number;
+  /** How many times the process that is running was killed. */
+  readonly killed: number;
   /** End the process that is running, with this exit code. */
   exit(code: number | null): void;
 }
@@ -72,41 +76,32 @@ function scriptedComponent(
   script: Script,
   probe: () => MediaProbe | null = () => FILM
 ): ScriptedComponent {
+  let running: ScriptedProcess | null = null;
   const component: ScriptedComponent = {
     spawned: [],
-    killed: 0,
-    exit: () => undefined,
+    get killed() {
+      return running?.kills ?? 0;
+    },
+    exit: (code) => running?.exit(code),
     hardwareEncoder: 'h264_nvenc',
     decoders: () => null,
     probe,
-    spawn: (args: string[], options?: SpawnOptions): PlaybackProcess => {
+    spawn: (args: string[], options?: SpawnOptions) => {
       component.spawned.push({ args, options });
       if (script.kind === 'spawn-throws') {
         throw new Error('spawn ENOENT');
       }
-      const stdout = new PassThrough();
-      const exited = new Promise<number | null>((resolve) => {
-        component.exit = resolve;
-      });
+      const cut = scriptedProcess({ heldOpen: script.kind === 'lingers' });
+      running = cut;
       if (script.kind === 'exits') {
-        stdout.end(script.bytes);
-        setImmediate(() => component.exit(script.code));
+        cut.stdout.end(script.bytes);
+        setImmediate(() => cut.exit(script.code));
       } else if (script.kind === 'unfinished') {
-        stdout.end(script.bytes);
+        cut.stdout.end(script.bytes);
       } else if (script.kind === 'stdout-error') {
-        setImmediate(() => stdout.destroy(new Error('EPIPE')));
+        setImmediate(() => cut.stdout.destroy(new Error('EPIPE')));
       }
-      return {
-        stdout,
-        exited,
-        kill: () => {
-          component.killed += 1;
-          stdout.destroy();
-          if (script.kind !== 'lingers') {
-            component.exit(null);
-          }
-        },
-      };
+      return cut;
     },
   };
   return component;

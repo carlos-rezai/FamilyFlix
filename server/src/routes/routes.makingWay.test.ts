@@ -26,7 +26,6 @@ import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
-import { PassThrough } from 'node:stream';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createApiRouter } from '.';
@@ -59,6 +58,7 @@ import { idleRelocate } from '../test-support/idleRelocate/idleRelocate';
 import { newMovie } from '../test-support/newMovie/newMovie';
 import { offlineTmdb } from '../test-support/offlineTmdb/offlineTmdb';
 import { sandboxRoot } from '../test-support/sandboxRoot/sandboxRoot';
+import { scriptedProcess } from '../test-support/scriptedProcess/scriptedProcess';
 import { unfittedArt } from '../test-support/unfittedArt/unfittedArt';
 import type { EnrichmentRun, ImportRun, Movie } from '@/types';
 
@@ -112,41 +112,37 @@ function machine(): Machine {
       spawn: (_args, options): PlaybackProcess => {
         const isCut = options?.background === true;
         const which = isCut ? 'cuts' : 'films';
-        const stdout = new PassThrough();
-        let over = false;
-        let ended: (code: number | null) => void = () => undefined;
-        const exited = new Promise<number | null>((resolve) => {
-          ended = resolve;
+        const { stdout, exited, exit, kill } = scriptedProcess({
+          heldOpen: true,
         });
-        const end = (code: number | null): void => {
-          if (over) return;
-          over = true;
-          self.running[which] -= 1;
-          if (isCut && code === null) self.events.push('gone');
-          ended(code);
-        };
+        let over = false;
 
         self.running[which] += 1;
         if (isCut) {
           self.events.push('cut');
-          self.exit = () => end(null);
+          self.exit = () => exit(null);
         }
         if (!isCut) {
           stdout.write('a converted film');
         } else if (cuts !== 'hangs') {
           stdout.end('ten silent seconds');
-          setImmediate(() => end(cuts === 'gives' ? 0 : 1));
+          setImmediate(() => exit(cuts === 'gives' ? 0 : 1));
         }
 
         return {
           stdout,
-          exited,
+          exited: exited.then((code) => {
+            over = true;
+            self.running[which] -= 1;
+            if (isCut && code === null) self.events.push('gone');
+            return code;
+          }),
           kill: () => {
             if (over) return;
             if (isCut) self.events.push('killed');
-            stdout.destroy();
+            kill();
             // A killed process is not gone at once.
-            if (!isCut || !self.lingers) setTimeout(() => end(null), 20);
+            if (!isCut || !self.lingers) setTimeout(() => exit(null), 20);
           },
         };
       },

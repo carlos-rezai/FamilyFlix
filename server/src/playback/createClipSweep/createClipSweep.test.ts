@@ -38,7 +38,6 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
-import { PassThrough } from 'node:stream';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { Movie, Series } from '@/types';
@@ -53,6 +52,7 @@ import {
 } from '../../test-support/freshStorage/freshStorage';
 import { newMovie } from '../../test-support/newMovie/newMovie';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
+import { scriptedProcess } from '../../test-support/scriptedProcess/scriptedProcess';
 import { unfittedArt } from '../../test-support/unfittedArt/unfittedArt';
 import {
   createPlayback,
@@ -110,31 +110,26 @@ function scriptedComponent(): ScriptedComponent {
       component.spawned.push(name);
       running += 1;
       component.mostRunning = Math.max(component.mostRunning, running);
-      const stdout = new PassThrough();
-      let end: (code: number | null) => void = () => undefined;
-      const exited = new Promise<number | null>((resolve) => {
-        end = resolve;
-      }).then((code) => {
-        running -= 1;
-        return code;
-      });
-      component.exit = () => end(null);
-      component.finish = () => {
-        stdout.end(`clip of ${name}`);
-        setImmediate(() => end(0));
+      const cut = scriptedProcess({ heldOpen: component.lingers });
+      const giveClip = (code: number): void => {
+        cut.stdout.end(`clip of ${name}`);
+        setImmediate(() => cut.exit(code));
       };
+      component.exit = () => cut.exit(null);
+      component.finish = () => giveClip(0);
       const script = component.scripts[name] ?? 'cuts';
       if (script !== 'hangs') {
-        stdout.end(`clip of ${name}`);
-        setImmediate(() => end(script === 'cuts' ? 0 : 1));
+        giveClip(script === 'cuts' ? 0 : 1);
       }
       return {
-        stdout,
-        exited,
+        stdout: cut.stdout,
+        exited: cut.exited.then((code) => {
+          running -= 1;
+          return code;
+        }),
         kill: () => {
           component.kills += 1;
-          stdout.destroy();
-          if (!component.lingers) end(null);
+          cut.kill();
         },
       };
     },
