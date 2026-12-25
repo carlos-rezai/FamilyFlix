@@ -59,6 +59,11 @@ jobs:
       - name: Typecheck
         run: node node_modules/typescript/bin/tsc -b tsconfig.json
 
+      # The end-to-end harness's own units run the bundled FFmpeg. Packaging
+      # finds it already fetched.
+      - name: Fetch FFmpeg
+        run: node electron/scripts/fetchFfmpeg.mjs
+
       - name: Test
         run: node node_modules/vitest/vitest.mjs run
 
