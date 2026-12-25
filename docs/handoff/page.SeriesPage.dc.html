@@ -9,6 +9,35 @@
     <x-dc>
       <helmet>
         <link rel="stylesheet" href="tokens.css" />
+        <style>
+          @keyframes ffClipIn {
+            from {
+              opacity: 0;
+            }
+            to {
+              opacity: 1;
+            }
+          }
+          @keyframes ffClipDrift {
+            from {
+              transform: translate(-12%, -6%);
+            }
+            to {
+              transform: translate(12%, 6%);
+            }
+          }
+          .ff-clip {
+            animation: ffClipIn var(--dur-slow) var(--ease-out) 1.5s both;
+          }
+          .ff-clip-scene {
+            animation: ffClipDrift 5s ease-in-out infinite alternate;
+          }
+          @media (prefers-reduced-motion: reduce) {
+            .ff-clip {
+              display: none;
+            }
+          }
+        </style>
       </helmet>
       <div
         data-screen-label="Series detail"
@@ -30,6 +59,22 @@
           "
         >
           <div style="{{ sr.posterStyle }}"></div>
+          <!-- The Backdrop clip (design log 92, Moving backdrop): between the
+               art and the Backdrop veil, drawn only with the switch on and a
+               clip made. The page opens on the still; after 1.5 s the clip
+               fades in over it with the slow duration, and the still stays
+               under it. With no Backdrop it plays over the Gradient fallback.
+               Under reduced motion there is none. In the app it is a muted,
+               looping video, object-fit cover, unseen until it is playing; the
+               drifting light here only stands in for one. -->
+          <sc-if value="{{ sr.hasClip }}" hint-placeholder-val="{{ false }}">
+            <div
+              class="ff-clip"
+              style="position: absolute; inset: 0; overflow: hidden"
+            >
+              <div class="ff-clip-scene" style="{{ sr.clipSceneStyle }}"></div>
+            </div>
+          </sc-if>
           <div
             style="
               position: absolute;

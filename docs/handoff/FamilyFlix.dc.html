@@ -381,7 +381,7 @@
           impPhase:'scan', impFound:0, impTotal:0, impDone:0, impCurrent:'', impLog:[], impStartTime:null,
           exportOpen:false, exportFormat:'csv', exportDone:false, resetOpen:false, resetting:false, resetRefusal:null,
           seriesMenuOpen:false, seriesDeleteOpen:false, seriesDeleting:false, enSingleKind:'movie', fFound:[], fFoundPick:0,
-          settingsSubLang:'English', settingsAudioLang:'English', settingsUltrawide:false, settingsShowQuality:true, settingsLeadGenreOnly:false, settingsHalfStarBands:false, settingsStartTab:this.launchStartTab,
+          settingsSubLang:'English', settingsAudioLang:'English', settingsUltrawide:false, settingsShowQuality:true, settingsLeadGenreOnly:false, settingsHalfStarBands:false, settingsMovingBackdrop:false, settingsStartTab:this.launchStartTab,
           codecs:[
             {id:1,name:'H.264 / AVC',exts:['.mp4','.mov','.m4v'],kind:'built-in',size:'—'},
             {id:2,name:'AAC Audio',exts:['.mp4','.m4a'],kind:'built-in',size:'—'},
@@ -689,6 +689,13 @@
         // Half-star bands (design log 83): which chips the Rating pill lists, and whether a
         // Poster card prints its rating as a percent. A band already picked stays on the pill.
         toggleHalfStarBands(){ this.setState(s=>({settingsHalfStarBands:!s.settingsHalfStarBands})); }
+        // Moving backdrop (design log 92): a movie's and a series' page fade in the title's Backdrop
+        // clip over the still. The Season and Playlist pages are never handed one. The two titles
+        // below have no clip yet, so their pages stay as they are with the switch on.
+        toggleMovingBackdrop(){ this.setState(s=>({settingsMovingBackdrop:!s.settingsMovingBackdrop})); }
+        unclipped = [9,'s3'];
+        clipOf(x){ return { hasClip:this.state.settingsMovingBackdrop && !this.unclipped.includes(x.id),
+          clipSceneStyle:{position:'absolute',inset:'-25%',background:'radial-gradient(circle at 35% 40%, rgba(255,232,196,.75) 0%, transparent 32%), radial-gradient(circle at 70% 60%, '+x.g2+' 0%, transparent 45%), linear-gradient(200deg, '+x.g2+' 0%, '+x.g1+' 100%)'} }; }
         scoreScale(){ return this.state.settingsHalfStarBands ? 'percent' : 'points'; }
         qualityTagOf(x){ return this.state.settingsShowQuality ? (x.quality ?? null) : null; }
         sortSeriesList(list){ const held=x=>this.rawSeries.indexOf(x); const s=this.state.sort; const unwatched=x=>{ const p=this.seriesProgress(x.id); return p.watched===0?0:p.watched<p.total?1:2; };
@@ -1287,7 +1294,7 @@
             ratingPct:this.ratingOf(m), ratingText:this.starText(this.ratingOf(m)),
             starWrap:this.starParts(this.ratingOf(m),22).wrapStyle, starBoxes:this.starParts(this.ratingOf(m),22).stars,
             runtimeLabel:Math.floor(m.runtime/60)+'h '+(m.runtime%60)+'m',
-            posterStyle:this.posterStyleOf(m), isWatched:e==='watched',
+            posterStyle:this.posterStyleOf(m), ...this.clipOf(m), isWatched:e==='watched',
             playLabel: e==='progress' ? 'Resume \u00b7 '+this.fmtClock(m.runtime*60*m.prog/100) : 'Play',
             checkMark: e==='watched'?'✓':'',
             watchedBtnStyle:{display:'flex',alignItems:'center',gap:'10px',height:'58px',padding:'0 22px',background:e==='watched'?'var(--color-accent-soft)':'transparent',border:'1px solid '+(e==='watched'?'var(--color-accent-line)':'var(--color-border)'),borderRadius:'999px',color:'var(--color-text)',fontFamily:'var(--font-sans)',fontSize:'16px',fontWeight:'500',cursor:'pointer'},
@@ -1531,6 +1538,7 @@
               showVideoQuality:s.settingsShowQuality, onToggleShowQuality:()=>this.toggleShowQuality(),
               leadGenreOnly:s.settingsLeadGenreOnly, onToggleLeadGenreOnly:()=>this.toggleLeadGenreOnly(),
               halfStarBands:s.settingsHalfStarBands, onToggleHalfStarBands:()=>this.toggleHalfStarBands(),
+              movingBackdrop:s.settingsMovingBackdrop, onToggleMovingBackdrop:()=>this.toggleMovingBackdrop(),
               startTab:s.settingsStartTab, startTabOptions:[{value:'movies',label:'Movies'},{value:'series',label:'Series'},{value:'playlists',label:'Playlists'}], onStartTab:(t)=>this.setStartTab(t),
               subLang:s.settingsSubLang, subLangOpen:s.openDrop==='subLang', onToggleSubLang:()=>this.setState(st=>({openDrop:st.openDrop==='subLang'?null:'subLang'})),
               subLangOptions:['English','Spanish','French','German'].map(l=>({label:l,selected:l===s.settingsSubLang,onSelect:()=>this.setSubLang(l)})),
@@ -1738,7 +1746,7 @@
                 topTag:(x.genres[0]?x.genres[0]+' \u00b7 ':'')+'Series', yearLabel:x.ye?(x.ys===x.ye?String(x.ys):x.ys+'\u2013'+x.ye):(x.ys+'\u2013'),
                 countLabel:x.seasons.length+' season'+(x.seasons.length===1?'':'s')+' \u00b7 '+pr.total+' episodes',
                 ratingPct:x.rating,
-                posterStyle:{position:'absolute',inset:0,background:'linear-gradient(155deg, '+x.g1+' 0%, '+x.g2+' 100%)'},
+                posterStyle:{position:'absolute',inset:0,background:'linear-gradient(155deg, '+x.g1+' 0%, '+x.g2+' 100%)'}, ...this.clipOf(x),
                 playLabel: nx ? ((nx.progress>0?'Resume ':'Play ')+'S'+String(nx.season).padStart(2,'0')+'E'+String(nx.number).padStart(2,'0')) : 'Play',
                 onPlayNext:()=>this.playEpisode(nx), onBack:()=>this.backFromSeries(),
                 editMenuOpen:s.seriesMenuOpen, onToggleEditMenu:()=>this.toggleSeriesMenu(),
