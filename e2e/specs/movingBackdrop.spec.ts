@@ -1,4 +1,4 @@
-import { readdir } from 'node:fs/promises';
+import { mkdir, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import type { Page } from '@playwright/test';
@@ -6,6 +6,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '../test-support/appTest/appTest';
 import { linkAndScan } from '../test-support/linkAndScan/linkAndScan';
 import { writePlayableClip } from '../test-support/mediaWriters/mediaWriters';
+import { scanAllFolders } from '../test-support/scanAllFolders/scanAllFolders';
 import { waitOutIntro } from '../test-support/waitOutIntro/waitOutIntro';
 
 /** Past the 1.5 seconds a page waits before it asks for its clip. */
@@ -40,8 +41,9 @@ async function clipsIn(mediaPath: string): Promise<string[]> {
 
 /**
  * **Moving backdrop**: the switch in Settings, the **Clip sweep** cutting a
- * linked film's clip with the real FFmpeg, and the film's page playing it over
- * its still. Amelie stays the fixture's stub, which gives no clip.
+ * linked film's clip with the real FFmpeg, a film added later given its own
+ * with nothing else pressed, and the film's page playing its clip over its
+ * still. Amelie stays the fixture's stub, which gives no clip.
  */
 test('a film’s page plays its clip over the still, until switched off', async ({
   app,
@@ -67,6 +69,18 @@ test('a film’s page plays its clip over the still, until switched off', async 
     .poll(() => clipsIn(FAMILYFLIX_MEDIA_PATH), { timeout: 30_000 })
     .toHaveLength(1);
 
+  // A film added with the switch on: the Library change alone has it cut.
+  const heat = join(sandbox.libraryFolders.movies, 'Heat (1995)');
+  await mkdir(heat);
+  await writePlayableClip(FAMILYFLIX_FFMPEG_PATH, join(heat, 'heat.mp4'));
+  await scanAllFolders(window);
+  await window
+    .getByRole('button', { name: 'Finish and go to library' })
+    .click();
+  await expect
+    .poll(() => clipsIn(FAMILYFLIX_MEDIA_PATH), { timeout: 30_000 })
+    .toHaveLength(2);
+
   // The page opens on its still; then the clip is seen, silent and moving.
   await openDieHard(window);
   const clip = window.locator('video');
@@ -83,11 +97,11 @@ test('a film’s page plays its clip over the still, until switched off', async 
     .poll(playback)
     .toEqual({ moving: true, muted: true, loop: true, seconds: 10 });
 
-  // Off, the page is the still again, and the clip is kept.
+  // Off, the page is the still again, and the clips are kept.
   await window.getByRole('button', { name: 'Back', exact: true }).click();
   await flipTheSwitch(window, false);
   await openDieHard(window);
   await window.waitForTimeout(PAST_THE_WAIT_MS);
   await expect(clip).toHaveCount(0);
-  expect(await clipsIn(FAMILYFLIX_MEDIA_PATH)).toHaveLength(1);
+  expect(await clipsIn(FAMILYFLIX_MEDIA_PATH)).toHaveLength(2);
 });

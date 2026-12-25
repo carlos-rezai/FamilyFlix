@@ -17,6 +17,7 @@ import {
   writePlayableClip,
 } from '../test-support/mediaWriters/mediaWriters';
 import { posterCard } from '../test-support/posterCard/posterCard';
+import { scanAllFolders } from '../test-support/scanAllFolders/scanAllFolders';
 import type {
   SandboxEnv,
   SpecSandbox,
@@ -91,13 +92,6 @@ async function importFromSpreadsheet(
     await expect(window.getByText(folder, { exact: true })).toBeVisible();
   }
   await window.getByRole('button', { name: 'Start import' }).click();
-}
-
-/** Settings → Library folders → _Scan all folders_. */
-async function scanAllFolders(window: Page): Promise<void> {
-  await window.getByRole('button', { name: 'Settings' }).click();
-  await window.getByRole('button', { name: /^Library folders/ }).click();
-  await window.getByRole('button', { name: 'Scan all folders' }).click();
 }
 
 /** The review's activity log opened, its last word on the run read. */
