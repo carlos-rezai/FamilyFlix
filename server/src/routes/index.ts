@@ -1129,6 +1129,7 @@ export function createApiRouter(
       const answer: SeriesDetail = {
         ...detail,
         deleteFacts: await deleteFactsOf('series', detail.series.id),
+        backdropClipPath: storage.backdropClipOf('series', detail.series.id),
       };
       res.json(answer);
     }

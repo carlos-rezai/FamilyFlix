@@ -43,12 +43,12 @@ function yieldToEventLoop(): Promise<void> {
 }
 
 /**
- * The **Clip sweep**: every movie with no current **Backdrop clip**, A to Z,
- * cut one at a time by `playback.clip`, written into its **Media folder** and
- * recorded. The folder is reserved only once a clip is in hand, so a title
- * that gives none is left as it was; it is passed over and asked again on the
- * next run. Before each cut it yields to the event loop, so a request waits
- * behind at most one.
+ * The **Clip sweep**: every title with no current **Backdrop clip**, movies
+ * then series, each A to Z, cut one at a time from its **Clip source** by
+ * `playback.clip`, written into its **Media folder** and recorded. The folder
+ * is reserved only once a clip is in hand, so a title that gives none is left
+ * as it was; it is passed over and asked again on the next run. Before each cut
+ * it yields to the event loop, so a request waits behind at most one.
  */
 export function createClipSweep({
   storage,

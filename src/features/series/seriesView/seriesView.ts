@@ -96,6 +96,7 @@ export function seriesView(
     castText: hasCast ? series.cast.join(', ') : MISSING_CREDIT,
     posterUrl: imageUrl(series.posterPath),
     backdropUrl: imageUrl(series.backdropPath),
+    backdropClipUrl: imageUrl(detail.backdropClipPath ?? null),
     g1,
     g2,
     topTag: toTopTag(detail, yearLabel),

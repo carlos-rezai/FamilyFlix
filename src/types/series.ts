@@ -166,6 +166,11 @@ export interface SeriesDetail {
    * its Delete dialog; absent on the storage read.
    */
   deleteFacts?: DeleteFacts;
+  /**
+   * The series' **Backdrop clip**'s **Stored path**: answered by the route
+   * too, `null` for none or for one of another video.
+   */
+  backdropClipPath?: string | null;
 }
 
 /** A series as the library is given it; everything but the title optional. */
