@@ -17,7 +17,7 @@ export interface ReservedTitle {
  * otherwise it reserves one by title and year through `Media.reserveFolder`,
  * records the new name on the title, and answers that. It reserves at most
  * once and nothing until it is first asked, so a pass that stores no image
- * makes no folder. It throws whatever `reserveFolder` throws.
+ * and no clip makes no folder. It throws whatever `reserveFolder` throws.
  */
 export function lateReserve(
   {

@@ -753,11 +753,14 @@ export interface LibraryStorage {
    */
   heldArt(): string[];
   /**
-   * The **Clip sweep**'s read: every movie with no **Backdrop clip** of its
-   * **Clip source**, A to Z, each with that video.
+   * The **Clip sweep**'s read: every title with no **Backdrop clip** of its
+   * **Clip source**, movies, then series, each A to Z and with that video.
    */
   unclippedTitles(): UnclippedTitle[];
-  /** A title's **Clip source**, or `null` for no such title. */
+  /**
+   * A title's **Clip source**, or `null` for no such title and for a series
+   * with no **Episode**.
+   */
   clipSourceOf(kind: ClippedKind, id: string): StoredVideo | null;
   /**
    * The **Stored path** of a title's **Backdrop clip**; `null` for none, or

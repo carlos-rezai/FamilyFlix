@@ -1,6 +1,6 @@
 // @vitest-environment node
 //
-// 92 — Moving backdrop, Phase 2: "the cut" (issue #890).
+// 92, Moving backdrop, Phase 2: "the cut" (issue #890).
 //
 // `spawn(args, options?)` takes an options object: `input`, handed in as its
 // stdin, and `background`, which runs the process below normal priority so a

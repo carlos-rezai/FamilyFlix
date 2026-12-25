@@ -1,6 +1,6 @@
 // @vitest-environment node
 //
-// 92 — Moving backdrop, Phase 2: "the cut" (issue #890).
+// 92, Moving backdrop, Phase 2: "the cut" (issue #890).
 //
 // `clipArgs(file, atSeconds)` is the argv one **Backdrop clip** is cut with,
 // beside `frameArgs`: input seeking, `CLIP_SECONDS` of picture out of one

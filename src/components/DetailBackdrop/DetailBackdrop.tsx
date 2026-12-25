@@ -31,11 +31,11 @@ function ClipLayer({ url }: { url: string }) {
 }
 
 /**
- * The **Detail backdrop**: the one art layer the movie page and the series page
- * both draw — the title's backdrop filling the viewport and staying put while
- * the page scrolls over it, under the **Backdrop veil**. A `clipUrl` plays
- * between the two, the still staying under it. Decorative, so hidden from
- * assistive technology.
+ * The **Detail backdrop**: the one art layer the movie, series, season and
+ * playlist pages draw: a backdrop filling the viewport and staying put while
+ * the page scrolls over it, under the **Backdrop veil**. A `clipUrl`, which
+ * only the movie and series pages hand it, plays between the two, the still
+ * staying under it. Decorative, so hidden from assistive technology.
  */
 export function DetailBackdrop({
   url,

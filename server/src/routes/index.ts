@@ -3286,9 +3286,8 @@ export function createApiRouter(
   // kept, and the uploaded component is taken back with its outcome ignored:
   // a component in use is no reason to refuse a reset already done. The import
   // in review is let go last. The sweep starts again only if the reset was
-  // refused after its stop. The **Library
-  // folders** on disk are never touched: nothing here knows where they are
-  // any more.
+  // refused after its stop. The **Library folders** on disk are never touched:
+  // nothing here knows where they are any more.
   router.post('/reset', async (_req: Request, res: Response) => {
     const refuse = (reason: keyof typeof RESET_REFUSALS): void => {
       const { status, error } = RESET_REFUSALS[reason];

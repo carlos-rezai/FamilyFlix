@@ -1,6 +1,6 @@
 // @vitest-environment node
 //
-// 92 — Moving backdrop, Phase 2: "the cut" (issue #890).
+// 92, Moving backdrop, Phase 2: "the cut" (issue #890).
 //
 // `Playback.clip(video, signal)`, beside `frame`, cuts one **Backdrop clip**:
 // the component the **Component slot** holds at the call, spawned in the
