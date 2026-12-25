@@ -1,0 +1,93 @@
+import { readdir } from 'node:fs/promises';
+import { join } from 'node:path';
+
+import type { Page } from '@playwright/test';
+
+import { test, expect } from '../test-support/appTest/appTest';
+import { linkAndScan } from '../test-support/linkAndScan/linkAndScan';
+import { writePlayableClip } from '../test-support/mediaWriters/mediaWriters';
+import { waitOutIntro } from '../test-support/waitOutIntro/waitOutIntro';
+
+/** Past the 1.5 seconds a page waits before it asks for its clip. */
+const PAST_THE_WAIT_MS = 3000;
+
+/** Settings → Display → _Moving backdrop_: pressed once, then back home. */
+async function flipTheSwitch(window: Page, to: boolean): Promise<void> {
+  await window.getByRole('button', { name: 'Settings' }).click();
+  const toggle = window.getByRole('switch', { name: 'Moving backdrop' });
+  await expect(toggle).toHaveAttribute('aria-checked', String(!to));
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-checked', String(to));
+  await window.getByRole('button', { name: 'Back', exact: true }).click();
+}
+
+/** Die Hard's page, opened from the home. */
+async function openDieHard(window: Page): Promise<void> {
+  await window
+    .getByRole('button', { name: 'Die Hard', exact: true })
+    .first()
+    .click();
+  await expect(
+    window.getByRole('heading', { level: 1, name: 'Die Hard' })
+  ).toBeVisible();
+}
+
+/** The **Backdrop clips** under the sandbox's **Managed media directory**. */
+async function clipsIn(mediaPath: string): Promise<string[]> {
+  const files = await readdir(mediaPath, { recursive: true });
+  return files.filter((file) => file.endsWith('backdrop.clip.mp4'));
+}
+
+/**
+ * **Moving backdrop**: the switch in Settings, the **Clip sweep** cutting a
+ * linked film's clip with the real FFmpeg, and the film's page playing it over
+ * its still. Amelie stays the fixture's stub, which gives no clip.
+ */
+test('a film’s page plays its clip over the still, until switched off', async ({
+  app,
+  sandbox,
+}) => {
+  const { electronApp, window } = app;
+  const { FAMILYFLIX_FFMPEG_PATH, FAMILYFLIX_MEDIA_PATH } = sandbox.env;
+  await writePlayableClip(
+    FAMILYFLIX_FFMPEG_PATH,
+    join(
+      sandbox.libraryFolders.movies,
+      'Die Hard (1988)',
+      'Die.Hard.1988.1080p.mp4'
+    )
+  );
+  await waitOutIntro(window);
+  await linkAndScan(window, electronApp, [sandbox.libraryFolders.movies]);
+
+  // Off until it is turned on, and then the clip is made with nothing pressed.
+  expect(await clipsIn(FAMILYFLIX_MEDIA_PATH)).toEqual([]);
+  await flipTheSwitch(window, true);
+  await expect
+    .poll(() => clipsIn(FAMILYFLIX_MEDIA_PATH), { timeout: 30_000 })
+    .toHaveLength(1);
+
+  // The page opens on its still; then the clip is seen, silent and moving.
+  await openDieHard(window);
+  const clip = window.locator('video');
+  await expect(clip).toHaveCount(0);
+  await expect(clip).toHaveCSS('opacity', '1');
+  const playback = () =>
+    clip.evaluate((element: HTMLVideoElement) => ({
+      moving: !element.paused && element.currentTime > 0,
+      muted: element.muted,
+      loop: element.loop,
+      seconds: Math.round(element.duration),
+    }));
+  await expect
+    .poll(playback)
+    .toEqual({ moving: true, muted: true, loop: true, seconds: 10 });
+
+  // Off, the page is the still again, and the clip is kept.
+  await window.getByRole('button', { name: 'Back', exact: true }).click();
+  await flipTheSwitch(window, false);
+  await openDieHard(window);
+  await window.waitForTimeout(PAST_THE_WAIT_MS);
+  await expect(clip).toHaveCount(0);
+  expect(await clipsIn(FAMILYFLIX_MEDIA_PATH)).toHaveLength(1);
+});
