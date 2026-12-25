@@ -63,11 +63,9 @@ describe('MovieDetail — the backdrop drawn once decoded', () => {
     return screen.findByRole('heading', { level: 1, name: 'Northwind' });
   }
 
-  /** Every element painting `url` as a background. */
-  function painting(url: string): Element[] {
-    return Array.from(document.querySelectorAll('*')).filter((el) =>
-      window.getComputedStyle(el).backgroundImage.includes(url)
-    );
+  /** Every background under `root` that paints `url`. */
+  function painting(url: string, root: Element = document.body): string[] {
+    return paintedBackgrounds(root).filter((bg) => bg.includes(url));
   }
 
   /** The Detail backdrop's layer: the decorative one painting the gradient. */
@@ -95,16 +93,12 @@ describe('MovieDetail — the backdrop drawn once decoded', () => {
 
     await images.decode(url);
 
-    const art = painting(url);
-    expect(art).toHaveLength(1);
-    const layer = art[0]?.closest('[aria-hidden="true"]');
-    expect(layer).toBeTruthy();
+    const layer = backdropLayer();
+    expect(painting(url)).toHaveLength(1);
+    expect(painting(url, layer)).toHaveLength(1);
 
     // No fade, no motion: nothing in the layer transitions or animates.
-    for (const el of [
-      layer as Element,
-      ...(layer as Element).querySelectorAll('*'),
-    ]) {
+    for (const el of [layer, ...layer.querySelectorAll('*')]) {
       const style = window.getComputedStyle(el);
       expect(['', 'none', 'all 0s ease 0s']).toContain(style.transition);
       expect(['', 'none']).toContain(style.animationName);

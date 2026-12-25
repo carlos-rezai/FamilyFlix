@@ -13,6 +13,7 @@ import { advanceClock } from '@/test-support/advanceClock/advanceClock';
 import { okResponse } from '@/test-support/fakeResponse/fakeResponse';
 import { makeDisplayPreferenceApi } from '@/test-support/makeDisplayPreferenceApi/makeDisplayPreferenceApi';
 import { makeSeriesDetail } from '@/test-support/makeSeriesDetail/makeSeriesDetail';
+import { paintedBackgrounds } from '@/test-support/paintedBackgrounds/paintedBackgrounds';
 import { stubImage } from '@/test-support/stubImage/stubImage';
 import { stubResizeObserver } from '@/test-support/stubResizeObserver/stubResizeObserver';
 
@@ -85,11 +86,8 @@ describe('SeriesDetail: the Backdrop clip', () => {
   const namesTheClip = () =>
     document.documentElement.outerHTML.includes(CLIP_PATH);
 
-  function stillPainted(url: string): boolean {
-    return Array.from(document.querySelectorAll('*')).some((el) =>
-      window.getComputedStyle(el).backgroundImage.includes(url)
-    );
-  }
+  const stillPainted = (url: string): boolean =>
+    paintedBackgrounds(document.body).some((bg) => bg.includes(url));
 
   it('opens on its still, asks for the clip after 1.5 seconds, and shows it once it plays', async () => {
     const still = '/api/images/harbor-opens/backdrop.jpg';

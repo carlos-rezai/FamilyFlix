@@ -71,11 +71,9 @@ describe('SeriesDetail — the backdrop drawn once decoded', () => {
     return screen.findByRole('heading', { level: 1, name: 'Harbor & Vine' });
   }
 
-  /** Every element painting `url` as a background. */
-  function painting(url: string): Element[] {
-    return Array.from(document.querySelectorAll('*')).filter((el) =>
-      window.getComputedStyle(el).backgroundImage.includes(url)
-    );
+  /** Every background under `root` that paints `url`. */
+  function painting(url: string, root: Element = document.body): string[] {
+    return paintedBackgrounds(root).filter((bg) => bg.includes(url));
   }
 
   /** The Detail backdrop's layer: the decorative one painting the gradient. */
@@ -103,9 +101,8 @@ describe('SeriesDetail — the backdrop drawn once decoded', () => {
 
     await images.decode(url);
 
-    const art = painting(url);
-    expect(art).toHaveLength(1);
-    expect(art[0]?.closest('[aria-hidden="true"]')).toBeTruthy();
+    expect(painting(url)).toHaveLength(1);
+    expect(painting(url, backdropLayer())).toHaveLength(1);
   });
 
   it('draws a warm backdrop in the page’s first paint', async () => {
