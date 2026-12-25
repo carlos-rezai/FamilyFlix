@@ -24,6 +24,11 @@ import type {
   PlaybackComponent,
   PlaybackProcess,
 } from '../ffmpegComponent/ffmpegComponent';
+import {
+  CLIP_FADE_SECONDS,
+  CLIP_SECONDS,
+  clipArgs,
+} from '../clipArgs/clipArgs';
 import { type ArtFormat, fitArgs } from '../fitArgs/fitArgs';
 import { FRAME_POINT, frameArgs } from '../frameArgs/frameArgs';
 import { audioTracks } from '../audioTracks/audioTracks';
@@ -221,6 +226,19 @@ export interface Playback {
   frame(video: StoredVideo, signal: AbortSignal): Promise<FrameOutcome>;
 
   /**
+   * One **Backdrop clip** cut from a row's video, as an MP4 stream: resolved
+   * and measured as {@link frame} does, the component spawned in the
+   * background over `clipArgs` at the **Frame point**. The bytes are collected
+   * before answering, and are a clip only once the process exits `0`.
+   *
+   * `{ kind: 'none', reason }` otherwise: `frame`'s reasons, and `too-short`
+   * for a video that ends before the clip and its fade would. A process that
+   * was started has always exited before the answer, so an `aborted` cut holds
+   * neither the component nor the video open. It never rejects.
+   */
+  clip(video: StoredVideo, signal: AbortSignal): Promise<ClipOutcome>;
+
+  /**
    * One picture fitted to `width`, written back in its own `format`: the
    * component the slot holds at the call spawned over `fitArgs`, the picture
    * on its stdin, its stdout collected. `fitted` once the process exits `0`;
@@ -268,6 +286,14 @@ export type FrameOutcome =
   | { kind: 'frame'; picture: Readable }
   | { kind: 'none'; reason: NoFrameReason };
 
+/** Why a {@link Playback.clip} answered no clip. */
+export type NoClipReason = NoFrameReason | 'too-short';
+
+/** A **Backdrop clip**'s bytes, or the reason there are none. */
+export type ClipOutcome =
+  | { kind: 'clip'; clip: Readable }
+  | { kind: 'none'; reason: NoClipReason };
+
 /**
  * The **Frame budget**: how long one picture may take before its process is
  * killed. Input seeking makes a grab a second or two; a stalled share or a
@@ -279,6 +305,11 @@ const FRAME_BUDGET_MS = 20_000;
  * The **Fit budget**: how long one fit may take before its process is killed.
  */
 const FIT_BUDGET_MS = 10_000;
+
+/**
+ * The **Clip budget**: how long one cut may take before its process is killed.
+ */
+const CLIP_BUDGET_MS = 60_000;
 
 /**
  * A fit's stdout collected whole, answered once the process exits: `fitted`
@@ -369,6 +400,51 @@ function collectFrame(
         bytes.length > 0
           ? { kind: 'frame', picture: Readable.from([bytes]) }
           : none('failed')
+      );
+    });
+  });
+}
+
+/**
+ * A cut's stdout collected whole, answered only once the process has exited:
+ * a `clip` on `0` with bytes, else `failed`. The budget, the signal and a
+ * broken stdout kill the process, and the first of them is the reason; the
+ * stdout that closes with the kill is not one.
+ */
+function collectClip(
+  cut: PlaybackProcess,
+  signal: AbortSignal
+): Promise<ClipOutcome> {
+  return new Promise((resolve) => {
+    const chunks: Buffer[] = [];
+    let stopped: NoClipReason | null = null;
+
+    const stop = (reason: NoClipReason): void => {
+      if (stopped === null) {
+        stopped = reason;
+        cut.kill();
+      }
+    };
+    const onAbort = (): void => stop('aborted');
+    const timer = setTimeout(() => stop('timed-out'), CLIP_BUDGET_MS);
+    const ended = new Promise<void>((done) => {
+      cut.stdout.on('end', done);
+      cut.stdout.on('close', done);
+    });
+
+    signal.addEventListener('abort', onAbort);
+    cut.stdout.on('data', (chunk: Buffer | string) => {
+      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+    });
+    cut.stdout.on('error', () => stop('failed'));
+    void Promise.all([cut.exited, ended]).then(([code]) => {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', onAbort);
+      const bytes = Buffer.concat(chunks);
+      resolve(
+        stopped === null && code === 0 && bytes.length > 0
+          ? { kind: 'clip', clip: Readable.from([bytes]) }
+          : { kind: 'none', reason: stopped ?? 'failed' }
       );
     });
   });
@@ -606,6 +682,37 @@ export function createPlayback(
         return { kind: 'none', reason: 'failed' };
       }
     },
+    clip: async (video, signal) => {
+      try {
+        // Read once, so the probe and the cut are the same component.
+        const component = slot.current();
+        if (component === null) {
+          return { kind: 'none', reason: 'no-component' };
+        }
+        const found = videoFile(video);
+        if (found.kind !== 'file') {
+          return { kind: 'none', reason: found.kind };
+        }
+        const seconds = measureOf(found.file, component).durationSeconds;
+        if (seconds === null || seconds <= 0) {
+          return { kind: 'none', reason: 'no-duration' };
+        }
+        const atSeconds = seconds * FRAME_POINT;
+        if (seconds - atSeconds < CLIP_SECONDS + CLIP_FADE_SECONDS) {
+          return { kind: 'none', reason: 'too-short' };
+        }
+        if (signal.aborted) {
+          return { kind: 'none', reason: 'aborted' };
+        }
+
+        const cut = component.spawn(clipArgs(found.file, atSeconds), {
+          background: true,
+        });
+        return await collectClip(cut, signal);
+      } catch {
+        return { kind: 'none', reason: 'failed' };
+      }
+    },
     fitArt: async (picture, width, format) => {
       try {
         const component = slot.current();
@@ -613,7 +720,7 @@ export function createPlayback(
           return { kind: 'none', reason: 'no-component' };
         }
         return await collectFit(
-          component.spawn(fitArgs(width, format), picture)
+          component.spawn(fitArgs(width, format), { input: picture })
         );
       } catch {
         return { kind: 'none', reason: 'failed' };

@@ -1,4 +1,5 @@
 import { spawn, spawnSync } from 'node:child_process';
+import { constants, setPriority } from 'node:os';
 import type { Readable } from 'node:stream';
 
 import type { FfmpegBinaries } from '../ffmpegBinary/ffmpegBinary';
@@ -19,6 +20,17 @@ export interface PlaybackProcess {
   exited: Promise<number | null>;
   /** Stop it. Safe to call on one that has already finished. */
   kill(): void;
+}
+
+/** What a spawn may be given besides its argv. */
+export interface SpawnOptions {
+  /** Handed in as its stdin: the picture a fit reads off `pipe:0`. */
+  input?: Buffer;
+  /**
+   * Run it below normal priority, so a film being played or converted goes
+   * first. Left out, it runs at the priority of the server.
+   */
+  background?: boolean;
 }
 
 /**
@@ -49,11 +61,8 @@ export interface PlaybackComponent {
   decoders(): string | null;
   /** What a file is, or `null` for every way of not knowing. */
   probe(file: string): MediaProbe | null;
-  /**
-   * Start a conversion over the given argv, `input` handed in as its stdin
-   * when given: the picture a fit reads off `pipe:0`.
-   */
-  spawn(args: string[], input?: Buffer): PlaybackProcess;
+  /** Start a conversion over the given argv. */
+  spawn(args: string[], options?: SpawnOptions): PlaybackProcess;
 }
 
 /**
@@ -185,6 +194,21 @@ function detectHardwareEncoder(
 }
 
 /**
+ * Put a process that has just started below normal priority. One that never
+ * started, or is already gone, has none to set, and `exited` says so.
+ */
+function runInBackground(pid: number | undefined): void {
+  if (pid === undefined) {
+    return;
+  }
+  try {
+    setPriority(pid, constants.priority.PRIORITY_BELOW_NORMAL);
+  } catch {
+    // Ended already, or not ours to lower: it runs as it is.
+  }
+}
+
+/**
  * Compose a **Playback component** over a resolved pair of binaries.
  *
  * `stderr` is discarded rather than piped: ffmpeg narrates every conversion,
@@ -207,7 +231,7 @@ export function ffmpegComponent(
     hardwareEncoder: detectHardwareEncoder(binaries.ffmpeg, listed),
     decoders: () => listed.decoders(binaries.ffmpeg),
     probe: (file) => probeFile(binaries.ffprobe, file),
-    spawn: (args, input) => {
+    spawn: (args, { input, background = false } = {}) => {
       // A stdin only for a picture to hand in: a conversion reads its file.
       // Two calls rather than one with a computed slot: Node types `stdout`
       // as present only for a literal `stdio` tuple, so one call would widen
@@ -226,6 +250,9 @@ export function ffmpegComponent(
         child.on('error', () => resolve(null));
         child.on('close', (code) => resolve(code));
       });
+      if (background) {
+        runInBackground(child.pid);
+      }
       // The picture a fit reads off `pipe:0`. A process that exits before
       // reading it all closes the pipe under the write; the exit code is what
       // says how it went.
