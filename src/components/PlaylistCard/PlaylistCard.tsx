@@ -4,8 +4,8 @@ import { BinIcon, PlaylistIcon } from '@/primitives';
 import type { PlaylistCardPlaylist } from '@/types';
 import { openOnKey, stopHeldKey } from '@/utils';
 import { PlaylistTag } from '../PlaylistTag/PlaylistTag';
-import { PosterCollage } from '../PosterCollage/PosterCollage';
 import {
+  Collage,
   DeleteButton,
   Frame,
   Glyph,
@@ -33,7 +33,7 @@ export interface PlaylistCardProps {
 
 /**
  * The **Playlist card** (`mol.PlaylistCard`): a playlist in the Playlists tab's
- * grid, at the Poster card's size, lift and focus: its **Poster collage**, or
+ * grid, at the Poster card's size, hover and focus: its **Poster collage**, or
  * the playlist's icon while it is empty, under the **Playlist tag**, and its
  * name over its meta line at the foot. Presentational. A `div` with the button
  * role, the `PosterCard` precedent. While `editing` it drops all of that and
@@ -72,7 +72,7 @@ export function PlaylistCard({
             <PlaylistIcon size={44} />
           </Glyph>
         ) : (
-          <PosterCollage tiles={collage} lazy />
+          <Collage tiles={collage} lazy $editing={editing} />
         )}
         <Scrim />
         <TagCorner>

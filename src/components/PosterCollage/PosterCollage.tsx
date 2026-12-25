@@ -8,6 +8,8 @@ export interface PosterCollageProps {
   tiles: PosterCollageTile[];
   /** Each poster is a **Lazy poster**: a card in a long grid sets it. */
   lazy?: boolean;
+  /** Set by `styled(PosterCollage)`: how a card zooms it. */
+  className?: string;
 }
 
 /**
@@ -16,9 +18,13 @@ export interface PosterCollageProps {
  * its **Gradient fallback**, without the Wordmark. Decorative: the card it
  * stands on is named.
  */
-export function PosterCollage({ tiles, lazy = false }: PosterCollageProps) {
+export function PosterCollage({
+  tiles,
+  lazy = false,
+  className,
+}: PosterCollageProps) {
   return (
-    <Root $count={tiles.length}>
+    <Root className={className} $count={tiles.length}>
       {tiles.map((tile, index) => (
         <Tile key={index} $index={index} $count={tiles.length}>
           <TilePoster tile={tile} lazy={lazy} />

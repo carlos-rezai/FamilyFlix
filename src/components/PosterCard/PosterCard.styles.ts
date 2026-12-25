@@ -1,22 +1,23 @@
 import styled from 'styled-components';
 
-import { IconButton } from '@/primitives';
+import { Artwork, IconButton } from '@/primitives';
 import {
-  cardFocus,
-  cardLift,
+  cardArt,
+  cardFrame,
+  cardRoot,
 } from '@/styles/interactionStates/interactionStates';
 
 /**
  * The focusable root carries the Card's keyboard outline, rounded to the
- * poster's radius; the lift is the tile's alone, so a pointer on the title
- * below does not raise the art.
+ * poster's radius. The poster and its art answer the whole root, so a pointer
+ * on the title below grows them too.
  */
 export const Root = styled.div`
   width: 100%;
   cursor: pointer;
   border-radius: ${({ theme }) => theme.radius.md};
 
-  ${cardFocus}
+  ${cardRoot}
 `;
 
 export const Poster = styled.div`
@@ -27,7 +28,11 @@ export const Poster = styled.div`
   overflow: hidden;
   border: 1px solid ${({ theme }) => theme.colors.borderSoft};
 
-  ${cardLift}
+  ${cardFrame(Root)}
+`;
+
+export const Art = styled(Artwork)`
+  ${cardArt(Root)}
 `;
 
 export const InnerBorder = styled.div`

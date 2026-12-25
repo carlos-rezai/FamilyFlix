@@ -1,9 +1,12 @@
 import styled, { css } from 'styled-components';
 
 import {
-  cardFocus,
-  cardLift,
+  cardArt,
+  cardFrame,
+  cardFrameRest,
+  cardRoot,
 } from '@/styles/interactionStates/interactionStates';
+import { PosterCollage } from '../PosterCollage/PosterCollage';
 
 export { CornerButton as DeleteButton, TagCorner } from '../cardCorner.styles';
 
@@ -12,13 +15,13 @@ export const Root = styled.div<{ $editing: boolean }>`
   cursor: ${({ $editing }) => ($editing ? 'default' : 'pointer')};
   border-radius: ${({ theme }) => theme.radius.md};
 
-  ${cardFocus}
+  ${cardRoot}
 `;
 
-/** The frame in the edit mode: the Card's rest, and no lift. */
+/** The frame in the edit mode: the Card's rest, and it stands still. */
 const inert = css`
   pointer-events: none;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  ${cardFrameRest}
 `;
 
 /** The Poster card's 2:3 frame. */
@@ -31,7 +34,12 @@ export const Frame = styled.div<{ $editing: boolean }>`
   background: ${({ theme }) => theme.colors.surface2};
   border: 1px solid ${({ theme }) => theme.colors.borderSoft};
 
-  ${({ $editing }) => ($editing ? inert : cardLift)}
+  ${({ $editing }) => ($editing ? inert : cardFrame(Root))}
+`;
+
+/** The collage, zoomed whole as the card's art. */
+export const Collage = styled(PosterCollage)<{ $editing: boolean }>`
+  ${({ $editing }) => !$editing && cardArt(Root)}
 `;
 
 export const Glyph = styled.div`

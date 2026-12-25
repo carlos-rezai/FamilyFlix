@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 
 import { ContinueCard, PosterCard } from '@/components';
@@ -120,7 +120,9 @@ export function CardCarousel(props: CardCarouselProps) {
     setCanRight(el.scrollLeft < max - EDGE_TOLERANCE);
   }, []);
 
-  useEffect(() => {
+  // Before the paint: a row that overflows keeps 10px more at its foot, which
+  // would otherwise arrive a frame late and push the rows below.
+  useLayoutEffect(() => {
     measure();
     // Cards settle a frame after mount (poster art, fonts), which changes the
     // overflow — re-measure once the browser has laid them out.
@@ -175,7 +177,11 @@ export function CardCarousel(props: CardCarouselProps) {
         </LeftArrow>
       ) : null}
 
-      <Scroller ref={scrollerRef} onScroll={measure}>
+      <Scroller
+        ref={scrollerRef}
+        $overflows={canLeft || canRight}
+        onScroll={measure}
+      >
         {props.variant === 'continue'
           ? props.items.map(({ movie, onOpen, onRemove }) =>
               tile(

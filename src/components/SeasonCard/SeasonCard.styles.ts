@@ -1,8 +1,8 @@
 import styled from 'styled-components';
 
 import {
-  cardFocus,
-  cardLift,
+  cardFrame,
+  cardRoot,
 } from '@/styles/interactionStates/interactionStates';
 
 /**
@@ -19,10 +19,10 @@ export const Root = styled.button`
   cursor: pointer;
   border-radius: ${({ theme }) => theme.radius.md};
 
-  ${cardFocus}
+  ${cardRoot}
 `;
 
-/** The 2:3 tile — the lift is its own, so the lines below do not raise it. */
+/** The 2:3 tile: it grows with the whole card, but its art does not zoom. */
 export const Tile = styled.span`
   position: relative;
   display: block;
@@ -32,7 +32,7 @@ export const Tile = styled.span`
   overflow: hidden;
   border: 1px solid ${({ theme }) => theme.colors.borderSoft};
 
-  ${cardLift}
+  ${cardFrame(Root)}
 `;
 
 export const Numeral = styled.span`

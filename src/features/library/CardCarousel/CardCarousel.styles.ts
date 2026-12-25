@@ -5,15 +5,28 @@ import { IconButton } from '@/primitives';
 /** The poster column width — `--card-w` in `docs/handoff/tokens.css`. */
 export const CARD_WIDTH = 210;
 
+/** `flow-root`, so the scroller's negative margins stay inside the row. */
 export const Root = styled.div`
   position: relative;
+  display: flow-root;
 `;
 
-export const Scroller = styled.div`
+/**
+ * The scroller clips what it holds, so it takes room above and below for a
+ * grown card and its shadow, and gives back all but the 4px and 24px the row
+ * keeps. That room lies over the heading above and the row below, so the
+ * scroller lets the pointer through and its items take it back, and no
+ * scrollbar is drawn at its foot; the scrollbar's 10px stay in a row that
+ * overflows.
+ */
+export const Scroller = styled.div<{ $overflows: boolean }>`
   display: flex;
   gap: ${({ theme }) => theme.space.s5};
   overflow-x: auto;
-  padding: ${({ theme }) => `4px ${theme.space.s6} ${theme.space.s5}`};
+  scrollbar-width: none;
+  padding: ${({ theme }) => `24px ${theme.space.s6} 72px`};
+  margin: ${({ $overflows }) => `-20px 0 ${$overflows ? '-38px' : '-48px'}`};
+  pointer-events: none;
   scroll-padding-left: ${({ theme }) => theme.space.s6};
   scroll-behavior: smooth;
 `;
@@ -21,6 +34,7 @@ export const Scroller = styled.div`
 export const Item = styled.div<{ $width: number }>`
   flex: 0 0 auto;
   width: ${({ $width }) => `${$width}px`};
+  pointer-events: auto;
 `;
 
 /**

@@ -1,7 +1,6 @@
 import type { MouseEvent } from 'react';
 
 import {
-  Artwork,
   StarRating,
   StatusBadge,
   MetaTag,
@@ -15,6 +14,7 @@ import { openOnKey, stopActivationKey, tmdbMarks } from '@/utils';
 import {
   Root,
   Poster,
+  Art,
   InnerBorder,
   FavoriteButton,
   TitleOverlay,
@@ -86,7 +86,7 @@ export function PosterCard({
       onFocus={onWarm}
     >
       <Poster>
-        <Artwork
+        <Art
           url={posterUrl}
           poster
           image

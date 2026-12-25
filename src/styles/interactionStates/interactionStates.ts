@@ -48,14 +48,13 @@ export function controlStates(pressTransform: string) {
 }
 
 /**
- * The **Card** vocabulary (`COMPONENT-SPEC.md` §2a), the half that goes on the
- * tile: a Card signals with elevation, never with colour, so this recolours no
+ * The lift of the two rows, the **Episode row** and the playlist's; the cards
+ * are on `cardRoot`, `cardFrame` and `cardArt` below. A row signals with elevation, never with colour, so this recolours no
  * fill. It rests on a shadow, lifts 4px on hover with a deeper one and the
  * `accentLine` edge, and settles to `-1px` on press — in 70ms, faster than the
  * lift, the one place 70ms is spelled.
  *
- * The lift is the tile's own `:hover`, never an ancestor's: the prototype
- * lifts the art and not the title under it.
+ * The lift is the row's own `:hover`.
  */
 export const cardLift = css`
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
@@ -80,7 +79,7 @@ export const cardLift = css`
 `;
 
 /**
- * The Card vocabulary's other half, on the focusable root: a 2px `focusRing`
+ * The Card vocabulary's keyboard outline, on the focusable root: a 2px `focusRing`
  * outline 4px clear of the artwork, under `:focus-visible` only. The radius is
  * the caller's — the outline follows whatever the root rounds to.
  */
@@ -88,5 +87,113 @@ export const cardFocus = css`
   &:focus-visible {
     outline: 2px solid ${({ theme }) => theme.colors.focusRing};
     outline-offset: 4px;
+  }
+`;
+
+/** A card's root, as the fragments below name it: any styled component. */
+interface CardRoot {
+  styledComponentId: string;
+}
+
+/** The root pointed at, or reached by the keyboard. */
+const raised = ({ styledComponentId: id }: CardRoot) =>
+  `.${id}:hover &, .${id}:focus-visible &`;
+
+/**
+ * The **Card** vocabulary's root (`.ff-card` in `docs/handoff/tokens.css`):
+ * what is pointed at, focused and pressed. The frame and the art answer it, so
+ * a pointer on the title under a poster grows the poster too. It carries the
+ * keyboard outline, and is drawn over its neighbours while it is raised.
+ */
+export const cardRoot = css`
+  position: relative;
+  -webkit-tap-highlight-color: transparent;
+
+  ${cardFocus}
+
+  @media (hover: hover) {
+    &:hover,
+    &:focus-visible {
+      z-index: 2;
+    }
+  }
+`;
+
+/**
+ * A card's frame at rest, its sheen unlit. Alone, it is the frame of a card in
+ * an edit mode, which stands still while its round buttons answer.
+ */
+export const cardFrameRest = css`
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  transition:
+    transform ${({ theme }) => theme.motion.durHover}
+      ${({ theme }) => theme.motion.easeOut},
+    box-shadow ${({ theme }) => theme.motion.durHover}
+      ${({ theme }) => theme.motion.easeOut};
+  backface-visibility: hidden;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    background: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.09) 0%,
+      rgba(255, 255, 255, 0) 45%
+    );
+    transition: opacity ${({ theme }) => theme.motion.durHover}
+      ${({ theme }) => theme.motion.easeOut};
+  }
+`;
+
+/**
+ * The frame of the card rooted at `root`: it grows under a sheen, a deeper
+ * shadow and an accent ring where the pointer can hover, and sinks under any
+ * press, which is written last because a press is also a hover. Under reduced
+ * motion it neither grows nor sinks; the shadow and the sheen still change.
+ */
+export const cardFrame = (root: CardRoot) => css`
+  ${cardFrameRest}
+
+  @media (hover: hover) {
+    ${raised(root)} {
+      box-shadow:
+        0 24px 48px -12px rgba(0, 0, 0, 0.75),
+        0 0 0 1px ${({ theme }) => theme.colors.accentLine};
+
+      &::after {
+        opacity: 1;
+      }
+    }
+  }
+
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    ${raised(root)} {
+      transform: scale(1.035);
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .${root.styledComponentId}:active & {
+      transform: scale(0.985);
+      transition-duration: ${({ theme }) => theme.motion.durInstant};
+    }
+  }
+`;
+
+/**
+ * The art inside that frame, which zooms slower than the frame grows: the one
+ * place 600ms is spelled. A **Season card** leaves it out.
+ */
+export const cardArt = (root: CardRoot) => css`
+  transition: transform 600ms ${({ theme }) => theme.motion.easeOut};
+
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    ${raised(root)} {
+      transform: scale(1.07);
+    }
   }
 `;

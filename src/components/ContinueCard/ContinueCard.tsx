@@ -5,11 +5,11 @@ import type { ContinueCardMovie } from '@/types';
 import { useImageFallback } from '@/hooks/useImageFallback/useImageFallback';
 import { openOnKey, stopHeldKey } from '@/utils';
 import { PlaylistTag } from '../PlaylistTag/PlaylistTag';
-import { PosterCollage } from '../PosterCollage/PosterCollage';
 import {
   Root,
   Tile,
   Art,
+  Collage,
   Scrim,
   TagCorner,
   TextWrap,
@@ -88,6 +88,7 @@ export function ContinueCard({
       <Tile $editing={editing}>
         {collage === undefined ? (
           <Art
+            $editing={editing}
             url={posterUrl}
             poster
             image
@@ -96,7 +97,7 @@ export function ContinueCard({
             onError={onError}
           />
         ) : (
-          <PosterCollage tiles={collage} />
+          <Collage tiles={collage} $editing={editing} />
         )}
         <Scrim />
         {collage !== undefined && (

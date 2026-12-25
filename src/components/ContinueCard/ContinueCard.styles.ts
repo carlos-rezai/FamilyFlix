@@ -2,34 +2,36 @@ import styled, { css } from 'styled-components';
 
 import { Artwork } from '@/primitives';
 import {
-  cardFocus,
-  cardLift,
+  cardArt,
+  cardFrame,
+  cardFrameRest,
+  cardRoot,
 } from '@/styles/interactionStates/interactionStates';
+import { PosterCollage } from '../PosterCollage/PosterCollage';
 
 /** _Remove_ stands in the play badge's place, at its size. */
 export { CornerButton as RemoveButton, TagCorner } from '../cardCorner.styles';
 
 /**
  * The focusable root carries the Card's keyboard outline, rounded to the
- * tile's radius; the lift is the tile's, so the card signals with elevation
- * and never fades.
+ * tile's radius. The tile and its art answer the whole root.
  */
 export const Root = styled.div<{ $editing: boolean }>`
   width: 100%;
   cursor: ${({ $editing }) => ($editing ? 'default' : 'pointer')};
   border-radius: ${({ theme }) => theme.radius.md};
 
-  ${cardFocus}
+  ${cardRoot}
 `;
 
 /**
- * The tile while its row is edited: the Card's rest and nothing more. The lift
+ * The tile while its row is edited: the Card's rest and nothing more. The hover
  * is left out rather than only starved of the pointer, because hovering
  * _Remove_, which takes one, is also a hover on the tile around it.
  */
 const inert = css`
   pointer-events: none;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  ${cardFrameRest}
 `;
 
 export const Tile = styled.div<{ $editing: boolean }>`
@@ -40,7 +42,7 @@ export const Tile = styled.div<{ $editing: boolean }>`
   overflow: hidden;
   border: 1px solid ${({ theme }) => theme.colors.borderSoft};
 
-  ${({ $editing }) => ($editing ? inert : cardLift)}
+  ${({ $editing }) => ($editing ? inert : cardFrame(Root))}
 `;
 
 export const Scrim = styled.div`
@@ -108,8 +110,15 @@ export const PlayBadge = styled.div`
  * upper-middle band, where a title's faces and lettering usually sit. Only the
  * anchor moves — the cover is `Artwork`'s, for every caller.
  */
-export const Art = styled(Artwork)`
+export const Art = styled(Artwork)<{ $editing: boolean }>`
+  ${({ $editing }) => !$editing && cardArt(Root)}
+
   & > img {
     object-position: center 25%;
   }
+`;
+
+/** A started playlist's collage, zoomed whole as the poster is. */
+export const Collage = styled(PosterCollage)<{ $editing: boolean }>`
+  ${({ $editing }) => !$editing && cardArt(Root)}
 `;
