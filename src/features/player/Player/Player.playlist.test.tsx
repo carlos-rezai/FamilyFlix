@@ -58,6 +58,11 @@ import {
   paintedBackgrounds,
   paintedColour,
 } from '@/test-support/paintedBackgrounds/paintedBackgrounds';
+import {
+  moveTo,
+  runningOn as runningIn,
+  settle,
+} from '@/test-support/playerPicture/playerPicture';
 import { stubMediaElement } from '@/test-support/stubMediaElement/stubMediaElement';
 import { gradientFromId } from '@/utils';
 
@@ -234,26 +239,9 @@ function renderOver(playlistPage: ReactNode, ...entries: Entry[]) {
 
 const picture = () => screen.getByTestId('screen').querySelector('video');
 
-/** Let whatever is in flight settle. */
-async function settle() {
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 0));
-  });
-}
-
 /** The picture once it points at `stream` and is running. */
-async function runningOn(stream: string): Promise<HTMLVideoElement> {
-  const video = await waitFor(() => {
-    const found = picture();
-    if (found === null || found.getAttribute('src') !== stream) {
-      throw new Error(`no picture on ${stream}`);
-    }
-    expect(found.paused).toBe(false);
-    return found;
-  });
-  await settle();
-  return video;
-}
+const runningOn = (stream: string): Promise<HTMLVideoElement> =>
+  runningIn(screen.getByTestId('screen'), stream);
 
 const HEAT_STREAM = '/api/movies/heat/stream';
 const RONIN_STREAM = '/api/movies/ronin/stream';
@@ -280,11 +268,6 @@ function emit(video: HTMLVideoElement, type: string) {
   act(() => {
     video.dispatchEvent(new Event(type));
   });
-}
-
-function moveTo(video: HTMLVideoElement, seconds: number) {
-  video.currentTime = seconds;
-  emit(video, 'timeupdate');
 }
 
 /** The file on screen runs out. */

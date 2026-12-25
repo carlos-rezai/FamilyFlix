@@ -37,6 +37,11 @@ import {
   makeSeriesDetail,
 } from '@/test-support/makeSeriesDetail/makeSeriesDetail';
 import { makeSettings } from '@/test-support/makeSettings/makeSettings';
+import {
+  moveTo,
+  runningOn,
+  settle,
+} from '@/test-support/playerPicture/playerPicture';
 import { stubMediaElement } from '@/test-support/stubMediaElement/stubMediaElement';
 
 /**
@@ -154,39 +159,6 @@ function renderScreen(path = '/episode/s1e1/play') {
       </SnackbarProvider>
     </ThemeProvider>
   );
-}
-
-/** The picture once it points at `stream` and is running. */
-async function runningOn(
-  container: HTMLElement,
-  stream: string
-): Promise<HTMLVideoElement> {
-  const video = await waitFor(() => {
-    const found = container.querySelector('video');
-    if (found === null || found.getAttribute('src') !== stream) {
-      throw new Error(`no picture on ${stream}`);
-    }
-    expect(found.paused).toBe(false);
-    return found;
-  });
-  // The element runs before the screen has heard it: a move made in between
-  // would be where the film started playing, and nothing to write.
-  await settle();
-  return video;
-}
-
-function moveTo(video: HTMLVideoElement, seconds: number) {
-  video.currentTime = seconds;
-  act(() => {
-    video.dispatchEvent(new Event('timeupdate'));
-  });
-}
-
-/** Let whatever is in flight settle. */
-async function settle() {
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 0));
-  });
 }
 
 /** An answer held until the test lands it. */
