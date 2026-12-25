@@ -986,3 +986,169 @@ describe('DisplaySection: Half-star rating filter, the row', () => {
     }
   );
 });
+
+/**
+ * 92, Moving backdrop, Phase 2 (issue #892).
+ *
+ * _Moving backdrop_, the row after _Half-star rating filter_ and before
+ * _Start on_, on the same `Row` furniture: its title, its line, and a
+ * `Toggle` named for the title, reading and writing `movingBackdrop` through
+ * `useDisplayPreference`. The whole row is not drawn until the read lands; a
+ * press saves the flipped value, with no snackbar on either outcome.
+ */
+const MOVING_ROUTE = '/api/settings/moving-backdrop';
+const MOVING_TITLE = 'Moving backdrop';
+const MOVING_LINE =
+  'Play a short, silent clip from the movie or show behind its page. FamilyFlix makes the clips little by little in the background and keeps them in its media folder, about 1 MB each. Off, the page shows its picture.';
+
+/** A household whose _Moving backdrop_ reads `on`. */
+const withMovingBackdrop = (on: boolean): Settings =>
+  makeSettings({ movingBackdrop: on });
+
+/**
+ * Wraps the shared stub so the moving-backdrop route keeps what it is sent
+ * (and the next read answers it), or refuses.
+ */
+function answerMovingBackdrop(outcome: 'keep' | 'refuse') {
+  const base = fetchMock.getMockImplementation();
+  fetchMock.mockImplementation((input, init) => {
+    const url = String(input);
+    if (url === MOVING_ROUTE && init?.method === 'POST') {
+      if (outcome === 'refuse') {
+        return Promise.resolve(serverErrorResponse());
+      }
+      const { value } = JSON.parse(String(init.body)) as { value: boolean };
+      if (settingsRead !== 'held') {
+        settingsRead = { ...settingsRead, movingBackdrop: value };
+      }
+      return Promise.resolve(okResponse({ value }));
+    }
+    return base
+      ? base(input, init)
+      : Promise.reject(new Error(`Unexpected request: ${url}`));
+  });
+}
+
+/** The posts issued to the moving-backdrop route so far. */
+function postedMovingValues(): unknown[] {
+  return fetchMock.mock.calls
+    .filter(
+      ([input, init]) =>
+        String(input) === MOVING_ROUTE && init?.method === 'POST'
+    )
+    .map(
+      ([, init]) => (JSON.parse(String(init?.body)) as { value: unknown }).value
+    );
+}
+
+const movingToggle = () => screen.findByRole('switch', { name: MOVING_TITLE });
+
+describe('DisplaySection: Moving backdrop, the row', () => {
+  it('is absent while the read is pending, and drawn once it lands', async () => {
+    let land: (response: Response) => void = () => undefined;
+    const read = new Promise<Response>((resolve) => {
+      land = resolve;
+    });
+    const base = fetchMock.getMockImplementation();
+    fetchMock.mockImplementation((input, init) =>
+      String(input) === SETTINGS_ROUTE
+        ? read
+        : base
+          ? base(input, init)
+          : Promise.reject(new Error(`Unexpected request: ${String(input)}`))
+    );
+    renderSection();
+
+    expect(screen.queryByText(MOVING_TITLE)).toBeNull();
+    expect(screen.queryByText(MOVING_LINE)).toBeNull();
+    expect(screen.queryByRole('switch', { name: MOVING_TITLE })).toBeNull();
+
+    land(okResponse(withMovingBackdrop(false)));
+
+    expect(await movingToggle()).toBeDefined();
+    expect(screen.getByText(MOVING_TITLE)).toBeDefined();
+  });
+
+  it('draws its title and line, verbatim, after Half-star rating filter and before Start on', async () => {
+    settingsRead = withMovingBackdrop(false);
+    renderSection();
+
+    const title = await screen.findByText(MOVING_TITLE);
+    const line = screen.getByText(MOVING_LINE);
+    const half = screen.getByText(HALF_LINE);
+    const start = screen.getByText(START_TITLE);
+
+    expect(comesBefore(half, title)).toBe(true);
+    expect(comesBefore(title, line)).toBe(true);
+    expect(comesBefore(line, start)).toBe(true);
+  });
+
+  it('draws the title on the same row furniture as the other rows', async () => {
+    settingsRead = withMovingBackdrop(false);
+    renderSection();
+
+    const title = await screen.findByText(MOVING_TITLE);
+    const half = screen.getByText(HALF_TITLE);
+
+    expect(title.tagName).toBe(half.tagName);
+    expect(title.className).toBe(half.className);
+  });
+
+  it.each([true, false])('reflects the stored value, %s', async (on) => {
+    settingsRead = withMovingBackdrop(on);
+    renderSection();
+
+    expect((await movingToggle()).getAttribute('aria-checked')).toBe(
+      String(on)
+    );
+  });
+
+  it('saves true when pressed from off, and to no other route', async () => {
+    settingsRead = withMovingBackdrop(false);
+    answerMovingBackdrop('keep');
+    const user = userEvent.setup();
+    renderSection();
+
+    await user.click(await movingToggle());
+
+    expect((await movingToggle()).getAttribute('aria-checked')).toBe('true');
+    await waitFor(() => expect(postedMovingValues()).toEqual([true]));
+    expect(postedLeadValues()).toEqual([]);
+    expect(postedQualityValues()).toEqual([]);
+    expect(postedTmdbValues()).toEqual([]);
+    expect(postedValues()).toEqual([]);
+  });
+
+  it('saves false when pressed from on', async () => {
+    settingsRead = withMovingBackdrop(true);
+    answerMovingBackdrop('keep');
+    const user = userEvent.setup();
+    renderSection();
+
+    await user.click(await movingToggle());
+
+    expect((await movingToggle()).getAttribute('aria-checked')).toBe('false');
+    await waitFor(() => expect(postedMovingValues()).toEqual([false]));
+  });
+
+  it.each(['keep', 'refuse'] as const)(
+    'shows no snackbar when the save is answered %s',
+    async (outcome) => {
+      settingsRead = withMovingBackdrop(false);
+      answerMovingBackdrop(outcome);
+      const user = userEvent.setup();
+      renderSection();
+
+      await user.click(await movingToggle());
+      await waitFor(() => expect(postedMovingValues()).toEqual([true]));
+      await waitFor(async () =>
+        expect((await movingToggle()).getAttribute('aria-checked')).toBe(
+          outcome === 'keep' ? 'true' : 'false'
+        )
+      );
+
+      expect(screen.queryByRole('status')).toBeNull();
+      expect(screen.queryByRole('alert')).toBeNull();
+    }
+  );
+});

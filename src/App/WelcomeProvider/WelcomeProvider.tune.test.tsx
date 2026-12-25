@@ -24,7 +24,7 @@ import {
 } from '@/test-support/stubAudioContext/stubAudioContext';
 
 import { INTRO_CUE } from '@/App/welcomeScore/welcomeScore';
-import { REDUCED_MOTION_QUERY } from '@/App/WelcomeSplash/WelcomeSplash';
+import { REDUCED_MOTION_QUERY } from '@/utils';
 
 import { WelcomeProvider } from './WelcomeProvider';
 

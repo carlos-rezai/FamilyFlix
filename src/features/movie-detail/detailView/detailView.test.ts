@@ -308,6 +308,25 @@ describe('detailView — artwork and the gradient fallback', () => {
     expect(vm.backdropUrl).toContain('/api/images/abc/backdrop.jpg');
   });
 
+  // 92, Moving backdrop (issue #892): the clip is served by the images route.
+  it('resolves a Backdrop clip path through the image route', () => {
+    const vm = detailView(
+      makeMovie({ backdropClipPath: 'abc/backdrop.clip.mp4' }),
+      false
+    );
+
+    expect(vm.backdropClipUrl).toBe('/api/images/abc/backdrop.clip.mp4');
+  });
+
+  it.each([null, undefined])(
+    'reports no clip when the read carries %s',
+    (backdropClipPath) => {
+      const vm = detailView(makeMovie({ backdropClipPath }), false);
+
+      expect(vm.backdropClipUrl).toBeNull();
+    }
+  );
+
   it('reports no artwork when the record carries neither path', () => {
     const vm = detailView(
       makeMovie({ posterPath: null, backdropPath: null }),

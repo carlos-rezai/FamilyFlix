@@ -20,6 +20,8 @@ const API_KEYS: Array<keyof DisplayPreferenceApi> = [
   'setLeadGenreOnly',
   'halfStarBands',
   'setHalfStarBands',
+  'movingBackdrop',
+  'setMovingBackdrop',
   'startTab',
   'setStartTab',
   'movieRowView',
@@ -43,6 +45,7 @@ describe('makeDisplayPreferenceApi: the blank state', () => {
     expect(api.qualityTags).toBeNull();
     expect(api.leadGenreOnly).toBeNull();
     expect(api.halfStarBands).toBeNull();
+    expect(api.movingBackdrop).toBeNull();
     expect(api.startTab).toBeNull();
     expect(api.movieRowView).toBeNull();
     expect(api.seriesRowView).toBeNull();
@@ -54,6 +57,7 @@ describe('makeDisplayPreferenceApi: the blank state', () => {
     await expect(api.setUltrawideMargins(true)).resolves.toBeUndefined();
     await expect(api.setTmdbRatings(true)).resolves.toBeUndefined();
     await expect(api.setQualityTags(true)).resolves.toBeUndefined();
+    await expect(api.setMovingBackdrop(true)).resolves.toBeUndefined();
     await expect(api.setStartTab('series')).resolves.toBeUndefined();
     await expect(api.setMovieRowView('all')).resolves.toBeUndefined();
     await expect(api.setSeriesRowView('genre')).resolves.toBeUndefined();
