@@ -232,11 +232,12 @@ describe('GlobalStyle: the shared arrivals', () => {
     expect(frame(name, 'to')).toEqual(['opacity:1', 'transform:none']);
   });
 
-  /** The exits (issues #904 and #905): each arrival's own frames, the other way round. */
+  /** The exits (issues #904 to #906): each arrival's own frames, the other way round. */
   it.each([
     ['a scrim', 'ffFadeOut', 'ffFade'],
     ['a dialog', 'ffPopOut', 'ffPop'],
     ['a menu', 'ffMenuOut', 'ffMenu'],
+    ['a snackbar', 'ffSnackOut', 'ffSnackIn'],
   ])('takes %s back the way it came', (_what, exit, arrival) => {
     expect(frame(exit, 'from')).toEqual(frame(arrival, 'to'));
     expect(frame(exit, 'to')).toEqual(frame(arrival, 'from'));
@@ -251,6 +252,7 @@ describe('GlobalStyle: the shared arrivals', () => {
     'ffFadeOut',
     'ffPopOut',
     'ffMenuOut',
+    'ffSnackOut',
   ])('defines %s here and nowhere else', (name) => {
     expect(
       shippingSourcesMatching('src', new RegExp(`@keyframes\\s+${name}\\b`))

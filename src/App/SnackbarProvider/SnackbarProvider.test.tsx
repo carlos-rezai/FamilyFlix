@@ -54,6 +54,9 @@ import { makeDisplayPreferenceApi } from '@/test-support/makeDisplayPreferenceAp
 const FIVE_SECONDS = 5_000;
 const WELL_BEYOND = 10 * 60_000;
 
+/** A notice taken off is drawn for its **Exit** first (issue #906). */
+const HOLD = parseFloat(theme.motion.durFast);
+
 const SAVED: SnackbarNotice = { variant: 'success', message: 'Saved.' };
 const REFUSED: SnackbarNotice = {
   variant: 'error',
@@ -205,6 +208,7 @@ describe('SnackbarProvider — the 5s rule', () => {
 
     elapse(FIVE_SECONDS);
 
+    elapse(HOLD);
     expect(screen.queryByText('Saved.')).toBeNull();
     expect(cards()).toHaveLength(0);
   });
@@ -216,10 +220,12 @@ describe('SnackbarProvider — the 5s rule', () => {
     raise(REFUSED);
 
     elapse(2_000);
+    elapse(HOLD);
     expect(screen.queryByText('Saved.')).toBeNull();
     expect(screen.getByText('The folder is read-only.')).toBeDefined();
 
     elapse(3_000);
+    elapse(HOLD);
     expect(screen.queryByText('The folder is read-only.')).toBeNull();
   });
 });
@@ -231,6 +237,7 @@ describe('SnackbarProvider — taking a notice off early', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
 
+    elapse(HOLD);
     expect(screen.queryByText('Saved.')).toBeNull();
     expect(cards()).toHaveLength(0);
   });
@@ -244,6 +251,7 @@ describe('SnackbarProvider — taking a notice off early', () => {
       within(cardSaying('Saved.')).getByRole('button', { name: 'Dismiss' })
     );
 
+    elapse(HOLD);
     expect(screen.queryByText('Saved.')).toBeNull();
     expect(screen.getByText('The folder is read-only.')).toBeDefined();
   });
@@ -257,6 +265,7 @@ describe('SnackbarProvider — taking a notice off early', () => {
       api.dismiss(id);
     });
 
+    elapse(HOLD);
     expect(screen.queryByText('Saved.')).toBeNull();
     expect(screen.getByText('The folder is read-only.')).toBeDefined();
   });
@@ -337,6 +346,7 @@ describe('SnackbarProvider — the queue', () => {
       api.dismiss(first);
     });
 
+    elapse(HOLD);
     expect(screen.getAllByText('Saved.')).toHaveLength(1);
   });
 
@@ -371,6 +381,7 @@ describe('SnackbarProvider — the timers', () => {
       api.dismiss(id);
     });
 
+    elapse(HOLD);
     expect(vi.getTimerCount()).toBe(0);
   });
 });
@@ -413,6 +424,7 @@ describe('SnackbarProvider — an actionable notice persists', () => {
 
     elapse(FIVE_SECONDS);
 
+    elapse(HOLD);
     expect(screen.queryByText('Saved.')).toBeNull();
     expect(screen.getByText(OFFER_MESSAGE)).toBeDefined();
     expect(cards()).toHaveLength(1);
@@ -438,6 +450,7 @@ describe('SnackbarProvider — an actionable notice persists', () => {
     expect(screen.getByText('Hurried')).toBeDefined();
 
     elapse(FIVE_SECONDS - 100);
+    elapse(HOLD);
     expect(screen.queryByText('Hurried')).toBeNull();
     expect(screen.getByText(OFFER_MESSAGE)).toBeDefined();
     expect(
@@ -470,7 +483,7 @@ describe('SnackbarProvider — pressing the action', () => {
     );
   }
 
-  it('takes its own notice off first, then runs onClick: gone by the time the effect shows', () => {
+  it('takes its own notice off first, then runs onClick: out of the queue by the time the effect shows', () => {
     renderInstaller();
     const onClick = vi.fn(() => install());
     raise(offer(onClick));
@@ -479,6 +492,7 @@ describe('SnackbarProvider — pressing the action', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Update now' }));
 
     expect(screen.getByText('Installing and restarting…')).toBeDefined();
+    elapse(HOLD);
     expect(screen.queryByText(OFFER_MESSAGE)).toBeNull();
     expect(cards()).toHaveLength(0);
     expect(onClick).toHaveBeenCalledTimes(1);
@@ -497,6 +511,7 @@ describe('SnackbarProvider — pressing the action', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Update now' }));
 
+    elapse(HOLD);
     expect(screen.queryByText(OFFER_MESSAGE)).toBeNull();
     expect(screen.getByText('Another offer.')).toBeDefined();
     expect(onClick).toHaveBeenCalledTimes(1);
@@ -516,6 +531,7 @@ describe('SnackbarProvider — taking an actionable notice off', () => {
       })
     );
 
+    elapse(HOLD);
     expect(screen.queryByText(OFFER_MESSAGE)).toBeNull();
     expect(cards()).toHaveLength(0);
     elapse(WELL_BEYOND);
@@ -533,6 +549,7 @@ describe('SnackbarProvider — taking an actionable notice off', () => {
       api.dismiss(id);
     });
 
+    elapse(HOLD);
     expect(screen.queryByText(OFFER_MESSAGE)).toBeNull();
     expect(cards()).toHaveLength(0);
     expect(onClick).not.toHaveBeenCalled();
@@ -548,6 +565,7 @@ describe('SnackbarProvider — taking an actionable notice off', () => {
       action: { label: 'Later', onClick: () => undefined },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Update now' }));
+    elapse(HOLD);
     expect(screen.queryByText(OFFER_MESSAGE)).toBeNull();
     expect(cards()).toHaveLength(1);
 
@@ -689,6 +707,7 @@ describe('SnackbarProvider — above the route table', () => {
 
     elapse(FIVE_SECONDS);
 
+    elapse(HOLD);
     expect(screen.queryByText('Saved.')).toBeNull();
   });
 });
