@@ -1,5 +1,7 @@
 import styled from 'styled-components';
 
+import type { ClipPlayback } from '@/hooks/useClipPlayback/useClipPlayback';
+
 /**
  * The art layer, pinned to the top of the page's scroller and a full viewport
  * tall; the negative margin gives its height back, so the content scrolls up
@@ -17,18 +19,38 @@ export const ArtArea = styled.div`
 `;
 
 /**
- * The **Backdrop clip**, covering the still: unseen until it plays, then faded
- * in over it.
+ * The page's first screenful, as tall as the art layer but scrolling away with
+ * the page, which the pinned layer never does: what says whether a **Backdrop
+ * clip** can be seen. It paints nothing.
  */
-export const Clip = styled.video<{ $playing: boolean }>`
+export const Marker = styled.div`
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 100vh;
+  pointer-events: none;
+`;
+
+/** How long a **Settled clip** takes to fade out; no other motion is as slow. */
+const SETTLE = '1600ms';
+
+/**
+ * The **Backdrop clip**, covering the still: unseen until it plays, faded in
+ * over it by the **Clip reveal**, and out again once it has settled.
+ */
+export const Clip = styled.video<{ $phase: ClipPlayback['phase'] }>`
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  opacity: ${({ $playing }) => ($playing ? 1 : 0)};
+  opacity: ${({ $phase }) => ($phase === 'shown' ? 1 : 0)};
   transition: opacity
-    ${({ theme }) => `${theme.motion.durSlow} ${theme.motion.easeOut}`};
+    ${({ $phase, theme: { motion } }) =>
+      $phase === 'settled'
+        ? `${SETTLE} ${motion.easeInOut}`
+        : `${motion.durReveal} ${motion.easeOut}`};
 `;
 
 /**
