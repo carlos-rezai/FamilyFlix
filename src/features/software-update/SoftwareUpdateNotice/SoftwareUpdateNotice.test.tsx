@@ -1,6 +1,6 @@
 import { StrictMode, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ThemeProvider } from 'styled-components';
 
@@ -191,7 +191,7 @@ describe('SoftwareUpdateNotice — the offer', () => {
     act(() => bridge.emit(INSTALLING));
     await settle();
 
-    expect(offers()).toHaveLength(0);
+    await waitFor(() => expect(offers()).toHaveLength(0));
   });
 
   it('retracts it under StrictMode too', async () => {
@@ -202,7 +202,7 @@ describe('SoftwareUpdateNotice — the offer', () => {
     act(() => bridge.emit(INSTALLING));
     await settle();
 
-    expect(offers()).toHaveLength(0);
+    await waitFor(() => expect(offers()).toHaveLength(0));
   });
 });
 

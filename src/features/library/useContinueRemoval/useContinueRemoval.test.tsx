@@ -1,5 +1,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { ThemeProvider } from 'styled-components';
 
 import {
@@ -18,6 +25,9 @@ import { makeContinueCardMovie } from '@/test-support/makeContinueCardMovie/make
  * it last read, the save and the reload; the hook answers the cards still in
  * the row and raises its notices on the real **Snackbar stack**.
  */
+
+/** A notice taken off is drawn for its **Exit** first (issue #906). */
+const HOLD = parseFloat(theme.motion.durFast);
 
 const [A, B, C] = [
   { id: 'a', title: 'Alpha' },
@@ -236,7 +246,7 @@ describe('useContinueRemoval: the notice', () => {
 
     fireEvent.click(onNotice('Alpha', 'Dismiss'));
 
-    expect(notices()).toEqual([]);
+    await waitFor(() => expect(notices()).toEqual([]));
     expect(row.shown()).toEqual(['b']);
     expect(row.save).toHaveBeenCalledTimes(1);
     expect(row.reload).toHaveBeenCalledTimes(1);
@@ -251,7 +261,7 @@ describe('useContinueRemoval: Undo', () => {
     row.read([A, C]);
 
     fireEvent.click(onNotice('Bravo', 'Undo'));
-    expect(notices()).toEqual([]);
+    await waitFor(() => expect(notices()).toEqual([]));
     expect(row.save).toHaveBeenCalledTimes(2);
     expect(row.save).toHaveBeenLastCalledWith('b', false);
     expect(row.reload).toHaveBeenCalledTimes(1);
@@ -277,7 +287,7 @@ describe('useContinueRemoval: Undo', () => {
 
     expect(row.save).toHaveBeenLastCalledWith('a', false);
     expect(row.shown()).toEqual(['a', 'c']);
-    expect(notices()).toEqual([removedLine('Bravo')]);
+    await waitFor(() => expect(notices()).toEqual([removedLine('Bravo')]));
   });
 
   it('leaves the title out when refused, and raises and reads nothing', async () => {
@@ -316,6 +326,7 @@ describe('useContinueRemoval: the 7 seconds', () => {
     expect(notices()).toEqual([removedLine('Alpha'), removedLine('Bravo')]);
 
     await advanceClock(1);
+    await advanceClock(HOLD);
     expect(notices()).toEqual([removedLine('Bravo')]);
 
     await advanceClock(3_000);
@@ -334,6 +345,7 @@ describe('useContinueRemoval: the 7 seconds', () => {
 
     row.leave();
 
+    await advanceClock(HOLD);
     expect(notices()).toEqual([]);
     expect(vi.getTimerCount()).toBe(0);
   });

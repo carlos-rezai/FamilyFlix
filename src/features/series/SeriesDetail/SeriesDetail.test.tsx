@@ -776,7 +776,9 @@ describe('SeriesDetail: the Watched menu', () => {
     fireEvent.click(screen.getByRole('button', { name: /season 2/i }));
 
     expect(screen.getByRole('heading', { name: 'Season' })).toBeDefined();
-    expect(screen.queryByText('Marked 9 episodes watched.')).toBeNull();
+    await waitFor(() =>
+      expect(screen.queryByText('Marked 9 episodes watched.')).toBeNull()
+    );
   });
 });
 

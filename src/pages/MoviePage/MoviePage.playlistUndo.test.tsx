@@ -138,7 +138,7 @@ describe('MoviePage: Undo after a press on a playlist', () => {
       await press(second);
 
       expect(undos()).toEqual([]);
-      expect(screen.queryByText(firstWords)).toBeNull();
+      await waitFor(() => expect(screen.queryByText(firstWords)).toBeNull());
       await oneHeld();
       await api.acceptAll();
       expect(await screen.findByText(secondWords)).toBeDefined();
@@ -162,7 +162,7 @@ describe('MoviePage: Undo after a press on a playlist', () => {
     ).toBeDefined();
     expect(screen.getByRole('button', { name: 'Open' })).toBeDefined();
     expect(undos()).toEqual([]);
-    expect(screen.queryByText(ADDED)).toBeNull();
+    await waitFor(() => expect(screen.queryByText(ADDED)).toBeNull());
   });
 
   it('is offered for the last of two quick presses alone', async () => {

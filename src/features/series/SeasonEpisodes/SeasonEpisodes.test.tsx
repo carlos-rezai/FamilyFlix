@@ -1144,7 +1144,7 @@ describe('SeasonEpisodes: the Undo notice', () => {
 
     expect(screen.getByText('Resume · 11:00 of 44:00')).toBeDefined();
     expect(screen.getByText('3 watched')).toBeDefined();
-    expect(screen.queryByText(MARKED)).toBeNull();
+    await waitFor(() => expect(screen.queryByText(MARKED)).toBeNull());
     expect(writes()[1]).toEqual({
       url: '/api/series/harbor/watch-states',
       method: 'POST',
@@ -1157,7 +1157,7 @@ describe('SeasonEpisodes: the Undo notice', () => {
 
     fireEvent.click(notice.getByRole('button', { name: 'Dismiss' }));
 
-    expect(screen.queryByText(MARKED)).toBeNull();
+    await waitFor(() => expect(screen.queryByText(MARKED)).toBeNull());
     expect(watchedButtonOf('S02E04').getAttribute('aria-pressed')).toBe('true');
     expect(writes()).toHaveLength(1);
   });
@@ -1183,6 +1183,6 @@ describe('SeasonEpisodes: the Undo notice', () => {
     expect(
       await screen.findByRole('heading', { name: 'Series page' })
     ).toBeDefined();
-    expect(screen.queryByText(MARKED)).toBeNull();
+    await waitFor(() => expect(screen.queryByText(MARKED)).toBeNull());
   });
 });

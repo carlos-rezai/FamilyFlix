@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { ThemeProvider } from 'styled-components';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
@@ -78,6 +78,10 @@ async function loadMarked() {
   expect(screen.queryByText(MARKED)).not.toBeNull();
 }
 
+/** A notice taken off is drawn for its **Exit** first (issue #906). */
+const noticeLeft = () =>
+  waitFor(() => expect(screen.queryByText(MARKED)).toBeNull());
+
 function expectNoNotice() {
   expect(screen.queryByText(MARKED)).toBeNull();
   expect(shows('Undo')).toBe(false);
@@ -102,6 +106,7 @@ describe('MovieDetail: the check over a Resume position', () => {
 
     unmark();
     await answer(1, okResponse({ value: false }));
+    await noticeLeft();
     expectNoNotice();
 
     // The first mark spent the position, so this one has none to cost.
@@ -132,6 +137,7 @@ describe('MovieDetail: Undo on the check', () => {
 
     expect(shows(RESUME)).toBe(true);
     expect(shows('Mark as watched')).toBe(true);
+    await noticeLeft();
     expectNoNotice();
     const [input, init] = filmCalls()[2];
     expect(String(input)).toBe('/api/movies/m1/watch-state');
@@ -156,6 +162,7 @@ describe('MovieDetail: Undo on the check', () => {
     expect(shows('Play')).toBe(true);
     expect(shows(RESUME)).toBe(false);
     expect(shows('Mark as watched')).toBe(false);
+    await noticeLeft();
     expectNoNotice();
   });
 });
@@ -166,6 +173,7 @@ describe('MovieDetail: how a standing Undo ends', () => {
 
     unmark();
 
+    await noticeLeft();
     expectNoNotice();
   });
 
@@ -173,6 +181,7 @@ describe('MovieDetail: how a standing Undo ends', () => {
     await loadMarked();
     press('Undo');
     await answer(1, okResponse(OLD_STATE));
+    await noticeLeft();
 
     // Resume is back, so this mark costs a position, but it is answered late.
     mark();
@@ -189,6 +198,7 @@ describe('MovieDetail: how a standing Undo ends', () => {
     press('Play');
 
     expect(screen.queryByRole('heading', { name: 'Player' })).not.toBeNull();
+    await noticeLeft();
     expectNoNotice();
   });
 
@@ -197,6 +207,7 @@ describe('MovieDetail: how a standing Undo ends', () => {
 
     press('Dismiss');
 
+    await noticeLeft();
     expectNoNotice();
     expect(shows('Play')).toBe(true);
     expect(shows(RESUME)).toBe(false);

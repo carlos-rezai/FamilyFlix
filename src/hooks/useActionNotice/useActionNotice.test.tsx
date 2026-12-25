@@ -15,6 +15,9 @@ import { advanceClock } from '@/test-support/advanceClock/advanceClock';
  * proves the rest through it.
  */
 
+/** A notice taken off is drawn for its **Exit** first (issue #906). */
+const HOLD = parseFloat(theme.motion.durFast);
+
 type ActionNotice = ReturnType<typeof useActionNotice>;
 
 /** A screen that hands its hook out, so a test can hold it past the unmount. */
@@ -97,7 +100,7 @@ describe('useActionNotice', () => {
     expect(onAction).not.toHaveBeenCalled();
   });
 
-  it('runs the action once, and the notice and its timer are gone', () => {
+  it('runs the action once, and the notice and its timer are gone', async () => {
     const owners = renderOwners('Open');
     const onAction = vi.fn();
     owners.raise('Open', 'Added.', onAction);
@@ -105,6 +108,7 @@ describe('useActionNotice', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Open' }));
 
     expect(onAction).toHaveBeenCalledTimes(1);
+    await advanceClock(HOLD);
     expect(isUp('Added.')).toBe(false);
     expect(vi.getTimerCount()).toBe(0);
   });
@@ -118,11 +122,12 @@ describe('useActionNotice', () => {
     expect(isUp('Added.')).toBe(true);
 
     await advanceClock(1);
+    await advanceClock(HOLD);
     expect(isUp('Added.')).toBe(false);
     expect(onAction).not.toHaveBeenCalled();
   });
 
-  it('retracts its own notices and leaves another owner’s up', () => {
+  it('retracts its own notices and leaves another owner’s up', async () => {
     const owners = renderOwners('Open', 'Undo');
     owners.raise('Open', 'First.');
     owners.raise('Open', 'Second.');
@@ -130,16 +135,18 @@ describe('useActionNotice', () => {
 
     owners.retract('Open');
 
+    await advanceClock(HOLD);
     expect(isUp('First.')).toBe(false);
     expect(isUp('Second.')).toBe(false);
     expect(isUp('Removed.')).toBe(true);
   });
 
-  it('goes with its owner, timers too, and raises nothing afterwards', () => {
+  it('goes with its owner, timers too, and raises nothing afterwards', async () => {
     const owners = renderOwners('Open');
     owners.raise('Open', 'Added.');
 
     owners.leave();
+    await advanceClock(HOLD);
     expect(isUp('Added.')).toBe(false);
 
     owners.raise('Open', 'Too late.');

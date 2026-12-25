@@ -1,4 +1,4 @@
-import styled, { type DefaultTheme } from 'styled-components';
+import styled, { css, type DefaultTheme } from 'styled-components';
 
 /** The four **Snackbar variants** — the prototype's `variant` enum. */
 export type SnackbarVariant = 'info' | 'success' | 'warning' | 'error';
@@ -29,8 +29,10 @@ export function variantColour(
  * clipped so the accent bar keeps to the corner, entering on `ffSnackIn`
  * (the keyframes are `GlobalStyle`'s). The shadow is the prototype's literal
  * `rgba(0,0,0,.5)`; no token stands behind it.
+ *
+ * Leaving, it slides back the way it came, its last frame held until removed.
  */
-export const Card = styled.div`
+export const Card = styled.div<{ $leaving: boolean }>`
   position: relative;
   display: flex;
   align-items: flex-start;
@@ -45,6 +47,13 @@ export const Card = styled.div`
   overflow: hidden;
   animation: ffSnackIn ${({ theme }) => theme.motion.durSlow}
     ${({ theme }) => theme.motion.easeOut};
+
+  ${({ $leaving }) =>
+    $leaving &&
+    css`
+      animation: ffSnackOut ${({ theme }) => theme.motion.durFast}
+        ${({ theme }) => theme.motion.easeIn} forwards;
+    `}
 `;
 
 /** The 4px accent bar down the card's left edge, in the variant's colour. */

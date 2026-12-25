@@ -366,7 +366,9 @@ describe('PlaylistPage: Add N titles', () => {
     await pressAdd('Add 1 title');
 
     expect(await screen.findByText('Added 1 title to “Friday”.')).toBeDefined();
-    expect(screen.queryByText('Added 2 titles to “Friday”.')).toBeNull();
+    await waitFor(() =>
+      expect(screen.queryByText('Added 2 titles to “Friday”.')).toBeNull()
+    );
     expect(undos()).toHaveLength(1);
     expect(stored()).toEqual([JAWS, series('lost'), HEAT]);
   });

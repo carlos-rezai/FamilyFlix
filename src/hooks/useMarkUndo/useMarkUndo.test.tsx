@@ -1,6 +1,12 @@
 import { useEffect } from 'react';
 import { describe, it, expect, vi } from 'vitest';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { ThemeProvider } from 'styled-components';
 
 import { SnackbarProvider } from '@/App/SnackbarProvider/SnackbarProvider';
@@ -85,7 +91,7 @@ describe('useMarkUndo: a mark’s offer', () => {
     expect(notices()).toEqual(['First.']);
   });
 
-  it('runs its onUndo on Undo, and not before', () => {
+  it('runs its onUndo on Undo, and not before', async () => {
     const page = renderPage();
     const onUndo = vi.fn();
 
@@ -94,18 +100,18 @@ describe('useMarkUndo: a mark’s offer', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
 
     expect(onUndo).toHaveBeenCalledTimes(1);
-    expect(notices()).toEqual([]);
+    await waitFor(() => expect(notices()).toEqual([]));
   });
 });
 
 describe('useMarkUndo: only the latest mark', () => {
-  it('takes the standing notice off when the next mark starts', () => {
+  it('takes the standing notice off when the next mark starts', async () => {
     const page = renderPage();
     const onUndo = vi.fn();
     offer(page.startMark(), 'First.', onUndo);
 
     const second = page.startMark();
-    expect(notices()).toEqual([]);
+    await waitFor(() => expect(notices()).toEqual([]));
     expect(onUndo).not.toHaveBeenCalled();
     offer(second, 'Second.');
 
@@ -137,13 +143,13 @@ describe('useMarkUndo: only the latest mark', () => {
 });
 
 describe('useMarkUndo: the title on screen', () => {
-  it('takes the standing notice off when it changes', () => {
+  it('takes the standing notice off when it changes', async () => {
     const page = renderPage();
     offer(page.startMark(), 'First.');
 
     page.show('coco');
 
-    expect(notices()).toEqual([]);
+    await waitFor(() => expect(notices()).toEqual([]));
   });
 
   it('raises nothing for a mark on the title before', () => {
@@ -177,13 +183,13 @@ describe('useMarkUndo: the title on screen', () => {
 });
 
 describe('useMarkUndo: once the screen has gone', () => {
-  it('takes the standing notice off', () => {
+  it('takes the standing notice off', async () => {
     const page = renderPage();
     offer(page.startMark(), 'First.');
 
     page.leave();
 
-    expect(notices()).toEqual([]);
+    await waitFor(() => expect(notices()).toEqual([]));
   });
 
   it('raises nothing', () => {

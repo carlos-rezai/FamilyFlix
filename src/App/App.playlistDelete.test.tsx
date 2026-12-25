@@ -156,7 +156,7 @@ describe('App: a playlist deleted from its page', () => {
 
     expect(await card('Friday')).toBeDefined();
     expect(api.stored('fri')?.name).toBe('Friday');
-    expect(screen.queryByText(DELETED)).toBeNull();
+    await waitFor(() => expect(screen.queryByText(DELETED)).toBeNull());
   });
 
   it('still goes once the page is left mid-save, and takes nobody anywhere', async () => {

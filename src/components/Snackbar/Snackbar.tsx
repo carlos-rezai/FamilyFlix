@@ -31,6 +31,8 @@ export interface SnackbarProps {
   /** Whether the card draws its ✕. On by default. */
   dismissible?: boolean;
   onDismiss?: () => void;
+  /** Whether the card is on its **Exit**, sliding out. Off by default. */
+  leaving?: boolean;
 }
 
 /** The glyph each variant draws, from the prototype's four SVGs. */
@@ -69,11 +71,12 @@ export function Snackbar({
   onAction,
   dismissible = true,
   onDismiss,
+  leaving = false,
 }: SnackbarProps) {
   const Glyph = GLYPH[variant];
 
   return (
-    <Card role={ROLE[variant]}>
+    <Card role={ROLE[variant]} $leaving={leaving}>
       <AccentBar $variant={variant} />
       <IconWrap $variant={variant}>
         <Glyph size={20} />

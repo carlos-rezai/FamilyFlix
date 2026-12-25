@@ -397,7 +397,7 @@ describe('MoviePage: New playlist…', () => {
 
     expect(pathname()).toBe('/playlist/made');
     expect(navigationType()).toBe('PUSH');
-    expect(screen.queryByText(ADDED)).toBeNull();
+    await waitFor(() => expect(screen.queryByText(ADDED)).toBeNull());
   });
 
   it('says a name is in use, and raises no notice', async () => {

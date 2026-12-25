@@ -15,6 +15,9 @@ import { advanceClock } from '@/test-support/advanceClock/advanceClock';
  * its notices go up on the real **Snackbar stack**, which never times them.
  */
 
+/** A notice taken off is drawn for its **Exit** first (issue #906). */
+const HOLD = parseFloat(theme.motion.durFast);
+
 type UndoNotice = ReturnType<typeof useUndoNotice>;
 
 /** A screen that hands its hook out, so a test can hold it past the unmount. */
@@ -109,7 +112,7 @@ describe('useUndoNotice', () => {
     expect(onUndo).not.toHaveBeenCalled();
   });
 
-  it('runs onUndo once on Undo, and the notice and its timer are gone', () => {
+  it('runs onUndo once on Undo, and the notice and its timer are gone', async () => {
     const owner = renderOwner();
     const onUndo = vi.fn();
     owner.raise('Marked.', onUndo);
@@ -117,6 +120,7 @@ describe('useUndoNotice', () => {
     fireEvent.click(onNotice('Marked.', 'Undo'));
 
     expect(onUndo).toHaveBeenCalledTimes(1);
+    await advanceClock(HOLD);
     expect(isUp('Marked.')).toBe(false);
     expect(vi.getTimerCount()).toBe(0);
   });
@@ -146,6 +150,7 @@ describe('useUndoNotice: the 7 seconds', () => {
     expect(isUp('Marked.')).toBe(true);
 
     await advanceClock(1);
+    await advanceClock(HOLD);
     expect(isUp('Marked.')).toBe(false);
     expect(onUndo).not.toHaveBeenCalled();
   });
@@ -157,6 +162,7 @@ describe('useUndoNotice: the 7 seconds', () => {
     owner.raise('Second.');
 
     await advanceClock(4_000);
+    await advanceClock(HOLD);
     expect(isUp('First.')).toBe(false);
     expect(isUp('Second.')).toBe(true);
 
@@ -166,7 +172,7 @@ describe('useUndoNotice: the 7 seconds', () => {
 });
 
 describe('useUndoNotice: retract', () => {
-  it('takes every notice of its own off at once, timers too, undoing nothing', () => {
+  it('takes every notice of its own off at once, timers too, undoing nothing', async () => {
     const owner = renderOwner();
     const onUndo = vi.fn();
     owner.raise('First.', onUndo);
@@ -174,19 +180,21 @@ describe('useUndoNotice: retract', () => {
 
     owner.retract();
 
+    await advanceClock(HOLD);
     expect(isUp('First.')).toBe(false);
     expect(isUp('Second.')).toBe(false);
     expect(onUndo).not.toHaveBeenCalled();
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it('leaves another caller’s notice up', () => {
+  it('leaves another caller’s notice up', async () => {
     const owner = renderOwner();
     owner.strangerSpeaks();
     owner.raise('Marked.');
 
     owner.retract();
 
+    await advanceClock(HOLD);
     expect(isUp('Marked.')).toBe(false);
     expect(isUp('Someone else’s.')).toBe(true);
   });
@@ -210,12 +218,13 @@ describe('useUndoNotice: retract', () => {
     expect(isUp('Second.')).toBe(true);
 
     await advanceClock(1);
+    await advanceClock(HOLD);
     expect(isUp('Second.')).toBe(false);
   });
 });
 
 describe('useUndoNotice: once unmounted', () => {
-  it('takes its notices and their timers with it, and no one else’s', () => {
+  it('takes its notices and their timers with it, and no one else’s', async () => {
     const owner = renderOwner();
     owner.strangerSpeaks();
     owner.raise('First.');
@@ -223,6 +232,7 @@ describe('useUndoNotice: once unmounted', () => {
 
     owner.leave();
 
+    await advanceClock(HOLD);
     expect(isUp('First.')).toBe(false);
     expect(isUp('Second.')).toBe(false);
     expect(isUp('Someone else’s.')).toBe(true);

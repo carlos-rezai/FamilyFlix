@@ -96,6 +96,10 @@ export const GlobalStyle = createGlobalStyle`
     from { opacity: 0; transform: translateY(14px); }
     to { opacity: 1; transform: none; }
   }
+  @keyframes ffSnackOut {
+    from { opacity: 1; transform: none; }
+    to { opacity: 0; transform: translateY(14px); }
+  }
   @keyframes ffIndeterminate {
     0% { left: -40%; width: 40%; }
     50% { width: 58%; }
