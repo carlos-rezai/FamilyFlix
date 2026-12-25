@@ -11,6 +11,59 @@ Newest entry first.
 
 ---
 
+## 2026-12-25: Moving backdrop, the refactor (issue 897)
+
+Every commit of `docs/refactor-plans/92-moving-backdrop-refactor.md`. This is
+the initiative's closing round: step 74 is ✅ and issue 888 is done. **16385
+tests pass across 1218 files** (one skipped), against 16379 across 1216 at the
+build's end: the six are the two new helpers' own. `tsc -b --force` is clean and
+`npm run e2e` passes its fifteen tests. A household sees no change.
+
+### What each commit changed
+
+- **The playback domain** (`54446c66` to `f792911d`). `frame` and `clip` begin
+  with one private `openVideo`, the three collectors keep their bytes with one
+  `gather`, and the three sweeps await Node's own promised `setImmediate`, as
+  `nextTurn`. The suites passed unedited.
+- **The comments** (`6599b00f`): two storage docblocks, `DetailBackdrop`,
+  `lateReserve`, four rewraps and three suite headers.
+- **The suites** (`cadcc9d9` to `5ab9377f`). `scriptedProcess` is the one process a
+  test ends by hand, `stubResizeObserver` the one stub, and the two `.clip` page
+  suites and three `.warm` ones read the art through `paintedBackgrounds`. No
+  claim was removed, and no suite had to keep a process of its own.
+- **The walk** (`99b1c67a`) adds Heat with the switch on, and its clip is made. With
+  `main.ts`'s listener line taken out the spec fails there, at one clip of two,
+  so the wiring the build entry calls untested is now held. `scanAllFolders`
+  moved to `e2e/test-support/`.
+- **The documents** (`b76762a1`, and this entry).
+
+### What a later session should know
+
+- **Plan 72's question is answered.** A third copy of the yield had to settle
+  where it lives, and it needs no home: Node has it.
+- **A cut both aborted and too short now answers `aborted`**, where it answered
+  `too-short`. Nothing shows a reason, and the sweep forgets an aborted title
+  either way.
+- **The `.warm` suites' `decode()` race isn't only load.** `SeasonEpisodes.warm`
+  failed run alone as well: once in 20 as it was before this round, and once in
+  25 after it. A test finds the heading and asks for the decode at once, and the
+  effect that starts it may not have run. Waiting for the image before settling
+  it, in `stubImage`, would likely end it. Left alone as outside the plan, and
+  not filed.
+- **Five of this round's full runs had one or two such failures** in suites that
+  passed alone and in the next full run: `SeasonEpisodes`, two playlist page
+  suites, `LibraryTree.memory`, and two of the `.warm` ones.
+- **The parents' PC is still unmeasured**, and is now a step of the release
+  checklist.
+
+### Deliberately not changed
+
+Everything in the plan's _Considered and kept_ and _Out of Scope_. The shared
+flag route, save and Display row, six copies each, is still the strongest
+candidate for a round of its own.
+
+---
+
 ## 2026-12-25: Moving backdrop, the walk (issue 896)
 
 `e2e/specs/movingBackdrop.spec.ts`, over shipped behaviour, so it landed green.
