@@ -22,8 +22,20 @@ import { cardFocus, cardLift, controlStates } from './interactionStates';
  * a computed style and never merely what was written.
  */
 
-/** The three motion durations and the curve, spelled anywhere but the tokens. */
-const MOTION_LITERAL = /(?<![\d.])(120|180|280)ms|cubic-bezier\(/;
+/** Every duration of the scale and any curve, spelled anywhere but the tokens. */
+const MOTION_LITERAL =
+  /(?<![\d.])(80|140|200|240|260|320|900)ms|cubic-bezier\(/;
+/**
+ * The bare `ease` keyword as a timing function, after a spelled time or an
+ * interpolated one (issue #900). `ease-in-out`, which the loops keep, is not it.
+ */
+const EASE_KEYWORD = /(?:\d(?:ms|s)|\})\s+ease(?![\w-])/;
+/**
+ * A time written in fractional seconds, in a declaration that does not loop
+ * (issue #900). The spinner, the pulse, the beat and the bar turn for ever, and
+ * keep times of their own.
+ */
+const SECONDS_LITERAL = /(?<![\w.])\d*\.\d+s\b(?![^;]*\binfinite\b)/;
 /** The Control's press, spelled anywhere but the fragment. */
 const CONTROL_PRESS = /(?<![\d.])60ms/;
 /** The Card's press, spelled anywhere but the fragment (issue #185). */
@@ -54,14 +66,29 @@ function milliseconds(value: string): number[] {
 
 describe('the structural guard — its patterns', () => {
   it('catches each motion duration and the curve, spelled out', () => {
-    expect(MOTION_LITERAL.test('transition: color 120ms ease')).toBe(true);
-    expect(MOTION_LITERAL.test('transform 180ms')).toBe(true);
-    expect(MOTION_LITERAL.test('opacity 280ms')).toBe(true);
+    const durations = Object.entries(theme.motion).filter(([name]) =>
+      name.startsWith('dur')
+    );
+
+    expect(durations).toHaveLength(7);
+    for (const [name, value] of durations) {
+      expect(MOTION_LITERAL.test(`opacity ${value}`), name).toBe(true);
+    }
     expect(MOTION_LITERAL.test('cubic-bezier(.2,.7,.3,1)')).toBe(true);
   });
 
+  it('catches a bare ease and a time in seconds, and leaves a loop its own', () => {
+    expect(EASE_KEYWORD.test('opacity 0.3s ease,')).toBe(true);
+    expect(EASE_KEYWORD.test('ffPop ${durBase} ease;')).toBe(true);
+    expect(EASE_KEYWORD.test('1.25s ease-in-out infinite')).toBe(false);
+    expect(SECONDS_LITERAL.test('transition: width 0.2s ease;')).toBe(true);
+    expect(
+      SECONDS_LITERAL.test('animation: ffSpin 0.9s linear infinite;')
+    ).toBe(false);
+  });
+
   it('does not mistake a longer literal or a token read for one', () => {
-    expect(MOTION_LITERAL.test('1120ms')).toBe(false);
+    expect(MOTION_LITERAL.test('1140ms')).toBe(false);
     expect(MOTION_LITERAL.test('0.18s ease')).toBe(false);
     expect(MOTION_LITERAL.test('theme.motion.durFast')).toBe(false);
   });
@@ -86,6 +113,14 @@ describe('the structural guard — over the shipping tree', () => {
     expect(shippingSourcesMatching('src', MOTION_LITERAL)).toEqual([
       'src/tokens/motion.ts',
     ]);
+  });
+
+  it('lets no shipping file ease on the bare keyword', () => {
+    expect(shippingSourcesMatching('src', EASE_KEYWORD)).toEqual([]);
+  });
+
+  it('lets no shipping file spell a time in seconds, loops aside', () => {
+    expect(shippingSourcesMatching('src', SECONDS_LITERAL)).toEqual([]);
   });
 
   it('lets no shipping file but the fragment spell the 60ms press', () => {

@@ -13,8 +13,8 @@ import { theme } from './theme';
  *
  * **Reduced motion** is ported verbatim from `tokens.css` into the global
  * stylesheet, once: under `prefers-reduced-motion: reduce`, every element and
- * pseudo-element has its animation and transition durations collapsed and its
- * animations run once. That puts every motion already shipped under the rule
+ * pseudo-element has its animation and transition durations collapsed, its
+ * animation delays dropped (issue #900) and its animations run once. That puts every motion already shipped under the rule
  * at a stroke — the Snackbar slide, the modal pop-in, the menus, the buffering
  * spinner — while each state is still shown, because only time is collapsed.
  * `ffSpin` stays, and with motion allowed the spinner still turns.
@@ -32,6 +32,7 @@ const REDUCED_MOTION = `
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
@@ -86,6 +87,7 @@ describe('GlobalStyle — Reduced motion', () => {
       .filter(Boolean)
       .map((declaration) => declaration.split(':')[0]);
     expect(properties.sort()).toEqual([
+      'animation-delay',
       'animation-duration',
       'animation-iteration-count',
       'transition-duration',
@@ -184,4 +186,49 @@ describe('GlobalStyle — with motion allowed', () => {
     expect(css).not.toBe(outside);
     expect(outside).not.toContain('0.01ms');
   });
+});
+
+/**
+ * 93, Motion, Phase 2 (issue #900): every shared arrival is defined once, with
+ * the global styles, as `tokens.css` draws it.
+ */
+describe('GlobalStyle: the shared arrivals', () => {
+  /** What a named arrival starts from and comes to, whitespace aside. */
+  function keyframes(name: string): string | undefined {
+    return new RegExp(`@keyframes${name}\\{((?:[^{}]*\\{[^{}]*\\})*)\\}`).exec(
+      renderedCss()
+    )?.[1];
+  }
+
+  /** One frame's declarations, as a set: their order draws nothing. */
+  function frame(name: string, at: 'from' | 'to'): string[] {
+    const body = new RegExp(`${at}\\{([^}]*)\\}`).exec(keyframes(name) ?? '');
+    return (body?.[1] ?? '').split(';').filter(Boolean).sort();
+  }
+
+  it('fades a scrim by opacity alone', () => {
+    expect(frame('ffFade', 'from')).toEqual(['opacity:0']);
+    expect(frame('ffFade', 'to')).toEqual(['opacity:1']);
+  });
+
+  it.each([
+    ['a dialog up 12px, from .97', 'ffPop', 'translateY(12px)scale(0.97)'],
+    ['a menu down 6px, from .97', 'ffMenu', 'translateY(-6px)scale(0.97)'],
+    ['a snackbar up 14px', 'ffSnackIn', 'translateY(14px)'],
+  ])('brings %s', (_what, name, transform) => {
+    expect(frame(name, 'from')).toEqual([
+      'opacity:0',
+      `transform:${transform}`,
+    ]);
+    expect(frame(name, 'to')).toEqual(['opacity:1', 'transform:none']);
+  });
+
+  it.each(['ffFade', 'ffPop', 'ffMenu', 'ffSnackIn'])(
+    'defines %s here and nowhere else',
+    (name) => {
+      expect(
+        shippingSourcesMatching('src', new RegExp(`@keyframes\\s+${name}\\b`))
+      ).toEqual(['src/styles/GlobalStyle.ts']);
+    }
+  );
 });

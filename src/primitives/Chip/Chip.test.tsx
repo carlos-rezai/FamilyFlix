@@ -106,7 +106,7 @@ describe('Chip — hover, press and keyboard focus', () => {
   const c = theme.colors;
   const select = () => undefined;
 
-  it('hovers an unselected chip to the accent line, the surface2 fill and a 1px lift', () => {
+  it('hovers an unselected chip to the accent line and the surface2 fill, and does not rise (issue #900)', () => {
     const hover = resolvedStyle(
       face(<Chip label="Drama" onClick={select} />),
       HOVER
@@ -114,7 +114,7 @@ describe('Chip — hover, press and keyboard focus', () => {
 
     expect(hover['border-color']).toBe(normCss(c.accentLine));
     expect(hover.background).toBe(normCss(c.surface2));
-    expect(hover.transform).toBe('translateY(-1px)');
+    expect(hover.transform ?? 'none').toBe('none');
   });
 
   it('presses back down and in, at translateY(0) scale(.97), in 60ms', () => {
@@ -153,14 +153,14 @@ describe('Chip — hover, press and keyboard focus', () => {
     expect(resolvedStyle(chip, { focus: true })).toEqual(resolvedStyle(chip));
   });
 
-  it('keeps a selected chip’s accent-soft fill under the pointer, and still lifts it', () => {
+  it('keeps a selected chip’s accent-soft fill under the pointer, and does not lift it', () => {
     const hover = resolvedStyle(
       face(<Chip label="Drama" selected onClick={select} />),
       HOVER
     );
 
     expect(hover.background).toBe(normCss(c.accentSoft));
-    expect(hover.transform).toBe('translateY(-1px)');
+    expect(hover.transform ?? 'none').toBe('none');
   });
 
   it.each([false, true])(

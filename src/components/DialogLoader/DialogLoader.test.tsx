@@ -4,6 +4,10 @@ import { ThemeProvider } from 'styled-components';
 
 import { DialogLoader } from '@/components';
 import { theme } from '@/styles/theme';
+import {
+  normCss,
+  resolvedStyle,
+} from '@/test-support/resolvedStyle/resolvedStyle';
 
 /**
  * 53, Loading states, Phase 5 (issue #487), amended by 71, Busy overlay,
@@ -38,6 +42,16 @@ describe('DialogLoader', () => {
 
     const mark = screen.getByRole('status').querySelector('svg');
     expect(Number(mark?.getAttribute('width'))).toBe(64);
+  });
+
+  it('fades in on ffFade over durBase, as a scrim does (issue #900)', () => {
+    const { container } = renderLoader();
+
+    expect(
+      resolvedStyle(container.firstElementChild as Element).animation
+    ).toContain(
+      normCss(`ffFade ${theme.motion.durBase} ${theme.motion.easeOut}`)
+    );
   });
 
   it('draws no dialog of its own', () => {

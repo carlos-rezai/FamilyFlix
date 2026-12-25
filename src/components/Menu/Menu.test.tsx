@@ -5,7 +5,10 @@ import { ThemeProvider } from 'styled-components';
 import { Menu, MenuDivider, MenuHeading, MenuItem, Modal } from '@/components';
 import { theme } from '@/styles/theme';
 import { comesBefore } from '@/test-support/comesBefore/comesBefore';
-import { resolvedStyle } from '@/test-support/resolvedStyle/resolvedStyle';
+import {
+  normCss,
+  resolvedStyle,
+} from '@/test-support/resolvedStyle/resolvedStyle';
 
 /**
  * A menu with one item, opened by a plain button. The trigger is deliberately
@@ -1049,5 +1052,17 @@ describe('MenuHeading', () => {
     expect(style.textTransform).toBe('uppercase');
     // #857a68, the `textFaint` token, as jsdom reports it.
     expect(style.color).toBe('rgb(133, 122, 104)');
+  });
+});
+
+/** 93, Motion, Phase 2 (issue #900): a menu has an arrival of its own. */
+describe('Menu: how it arrives', () => {
+  it('opens its panel on ffMenu over durFast', () => {
+    renderMenu();
+    openMenu();
+
+    expect(resolvedStyle(screen.getByRole('menu')).animation).toContain(
+      normCss(`ffMenu ${theme.motion.durFast} ${theme.motion.easeOut}`)
+    );
   });
 });

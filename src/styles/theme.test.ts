@@ -17,10 +17,17 @@ import { createTheme, theme } from './theme';
  */
 
 const MOTION = {
-  durFast: '120ms',
-  durBase: '180ms',
-  durSlow: '280ms',
-  easeOut: 'cubic-bezier(0.2, 0.7, 0.3, 1)',
+  // 93, Motion (issue #900): the handoff's scale.
+  durInstant: '80ms',
+  durFast: '140ms',
+  durBase: '200ms',
+  durHover: '260ms',
+  durSlow: '320ms',
+  durScreen: '240ms',
+  durReveal: '900ms',
+  easeOut: 'cubic-bezier(0.22, 1, 0.36, 1)',
+  easeIn: 'cubic-bezier(0.5, 0, 0.75, 0)',
+  easeInOut: 'cubic-bezier(0.65, 0, 0.35, 1)',
   // 55, Intro animation (issue #503): the **Welcome splash**'s three curves.
   easeDrop: 'cubic-bezier(0.3, 0.6, 0.4, 1)',
   easeSweep: 'cubic-bezier(0.4, 0, 0.2, 1)',
@@ -45,7 +52,7 @@ describe('createTheme — the stock accent', () => {
     expect(made.colors.focusRing).toBe('rgba(224, 146, 110, 0.55)');
   });
 
-  it("mounts the motion tokens' seven values", () => {
+  it('mounts the whole motion scale', () => {
     expect(createTheme().motion).toEqual(MOTION);
   });
 

@@ -4,7 +4,10 @@ import { ThemeProvider } from 'styled-components';
 
 import { BusyOverlay } from '@/components';
 import { theme } from '@/styles/theme';
-import { resolvedStyle } from '@/test-support/resolvedStyle/resolvedStyle';
+import {
+  normCss,
+  resolvedStyle,
+} from '@/test-support/resolvedStyle/resolvedStyle';
 
 /**
  * 71, Busy overlay, Phase 2 (issue #677): the **Busy overlay**.
@@ -121,10 +124,12 @@ describe('BusyOverlay: under reduced motion', () => {
     );
   }
 
-  it('fades in on ffFade at .18s', () => {
+  it('fades in on ffFade over durBase, as a scrim does (issue #900)', () => {
     const { container } = renderOverlay();
 
-    expect(resolvedStyle(rootOf(container)).animation).toMatch(/^ffFade \.18s/);
+    expect(resolvedStyle(rootOf(container)).animation).toContain(
+      normCss(`ffFade ${theme.motion.durBase} ${theme.motion.easeOut}`)
+    );
   });
 
   it('fades its mark rather than moving it', () => {

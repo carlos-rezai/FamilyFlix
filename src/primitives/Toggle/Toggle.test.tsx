@@ -7,6 +7,10 @@ import { ThemeProvider } from 'styled-components';
 // public surface.
 import { Toggle, type ToggleProps } from '@/primitives';
 import { theme } from '@/styles/theme';
+import {
+  normCss,
+  resolvedStyle,
+} from '@/test-support/resolvedStyle/resolvedStyle';
 
 /**
  * 15 — Settings hub, Phase 2: "the Subtitles rows" (issue #144).
@@ -178,5 +182,28 @@ describe('Toggle — the prototype’s pixels', () => {
     const style = getComputedStyle(toggle());
     expect(style.opacity).toBe('0.45');
     expect(style.cursor).toBe('not-allowed');
+  });
+});
+
+/** 93, Motion, Phase 2 (issue #900). */
+describe('Toggle: how it moves', () => {
+  const eased = (property: string) =>
+    normCss(`${property} ${theme.motion.durBase} ${theme.motion.easeOut}`);
+
+  it('fills its track at durBase on easeOut', () => {
+    renderToggle();
+
+    const transition = resolvedStyle(toggle()).transition;
+    expect(transition).toContain(eased('background'));
+    expect(transition).toContain(eased('border-color'));
+  });
+
+  it('slides its knob at durBase on easeOut', () => {
+    renderToggle();
+
+    const knob = toggle().firstElementChild as Element;
+    const transition = resolvedStyle(knob).transition;
+    expect(transition).toContain(eased('left'));
+    expect(transition).toContain(eased('background'));
   });
 });

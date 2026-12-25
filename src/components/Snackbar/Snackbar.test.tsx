@@ -9,6 +9,10 @@ import {
   type SnackbarVariant,
 } from '@/components';
 import { theme } from '@/styles/theme';
+import {
+  normCss,
+  resolvedStyle,
+} from '@/test-support/resolvedStyle/resolvedStyle';
 
 /**
  * 18 — Snackbar system, Phase 1: "the molecule" (issue #160).
@@ -298,11 +302,11 @@ describe('Snackbar — the card', () => {
     expect(drawn.maxWidth).toBe('calc(100vw - 48px)');
   });
 
-  it('enters on ffSnackIn', () => {
+  it('enters on ffSnackIn over durSlow (issue #900)', () => {
     renderSnackbar();
 
-    expect(getComputedStyle(card()).animation).toMatch(
-      /^ffSnackIn 0?\.26s ease$/
+    expect(resolvedStyle(card()).animation).toContain(
+      normCss(`ffSnackIn ${theme.motion.durSlow} ${theme.motion.easeOut}`)
     );
   });
 

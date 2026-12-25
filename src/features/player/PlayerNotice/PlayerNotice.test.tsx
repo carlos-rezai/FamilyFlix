@@ -4,6 +4,10 @@ import { ThemeProvider } from 'styled-components';
 
 import { PlayerNotice } from './PlayerNotice';
 import { theme } from '@/styles/theme';
+import {
+  normCss,
+  resolvedStyle,
+} from '@/test-support/resolvedStyle/resolvedStyle';
 
 /**
  * 10 — Video player, Phase 3 (issue #85).
@@ -202,4 +206,20 @@ describe('PlayerNotice', () => {
 
     expect(container.querySelector('button')).toBeNull();
   });
+});
+
+/** 93, Motion, Phase 2 (issue #900): every notice arrives as a dialog does. */
+describe('PlayerNotice: how it arrives', () => {
+  it.each(['play', 'buffering', 'missing-file'] as const)(
+    'brings the %s circle in on ffPop over durSlow',
+    (kind) => {
+      const { container } = renderNotice(kind);
+
+      expect(
+        resolvedStyle(circle(container) as HTMLElement).animation
+      ).toContain(
+        normCss(`ffPop ${theme.motion.durSlow} ${theme.motion.easeOut}`)
+      );
+    }
+  );
 });

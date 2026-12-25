@@ -1115,3 +1115,33 @@ describe('PlayerControls: the bottom bar’s layer', () => {
     expect(bar).toBeLessThan(line);
   });
 });
+
+/** 93, Motion, Phase 2 (issue #900): the two bars fade and drift as one. */
+describe('PlayerControls: how the chrome fades', () => {
+  /** The bar a control or a line of text sits in: the first that fades. */
+  function barOf(element: HTMLElement): HTMLElement {
+    let bar: HTMLElement | null = element;
+    while (
+      bar !== null &&
+      !(resolvedStyle(bar).transition ?? '').includes('opacity')
+    ) {
+      bar = bar.parentElement;
+    }
+    if (bar === null) throw new Error('no bar around it fades');
+    return bar;
+  }
+
+  it.each([
+    ['top', () => screen.getByText(FILM)],
+    ['bottom', () => screen.getByRole('button', { name: 'Pause' })],
+  ])('eases the %s bar at durSlow on easeOut', (_bar, inside) => {
+    renderControls();
+
+    const transition = resolvedStyle(barOf(inside())).transition;
+    for (const property of ['opacity', 'transform']) {
+      expect(transition).toContain(
+        normCss(`${property} ${theme.motion.durSlow} ${theme.motion.easeOut}`)
+      );
+    }
+  });
+});

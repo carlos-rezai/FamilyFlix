@@ -5,6 +5,10 @@ import { useState, type ReactNode } from 'react';
 
 import { Modal } from '@/components';
 import { theme } from '@/styles/theme';
+import {
+  normCss,
+  resolvedStyle,
+} from '@/test-support/resolvedStyle/resolvedStyle';
 
 /**
  * The scrimmed, centred card every dialog in the app is drawn on, and the
@@ -679,5 +683,24 @@ describe('Modal locked: unlocked again', () => {
     press('Escape');
     fireEvent.click(scrim());
     expect(onClose).toHaveBeenCalledTimes(3);
+  });
+});
+
+/** 93, Motion, Phase 2 (issue #900): the scrim fades, the card rises slower. */
+describe('Modal: how it arrives', () => {
+  it('fades its scrim in on ffFade over durBase', () => {
+    renderModal();
+
+    expect(resolvedStyle(scrim()).animation).toContain(
+      normCss(`ffFade ${theme.motion.durBase} ${theme.motion.easeOut}`)
+    );
+  });
+
+  it('brings its card in on ffPop over durSlow', () => {
+    renderModal();
+
+    expect(resolvedStyle(dialog()).animation).toContain(
+      normCss(`ffPop ${theme.motion.durSlow} ${theme.motion.easeOut}`)
+    );
   });
 });

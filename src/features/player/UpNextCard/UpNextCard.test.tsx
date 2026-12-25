@@ -183,11 +183,11 @@ describe('UpNextCard — drawn as its prototype', () => {
     expect(drawn.borderRadius).toBe('12px');
   });
 
-  it('enters on ffPop', () => {
+  it('enters on ffPop over durSlow (issue #900)', () => {
     renderCard();
 
-    expect(getComputedStyle(card()).animation).toMatch(
-      /^ffPop (0?\.18s|180ms)/
+    expect(resolvedStyle(card()).animation).toContain(
+      normCss(`ffPop ${theme.motion.durSlow} ${theme.motion.easeOut}`)
     );
   });
 

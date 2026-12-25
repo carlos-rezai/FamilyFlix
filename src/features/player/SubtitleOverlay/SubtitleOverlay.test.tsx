@@ -3,6 +3,10 @@ import { render, screen } from '@testing-library/react';
 import { ThemeProvider } from 'styled-components';
 
 import { theme } from '@/styles/theme';
+import {
+  normCss,
+  resolvedStyle,
+} from '@/test-support/resolvedStyle/resolvedStyle';
 
 import { SubtitleOverlay } from './SubtitleOverlay';
 
@@ -131,11 +135,13 @@ describe('SubtitleOverlay', () => {
   });
 
   it('moves between the two rather than jumping', () => {
-    // The prototype transitions `bottom`; the chrome fades over 0.3s and the
-    // line has to travel with it rather than snap ahead of it.
+    // The prototype transitions `bottom`; the chrome fades over durSlow and the
+    // line travels with it, on the same time and curve (issue #900).
     renderOverlay({ lifted: true });
 
-    expect(window.getComputedStyle(band()).transition).toContain('bottom');
+    expect(resolvedStyle(band()).transition).toBe(
+      normCss(`bottom ${theme.motion.durSlow} ${theme.motion.easeOut}`)
+    );
   });
 
   it('never takes the pointer, so a click on the line still pauses the film', () => {

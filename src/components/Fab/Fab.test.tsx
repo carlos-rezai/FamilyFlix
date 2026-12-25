@@ -15,7 +15,7 @@ import {
  *
  * The **FAB**, from `mol.Fab.dc.html`, proven by rendering it and reading what
  * is on screen: one `styled(IconButton)` face — the accent circle at 28px from
- * the bottom-right corner, the near-black ink, the accent shadow, and a lift
+ * the bottom-right corner, the near-black ink, the accent shadow, and a swell
  * on hover — holding one of two glyphs, `arrow-up` or `plus`, never both. It
  * is named by a required `label`: the one deviation from the prototype's
  * _Back to top_ default, for `IconButton`'s reason — a default right for one
@@ -26,7 +26,7 @@ import {
  * mounts it — **Back-to-top**, `components/BackToTop/`, with its own suite —
  * decides. Nothing here reaches for a state variable or a listener's handle;
  * the one place the injected stylesheet is read is the hover, because jsdom
- * has no `:hover` and the prototype's lift is otherwise unprovable.
+ * has no `:hover` and the prototype's swell is otherwise unprovable.
  */
 const LABEL = 'Back to top';
 
@@ -233,7 +233,7 @@ describe('Fab — the face, 1:1', () => {
     expect(drawn.borderStyle).toBe('none');
   });
 
-  it('lifts on hover, enabled only: the accent-hover fill, the same ink, the transform', () => {
+  it('swells on hover without rising, enabled only: the accent-hover fill, the same ink, the transform', () => {
     renderFab();
 
     const hover = hoverDeclarations();
@@ -241,10 +241,10 @@ describe('Fab — the face, 1:1', () => {
       theme.colors.accentHover
     );
     expect(hover.color).toBe(INK);
-    expect(hover.transform).toBe('translateY(-2px) scale(1.05)');
+    expect(hover.transform).toBe('scale(1.05)');
   });
 
-  // Superseded by #184: the lift no longer snaps — it eases on IconButton's
+  // Superseded by #184: the swell no longer snaps — it eases on IconButton's
   // transition (see "Fab — hover, press and keyboard focus" below), so the
   // hover declares none of its own.
   it('declares no transition of its own on hover: the ease is IconButton’s', () => {
@@ -288,18 +288,19 @@ describe('Fab — no state, no listener, no effect', () => {
 
 /**
  * 21 — Motion & interaction states, Phase 4 (issue #184): the FAB on
- * IconButton's Control states. It keeps its lift, now eased, and presses.
+ * IconButton's Control states. It swells, eased, and presses; since
+ * 93, Motion (issue #900), it no longer rises.
  *
  * jsdom computes no `:hover`, `:active` or `:focus-visible`, so each state is
  * what the injected stylesheet resolves to for the rendered button in that
  * state — the cascade run by `resolvedStyle` — never a computed style.
  */
 describe('Fab — hover, press and keyboard focus', () => {
-  it('keeps its lift on hover, easing it in at durFast on easeOut rather than snapping', () => {
+  it('swells in place on hover, easing it in at durFast on easeOut rather than snapping', () => {
     renderFab();
 
     expect(resolvedStyle(fab(), { hover: true }).transform).toBe(
-      normCss('translateY(-2px) scale(1.05)')
+      normCss('scale(1.05)')
     );
     expect(resolvedStyle(fab()).transition ?? '').toContain(
       normCss(`transform ${theme.motion.durFast} ${theme.motion.easeOut}`)
