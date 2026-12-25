@@ -1,11 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import {
-  render,
-  screen,
-  fireEvent,
-  waitFor,
-  act,
-} from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { ThemeProvider } from 'styled-components';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
@@ -22,6 +16,7 @@ import {
 } from '@/test-support/makeSeriesDetail/makeSeriesDetail';
 import { makeSettings } from '@/test-support/makeSettings/makeSettings';
 import { stubFullscreen } from '@/test-support/stubFullscreen/stubFullscreen';
+import { pictureOn, settle } from '@/test-support/playerPicture/playerPicture';
 import { stubMediaElement } from '@/test-support/stubMediaElement/stubMediaElement';
 
 /**
@@ -100,21 +95,6 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function pictureOn(
-  container: HTMLElement,
-  stream: string
-): Promise<HTMLVideoElement> {
-  return waitFor(() => {
-    const video = container.querySelector('video');
-    if (video === null || video.getAttribute('src') !== stream) {
-      throw new Error(
-        `no picture on ${stream}: ${video?.getAttribute('src') ?? 'none'}`
-      );
-    }
-    return video;
-  });
-}
-
 /** The player on S01E01, its picture and the show both landed. */
 async function openS01E01() {
   const { container } = render(
@@ -132,9 +112,7 @@ async function openS01E01() {
     </ThemeProvider>
   );
   await pictureOn(container, '/api/episodes/s1e1/stream');
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 0));
-  });
+  await settle();
   return container;
 }
 

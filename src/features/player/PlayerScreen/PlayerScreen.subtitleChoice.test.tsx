@@ -31,6 +31,7 @@ import {
   makeEpisodeRef,
 } from '@/test-support/makeEpisodeRead/makeEpisodeRead';
 import { okResponse } from '@/test-support/fakeResponse/fakeResponse';
+import { runningOn, settle } from '@/test-support/playerPicture/playerPicture';
 import { stubMediaElement } from '@/test-support/stubMediaElement/stubMediaElement';
 import { makeSettings } from '@/test-support/makeSettings/makeSettings';
 
@@ -280,31 +281,9 @@ function renderScreen() {
   );
 }
 
-/** The picture once it points exactly at `stream`. */
-async function pictureOn(
-  container: HTMLElement,
-  stream: string
-): Promise<HTMLVideoElement> {
-  return waitFor(() => {
-    const video = container.querySelector('video');
-    if (video === null || video.getAttribute('src') !== stream) {
-      throw new Error(
-        `no picture on ${stream}: ${video?.getAttribute('src') ?? 'none'}`
-      );
-    }
-    return video;
-  });
-}
-
 function emit(video: HTMLMediaElement, type: string): void {
   act(() => {
     video.dispatchEvent(new Event(type));
-  });
-}
-
-async function settled(): Promise<void> {
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 0));
   });
 }
 
@@ -316,24 +295,22 @@ function currentVideo(container: HTMLElement): HTMLVideoElement {
   return video;
 }
 
-/** The player open and running on `id`, every opening read landed. */
-async function runningOn(container: HTMLElement, stream: string) {
-  const video = await pictureOn(container, stream);
-  await waitFor(() => expect(video.paused).toBe(false));
+/** The picture running on `stream`, and every opening read landed. */
+async function openOn(container: HTMLElement, stream: string) {
+  await runningOn(container, stream);
   await screen.findByRole('button', { name: 'Back' });
-  await settled();
 }
 
 async function playingE24() {
   const view = renderScreen();
-  await runningOn(view.container, '/api/episodes/e24/stream');
+  await openOn(view.container, '/api/episodes/e24/stream');
   return view;
 }
 
 /** Arrives on episode `id` and waits for it to be running. */
 async function arrivedAt(container: HTMLElement, id: string): Promise<void> {
   await waitFor(() => expect(pathname()).toBe(`/episode/${id}/play`));
-  await runningOn(container, `/api/episodes/${id}/stream`);
+  await openOn(container, `/api/episodes/${id}/stream`);
 }
 
 async function chooseSubtitle(label: string): Promise<void> {
@@ -341,7 +318,7 @@ async function chooseSubtitle(label: string): Promise<void> {
   fireEvent.click(
     within(screen.getByRole('menu')).getByRole('menuitem', { name: label })
   );
-  await settled();
+  await settle();
 }
 
 /** _Play now_ on the Up next card, ten seconds from the end. */
@@ -482,7 +459,7 @@ describe('PlayerScreen: the Subtitle choice lasts the sitting', () => {
     fireEvent.click(await screen.findByRole('link', { name: 'Play the film' }));
 
     await waitFor(() => expect(pathname()).toBe('/movie/m1/play'));
-    await runningOn(container, '/api/movies/m1/stream');
+    await openOn(container, '/api/movies/m1/stream');
     noLineOf('m1');
   });
 
@@ -493,7 +470,7 @@ describe('PlayerScreen: the Subtitle choice lasts the sitting', () => {
     await playNow(container);
     await arrivedAt(container, 'e25');
     expect(await screen.findByText(lineOf('e25', 'Spanish'))).toBeDefined();
-    await settled();
+    await settle();
 
     const urls = fetchMock.mock.calls.map(([input]) => String(input));
     expect(urls.filter((url) => url.startsWith('/api/settings/'))).toEqual([]);

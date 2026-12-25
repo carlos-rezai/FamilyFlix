@@ -23,6 +23,12 @@ import {
   makeEpisodeRef,
 } from '@/test-support/makeEpisodeRead/makeEpisodeRead';
 import { okResponse } from '@/test-support/fakeResponse/fakeResponse';
+import {
+  moveTo,
+  pictureOn,
+  runningOn,
+  settle,
+} from '@/test-support/playerPicture/playerPicture';
 import { stubMediaElement } from '@/test-support/stubMediaElement/stubMediaElement';
 import { stubFullscreen } from '@/test-support/stubFullscreen/stubFullscreen';
 
@@ -241,49 +247,18 @@ function renderScreen(
   );
 }
 
-/** The picture once it points at `stream`, however it got there. */
-async function pictureOn(
-  container: HTMLElement,
-  stream: string
-): Promise<HTMLVideoElement> {
-  return waitFor(() => {
-    const video = container.querySelector('video');
-    if (video === null || video.getAttribute('src') !== stream) {
-      throw new Error(`no picture on ${stream}`);
-    }
-    return video;
-  });
-}
-
 function emit(video: HTMLMediaElement, type: string): void {
   act(() => {
     video.dispatchEvent(new Event(type));
   });
 }
 
-async function started(video: HTMLVideoElement) {
-  await waitFor(() => expect(video.paused).toBe(false));
-}
-
-function moveTo(video: HTMLVideoElement, seconds: number) {
-  video.currentTime = seconds;
-  emit(video, 'timeupdate');
-}
-
 /** The player open and running on `id`. */
 async function playing(id: string, entries?: string[]) {
   const view = renderScreen(entries);
-  const video = await pictureOn(view.container, `/api/episodes/${id}/stream`);
-  await started(video);
+  const video = await runningOn(view.container, `/api/episodes/${id}/stream`);
   await screen.findByRole('button', { name: 'Back' });
   return { ...view, video };
-}
-
-/** Let whatever the last event set going settle. */
-async function settle() {
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 0));
-  });
 }
 
 const upNext = () => screen.queryByText(/^Up next · in \d+s$/);
@@ -418,8 +393,7 @@ describe('Player — when an episode ends', () => {
 
     await waitFor(() => expect(pathname()).toBe('/episode/e25/play'));
     expect(navigationType()).toBe('REPLACE');
-    const next = await pictureOn(container, '/api/episodes/e25/stream');
-    await started(next);
+    await runningOn(container, '/api/episodes/e25/stream');
   });
 
   it('leaves the last episode to its season page', async () => {
@@ -490,13 +464,11 @@ describe('Player — a run of episodes in history', () => {
     moveTo(video, 2640);
     emit(video, 'ended');
 
-    const second = await pictureOn(container, '/api/episodes/e25/stream');
-    await started(second);
+    const second = await runningOn(container, '/api/episodes/e25/stream');
     moveTo(second, 2640);
     emit(second, 'ended');
 
-    const third = await pictureOn(container, '/api/episodes/e26/stream');
-    await started(third);
+    await runningOn(container, '/api/episodes/e26/stream');
     expect(pathname()).toBe('/episode/e26/play');
 
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
@@ -511,8 +483,7 @@ describe('Player — a film', () => {
 
   it('draws no Up next card in its last 15 seconds', async () => {
     const { container } = renderScreen(['/movie/m1', '/movie/m1/play']);
-    const video = await pictureOn(container, '/api/movies/m1/stream');
-    await started(video);
+    const video = await runningOn(container, '/api/movies/m1/stream');
 
     moveTo(video, 2630);
     await settle();

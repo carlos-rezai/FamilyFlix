@@ -15,6 +15,7 @@ import {
 import { makeEpisode } from '@/test-support/makeSeriesDetail/makeSeriesDetail';
 import { okResponse } from '@/test-support/fakeResponse/fakeResponse';
 import { stubFullscreen } from '@/test-support/stubFullscreen/stubFullscreen';
+import { pictureOn } from '@/test-support/playerPicture/playerPicture';
 import { stubMediaElement } from '@/test-support/stubMediaElement/stubMediaElement';
 import { PlayerScreen } from './PlayerScreen';
 
@@ -45,19 +46,6 @@ function screenFor(playable: Playable) {
       </SnackbarProvider>
     </ThemeProvider>
   );
-}
-
-async function pictureOn(
-  container: HTMLElement,
-  stream: string
-): Promise<HTMLVideoElement> {
-  return waitFor(() => {
-    const video = container.querySelector('video');
-    if (video === null || video.getAttribute('src') !== stream) {
-      throw new Error(`no picture on ${stream}`);
-    }
-    return video;
-  });
 }
 
 describe('PlayerScreen', () => {

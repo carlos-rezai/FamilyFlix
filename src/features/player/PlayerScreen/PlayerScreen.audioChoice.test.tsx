@@ -30,6 +30,11 @@ import {
   makeEpisodeRef,
 } from '@/test-support/makeEpisodeRead/makeEpisodeRead';
 import { okResponse } from '@/test-support/fakeResponse/fakeResponse';
+import {
+  pictureOn,
+  runningOn,
+  settle,
+} from '@/test-support/playerPicture/playerPicture';
 import { stubMediaElement } from '@/test-support/stubMediaElement/stubMediaElement';
 import { makeSettings } from '@/test-support/makeSettings/makeSettings';
 
@@ -207,31 +212,9 @@ function renderScreen() {
   );
 }
 
-/** The picture once it points exactly at `stream`, however it got there. */
-async function pictureOn(
-  container: HTMLElement,
-  stream: string
-): Promise<HTMLVideoElement> {
-  return waitFor(() => {
-    const video = container.querySelector('video');
-    if (video === null || video.getAttribute('src') !== stream) {
-      throw new Error(
-        `no picture on ${stream}: ${video?.getAttribute('src') ?? 'none'}`
-      );
-    }
-    return video;
-  });
-}
-
 function emit(video: HTMLMediaElement, type: string): void {
   act(() => {
     video.dispatchEvent(new Event(type));
-  });
-}
-
-async function settled(): Promise<void> {
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 0));
   });
 }
 
@@ -246,10 +229,8 @@ function currentVideo(container: HTMLElement): HTMLVideoElement {
 /** The player open and running on S02E04, on the plain stream. */
 async function playingE24() {
   const view = renderScreen();
-  const video = await pictureOn(view.container, '/api/episodes/e24/stream');
-  await waitFor(() => expect(video.paused).toBe(false));
+  await runningOn(view.container, '/api/episodes/e24/stream');
   await screen.findByRole('button', { name: 'Back' });
-  await settled();
   return view;
 }
 
@@ -311,7 +292,7 @@ describe('PlayerScreen — the Audio choice lasts the sitting', () => {
     chooseTrack('Spanish');
     await playNow(container);
     await pictureOn(container, '/api/episodes/e25/stream?a=2');
-    await settled();
+    await settle();
     await playNow(container);
 
     await waitFor(() => expect(pathname()).toBe('/episode/e26/play'));
@@ -350,7 +331,7 @@ describe('PlayerScreen — the Audio choice lasts the sitting', () => {
     chooseTrack('Spanish');
     await playNow(container);
     await pictureOn(container, '/api/episodes/e25/stream?a=2');
-    await settled();
+    await settle();
 
     expect(audioLanguagePosts()).toEqual([]);
   });

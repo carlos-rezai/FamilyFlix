@@ -33,6 +33,7 @@ import {
   notFoundResponse,
   okResponse,
 } from '@/test-support/fakeResponse/fakeResponse';
+import { moveTo, runningOn } from '@/test-support/playerPicture/playerPicture';
 import { stubMediaElement } from '@/test-support/stubMediaElement/stubMediaElement';
 
 /**
@@ -243,19 +244,20 @@ async function renderPlayer(entries?: string[]) {
   return { ...view, video };
 }
 
+/** The player open and running on the episode's own stream. */
+async function renderPlaying() {
+  const view = renderScreen();
+  const video = await runningOn(
+    view.container,
+    `/api/episodes/${EPISODE_ID}/stream`
+  );
+  return { ...view, video };
+}
+
 function emit(video: HTMLMediaElement, type: string): void {
   act(() => {
     video.dispatchEvent(new Event(type));
   });
-}
-
-async function started(video: HTMLVideoElement) {
-  await waitFor(() => expect(video.paused).toBe(false));
-}
-
-function moveTo(video: HTMLVideoElement, seconds: number) {
-  video.currentTime = seconds;
-  emit(video, 'timeupdate');
 }
 
 describe('Player — an episode, on the episode wire', () => {
@@ -329,15 +331,13 @@ describe('Player — an episode’s watching', () => {
         status: 'watched',
       }),
     });
-    const { video } = await renderPlayer();
-    await started(video);
+    const { video } = await renderPlaying();
 
     expect(video.currentTime).toBe(0);
   });
 
   it('writes where the episode was to its own resume route on the way out', async () => {
-    const { video } = await renderPlayer();
-    await started(video);
+    const { video } = await renderPlaying();
     moveTo(video, 1200);
 
     fireEvent.click(await screen.findByRole('button', { name: 'Back' }));
@@ -352,8 +352,7 @@ describe('Player — an episode’s watching', () => {
   });
 
   it('writes where the episode was when it is paused', async () => {
-    const { video } = await renderPlayer();
-    await started(video);
+    const { video } = await renderPlaying();
     moveTo(video, 900);
 
     fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
@@ -372,8 +371,7 @@ describe('Player — an episode’s watching', () => {
   it('reports the position on the reporter’s tick while the episode runs', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
-      const { video } = await renderPlayer();
-      await started(video);
+      const { video } = await renderPlaying();
       moveTo(video, 300);
 
       act(() => {
@@ -393,8 +391,7 @@ describe('Player — an episode’s watching', () => {
   });
 
   it('marks the episode watched when it is left past 95%', async () => {
-    const { video } = await renderPlayer();
-    await started(video);
+    const { video } = await renderPlaying();
     moveTo(video, 2520);
 
     fireEvent.click(await screen.findByRole('button', { name: 'Back' }));
@@ -409,8 +406,7 @@ describe('Player — an episode’s watching', () => {
   });
 
   it('marks the episode watched when it reaches its end', async () => {
-    const { video } = await renderPlayer();
-    await started(video);
+    const { video } = await renderPlaying();
     moveTo(video, 2640);
 
     emit(video, 'ended');
@@ -448,7 +444,7 @@ describe('Player — an episode opened where the family left it', () => {
     emit(video, 'loadeddata');
     emit(video, 'canplay');
 
-    await started(video);
+    await waitFor(() => expect(video.paused).toBe(false));
     expect(screen.queryByRole('button', { name: 'Play' })).toBeNull();
   });
 });
@@ -473,8 +469,7 @@ describe('Player — an episode’s subtitles', () => {
       read: makeRead({ subtitles: [ENGLISH, SPANISH] }),
       subtitleLanguage: 'Spanish',
     });
-    const { video } = await renderPlayer();
-    await started(video);
+    const { video } = await renderPlaying();
     moveTo(video, 2);
 
     // Two files draw the picker; `c` stays the toggle.

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, fireEvent, waitFor, act } from '@testing-library/react';
+import { render, fireEvent, waitFor } from '@testing-library/react';
 import { ThemeProvider } from 'styled-components';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
@@ -22,6 +22,7 @@ import {
   okResponse,
   serverErrorResponse,
 } from '@/test-support/fakeResponse/fakeResponse';
+import { settle } from '@/test-support/playerPicture/playerPicture';
 import { stubMediaElement } from '@/test-support/stubMediaElement/stubMediaElement';
 import { makeSettings } from '@/test-support/makeSettings/makeSettings';
 
@@ -262,20 +263,13 @@ function pointedPicture(container: HTMLElement): HTMLVideoElement {
  */
 async function renderPlayer(playable?: Playable) {
   const view = renderScreen(playable);
-  await settled();
-  await settled();
+  await settle();
+  await settle();
   expect(view.container.querySelector('video[src]')).toBeNull();
 
   releaseSettings();
   const video = await waitFor(() => pointedPicture(view.container));
   return { ...view, video };
-}
-
-/** Lets every read in flight land — a macrotask drains the whole chain. */
-async function settled(): Promise<void> {
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 0));
-  });
 }
 
 describe('Player — nothing pointed before the settings settle', () => {
@@ -286,8 +280,8 @@ describe('Player — nothing pointed before the settings settle', () => {
       settings: () => Promise.resolve(okResponse(SPANISH_HOUSEHOLD)),
     });
     const { container } = renderScreen();
-    await settled();
-    await settled();
+    await settle();
+    await settle();
 
     // The record and the playback read have landed; which track to point at
     // has not.
@@ -357,7 +351,7 @@ describe('Player — one settings read per open', () => {
           .filter((url) => url.includes('/subtitles/'))
       ).toEqual([`/api/movies/${MOVIE_ID}/subtitles/${SUBTITLE_ES.id}`]);
     });
-    await settled();
+    await settle();
     expect(settingsRequests()).toHaveLength(1);
   });
 });
@@ -372,7 +366,7 @@ describe('Player — the track it opens on', () => {
 
     const { video, repoints } = await renderPlayer();
     await waitFor(() => expect(video.paused).toBe(false));
-    await settled();
+    await settle();
 
     expect(video.getAttribute('src')).toBe(
       `/api/movies/${MOVIE_ID}/stream?a=1`
@@ -391,7 +385,7 @@ describe('Player — the track it opens on', () => {
 
     // Direct play: a seek winds the element and never re-points it.
     fireEvent.keyDown(window, { key: 'ArrowRight' });
-    await settled();
+    await settle();
     expect(video.getAttribute('src')).toBe(`/api/movies/${MOVIE_ID}/stream`);
     expect(repoints).toEqual([]);
   });
@@ -409,7 +403,7 @@ describe('Player — the track it opens on', () => {
     });
 
     const { video, repoints } = await renderPlayer();
-    await settled();
+    await settle();
 
     expect(video.getAttribute('src')).toBe(`/api/movies/${MOVIE_ID}/stream`);
     expect(repoints).toEqual([]);
@@ -422,7 +416,7 @@ describe('Player — the track it opens on', () => {
     });
 
     const { video, repoints } = await renderPlayer();
-    await settled();
+    await settle();
 
     expect(video.getAttribute('src')).toBe(`/api/movies/${MOVIE_ID}/stream`);
     expect(repoints).toEqual([]);
@@ -457,7 +451,7 @@ describe('Player — an episode, by the same rule', () => {
       kind: 'episode',
       id: EPISODE_ID,
     });
-    await settled();
+    await settle();
 
     expect(video.getAttribute('src')).toBe(
       `/api/episodes/${EPISODE_ID}/stream?a=1`

@@ -23,6 +23,7 @@ import type {
 } from '@/types';
 import { makeMovie } from '@/test-support/makeMovie/makeMovie';
 import { okResponse } from '@/test-support/fakeResponse/fakeResponse';
+import { settle } from '@/test-support/playerPicture/playerPicture';
 import { stubMediaElement } from '@/test-support/stubMediaElement/stubMediaElement';
 import { comesBefore } from '@/test-support/comesBefore/comesBefore';
 import { makeSettings } from '@/test-support/makeSettings/makeSettings';
@@ -232,16 +233,9 @@ async function renderPlaying() {
   await waitFor(() => expect(video.paused).toBe(false));
   await waitFor(() => expect(video.currentTime).toBe(1800));
   await screen.findByRole('button', { name: 'Back' });
-  await settled();
+  await settle();
   reloadArmed = true;
   return { ...view, video };
-}
-
-/** Lets every read in flight land — a macrotask drains the whole chain. */
-async function settled(): Promise<void> {
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 0));
-  });
 }
 
 function emit(video: HTMLMediaElement, type: string): void {
@@ -333,7 +327,7 @@ describe('Player — switching track', () => {
     video.currentTime = 30;
     emit(video, 'timeupdate');
     await screen.findByRole('button', { name: 'Back' });
-    await settled();
+    await settle();
     reloadArmed = true;
 
     chooseTrack('English');
@@ -348,7 +342,7 @@ describe('Player — switching track', () => {
 
     chooseTrack('Spanish');
     loaded(video);
-    await settled();
+    await settle();
 
     expect(video.paused).toBe(false);
     expect(screen.getByRole('button', { name: 'Pause' })).toBeDefined();
@@ -361,7 +355,7 @@ describe('Player — switching track', () => {
 
     chooseTrack('Spanish');
     loaded(video);
-    await settled();
+    await settle();
 
     expect(video.paused).toBe(true);
     expect(queryOf(video.getAttribute('src')).get('a')).toBe('1');
@@ -377,7 +371,7 @@ describe('Player — switching track', () => {
     expect(screen.getByText(BUFFERING)).toBeDefined();
 
     loaded(video);
-    await settled();
+    await settle();
 
     expect(screen.queryByText(BUFFERING)).toBeNull();
   });
@@ -389,7 +383,7 @@ describe('Player — switching track', () => {
 
     chooseTrack('Spanish');
     loaded(video);
-    await settled();
+    await settle();
 
     // Still on, still at 1800 — the new stream's own nought is the old 1800.
     expect(screen.getByText('Good evening.')).toBeDefined();
@@ -440,14 +434,14 @@ describe('Player — the Watch tick after a switch', () => {
     const { video } = await renderPlaying();
     chooseTrack('Spanish');
     loaded(video);
-    await settled();
+    await settle();
     video.currentTime = 105;
     emit(video, 'timeupdate');
 
     act(() => {
       vi.advanceTimersByTime(10_000);
     });
-    await settled();
+    await settle();
 
     const writes = resumeWrites();
     expect(writes.at(-1)).toBe(1905);
@@ -486,7 +480,7 @@ describe('Player — the chrome while the menu is open', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Audio' }));
 
     fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
-    await settled();
+    await settle();
 
     expect(screen.queryByRole('menu')).toBeNull();
     expect(screen.queryByText('Browse home')).toBeNull();
@@ -521,7 +515,7 @@ describe('Player — the a key', () => {
     fireEvent.keyDown(window, { key: 'a' });
     expect(queryOf(video.getAttribute('src')).get('a')).toBe('1');
     loaded(video);
-    await settled();
+    await settle();
 
     fireEvent.keyDown(window, { key: 'A', shiftKey: true });
 

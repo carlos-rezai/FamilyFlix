@@ -16,6 +16,7 @@ import { theme } from '@/styles/theme';
 import type { AudioTrack, Cue, Movie, PlaybackRead, Subtitle } from '@/types';
 import { makeMovie } from '@/test-support/makeMovie/makeMovie';
 import { okResponse } from '@/test-support/fakeResponse/fakeResponse';
+import { settle } from '@/test-support/playerPicture/playerPicture';
 import { stubMediaElement } from '@/test-support/stubMediaElement/stubMediaElement';
 import { makeSettings } from '@/test-support/makeSettings/makeSettings';
 
@@ -156,13 +157,6 @@ function pointedPicture(container: HTMLElement): HTMLVideoElement {
   return video;
 }
 
-/** Lets every read in flight land: a macrotask drains the whole chain. */
-async function settled(): Promise<void> {
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 0));
-  });
-}
-
 /** The player opened, the film running at the resume position. */
 async function renderPlaying() {
   const view = renderScreen();
@@ -170,7 +164,7 @@ async function renderPlaying() {
   await waitFor(() => expect(video.paused).toBe(false));
   await waitFor(() => expect(video.currentTime).toBe(1800));
   await screen.findByRole('button', { name: 'Back' });
-  await settled();
+  await settle();
   return { ...view, video };
 }
 
@@ -182,7 +176,7 @@ function openSubtitleMenu(): HTMLElement {
 async function chooseSubtitle(label: string): Promise<void> {
   const menu = openSubtitleMenu();
   fireEvent.click(within(menu).getByRole('menuitem', { name: label }));
-  await settled();
+  await settle();
 }
 
 describe('Player: picking a subtitle', () => {
@@ -209,11 +203,11 @@ describe('Player: picking a subtitle', () => {
     await screen.findByText('Buenas noches.');
 
     fireEvent.keyDown(window, { key: 'c' });
-    await settled();
+    await settle();
     expect(screen.queryByText('Buenas noches.')).toBeNull();
 
     fireEvent.keyDown(window, { key: 'c' });
-    await settled();
+    await settle();
 
     expect(await screen.findByText('Buenas noches.')).toBeDefined();
     expect(screen.queryByText('Good evening.')).toBeNull();
@@ -270,7 +264,7 @@ describe('Player: the chrome while a menu is open', () => {
     const menu = openSubtitleMenu();
 
     fireEvent.keyDown(menu, { key: 'Escape' });
-    await settled();
+    await settle();
 
     expect(screen.queryByRole('menu')).toBeNull();
     expect(screen.queryByText('Browse home')).toBeNull();
@@ -308,14 +302,14 @@ describe('Player: the chrome while a menu is open', () => {
     fireEvent.click(
       within(subtitleMenu).getByRole('menuitem', { name: 'Spanish' })
     );
-    await settled();
+    await settle();
     idleFor(10_000);
 
     expect(screen.getByRole('menu')).toBe(audioMenu);
     expect(screen.getByRole('button', { name: 'Back' })).toBeDefined();
 
     fireEvent.keyDown(audioMenu, { key: 'Escape' });
-    await settled();
+    await settle();
     idleFor(3000);
 
     expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
