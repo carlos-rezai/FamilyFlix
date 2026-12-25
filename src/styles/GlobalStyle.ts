@@ -51,17 +51,22 @@ export const GlobalStyle = createGlobalStyle`
     *::before,
     *::after {
       animation-duration: 0.01ms !important;
+      animation-delay: 0s !important;
       animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
     }
   }
 
   @keyframes ffFade {
-    from { opacity: 0; transform: translateY(8px); }
-    to { opacity: 1; transform: none; }
+    from { opacity: 0; }
+    to { opacity: 1; }
   }
   @keyframes ffPop {
-    from { opacity: 0; transform: scale(0.96); }
+    from { opacity: 0; transform: translateY(12px) scale(0.97); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes ffMenu {
+    from { opacity: 0; transform: translateY(-6px) scale(0.97); }
     to { opacity: 1; transform: none; }
   }
   @keyframes ffSpin {
@@ -72,7 +77,7 @@ export const GlobalStyle = createGlobalStyle`
     to { background-position: 32px 0; }
   }
   @keyframes ffSnackIn {
-    from { opacity: 0; transform: translateY(18px) scale(0.98); }
+    from { opacity: 0; transform: translateY(14px); }
     to { opacity: 1; transform: none; }
   }
   @keyframes ffIndeterminate {

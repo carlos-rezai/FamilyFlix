@@ -16,7 +16,8 @@ export const Scrim = styled.div<{ $size: ModalSize }>`
   place-items: center;
   background: ${({ theme }) => theme.colors.scrim};
   backdrop-filter: blur(4px);
-  animation: ffFade 0.18s ease;
+  animation: ffFade ${({ theme }) => theme.motion.durBase}
+    ${({ theme }) => theme.motion.easeOut};
   padding: 24px;
 
   /* An auto row grows to a picker's 620px, and its max-height with it. */
@@ -62,7 +63,8 @@ export const Card = styled.div<{ $size: ModalSize }>`
   box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
   overflow: hidden;
   position: relative;
-  animation: ffPop 0.2s ease;
+  animation: ffPop ${({ theme }) => theme.motion.durSlow}
+    ${({ theme }) => theme.motion.easeOut};
 
   ${({ $size }) => SIZES[$size]}
 `;

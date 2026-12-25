@@ -14,5 +14,6 @@ export const Scrim = styled.div`
   cursor: progress;
   background: rgba(20, 17, 13, 0.55);
   backdrop-filter: blur(4px);
-  animation: ffFade 0.18s ease;
+  animation: ffFade ${({ theme }) => theme.motion.durBase}
+    ${({ theme }) => theme.motion.easeOut};
 `;

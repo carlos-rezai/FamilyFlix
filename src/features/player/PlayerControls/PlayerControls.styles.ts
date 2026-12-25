@@ -16,8 +16,10 @@ const fade = css<{ $visible: boolean; $drift: string }>`
   transform: ${({ $visible, $drift }) =>
     $visible ? 'none' : `translateY(${$drift})`};
   transition:
-    opacity 0.3s ease,
-    transform 0.3s ease;
+    opacity ${({ theme }) => theme.motion.durSlow}
+      ${({ theme }) => theme.motion.easeOut},
+    transform ${({ theme }) => theme.motion.durSlow}
+      ${({ theme }) => theme.motion.easeOut};
   pointer-events: ${({ $visible }) => ($visible ? 'auto' : 'none')};
 `;
 

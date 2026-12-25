@@ -34,7 +34,8 @@ export const Band = styled.div<{ $lifted: boolean }>`
   padding: 0 60px;
   text-align: center;
   pointer-events: none;
-  transition: bottom 0.25s ease;
+  transition: bottom ${({ theme }) => theme.motion.durSlow}
+    ${({ theme }) => theme.motion.easeOut};
 `;
 
 /**

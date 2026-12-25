@@ -14,5 +14,6 @@ export const Layer = styled.div`
   gap: 16px;
   padding: 20px;
   background: ${({ theme }) => theme.colors.surface2};
-  animation: ffFade 0.18s ease;
+  animation: ffFade ${({ theme }) => theme.motion.durBase}
+    ${({ theme }) => theme.motion.easeOut};
 `;

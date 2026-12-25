@@ -17,7 +17,8 @@ export const Circle = styled.div`
   border: 1px solid rgba(255, 255, 255, 0.2);
   display: grid;
   place-items: center;
-  animation: ffPop 0.2s ease;
+  animation: ffPop ${({ theme }) => theme.motion.durSlow}
+    ${({ theme }) => theme.motion.easeOut};
 `;
 
 /**

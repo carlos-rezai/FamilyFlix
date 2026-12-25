@@ -43,7 +43,8 @@ export const Card = styled.div`
   border-radius: ${({ theme }) => theme.radius.md};
   box-shadow: 0 16px 44px rgba(0, 0, 0, 0.5);
   overflow: hidden;
-  animation: ffSnackIn 0.26s ease;
+  animation: ffSnackIn ${({ theme }) => theme.motion.durSlow}
+    ${({ theme }) => theme.motion.easeOut};
 `;
 
 /** The 4px accent bar down the card's left edge, in the variant's colour. */

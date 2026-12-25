@@ -41,8 +41,10 @@ export const Track = styled.button<TrackProps>`
   cursor: ${({ $disabled }) => ($disabled ? 'not-allowed' : 'pointer')};
   opacity: ${({ $disabled }) => ($disabled ? 0.45 : 1)};
   transition:
-    background 0.18s ease,
-    border-color 0.18s ease;
+    background ${({ theme }) => theme.motion.durBase}
+      ${({ theme }) => theme.motion.easeOut},
+    border-color ${({ theme }) => theme.motion.durBase}
+      ${({ theme }) => theme.motion.easeOut};
 `;
 
 /**
@@ -60,6 +62,8 @@ export const Knob = styled.span<{ $checked: boolean }>`
     $checked ? '#1a1109' : theme.colors.textFaint};
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
   transition:
-    left 0.18s ease,
-    background 0.18s ease;
+    left ${({ theme }) => theme.motion.durBase}
+      ${({ theme }) => theme.motion.easeOut},
+    background ${({ theme }) => theme.motion.durBase}
+      ${({ theme }) => theme.motion.easeOut};
 `;

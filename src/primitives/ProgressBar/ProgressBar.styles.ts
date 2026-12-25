@@ -16,7 +16,8 @@ export const Fill = styled.div<{ $percent: number }>`
   width: ${({ $percent }) => $percent}%;
   background: ${({ theme }) => theme.colors.accent};
   border-radius: inherit;
-  transition: width 0.2s ease;
+  transition: width ${({ theme }) => theme.motion.durBase}
+    ${({ theme }) => theme.motion.easeOut};
 `;
 
 export const IndeterminateFill = styled.div`

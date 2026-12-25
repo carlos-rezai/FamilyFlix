@@ -27,7 +27,8 @@ export const Panel = styled.div<{ $align: 'left' | 'right' }>`
   max-height: 340px;
   overflow-y: auto;
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5);
-  animation: ffPop 0.14s ease;
+  animation: ffMenu ${({ theme }) => theme.motion.durFast}
+    ${({ theme }) => theme.motion.easeOut};
   z-index: 30;
 `;
 

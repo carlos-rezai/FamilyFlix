@@ -21,7 +21,8 @@ export const Card = styled.div`
   border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: ${({ theme }) => theme.radius.md};
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
-  animation: ffPop ${({ theme }) => theme.motion.durBase} ease;
+  animation: ffPop ${({ theme }) => theme.motion.durSlow}
+    ${({ theme }) => theme.motion.easeOut};
 `;
 
 /**
