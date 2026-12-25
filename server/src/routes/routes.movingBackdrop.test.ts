@@ -12,10 +12,13 @@
 // **Backdrop clip**, `null` for none or for one of another video. Of the
 // series reads (Phase 3, issue #893), `GET /api/series/:id` alone carries it.
 //
+// The clip outlives what leaves its video alone (Phase 4, issue #894): an edit
+// of the details, _Clear details_, its drive unplugged. A Delete takes it.
+//
 // Over a real listener, a real `fetch` and a real library.
 
 import express from 'express';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
@@ -429,5 +432,134 @@ describe('GET /api/series/:id: backdropClipPath', () => {
     const clip = await fetch(`${baseUrl}/api/images/${HARBOR_CLIP}`);
     expect(clip.status).toBe(200);
     expect(await clip.text()).toBe('ten silent seconds');
+  });
+});
+
+describe('a Backdrop clip and its title', () => {
+  const HARBOR_CLIP = 'harbor-2019/backdrop.clip.mp4';
+
+  /** A file in managed storage, its folder made. */
+  const place = (media: string, path: string, bytes: string): string => {
+    mkdirSync(join(media, path, '..'), { recursive: true });
+    writeFileSync(join(media, path), bytes);
+    return path;
+  };
+
+  /** _Solo_, its video and its clip on disk. */
+  const clippedSolo = (storage: LibraryStorage, media: string): Movie => {
+    place(media, SOLO.videoPath, 'a film');
+    const solo = addSolo(storage);
+    const clip = place(media, CLIP, 'solo, moving');
+    storage.recordBackdropClip('movie', solo.id, SOLO, clip);
+    return solo;
+  };
+
+  /** _Harbor_, its one episode and its clip on disk. */
+  const clippedHarbor = (storage: LibraryStorage, media: string): Series => {
+    const videoPath = place(media, 'harbor-2019/s01e01.mkv', 'an episode');
+    const harbor = storage.addSeries(
+      { title: 'Harbor', year: 2019, mediaFolder: 'harbor-2019' },
+      [{ season: 1, number: 1, videoPath }]
+    );
+    storage.recordBackdropClip(
+      'series',
+      harbor.id,
+      { videoPath, videoFolderId: null },
+      place(media, HARBOR_CLIP, 'harbor, moving')
+    );
+    return harbor;
+  };
+
+  const clipOf = async (baseUrl: string, read: string) =>
+    (
+      (await (await fetch(`${baseUrl}/api/${read}`)).json()) as {
+        backdropClipPath: string | null;
+      }
+    ).backdropClipPath;
+
+  const served = async (baseUrl: string, clip: string): Promise<string> =>
+    (await fetch(`${baseUrl}/api/images/${clip}`)).text();
+
+  it('is kept by an edit of the movie’s details', async () => {
+    const { storage, baseUrl, media } = freshApi();
+    const solo = clippedSolo(storage, media);
+    const body = new FormData();
+    for (const [name, value] of [
+      ['title', 'Solo: A Star Wars Story'],
+      ['year', '2019'],
+      ['director', 'Ron Howard'],
+      ['description', ''],
+      ['rating', ''],
+      ['videoPath', SOLO.videoPath],
+    ]) {
+      body.append(name, value);
+    }
+
+    const response = await fetch(`${baseUrl}/api/movies/${solo.id}`, {
+      method: 'PATCH',
+      body,
+    });
+
+    expect(response.status).toBe(200);
+    const edited = await readMovie(baseUrl, solo.id);
+    expect(edited.title).toBe('Solo: A Star Wars Story');
+    expect(edited.backdropClipPath).toBe(CLIP);
+    expect(await served(baseUrl, CLIP)).toBe('solo, moving');
+  });
+
+  it('is kept by Clear details, a movie’s and a show’s', async () => {
+    const { storage, baseUrl, media } = freshApi();
+    const solo = clippedSolo(storage, media);
+    const harbor = clippedHarbor(storage, media);
+
+    const response = await fetch(`${baseUrl}/api/library-tree/clear-details`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ movieIds: [solo.id], seriesIds: [harbor.id] }),
+    });
+
+    expect(response.status).toBe(200);
+    expect(await clipOf(baseUrl, `movies/${solo.id}`)).toBe(CLIP);
+    expect(await clipOf(baseUrl, `series/${harbor.id}`)).toBe(HARBOR_CLIP);
+    expect(await served(baseUrl, CLIP)).toBe('solo, moving');
+    expect(await served(baseUrl, HARBOR_CLIP)).toBe('harbor, moving');
+  });
+
+  it('is still answered and served with its video’s drive unplugged', async () => {
+    const { storage, baseUrl, media } = freshApi();
+    const unplugged = storage.addLibraryFolder(join(media, '..', 'Unplugged'));
+    const video = {
+      videoPath: 'Solo (2018)/Solo.mkv',
+      videoFolderId: unplugged.id,
+    };
+    const solo = storage.addMovie(newMovie({ title: 'Solo', ...video }));
+    storage.recordBackdropClip(
+      'movie',
+      solo.id,
+      video,
+      place(media, CLIP, 'solo, moving')
+    );
+
+    expect(await clipOf(baseUrl, `movies/${solo.id}`)).toBe(CLIP);
+    expect(await served(baseUrl, CLIP)).toBe('solo, moving');
+  });
+
+  it('goes with its title when it is deleted, file and row', async () => {
+    const { storage, baseUrl, media } = freshApi();
+    const solo = clippedSolo(storage, media);
+    const harbor = clippedHarbor(storage, media);
+
+    for (const title of [`movies/${solo.id}`, `series/${harbor.id}`]) {
+      const response = await fetch(`${baseUrl}/api/${title}`, {
+        method: 'DELETE',
+      });
+      expect(response.status, title).toBe(204);
+    }
+
+    for (const folder of ['solo-2018', 'harbor-2019']) {
+      expect(existsSync(join(media, folder)), folder).toBe(false);
+    }
+    expect(storage.backdropClipOf('movie', solo.id)).toBeNull();
+    expect(storage.backdropClipOf('series', harbor.id)).toBeNull();
   });
 });

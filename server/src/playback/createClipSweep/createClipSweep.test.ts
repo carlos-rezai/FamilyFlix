@@ -16,6 +16,15 @@
 //   `start()` asked meanwhile runs after it;
 // - once `isShuttingDown()` answers true, `start()` starts nothing.
 //
+// When the library changes (Phase 4, issue #894): `main.ts` asks for a start on
+// every **Library change**, and so does the `linkedWorld` here.
+//
+// - a `start()` asked during a run makes it list again before it ends;
+// - a title that gave none is not asked again until a restart, a `stop()`, or
+//   its **Clip source** is another;
+// - the Clip source is read again before the file and before the row: one that
+//   is gone or another leaves no row, no file and no Media folder.
+//
 // The storage, the `Media` and the `Playback` are real, over a sandbox; only
 // the **Playback component** is scripted, by its video's file name.
 
@@ -24,6 +33,7 @@ import {
   mkdirSync,
   readFileSync,
   readdirSync,
+  renameSync,
   writeFileSync,
 } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
@@ -71,6 +81,8 @@ interface ScriptedComponent extends PlaybackComponent {
   lingers: boolean;
   /** End the process that was spawned last. */
   exit(): void;
+  /** Have the one that `hangs` give its clip and exit cleanly. */
+  finish(): void;
 }
 
 function scriptedComponent(): ScriptedComponent {
@@ -82,6 +94,7 @@ function scriptedComponent(): ScriptedComponent {
     scripts: {},
     lingers: false,
     exit: () => undefined,
+    finish: () => undefined,
     hardwareEncoder: null,
     decoders: () => null,
     probe: () => ({
@@ -105,6 +118,10 @@ function scriptedComponent(): ScriptedComponent {
         return code;
       });
       component.exit = () => end(null);
+      component.finish = () => {
+        stdout.end(`clip of ${name}`);
+        setImmediate(() => end(0));
+      };
       const script = component.scripts[name] ?? 'cuts';
       if (script !== 'hangs') {
         stdout.end(`clip of ${name}`);
@@ -671,7 +688,401 @@ describe('createClipSweep: stop', () => {
   });
 });
 
+interface LinkedWorld extends World {
+  /** The listed **Library folder**, on disk. */
+  library: string;
+  folderId: string;
+  clips: ClipSweep;
+  /** A file under the Library folder, by its path there. */
+  place(path: string): string;
+  /** A linked film, `<title>/<title>.mkv`: a **Library change**. */
+  link(title: string): Movie;
+  /** A Library change that leaves every video as it is: a heart pressed. */
+  heart(movie: Movie): void;
+}
+
+/** A world whose sweep is asked for on every Library change, as `main.ts` does. */
+function linkedWorld(
+  over: (base: World) => Parameters<World['sweep']>[0] = () => ({})
+): LinkedWorld {
+  const base = world();
+  const { storage, root } = base;
+  const library = join(root, 'Movies');
+  mkdirSync(library);
+  const folderId = storage.addLibraryFolder(library).id;
+  const clips = base.sweep(over(base));
+  storage.onChange(() => void clips.start());
+  const place = (path: string): string => {
+    mkdirSync(dirname(join(library, path)), { recursive: true });
+    writeFileSync(join(library, path), 'a video');
+    return path;
+  };
+  return {
+    ...base,
+    library,
+    folderId,
+    clips,
+    place,
+    link: (title) => {
+      const movie = storage.addMovie(
+        newMovie({
+          title,
+          videoPath: place(`${title}/${title}.mkv`),
+          videoFolderId: folderId,
+        })
+      );
+      storage.setSourceFolder(movie.id, folderId, title);
+      return movie;
+    },
+    heart: (movie) => storage.setFavorite(movie.id, true),
+  };
+}
+
+const clipBytes = (mediaRoot: string, folder: string) =>
+  readFileSync(join(mediaRoot, folder, 'backdrop.clip.mp4'), 'utf8');
+
+describe('createClipSweep: a Library change', () => {
+  it('starts a run, so an added film gets its clip without a restart', async () => {
+    const { storage, component, link } = linkedWorld();
+
+    const solo = link('Solo');
+
+    await vi.waitFor(() =>
+      expect(storage.backdropClipOf('movie', solo.id)).toBe(
+        'solo/backdrop.clip.mp4'
+      )
+    );
+    expect(component.spawned).toEqual(['Solo.mkv']);
+  });
+
+  it('during a run has it list again before it ends, so a title added meanwhile is cut in it', async () => {
+    const { storage, component, clips, link } = linkedWorld();
+    component.scripts['Heat.mkv'] = 'hangs';
+    const heat = link('Heat');
+    const run = clips.start();
+    await cutting(component, 'Heat.mkv');
+
+    // Before Heat in the order, so only a second listing can reach it.
+    const amelie = link('Amelie');
+    component.finish();
+    await run;
+
+    expect(component.spawned).toEqual(['Heat.mkv', 'Amelie.mkv']);
+    expect(component.mostRunning).toBe(1);
+    for (const { id } of [heat, amelie]) {
+      expect(storage.backdropClipOf('movie', id)).not.toBeNull();
+    }
+  });
+
+  it('during the second listing has it list once more', async () => {
+    const { component, clips, link } = linkedWorld();
+    component.scripts['Heat.mkv'] = 'hangs';
+    component.scripts['Amelie.mkv'] = 'hangs';
+    link('Heat');
+    const run = clips.start();
+    await cutting(component, 'Heat.mkv');
+    link('Amelie');
+    component.finish();
+    await cutting(component, 'Amelie.mkv');
+
+    link('Aladdin');
+    component.finish();
+    await run;
+
+    expect(component.spawned).toEqual([
+      'Heat.mkv',
+      'Amelie.mkv',
+      'Aladdin.mkv',
+    ]);
+  });
+
+  it('has a replaced video’s clip answered null at once, and the new cut written over it', async () => {
+    const { storage, component, mediaRoot, clips, link, place } = linkedWorld();
+    const solo = link('Solo');
+    await clips.start();
+    expect(storage.backdropClipOf('movie', solo.id)).not.toBeNull();
+
+    storage.updateMovie(solo.id, { videoPath: place('Solo/Solo.4K.mkv') });
+    expect(storage.backdropClipOf('movie', solo.id)).toBeNull();
+    await clips.start();
+
+    expect(component.spawned).toEqual(['Solo.mkv', 'Solo.4K.mkv']);
+    expect(storage.backdropClipOf('movie', solo.id)).toBe(
+      'solo/backdrop.clip.mp4'
+    );
+    expect(clipBytes(mediaRoot, 'solo')).toBe('clip of Solo.4K.mkv');
+    expect(readdirSync(mediaRoot)).toEqual(['solo']);
+  });
+
+  it('that adds an earlier first episode has the show’s clip cut again from it', async () => {
+    const { storage, component, mediaRoot, folderId, clips, place } =
+      linkedWorld();
+    const episode = (number: number) => ({
+      season: 1,
+      number,
+      videoPath: place(`Harbor/Harbor.S01E0${number}.mkv`),
+      videoFolderId: folderId,
+    });
+    const harbor = storage.addSeries({ title: 'Harbor' }, [episode(2)]);
+    storage.setSourceFolder(harbor.id, folderId, 'Harbor');
+    await clips.start();
+    expect(clipBytes(mediaRoot, 'harbor')).toBe('clip of Harbor.S01E02.mkv');
+
+    storage.addEpisode(harbor.id, episode(1));
+    expect(storage.backdropClipOf('series', harbor.id)).toBeNull();
+
+    await vi.waitFor(() =>
+      expect(storage.backdropClipOf('series', harbor.id)).toBe(
+        'harbor/backdrop.clip.mp4'
+      )
+    );
+    expect(clipBytes(mediaRoot, 'harbor')).toBe('clip of Harbor.S01E01.mkv');
+    expect(component.spawned).toEqual([
+      'Harbor.S01E02.mkv',
+      'Harbor.S01E01.mkv',
+    ]);
+  });
+
+  it('that edits or clears the details, or finds the folder under another letter, cuts nothing again', async () => {
+    const { storage, component, root, library, folderId, clips, link } =
+      linkedWorld();
+    const solo = link('Solo');
+    await clips.start();
+
+    storage.updateMovie(solo.id, {
+      title: 'Solo: A Star Wars Story',
+      year: 2018,
+      genres: ['Adventure'],
+    });
+    storage.clearMovieDetails(solo.id);
+    const moved = join(root, 'Moved');
+    renameSync(library, moved);
+    storage.relocateLibraryFolder(folderId, moved);
+    await clips.start();
+    await settle();
+
+    expect(component.spawned).toEqual(['Solo.mkv']);
+    expect(storage.backdropClipOf('movie', solo.id)).toBe(
+      'solo/backdrop.clip.mp4'
+    );
+  });
+});
+
+describe('createClipSweep: a title that gave none', () => {
+  it('is not asked again however many changes follow, during the run or after', async () => {
+    const { component, clips, link, heart } = linkedWorld();
+    component.scripts['Amelie.mkv'] = 'fails';
+    component.scripts['Heat.mkv'] = 'hangs';
+    const amelie = link('Amelie');
+    const heat = link('Heat');
+    const run = clips.start();
+    await cutting(component, 'Heat.mkv');
+
+    heart(amelie);
+    component.finish();
+    await run;
+    for (const movie of [amelie, heat, amelie]) {
+      heart(movie);
+      await clips.start();
+    }
+
+    expect(component.spawned).toEqual(['Amelie.mkv', 'Heat.mkv']);
+  });
+
+  it('is asked again after a restart', async () => {
+    const { storage, component, clips, link, heart, sweep } = linkedWorld();
+    component.scripts['Solo.mkv'] = 'fails';
+    const solo = link('Solo');
+    await clips.start();
+    heart(solo);
+    await clips.start();
+    expect(component.spawned).toEqual(['Solo.mkv']);
+
+    component.scripts['Solo.mkv'] = 'cuts';
+    await sweep().start();
+
+    expect(component.spawned).toEqual(['Solo.mkv', 'Solo.mkv']);
+    expect(storage.backdropClipOf('movie', solo.id)).not.toBeNull();
+  });
+
+  it('is asked again after a stop, with no run going too', async () => {
+    const { storage, component, clips, link, heart } = linkedWorld();
+    component.scripts['Solo.mkv'] = 'fails';
+    const solo = link('Solo');
+    await clips.start();
+    heart(solo);
+    await clips.start();
+    expect(component.spawned).toEqual(['Solo.mkv']);
+
+    component.scripts['Solo.mkv'] = 'cuts';
+    await clips.stop();
+    await clips.start();
+
+    expect(component.spawned).toEqual(['Solo.mkv', 'Solo.mkv']);
+    expect(storage.backdropClipOf('movie', solo.id)).not.toBeNull();
+  });
+
+  it('is asked again once its video is another, the same path in another Library folder too', async () => {
+    const { storage, component, root, clips, link, heart, place } =
+      linkedWorld();
+    component.scripts['Solo.mkv'] = 'fails';
+    component.scripts['Solo.4K.mkv'] = 'fails';
+    const solo = link('Solo');
+    await clips.start();
+    heart(solo);
+    await clips.start();
+    expect(component.spawned).toEqual(['Solo.mkv']);
+
+    storage.updateMovie(solo.id, { videoPath: place('Solo/Solo.4K.mkv') });
+    await clips.start();
+    heart(solo);
+    await clips.start();
+    expect(component.spawned).toEqual(['Solo.mkv', 'Solo.4K.mkv']);
+
+    const other = join(root, 'Other');
+    mkdirSync(join(other, 'Solo'), { recursive: true });
+    writeFileSync(join(other, 'Solo', 'Solo.4K.mkv'), 'a video');
+    component.scripts['Solo.4K.mkv'] = 'cuts';
+    storage.updateMovie(solo.id, {
+      videoFolderId: storage.addLibraryFolder(other).id,
+    });
+    await clips.start();
+
+    expect(component.spawned).toEqual([
+      'Solo.mkv',
+      'Solo.4K.mkv',
+      'Solo.4K.mkv',
+    ]);
+    expect(storage.backdropClipOf('movie', solo.id)).not.toBeNull();
+  });
+});
+
+describe('createClipSweep: a title that changes under its cut', () => {
+  it('deleted mid-cut, leaves no row, no file and no folder, and the run goes on', async () => {
+    const { storage, component, mediaRoot, clips, link } = linkedWorld();
+    component.scripts['Amelie.mkv'] = 'hangs';
+    const amelie = link('Amelie');
+    const heat = link('Heat');
+    const run = clips.start();
+    await cutting(component, 'Amelie.mkv');
+
+    storage.deleteMovie(amelie.id);
+    component.finish();
+    await run;
+
+    expect(storage.backdropClipOf('movie', amelie.id)).toBeNull();
+    expect(storage.backdropClipOf('movie', heat.id)).toBe(
+      'heat/backdrop.clip.mp4'
+    );
+    expect(readdirSync(mediaRoot)).toEqual(['heat']);
+  });
+
+  it('given another video mid-cut, is cut in the same run from that one alone', async () => {
+    const written: string[] = [];
+    const { storage, component, clips, link, place } = linkedWorld(
+      ({ media, mediaRoot }) => ({
+        media: {
+          ...media,
+          storeNamed: async (...args) => {
+            const path = await media.storeNamed(...args);
+            written.push(clipBytes(mediaRoot, 'solo'));
+            return path;
+          },
+        },
+      })
+    );
+    component.scripts['Solo.mkv'] = 'hangs';
+    const solo = link('Solo');
+    const run = clips.start();
+    await cutting(component, 'Solo.mkv');
+
+    storage.updateMovie(solo.id, { videoPath: place('Solo/Solo.4K.mkv') });
+    component.finish();
+    await run;
+
+    expect(written).toEqual(['clip of Solo.4K.mkv']);
+    expect(storage.backdropClipOf('movie', solo.id)).toBe(
+      'solo/backdrop.clip.mp4'
+    );
+  });
+
+  it('given a video mid-cut that gives none, is left with no file and no folder', async () => {
+    const { storage, component, mediaRoot, clips, link, place } = linkedWorld();
+    component.scripts['Solo.mkv'] = 'hangs';
+    component.scripts['Solo.4K.mkv'] = 'fails';
+    const solo = link('Solo');
+    const run = clips.start();
+    await cutting(component, 'Solo.mkv');
+
+    storage.updateMovie(solo.id, { videoPath: place('Solo/Solo.4K.mkv') });
+    component.finish();
+    await run;
+
+    expect(component.spawned).toEqual(['Solo.mkv', 'Solo.4K.mkv']);
+    expect(storage.backdropClipOf('movie', solo.id)).toBeNull();
+    expect(storage.mediaFolderOf('movie', solo.id)).toBeNull();
+    expect(readdirSync(mediaRoot)).toEqual([]);
+  });
+
+  it.each<[string, (storage: LibraryStorage, id: string) => void]>([
+    ['deleted', (storage, id) => storage.deleteMovie(id)],
+    [
+      'given another video',
+      (storage, id) =>
+        void storage.updateMovie(id, { videoPath: 'Solo/Solo.4K.mkv' }),
+    ],
+  ])(
+    '%s while its file is written, leaves no row and no file',
+    async (_, change) => {
+      let soloId = '';
+      const { storage, component, mediaRoot, clips, link, place } = linkedWorld(
+        ({ media, storage: held }) => ({
+          media: {
+            ...media,
+            storeNamed: async (...args) => {
+              const path = await media.storeNamed(...args);
+              change(held, soloId);
+              return path;
+            },
+          },
+        })
+      );
+      component.scripts['Solo.4K.mkv'] = 'fails';
+      place('Solo/Solo.4K.mkv');
+      soloId = link('Solo').id;
+
+      await clips.start();
+
+      expect(component.spawned[0]).toBe('Solo.mkv');
+      expect(storage.backdropClipOf('movie', soloId)).toBeNull();
+      expect(existsSync(join(mediaRoot, 'solo', 'backdrop.clip.mp4'))).toBe(
+        false
+      );
+    }
+  );
+});
+
 describe('createClipSweep: the shutdown', () => {
+  it('begun, a Library change starts nothing, nor has a run going list again', async () => {
+    let shuttingDown = false;
+    const { component, clips, link, heart } = linkedWorld(() => ({
+      isShuttingDown: () => shuttingDown,
+    }));
+    component.scripts['Heat.mkv'] = 'hangs';
+    const heat = link('Heat');
+    const run = clips.start();
+    await cutting(component, 'Heat.mkv');
+
+    shuttingDown = true;
+    link('Amelie');
+    component.finish();
+    await run;
+    heart(heat);
+    await settle();
+
+    expect(component.spawned).toEqual(['Heat.mkv']);
+  });
+
   it('starts nothing once the shutdown has begun, before its stop and after', async () => {
     const { component, film, sweep } = world();
     film('Solo');
