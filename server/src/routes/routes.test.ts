@@ -67,6 +67,7 @@ import { fixedSlot } from '../test-support/fixedSlot/fixedSlot';
 import { sandboxRoot } from '../test-support/sandboxRoot/sandboxRoot';
 import { idleLayoutFill } from '../test-support/idleLayoutFill/idleLayoutFill';
 import { idleFrameFill } from '../test-support/idleFrameFill/idleFrameFill';
+import { idleClipSweep } from '../test-support/idleClipSweep/idleClipSweep';
 import { idleRelocate } from '../test-support/idleRelocate/idleRelocate';
 import { idleLibrarySheet } from '../test-support/idleLibrarySheet/idleLibrarySheet';
 import { createPlayback } from '../playback/createPlayback/createPlayback';
@@ -183,7 +184,8 @@ function freshApi(
         librarySheet: idleLibrarySheet(),
       }),
       idleFrameFill(),
-      idleRelocate()
+      idleRelocate(),
+      idleClipSweep()
     )
   );
 
@@ -3208,7 +3210,8 @@ function relisten(
         librarySheet: idleLibrarySheet(),
       }),
       idleFrameFill(),
-      idleRelocate()
+      idleRelocate(),
+      idleClipSweep()
     )
   );
 
@@ -3825,10 +3828,12 @@ describe('POST /api/movies', () => {
 
     const response = await fetch(`${baseUrl}/api/movies/${created.id}`);
     expect(response.status).toBe(200);
-    // The detail read adds the Delete dialog's facts to the stored movie.
+    // The detail read adds the Delete dialog's facts and the
+    // Backdrop clip to the stored movie.
     expect(await response.json()).toEqual({
       ...created,
       deleteFacts: expect.any(Object),
+      backdropClipPath: null,
     });
   });
 
@@ -5688,10 +5693,12 @@ describe('PATCH /api/movies/:id — a body with no video', () => {
     expect(refused.status).toBe(400);
 
     const read = await fetch(`${baseUrl}/api/movies/${movie.id}`);
-    // The detail read adds the Delete dialog's facts to the stored movie.
+    // The detail read adds the Delete dialog's facts and the
+    // Backdrop clip to the stored movie.
     expect(await read.json()).toEqual({
       ...movie,
       deleteFacts: expect.any(Object),
+      backdropClipPath: null,
     });
     expect(folderContents(media, KEEPER_FOLDER)).toEqual(before);
     expect(folders(media)).toEqual([KEEPER_FOLDER]);

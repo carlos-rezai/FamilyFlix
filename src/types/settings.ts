@@ -63,6 +63,9 @@ export const DEFAULT_LEAD_GENRE_ONLY = false;
  */
 export const DEFAULT_HALF_STAR_BANDS = false;
 
+/** _Moving backdrop_ until the household turns it on: off. */
+export const DEFAULT_MOVING_BACKDROP = false;
+
 /** The **Start tab** until the household chooses another: Movies. */
 export const DEFAULT_START_TAB: LibraryTab = 'movies';
 
@@ -93,6 +96,8 @@ export interface Settings {
   leadGenreOnly: boolean;
   /** Whether the Rating pill lists half-star bands (**Half-star bands**). */
   halfStarBands: boolean;
+  /** Whether a title's page plays its **Backdrop clip** (**Moving backdrop**). */
+  movingBackdrop: boolean;
   /** Which **Library tab** the app opens on. */
   startTab: LibraryTab;
   /** The Movies tab's **Row view**. */

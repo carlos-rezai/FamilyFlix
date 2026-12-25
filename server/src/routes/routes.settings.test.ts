@@ -92,6 +92,7 @@ import { newMovie } from '../test-support/newMovie/newMovie';
 import { sandboxRoot } from '../test-support/sandboxRoot/sandboxRoot';
 import { idleLayoutFill } from '../test-support/idleLayoutFill/idleLayoutFill';
 import { idleFrameFill } from '../test-support/idleFrameFill/idleFrameFill';
+import { idleClipSweep } from '../test-support/idleClipSweep/idleClipSweep';
 import { idleRelocate } from '../test-support/idleRelocate/idleRelocate';
 import { idleLibrarySheet } from '../test-support/idleLibrarySheet/idleLibrarySheet';
 import {
@@ -202,7 +203,8 @@ function freshApi({
         librarySheet: idleLibrarySheet(),
       }),
       idleFrameFill(),
-      idleRelocate()
+      idleRelocate(),
+      idleClipSweep()
     )
   );
 
@@ -874,6 +876,7 @@ describe('GET /api/settings — audioLanguage', () => {
       'qualityTags',
       'leadGenreOnly',
       'halfStarBands',
+      'movingBackdrop',
       'startTab',
       'movieRowView',
       'seriesRowView',
@@ -1272,8 +1275,9 @@ describe('POST /api/playback/component — the pair goes live', () => {
     // report and pressing Play could then disagree. (The sixth the router does
     // take is the `enrichment/` domain, issue #203 — not the component; the
     // seventh is the Layout fill, issue #545; the eighth the Frame fill,
-    // issue #720; the ninth the Relocate, issue #870.)
-    expect(createApiRouter).toHaveLength(9);
+    // issue #720; the ninth the Relocate, issue #870; the tenth
+    // the Clip sweep, issue #891.)
+    expect(createApiRouter).toHaveLength(10);
 
     const { baseUrl } = freshApi({ slot: uploadableSlot().slot });
 
@@ -1459,8 +1463,8 @@ describe('POST /api/playback/component — what the router was composed with', (
     // then disagree. (The sixth the router does take is the `enrichment/`
     // domain, issue #203 — not the component; the seventh is the Layout fill,
     // issue #545; the eighth the Frame fill, issue #720; the ninth the
-    // Relocate, issue #870.)
-    expect(createApiRouter).toHaveLength(9);
+    // Relocate, issue #870; the tenth the Clip sweep, issue #891.)
+    expect(createApiRouter).toHaveLength(10);
   });
 });
 

@@ -1,7 +1,7 @@
 import type { LibraryStorage } from '../../library';
 import type { Media } from '../../media/createMedia/createMedia';
 import type { Playback } from '../../playback/createPlayback/createPlayback';
-import { lateReserve } from '../lateReserve/lateReserve';
+import { lateReserve } from '../../media/lateReserve/lateReserve';
 import { takeFrameStill } from '../takeFrameStill/takeFrameStill';
 
 export interface FrameFillDeps {

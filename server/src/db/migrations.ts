@@ -507,4 +507,23 @@ export const migrations: readonly Migration[] = [
       db.exec('ALTER TABLE library_folders ADD COLUMN sheet_hash TEXT');
     },
   },
+  {
+    // The **Backdrop clip**: exactly one of a movie and a series, at most one
+    // each, its **Stored path** and the video it was cut from. It goes with
+    // its title. The video's folder is only ever compared, so it has no
+    // foreign key.
+    version: 22,
+    up(db) {
+      db.exec(`
+        CREATE TABLE backdrop_clips (
+          movie_id TEXT UNIQUE REFERENCES movies(id) ON DELETE CASCADE,
+          series_id TEXT UNIQUE REFERENCES series(id) ON DELETE CASCADE,
+          path TEXT NOT NULL,
+          video_path TEXT NOT NULL,
+          video_folder_id TEXT,
+          CHECK ((movie_id IS NULL) <> (series_id IS NULL))
+        );
+      `);
+    },
+  },
 ];

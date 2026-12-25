@@ -28,6 +28,7 @@ import { createMedia, type Media } from '../media/createMedia/createMedia';
 import { createPlayback } from '../playback/createPlayback/createPlayback';
 import { fixedSlot } from '../test-support/fixedSlot/fixedSlot';
 import { heldCopy } from '../test-support/heldCopy/heldCopy';
+import { idleClipSweep } from '../test-support/idleClipSweep/idleClipSweep';
 import { idleFrameFill } from '../test-support/idleFrameFill/idleFrameFill';
 import { idleLayoutFill } from '../test-support/idleLayoutFill/idleLayoutFill';
 import { idleLibrarySheet } from '../test-support/idleLibrarySheet/idleLibrarySheet';
@@ -130,7 +131,8 @@ function freshApi({
       }),
       layoutFill,
       idleFrameFill(),
-      relocate
+      relocate,
+      idleClipSweep()
     )
   );
   const server = app.listen(0);

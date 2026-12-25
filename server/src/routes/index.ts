@@ -73,6 +73,7 @@ import type {
   InstallRefusal,
   RemoveRefusal,
 } from '../playback/componentSlot/componentSlot';
+import type { ClipSweep } from '../playback/createClipSweep/createClipSweep';
 import type { Playback } from '../playback/createPlayback/createPlayback';
 import { derivedVideoFacts } from '../playback/derivedVideoFacts/derivedVideoFacts';
 import { genreChain } from '@/utils/genreChain/genreChain';
@@ -888,7 +889,10 @@ const RESET_REFUSALS: Record<
  * run starts make first, the look finding which listed folders need it;
  * injected so no route learns there are drive letters.
  *
- * All nine are required, `media` included. It used to default to the domain
+ * `clipSweep` is the **Clip sweep**, which the _Moving backdrop_ switch starts
+ * and stops; injected so the router and the composition root hold the one.
+ *
+ * All ten are required, `media` included. It used to default to the domain
  * over `mediaPath` so that a test could compose the router with three
  * arguments — which made it a seam pointed at the tests rather than at the
  * app, and left two places able to decide what the router is made of. `playback`, the seam this
@@ -904,7 +908,8 @@ export function createApiRouter(
   enrichment: Enrichment,
   layoutFill: LayoutFill,
   frameFill: FrameFill,
-  relocate: Relocate
+  relocate: Relocate,
+  clipSweep: ClipSweep
 ): Router {
   const router = express.Router();
 
@@ -1754,6 +1759,7 @@ export function createApiRouter(
       const answer: Movie = {
         ...movie,
         deleteFacts: await deleteFactsOf('movie', movie.id),
+        backdropClipPath: storage.backdropClipOf('movie', movie.id),
       };
       res.json(answer);
     }
@@ -2611,6 +2617,21 @@ export function createApiRouter(
     }
 
     storage.setHalfStarBands(value);
+    res.json({ value });
+  });
+
+  // _Moving backdrop_: the same Single-signal write and refusal of anything
+  // but a boolean. On, it starts the **Clip sweep**, off it stops it, and
+  // answers without waiting for either.
+  router.post('/settings/moving-backdrop', (req: Request, res: Response) => {
+    const { value } = (req.body ?? {}) as { value?: unknown };
+    if (typeof value !== 'boolean') {
+      res.status(400).json({ error: 'Body must be { value: boolean }' });
+      return;
+    }
+
+    storage.setMovingBackdrop(value);
+    void (value ? clipSweep.start() : clipSweep.stop());
     res.json({ value });
   });
 

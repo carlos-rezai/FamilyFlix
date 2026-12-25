@@ -33,6 +33,7 @@ import { offlineTmdb } from '../test-support/offlineTmdb/offlineTmdb';
 import { sandboxRoot } from '../test-support/sandboxRoot/sandboxRoot';
 import { idleLayoutFill } from '../test-support/idleLayoutFill/idleLayoutFill';
 import { idleFrameFill } from '../test-support/idleFrameFill/idleFrameFill';
+import { idleClipSweep } from '../test-support/idleClipSweep/idleClipSweep';
 import { idleRelocate } from '../test-support/idleRelocate/idleRelocate';
 import { idleLibrarySheet } from '../test-support/idleLibrarySheet/idleLibrarySheet';
 import { createLayoutFill } from '../import-export/createLayoutFill/createLayoutFill';
@@ -121,7 +122,8 @@ function freshApi(): { baseUrl: string; dir: string; destination: string } {
       }),
       createLayoutFill({ storage, media, librarySheet: idleLibrarySheet() }),
       idleFrameFill(),
-      idleRelocate()
+      idleRelocate(),
+      idleClipSweep()
     )
   );
   const server = app.listen(0);

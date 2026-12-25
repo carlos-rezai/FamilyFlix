@@ -74,4 +74,9 @@ export interface Movie extends StoredVideo {
    * for its Delete dialog; absent elsewhere.
    */
   deleteFacts?: DeleteFacts;
+  /**
+   * Its **Backdrop clip**'s **Stored path**: answered by the detail read
+   * alone, `null` for none or for one of another video; absent elsewhere.
+   */
+  backdropClipPath?: string | null;
 }

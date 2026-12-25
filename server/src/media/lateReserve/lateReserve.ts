@@ -1,7 +1,7 @@
 import { basename } from 'node:path';
 
 import type { LibraryStorage } from '../../library';
-import type { Media } from '../../media/createMedia/createMedia';
+import type { Media } from '../createMedia/createMedia';
 
 /** The title a **Late reserve** gives a **Media folder** to. */
 export interface ReservedTitle {

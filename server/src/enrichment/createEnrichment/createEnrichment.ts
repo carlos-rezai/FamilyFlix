@@ -47,7 +47,7 @@ import {
   currentFields,
   currentSeriesFields,
 } from '../currentFields/currentFields';
-import { lateReserve } from '../lateReserve/lateReserve';
+import { lateReserve } from '../../media/lateReserve/lateReserve';
 import { planEpisode, type StillKind } from '../planEpisode/planEpisode';
 import { planFields } from '../planFields/planFields';
 import { planSeason, wantsSeasonPoster } from '../planSeason/planSeason';

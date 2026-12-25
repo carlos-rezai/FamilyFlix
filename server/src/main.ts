@@ -13,6 +13,7 @@ import { createSqliteStorage } from './library';
 import { createArtSweep } from './media/createArtSweep/createArtSweep';
 import { createMedia } from './media/createMedia/createMedia';
 import { createComponentSlot } from './playback/componentSlot/componentSlot';
+import { createClipSweep } from './playback/createClipSweep/createClipSweep';
 import { createPlayback } from './playback/createPlayback/createPlayback';
 import { createQualitySweep } from './playback/createQualitySweep/createQualitySweep';
 import { createApiRouter } from './routes';
@@ -124,6 +125,17 @@ async function start(): Promise<Started> {
     candidatePaths: (path) => drivePaths(path),
   });
 
+  // The **Clip sweep**, started below and by the _Moving backdrop_ switch.
+  // The flag is set before the **Ordered shutdown**'s first step, so nothing
+  // that lands during it starts a cut.
+  let shuttingDown = false;
+  const clipSweep = createClipSweep({
+    storage,
+    media,
+    playback,
+    isShuttingDown: () => shuttingDown,
+  });
+
   // The **Loopback guard**, in front of everything: only this machine, and
   // only through FamilyFlix's own origin. It learns the bound port after
   // `listen`, since under the shell that may be an ephemeral one.
@@ -142,7 +154,8 @@ async function start(): Promise<Started> {
       enrichment,
       layoutFill,
       frameFill,
-      relocate
+      relocate,
+      clipSweep
     )
   );
   mountRenderer(app, RENDERER_PATH);
@@ -165,14 +178,18 @@ async function start(): Promise<Started> {
   // The **Art sweep**, its twin: it fits held art over its box, in place.
   const artSweep = createArtSweep({ storage, media });
   void artSweep.start();
+  // And a **Backdrop clip** for each title with none, while the switch is on.
+  void clipSweep.start();
 
   let stopping: Promise<void> | undefined;
   const shutdown = () => {
+    shuttingDown = true;
     stopping ??= orderedShutdown({
       importer,
       enrichment,
       qualitySweep,
       artSweep,
+      clipSweep,
       layoutFill,
       librarySheet,
       server,

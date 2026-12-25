@@ -34,6 +34,7 @@ import type {
   SeriesRowsPayload,
   SeriesGenrePayload,
   Settings,
+  StoredVideo,
   VideoQuality,
   WatchMark,
   WatchState,
@@ -82,6 +83,11 @@ import {
   type MeasuredKind,
   type UnmeasuredVideo,
 } from './unmeasuredVideos/unmeasuredVideos';
+import {
+  createBackdropClips,
+  type ClippedKind,
+  type UnclippedTitle,
+} from './backdropClips/backdropClips';
 import { createHeldArt } from './heldArt/heldArt';
 import { createFillRecords, type FillRecord } from './fillRecords/fillRecords';
 import {
@@ -102,6 +108,10 @@ export type {
   MeasuredKind,
   UnmeasuredVideo,
 } from './unmeasuredVideos/unmeasuredVideos';
+export type {
+  ClippedKind,
+  UnclippedTitle,
+} from './backdropClips/backdropClips';
 export type {
   LinkedVideo,
   StoredLibraryMovie,
@@ -415,6 +425,11 @@ export interface LibraryStorage {
    * `settings()` reads it back with the default, off, applied.
    */
   setHalfStarBands(on: boolean): void;
+  /**
+   * Store _Moving backdrop_: an upsert; `settings()` reads it back with the
+   * default, off, applied.
+   */
+  setMovingBackdrop(on: boolean): void;
   /**
    * Store the **Start tab**: an upsert; `settings()` reads it back with the
    * default, Movies, applied to an absent or unknown value.
@@ -737,6 +752,28 @@ export interface LibraryStorage {
    * **Still** the rows name, each a Managed **Stored path**.
    */
   heldArt(): string[];
+  /**
+   * The **Clip sweep**'s read: every movie with no **Backdrop clip** of its
+   * **Clip source**, A to Z, each with that video.
+   */
+  unclippedTitles(): UnclippedTitle[];
+  /** A title's **Clip source**, or `null` for no such title. */
+  clipSourceOf(kind: ClippedKind, id: string): StoredVideo | null;
+  /**
+   * The **Stored path** of a title's **Backdrop clip**; `null` for none, or
+   * for one cut from another video.
+   */
+  backdropClipOf(kind: ClippedKind, id: string): string | null;
+  /**
+   * Record a title's **Backdrop clip** and the video it was cut from, over
+   * any it has. Tells no **Library change**: no sheet cell changes.
+   */
+  recordBackdropClip(
+    kind: ClippedKind,
+    id: string,
+    source: StoredVideo,
+    path: string
+  ): void;
   /** Close the underlying database connection. */
   close(): void;
 }
@@ -780,6 +817,7 @@ export function createSqliteStorage(dbPath: string): LibraryStorage {
   const changes = createChanges(db);
   const unmeasured = createUnmeasuredVideos(db);
   const held = createHeldArt(db);
+  const clips = createBackdropClips(db);
   const fills = createFillRecords(db);
   const { touch, folderOfTitle, onTitle, beforeTitle, onEpisode } = changes;
 
@@ -836,6 +874,7 @@ export function createSqliteStorage(dbPath: string): LibraryStorage {
     setQualityTags: settingsRepository.setQualityTags,
     setLeadGenreOnly: settingsRepository.setLeadGenreOnly,
     setHalfStarBands: settingsRepository.setHalfStarBands,
+    setMovingBackdrop: settingsRepository.setMovingBackdrop,
     setStartTab: settingsRepository.setStartTab,
     setMovieRowView: settingsRepository.setMovieRowView,
     setSeriesRowView: settingsRepository.setSeriesRowView,
@@ -918,6 +957,11 @@ export function createSqliteStorage(dbPath: string): LibraryStorage {
     unmeasuredVideos: unmeasured.unmeasuredVideos,
     recordVideoQuality: unmeasured.recordVideoQuality,
     heldArt: held.heldArt,
+    unclippedTitles: clips.unclippedTitles,
+    clipSourceOf: clips.clipSourceOf,
+    backdropClipOf: clips.backdropClipOf,
+    // Not `onTitle`: the Library sheet holds nothing of it to rewrite.
+    recordBackdropClip: clips.recordBackdropClip,
     close() {
       db.close();
     },

@@ -99,6 +99,8 @@ describe('db: migration 21, a folder’s sheet_hash', () => {
     expect(folders?.rows).toHaveLength(2);
 
     const db = track(openDatabase(dbPath));
+    // What the migrations after 21 add is theirs, not this one's.
+    undoMigrationsFrom(db, 22);
 
     expect(contentOf(db)).toEqual({
       ...before,
