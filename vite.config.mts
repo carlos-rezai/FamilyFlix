@@ -83,6 +83,8 @@ export default defineConfig(() => ({
     // get slower the busier the machine is. State the margin rather than
     // inheriting a default that has nothing to do with this kind of test.
     testTimeout: 20000,
+    // The same margin for the waits inside a test.
+    setupFiles: ['src/test-support/patientWaits/patientWaits.ts'],
     include: [
       '{src,server,tests}/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}',
       // The commit hooks' own units. They are tooling rather than app code, so

@@ -1,4 +1,4 @@
-import { act } from '@testing-library/react';
+import { act, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, vi } from 'vitest';
 
 /** One `Image` the code under test made, and the `decode()` it is waiting on. */
@@ -80,7 +80,9 @@ export function stubImage() {
   }
 
   async function settle(src: string, outcome: 'decoded' | 'failed') {
-    const image = pending(src);
+    // The page asks for its picture in an effect, which may not have run by the
+    // time the test has found the heading.
+    const image = await waitFor(() => pending(src));
     await act(async () => {
       image.settle?.(outcome);
       // A macrotask, so every promise chained on the decode has run.
