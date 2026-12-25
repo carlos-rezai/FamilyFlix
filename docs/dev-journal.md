@@ -11,6 +11,115 @@ Newest entry first.
 
 ---
 
+## 2026-12-25: Moving backdrop, the walk (issue 896)
+
+`e2e/specs/movingBackdrop.spec.ts`, over shipped behaviour, so it landed green.
+**The build of the initiative is done**; step 74 stays 🚧 until its refactor.
+`npm run e2e` passes its fifteen tests, the fourteen before it unedited. **16379
+tests pass across 1216 files** (one skipped), and `tsc -b --force` is clean.
+
+The spec turns the switch on in Settings, waits for the **Clip sweep** to cut a
+playable Die Hard with the real FFmpeg, and sees its page open on the still and
+then play the clip, muted and looping. Switched off, the page is the still again
+and the file is kept.
+
+### One defect, found by measuring (`f4afd063`)
+
+**Every clip was 4:4:4, not the 4:2:0 of log 92.** The graph set `yuv420p` before
+the fade, and `xfade` answered `yuv444p`. Chromium decodes that in software, so
+the clips played and no test saw it, but hardware decoders generally can't. The
+format is now set again after the fade, and `clipArgs.test.ts` holds it. No
+release carried the old clips.
+
+### A film played while the sweep runs
+
+| Development PC              | Sweep off | Sweep on  | Clips cut meanwhile |
+| --------------------------- | --------- | --------- | ------------------- |
+| H.264 1728x720, direct play | 0 of 720  | 0 of 719  | 25 in 30 s          |
+| XviD 608x256, transcoded    | 0 of 719  | 0 of 720  | 27 in 30 s          |
+| HEVC 10-bit 4K, transcoded  | 0 of 715  | 0 of 719  | 23 in 30 s          |
+| **Held to two cores**       |           |           |                     |
+| H.264, three rounds of 20 s | 0 of 1439 | 0 of 1440 | 9 to 11 a round     |
+| XviD, three rounds of 20 s  | 0 of 1439 | 0 of 1439 | 9 a round           |
+
+Frames dropped, of those due. The longest gap between two frames was 50ms, where
+a frame is 42, but for one 246ms wait in the HEVC film with the sweep off.
+
+**How it was counted.** A throwaway spec, not committed, over the built app in a
+**Spec sandbox**: `getVideoPlaybackQuality` over each span, and the gaps by
+`requestVideoFrameCallback`, with Playwright's trace off. The library was hard
+links to excerpts copied there, the HEVC one encoded for the purpose. Two cores
+is every process of the app held to four threads of two cores, set after the scan
+and inherited by FFmpeg.
+
+### The pace over a real library
+
+`createClipSweep` over real videos, at below-normal priority, with an in-memory
+list of titles and a media folder in the temporary directory. No Library folder
+was linked, since that would have written a **Library sheet** onto the drive.
+
+| Source                                     | Clips    | A title | Median clip | Largest |
+| ------------------------------------------ | -------- | ------- | ----------- | ------- |
+| Internal SSD, 7 films and 5 shows          | 12 of 12 | 0.98 s  | 0.8 MB      | 1.3 MB  |
+| USB hard disk, 60 films, not read before   | 60 of 60 | 0.65 s  | 0.3 MB      | 1.1 MB  |
+| USB hard disk, 60 others, read just before | 60 of 60 | 0.39 s  | 0.3 MB      | 1.8 MB  |
+
+The USB films are mostly small XviD AVIs, which is why they are the quicker.
+
+### Not measured
+
+The parents' PC. Two cores of this one are still faster than an old PC's, and its
+graphics card did the decoding and the film's **Transcode**. Nor a film played
+from the same USB disk the sweep is reading, a PC without a hardware encoder, or
+a real 4K film: the library holds none.
+
+### What a later session should know
+
+- **`libraryTree.spec.ts` fails under a heavy load, every time**: Back is pressed
+  on the Sync page and the page stays. With a game taking the CPU it failed on
+  this code and on `dab244ea`, before the initiative; on a quiet PC it passes.
+  Not looked into further, and not filed.
+- **Check that the PC is quiet before measuring.** The first two-core run showed
+  over 100 dropped frames, and all of them were a game started meanwhile.
+
+---
+
+## 2026-12-25: Moving backdrop, the build (issues 889 to 895)
+
+Seven slices, `37e71f5a` to `22746ddc`. Migration 22 adds `backdrop_clips`, and
+one Setting and its route were added; no dependency.
+
+- **889** (`37e71f5a`): the prototype amended. It has no video to play, so a
+  drifting light stands in for the clip.
+- **890** (`14254cba`): the cut, `Playback.clip` over `clipArgs`, and
+  `SpawnOptions`.
+- **891** (`bdedc924`): the Setting, the table and the **Clip sweep** over
+  movies. `lateReserve` moved to `media/`.
+- **892** (`2158fd8d`): the Settings row, `useBackdropClip` and the clip on the
+  Movie page.
+- **893** (`68de0936`): series, from the first episode.
+- **894** (`41960b6f`): Library changes, titles that gave none, and a video that
+  changes under a cut.
+- **895** (`22746ddc`): the sweep makes way for a component upload or remove and
+  a **Factory reset**.
+
+### What a later session should know
+
+- **`createClipSweep` takes `isShuttingDown`**, which log 92 doesn't have: it is
+  how no run starts once the **Ordered shutdown** has begun.
+- **A clip that was cut but can't be written counts as none** until a `stop` or a
+  restart, or every Library change would cut it again. The PRD didn't rule on it.
+- **A Factory reset asks its guards twice.** An import or a Sync could begin
+  while it waited for the fills, the sheets and now the sweep, and be erased
+  under. The first two waits had that gap before this initiative.
+- **`main.ts`'s wiring has no unit test**: that `storage.onChange` starts the
+  sweep is held by reading alone. The walk covers the switch only.
+- **For the refactor**: `clip` repeats `frame`'s opening steps.
+- **The slices were too thick**: nine of the twelve subagent steps went over the
+  100k budget, issue 891's two at 184k and 201k.
+
+---
+
 ## 2026-12-25: Player list, the refactor (issue 887)
 
 Every commit of `docs/refactor-plans/91-player-list-refactor.md`. This is the
