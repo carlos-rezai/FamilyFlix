@@ -1,6 +1,13 @@
 import type { ComponentProps } from 'react';
-import { describe, it, expect, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ThemeProvider } from 'styled-components';
 
@@ -208,7 +215,7 @@ describe('PlaylistItemRow: its ⋯', () => {
     expect(height()).toBeGreaterThan(shut);
 
     await userEvent.keyboard('{Escape}');
-    expect(height()).toBe(shut);
+    await waitFor(() => expect(height()).toBe(shut));
   });
 });
 
@@ -286,5 +293,64 @@ describe('PlaylistItemRow: hover, press and keyboard focus', () => {
         resolvedStyle(row(), state)['border-color']
       );
     }
+  });
+});
+
+/**
+ * 93, Motion, Phase 7 (issue #905): the menu says it is closed the moment it
+ * closes, while its panel still folds back over the rows below. The row holds
+ * its place above them until the panel has gone, and no longer.
+ */
+describe('PlaylistItemRow: while its menu leaves', () => {
+  const HOLD = parseFloat(theme.motion.durFast);
+  const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
+  const height = () => Number(resolvedStyle(row())['z-index'] ?? 0);
+  /** Every panel drawn, a leaving one among them. */
+  const panels = () => document.querySelectorAll('[role="menu"]').length;
+  const toggle = () =>
+    fireEvent.click(screen.getByRole('button', { name: 'More for Heat' }));
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('stays above its neighbours until the panel has gone, and no longer', () => {
+    renderRow({}, undefined, [
+      { label: 'Remove', disabled: false, onSelect: () => undefined },
+    ]);
+    const shut = height();
+    toggle();
+    const raised = height();
+    expect(raised).toBeGreaterThan(shut);
+
+    toggle();
+    expect([panels(), height()]).toEqual([1, raised]);
+
+    wait(HOLD - 1);
+    expect([panels(), height()]).toEqual([1, raised]);
+
+    wait(1);
+    expect([panels(), height()]).toEqual([0, shut]);
+  });
+
+  it('stays there when the menu is opened again meanwhile', () => {
+    renderRow({}, undefined, [
+      { label: 'Remove', disabled: false, onSelect: () => undefined },
+    ]);
+    toggle();
+    const raised = height();
+    toggle();
+    wait(HOLD - 1);
+    expect(height()).toBe(raised);
+
+    toggle();
+    wait(HOLD);
+
+    expect([panels(), height()]).toEqual([1, raised]);
   });
 });

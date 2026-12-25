@@ -1,6 +1,13 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { ComponentProps } from 'react';
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import {
+  act,
+  render,
+  screen,
+  fireEvent,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { ThemeProvider } from 'styled-components';
 
 import { EpisodeRow } from './EpisodeRow';
@@ -635,7 +642,7 @@ describe('EpisodeRow: the Episode menu', () => {
     expect(Number(open['z-index'])).toBeGreaterThan(Number(shut['z-index']));
   });
 
-  it('stands above its neighbours while it is open, and only then', () => {
+  it('stands above its neighbours while it is open, and only then', async () => {
     renderRow();
     const height = () => Number(resolvedStyle(row())['z-index'] ?? 0);
     const shut = height();
@@ -646,6 +653,61 @@ describe('EpisodeRow: the Episode menu', () => {
     expect(height()).toBeGreaterThan(shut);
 
     fireEvent.keyDown(item(), { key: 'Escape' });
-    expect(height()).toBe(shut);
+    await waitFor(() => expect(height()).toBe(shut));
+  });
+});
+
+/**
+ * 93, Motion, Phase 7 (issue #905): the menu says it is closed the moment it
+ * closes, while its panel still folds back over the rows below. The row holds
+ * its place above them until the panel has gone, and no longer.
+ */
+describe('EpisodeRow: while its menu leaves', () => {
+  const HOLD = parseFloat(theme.motion.durFast);
+  const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
+  const height = () => Number(resolvedStyle(row())['z-index'] ?? 0);
+  /** Every panel drawn, a leaving one among them. */
+  const panels = () => document.querySelectorAll('[role="menu"]').length;
+  const toggle = () =>
+    fireEvent.click(screen.getByRole('button', { name: 'More for S02E04' }));
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('stays above its neighbours until the panel has gone, and no longer', () => {
+    renderRow();
+    const shut = height();
+    toggle();
+    const raised = height();
+    expect(raised).toBeGreaterThan(shut);
+
+    toggle();
+    expect([panels(), height()]).toEqual([1, raised]);
+
+    wait(HOLD - 1);
+    expect([panels(), height()]).toEqual([1, raised]);
+
+    wait(1);
+    expect([panels(), height()]).toEqual([0, shut]);
+  });
+
+  it('stays there when the menu is opened again meanwhile', () => {
+    renderRow();
+    toggle();
+    const raised = height();
+    toggle();
+    wait(HOLD - 1);
+    expect(height()).toBe(raised);
+
+    toggle();
+    wait(HOLD);
+
+    expect([panels(), height()]).toEqual([1, raised]);
   });
 });

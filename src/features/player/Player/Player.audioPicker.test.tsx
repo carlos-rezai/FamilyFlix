@@ -26,6 +26,7 @@ import { okResponse } from '@/test-support/fakeResponse/fakeResponse';
 import { settle } from '@/test-support/playerPicture/playerPicture';
 import { stubMediaElement } from '@/test-support/stubMediaElement/stubMediaElement';
 import { comesBefore } from '@/test-support/comesBefore/comesBefore';
+import { layerOf } from '@/test-support/layerOf/layerOf';
 import { makeSettings } from '@/test-support/makeSettings/makeSettings';
 
 /**
@@ -501,6 +502,32 @@ describe('Player — the chrome while the menu is open', () => {
 
     idleFor(3000);
 
+    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
+  });
+
+  /**
+   * 93, Motion, Phase 7 (issue #905): the panel's **Exit** holds the bar above
+   * the **Up next card**, but never the chrome: Idle counts from the close.
+   */
+  it('counts to Idle from the close, not from the end of the menu’s Exit', async () => {
+    await renderPlaying();
+    // The clock moves by hand alone from here.
+    vi.useFakeTimers();
+    const fullscreen = screen.getByRole('button', { name: 'Fullscreen' });
+    const panels = () => document.querySelectorAll('[role="menu"]').length;
+    const low = layerOf(fullscreen);
+    fireEvent.click(screen.getByRole('button', { name: 'Audio' }));
+    const raised = layerOf(fullscreen);
+    expect(raised).toBeGreaterThan(low);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Audio' }));
+    expect([panels(), layerOf(fullscreen)]).toEqual([1, raised]);
+
+    idleFor(2999);
+    expect([panels(), layerOf(fullscreen)]).toEqual([0, low]);
+    expect(screen.getByRole('button', { name: 'Back' })).toBeDefined();
+
+    idleFor(1);
     expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
   });
 });

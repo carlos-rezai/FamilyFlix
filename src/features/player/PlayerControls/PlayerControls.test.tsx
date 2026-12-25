@@ -1,5 +1,5 @@
-import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { act, render, screen, fireEvent } from '@testing-library/react';
 import { ThemeProvider } from 'styled-components';
 import { readFileSync } from 'node:fs';
 
@@ -46,7 +46,7 @@ function renderControls(
   const onToggleMute = vi.fn();
   const onToggleSubtitles = vi.fn();
   const onToggleFullscreen = vi.fn();
-  const view = render(
+  const tree = (changed: typeof overrides = {}) => (
     <ThemeProvider theme={theme}>
       <PlayerControls
         title={FILM}
@@ -85,12 +85,16 @@ function renderControls(
         onPlayerListChange={vi.fn()}
         menuOpen={false}
         {...overrides}
+        {...changed}
       />
     </ThemeProvider>
   );
+  const view = render(tree());
 
   return {
     ...view,
+    /** Draws it again with some props changed. */
+    update: (changed: typeof overrides) => view.rerender(tree(changed)),
     onBack,
     onTogglePlay,
     onSeek,
@@ -1113,6 +1117,55 @@ describe('PlayerControls: the bottom bar’s layer', () => {
 
     expect(bar).toBeLessThan(card);
     expect(bar).toBeLessThan(line);
+  });
+
+  /**
+   * 93, Motion, Phase 7 (issue #905): the screen knows a menu is closed the
+   * moment it closes, while its panel still folds back.
+   */
+  describe('while a menu leaves', () => {
+    const HOLD = parseFloat(theme.motion.durFast);
+    const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
+    const bar = () =>
+      layerOf(screen.getByRole('button', { name: 'Fullscreen' }));
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('stays raised until the panel has gone, and no longer', () => {
+      const { update } = renderControls({ menuOpen: false });
+      const low = bar();
+      update({ menuOpen: true });
+      const raised = bar();
+      expect(raised).toBeGreaterThan(low);
+
+      update({ menuOpen: false });
+      expect(bar()).toBe(raised);
+
+      wait(HOLD - 1);
+      expect(bar()).toBe(raised);
+
+      wait(1);
+      expect(bar()).toBe(low);
+    });
+
+    it('stays raised from one menu to the next', () => {
+      const { update } = renderControls({ menuOpen: true });
+      const raised = bar();
+      update({ menuOpen: false });
+      wait(HOLD - 1);
+      expect(bar()).toBe(raised);
+
+      update({ menuOpen: true });
+      wait(HOLD);
+
+      expect(bar()).toBe(raised);
+    });
   });
 });
 
