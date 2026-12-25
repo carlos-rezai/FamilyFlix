@@ -140,6 +140,12 @@ export interface PlayerControlsProps {
   playerList: PlayerListSection[];
   /** Told when the list opens or shuts, so the screen can hold the chrome up. */
   onPlayerListChange: (open: boolean) => void;
+  /**
+   * Whether any of the three menus is open. The bottom bar then stands above
+   * the **Up next card** and the subtitle line: a menu opened by hand is drawn
+   * over what appears by itself.
+   */
+  menuOpen: boolean;
 }
 
 /**
@@ -218,6 +224,7 @@ export function PlayerControls({
   onNextEpisode,
   playerList,
   onPlayerListChange,
+  menuOpen,
 }: PlayerControlsProps) {
   const previousLabel = inPlaylist
     ? 'Previous in playlist'
@@ -245,6 +252,7 @@ export function PlayerControls({
       <BottomBar
         $visible={visible}
         $drift={BOTTOM_DRIFT}
+        $raised={menuOpen}
         aria-hidden={!visible}
       >
         {visible ? (

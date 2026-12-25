@@ -226,8 +226,9 @@ export function Player({
     onChoice: onAudioChoice,
   });
   // An open menu, a picker's or the **Player list**, holds the chrome up, as a
-  // paused film does. One flag per menu: a menu shuts on Escape or a press
-  // outside, not when focus leaves it, so more than one can be open.
+  // paused film does, and is drawn over the **Up next card**. One flag per menu:
+  // a menu shuts on Escape or a press outside, not when focus leaves it, so more
+  // than one can be open.
   const [audioMenuOpen, setAudioMenuOpen] = useState(false);
   const [subtitleMenuOpen, setSubtitleMenuOpen] = useState(false);
   const [playerListOpen, setPlayerListOpen] = useState(false);
@@ -491,6 +492,7 @@ export function Player({
         onNextEpisode={playNext}
         playerList={playerList}
         onPlayerListChange={setPlayerListOpen}
+        menuOpen={menuOpen}
       />
     </Stage>
   );
