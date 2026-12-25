@@ -114,7 +114,10 @@ export const Title = styled.div`
   text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6);
 `;
 
-/** The transport row. The two sliders and their neighbours join it next. */
+/**
+ * The transport row: what moves through the film or on to the next one, and the
+ * volume, on the left; the player's menus and fullscreen on the right.
+ */
 export const TransportRow = styled.div`
   display: flex;
   align-items: center;
@@ -206,8 +209,8 @@ export const PickerMenu = styled(ChromeMenu)`
 `;
 
 /**
- * The gap that pushes the CC pill to the far end of the transport row, the way
- * the prototype's `flex: 1` spacer does.
+ * The gap that parts the transport row's two groups, the way the prototype's
+ * `flex: 1` spacer does.
  */
 export const RowSpacer = styled.div`
   flex: 1;
