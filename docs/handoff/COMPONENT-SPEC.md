@@ -37,14 +37,14 @@ in `src/`.
 
 ## 2. Tokens — `tokens.css` → `src/tokens/`
 
-| Group      | Prototype vars                                                                                                                                                                                                                        | Target                 |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
-| Color      | `--color-bg`, `--color-bg-2`, `--color-surface`(`-2`,`-3`), `--color-border`(`-soft`), `--color-text`(`-dim`,`-faint`), `--color-accent`(`-hover`,`-press`,`-soft`,`-line`), `--color-focus-ring`, `--color-watched`, `--color-scrim` | `tokens/colors.ts`     |
-| Typography | `--font-serif` (Source Serif 4), `--font-sans` (Hanken Grotesk), `--font-mono` (JetBrains Mono)                                                                                                                                       | `tokens/typography.ts` |
-| Spacing    | `--space-1..8` → 4/8/12/16/24/32/48/64 px                                                                                                                                                                                             | `tokens/spacing.ts`    |
-| Radius     | `--radius-sm` 8, `--radius-md` 12, `--radius-lg` 18, `--radius-pill` 999                                                                                                                                                              | `tokens/radius.ts`     |
-| Motion     | `--dur-fast` 120ms, `--dur-base` 180ms, `--dur-slow` 280ms, `--ease-out` `cubic-bezier(.2,.7,.3,1)`                                                                                                                                   | `tokens/motion.ts`     |
-| Runtime    | `--card-w`, `--poster-radius` (set per-render from props/tweaks)                                                                                                                                                                      | component props        |
+| Group      | Prototype vars                                                                                                                                                                                                                                                                                  | Target                 |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| Color      | `--color-bg`, `--color-bg-2`, `--color-surface`(`-2`,`-3`), `--color-border`(`-soft`), `--color-text`(`-dim`,`-faint`), `--color-accent`(`-hover`,`-press`,`-soft`,`-line`), `--color-focus-ring`, `--color-watched`, `--color-scrim`                                                           | `tokens/colors.ts`     |
+| Typography | `--font-serif` (Source Serif 4), `--font-sans` (Hanken Grotesk), `--font-mono` (JetBrains Mono)                                                                                                                                                                                                 | `tokens/typography.ts` |
+| Spacing    | `--space-1..8` → 4/8/12/16/24/32/48/64 px                                                                                                                                                                                                                                                       | `tokens/spacing.ts`    |
+| Radius     | `--radius-sm` 8, `--radius-md` 12, `--radius-lg` 18, `--radius-pill` 999                                                                                                                                                                                                                        | `tokens/radius.ts`     |
+| Motion     | `--dur-instant` 80ms, `--dur-fast` 140ms, `--dur-base` 200ms, `--dur-hover` 260ms, `--dur-slow` 320ms, `--dur-screen` 240ms, `--dur-reveal` 900ms; `--ease-out` `cubic-bezier(.22,1,.36,1)`, `--ease-in` `cubic-bezier(.5,0,.75,0)`, `--ease-in-out` `cubic-bezier(.65,0,.35,1)` (step 75, §2a) | `tokens/motion.ts`     |
+| Runtime    | `--card-w`, `--poster-radius` (set per-render from props/tweaks)                                                                                                                                                                                                                                | component props        |
 
 Assemble these into one `theme` object passed to `<ThemeProvider>`. Keep the names — they
 already read as a semantic scale.
@@ -73,21 +73,77 @@ variations — if a new component needs a state, extend this section first.
 
 ### The rule: buttons signal with colour, cards signal with elevation
 
-| Surface                                                      | Hover                                                                                                      | Press                                                             | Focus (keyboard)              |
-| ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- | ----------------------------- |
-| **Controls** (Button, Chip, IconButton, FilterDropdown)      | fill (and border) shift, **no shadow**; `Chip` rises 1px and `IconButton` swells to `1.06`, the files' own | background darkens + `scale(.98)` (IconButton/checkbox `.92–.94`) | 3px `--color-focus-ring` ring |
-| **Cards** (PosterCard, ContinueCard, SeasonCard, EpisodeRow) | `translateY(-4px)` + deeper shadow + `--color-accent-line` border                                          | settles to `translateY(-1px)`                                     | 2px outline, 4px offset       |
+| Surface                                                        | Hover                                                                                                                               | Press                                                                   | Focus (keyboard)                         |
+| -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- | ---------------------------------------- |
+| **Controls** (Button, Chip, IconButton, FilterDropdown)        | fill (and border) shift, **no shadow**; `Chip` does not rise, `IconButton` swells to `1.06`, the `Fab` to `1.05`                    | background darkens + `scale(.98)` (IconButton/checkbox `.92–.94`), 60ms | 3px `--color-focus-ring` ring            |
+| **Cards** (PosterCard, ContinueCard, SeasonCard, PlaylistCard) | the frame grows to `scale(1.035)` under a sheen, with a deeper shadow and a 1px `--color-accent-line` ring; the art zooms to `1.07` | the frame sinks to `scale(.985)` in `--dur-instant`                     | as hover, plus a 2px outline, 4px offset |
+| **Row cards** (EpisodeRow, PlaylistItemRow)                    | deeper shadow + `--color-accent-line` border, **no `transform`**                                                                    | back to the resting shadow                                              | 2px outline                              |
 
-The two vocabularies are deliberately disjoint. A Control's hover never adds a shadow; a Card
+The vocabularies are deliberately disjoint. A Control's hover never adds a shadow; a Card
 never recolours its fill. This is what keeps a dense grid of posters readable next to a row of controls.
+
+### Cards (step 75, log 93)
+
+Nothing lifts: an element that moves out from under the pointer flickers at its lower edge, and a
+scale only enlarges what is pointed at. In `tokens.css` these are `.ff-card` (the root),
+`.ff-card-frame` and `.ff-card-img`; in code, three fragments in `styles/interactionStates`,
+`cardRoot`, `cardFrame(Root)` and `cardArt(Root)`.
+
+- **The hover is the root's**, so the title under a poster grows it too. A hovered card takes
+  `z-index: 2` and is drawn over its neighbours.
+- **The frame** grows over `--dur-hover`. At rest its shadow is `0 6px 20px rgba(0,0,0,.35)`; hovered,
+  `0 24px 48px -12px rgba(0,0,0,.75)` and `0 0 0 1px --color-accent-line`. The sheen is its
+  `::after`, white at 9% to 0% over the top 45%.
+- **The art** zooms over 600ms, slower than its frame. A SeasonCard has no art layer and no zoom;
+  a PlaylistCard zooms its collage.
+- **A pointer that can hover** (`@media (hover: hover)`) gets the scale, the sheen and the ring; a
+  touch screen gets the press alone.
+- **In an edit mode the card stands still** (`.ff-card--still`) on its resting shadow, and its round
+  buttons answer.
+- **Reduced motion:** no growth, no zoom, no sinking; the shadow, the ring and the colours still
+  change, at once.
+- **No entrance**: every card in view paints at once, never one after another.
 
 ### Timing
 
-- Hover in: `--dur-fast` (120ms). Card transforms: `--dur-base` (180ms).
-- **Press: 60–70ms.** Press is always faster than hover — the asymmetry is what makes a control
-  feel physical rather than laggy. Do not equalise them.
-- Easing is always `--ease-out`. Never `linear` (reads cheap), never `ease-in` on an
-  entrance.
+| Duration        | For                                                                                 |
+| --------------- | ----------------------------------------------------------------------------------- |
+| `--dur-instant` | a Card's press                                                                      |
+| `--dur-fast`    | a colour, a small control, a menu, every exit                                       |
+| `--dur-base`    | a scrim, a fade, the Toggle, the ProgressBar                                        |
+| `--dur-hover`   | a Card's hover, a Row card's shadow                                                 |
+| `--dur-slow`    | a dialog, a snackbar, the player's chrome, notices, Up next card and subtitle shift |
+| `--dur-screen`  | a screen arriving                                                                   |
+| `--dur-reveal`  | the Backdrop clip over its still                                                    |
+
+- **A Control's press is 60ms**, its own. Press is always faster than hover: the asymmetry is what
+  makes a control feel physical rather than laggy. Do not equalise them.
+- What arrives or moves takes `--ease-out`, what leaves `--ease-in`, what does both
+  `--ease-in-out`. Never `linear` (reads cheap), never `--ease-in` on an entrance. Loops (the
+  spinner, the indeterminate bar, the logo's beat) keep their own.
+- **The Welcome splash** keeps its own three curves and every time in its timeline (§5b).
+
+### Arriving and leaving
+
+Each keyframe is defined once: in `tokens.css` here, in `GlobalStyle` in the app.
+
+| What                               | Arrives                                      | Leaves (`--dur-fast` `--ease-in`)           |
+| ---------------------------------- | -------------------------------------------- | ------------------------------------------- |
+| Scrim, Busy overlay, Dialog loader | `ffFade`, `--dur-base`                       | a scrim: `ffFadeOut`; the other two at once |
+| Dialog                             | `ffPop`, `--dur-slow`: up 12px, from `.97`   | `ffPopOut`                                  |
+| Menu                               | `ffMenu`, `--dur-fast`: down 6px, from `.97` | `ffMenuOut`                                 |
+| Snackbar                           | `ffSnackIn`, `--dur-slow`: up 14px           | `ffSnackOut`                                |
+| Screen, all but the player         | `ffScreen`, `--dur-screen`: opacity only     | none                                        |
+| Player notices, Up next card       | `ffPop`, `--dur-slow`                        | none                                        |
+
+- **The prototype draws no exit**, only what mounts. Each goes back along the way it came. The app
+  keeps a closed thing drawn for `--dur-fast` with `useExit`.
+- **A thing on its way out is only a picture**: `inert`, `aria-hidden`, its focus already returned,
+  its caller already told, Escape already let go. It keeps its words until it is gone. Opening
+  again meanwhile is a new opening, its content fresh.
+- **A screen fades and never slides**: a transform would break the sticky headers and the fixed
+  corner buttons. From one season to another, or one genre to another, nothing fades.
+- **Under reduced motion** everything comes and goes at once, with nothing held.
 
 ### Accent derivation — important
 
@@ -113,7 +169,8 @@ silently loses its hover state.
 - Hover is never the sole carrier of information — every hover-revealed affordance
   (e.g. the EpisodeRow play overlay) has a non-hover equivalent (the row is clickable).
 - `tokens.css` carries a global `prefers-reduced-motion: reduce` block that collapses all
-  durations to ~0. Port it; don't reimplement per component.
+  durations to ~0 and every `animation-delay` to 0. Port it; don't reimplement per component. The
+  cards' scale and zoom are the one addition to it, dropped there too.
 
 ---
 
@@ -220,7 +277,8 @@ the rating out of ten to one decimal (`toScoreLabel`): `5.4`, `7.0`, a stored `0
 Target: `primitives/ProgressBar/` · props: `percent` (0–100), `indeterminate` (bool),
 `height` (5), `track` (bool). Determinate fills to `percent`; **indeterminate** renders an
 animated sliding segment (no value) for unknown-total work — use it during a discovery/scan
-phase, then switch to determinate once the total is known. Used on poster cards (watch
+phase, then switch to determinate once the total is known. The fill eases over `--dur-base`
+`--ease-out`; the segment keeps its own 1.25s loop. Used on poster cards (watch
 progress), the player scrubber base, and the Import scan/import phases.
 
 ### StatusBadge — `prim.StatusBadge.dc.html`
@@ -239,7 +297,7 @@ title's **Video quality** on the Poster card.
 
 Target: `primitives/Toggle/` · a switch atom. Props: `checked` (boolean),
 `onToggle` (callback). `role="switch"` + `aria-checked`; knob slides, track fills accent
-when on. Used in Settings → Subtitles ("Turn on automatically"); reuse for any on/off
+when on, both over `--dur-base` `--ease-out`. Used in Settings → Subtitles ("Turn on automatically"); reuse for any on/off
 setting.
 
 ### Checkbox: `prim.Checkbox.dc.html`
@@ -259,7 +317,7 @@ handoff's suggestion notwithstanding). The **Logo loader** (log 53): the two F p
 | Prop | Type | Default | Notes |
 | --- | --- | --- | --- |
 | `size` | number | 48 | width px; height `size × 424/704`, or `size` with `tile` |
-| `progress` | number? | none | 0–1: the mark fills left to right (determinate, both Fs at 20% under a full copy clipped by `scaleX(progress)`, 280ms). Left out, the Fs take turns rising (indeterminate, `ffLogoBeat` 1.3s, F2 0.22s behind) |
+| `progress` | number? | none | 0–1: the mark fills left to right (determinate, both Fs at 20% under a full copy clipped by `scaleX(progress)`, `--dur-slow`). Left out, the Fs take turns rising (indeterminate, `ffLogoBeat` 1.3s, F2 0.22s behind) |
 | `tone` | `'brand' \| 'current'` | brand | `current`: both Fs in `currentColor` |
 | `tile` | boolean | false | the app-icon tile behind the mark (`bg`, radius 22%) |
 | `label` | string? | none | 15/600 `text`, under the mark |
@@ -269,7 +327,7 @@ handoff's suggestion notwithstanding). The **Logo loader** (log 53): the two F p
 `role="status"`, `aria-live="polite"`, `aria-label` the label plus the detail (_Loading_
 when neither); the visible mark and text `aria-hidden`. The clip path's id comes from
 `useId`, stripped of characters a `url(#…)` reference can't carry, so two loaders on a page
-never share one. Mounts with a 180ms pop-in that collapses under reduced motion like every
+never share one. Mounts with a `--dur-base` pop-in that collapses under reduced motion like every
 other animation; the beat instead fades (opacity only, no movement), with its own keyframes
 that `GlobalStyle`'s `*` rule does not collapse, so it never freezes at its dimmest frame.
 **Never drawn inside a button** (a **Busy button** shines its label instead). Callers: the
@@ -422,8 +480,8 @@ MetaTag + a favorite toggle. The library's primary tile.
 | `onToggleFav` | () => void | stops propagation internally |
 | `onWarm` | () => void (optional) | the **Warm start**: fired on pointer enter and on focus, never on a click or Enter alone; the grid, the carousels and a genre's titles pass `warmArt(backdropUrl)`, a Continue card none |
 
-States: hover (lift −4px + deeper shadow + accent-line border, §2a), press (settles to −1px),
-focus-visible (offset outline on the card root), watched (badge), in-progress (bottom bar),
+States: hover (the frame grows and the art zooms, §2a), press (the frame sinks to `.985`),
+focus-visible (as hover, with an offset outline on the card root), watched (badge), in-progress (bottom bar),
 favorite (filled heart; the heart button has its own scale hover/press), no poster (the
 **Default poster** with the title overlay; a poster url draws neither). The Star row is a
 flex row (`space-between`, centred): the stars left, a `MetaTag` with the `quality` right,
@@ -470,8 +528,8 @@ poster** under the existing scrim.
 **Continue edit** (log 87) adds `editing` (default `false`), `onRemove` and `removeRef`.
 The root is the Poster card's: a `div` with the button role, a tab stop, the title as its
 name, and Enter and Space through `openOnKey`, because a button can't hold a button. While
-`editing` it drops all four, `onOpen` is never called, and the poster takes no pointer: no
-lift, no hover, the default cursor; the title, the resume label and the track are drawn as
+`editing` it drops all four, `onOpen` is never called, and the poster takes no pointer: it
+stands still on its resting shadow (§2a), with the default cursor; the title, the resume label and the track are drawn as
 they are. The play badge gives way to **Remove** in its place (top right, 12px in): an
 `IconButton` at 40px, `rgba(18, 14, 10, .72)` under a 1px `rgba(255, 255, 255, .28)` ring and
 a 4px blur, `CloseIcon` at 18 in white; hover a `danger` fill and ring with `#1a1109` ink and
@@ -504,10 +562,10 @@ Props: `loop?`.
 ### PlaylistCard: `mol.PlaylistCard.dc.html`
 
 Target: `components/PlaylistCard/` · a playlist in the Playlists tab's grid, at the Poster
-card's size, lift and focus: `PosterCollage`, a scrim, `PlaylistTag` top left, and the name
+card's size, hover and focus (its collage is the art that zooms): `PosterCollage`, a scrim, `PlaylistTag` top left, and the name
 (18px serif, two lines at most) over _3 titles · 5h 10m_ at the foot. An empty playlist draws
 `PlaylistIcon` at 44 and _Empty_. Its name is _Playlist “{name}”, {meta}_.
-While `editing` it neither opens nor lifts, as the Continue card, and a round 40px **Delete**
+While `editing` it doesn't open and stands still, as the Continue card, and a round 40px **Delete**
 stands top right: the Continue card's _Remove_ with `BinIcon` at 18, named _Delete “{name}”_,
 its tooltip _Delete playlist_.
 Props: `playlist { name, meta, loop, collage }`, `editing`, `onOpen`, `onRemove`.
@@ -521,7 +579,8 @@ episodes · 6h 24m_), a tag (_Movie_, _Series_, _Season 2_) and a 36px ⋯ named
 {title}_, opening a 240px `Menu`. The row the playlist is on has an `accent-line` border, its
 position in `accent`, and a third line: _Resume · S01E04_ or _Up next · S01E04_, for a movie
 _Resume_ or _Up next_; one not started says _Up next_ on its first row. A press opens the
-title's page; the ⋯ and its menu stop it. The lift is held off while the menu is open.
+title's page; the ⋯ and its menu stop it. A **Row card** (§2a): hovered, its shadow deepens and its
+edge lights, and it never moves. It stands above the rows below it until its menu's panel is gone.
 Props: `item`, `menuItems`, `onOpen`. `Menu` owns whether it is open, as on `EpisodeRow`.
 
 ### PlaylistButton: `mol.PlaylistButton.dc.html`
@@ -582,6 +641,8 @@ Target: `components/FilterDropdown/`
 | `menuWidth` | number | |
 | `onToggle` | () => void | |
 
+Its list opens on `ffMenu` and leaves as every menu does (§2a).
+
 The browse header's three (log 73, `handoff-header-fit/`) are Genre, ★ Rating and Sort; the
 _View_ pill (log 63) and the _Quality_ pill (log 70) are gone. The **Genre dropdown**'s rows,
 counted in the current tab's titles:
@@ -633,11 +694,16 @@ included, stays laid out but `visibility: hidden` and out of the accessible tree
 content. `role` is `'dialog'` by default, or `'alertdialog'`; `initialFocus` takes a ref for
 the control focused on open, in place of the card.
 
+**Motion** (step 75): the scrim fades in on `ffFade` and the card rises on `ffPop`; closed, both
+fade back out as a picture (§2a), holding all the modal drew: its words, size and face, not its
+children alone. Every dialog gets this by being a `Modal`. The Clear, Delete title and Add titles
+dialogs, mounted as they open before, take `open`.
+
 ### DialogLoader: from `handoff-loading-states/` (log 53, amended by log 71)
 
 Target: `components/DialogLoader/` · the **Dialog loader**: `{ label: string }`, the layer a
 `Modal` given a `loader` draws over its hidden idle face: `inset: 0`, the 64px `LogoLoader`
-and its label centred on `surface2`, with no `Modal` of its own. Once **Shown**, the three
+and its label centred on `surface2`, with no `Modal` of its own, fading in on `ffFade` at `--dur-base`. Once **Shown**, the three
 Delete dialogs (through `DeleteTitleBody`) set it as _Deleting “Coco”_ and the Reset dialog as
 _Erasing everything_, on their own card, which keeps its size. No step detail (the handoff's
 _Removing files from disk_ is not drawn: a Delete is one request and keeps every original)
@@ -652,7 +718,7 @@ Target: `components/BusyOverlay/` · the **Busy overlay**: `{ label: string }`, 
 **Busy row** draws once **Shown**, last in its root, which is `position: relative`
 (`styles/busyRow.ts`). An absolute `inset: 0` layer, `border-radius: inherit`, on
 `rgba(20, 17, 13, 0.55)` under `backdrop-filter: blur(4px)`, `cursor: progress`, fading in on
-`ffFade` 0.18s, the 18px `inline` `LogoLoader` and its label centred on it. The row under it
+`ffFade` at `--dur-base`, the 18px `inline` `LogoLoader` and its label centred on it. The row under it
 is laid out as at `idle`, its status slot (dot, line or caption) kept, so nothing moves. The
 Decision row, the review's Problem row, the Folder row and the Season choice draw it. Exported
 from the `components` barrel; it adds no control and takes no focus, and sits inside the
@@ -662,7 +728,7 @@ row's `inert` root, so its `status` is out of the accessible tree while the root
 ### Fab — `mol.Fab.dc.html`
 
 Target: `components/Fab/` · reusable floating action button — fixed bottom-right, circular,
-accent, elevated. Props: `icon` (`'arrow-up' | 'plus'`), `label` (a11y), `size` (52),
+accent, elevated. Hover swells it to `scale(1.05)` and never raises it (§2a). Props: `icon` (`'arrow-up' | 'plus'`), `label` (a11y), `size` (52),
 `onClick`. **Presentational** — it does not own visibility; the page mounts it
 conditionally. In the prototype, `page.LibraryPage` shows it once its scroll body passes
 ~420px and calls `scrollTo({top:0, behavior:'smooth'})` on click (back-to-top). Note: keep
@@ -686,7 +752,8 @@ variants** (`info` `success` `warning` `error`) mapped to status tokens
 (`--color-info/success/warning/danger`). Props: `variant`, `title` (optional bold line),
 `message`, `actionLabel` + `onAction` (optional button), `dismissible` + `onDismiss`.
 Presentational — colored left bar + icon per variant, optional action, ✕ dismiss; enters
-via the `ffSnackIn` keyframe. **The stack/queue/auto-dismiss timers live in the container**
+via `ffSnackIn` at `--dur-slow` and leaves on `ffSnackOut` (§2a), marked `leaving` by its container: a
+leaving one ignores a second dismissal and its action can't be pressed. **The stack/queue/auto-dismiss timers live in the container**
 (`pushSnack`/`dismissSnack`), which renders a `column-reverse` stack above all routes. In
 code this becomes a `SnackbarProvider` + `useSnackbar()` context. Convention: actionable
 snackbars (info + Update button) **persist** until actioned/dismissed; confirmations
@@ -710,7 +777,8 @@ install). In code, a `ResizeObserver`/`useEffect` keeps it pinned to the bottom.
 Target: `components/SeasonCard/` · 2:3 season tile for the series page. Composes StatusBadge
 (season fully watched) + ProgressBar (partially watched).
 Props: `season { number, label?, episodeCount, watchedCount, g1, g2, posterUrl? }`, `onOpen`.
-Sub-label switches between "8 episodes" and "3 of 8 watched".
+Sub-label switches between "8 episodes" and "3 of 8 watched". Its hover is a Card's without the
+zoom (§2a): its art is the frame's own background.
 `posterUrl` (`string | null`, absent as `null`) is the **Season poster** — the season's own
 art a Sync fetched from TMDB. It is a layer over the `g1`/`g2` gradient (`center`, `cover`),
 never in place of it, so an image that fails to load shows the gradient. The `S02` numeral and
@@ -733,8 +801,9 @@ the tooltip _More for this episode_, and the `surface` fill while its menu is op
 is a `styled(Menu)`, 300px and right-aligned, one `MenuItem` for each of `menuItems`; the
 feature decides them: _Mark as watched_ or _Mark as unwatched_, _Mark everything up to here
 as watched_, and, in progress only, _Start over (clear progress)_. `Menu` owns whether it is
-open; the prototype's `menuOpen`, `onToggleMenu` and `onCloseMenu` are not props. While it is
-open the row holds its lift off and stands above its neighbours.
+open; the prototype's `menuOpen`, `onToggleMenu` and `onCloseMenu` are not props. A **Row card**
+(§2a): hovered, its shadow deepens and its edge lights, and it never moves. It stands above its
+neighbours until the menu's panel is gone.
 One wrapper round the two buttons and the menu stops clicks and the activation keys: the row
 opens the episode, they only mark it.
 
@@ -935,15 +1004,30 @@ over it; the `100vh` is coupled to the scroller's own height. Inside, the backdr
 `.85` 50%, `--color-bg` 100% — over `--color-accent-soft`. No motion but the Backdrop clip's; no blur.
 Props: `url` (string | null), `g1`, `g2`, `clipUrl?` (string | null).
 
-**The clip layer** (step 74, log 92, **Moving backdrop**): with a `clipUrl`, the title's
-**Backdrop clip** between the art and the veil: a plain `<video muted loop autoPlay
-playsInline>`, `position: absolute; inset: 0; object-fit: cover`, unseen until it is `playing`,
-then fading in over the still with `--dur-slow` `--ease-out`. The still stays under it and the
-veil is unchanged; with no **Backdrop** it plays over the Gradient fallback; a clip that will
+**The clip layer** (step 74, log 92, **Moving backdrop**; its playback step 75, log 93): with a
+`clipUrl`, the title's **Backdrop clip** between the art and the veil: a plain `<video muted autoPlay
+playsInline>` with **no `loop`**, `position: absolute; inset: 0; object-fit: cover`, unseen until it
+is `playing`, then fading in over the still with `--dur-reveal` `--ease-out`. The still stays under it
+and the veil is unchanged; with no **Backdrop** it plays over the Gradient fallback; a clip that will
 not play is never seen. `useBackdropClip` decides the url: `null` while the switch is off or
 unread, for the first 1.5 seconds of the page, and always under reduced motion, where there is
 no clip at all rather than a shorter fade. The Season and Playlist pages pass none and stay
-still. The prototype draws a drifting light in its place, having no video to play.
+still.
+
+- **It plays twice, then settles.** The first end plays it again; the second fades it out to the
+  still over 1.6s `--ease-in-out`, ended and decoding nothing. Settled, it stays so until the page
+  is opened again. The file's last second fades into its first (log 92), so the turn between the
+  two plays is no cut.
+- **It pauses while it isn't seen**: the window hidden, or less than 15% of the page's first
+  screenful in view. Paused, it holds its frame and goes on from there; a pause is no play. One that
+  comes due out of sight waits, unseen, until it is seen.
+- **What is watched is a marker**, one viewport tall at the top of the page and beside the pinned
+  layer, never inside it: the backdrop is sticky and never leaves the view. Drawn only with a clip,
+  it takes no space and no press.
+- `useClipPlayback` counts the plays and decides the pauses; `DetailBackdrop` draws its answer.
+
+The prototype draws a drifting light in the clip's place, having no video to play: 21.6s with the
+same reveal, two plays, pauses and settle.
 
 **Drawn once decoded** (step 54, log 72): the page hands it only what `useDecodedArt`
 answers, so `url` is `null` (the Gradient fallback alone) until the backdrop is fetched and
@@ -956,7 +1040,8 @@ decode leaves the gradient alone. `DetailBackdrop` itself draws whatever `url` i
 Target: `components/Menu/` · the dropdown both ⋯ menus and the Title row's two menus open:
 a trigger the caller draws, a panel of `MenuItem`s, Escape and an outside press closing it.
 That Escape does nothing else, so a menu in a `Modal` shuts alone and the next one closes the
-dialog.
+dialog. The panel opens on `ffMenu` at `--dur-fast` and leaves on `ffMenuOut` (§2a); whatever
+stands above its surroundings for an open menu stays there until the panel is gone.
 A `MenuItem` takes `glyph`, `danger` (the **Danger row**), `hint` — a second 13px line in
 `--color-text-faint` under the label, the row's accessible description — and `disabled`,
 drawn at reduced ink and `aria-disabled` rather than `disabled`, so it stays in the tab order
@@ -1020,7 +1105,7 @@ dialog. Props: `children` (the `MenuItem`s).
 | Feature            | Target                               | Composes                                                                                                                                             | Model (props)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | ------------------ | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **LibraryHeader**  | `features/library/LibraryHeader`     | SearchBar, FilterDropdown ×3, IconButton (gear menu)                                                                                                 | `{ search, onSearch, genre/sort/rating filter models, onAdd, onImport, onExport }`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| **CardCarousel**   | `features/library/CardCarousel`      | PosterCard / ContinueCard                                                                                                                            | `{ items, variant: 'poster' \| 'continue' }` — horizontal scroller with **paged left/right arrow buttons**. Arrows auto-hide at the start/end and when the row doesn't overflow; mouse/trackpad scroll still works. Rows are capped (15 cards) by the container, with "View all" → GenrePage for the full set. Used by GenreRow, Favorites, and Continue rows. The `continue` variant also takes `editing`, passed to each ContinueCard, and an `onRemove` per item (the prototype's `remove`); after a removal it moves the focus to the next card's _Remove_, or the previous one's when the last card went (log 87).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| **CardCarousel**   | `features/library/CardCarousel`      | PosterCard / ContinueCard                                                                                                                            | `{ items, variant: 'poster' \| 'continue' }` — horizontal scroller with **paged left/right arrow buttons**. Arrows auto-hide at the start/end and when the row doesn't overflow; mouse/trackpad scroll still works. **Room for a grown card** (step 75): the scroller takes 24px above and 72px below for a card at `1.035` and its shadow, and gives back all but the 4px and 24px it had with negative margins, so no row, arrow or heading moves; the added room takes no press (`pointer-events: none` on the scroller, `auto` on its items). Its own scrollbar would sit at the foot of that room, over the next heading, so none is drawn, and the 10px it took stay when the row overflows. Rows are capped (15 cards) by the container, with "View all" → GenrePage for the full set. Used by GenreRow, Favorites, and Continue rows. The `continue` variant also takes `editing`, passed to each ContinueCard, and an `onRemove` per item (the prototype's `remove`); after a removal it moves the focus to the next card's _Remove_, or the previous one's when the last card went (log 87).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | **GenreRow**       | `features/library/GenreRow`          | CardCarousel (poster)                                                                                                                                | `{ name, count, movies: PosterCardMovie[] (≤15), onOpenAll, onOpenMovie, onToggleFav }`: title + "View all {count}" header above a CardCarousel. Also draws the **Other row**: the same row named _Other movies_, holding the films with no genre                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | **MovieRows**      | `features/library/home/MovieRows`    | GenreRow ×n, GenreRow (the Other row)                                                                                                                | `{ rows: HomeRow[], other: HomeRow \| null }`: the Movies home's genre rows, then the **Other row** last, titled _Other movies_, every film with no genre capped at 15. Its _View all_ opens the Genre page's `other` mode at `/genre-less`. A search, the rating filter and the sort narrow it; when no film lacks a genre, `other` is `null` and the row isn't drawn                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | **MovieGrid**      | `features/library/home/MovieGrid`    | ContinueRow, FavoritesRow, LibraryGrid                                                                                                               | Movies under **All**, the Series tab's _All series_ in movies: the Continue row, the **Favorites row** of the grid's hearted films (its order, at most 15), the heading _All movies_ (24px serif), the count line `N movies` / `1 movie` (15px faint), then the uncapped Library grid of every film the **Library query** keeps, genre-less ones included. Loading draws a grid of skeleton cards; the empty, miss and failure faces are the Movies tab's                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
@@ -1393,6 +1478,10 @@ player at the **Content measure**, 1920px, centred — `max-width` plus auto sid
 no media query, since below the measure the cap is already inert. The page's `bg` shows
 through the margins, with no border or shade, and nothing transitions. Off, or before the
 setting has been read, the frame is a full-width box that changes nothing.
+
+**The Screen fade** (step 75, §2a) is the frame's: `ffScreen` over `--dur-screen`, on the element its
+outlet renders, as a screen mounts. No page knows of it, and the player, outside the frame, has
+none.
 
 - **What it caps:** every route — the library, genre, movie, series and season pages, the
   Movie form, Import, Enrichment, Settings and the Codecs page. In code it is one layout

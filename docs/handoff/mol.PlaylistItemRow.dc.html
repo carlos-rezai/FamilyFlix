@@ -15,8 +15,8 @@
            (Movie, Series, Season 2), then the ⋯ menu (Move up, Move down, Remove from playlist).
            The row opens the title's own page. The item the playlist will play next wears an
            accent "Up next" line and an accent ring; a series or a season counts as one item. The
-           ⋯ wrapper stops the press, and the hover lift is off while its menu is open (the
-           Episode row's rule). Reordering is by menu, not drag, so it works by keyboard and on
+           ⋯ wrapper stops the press. Hovered, the row deepens its shadow and lights its edge and
+           never moves (the Episode row's rule). Reordering is by menu, not drag, so it works by keyboard and on
            touch. -->
       <div
         role="button"
@@ -24,6 +24,7 @@
         onClick="{{ onOpen }}"
         style="{{ rootStyle }}"
         style-hover="{{ rootHover }}"
+        style-active="box-shadow:none;transition-duration:var(--dur-instant)"
         style-focus-visible="outline:2px solid var(--color-focus-ring);outline-offset:2px"
       >
         <span style="{{ posStyle }}">{{ position }}</span>
@@ -107,8 +108,8 @@
             menuOpen:open, menuItems:this.props.menuItems||[], menuTitle:'More for '+it.title,
             onOpen:this.props.onOpen||(()=>{}), onToggleMenu:this.props.onToggleMenu||(()=>{}), onCloseMenu:this.props.onCloseMenu||(()=>{}),
             stop:(ev)=>{ if(ev&&ev.stopPropagation) ev.stopPropagation(); },
-            rootHover: open ? 'background:var(--color-surface-2);border-color:var(--color-accent-line)' : 'background:var(--color-surface-2);border-color:var(--color-accent-line);transform:translateY(-2px);box-shadow:0 10px 24px rgba(0,0,0,.34)',
-            rootStyle:{position:'relative',zIndex:open?20:0,display:'flex',alignItems:'center',gap:'16px',padding:'12px 12px 12px 16px',background:'var(--color-surface)',border:'1px solid '+(up?'var(--color-accent-line)':'var(--color-border-soft)'),borderRadius:'var(--radius-md)',cursor:'pointer',transition:'background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), transform var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out)'},
+            rootHover: 'background:var(--color-surface-2);border-color:var(--color-accent-line);box-shadow:0 10px 24px rgba(0,0,0,.34)',
+            rootStyle:{position:'relative',zIndex:open?20:0,display:'flex',alignItems:'center',gap:'16px',padding:'12px 12px 12px 16px',background:'var(--color-surface)',border:'1px solid '+(up?'var(--color-accent-line)':'var(--color-border-soft)'),borderRadius:'var(--radius-md)',cursor:'pointer',transition:'background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-hover) var(--ease-out)'},
             posStyle:{flex:'0 0 auto',width:'24px',textAlign:'center',fontFamily:'var(--font-sans)',fontSize:'15px',fontWeight:600,color:up?'var(--color-accent)':'var(--color-text-faint)'},
             thumbStyle:{flex:'0 0 auto',width:'120px',aspectRatio:'16 / 9',borderRadius:'8px',background:'linear-gradient(150deg, '+it.g1+' 0%, '+it.g2+' 100%)',border:'1px solid var(--color-border-soft)'},
             tagStyle:{flex:'0 0 auto',height:'26px',display:'inline-flex',alignItems:'center',padding:'0 10px',borderRadius:'999px',border:'1px solid var(--color-border)',color:'var(--color-text-dim)',fontFamily:'var(--font-sans)',fontSize:'12px',fontWeight:600,letterSpacing:'.4px'}

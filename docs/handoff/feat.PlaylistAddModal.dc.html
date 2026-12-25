@@ -9,26 +9,6 @@
     <x-dc>
       <helmet>
         <link rel="stylesheet" href="tokens.css" />
-        <style>
-          @keyframes ffFade {
-            from {
-              opacity: 0;
-            }
-            to {
-              opacity: 1;
-            }
-          }
-          @keyframes ffPop {
-            from {
-              opacity: 0;
-              transform: translateY(-4px) scale(0.98);
-            }
-            to {
-              opacity: 1;
-              transform: none;
-            }
-          }
-        </style>
       </helmet>
       <!-- Add titles (Playlists, step 71): the picker opened by Add titles on a Playlist page.
            A fixed 680 x 620 dialog (never resizes between tabs): the playlist's name, a search field, a Movies | Series switch, and the
@@ -48,7 +28,7 @@
             place-items: center;
             background: var(--color-scrim);
             backdrop-filter: blur(4px);
-            animation: ffFade 0.18s ease;
+            animation: ffFade var(--dur-base) var(--ease-out) both;
             padding: 24px;
           "
         >
@@ -67,7 +47,7 @@
               border: 1px solid var(--color-border);
               border-radius: var(--radius-lg);
               box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
-              animation: ffPop 0.2s ease;
+              animation: ffPop var(--dur-slow) var(--ease-out) both;
               overflow: hidden;
             "
           >

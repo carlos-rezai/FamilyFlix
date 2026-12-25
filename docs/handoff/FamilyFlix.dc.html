@@ -18,7 +18,11 @@
           <dc-import
             name="page.LibraryPage"
             lib="{{ libModel }}"
-            style="position: absolute; inset: 0"
+            style="
+              position: absolute;
+              inset: 0;
+              animation: ffScreen var(--dur-screen) var(--ease-out) backwards;
+            "
             hint-size="100%,100%"
           ></dc-import>
         </sc-if>
@@ -28,7 +32,11 @@
           <dc-import
             name="page.GenrePage"
             genre="{{ genreModel }}"
-            style="position: absolute; inset: 0"
+            style="
+              position: absolute;
+              inset: 0;
+              animation: ffScreen var(--dur-screen) var(--ease-out) backwards;
+            "
             hint-size="100%,100%"
           ></dc-import>
         </sc-if>
@@ -38,7 +46,11 @@
           <dc-import
             name="page.MoviePage"
             detail="{{ detailModel }}"
-            style="position: absolute; inset: 0"
+            style="
+              position: absolute;
+              inset: 0;
+              animation: ffScreen var(--dur-screen) var(--ease-out) backwards;
+            "
             hint-size="100%,100%"
           ></dc-import>
         </sc-if>
@@ -58,7 +70,11 @@
           <dc-import
             name="feat.MovieForm"
             form="{{ formModel }}"
-            style="position: absolute; inset: 0"
+            style="
+              position: absolute;
+              inset: 0;
+              animation: ffScreen var(--dur-screen) var(--ease-out) backwards;
+            "
             hint-size="100%,100%"
           ></dc-import>
         </sc-if>
@@ -68,7 +84,11 @@
           <dc-import
             name="feat.ImportFlow"
             imp="{{ importModel }}"
-            style="position: absolute; inset: 0"
+            style="
+              position: absolute;
+              inset: 0;
+              animation: ffScreen var(--dur-screen) var(--ease-out) backwards;
+            "
             hint-size="100%,100%"
           ></dc-import>
         </sc-if>
@@ -78,7 +98,11 @@
           <dc-import
             name="page.SeriesPage"
             sr="{{ seriesModel }}"
-            style="position: absolute; inset: 0"
+            style="
+              position: absolute;
+              inset: 0;
+              animation: ffScreen var(--dur-screen) var(--ease-out) backwards;
+            "
             hint-size="100%,100%"
           ></dc-import>
         </sc-if>
@@ -88,7 +112,11 @@
           <dc-import
             name="page.SeasonPage"
             sn="{{ seasonModel }}"
-            style="position: absolute; inset: 0"
+            style="
+              position: absolute;
+              inset: 0;
+              animation: ffScreen var(--dur-screen) var(--ease-out) backwards;
+            "
             hint-size="100%,100%"
           ></dc-import>
         </sc-if>
@@ -98,7 +126,11 @@
           <dc-import
             name="feat.EnrichmentFlow"
             en="{{ enrichModel }}"
-            style="position: absolute; inset: 0"
+            style="
+              position: absolute;
+              inset: 0;
+              animation: ffScreen var(--dur-screen) var(--ease-out) backwards;
+            "
             hint-size="100%,100%"
           ></dc-import>
         </sc-if>
@@ -108,7 +140,11 @@
           <dc-import
             name="page.SettingsPage"
             settings="{{ settingsModel }}"
-            style="position: absolute; inset: 0"
+            style="
+              position: absolute;
+              inset: 0;
+              animation: ffScreen var(--dur-screen) var(--ease-out) backwards;
+            "
             hint-size="100%,100%"
           ></dc-import>
         </sc-if>
@@ -118,7 +154,11 @@
           <dc-import
             name="page.CodecsPage"
             cdc="{{ codecModel }}"
-            style="position: absolute; inset: 0"
+            style="
+              position: absolute;
+              inset: 0;
+              animation: ffScreen var(--dur-screen) var(--ease-out) backwards;
+            "
             hint-size="100%,100%"
           ></dc-import>
         </sc-if>
@@ -128,7 +168,11 @@
           <dc-import
             name="page.LibraryFoldersPage"
             lf="{{ foldersModel }}"
-            style="position: absolute; inset: 0"
+            style="
+              position: absolute;
+              inset: 0;
+              animation: ffScreen var(--dur-screen) var(--ease-out) backwards;
+            "
             hint-size="100%,100%"
           ></dc-import>
         </sc-if>
@@ -145,7 +189,11 @@
               on-sync="{{ onManageSync }}"
               on-sync-many="{{ onManageSyncMany }}"
               on-open-folders="{{ onManageFolders }}"
-              style="position: absolute; inset: 0"
+              style="
+                position: absolute;
+                inset: 0;
+                animation: ffScreen var(--dur-screen) var(--ease-out) backwards;
+              "
               hint-size="100%,100%"
             ></dc-import>
           </div>
@@ -156,7 +204,11 @@
           <dc-import
             name="page.PlaylistPage"
             pl="{{ playlistModel }}"
-            style="position: absolute; inset: 0"
+            style="
+              position: absolute;
+              inset: 0;
+              animation: ffScreen var(--dur-screen) var(--ease-out) backwards;
+            "
             hint-size="100%,100%"
           ></dc-import>
         </sc-if>
@@ -1310,9 +1362,9 @@
           // player chrome
           const dur=this.durationOf(); const ct=s.currentTime; const pct=dur?ct/dur*100:0;
           const vis=s.controlsVisible;
-          const chromeT={position:'absolute',top:0,left:0,right:0,display:'flex',alignItems:'center',gap:'18px',padding:'24px 28px',background:'linear-gradient(180deg,rgba(0,0,0,.55),transparent)',opacity:vis?1:0,transform:vis?'none':'translateY(-12px)',transition:'opacity .3s ease,transform .3s ease',pointerEvents:vis?'auto':'none',zIndex:20};
+          const chromeT={position:'absolute',top:0,left:0,right:0,display:'flex',alignItems:'center',gap:'18px',padding:'24px 28px',background:'linear-gradient(180deg,rgba(0,0,0,.55),transparent)',opacity:vis?1:0,transform:vis?'none':'translateY(-12px)',transition:'opacity var(--dur-slow) var(--ease-out),transform var(--dur-slow) var(--ease-out)',pointerEvents:vis?'auto':'none',zIndex:20};
           // An open menu lifts the bar it hangs from above the Up next card (z-index 40).
-          const chromeB={position:'absolute',bottom:0,left:0,right:0,padding:'40px 28px 24px',background:'linear-gradient(0deg,rgba(0,0,0,.72),transparent)',opacity:vis?1:0,transform:vis?'none':'translateY(12px)',transition:'opacity .3s ease,transform .3s ease',pointerEvents:vis?'auto':'none',zIndex:s.audioMenuOpen||s.subtitleMenuOpen||s.playerListOpen?45:20};
+          const chromeB={position:'absolute',bottom:0,left:0,right:0,padding:'40px 28px 24px',background:'linear-gradient(0deg,rgba(0,0,0,.72),transparent)',opacity:vis?1:0,transform:vis?'none':'translateY(12px)',transition:'opacity var(--dur-slow) var(--ease-out),transform var(--dur-slow) var(--ease-out)',pointerEvents:vis?'auto':'none',zIndex:s.audioMenuOpen||s.subtitleMenuOpen||s.playerListOpen?45:20};
           const playerWrap={position:'relative',height:'100%',background:'#000',cursor:vis?'default':'none',overflow:'hidden'};
           const subBtn={display:'flex',alignItems:'center',gap:'7px',height:'40px',padding:'0 14px',background:s.subsOn?'rgba(255,255,255,.16)':'transparent',border:'1px solid '+(s.subsOn?'rgba(255,255,255,.3)':'rgba(255,255,255,.14)'),borderRadius:'8px',color:s.subsOn?'#fff':'rgba(255,255,255,.6)',fontFamily:'var(--font-sans)',fontSize:'14px',fontWeight:'600',cursor:'pointer'};
           const volPct=s.muted?0:s.volume*100;

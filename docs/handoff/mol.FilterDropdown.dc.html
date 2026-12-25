@@ -85,7 +85,7 @@
             leadingStar:this.props.leadingStar??false, onToggle:this.props.onToggle,
             btnStyle:{transition:'background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out)',display:'flex',alignItems:'center',gap:'8px',height:'46px',padding:'0 16px',background:'var(--color-surface)',border:'1px solid var(--color-border)',borderRadius:'999px',color:'var(--color-text)',fontFamily:'var(--font-sans)',fontSize:'15px',fontWeight:500,cursor:'pointer',whiteSpace:'nowrap'},
             btnHover:{borderColor:'var(--color-accent-line)'},
-            menuStyle:{position:'absolute',top:'54px',right:0,minWidth:(this.props.menuWidth||200)+'px',maxHeight:'340px',overflowY:'auto',background:'var(--color-surface-2)',border:'1px solid var(--color-border)',borderRadius:'var(--radius-md)',padding:'6px',boxShadow:'0 18px 50px rgba(0,0,0,.5)',animation:'ffPop .14s ease',zIndex:50},
+            menuStyle:{position:'absolute',top:'54px',right:0,minWidth:(this.props.menuWidth||200)+'px',maxHeight:'340px',overflowY:'auto',background:'var(--color-surface-2)',border:'1px solid var(--color-border)',borderRadius:'var(--radius-md)',padding:'6px',boxShadow:'0 18px 50px rgba(0,0,0,.5)',animation:'ffMenu var(--dur-fast) var(--ease-out) both',zIndex:50},
             optHover:{background:'var(--color-surface-3)'},
           };
         }

@@ -9,24 +9,12 @@
     <x-dc>
       <helmet>
         <link rel="stylesheet" href="tokens.css" />
-        <style>
-          @keyframes ffPop {
-            from {
-              opacity: 0;
-              transform: translateY(-4px) scale(0.98);
-            }
-            to {
-              opacity: 1;
-              transform: none;
-            }
-          }
-        </style>
       </helmet>
       <!-- Action menu (Watched edit, step 70): the small list a button opens under itself: the
            Episode row's ⋯, the Season page's Mark, the Series page's Mark. The caller places it
            (a `position: relative` wrapper around the trigger) and owns `open`; this draws the list
            and a click-away layer. The panel is the series ⋯ menu's (surface-2, 1px border, 18px 50px
-           shadow, ffPop), so it reads as the same menu. Items are text, never disabled: an item that
+           shadow, ffMenu), so it reads as the same menu. Items are text, never disabled: an item that
            has nothing to do answers with a snackbar (Restraint). A `tone: 'danger'` item takes the
            danger colour (Reset). -->
       <sc-if value="{{ open }}" hint-placeholder-val="{{ false }}">
@@ -96,7 +84,7 @@
             items,
             panelStyle: { position:'absolute', top:'calc(100% + 6px)', [right?'right':'left']:0, minWidth:(this.props.width||240)+'px', zIndex:45,
               background:'var(--color-surface-2)', border:'1px solid var(--color-border)', borderRadius:'var(--radius-md)', padding:'6px',
-              boxShadow:'0 18px 50px rgba(0,0,0,.5)', animation:'ffPop .14s ease' }
+              boxShadow:'0 18px 50px rgba(0,0,0,.5)', animation:'ffMenu var(--dur-fast) var(--ease-out) both' }
           };
         }
       }

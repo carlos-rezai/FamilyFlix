@@ -10,13 +10,13 @@
       <helmet>
         <link rel="stylesheet" href="tokens.css" />
       </helmet>
-      <div onClick="{{ onOpen }}" style="{{ rootStyle }}">
-        <div
-          style="{{ posterStyle }}"
-          style-hover="transform:translateY(-4px);box-shadow:0 14px 34px rgba(0,0,0,.5);border-color:var(--color-accent-line)"
-          style-active="transform:translateY(-1px);transition-duration:70ms"
-        >
-          <div style="{{ gradientStyle }}">
+      <div
+        class="{{ rootClass }}"
+        onClick="{{ onOpen }}"
+        style="{{ rootStyle }}"
+      >
+        <div class="ff-card-frame" style="{{ posterStyle }}">
+          <div class="ff-card-img" style="{{ gradientStyle }}">
             <sc-if value="{{ isPlaylist }}" hint-placeholder-val="{{ false }}">
               <div style="{{ collageStyle }}">
                 <sc-for list="{{ collage }}" as="t" hint-placeholder-count="4">
@@ -60,7 +60,7 @@
             </div>
           </sc-if>
           <!-- Continue edit (step 69): in edit mode the play badge gives way to Remove, a real
-               button in the badge's place and size. The card stops opening and lifting (the
+               button in the badge's place and size. The card stops opening and stands still (the
                poster takes no pointer), only the button answers. -->
           <sc-if value="{{ editing }}" hint-placeholder-val="{{ false }}">
             <button
@@ -116,9 +116,8 @@
             collageStyle:{position:'absolute',inset:0,display:'grid',gridTemplateColumns:parts.length<=1?'1fr':'1fr 1fr',gridTemplateRows:parts.length>2?'1fr 1fr':'1fr'},
             tagStyle:{position:'absolute',top:'12px',left:'12px',display:'inline-flex',alignItems:'center',gap:'6px',height:'26px',padding:'0 10px',borderRadius:'999px',background:'rgba(18,14,10,.72)',border:'1px solid rgba(255,255,255,.22)',color:'#fff',fontFamily:'var(--font-sans)',fontSize:'11px',fontWeight:700,letterSpacing:'.9px',textTransform:'uppercase'},
             editing, notEditing:!editing, onOpen:editing ? (()=>{}) : this.props.onOpen, removeLabel:'Remove \u201c' + m.title + '\u201d from Continue Watching', onRemoveClick:(ev)=>{ if (ev && ev.stopPropagation) ev.stopPropagation(); if (this.props.onRemove) this.props.onRemove(); }, removeStyle:{position:'absolute',top:'12px',right:'12px',zIndex:3,width:'40px',height:'40px',padding:0,borderRadius:'999px',background:'rgba(18,14,10,.72)',border:'1px solid rgba(255,255,255,.28)',color:'#fff',backdropFilter:'blur(4px)',display:'grid',placeItems:'center',cursor:'pointer',pointerEvents:'auto',transition:'background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out)'}, title:m.title, resumeLabel:m.resumeLabel,
-            rootStyle:{width:'100%',cursor:editing?'default':'pointer'},
-            posterHover:{transform:'translateY(-4px)',boxShadow:'0 14px 34px rgba(0,0,0,.5)',borderColor:'var(--color-accent-line)'},
-            posterStyle:{pointerEvents:editing?'none':'auto',position:'relative',width:'100%',aspectRatio:'16 / 10',borderRadius:'var(--poster-radius)',overflow:'hidden',border:'1px solid var(--color-border-soft)',boxShadow:'0 6px 20px rgba(0,0,0,.35)',transition:'transform var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out)'},
+            rootClass:editing?'ff-card ff-card--still':'ff-card', rootStyle:{width:'100%',cursor:editing?'default':'pointer'},
+            posterStyle:{pointerEvents:editing?'none':'auto',position:'relative',width:'100%',aspectRatio:'16 / 10',borderRadius:'var(--poster-radius)',overflow:'hidden',border:'1px solid var(--color-border-soft)'},
             gradientStyle:{position:'absolute',inset:0,containerType:'size',display:'grid',placeItems:'center',backgroundImage:posterUrl?`url(${posterUrl}), ${gradient}`:gradient,backgroundPosition:'center 25%',backgroundSize:'cover',backgroundRepeat:'no-repeat'},
             wordmarkStyle:{display:'inline-flex',alignItems:'baseline',fontSize:'11cqmin',lineHeight:1,opacity:.9,textShadow:'0 1px 8px rgba(0,0,0,.55)'},
             wordFamily:{fontFamily:'var(--font-serif)',fontWeight:700,color:'var(--color-text)'},

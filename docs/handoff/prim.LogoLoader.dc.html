@@ -115,7 +115,7 @@
           } else {
             const cid = this.uid + 'c';
             kids.push(h('defs', { key: 'd' }, h('clipPath', { id: cid },
-              h('rect', { x: 174, y: 300, width: 676, height: 424, style: { transform: 'scaleX(' + prog + ')', transformOrigin: '174px 0', transformBox: 'view-box', transition: 'transform 280ms cubic-bezier(.2,.7,.3,1)' } }))));
+              h('rect', { x: 174, y: 300, width: 676, height: 424, style: { transform: 'scaleX(' + prog + ')', transformOrigin: '174px 0', transformBox: 'view-box', transition: 'transform var(--dur-slow) var(--ease-out)' } }))));
             kids.push(h('path', { key: 'b1', d: F1, fill: c1, opacity: .2 }), h('path', { key: 'b2', d: F2, fill: c2, opacity: .2 }));
             kids.push(h('g', { key: 'g', clipPath: 'url(#' + cid + ')' }, h('path', { d: F1, fill: c1 }), h('path', { d: F2, fill: c2 })));
           }
@@ -127,7 +127,7 @@
           return {
             mark, label, detail, hasLabel: !!label, hasDetail: !!detail,
             a11yLabel: [label || 'Loading', detail].filter(Boolean).join(', '),
-            rootStyle: { display: 'inline-flex', flexDirection: p.inline ? 'row' : 'column', alignItems: 'center', gap: p.inline ? '8px' : '14px', animation: 'ffLogoIn 180ms cubic-bezier(.2,.7,.3,1)' },
+            rootStyle: { display: 'inline-flex', flexDirection: p.inline ? 'row' : 'column', alignItems: 'center', gap: p.inline ? '8px' : '14px', animation: 'ffLogoIn var(--dur-base) var(--ease-out)' },
             markBox: { width: w + 'px', height: ht + 'px', flex: '0 0 auto' }
           };
         }

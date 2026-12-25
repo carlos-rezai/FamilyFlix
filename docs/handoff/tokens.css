@@ -53,11 +53,20 @@
   --space-7: 48px;
   --space-8: 64px;
 
-  /* ---- motion ---- */
-  --ease-out: cubic-bezier(0.2, 0.7, 0.3, 1);
-  --dur-fast: 120ms;
-  --dur-base: 180ms;
-  --dur-slow: 280ms;
+  /* ---- motion (step 75) ----
+     One curve family, a few durations. Enter and move: --ease-out (a strong
+     decelerate, fast to start, long to settle). Exits: --ease-in. Anything that
+     moves on screen and back: --ease-in-out. Nothing bounces. */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in: cubic-bezier(0.5, 0, 0.75, 0);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-instant: 80ms; /* a press */
+  --dur-fast: 140ms; /* a colour, a small control, a menu */
+  --dur-base: 200ms; /* a scrim, a fade */
+  --dur-hover: 260ms; /* a card's hover */
+  --dur-slow: 320ms; /* a dialog, a snackbar, the player chrome */
+  --dur-screen: 240ms; /* a screen arriving */
+  --dur-reveal: 900ms; /* the Backdrop clip over its still */
 
   /* ---- radius ---- */
   --radius-sm: 8px;
@@ -86,52 +95,12 @@
   background: transparent;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-  }
-}
-
-@keyframes ffFade {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-@keyframes ffPop {
-  from {
-    opacity: 0;
-    transform: scale(0.96);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
 @keyframes ffBar {
   from {
     background-position: 0 0;
   }
   to {
     background-position: 32px 0;
-  }
-}
-@keyframes ffSnackIn {
-  from {
-    opacity: 0;
-    transform: translateY(18px) scale(0.98);
-  }
-  to {
-    opacity: 1;
-    transform: none;
   }
 }
 @keyframes ffIndeterminate {
@@ -145,5 +114,152 @@
   100% {
     left: 100%;
     width: 40%;
+  }
+}
+
+/* ================= Motion (step 75) =================
+   Keyframes every component uses, defined here and nowhere else. Entrances
+   only: a screen, a scrim, a dialog, a menu, a snackbar. (The app adds exits to
+   dialogs, menus and snackbars at --dur-fast with --ease-in; this prototype
+   draws what mounts. A screen has no exit.) */
+@keyframes ffScreen {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes ffFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes ffPop {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes ffMenu {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes ffSnackIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* The card hover: no lift. The frame grows a little (a scale never moves the
+   pointer off the card, so it cannot flicker at its edge), the art inside
+   zooms more slowly than the frame, a soft sheen comes over the top, and an
+   accent ring and a deeper shadow settle in. Pressed, it sinks a little under
+   the pointer. Keyboard focus gets the same as hover. Only a pointer that can
+   hover gets the scale; a touch screen gets the press alone. */
+.ff-card {
+  position: relative;
+  -webkit-tap-highlight-color: transparent;
+}
+.ff-card-frame {
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  transition:
+    transform var(--dur-hover) var(--ease-out),
+    box-shadow var(--dur-hover) var(--ease-out);
+  backface-visibility: hidden;
+}
+.ff-card-frame::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.09) 0%,
+    rgba(255, 255, 255, 0) 45%
+  );
+  transition: opacity var(--dur-hover) var(--ease-out);
+}
+.ff-card-img {
+  transition: transform 600ms var(--ease-out);
+  transform-origin: 50% 50%;
+}
+@media (hover: hover) {
+  .ff-card:hover,
+  .ff-card:focus-visible {
+    z-index: 2;
+  }
+  .ff-card:hover .ff-card-frame,
+  .ff-card:focus-visible .ff-card-frame {
+    transform: scale(1.035);
+    box-shadow:
+      0 24px 48px -12px rgba(0, 0, 0, 0.75),
+      0 0 0 1px var(--color-accent-line);
+  }
+  .ff-card:hover .ff-card-frame::after,
+  .ff-card:focus-visible .ff-card-frame::after {
+    opacity: 1;
+  }
+  .ff-card:hover .ff-card-img,
+  .ff-card:focus-visible .ff-card-img {
+    transform: scale(1.07);
+  }
+}
+.ff-card:active .ff-card-frame {
+  transform: scale(0.985);
+  transition-duration: var(--dur-instant);
+}
+/* In an edit mode the card stands still: its buttons answer, the card does not. */
+.ff-card.ff-card--still:hover .ff-card-frame,
+.ff-card.ff-card--still:focus-visible .ff-card-frame,
+.ff-card.ff-card--still:active .ff-card-frame {
+  transform: none;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+}
+.ff-card.ff-card--still:hover .ff-card-frame::after,
+.ff-card.ff-card--still:focus-visible .ff-card-frame::after {
+  opacity: 0;
+}
+.ff-card.ff-card--still:hover .ff-card-img,
+.ff-card.ff-card--still:focus-visible .ff-card-img {
+  transform: none;
+}
+
+/* Reduced motion: nothing travels; colour and opacity changes stay, instant. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  .ff-card:hover .ff-card-frame,
+  .ff-card:focus-visible .ff-card-frame,
+  .ff-card:active .ff-card-frame,
+  .ff-card:hover .ff-card-img,
+  .ff-card:focus-visible .ff-card-img {
+    transform: none !important;
   }
 }

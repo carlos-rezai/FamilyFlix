@@ -17,6 +17,7 @@
            frame with one poster each; none draws the Wordmark. A loop mark follows the tag when
            the playlist loops. -->
       <div
+        class="{{ rootClass }}"
         role="button"
         tabindex="0"
         aria-label="{{ ariaLabel }}"
@@ -24,12 +25,8 @@
         style="{{ rootStyle }}"
         style-focus-visible="outline:2px solid var(--color-focus-ring);outline-offset:4px;border-radius:var(--poster-radius)"
       >
-        <div
-          style="{{ posterStyle }}"
-          style-hover="transform:translateY(-4px);box-shadow:0 14px 34px rgba(0,0,0,.5);border-color:var(--color-accent-line)"
-          style-active="transform:translateY(-1px);transition-duration:70ms"
-        >
-          <div style="{{ collageStyle }}">
+        <div class="ff-card-frame" style="{{ posterStyle }}">
+          <div class="ff-card-img" style="{{ collageStyle }}">
             <sc-for list="{{ tiles }}" as="t" hint-placeholder-count="4">
               <div style="{{ t.style }}"></div>
             </sc-for>
@@ -62,7 +59,7 @@
               ></dc-import>
             </sc-if>
           </div>
-          <!-- Delete (playlists edit, as Continue edit): in edit mode a round Delete sits top-right; the card stops opening and lifting. -->
+          <!-- Delete (playlists edit, as Continue edit): in edit mode a round Delete sits top-right; the card stops opening and stands still. -->
           <sc-if value="{{ editing }}" hint-placeholder-val="{{ false }}">
             <button
               type="button"
@@ -117,8 +114,8 @@
             editing:!!this.props.editing, onOpen:this.props.editing?(()=>{}):(this.props.onOpen||(()=>{})),
             removeLabel:'Delete \u201c'+p.name+'\u201d', onRemoveClick:(ev)=>{ if(ev&&ev.stopPropagation) ev.stopPropagation(); if(this.props.onRemove) this.props.onRemove(); },
             removeStyle:{position:'absolute',top:'12px',right:'12px',zIndex:3,width:'40px',height:'40px',padding:0,borderRadius:'999px',background:'rgba(18,14,10,.72)',border:'1px solid rgba(255,255,255,.28)',color:'#fff',backdropFilter:'blur(4px)',display:'grid',placeItems:'center',cursor:'pointer',pointerEvents:'auto',transition:'background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out)'},
-            rootStyle:{width:'100%',cursor:this.props.editing?'default':'pointer'},
-            posterStyle:{pointerEvents:this.props.editing?'none':'auto',position:'relative',width:'100%',aspectRatio:'2 / 3',borderRadius:'var(--poster-radius)',overflow:'hidden',background:'var(--color-surface-2)',border:'1px solid var(--color-border-soft)',boxShadow:'0 6px 20px rgba(0,0,0,.35)',transition:'transform var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out)'},
+            rootClass:this.props.editing?'ff-card ff-card--still':'ff-card', rootStyle:{width:'100%',cursor:this.props.editing?'default':'pointer'},
+            posterStyle:{pointerEvents:this.props.editing?'none':'auto',position:'relative',width:'100%',aspectRatio:'2 / 3',borderRadius:'var(--poster-radius)',overflow:'hidden',background:'var(--color-surface-2)',border:'1px solid var(--color-border-soft)'},
             collageStyle:{position:'absolute',inset:0,display:'grid',gridTemplateColumns:cols,gridTemplateRows:rows},
             emptyStyle:{position:'absolute',inset:0,display:'grid',placeItems:'center',color:'var(--color-text-faint)'},
             scrimStyle:{position:'absolute',inset:0,background:'linear-gradient(180deg,rgba(0,0,0,0) 45%,rgba(0,0,0,.82) 100%)'},

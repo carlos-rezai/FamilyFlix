@@ -10,7 +10,13 @@
       <helmet>
         <link rel="stylesheet" href="tokens.css" />
       </helmet>
-      <div style="position: relative">
+      <!-- Room for a grown card (Motion, step 75): the scroller clips what it holds, so it takes
+           24px above and 72px below for a card at 1.035 and its shadow, and gives back all but the
+           4px and 24px it always had, so no row, arrow or heading moves. The added room takes no
+           press from the heading above or the row below: the scroller lets the pointer through and
+           its cards take it back. The row's scrollbar would sit at the foot of that room, over the
+           next heading, so none is drawn; its 10px stay when the row overflows. -->
+      <div style="position: relative; display: flow-root">
         <sc-if value="{{ canLeft }}" hint-placeholder-val="{{ false }}">
           <button
             onClick="{{ onLeft }}"
@@ -33,18 +39,17 @@
         <div
           ref="{{ setScroller }}"
           onScroll="{{ onScroll }}"
-          style="
-            display: flex;
-            gap: var(--space-5);
-            overflow-x: auto;
-            padding: 4px var(--space-6) var(--space-5);
-            scroll-padding-left: var(--space-6);
-            scroll-behavior: smooth;
-          "
+          style="{{ scrollerStyle }}"
         >
           <sc-for list="{{ items }}" as="m" hint-placeholder-count="5">
             <sc-if value="{{ isPoster }}" hint-placeholder-val="{{ true }}">
-              <div style="flex: 0 0 auto; width: var(--card-w)">
+              <div
+                style="
+                  flex: 0 0 auto;
+                  width: var(--card-w);
+                  pointer-events: auto;
+                "
+              >
                 <dc-import
                   name="mol.PosterCard"
                   movie="{{ m.card }}"
@@ -56,7 +61,13 @@
               </div>
             </sc-if>
             <sc-if value="{{ isContinue }}" hint-placeholder-val="{{ false }}">
-              <div style="flex: 0 0 auto; width: calc(var(--card-w) * 1.55)">
+              <div
+                style="
+                  flex: 0 0 auto;
+                  width: calc(var(--card-w) * 1.55);
+                  pointer-events: auto;
+                "
+              >
                 <dc-import
                   name="mol.ContinueCard"
                   movie="{{ m.continueCard }}"
@@ -123,6 +134,7 @@
             isContinue: variant === 'continue',
             editing: variant === 'continue' && !!this.props.editing,
             setScroller: this.setScroller,
+            scrollerStyle: { display:'flex', gap:'var(--space-5)', overflowX:'auto', scrollbarWidth:'none', padding:'24px var(--space-6) 72px', margin:'-20px 0 '+((this.state.canLeft||this.state.canRight)?'-38px':'-48px'), scrollPaddingLeft:'var(--space-6)', scrollBehavior:'smooth', pointerEvents:'none' },
             onScroll: this._measure,
             onLeft: () => this.page(-1),
             onRight: () => this.page(1),

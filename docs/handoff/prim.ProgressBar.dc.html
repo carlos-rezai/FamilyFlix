@@ -26,7 +26,7 @@
           const trackStyle = { position:'relative', width:'100%', height:h+'px', background:track?'rgba(0,0,0,.45)':'transparent', borderRadius:h>=6?'999px':'0', overflow:'hidden' };
           const fillStyle = indeterminate
             ? { position:'absolute', top:0, bottom:0, left:0, width:'40%', background:'var(--color-accent)', borderRadius:'inherit', animation:'ffIndeterminate 1.25s ease-in-out infinite' }
-            : { height:'100%', width:pct+'%', background:'var(--color-accent)', borderRadius:'inherit', transition:'width .2s ease' };
+            : { height:'100%', width:pct+'%', background:'var(--color-accent)', borderRadius:'inherit', transition:'width var(--dur-base) var(--ease-out)' };
           return { trackStyle, fillStyle };
         }
       }
