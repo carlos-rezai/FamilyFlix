@@ -1,5 +1,6 @@
 import styled, { css } from 'styled-components';
 
+import { Menu } from '@/components';
 import { IconButton } from '@/primitives';
 
 /**
@@ -178,6 +179,30 @@ export const SubtitleButton = styled.button<{ $on: boolean }>`
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
+`;
+
+/**
+ * A `Menu` opened from the transport row: upward, over the bottom bar, since
+ * there is no screen left under it. The two pickers' and the **Player list**'s,
+ * each at a size of its own. The panel is reached by its role rather than by
+ * `Menu`'s own styled panel, which the category barrel does not export.
+ */
+export const ChromeMenu = styled(Menu)`
+  [role='menu'] {
+    top: auto;
+    bottom: 54px;
+    z-index: 50;
+  }
+`;
+
+/**
+ * The **Audio picker**'s menu and the **Subtitle picker**'s, as wide as
+ * `feat.PlayerControls.dc.html` draws them both.
+ */
+export const PickerMenu = styled(ChromeMenu)`
+  [role='menu'] {
+    min-width: 220px;
+  }
 `;
 
 /**

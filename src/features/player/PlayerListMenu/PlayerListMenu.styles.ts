@@ -1,22 +1,16 @@
 import styled from 'styled-components';
 
-import { Menu } from '@/components';
+import { ChromeMenu } from '../PlayerControls/PlayerControls.styles';
 
 /**
- * The slot, and what the **Player list** changes about `Menu`'s panel: upward,
- * over the bottom bar, as the pickers' are, but at a width of its own and
- * taller before it scrolls, as `feat.PlayerControls.dc.html` draws it. Reached
- * by its role rather than by `Menu`'s own styled panel, which the category
- * barrel does not export.
+ * The **Player list**'s menu: at a width of its own, and taller than the
+ * pickers' before it scrolls, as `feat.PlayerControls.dc.html` draws it.
  */
-export const Root = styled(Menu)`
+export const Root = styled(ChromeMenu)`
   [role='menu'] {
-    top: auto;
-    bottom: 54px;
     box-sizing: border-box;
     width: 420px;
     max-height: min(60vh, 480px);
-    z-index: 50;
   }
 `;
 

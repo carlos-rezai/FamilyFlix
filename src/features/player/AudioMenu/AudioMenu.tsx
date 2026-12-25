@@ -2,8 +2,10 @@ import { MenuItem } from '@/components';
 import { SpeechBubbleIcon } from '@/primitives';
 import type { AudioTrack } from '@/types';
 
-import { ChromeIconButton } from '../PlayerControls/PlayerControls.styles';
-import { Root } from './AudioMenu.styles';
+import {
+  ChromeIconButton,
+  PickerMenu,
+} from '../PlayerControls/PlayerControls.styles';
 
 export interface AudioMenuProps {
   /** The offered **Audio tracks**, in the order the menu lists them. */
@@ -34,7 +36,7 @@ export function AudioMenu({
   onOpenChange,
 }: AudioMenuProps) {
   return (
-    <Root
+    <PickerMenu
       onOpenChange={onOpenChange}
       trigger={(props) => (
         <ChromeIconButton {...props} label="Audio" title="Audio" size={44}>
@@ -51,6 +53,6 @@ export function AudioMenu({
           {track.label}
         </MenuItem>
       ))}
-    </Root>
+    </PickerMenu>
   );
 }

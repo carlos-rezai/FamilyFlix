@@ -2,9 +2,11 @@ import { MenuItem } from '@/components';
 import { SubtitlesIcon } from '@/primitives';
 import type { Subtitle } from '@/types';
 
-import { SubtitleButton } from '../PlayerControls/PlayerControls.styles';
+import {
+  SubtitleButton,
+  PickerMenu,
+} from '../PlayerControls/PlayerControls.styles';
 import { subtitleLabel } from '../subtitleLabel/subtitleLabel';
-import { Root } from './SubtitleMenu.styles';
 
 export interface SubtitleMenuProps {
   /**
@@ -39,7 +41,7 @@ export function SubtitleMenu({
   onOpenChange,
 }: SubtitleMenuProps) {
   return (
-    <Root
+    <PickerMenu
       onOpenChange={onOpenChange}
       trigger={(props) => (
         <SubtitleButton
@@ -65,6 +67,6 @@ export function SubtitleMenu({
           {subtitleLabel(subtitle, subtitles)}
         </MenuItem>
       ))}
-    </Root>
+    </PickerMenu>
   );
 }
