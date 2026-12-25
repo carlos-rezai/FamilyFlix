@@ -42,10 +42,10 @@ async function clipsIn(mediaPath: string): Promise<string[]> {
 /**
  * **Moving backdrop**: the switch in Settings, the **Clip sweep** cutting a
  * linked film's clip with the real FFmpeg, a film added later given its own
- * with nothing else pressed, and the film's page playing its clip over its
- * still. Amelie stays the fixture's stub, which gives no clip.
+ * with nothing else pressed, and the film's page playing its clip twice over
+ * its still, then settling back to it. Amelie stays the fixture's stub, which gives no clip.
  */
-test('a film’s page plays its clip over the still, until switched off', async ({
+test('a film’s page plays its clip twice over the still, until switched off', async ({
   app,
   sandbox,
 }) => {
@@ -95,7 +95,36 @@ test('a film’s page plays its clip over the still, until switched off', async 
     }));
   await expect
     .poll(playback)
-    .toEqual({ moving: true, muted: true, loop: true, seconds: 10 });
+    .toEqual({ moving: true, muted: true, loop: false, seconds: 10 });
+
+  // It ends twice, each end brought near rather than waited for: after the
+  // first it plays again from its start, still seen.
+  await clip.evaluate((element: HTMLVideoElement) => {
+    element.dataset.ends = '0';
+    element.addEventListener('ended', () => {
+      element.dataset.ends = String(Number(element.dataset.ends) + 1);
+    });
+  });
+  const seekNearTheEnd = () =>
+    clip.evaluate((element: HTMLVideoElement) => {
+      element.currentTime = element.duration - 0.5;
+    });
+  const plays = () =>
+    clip.evaluate((element: HTMLVideoElement) => ({
+      ends: element.dataset.ends,
+      playingFromTheStart: !element.paused && element.currentTime < 5,
+    }));
+  await seekNearTheEnd();
+  await expect.poll(plays).toEqual({ ends: '1', playingFromTheStart: true });
+  await expect(clip).toHaveCSS('opacity', '1');
+
+  // After the second it fades out to the still, and nothing plays on.
+  await seekNearTheEnd();
+  await expect.poll(plays).toEqual({ ends: '2', playingFromTheStart: false });
+  await expect(clip).toHaveCSS('opacity', '0');
+  await window.waitForTimeout(PAST_THE_WAIT_MS);
+  expect(await plays()).toEqual({ ends: '2', playingFromTheStart: false });
+  await expect(clip).toHaveCSS('opacity', '0');
 
   // Off, the page is the still again, and the clips are kept.
   await window.getByRole('button', { name: 'Back', exact: true }).click();

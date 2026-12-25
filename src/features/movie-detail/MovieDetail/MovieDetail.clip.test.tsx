@@ -15,6 +15,8 @@ import { makeDisplayPreferenceApi } from '@/test-support/makeDisplayPreferenceAp
 import { makeMovie } from '@/test-support/makeMovie/makeMovie';
 import { paintedBackgrounds } from '@/test-support/paintedBackgrounds/paintedBackgrounds';
 import { stubImage } from '@/test-support/stubImage/stubImage';
+import { stubIntersectionObserver } from '@/test-support/stubIntersectionObserver/stubIntersectionObserver';
+import { stubMediaElement } from '@/test-support/stubMediaElement/stubMediaElement';
 import { stubResizeObserver } from '@/test-support/stubResizeObserver/stubResizeObserver';
 
 /**
@@ -25,6 +27,8 @@ import { stubResizeObserver } from '@/test-support/stubResizeObserver/stubResize
 describe('MovieDetail: the Backdrop clip', () => {
   const images = stubImage();
   stubResizeObserver();
+  stubIntersectionObserver();
+  stubMediaElement();
 
   const CLIP_PATH = 'solo/backdrop.clip.mp4';
   const CLIP_URL = `/api/images/${CLIP_PATH}`;
