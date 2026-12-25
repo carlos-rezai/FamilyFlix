@@ -12,13 +12,14 @@ const CLIP_FRAMES_PER_SECOND = 24;
 /**
  * The filter graph: the picture read once and split, the clip starting one
  * fade in and ending on the fade it skipped, so its last picture is the one
- * just before its first.
+ * just before its first. The format is set again after the fade: `xfade`
+ * answers 4:4:4, which a hardware decoder can't read.
  */
 const CLIP_GRAPH = [
   `[0:V:0]fps=${CLIP_FRAMES_PER_SECOND},scale='min(${CLIP_WIDTH},iw)':-2,format=yuv420p,setsar=1,split[a][b]`,
   `[a]trim=start=${CLIP_FADE_SECONDS},setpts=PTS-STARTPTS[body]`,
   `[b]trim=end=${CLIP_FADE_SECONDS},setpts=PTS-STARTPTS[head]`,
-  `[body][head]xfade=transition=fade:duration=${CLIP_FADE_SECONDS}:offset=${CLIP_SECONDS - CLIP_FADE_SECONDS}[v]`,
+  `[body][head]xfade=transition=fade:duration=${CLIP_FADE_SECONDS}:offset=${CLIP_SECONDS - CLIP_FADE_SECONDS},format=yuv420p[v]`,
 ].join(';');
 
 /**

@@ -71,6 +71,12 @@ describe('clipArgs', () => {
     expect(valueOf(args(), '-map')).toBe(outputOf(fade));
   });
 
+  it('is 4:2:0 after the fade too, which widens it to 4:4:4 (issue #896)', () => {
+    const fade = chains().find((chain) => chain.includes('xfade='));
+
+    expect(fade).toMatch(/xfade=[^,]*,format=yuv420p\[/);
+  });
+
   it('is 1280 wide at most, never enlarged, 24 frames a second', () => {
     const graph = valueOf(args(), '-filter_complex');
 
