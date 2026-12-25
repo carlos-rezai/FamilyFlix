@@ -45,6 +45,41 @@ Each title is paused once seen playing, so **Up next** can't do the list's work.
 
 ---
 
+## 2026-12-25: Player list, the build (issues 881 to 884)
+
+Four slices, `64a7da8a` to `282e5678`: a button in the player that lists what can
+be played from there. No route, migration or **Setting** was added. This entry
+was written in the refactor (issue 887), which has since moved the button.
+
+### What each slice shipped
+
+- **881** (`64a7da8a`): the prototype amended, the button and its menu drawn for
+  a show and for a playlist.
+- **882** (`64c90ef6`): `MenuHeading`, a named `separator` the arrow keys, Home
+  and End walk past, as they do `MenuDivider`.
+- **883** (`297b5428`): a show's list. `usePlayerList` reads the show with
+  `fetchSeriesDetail`, `playerList` turns its seasons into headed sections,
+  `PlayerListMenu` draws them, and `titleLine` came out of `Player` so a row and
+  the top bar say the same thing.
+- **884** (`282e5678`): a playlist's list. `usePlaylistQueue` gained `rows`, the
+  **Playlist queue** in playing order, each row with its own `play`.
+
+### What a later session should know
+
+- **Season 0 comes first**, because the list is in the order _Next_ walks: the
+  row under the one playing is always what _Next_ plays. _Resume_ puts the
+  specials last, and the two are meant to differ.
+- **Choosing the title playing only shuts the menu.** A move onto the same route
+  would reload the film a few seconds back.
+- **There are no watch marks.** In a playlist they would go stale, since its
+  queue is read once a sitting; the Season page has them, one Back away.
+- **The show is read apart from the opening reads**, once the episode's own has
+  landed, so it never holds the film up. It is read again for each episode, as
+  `Player` is keyed by what plays, and a refused read leaves the button disabled
+  and the film playing.
+
+---
+
 ## 2026-12-25: Player list, 500 episodes measured (issue 885)
 
 **Nothing stalled, so no shipping code changed**: no `memo` on the menu, and

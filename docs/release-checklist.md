@@ -315,6 +315,15 @@ electron/.ffmpeg/ffmpeg.exe -i release/smoke.mp4 -c:v libx265 -c:a copy release/
       on the second before scanning the drive there: the new film arrives
       with its details. Back on the first PC, _Scan all folders_ brings that
       heart in.
+- [ ] Player list, on a show of two seasons and a playlist with a film in it:
+      open an episode, go fullscreen, and pick an audio track and subtitles by
+      hand. _Episodes_ is directly left of _Fullscreen_, and opens on the
+      episode playing. Choose one of the other season: it plays in its place,
+      still in fullscreen, with both picks, and one Back reaches the Season
+      page. In an episode's last 15 seconds the open list is drawn over the
+      _Up next_ card, and shutting it shows the card whole. In the playlist
+      the button reads _Playlist_, and the chip before the title follows the
+      choice. A movie by itself has no button.
 
 ## 6. The slot over the default
 
