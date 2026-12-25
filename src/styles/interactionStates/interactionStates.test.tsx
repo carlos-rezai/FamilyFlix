@@ -10,7 +10,7 @@ import {
 import { shippingSourcesMatching } from '@/test-support/shippingSources/shippingSources';
 import { theme } from '@/styles/theme';
 
-import { cardFocus, cardLift, controlStates } from './interactionStates';
+import { cardFocus, controlStates } from './interactionStates';
 
 /**
  * 21 — Motion & interaction states, Phase 2 (issue #182).
@@ -38,9 +38,6 @@ const EASE_KEYWORD = /(?:\d(?:ms|s)|\})\s+ease(?![\w-])/;
 const SECONDS_LITERAL = /(?<![\w.])\d*\.\d+s\b(?![^;]*\binfinite\b)/;
 /** The Control's press, spelled anywhere but the fragment. */
 const CONTROL_PRESS = /(?<![\d.])60ms/;
-/** The Card's press, spelled anywhere but the fragment (issue #185). */
-const CARD_PRESS = /(?<![\d.])70ms/;
-
 /** A plain element on the fragment, pressing at `scale(.98)`. */
 const Probe = styled.button`
   ${controlStates('scale(.98)')}
@@ -100,14 +97,6 @@ describe('the structural guard — its patterns', () => {
   });
 });
 
-describe('the structural guard — its 70ms clause (issue #185)', () => {
-  it('catches the 70ms press, and not 170ms or 0.7s', () => {
-    expect(CARD_PRESS.test('transition-duration: 70ms')).toBe(true);
-    expect(CARD_PRESS.test('transition-duration: 170ms')).toBe(false);
-    expect(CARD_PRESS.test('transition-duration: 0.7s')).toBe(false);
-  });
-});
-
 describe('the structural guard — over the shipping tree', () => {
   it('lets no shipping file but the motion tokens spell a duration or the curve', () => {
     expect(shippingSourcesMatching('src', MOTION_LITERAL)).toEqual([
@@ -125,12 +114,6 @@ describe('the structural guard — over the shipping tree', () => {
 
   it('lets no shipping file but the fragment spell the 60ms press', () => {
     expect(shippingSourcesMatching('src', CONTROL_PRESS)).toEqual([
-      'src/styles/interactionStates/interactionStates.ts',
-    ]);
-  });
-
-  it('lets no shipping file but the fragment spell the 70ms press', () => {
-    expect(shippingSourcesMatching('src', CARD_PRESS)).toEqual([
       'src/styles/interactionStates/interactionStates.ts',
     ]);
   });
@@ -189,27 +172,12 @@ describe('controlStates — the Control vocabulary', () => {
 /**
  * 21 — Motion & interaction states, Phase 5 (issue #185).
  *
- * The **Card** vocabulary: a Card signals with elevation, never with colour.
- * Two fragments, because the prototype puts the lift on the tile and the
- * focus on the root — hovering the title under a poster does not lift it.
+ * The **Card** vocabulary's keyboard outline, on the focusable root. What a Card
+ * does under the pointer is in the cards' and the rows' own suites.
  */
-const TileProbe = styled.div`
-  ${cardLift}
-`;
-
 const RootProbe = styled.div`
   ${cardFocus}
 `;
-
-function tile(state: StyleState = {}): Record<string, string> {
-  cleanup();
-  render(
-    <ThemeProvider theme={theme}>
-      <TileProbe data-testid="tile" />
-    </ThemeProvider>
-  );
-  return resolvedStyle(screen.getByTestId('tile'), state);
-}
 
 function root(state: StyleState = {}): Record<string, string> {
   cleanup();
@@ -220,37 +188,6 @@ function root(state: StyleState = {}): Record<string, string> {
   );
   return resolvedStyle(screen.getByTestId('root'), state);
 }
-
-describe('cardLift — the Card vocabulary, on the tile', () => {
-  it('rests on the 0 6px 20px shadow', () => {
-    expect(tile()['box-shadow']).toBe(normCss('0 6px 20px rgba(0,0,0,.35)'));
-  });
-
-  it('eases transform, shadow and border at durBase on easeOut', () => {
-    const transition = tile().transition ?? '';
-
-    for (const property of ['transform', 'box-shadow', 'border-color']) {
-      expect(transition).toContain(
-        normCss(`${property} ${theme.motion.durBase} ${theme.motion.easeOut}`)
-      );
-    }
-  });
-
-  it('lifts 4px on hover, with the deeper shadow and the accentLine border', () => {
-    const hover = tile({ hover: true });
-
-    expect(hover.transform).toBe('translateY(-4px)');
-    expect(hover['box-shadow']).toBe(normCss('0 14px 34px rgba(0,0,0,.5)'));
-    expect(hover['border-color']).toBe(normCss(theme.colors.accentLine));
-  });
-
-  it('settles to translateY(-1px) on press, in 70ms', () => {
-    const press = tile({ hover: true, active: true });
-
-    expect(press.transform).toBe('translateY(-1px)');
-    expect(press['transition-duration']).toBe('70ms');
-  });
-});
 
 describe('cardFocus — the Card vocabulary, on the focusable root', () => {
   it('draws a 2px focusRing outline 4px out under keyboard focus', () => {

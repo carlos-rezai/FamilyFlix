@@ -379,18 +379,53 @@ describe('EpisodeRow: the Watched button', () => {
 /**
  * The two vocabularies, read through the cascade `resolvedStyle` runs, since
  * jsdom computes no `:hover`, `:active` or `:focus-visible`. The row is a
- * **Card** — `cardLift` and `cardFocus`, not the file's own −2px lift and fill
- * change; the button is a **Control**: `controlStates('scale(.92)')`.
+ * **Row card** (issue #902): shadow and edge, no travel and no change of fill;
+ * the button is a **Control**: `controlStates('scale(.92)')`.
  */
 describe('EpisodeRow — hover, press and keyboard focus', () => {
   const c = theme.colors;
+  const REST = normCss('0 6px 20px rgba(0,0,0,.35)');
+  const RAISED = normCss('0 14px 34px rgba(0,0,0,.5)');
 
-  it('lifts the row 4px on hover, the Card’s lift and not the file’s −2px', () => {
+  it('rests on the Card shadow, and eases it and the edge at durHover', () => {
+    renderRow();
+
+    const resting = resolvedStyle(row());
+    const { durHover, easeOut } = theme.motion;
+    expect(resting['box-shadow']).toBe(REST);
+    for (const property of ['box-shadow', 'border-color']) {
+      expect(resting.transition).toContain(
+        normCss(`${property} ${durHover} ${easeOut}`)
+      );
+    }
+  });
+
+  it('deepens its shadow and draws the accent line under the pointer', () => {
     renderRow();
 
     const hover = resolvedStyle(row(), { hover: true });
-    expect(hover.transform).toBe(normCss('translateY(-4px)'));
-    expect(hover['box-shadow']).toBe(normCss('0 14px 34px rgba(0,0,0,.5)'));
+    expect(hover['box-shadow']).toBe(RAISED);
+    expect(hover['border-color']).toBe(normCss(c.accentLine));
+  });
+
+  it('returns to the resting shadow on press, in durInstant', () => {
+    renderRow();
+
+    const press = resolvedStyle(row(), { hover: true, active: true });
+    expect(press['box-shadow']).toBe(REST);
+    expect(press['transition-duration']).toBe(theme.motion.durInstant);
+  });
+
+  it.each([
+    ['at rest', {}],
+    ['pointed at', { hover: true }],
+    ['focused', { focusVisible: true }],
+    ['pressed', { hover: true, active: true }],
+    ['pressed from the keyboard', { focusVisible: true, active: true }],
+  ])('never moves: no transform %s', (_, state) => {
+    renderRow();
+
+    expect(resolvedStyle(row(), state).transform).toBeUndefined();
   });
 
   it('never recolours the row’s fill on hover', () => {
@@ -589,22 +624,15 @@ describe('EpisodeRow: the Episode menu', () => {
     expect(document.activeElement).toBe(more());
   });
 
-  it('holds the row’s lift off while it is open, and gives it back once shut', () => {
+  it('answers the pointer as ever while it is open, still above its neighbours', () => {
     renderRow();
+    const shut = resolvedStyle(row(), { hover: true });
     openMenu();
 
-    const resting = resolvedStyle(row());
-    const hover = resolvedStyle(row(), { hover: true });
-    const press = resolvedStyle(row(), { hover: true, active: true });
-    expect(hover.transform ?? 'none').toBe('none');
-    expect(press.transform ?? 'none').toBe('none');
-    expect(hover['box-shadow']).toBe(resting['box-shadow']);
-
-    fireEvent.keyDown(item(), { key: 'Escape' });
-
-    expect(resolvedStyle(row(), { hover: true }).transform).toBe(
-      normCss('translateY(-4px)')
-    );
+    const open = resolvedStyle(row(), { hover: true });
+    expect(open['box-shadow']).toBe(shut['box-shadow']);
+    expect(open.transform).toBeUndefined();
+    expect(Number(open['z-index'])).toBeGreaterThan(Number(shut['z-index']));
   });
 
   it('stands above its neighbours while it is open, and only then', () => {
