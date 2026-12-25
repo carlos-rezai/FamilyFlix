@@ -1850,12 +1850,15 @@ describe('Player in a playlist: the Player list', () => {
     'Ronin',
   ];
 
-  it('stands disabled after Next until the playlist lands', async () => {
+  it('stands disabled before Fullscreen until the playlist lands', async () => {
     const playlist = heldPlaylist();
     renderAt(HEAT);
     await runningOn(HEAT_STREAM);
     expect(playlistButton().disabled).toBe(true);
-    expect(comesBefore(next(), playlistButton())).toBe(true);
+    const row = screen.getAllByRole('button');
+    expect(
+      row[row.indexOf(playlistButton()) + 1].getAttribute('aria-label')
+    ).toBe('Fullscreen');
 
     playlist.land(okResponse(detailOf(QUEUE)));
 

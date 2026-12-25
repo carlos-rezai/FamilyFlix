@@ -138,14 +138,15 @@ describe('PlayerListMenu: the menu', () => {
     expect(within(menu).getAllByRole('menuitem')).toHaveLength(2);
   });
 
-  it('opens upward from the button’s left edge, at the prototype’s size', () => {
+  it('opens upward from the button’s right edge, at the prototype’s size', () => {
     renderMenu(twoSeasons().sections);
 
     const style = resolvedStyle(open());
 
     expect(style.bottom).toBe('54px');
     expect(style.top ?? 'auto').toBe('auto');
-    expect(style.left).toBe('0');
+    expect(style.right).toBe('0');
+    expect(style.left).toBeUndefined();
     expect(style.width).toBe('420px');
     expect(normCss(style['max-height'])).toBe('min(60vh,480px)');
   });

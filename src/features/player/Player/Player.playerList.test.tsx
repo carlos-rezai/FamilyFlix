@@ -209,6 +209,12 @@ const S01E01_STREAM = '/api/episodes/s1e1/stream';
 const episodesButton = () =>
   screen.getByRole<HTMLButtonElement>('button', { name: 'Episodes' });
 
+/** The name of the button `button` stands directly before. */
+function directlyBefore(button: HTMLElement): string | null {
+  const row = screen.getAllByRole('button');
+  return row[row.indexOf(button) + 1].getAttribute('aria-label');
+}
+
 async function openList(): Promise<HTMLElement> {
   await waitFor(() => expect(episodesButton().disabled).toBe(false));
   fireEvent.click(episodesButton());
@@ -243,7 +249,7 @@ async function expectMovedTo(container: HTMLElement, id: string) {
 describe('Player: the Player list’s button', () => {
   stubMediaElement();
 
-  it('stands disabled after Next episode from the first frame, until the show lands', async () => {
+  it('stands disabled before Fullscreen from the first frame, until the show lands', async () => {
     const show = held();
     answerWith({ [SERIES]: show.answer });
     const { container } = renderScreen();
@@ -251,10 +257,11 @@ describe('Player: the Player list’s button', () => {
     expect(episodesButton().disabled).toBe(true);
     expect(
       comesBefore(
-        screen.getByRole('button', { name: 'Next episode' }),
+        screen.getByRole('button', { name: 'Mute' }),
         episodesButton()
       )
     ).toBe(true);
+    expect(directlyBefore(episodesButton())).toBe('Fullscreen');
     await runningOn(container, S01E01_STREAM);
     expect(episodesButton().disabled).toBe(true);
 

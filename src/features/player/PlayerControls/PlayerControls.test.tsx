@@ -928,8 +928,9 @@ describe('PlayerControls: Episode skip', () => {
 });
 
 /**
- * 91, Player list, Phase 2 (issue #883): _Episodes_, after the skip pair.
- * Phase 3 (issue #884): _Playlist_ in a playlist.
+ * 91, Player list, Phase 2 (issue #883): _Episodes_, drawn when the skip pair
+ * is. Phase 3 (issue #884): _Playlist_ in a playlist. Directly before
+ * _Fullscreen_ since issue #887.
  */
 describe('PlayerControls: the Player list', () => {
   const EPISODES = 'Episodes';
@@ -954,21 +955,54 @@ describe('PlayerControls: the Player list', () => {
     ];
   }
 
-  it('stands after Next episode and before the volume', () => {
-    renderControls({ hasEpisodeSkip: true, playerList: listOf() });
+  const TRACK: AudioTrack = {
+    index: 0,
+    language: 'English',
+    label: 'English',
+    fileDefault: true,
+    path: 'direct',
+  };
 
-    expect(
-      comesBefore(
-        screen.getByRole('button', { name: 'Next episode' }),
-        episodesButton()
-      )
-    ).toBe(true);
-    expect(
-      comesBefore(
-        episodesButton(),
-        screen.getByRole('button', { name: 'Mute' })
-      )
-    ).toBe(true);
+  /** Two offered tracks and a subtitle, so the whole right group is drawn. */
+  const BOTH_PICKERS = {
+    hasSubtitles: true,
+    hasAudioTracks: true,
+    audioTracks: [TRACK, { ...TRACK, index: 1 }],
+    audioTrack: TRACK,
+  };
+
+  /** Every button in reading order, by name, from the speaker on. */
+  function fromTheVolume(): (string | null)[] {
+    const names = screen
+      .getAllByRole('button')
+      .map((button) => button.getAttribute('aria-label'));
+    return names.slice(names.indexOf('Mute'));
+  }
+
+  it('stands after the volume and the pickers, directly before Fullscreen', () => {
+    renderControls({
+      ...BOTH_PICKERS,
+      hasEpisodeSkip: true,
+      playerList: listOf(),
+    });
+
+    expect(fromTheVolume()).toEqual([
+      'Mute',
+      'Audio',
+      'Subtitles',
+      EPISODES,
+      'Fullscreen',
+    ]);
+  });
+
+  it('stands directly before Fullscreen with neither picker drawn', () => {
+    renderControls({
+      hasSubtitles: false,
+      hasEpisodeSkip: true,
+      playerList: listOf(),
+    });
+
+    expect(fromTheVolume()).toEqual(['Mute', EPISODES, 'Fullscreen']);
   });
 
   it('is drawn for an episode by itself, and absent for a movie', () => {
@@ -985,6 +1019,7 @@ describe('PlayerControls: the Player list', () => {
 
   it('is named Playlist in a playlist, in the same place', () => {
     renderControls({
+      ...BOTH_PICKERS,
       hasEpisodeSkip: true,
       inPlaylist: true,
       playerList: listOf(),
@@ -994,15 +1029,13 @@ describe('PlayerControls: the Player list', () => {
       name: 'Playlist',
     });
     expect(playlist.disabled).toBe(false);
-    expect(
-      comesBefore(
-        screen.getByRole('button', { name: 'Next in playlist' }),
-        playlist
-      )
-    ).toBe(true);
-    expect(
-      comesBefore(playlist, screen.getByRole('button', { name: 'Mute' }))
-    ).toBe(true);
+    expect(fromTheVolume()).toEqual([
+      'Mute',
+      'Audio',
+      'Subtitles',
+      'Playlist',
+      'Fullscreen',
+    ]);
     expect(screen.queryByRole('button', { name: EPISODES })).toBeNull();
   });
 
