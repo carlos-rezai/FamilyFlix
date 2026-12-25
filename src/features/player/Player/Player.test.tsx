@@ -26,6 +26,7 @@ import {
   serverErrorResponse,
 } from '@/test-support/fakeResponse/fakeResponse';
 import { stubFullscreen } from '@/test-support/stubFullscreen/stubFullscreen';
+import { moveTo, runningOn } from '@/test-support/playerPicture/playerPicture';
 import { stubMediaElement } from '@/test-support/stubMediaElement/stubMediaElement';
 
 /**
@@ -271,6 +272,14 @@ async function renderPlayer() {
   return { ...view, video };
 }
 
+/** The player open and running, and the screen aware of it. */
+async function renderPlaying() {
+  const view = renderScreen();
+  const video = await runningOn(view.container, '/api/movies/m1/stream');
+
+  return { ...view, video };
+}
+
 /** The element the film plays in. */
 function picture(container: HTMLElement): HTMLVideoElement {
   const video = container.querySelector('video');
@@ -369,8 +378,7 @@ describe('Player — the picture', () => {
 
   it('pauses when the picture is clicked, and resumes when it is clicked again', async () => {
     // Anywhere on the picture, so nobody has to aim at a small button.
-    const { video } = await renderPlayer();
-    await waitFor(() => expect(video.paused).toBe(false));
+    const { video } = await renderPlaying();
 
     fireEvent.click(video);
     await waitFor(() => expect(video.paused).toBe(true));
@@ -380,8 +388,7 @@ describe('Player — the picture', () => {
   });
 
   it('shows the big play circle exactly while the film is stopped', async () => {
-    const { container, video } = await renderPlayer();
-    await waitFor(() => expect(video.paused).toBe(false));
+    const { container, video } = await renderPlaying();
     expect(circle(container)).toBeUndefined();
 
     fireEvent.click(video);
@@ -442,8 +449,7 @@ describe('Player — the chrome fading', () => {
     });
 
   it('takes the chrome and the cursor away after three seconds of stillness', async () => {
-    const { video } = await renderPlayer();
-    await waitFor(() => expect(video.paused).toBe(false));
+    const { video } = await renderPlaying();
     await screen.findByRole('button', { name: 'Back' });
 
     idleFor(3000);
@@ -453,8 +459,7 @@ describe('Player — the chrome fading', () => {
   });
 
   it('brings both back on a twitch of the mouse', async () => {
-    const { video } = await renderPlayer();
-    await waitFor(() => expect(video.paused).toBe(false));
+    const { video } = await renderPlaying();
     await screen.findByRole('button', { name: 'Back' });
     idleFor(3000);
 
@@ -466,8 +471,7 @@ describe('Player — the chrome fading', () => {
 
   it('holds the chrome on screen for as long as the film is paused', async () => {
     // A paused player is someone deciding, not someone watching.
-    const { video } = await renderPlayer();
-    await waitFor(() => expect(video.paused).toBe(false));
+    const { video } = await renderPlaying();
     fireEvent.click(video);
     await waitFor(() => expect(video.paused).toBe(true));
 
@@ -482,8 +486,7 @@ describe('Player — a film that is getting ready', () => {
   stubMediaElement();
 
   it('says so while the element is waiting, and stops when it plays', async () => {
-    const { video } = await renderPlayer();
-    await waitFor(() => expect(video.paused).toBe(false));
+    const { video } = await renderPlaying();
 
     emit(video, 'waiting');
     expect(await screen.findByText(BUFFERING)).toBeDefined();
@@ -727,8 +730,7 @@ describe('Player — the scrubber over a real film', () => {
   });
 
   it('takes the film to where the knob was let go', async () => {
-    const { video } = await renderPlayer();
-    await waitFor(() => expect(video.paused).toBe(false));
+    const { video } = await renderPlaying();
 
     dragTo(await seekBar(), 0.5);
 
@@ -736,8 +738,7 @@ describe('Player — the scrubber over a real film', () => {
   });
 
   it('replays the last ten seconds, and clamps at the start of the film', async () => {
-    const { video } = await renderPlayer();
-    await waitFor(() => expect(video.paused).toBe(false));
+    const { video } = await renderPlaying();
     await screen.findByRole('button', { name: 'Back 10s' });
 
     dragTo(await seekBar(), 0.5);
@@ -745,15 +746,13 @@ describe('Player — the scrubber over a real film', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Back 10s' }));
     expect(video.currentTime).toBe(6832.5 / 2 - 10);
 
-    video.currentTime = 4;
-    emit(video, 'timeupdate');
+    moveTo(video, 4);
     fireEvent.click(screen.getByRole('button', { name: 'Back 10s' }));
     expect(video.currentTime).toBe(0);
   });
 
   it('turns the film down, and silences it outright', async () => {
-    const { video } = await renderPlayer();
-    await waitFor(() => expect(video.paused).toBe(false));
+    const { video } = await renderPlaying();
 
     const bar = await screen.findByRole('slider', { name: 'Volume' });
     bar.getBoundingClientRect = () =>
@@ -791,8 +790,7 @@ describe('Player — the scrubber over a real film', () => {
         videoPath: 'Northwind (1994)/northwind.mp4',
       }),
     });
-    const { video } = await renderPlayer();
-    await waitFor(() => expect(video.paused).toBe(false));
+    const { video } = await renderPlaying();
 
     expect(await screen.findByText('1:53:52')).toBeDefined();
     dragTo(await seekBar(), 0.25);
@@ -860,10 +858,8 @@ describe('Player — watching writes', () => {
   it('writes nothing when a film is opened and left again straight away', async () => {
     // Three seconds is not watching. If this wrote, the film would be sitting
     // at the front of the family's Continue Watching row over a glance.
-    const { video } = await renderPlayer();
-    await waitFor(() => expect(video.paused).toBe(false));
-    video.currentTime = 3;
-    emit(video, 'timeupdate');
+    const { video } = await renderPlaying();
+    moveTo(video, 3);
 
     fireEvent.click(await screen.findByRole('button', { name: 'Back' }));
 
@@ -871,10 +867,8 @@ describe('Player — watching writes', () => {
   });
 
   it('writes where the film was on the way out', async () => {
-    const { video } = await renderPlayer();
-    await waitFor(() => expect(video.paused).toBe(false));
-    video.currentTime = 1200;
-    emit(video, 'timeupdate');
+    const { video } = await renderPlaying();
+    moveTo(video, 1200);
 
     fireEvent.click(await screen.findByRole('button', { name: 'Back' }));
 
@@ -884,10 +878,8 @@ describe('Player — watching writes', () => {
   });
 
   it('writes where the film was when it is paused', async () => {
-    const { video } = await renderPlayer();
-    await waitFor(() => expect(video.paused).toBe(false));
-    video.currentTime = 900;
-    emit(video, 'timeupdate');
+    const { video } = await renderPlaying();
+    moveTo(video, 900);
 
     fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
 
@@ -902,10 +894,8 @@ describe('Player — watching writes', () => {
     // The second the film was taken to, not the one it was at before it moved:
     // the position prop has not caught up when the seek lands, and a reporter
     // reading it would store the wrong place every time.
-    const { video } = await renderPlayer();
-    await waitFor(() => expect(video.paused).toBe(false));
-    video.currentTime = 900;
-    emit(video, 'timeupdate');
+    const { video } = await renderPlaying();
+    moveTo(video, 900);
 
     fireEvent.click(await screen.findByRole('button', { name: 'Back 10s' }));
 
@@ -917,10 +907,8 @@ describe('Player — watching writes', () => {
   });
 
   it('marks a film watched when it reaches its end', async () => {
-    const { video } = await renderPlayer();
-    await waitFor(() => expect(video.paused).toBe(false));
-    video.currentTime = 6832.5;
-    emit(video, 'timeupdate');
+    const { video } = await renderPlaying();
+    moveTo(video, 6832.5);
 
     emit(video, 'ended');
 
@@ -935,10 +923,8 @@ describe('Player — watching writes', () => {
     // A backend hiccup must never interrupt the film: no notice over the
     // picture, no pause, and the position exactly where it was.
     writeFails = true;
-    const { video } = await renderPlayer();
-    await waitFor(() => expect(video.paused).toBe(false));
-    video.currentTime = 900;
-    emit(video, 'timeupdate');
+    const { video } = await renderPlaying();
+    moveTo(video, 900);
 
     fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
     fireEvent.click(screen.getByRole('button', { name: 'Play' }));
@@ -1075,10 +1061,8 @@ describe('Player — turning subtitles on and off', () => {
 
   it('puts the line for where the film is on screen when CC is pressed', async () => {
     answerWith({ movie: SUBTITLED, cues: CUES });
-    const { video } = await renderPlayer();
-    await waitFor(() => expect(video.paused).toBe(false));
-    video.currentTime = 2;
-    emit(video, 'timeupdate');
+    const { video } = await renderPlaying();
+    moveTo(video, 2);
 
     fireEvent.click(await screen.findByRole('button', { name: 'Subtitles' }));
 
@@ -1087,8 +1071,7 @@ describe('Player — turning subtitles on and off', () => {
 
   it('reads as switched on while they are showing', async () => {
     answerWith({ movie: SUBTITLED, cues: CUES });
-    const { video } = await renderPlayer();
-    await waitFor(() => expect(video.paused).toBe(false));
+    await renderPlaying();
 
     fireEvent.click(await screen.findByRole('button', { name: 'Subtitles' }));
 
@@ -1103,10 +1086,8 @@ describe('Player — turning subtitles on and off', () => {
 
   it('takes them away again on a second press', async () => {
     answerWith({ movie: SUBTITLED, cues: CUES });
-    const { video } = await renderPlayer();
-    await waitFor(() => expect(video.paused).toBe(false));
-    video.currentTime = 2;
-    emit(video, 'timeupdate');
+    const { video } = await renderPlaying();
+    moveTo(video, 2);
     const pill = await screen.findByRole('button', { name: 'Subtitles' });
 
     fireEvent.click(pill);
@@ -1122,12 +1103,10 @@ describe('Player — turning subtitles on and off', () => {
     // them off and on again — or about a seek — for them to be re-fetched
     // against.
     answerWith({ movie: SUBTITLED, cues: CUES });
-    const { video } = await renderPlayer();
-    await waitFor(() => expect(video.paused).toBe(false));
+    const { video } = await renderPlaying();
     // Somewhere the first cue covers, so that the line coming back is what says
     // the second switch-on drew from the list already in hand.
-    video.currentTime = 2;
-    emit(video, 'timeupdate');
+    moveTo(video, 2);
     const pill = await screen.findByRole('button', { name: 'Subtitles' });
 
     fireEvent.click(pill);
@@ -1143,8 +1122,7 @@ describe('Player — turning subtitles on and off', () => {
     // The rows arrive Portuguese-first; `position` says English is track one.
     // Nobody chooses, so the choice has to be the deterministic one.
     answerWith({ movie: TWO_SUBTITLED, cues: CUES });
-    const { video } = await renderPlayer();
-    await waitFor(() => expect(video.paused).toBe(false));
+    await renderPlaying();
 
     // Two files draw the picker; `c` stays the toggle.
     fireEvent.keyDown(window, { key: 'c' });
@@ -1192,8 +1170,7 @@ describe('Player — which line is on screen', () => {
   /** Open the film, start it, and switch subtitles on. */
   async function withSubtitlesOn() {
     answerWith({ movie: SUBTITLED, cues: CUES });
-    const view = await renderPlayer();
-    await waitFor(() => expect(view.video.paused).toBe(false));
+    const view = await renderPlaying();
     fireEvent.click(await screen.findByRole('button', { name: 'Subtitles' }));
     await waitFor(() => expect(cueRequests()).toHaveLength(1));
     return view;
@@ -1202,12 +1179,10 @@ describe('Player — which line is on screen', () => {
   it('follows the film from one line to the next', async () => {
     const { video } = await withSubtitlesOn();
 
-    video.currentTime = 2;
-    emit(video, 'timeupdate');
+    moveTo(video, 2);
     expect(await screen.findByText(FIRST_LINE)).toBeDefined();
 
-    video.currentTime = 3601;
-    emit(video, 'timeupdate');
+    moveTo(video, 3601);
     expect(await screen.findByText(LATER_LINE)).toBeDefined();
     expect(screen.queryByText(FIRST_LINE)).toBeNull();
   });
@@ -1215,12 +1190,10 @@ describe('Player — which line is on screen', () => {
   it('draws no box at all through a stretch with no dialogue', async () => {
     // Not an empty plate hovering over the picture — nothing.
     const { video } = await withSubtitlesOn();
-    video.currentTime = 2;
-    emit(video, 'timeupdate');
+    moveTo(video, 2);
     await screen.findByText(FIRST_LINE);
 
-    video.currentTime = 600;
-    emit(video, 'timeupdate');
+    moveTo(video, 600);
 
     await waitFor(() => expect(screen.queryByText(FIRST_LINE)).toBeNull());
     expect(screen.queryByText(LATER_LINE)).toBeNull();
@@ -1233,8 +1206,7 @@ describe('Player — which line is on screen', () => {
     // exactly the seek distance. Ours are stamped in **Absolute position** and
     // read by absolute position, so a jump cannot desync them.
     const { video } = await withSubtitlesOn();
-    video.currentTime = 2;
-    emit(video, 'timeupdate');
+    moveTo(video, 2);
     await screen.findByText(FIRST_LINE);
 
     // 3601 seconds along a 6832.5-second film.
@@ -1249,8 +1221,7 @@ describe('Player — which line is on screen', () => {
     // No `<track>`, in the document or on the element. The box is ours, so
     // there is nothing native to hide, style around, or keep in step.
     const { container, video } = await withSubtitlesOn();
-    video.currentTime = 2;
-    emit(video, 'timeupdate');
+    moveTo(video, 2);
     await screen.findByText(FIRST_LINE);
 
     expect(container.querySelector('track')).toBeNull();
@@ -1296,11 +1267,9 @@ describe('Player — the subtitle box and the chrome', () => {
 
   async function withSubtitlesOn() {
     answerWith({ movie: SUBTITLED, cues: CUES });
-    const view = await renderPlayer();
-    await waitFor(() => expect(view.video.paused).toBe(false));
+    const view = await renderPlaying();
     fireEvent.click(await screen.findByRole('button', { name: 'Subtitles' }));
-    view.video.currentTime = 2;
-    emit(view.video, 'timeupdate');
+    moveTo(view.video, 2);
     await screen.findByText(FIRST_LINE);
     return view;
   }
@@ -1344,12 +1313,10 @@ describe('Player — a subtitle file that is no good', () => {
     // box never appears, and no notice is drawn — a bad subtitle file is not a
     // broken film.
     answerWith({ movie: SUBTITLED, cues: [] });
-    const { container, video } = await renderPlayer();
-    await waitFor(() => expect(video.paused).toBe(false));
+    const { container, video } = await renderPlaying();
 
     fireEvent.click(await screen.findByRole('button', { name: 'Subtitles' }));
-    video.currentTime = 2;
-    emit(video, 'timeupdate');
+    moveTo(video, 2);
 
     await waitFor(() => expect(cueRequests()).toHaveLength(1));
     expect(video.paused).toBe(false);
@@ -1362,12 +1329,10 @@ describe('Player — a subtitle file that is no good', () => {
     // A 404 on the cue route: the row is in the database, the file is not on
     // disk. Same silence, same running film.
     answerWith({ movie: SUBTITLED, cues: null });
-    const { container, video } = await renderPlayer();
-    await waitFor(() => expect(video.paused).toBe(false));
+    const { container, video } = await renderPlaying();
 
     fireEvent.click(await screen.findByRole('button', { name: 'Subtitles' }));
-    video.currentTime = 2;
-    emit(video, 'timeupdate');
+    moveTo(video, 2);
 
     await waitFor(() => expect(cueRequests()).toHaveLength(1));
     expect(video.paused).toBe(false);
@@ -1450,13 +1415,11 @@ describe('Player — a settled scrub on a film that is being converted', () => {
   /** The converted film, playing, an hour in, with subtitles switched on. */
   async function scrubbedAnHourIn() {
     answerWith({ movie: SUBTITLED, cues: CUES, playback: REMUX });
-    const view = await renderPlayer();
-    await waitFor(() => expect(view.video.paused).toBe(false));
+    const view = await renderPlaying();
     fireEvent.click(await screen.findByRole('button', { name: 'Subtitles' }));
     await waitFor(() => expect(cueRequests()).toHaveLength(1));
 
-    view.video.currentTime = 2;
-    emit(view.video, 'timeupdate');
+    moveTo(view.video, 2);
     await screen.findByText(FIRST_LINE);
 
     dragTo(await seekBar(), TARGET / REMUX.durationSeconds);
@@ -1494,10 +1457,8 @@ describe('Player — a settled scrub on a film that is being converted', () => {
     const { video } = await scrubbedAnHourIn();
 
     // The restarted stream, as the browser hands it back: from its beginning.
-    video.currentTime = 0;
-    emit(video, 'timeupdate');
-    video.currentTime = 2;
-    emit(video, 'timeupdate');
+    moveTo(video, 0);
+    moveTo(video, 2);
 
     expect(await screen.findByText('1:00:03')).toBeDefined();
     expect(screen.getByText(LATER_LINE)).toBeDefined();
@@ -1544,8 +1505,7 @@ describe('Player — the keyboard', () => {
   }
 
   it('stops the film on Space and starts it again on the next press', async () => {
-    const { video } = await renderPlayer();
-    await waitFor(() => expect(video.paused).toBe(false));
+    const { video } = await renderPlaying();
 
     press(SPACE);
     await waitFor(() => expect(video.paused).toBe(true));
@@ -1555,8 +1515,7 @@ describe('Player — the keyboard', () => {
   });
 
   it('does the same on K', async () => {
-    const { video } = await renderPlayer();
-    await waitFor(() => expect(video.paused).toBe(false));
+    const { video } = await renderPlaying();
 
     press('k');
 
@@ -1566,8 +1525,7 @@ describe('Player — the keyboard', () => {
   it('shows the big-play circle on a film paused from the keyboard', async () => {
     // The picture and the keyboard cannot disagree about what state the film is
     // in, because neither of them is where that state lives.
-    const { video } = await renderPlayer();
-    await waitFor(() => expect(video.paused).toBe(false));
+    await renderPlaying();
 
     press(SPACE);
 
@@ -1579,10 +1537,8 @@ describe('Player — the keyboard', () => {
     // only way it can be from outside: the same second on the element *and* the
     // same value on the wire. A keyboard that moved the film through a second
     // code path would move it and write nothing.
-    const first = await renderPlayer();
-    await waitFor(() => expect(first.video.paused).toBe(false));
-    first.video.currentTime = 1200;
-    emit(first.video, 'timeupdate');
+    const first = await renderPlaying();
+    moveTo(first.video, 1200);
 
     press('ArrowRight');
 
@@ -1596,10 +1552,8 @@ describe('Player — the keyboard', () => {
     first.unmount();
 
     fetchMock.mockClear();
-    const second = await renderPlayer();
-    await waitFor(() => expect(second.video.paused).toBe(false));
-    second.video.currentTime = 1200;
-    emit(second.video, 'timeupdate');
+    const second = await renderPlaying();
+    moveTo(second.video, 1200);
 
     fireEvent.click(screen.getByRole('button', { name: 'Forward 10s' }));
 
@@ -1608,10 +1562,8 @@ describe('Player — the keyboard', () => {
   });
 
   it('replays the last ten seconds on the left arrow, the same way', async () => {
-    const { video } = await renderPlayer();
-    await waitFor(() => expect(video.paused).toBe(false));
-    video.currentTime = 1200;
-    emit(video, 'timeupdate');
+    const { video } = await renderPlaying();
+    moveTo(video, 1200);
 
     press('ArrowLeft');
 
@@ -1622,8 +1574,7 @@ describe('Player — the keyboard', () => {
   });
 
   it('turns the film down on the down arrow, and the slider follows', async () => {
-    const { video } = await renderPlayer();
-    await waitFor(() => expect(video.paused).toBe(false));
+    const { video } = await renderPlaying();
     expect(level()).toBe(100);
 
     press('ArrowDown');
@@ -1633,8 +1584,7 @@ describe('Player — the keyboard', () => {
   });
 
   it('turns it back up on the up arrow', async () => {
-    const { video } = await renderPlayer();
-    await waitFor(() => expect(video.paused).toBe(false));
+    const { video } = await renderPlaying();
     press('ArrowDown');
     press('ArrowDown');
     await waitFor(() => expect(level()).toBe(80));
@@ -1646,8 +1596,7 @@ describe('Player — the keyboard', () => {
   });
 
   it('silences the film on M, and the speaker says so', async () => {
-    const { video } = await renderPlayer();
-    await waitFor(() => expect(video.paused).toBe(false));
+    const { video } = await renderPlaying();
 
     press('m');
 
@@ -1658,8 +1607,7 @@ describe('Player — the keyboard', () => {
   });
 
   it('gives the sound back on a second M', async () => {
-    const { video } = await renderPlayer();
-    await waitFor(() => expect(video.paused).toBe(false));
+    const { video } = await renderPlaying();
     press('m');
     await screen.findByRole('button', { name: 'Unmute' });
 
@@ -1671,10 +1619,8 @@ describe('Player — the keyboard', () => {
 
   it('turns captions on with C, exactly as the pill does', async () => {
     answerWith({ movie: SUBTITLED, cues: CUES });
-    const { video } = await renderPlayer();
-    await waitFor(() => expect(video.paused).toBe(false));
-    video.currentTime = 2;
-    emit(video, 'timeupdate');
+    const { video } = await renderPlaying();
+    moveTo(video, 2);
     await screen.findByRole('button', { name: 'Subtitles' });
 
     press('c');
@@ -1689,10 +1635,8 @@ describe('Player — the keyboard', () => {
 
   it('takes them away again on a second C', async () => {
     answerWith({ movie: SUBTITLED, cues: CUES });
-    const { video } = await renderPlayer();
-    await waitFor(() => expect(video.paused).toBe(false));
-    video.currentTime = 2;
-    emit(video, 'timeupdate');
+    const { video } = await renderPlaying();
+    moveTo(video, 2);
     await screen.findByRole('button', { name: 'Subtitles' });
     press('c');
     await screen.findByText(FIRST_LINE);
@@ -1706,8 +1650,7 @@ describe('Player — the keyboard', () => {
     // `NORTHWIND` has no subtitle rows, so there is no pill and nothing to
     // press. The key has to be absent in the same way — and above all must not
     // ask for a cue list that does not exist.
-    const { video } = await renderPlayer();
-    await waitFor(() => expect(video.paused).toBe(false));
+    await renderPlaying();
 
     press('c');
 
@@ -1729,8 +1672,7 @@ describe('Player — the keyboard', () => {
   it('does not follow the family to the next screen', async () => {
     // The listener is on the window. Left behind, Space on the film's page
     // would be reaching into a player that is no longer on screen.
-    const { video } = await renderPlayer();
-    await waitFor(() => expect(video.paused).toBe(false));
+    await renderPlaying();
 
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     await waitFor(() => expect(pathname()).toBe('/movie/m1'));
@@ -1766,8 +1708,7 @@ describe('Player — filling the screen', () => {
   }
 
   it('sends the player’s whole surface up, not the bare video element', async () => {
-    const { video } = await renderPlayer();
-    await waitFor(() => expect(video.paused).toBe(false));
+    const { video } = await renderPlaying();
 
     fireEvent.keyDown(window, { key: 'f' });
 
@@ -1779,8 +1720,7 @@ describe('Player — filling the screen', () => {
   });
 
   it('does the same from the button as from the key', async () => {
-    const { video } = await renderPlayer();
-    await waitFor(() => expect(video.paused).toBe(false));
+    const { video } = await renderPlaying();
 
     fireEvent.click(screen.getByRole('button', { name: 'Fullscreen' }));
 
@@ -1789,8 +1729,7 @@ describe('Player — filling the screen', () => {
   });
 
   it('comes back out on the next press', async () => {
-    const { video } = await renderPlayer();
-    await waitFor(() => expect(video.paused).toBe(false));
+    await renderPlaying();
     fireEvent.keyDown(window, { key: 'f' });
     await waitFor(() => expect(document.fullscreenElement).not.toBeNull());
 
@@ -1804,10 +1743,8 @@ describe('Player — filling the screen', () => {
     // — the part a screenshot could not tell you — nothing remounted. A
     // remounted player would re-read the record and the **Playback read** and
     // wind the film back to where the family left it hours ago.
-    const { video } = await renderPlayer();
-    await waitFor(() => expect(video.paused).toBe(false));
-    video.currentTime = 2400;
-    emit(video, 'timeupdate');
+    const { video } = await renderPlaying();
+    moveTo(video, 2400);
     const readsBefore = reads();
 
     fireEvent.keyDown(window, { key: 'f' });
@@ -1826,8 +1763,7 @@ describe('Player — filling the screen', () => {
     // Escape in fullscreen is the browser's, not ours: it takes the window down
     // and never reaches the page. The player has to be left on screen, at the
     // same second, rather than exited to the film's page.
-    const { video } = await renderPlayer();
-    await waitFor(() => expect(video.paused).toBe(false));
+    const { video } = await renderPlaying();
     fireEvent.keyDown(window, { key: 'f' });
     await waitFor(() => expect(document.fullscreenElement).not.toBeNull());
 
@@ -1848,8 +1784,7 @@ describe('Player — on a browser that refuses fullscreen', () => {
   it('goes on playing rather than falling over', async () => {
     // A refusal is a real answer — a policy, an embedded view — and it reaches
     // the family as a button that did nothing, never as a film that stopped.
-    const { video } = await renderPlayer();
-    await waitFor(() => expect(video.paused).toBe(false));
+    const { video } = await renderPlaying();
 
     fireEvent.click(screen.getByRole('button', { name: 'Fullscreen' }));
 
@@ -1890,8 +1825,7 @@ describe('Player — the volume the family left', () => {
   }
 
   it('opens the next film at the level the last one was left at', async () => {
-    const first = await renderPlayer();
-    await waitFor(() => expect(first.video.paused).toBe(false));
+    const first = await renderPlaying();
     fireEvent.keyDown(window, { key: 'ArrowDown' });
     fireEvent.keyDown(window, { key: 'ArrowDown' });
     await waitFor(() => expect(level()).toBe(80));
@@ -1904,8 +1838,7 @@ describe('Player — the volume the family left', () => {
   });
 
   it('opens it silenced if that is how the last one was left', async () => {
-    const first = await renderPlayer();
-    await waitFor(() => expect(first.video.paused).toBe(false));
+    const first = await renderPlaying();
     fireEvent.keyDown(window, { key: 'm' });
     await screen.findByRole('button', { name: 'Unmute' });
     first.unmount();
@@ -1920,8 +1853,7 @@ describe('Player — the volume the family left', () => {
     // The preference is written from the volume itself, so every way of
     // changing it is remembered — otherwise the mouse and the keyboard would
     // disagree about what the film is set to.
-    const first = await renderPlayer();
-    await waitFor(() => expect(first.video.paused).toBe(false));
+    const first = await renderPlaying();
     act(() => {
       first.video.volume = 0.45;
       first.video.dispatchEvent(new Event('volumechange'));
@@ -1967,8 +1899,7 @@ describe('Player — the volume the family left', () => {
       throw new DOMException('The operation is insecure.', 'SecurityError');
     });
 
-    const { video } = await renderPlayer();
-    await waitFor(() => expect(video.paused).toBe(false));
+    const { video } = await renderPlaying();
 
     fireEvent.keyDown(window, { key: 'ArrowDown' });
 
@@ -2030,8 +1961,7 @@ describe('Player — a conversion that never started', () => {
     // The refusal arrives without a `pause`: nothing about a stream that
     // answered 500 makes the element stop calling itself started, so a screen
     // that only drew notices over a stopped film would draw none at all here.
-    const { container, video } = await renderPlayer();
-    await waitFor(() => expect(video.paused).toBe(false));
+    const { container, video } = await renderPlaying();
 
     emit(video, 'error');
 
