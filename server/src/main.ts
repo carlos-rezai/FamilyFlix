@@ -84,11 +84,23 @@ async function start(): Promise<Started> {
   // **Touched fill** after every Library change. A fill that writes touches
   // its folder's sheet, so the sheet is created first.
   const layoutFill = createLayoutFill({ storage, media, librarySheet });
+  // The **Clip sweep**, started below, by the _Moving backdrop_ switch
+  // and by every Library change, so it is created before their listener.
+  // The flag is set before the **Ordered shutdown**'s first step, so nothing
+  // that lands during it starts a cut.
+  let shuttingDown = false;
+  const clipSweep = createClipSweep({
+    storage,
+    media,
+    playback,
+    isShuttingDown: () => shuttingDown,
+  });
   // One listener for every **Library change**: the sheet hears the folders,
-  // the **Touched fill** the titles.
+  // the **Touched fill** the titles, the Clip sweep that there was one.
   storage.onChange((folderIds, titleIds) => {
     librarySheet.touch(folderIds);
     layoutFill.touch(titleIds);
+    void clipSweep.start();
   });
   // The one **Frame fill**, started after a series add and edit, a Folder
   // scan's shows and a Series Resolve.
@@ -123,17 +135,6 @@ async function start(): Promise<Started> {
     storage,
     mediaPath: MEDIA_PATH,
     candidatePaths: (path) => drivePaths(path),
-  });
-
-  // The **Clip sweep**, started below and by the _Moving backdrop_ switch.
-  // The flag is set before the **Ordered shutdown**'s first step, so nothing
-  // that lands during it starts a cut.
-  let shuttingDown = false;
-  const clipSweep = createClipSweep({
-    storage,
-    media,
-    playback,
-    isShuttingDown: () => shuttingDown,
   });
 
   // The **Loopback guard**, in front of everything: only this machine, and

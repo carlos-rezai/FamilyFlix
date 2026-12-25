@@ -21,7 +21,8 @@
 //
 // - a `start()` asked during a run makes it list again before it ends;
 // - a title that gave none is not asked again until a restart, a `stop()`, or
-//   its **Clip source** is another;
+//   its **Clip source** is another; a clip that can't be written counts as
+//   none;
 // - the Clip source is read again before the file and before the row: one that
 //   is gone or another leaves no row, no file and no Media folder.
 //
@@ -953,6 +954,35 @@ describe('createClipSweep: a title that gave none', () => {
       'Solo.4K.mkv',
       'Solo.4K.mkv',
     ]);
+    expect(storage.backdropClipOf('movie', solo.id)).not.toBeNull();
+  });
+});
+
+describe('createClipSweep: a clip that cannot be written', () => {
+  it('counts as none: not cut again on a change, cut again after a stop', async () => {
+    let full = true;
+    const { storage, component, clips, link, heart } = linkedWorld(
+      ({ media }) => ({
+        media: {
+          ...media,
+          storeNamed: (...args) =>
+            full
+              ? Promise.reject(new Error('ENOSPC'))
+              : media.storeNamed(...args),
+        },
+      })
+    );
+    const solo = link('Solo');
+    await clips.start();
+    heart(solo);
+    await clips.start();
+    expect(component.spawned).toEqual(['Solo.mkv']);
+
+    full = false;
+    await clips.stop();
+    await clips.start();
+
+    expect(component.spawned).toEqual(['Solo.mkv', 'Solo.mkv']);
     expect(storage.backdropClipOf('movie', solo.id)).not.toBeNull();
   });
 });
