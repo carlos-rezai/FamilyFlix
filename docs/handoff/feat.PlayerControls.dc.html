@@ -393,6 +393,7 @@
           </div>
         </div>
 
+        <!-- The bottom bar stands above the Up next card while any of its three menus is open, and under it otherwise: a menu opened by hand is drawn over what appears by itself. -->
         <div style="{{ p.chromeBot }}">
           <div
             style="
@@ -545,96 +546,6 @@
                   <path d="M6 5l10 7-10 7zM17 5h2v14h-2z" />
                 </svg>
               </button>
-              <!-- Player list (log 91): Episodes in a show, under a heading per season; Playlist in a playlist, its queue in playing order with no headings. Drawn when the skip pair is, and disabled, never absent, until the list has landed, when its read failed, and with fewer than two titles. The menu hangs from the button's left edge and opens upward, on the title playing; an open one holds the chrome up. A press on the title playing only shuts it. -->
-              <div style="position: relative">
-                <button
-                  onClick="{{ p.togglePlayerList }}"
-                  title="{{ p.playerListName }}"
-                  aria-label="{{ p.playerListName }}"
-                  aria-haspopup="menu"
-                  aria-expanded="{{ p.playerListOpen }}"
-                  disabled="{{ p.playerListDisabled }}"
-                  style="{{ p.playerListBtnStyle }}"
-                  style-hover="background:var(--hbg)"
-                >
-                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-                    <path
-                      d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"
-                      stroke="currentColor"
-                      stroke-width="2"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                    />
-                  </svg>
-                </button>
-                <sc-if
-                  value="{{ p.playerListOpen }}"
-                  hint-placeholder-val="{{ false }}"
-                >
-                  <div
-                    role="menu"
-                    aria-label="{{ p.playerListName }}"
-                    data-player-list
-                    style="
-                      position: absolute;
-                      bottom: 54px;
-                      left: 0;
-                      box-sizing: border-box;
-                      width: 420px;
-                      max-height: min(60vh, 480px);
-                      overflow-y: auto;
-                      background: var(--color-surface-2);
-                      border: 1px solid var(--color-border);
-                      border-radius: var(--radius-md);
-                      padding: 6px;
-                      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5);
-                      animation: ffPop 0.14s ease;
-                      z-index: 50;
-                    "
-                  >
-                    <sc-for
-                      list="{{ p.playerListItems }}"
-                      as="t"
-                      hint-placeholder-count="6"
-                    >
-                      <sc-if
-                        value="{{ t.isHeading }}"
-                        hint-placeholder-val="{{ false }}"
-                      >
-                        <div
-                          role="separator"
-                          aria-label="{{ t.label }}"
-                          style="
-                            padding: 12px 12px 6px;
-                            font-family: var(--font-sans);
-                            font-size: 12px;
-                            font-weight: 700;
-                            letter-spacing: 0.9px;
-                            text-transform: uppercase;
-                            color: var(--color-text-faint);
-                          "
-                        >
-                          {{ t.label }}
-                        </div>
-                      </sc-if>
-                      <sc-if
-                        value="{{ t.isRow }}"
-                        hint-placeholder-val="{{ true }}"
-                      >
-                        <div
-                          role="menuitem"
-                          aria-current="{{ t.playing }}"
-                          onClick="{{ t.onChoose }}"
-                          style="{{ t.style }}"
-                          style-hover="background:var(--color-surface-3)"
-                        >
-                          {{ t.label }}
-                        </div>
-                      </sc-if>
-                    </sc-for>
-                  </div>
-                </sc-if>
-              </div>
             </sc-if>
             <div
               style="
@@ -811,6 +722,101 @@
                     /></svg
                   >CC
                 </button>
+              </div>
+            </sc-if>
+            <sc-if
+              value="{{ p.hasEpisodeSkip }}"
+              hint-placeholder-val="{{ false }}"
+            >
+              <!-- Player list (log 91): Episodes in a show, under a heading per season; Playlist in a playlist, its queue in playing order with no headings. Directly left of Fullscreen, after the Audio picker and the CC pill. Drawn when the skip pair is, and disabled, never absent, until the list has landed, when its read failed, and with fewer than two titles. The menu hangs from the button's right edge and opens upward, on the title playing; an open one holds the chrome up. A press on the title playing only shuts it. -->
+              <div style="position: relative">
+                <button
+                  onClick="{{ p.togglePlayerList }}"
+                  title="{{ p.playerListName }}"
+                  aria-label="{{ p.playerListName }}"
+                  aria-haspopup="menu"
+                  aria-expanded="{{ p.playerListOpen }}"
+                  disabled="{{ p.playerListDisabled }}"
+                  style="{{ p.playerListBtnStyle }}"
+                  style-hover="background:var(--hbg)"
+                >
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                    <path
+                      d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    />
+                  </svg>
+                </button>
+                <sc-if
+                  value="{{ p.playerListOpen }}"
+                  hint-placeholder-val="{{ false }}"
+                >
+                  <div
+                    role="menu"
+                    aria-label="{{ p.playerListName }}"
+                    data-player-list
+                    style="
+                      position: absolute;
+                      bottom: 54px;
+                      right: 0;
+                      box-sizing: border-box;
+                      width: 420px;
+                      max-height: min(60vh, 480px);
+                      overflow-y: auto;
+                      background: var(--color-surface-2);
+                      border: 1px solid var(--color-border);
+                      border-radius: var(--radius-md);
+                      padding: 6px;
+                      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5);
+                      animation: ffPop 0.14s ease;
+                      z-index: 50;
+                    "
+                  >
+                    <sc-for
+                      list="{{ p.playerListItems }}"
+                      as="t"
+                      hint-placeholder-count="6"
+                    >
+                      <sc-if
+                        value="{{ t.isHeading }}"
+                        hint-placeholder-val="{{ false }}"
+                      >
+                        <div
+                          role="separator"
+                          aria-label="{{ t.label }}"
+                          style="
+                            padding: 12px 12px 6px;
+                            font-family: var(--font-sans);
+                            font-size: 12px;
+                            font-weight: 700;
+                            letter-spacing: 0.9px;
+                            text-transform: uppercase;
+                            color: var(--color-text-faint);
+                          "
+                        >
+                          {{ t.label }}
+                        </div>
+                      </sc-if>
+                      <sc-if
+                        value="{{ t.isRow }}"
+                        hint-placeholder-val="{{ true }}"
+                      >
+                        <div
+                          role="menuitem"
+                          aria-current="{{ t.playing }}"
+                          onClick="{{ t.onChoose }}"
+                          style="{{ t.style }}"
+                          style-hover="background:var(--color-surface-3)"
+                        >
+                          {{ t.label }}
+                        </div>
+                      </sc-if>
+                    </sc-for>
+                  </div>
+                </sc-if>
               </div>
             </sc-if>
             <button
