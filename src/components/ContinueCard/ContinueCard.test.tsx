@@ -8,6 +8,7 @@ import type { ContinueCardMovie } from '@/types';
 import {
   normCss,
   resolvedStyle,
+  type StyleState,
 } from '@/test-support/resolvedStyle/resolvedStyle';
 import { makeContinueCardMovie } from '@/test-support/makeContinueCardMovie/makeContinueCardMovie';
 
@@ -121,9 +122,8 @@ describe('ContinueCard — opening it without a mouse', () => {
 
 /**
  * 21 — Motion & interaction states, Phase 5 (issue #185): the Continue card on
- * the same two Card fragments as the poster — `cardLift` on the tile,
- * `cardFocus` on the root — so it lifts, settles and outlines exactly as a
- * poster does, and no longer fades.
+ * the same Card fragments as the poster, so it grows, sinks and outlines
+ * exactly as a poster does (issue #901), and no longer fades.
  *
  * jsdom computes no `:hover`, `:active` or `:focus-visible`, so each state is
  * what the injected stylesheet resolves to for the element in that state — the
@@ -143,31 +143,74 @@ describe('ContinueCard — hover, press and keyboard focus', () => {
     return first;
   }
 
-  it('gives the tile the resting shadow it never had, easing at durBase on easeOut', () => {
+  /** What inside the frame zooms while the card is in `within`. */
+  function zoomed(within: StyleState['within']): Element[] {
+    return Array.from(tile().querySelectorAll('*')).filter(
+      (element) =>
+        resolvedStyle(element, { within }).transform === 'scale(1.07)'
+    );
+  }
+
+  const RAISED = normCss(
+    `0 24px 48px -12px rgba(0,0,0,.75), 0 0 0 1px ${c.accentLine}`
+  );
+
+  it('rests the frame on the Card shadow, easing at durHover on easeOut', () => {
     renderCard();
 
     const resting = resolvedStyle(tile());
     expect(resting['box-shadow']).toBe(normCss('0 6px 20px rgba(0,0,0,.35)'));
-    expect(resting.transition ?? '').toContain(
-      normCss(`transform ${theme.motion.durBase} ${theme.motion.easeOut}`)
+    expect(resting.transition).toContain(
+      normCss(`transform ${theme.motion.durHover} ${theme.motion.easeOut}`)
     );
   });
 
-  it('lifts the tile 4px on hover, with the deeper shadow and an accent edge', () => {
+  it.each([
+    ['the pointer is anywhere on the card', { hover: true }],
+    ['the keyboard is on it', { focusVisible: true }],
+  ])(
+    'grows the tile, shines, rings it and zooms its art while %s',
+    (_, state) => {
+      renderCard({ movie: { ...movie, posterUrl: '/api/images/comet.jpg' } });
+
+      const within = { element: card(), ...state };
+      const raised = resolvedStyle(tile(), { within });
+      expect(raised.transform).toBe('scale(1.035)');
+      expect(raised['box-shadow']).toBe(RAISED);
+      expect(resolvedStyle(tile(), { within, pseudo: 'after' }).opacity).toBe(
+        '1'
+      );
+      expect(resolvedStyle(card(), state)['z-index']).toBe('2');
+      const art = zoomed(within);
+      expect(art).toHaveLength(1);
+      expect(art[0].querySelector('img')).not.toBeNull();
+    }
+  );
+
+  it('sinks the frame to scale(.985) on press, in durInstant', () => {
     renderCard();
 
-    const hover = resolvedStyle(tile(), { hover: true });
-    expect(hover.transform).toBe(normCss('translateY(-4px)'));
-    expect(hover['box-shadow']).toBe(normCss('0 14px 34px rgba(0,0,0,.5)'));
-    expect(hover['border-color']).toBe(normCss(c.accentLine));
+    const press = resolvedStyle(tile(), {
+      within: { element: card(), hover: true, active: true },
+    });
+    expect(press.transform).toBe('scale(.985)');
+    expect(press['transition-duration']).toBe(theme.motion.durInstant);
   });
 
-  it('settles the tile to translateY(-1px) on press, in 70ms', () => {
-    renderCard();
+  it('zooms a started playlist’s collage whole', () => {
+    renderCard({
+      movie: {
+        ...movie,
+        collage: [
+          { posterUrl: '/api/images/a.jpg', g1: '#111', g2: '#222' },
+          { posterUrl: '/api/images/b.jpg', g1: '#333', g2: '#444' },
+        ],
+      },
+    });
 
-    const press = resolvedStyle(tile(), { hover: true, active: true });
-    expect(press.transform).toBe(normCss('translateY(-1px)'));
-    expect(press['transition-duration']).toBe('70ms');
+    const art = zoomed({ element: card(), hover: true });
+    expect(art).toHaveLength(1);
+    expect(art[0].querySelectorAll('img')).toHaveLength(2);
   });
 
   it('no longer fades on hover', () => {
@@ -370,6 +413,40 @@ describe('ContinueCard: while its row is edited', () => {
 
     expect(resolvedStyle(tile)['pointer-events']).toBe('none');
     expect(resolvedStyle(remove())['pointer-events']).toBe('auto');
+  });
+
+  it('stands still on its resting shadow while Remove answers', () => {
+    // Out of the edit mode the same card grows.
+    const { unmount } = renderCard();
+    const opening = screen.getByRole('button', { name: movie.title });
+    expect(
+      resolvedStyle(opening.firstElementChild as Element, {
+        within: { element: opening, hover: true },
+      }).transform
+    ).toBe('scale(1.035)');
+    unmount();
+
+    const { root } = renderEditing();
+    const tile = root.firstElementChild;
+    if (tile === null) throw new Error('the card has no tile');
+
+    const within = { element: root, hover: true, active: true };
+    for (const state of [{ within }, { within, hover: true }]) {
+      const still = resolvedStyle(tile, state);
+      expect([undefined, 'none']).toContain(still.transform);
+      expect(still['box-shadow']).toBe(normCss('0 6px 20px rgba(0,0,0,.35)'));
+      expect([undefined, '0']).toContain(
+        resolvedStyle(tile, { ...state, pseudo: 'after' }).opacity
+      );
+    }
+    for (const element of tile.querySelectorAll('*')) {
+      expect(resolvedStyle(element, { within }).transform).not.toBe(
+        'scale(1.07)'
+      );
+    }
+    expect(resolvedStyle(remove(), { within, hover: true }).background).toBe(
+      normCss(theme.colors.danger)
+    );
   });
 
   it('still shows the title, the resume label and the progress', () => {

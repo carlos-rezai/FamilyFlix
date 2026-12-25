@@ -591,3 +591,72 @@ describe('CardCarousel: the focus after a removal', () => {
     expect(document.activeElement).toBe(document.body);
   });
 });
+
+/**
+ * 93, Motion, Phase 3 (issue #901): the scroller clips what it holds, so it
+ * takes 24px above and 72px below for a grown card and its shadow, and gives
+ * back all but the 4px and 24px it always had.
+ */
+describe('CardCarousel: room for a grown card', () => {
+  const row = () =>
+    renderCarousel({ items: posterItems(makePosterCardMovie()) });
+
+  /** The padding on one edge, and what is left of it once the margin is taken. */
+  function room(scroller: HTMLElement, edge: 'Top' | 'Bottom') {
+    const style = getComputedStyle(scroller);
+    const padding = parseFloat(style[`padding${edge}`]);
+    return { padding, kept: padding + parseFloat(style[`margin${edge}`]) };
+  }
+
+  it('makes room above and below, and gives back what it adds', () => {
+    const { container } = row();
+    const scroller = scrollerIn(container);
+
+    expect(room(scroller, 'Top')).toEqual({ padding: 24, kept: 4 });
+    expect(room(scroller, 'Bottom')).toEqual({ padding: 72, kept: 24 });
+    expect(getComputedStyle(scroller).paddingLeft).toBe(theme.space.s6);
+    expect(getComputedStyle(scroller).paddingRight).toBe(theme.space.s6);
+  });
+
+  it('keeps its margins to itself, so the row around it does not move', () => {
+    const { container } = row();
+
+    expect(resolvedStyle(container.firstElementChild as Element).display).toBe(
+      'flow-root'
+    );
+  });
+
+  it('draws no scrollbar, and keeps its 10px at both ends of a row that overflows', () => {
+    const { container } = row();
+    const scroller = scrollerIn(container);
+    expect(resolvedStyle(scroller)['scrollbar-width']).toBe('none');
+
+    stubScrollMetrics(scroller, OVERFLOWING);
+    for (const left of [0, MAX_SCROLL / 2, MAX_SCROLL]) {
+      scrollTo(scroller, left);
+      expect(room(scroller, 'Bottom')).toEqual({ padding: 72, kept: 34 });
+    }
+  });
+
+  it.each([
+    ['poster', { items: posterItems(makePosterCardMovie()) }],
+    [
+      'continue',
+      {
+        variant: 'continue',
+        items: continueItems(makeContinueCardMovie()),
+      },
+    ],
+  ] as Array<[string, CardCarouselProps]>)(
+    'lets a press through the %s row’s added room, and its cards take theirs',
+    (_, props) => {
+      const { container } = renderCarousel(props);
+      const scroller = scrollerIn(container);
+
+      expect(resolvedStyle(scroller)['pointer-events']).toBe('none');
+      expect(resolvedStyle(scroller.children[0])['pointer-events']).toBe(
+        'auto'
+      );
+    }
+  );
+});

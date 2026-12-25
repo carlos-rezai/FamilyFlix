@@ -17,7 +17,7 @@ import {
  * StatusBadge top-right when every episode is watched and a ProgressBar along
  * the bottom when some are; under it _Season 2_ over "8 episodes" or
  * "3 of 8 watched". The whole card is one button that calls `onOpen`, and it
- * is a **Card** on `cardLift` (the tile) / `cardFocus` (the root).
+ * is a **Card**: its tile answers the whole button's hover.
  */
 
 type Season = ComponentProps<typeof SeasonCard>['season'];
@@ -278,38 +278,58 @@ describe('SeasonCard — opening it', () => {
 });
 
 /**
- * The **Card** vocabulary — `cardLift` on the tile, `cardFocus` on the root —
- * read through the cascade `resolvedStyle` runs, since jsdom computes no
+ * The **Card** vocabulary (issue #901), without the art's zoom, read through the cascade `resolvedStyle` runs, since jsdom computes no
  * `:hover`, `:active` or `:focus-visible`.
  */
 describe('SeasonCard — hover, press and keyboard focus', () => {
   const c = theme.colors;
 
-  it('rests the tile on the Card shadow, easing at durBase on easeOut', () => {
+  const RAISED = normCss(
+    `0 24px 48px -12px rgba(0,0,0,.75), 0 0 0 1px ${c.accentLine}`
+  );
+
+  it('rests the frame on the Card shadow, easing at durHover on easeOut', () => {
     renderCard();
 
     const resting = resolvedStyle(tile());
     expect(resting['box-shadow']).toBe(normCss('0 6px 20px rgba(0,0,0,.35)'));
-    expect(resting.transition ?? '').toContain(
-      normCss(`transform ${theme.motion.durBase} ${theme.motion.easeOut}`)
+    expect(resting.transition).toContain(
+      normCss(`transform ${theme.motion.durHover} ${theme.motion.easeOut}`)
     );
   });
 
-  it('lifts the tile 4px on hover, with the deeper shadow and an accent edge', () => {
+  it.each([
+    ['the pointer is anywhere on the card', { hover: true }],
+    ['the keyboard is on it', { focusVisible: true }],
+  ])(
+    'grows the tile, shines, rings it and zooms nothing while %s',
+    (_, state) => {
+      renderCard({ season: { posterUrl: '/api/images/s02.jpg' } });
+
+      const within = { element: card(), ...state };
+      const raised = resolvedStyle(tile(), { within });
+      expect(raised.transform).toBe('scale(1.035)');
+      expect(raised['box-shadow']).toBe(RAISED);
+      expect(resolvedStyle(tile(), { within, pseudo: 'after' }).opacity).toBe(
+        '1'
+      );
+      expect(resolvedStyle(card(), state)['z-index']).toBe('2');
+      for (const element of tile().querySelectorAll('*')) {
+        expect([undefined, 'none']).toContain(
+          resolvedStyle(element, { within }).transform
+        );
+      }
+    }
+  );
+
+  it('sinks the frame to scale(.985) on press, in durInstant', () => {
     renderCard();
 
-    const hover = resolvedStyle(tile(), { hover: true });
-    expect(hover.transform).toBe(normCss('translateY(-4px)'));
-    expect(hover['box-shadow']).toBe(normCss('0 14px 34px rgba(0,0,0,.5)'));
-    expect(hover['border-color']).toBe(normCss(c.accentLine));
-  });
-
-  it('settles the tile to translateY(-1px) on press, in 70ms', () => {
-    renderCard();
-
-    const press = resolvedStyle(tile(), { hover: true, active: true });
-    expect(press.transform).toBe(normCss('translateY(-1px)'));
-    expect(press['transition-duration']).toBe('70ms');
+    const press = resolvedStyle(tile(), {
+      within: { element: card(), hover: true, active: true },
+    });
+    expect(press.transform).toBe('scale(.985)');
+    expect(press['transition-duration']).toBe(theme.motion.durInstant);
   });
 
   it('draws the card outline clear of the tile under Tab, on the tile’s radius', () => {

@@ -7,11 +7,25 @@
  * `:focus` matches and `:focus-visible` does not — and `focusVisible` is the
  * keyboard's, which matches both, as a browser's does.
  */
-export interface StyleState {
+interface ElementState {
   hover?: boolean;
   active?: boolean;
   focus?: boolean;
   focusVisible?: boolean;
+}
+
+export interface StyleState extends ElementState {
+  /**
+   * An element above this one, or beside it, in a state of its own: a frame
+   * that answers its card's hover is read with the card here.
+   */
+  within?: ElementState & { element: Element };
+  /** Read this pseudo-element of the element instead of the element. */
+  pseudo?: 'before' | 'after';
+  /** The pointer can't hover: `(hover: hover)` does not match. Default false. */
+  touch?: boolean;
+  /** `prefers-reduced-motion: reduce` matches. Default false. */
+  reducedMotion?: boolean;
 }
 
 /**
@@ -34,19 +48,73 @@ interface Declaration {
   order: number;
 }
 
-/** Every style tag's text, with comments and every at-rule block removed. */
+interface Rule {
+  selectors: string;
+  body: string;
+}
+
+/** Whether one media feature this helper models matches; any other does not. */
+function featureMatches(feature: string, state: StyleState): boolean {
+  switch (feature.replace(/\s+/g, '')) {
+    case '(hover:hover)':
+      return state.touch !== true;
+    case '(hover:none)':
+      return state.touch === true;
+    case '(prefers-reduced-motion:reduce)':
+      return state.reducedMotion === true;
+    case '(prefers-reduced-motion:no-preference)':
+      return state.reducedMotion !== true;
+    default:
+      return false;
+  }
+}
+
+/** Whether a block's `@` prelude is a media query that matches in `state`. */
+function atRuleApplies(prelude: string, state: StyleState): boolean {
+  const query = /^@media\b([^{]*)$/.exec(prelude);
+  return (
+    query !== null &&
+    query[1]
+      .split(',')
+      .some((part) =>
+        part.split(/\band\b/).every((feature) => featureMatches(feature, state))
+      )
+  );
+}
+
+/**
+ * The style rules in `css`, in order: a matching media query's among them, and
+ * none from any other at-rule (`@keyframes`, a width query).
+ */
+function rulesIn(css: string, state: StyleState): Rule[] {
+  const rules: Rule[] = [];
+  let from = 0;
+  for (;;) {
+    const open = css.indexOf('{', from);
+    if (open === -1) return rules;
+    let close = open + 1;
+    for (let depth = 1; close < css.length; close += 1) {
+      if (css[close] === '{') depth += 1;
+      if (css[close] === '}') depth -= 1;
+      if (depth === 0) break;
+    }
+    const prelude = css.slice(from, open).split(';').pop()?.trim() ?? '';
+    const body = css.slice(open + 1, close);
+    if (!prelude.startsWith('@')) {
+      rules.push({ selectors: prelude, body });
+    } else if (atRuleApplies(prelude, state)) {
+      rules.push(...rulesIn(body, state));
+    }
+    from = close + 1;
+  }
+}
+
+/** Every style tag's text, comments removed. */
 function stylesheetText(): string {
-  let css = Array.from(document.querySelectorAll('style'))
+  return Array.from(document.querySelectorAll('style'))
     .map((tag) => tag.textContent ?? '')
     .join('\n')
     .replace(/\/\*[\s\S]*?\*\//g, '');
-  // An at-rule (`@media`, `@keyframes`) holds rules of its own; none of them
-  // applies unconditionally, so none is read. Innermost blocks go first.
-  const atRule = /@[^{};]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g;
-  while (atRule.test(css)) {
-    css = css.replace(atRule, '');
-  }
-  return css;
 }
 
 function pseudoMatches(
@@ -80,8 +148,37 @@ const COMPOUND =
   /\.(-?[_a-zA-Z][\w-]*)|:not\(:([\w-]+)\)|:([\w-]+)|(\[[^\]]*\])|^([a-zA-Z][\w-]*)|(\*)/g;
 
 /** The states `StyleState` names, which the DOM's own `matches` cannot see. */
-const STATE_PSEUDO =
-  /:(hover|active|focus|focus-visible|focus-within)(?![\w-])/;
+const STATE_PSEUDO = /:(hover|active|focus-visible|focus)(?![\w-])/g;
+
+/**
+ * Whether the DOM matches `selector` with `within`'s element in its state. The
+ * states are stood in for by attributes, on it only while the DOM is asked.
+ */
+function matchesWithin(
+  element: Element,
+  selector: string,
+  within: StyleState['within']
+): boolean {
+  const attribute = (pseudo: string) => `data-style-state-${pseudo}`;
+  const held = ['hover', 'active', 'focus', 'focus-visible'].filter(
+    (pseudo) =>
+      within !== undefined && pseudoMatches(pseudo, within.element, within)
+  );
+  held.forEach((pseudo) => within?.element.setAttribute(attribute(pseudo), ''));
+  try {
+    return element.matches(
+      selector.replace(STATE_PSEUDO, (_, pseudo: string) => {
+        return `[${attribute(pseudo)}]`;
+      })
+    );
+  } catch {
+    return false;
+  } finally {
+    held.forEach((pseudo) =>
+      within?.element.removeAttribute(attribute(pseudo))
+    );
+  }
+}
 
 /**
  * The specificity of one compound selector if it applies to `element` in
@@ -153,32 +250,29 @@ function contextSpecificity(context: string): number {
  *
  * A selector with a combinator applies when its last compound matches the
  * element in `state` and the part before it matches the element's ancestors or
- * siblings — asked of the DOM's own `matches`, since those carry no state; the
- * specificity is the two parts summed. A state on that part
- * (`.row:hover .overlay`) is not modelled, and such a rule is left out rather
- * than guessed at.
+ * siblings, asked of the DOM's own `matches`; the specificity is the two parts
+ * summed. A state on that part (`.row:hover .overlay`) is `state.within`'s.
+ *
+ * A pseudo-element's rules apply only when `state.pseudo` asks for it, and then
+ * only they do.
  */
 function specificityIfMatching(
   selector: string,
   element: Element,
   state: StyleState
 ): number | null {
-  if (selector.includes('::')) {
+  const [bare, pseudoElement] = selector.split('::');
+  if (pseudoElement !== state.pseudo) {
     return null;
   }
-  const tidy = selector.replace(/\s*([>+~])\s*/g, '$1').trim();
+  const tidy = bare.replace(/\s*([>+~])\s*/g, '$1').trim();
   const split = /^(.*[\s>+~])([^\s>+~]+)$/.exec(tidy);
   if (split === null) {
     return compoundSpecificity(tidy, element, state);
   }
   const [, context, subject] = split;
   const own = compoundSpecificity(subject, element, state);
-  if (own === null || STATE_PSEUDO.test(context)) {
-    return null;
-  }
-  try {
-    if (!element.matches(`${context}*`)) return null;
-  } catch {
+  if (own === null || !matchesWithin(element, `${context}*`, state.within)) {
     return null;
   }
   return own + contextSpecificity(context);
@@ -197,8 +291,8 @@ export function resolvedStyle(
 ): Record<string, string> {
   const winners = new Map<string, Declaration>();
   let order = 0;
-  for (const rule of stylesheetText().matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-    const specificity = rule[1]
+  for (const { selectors, body } of rulesIn(stylesheetText(), state)) {
+    const specificity = selectors
       .split(',')
       .map((selector) => specificityIfMatching(selector.trim(), element, state))
       .reduce<number | null>(
@@ -207,7 +301,7 @@ export function resolvedStyle(
         null
       );
     if (specificity === null) continue;
-    for (const raw of rule[2].split(';')) {
+    for (const raw of body.split(';')) {
       const colon = raw.indexOf(':');
       if (colon <= 0) continue;
       order += 1;

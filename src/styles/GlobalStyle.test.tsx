@@ -106,6 +106,10 @@ describe('GlobalStyle — Reduced motion', () => {
     //
     // A third does too: the **Welcome splash**'s fades (log 55 Q15), so a
     // cold start under reduced motion still fades in and out, not a cut.
+    //
+    // The Card fragments name the query too (issue #901), and out-rank
+    // nothing: a hover's scale and zoom are not a time, so the `*` rule can't
+    // hold them.
     const allowed = [
       'src/App/WelcomeSplash/WelcomeSplash.styles.ts',
       'src/primitives/Button/Button.styles.ts',
@@ -123,6 +127,7 @@ describe('GlobalStyle — Reduced motion', () => {
     ).toEqual(
       [
         ...allowed,
+        'src/styles/interactionStates/interactionStates.ts',
         'src/utils/index.ts',
         'src/utils/prefersReducedMotion/prefersReducedMotion.ts',
       ].sort()

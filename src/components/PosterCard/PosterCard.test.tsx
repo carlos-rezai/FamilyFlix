@@ -8,6 +8,7 @@ import type { PosterCardMovie } from '@/types';
 import {
   normCss,
   resolvedStyle,
+  type StyleState,
 } from '@/test-support/resolvedStyle/resolvedStyle';
 import { drawnStars } from '@/test-support/drawnStars/drawnStars';
 
@@ -379,8 +380,8 @@ describe('PosterCard: a poster that fails to load', () => {
 
 /**
  * 21 — Motion & interaction states, Phase 5 (issue #185): the poster on the
- * Card vocabulary — `cardLift` on the tile, `cardFocus` on the root — and the
- * heart on the Control's, as `mol.PosterCard.dc.html` draws them.
+ * Card vocabulary, and the heart on the Control's, as `mol.PosterCard.dc.html`
+ * draws them. Issue #901: the frame and the art answer the whole card's hover.
  *
  * jsdom computes no `:hover`, `:active` or `:focus-visible`, so each state is
  * what the injected stylesheet resolves to for the element in that state — the
@@ -405,65 +406,80 @@ describe('PosterCard — hover, press and keyboard focus', () => {
     return screen.getByRole('button', { name: 'Favorite' });
   }
 
-  /**
-   * Every rule that styles an element because an *ancestor* is hovered —
-   * `:hover` followed by a combinator. `resolvedStyle` reads no combinator,
-   * so a lift written that way is found here instead.
-   */
-  function descendantHoverRules(): string[] {
-    const css = Array.from(document.querySelectorAll('style'))
-      .map((tag) => tag.textContent ?? '')
-      .join('\n');
-    return [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
-      .filter(([, selector]) => /:hover[^,{]*?[\s>+~]\S/.test(selector.trim()))
-      .map(([rule]) => rule);
+  /** What inside the frame zooms while the card is in `within`. */
+  function zoomed(within: StyleState['within']): Element[] {
+    return Array.from(tile().querySelectorAll('*')).filter(
+      (element) =>
+        resolvedStyle(element, { within }).transform === 'scale(1.07)'
+    );
   }
 
-  it('rests the tile on the 0 6px 20px shadow, easing at durBase on easeOut', () => {
+  const RAISED = normCss(
+    `0 24px 48px -12px rgba(0,0,0,.75), 0 0 0 1px ${c.accentLine}`
+  );
+
+  it('rests the frame on the Card shadow, easing at durHover on easeOut', () => {
     renderCard();
 
     const resting = resolvedStyle(tile());
     expect(resting['box-shadow']).toBe(normCss('0 6px 20px rgba(0,0,0,.35)'));
-    expect(resting.transition ?? '').toContain(
-      normCss(`transform ${theme.motion.durBase} ${theme.motion.easeOut}`)
+    expect(resting.transition).toContain(
+      normCss(`transform ${theme.motion.durHover} ${theme.motion.easeOut}`)
     );
-    expect(resting.transition ?? '').not.toContain('.18s');
   });
 
-  it('lifts the poster 4px on hover, with the deeper shadow and an accent edge', () => {
+  it.each([
+    ['the pointer is anywhere on the card', { hover: true }],
+    ['the keyboard is on it', { focusVisible: true }],
+  ])(
+    'grows the poster, shines, rings it and zooms its art while %s',
+    (_, state) => {
+      renderCard({ movie: { ...movie, posterUrl: '/api/images/comet.jpg' } });
+
+      const within = { element: card(), ...state };
+      const raised = resolvedStyle(tile(), { within });
+      expect(raised.transform).toBe('scale(1.035)');
+      expect(raised['box-shadow']).toBe(RAISED);
+      expect(resolvedStyle(tile(), { within, pseudo: 'after' }).opacity).toBe(
+        '1'
+      );
+      expect(resolvedStyle(card(), state)['z-index']).toBe('2');
+      const art = zoomed(within);
+      expect(art).toHaveLength(1);
+      expect(art[0].querySelector('img')).not.toBeNull();
+    }
+  );
+
+  it('sinks the frame to scale(.985) on press, in durInstant', () => {
     renderCard();
 
-    const hover = resolvedStyle(tile(), { hover: true });
-    expect(hover.transform).toBe(normCss('translateY(-4px)'));
-    expect(hover['box-shadow']).toBe(normCss('0 14px 34px rgba(0,0,0,.5)'));
-    expect(hover['border-color']).toBe(normCss(c.accentLine));
+    const press = resolvedStyle(tile(), {
+      within: { element: card(), hover: true, active: true },
+    });
+    expect(press.transform).toBe('scale(.985)');
+    expect(press['transition-duration']).toBe(theme.motion.durInstant);
   });
 
-  it('settles the poster to translateY(-1px) on press, in 70ms', () => {
+  it('paints at once: no part of the card has an entrance, only its hover', () => {
     renderCard();
 
-    const press = resolvedStyle(tile(), { hover: true, active: true });
-    expect(press.transform).toBe(normCss('translateY(-1px)'));
-    expect(press['transition-duration']).toBe('70ms');
+    expect(resolvedStyle(tile()).transition).toContain(theme.motion.durHover);
+    for (const element of [card(), ...card().querySelectorAll('*')]) {
+      const style = resolvedStyle(element);
+      expect(style.animation).toBeUndefined();
+      expect(style['animation-name']).toBeUndefined();
+    }
   });
 
-  it('does not lift the poster when only its title is hovered', () => {
+  it('lets the heart answer by itself on a card grown under it', () => {
     renderCard();
 
-    // The poster lifts under its own hover…
-    expect(resolvedStyle(tile(), { hover: true })['border-color']).toBe(
-      normCss(c.accentLine)
+    const within = { element: card(), hover: true };
+    expect(resolvedStyle(tile(), { within }).transform).toBe('scale(1.035)');
+    expect(resolvedStyle(heart(), { within }).transform).toBeUndefined();
+    expect(resolvedStyle(heart(), { within, hover: true }).transform).toBe(
+      'scale(1.08)'
     );
-    // …but the pointer on the title below hovers the root, not the tile: the
-    // root and the title draw no lift, and no rule lifts the tile off an
-    // ancestor's hover.
-    const titles = screen.getAllByText(movie.title);
-    const titleBelow = titles[titles.length - 1];
-    expect(resolvedStyle(card(), { hover: true }).transform).toBeUndefined();
-    expect(
-      resolvedStyle(titleBelow, { hover: true }).transform
-    ).toBeUndefined();
-    expect(descendantHoverRules()).toEqual([]);
   });
 
   it('draws the card outline clear of the artwork under Tab, on the poster’s radius', () => {

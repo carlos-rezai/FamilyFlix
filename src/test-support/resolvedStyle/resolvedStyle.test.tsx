@@ -113,10 +113,30 @@ describe('resolvedStyle', () => {
       expect(resolvedStyle(button).color).toBe('red');
     });
 
-    it('does not apply when the ancestor carries a state, which is not modelled', () => {
+    it('applies a state on the ancestor only when that ancestor is in it', () => {
       const button = nested('.a{color:red}.row:hover .a{color:blue}');
+      const row = button.parentElement as HTMLElement;
 
       expect(resolvedStyle(button, { hover: true }).color).toBe('red');
+      expect(
+        resolvedStyle(button, { within: { element: row, hover: true } }).color
+      ).toBe('blue');
+      expect(
+        resolvedStyle(button, { within: { element: row, active: true } }).color
+      ).toBe('red');
+    });
+
+    it('tells the ancestor’s keyboard focus from a click’s', () => {
+      const button = nested('.a{color:red}.row:focus-visible .a{color:blue}');
+      const row = button.parentElement as HTMLElement;
+
+      expect(
+        resolvedStyle(button, { within: { element: row, focus: true } }).color
+      ).toBe('red');
+      expect(
+        resolvedStyle(button, { within: { element: row, focusVisible: true } })
+          .color
+      ).toBe('blue');
     });
 
     it('still asks the last compound for its state', () => {
@@ -125,6 +145,41 @@ describe('resolvedStyle', () => {
       expect(resolvedStyle(button).color).toBe('red');
       expect(resolvedStyle(button, { hover: true }).color).toBe('blue');
     });
+  });
+
+  it('reads a rule under (hover: hover) unless the pointer is a touch', () => {
+    const button = withSheet(
+      '.a{color:red}@media (hover: hover){.a:hover{color:blue}}.b{top:0}'
+    );
+
+    expect(resolvedStyle(button).color).toBe('red');
+    expect(resolvedStyle(button, { hover: true }).color).toBe('blue');
+    expect(resolvedStyle(button, { hover: true, touch: true }).color).toBe(
+      'red'
+    );
+    expect(resolvedStyle(button).top).toBe('0');
+  });
+
+  it('reads a rule under reduced motion only when it is asked for', () => {
+    const button = withSheet(
+      '.a{color:red}@media (hover:hover) and (prefers-reduced-motion:reduce){.a{color:blue}}'
+    );
+
+    expect(resolvedStyle(button).color).toBe('red');
+    expect(resolvedStyle(button, { reducedMotion: true }).color).toBe('blue');
+    expect(
+      resolvedStyle(button, { reducedMotion: true, touch: true }).color
+    ).toBe('red');
+  });
+
+  it('reads a pseudo-element’s rules only when it is asked for', () => {
+    const button = withSheet('.a{color:red}.a:hover::after{color:blue}');
+
+    expect(resolvedStyle(button, { hover: true }).color).toBe('red');
+    expect(resolvedStyle(button, { hover: true, pseudo: 'after' })).toEqual({
+      color: 'blue',
+    });
+    expect(resolvedStyle(button, { pseudo: 'after' })).toEqual({});
   });
 
   it('puts !important ahead of specificity', () => {
