@@ -45,11 +45,13 @@ const COCO = makeLibraryMovie({
 });
 
 function renderDialog({
+  open = true,
   title = COCO,
   clearing = 'idle',
   onConfirm = () => undefined,
   onClose = () => undefined,
 }: {
+  open?: boolean;
   title?: LibraryTitle;
   clearing?: BusyPhase;
   onConfirm?: () => void;
@@ -58,6 +60,7 @@ function renderDialog({
   return render(
     <ThemeProvider theme={theme}>
       <ClearDialog
+        open={open}
         title={title}
         clearing={clearing}
         onConfirm={onConfirm}
@@ -248,5 +251,14 @@ describe('ClearDialog — focus', () => {
     });
 
     expect(onConfirm).not.toHaveBeenCalled();
+  });
+});
+
+/** 93, Motion, Phase 6 (issue #904): its parent holds it through its **Exit**. */
+describe('ClearDialog: open', () => {
+  it('draws nothing while it is not open', () => {
+    renderDialog({ open: false });
+
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
   });
 });

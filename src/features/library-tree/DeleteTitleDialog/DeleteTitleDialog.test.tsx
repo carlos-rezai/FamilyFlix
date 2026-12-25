@@ -49,12 +49,14 @@ const COCO = makeLibraryMovie({
 });
 
 function renderDialog({
+  open = true,
   title = COCO,
   deleting = 'idle',
   failed = false,
   onConfirm = () => undefined,
   onClose = () => undefined,
 }: {
+  open?: boolean;
   title?: LibraryTitle;
   deleting?: BusyPhase;
   failed?: boolean;
@@ -64,6 +66,7 @@ function renderDialog({
   return render(
     <ThemeProvider theme={theme}>
       <DeleteTitleDialog
+        open={open}
         title={title}
         deleting={deleting}
         failed={failed}
@@ -387,5 +390,14 @@ describe('DeleteTitleDialog: a linked title, in the shell', () => {
     fireEvent.click(confirm());
 
     expect(onConfirm).toHaveBeenCalledTimes(1);
+  });
+});
+
+/** 93, Motion, Phase 6 (issue #904): its parent holds it through its **Exit**. */
+describe('DeleteTitleDialog: open', () => {
+  it('draws nothing while it is not open', () => {
+    renderDialog({ open: false });
+
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
   });
 });

@@ -232,12 +232,26 @@ describe('GlobalStyle: the shared arrivals', () => {
     expect(frame(name, 'to')).toEqual(['opacity:1', 'transform:none']);
   });
 
-  it.each(['ffFade', 'ffPop', 'ffMenu', 'ffSnackIn', 'ffScreen'])(
-    'defines %s here and nowhere else',
-    (name) => {
-      expect(
-        shippingSourcesMatching('src', new RegExp(`@keyframes\\s+${name}\\b`))
-      ).toEqual(['src/styles/GlobalStyle.ts']);
-    }
-  );
+  /** The exits (issue #904): each arrival's own frames, the other way round. */
+  it.each([
+    ['a scrim', 'ffFadeOut', 'ffFade'],
+    ['a dialog', 'ffPopOut', 'ffPop'],
+  ])('takes %s back the way it came', (_what, exit, arrival) => {
+    expect(frame(exit, 'from')).toEqual(frame(arrival, 'to'));
+    expect(frame(exit, 'to')).toEqual(frame(arrival, 'from'));
+  });
+
+  it.each([
+    'ffFade',
+    'ffPop',
+    'ffMenu',
+    'ffSnackIn',
+    'ffScreen',
+    'ffFadeOut',
+    'ffPopOut',
+  ])('defines %s here and nowhere else', (name) => {
+    expect(
+      shippingSourcesMatching('src', new RegExp(`@keyframes\\s+${name}\\b`))
+    ).toEqual(['src/styles/GlobalStyle.ts']);
+  });
 });
