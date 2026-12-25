@@ -1,3 +1,5 @@
+import { setImmediate as nextTurn } from 'node:timers/promises';
+
 import type { LibraryStorage } from '../../library';
 import type { Playback } from '../createPlayback/createPlayback';
 import { derivedVideoFacts } from '../derivedVideoFacts/derivedVideoFacts';
@@ -14,11 +16,6 @@ export interface QualitySweep {
   start(): Promise<void>;
   /** End the run after the file in hand, writing nothing more. */
   stop(): Promise<void>;
-}
-
-/** Hand the event loop a turn, so a waiting request is served. */
-function yieldToEventLoop(): Promise<void> {
-  return new Promise((resolve) => setImmediate(resolve));
 }
 
 /**
@@ -44,7 +41,7 @@ export function createQualitySweep({
 
   const run = async (): Promise<void> => {
     for (const video of storage.unmeasuredVideos()) {
-      await yieldToEventLoop();
+      await nextTurn();
       if (stopped) {
         return;
       }

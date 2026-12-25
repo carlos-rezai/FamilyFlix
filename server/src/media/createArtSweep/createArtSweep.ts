@@ -1,3 +1,5 @@
+import { setImmediate as nextTurn } from 'node:timers/promises';
+
 import type { LibraryStorage } from '../../library';
 import type { Media } from '../createMedia/createMedia';
 
@@ -18,11 +20,6 @@ export interface ArtSweep {
   stop(): Promise<void>;
 }
 
-/** Hand the event loop a turn, so a waiting request is served. */
-function yieldToEventLoop(): Promise<void> {
-  return new Promise((resolve) => setImmediate(resolve));
-}
-
 /**
  * The **Art sweep**, the **Quality sweep**'s twin: every picture
  * `storage.heldArt()` names, handed one at a time to `media.fitStored`, which
@@ -40,7 +37,7 @@ export function createArtSweep({ storage, media }: ArtSweepDeps): ArtSweep {
 
   const run = async (): Promise<void> => {
     for (const storedPath of storage.heldArt()) {
-      await yieldToEventLoop();
+      await nextTurn();
       if (stopped) {
         return;
       }

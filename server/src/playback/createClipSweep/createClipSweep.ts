@@ -1,3 +1,5 @@
+import { setImmediate as nextTurn } from 'node:timers/promises';
+
 import type { StoredVideo } from '@/types';
 
 import type { LibraryStorage, UnclippedTitle } from '../../library';
@@ -41,11 +43,6 @@ export interface ClipSweep {
 
 /** A clip's file name in its title's **Media folder**. */
 const CLIP_NAME = 'backdrop.clip.mp4';
-
-/** Hand the event loop a turn, so a waiting request is served. */
-function yieldToEventLoop(): Promise<void> {
-  return new Promise((resolve) => setImmediate(resolve));
-}
 
 /** Whether a title's **Clip source** as it is now is still `video`. */
 function isSource(now: StoredVideo | null, video: StoredVideo): boolean {
@@ -119,7 +116,7 @@ export function createClipSweep({
         continue;
       }
       // Before the first cut too: what asked for a stop goes on ahead of it.
-      await yieldToEventLoop();
+      await nextTurn();
       if (signal.aborted) {
         return;
       }
