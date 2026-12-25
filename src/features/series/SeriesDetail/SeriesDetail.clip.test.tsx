@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { ThemeProvider } from 'styled-components';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -14,6 +14,7 @@ import { okResponse } from '@/test-support/fakeResponse/fakeResponse';
 import { makeDisplayPreferenceApi } from '@/test-support/makeDisplayPreferenceApi/makeDisplayPreferenceApi';
 import { makeSeriesDetail } from '@/test-support/makeSeriesDetail/makeSeriesDetail';
 import { stubImage } from '@/test-support/stubImage/stubImage';
+import { stubResizeObserver } from '@/test-support/stubResizeObserver/stubResizeObserver';
 
 /**
  * 92, Moving backdrop, Phase 3 (issue #893): a show's page moves, as a movie's
@@ -23,26 +24,10 @@ import { stubImage } from '@/test-support/stubImage/stubImage';
  */
 describe('SeriesDetail: the Backdrop clip', () => {
   const images = stubImage();
+  stubResizeObserver();
 
   const CLIP_PATH = 'harbor/backdrop.clip.mp4';
   const CLIP_URL = `/api/images/${CLIP_PATH}`;
-
-  beforeEach(() => {
-    vi.stubGlobal(
-      'ResizeObserver',
-      class {
-        observe() {
-          return undefined;
-        }
-        unobserve() {
-          return undefined;
-        }
-        disconnect() {
-          return undefined;
-        }
-      }
-    );
-  });
 
   afterEach(() => {
     vi.useRealTimers();

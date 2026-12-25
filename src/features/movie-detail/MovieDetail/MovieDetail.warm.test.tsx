@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { ThemeProvider } from 'styled-components';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -12,6 +12,7 @@ import { makeMovie } from '@/test-support/makeMovie/makeMovie';
 import { okResponse } from '@/test-support/fakeResponse/fakeResponse';
 import { paintedBackgrounds } from '@/test-support/paintedBackgrounds/paintedBackgrounds';
 import { stubImage } from '@/test-support/stubImage/stubImage';
+import { stubResizeObserver } from '@/test-support/stubResizeObserver/stubResizeObserver';
 
 /**
  * The **Warm start** on the movie page: the **Detail backdrop** is drawn only
@@ -23,25 +24,7 @@ import { stubImage } from '@/test-support/stubImage/stubImage';
  */
 describe('MovieDetail — the backdrop drawn once decoded', () => {
   const images = stubImage();
-
-  beforeEach(() => {
-    if (!('ResizeObserver' in globalThis)) {
-      vi.stubGlobal(
-        'ResizeObserver',
-        class {
-          observe() {
-            return undefined;
-          }
-          unobserve() {
-            return undefined;
-          }
-          disconnect() {
-            return undefined;
-          }
-        }
-      );
-    }
-  });
+  stubResizeObserver();
 
   afterEach(() => {
     vi.unstubAllGlobals();

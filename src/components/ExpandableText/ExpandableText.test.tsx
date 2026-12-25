@@ -1,10 +1,11 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { ThemeProvider } from 'styled-components';
 
 // Through the category barrel — no per-unit barrel.
 import { ExpandableText, type ExpandableTextProps } from '@/components';
 import { theme } from '@/styles/theme';
+import { stubResizeObserver } from '@/test-support/stubResizeObserver/stubResizeObserver';
 
 const SHORT = 'A lighthouse keeper takes in a runaway girl.';
 
@@ -38,6 +39,8 @@ function reportFitting() {
   layout.clientHeight = 100;
 }
 
+stubResizeObserver();
+
 beforeEach(() => {
   reportFitting();
   for (const prop of ['scrollHeight', 'clientHeight'] as const) {
@@ -45,24 +48,6 @@ beforeEach(() => {
       configurable: true,
       get: () => layout[prop],
     });
-  }
-  // Not implemented by jsdom; a no-op keeps a ResizeObserver-based build from
-  // throwing on mount without prescribing that it use one.
-  if (!('ResizeObserver' in globalThis)) {
-    vi.stubGlobal(
-      'ResizeObserver',
-      class {
-        observe() {
-          return undefined;
-        }
-        unobserve() {
-          return undefined;
-        }
-        disconnect() {
-          return undefined;
-        }
-      }
-    );
   }
 });
 
@@ -76,7 +61,6 @@ afterEach(() => {
       prop
     ];
   }
-  vi.unstubAllGlobals();
 });
 
 function renderText(props: Partial<ExpandableTextProps> = {}) {

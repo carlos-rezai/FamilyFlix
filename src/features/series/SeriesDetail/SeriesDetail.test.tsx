@@ -36,6 +36,7 @@ import { DisplayPreferenceContext } from '@/App/useDisplayPreference/useDisplayP
 import { makeDisplayPreferenceApi } from '@/test-support/makeDisplayPreferenceApi/makeDisplayPreferenceApi';
 import { resolvedStyle } from '@/test-support/resolvedStyle/resolvedStyle';
 import { stubImage } from '@/test-support/stubImage/stubImage';
+import { stubResizeObserver } from '@/test-support/stubResizeObserver/stubResizeObserver';
 
 /**
  * 22 — Series (TV), Phase 2 (issue #191): the series page's organism.
@@ -62,28 +63,14 @@ let fetchMock: ReturnType<
   >
 >;
 
+stubResizeObserver();
+
 beforeEach(() => {
   for (const prop of ['scrollHeight', 'clientHeight'] as const) {
     Object.defineProperty(HTMLElement.prototype, prop, {
       configurable: true,
       get: () => OVERFLOWING_LAYOUT[prop],
     });
-  }
-  if (!('ResizeObserver' in globalThis)) {
-    vi.stubGlobal(
-      'ResizeObserver',
-      class {
-        observe() {
-          return undefined;
-        }
-        unobserve() {
-          return undefined;
-        }
-        disconnect() {
-          return undefined;
-        }
-      }
-    );
   }
 
   fetchMock =

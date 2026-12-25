@@ -36,6 +36,7 @@ import {
 } from '@/test-support/fakeResponse/fakeResponse';
 import { makeDisplayPreferenceApi } from '@/test-support/makeDisplayPreferenceApi/makeDisplayPreferenceApi';
 import { stubImage } from '@/test-support/stubImage/stubImage';
+import { stubResizeObserver } from '@/test-support/stubResizeObserver/stubResizeObserver';
 
 const SYNOPSIS =
   'A lighthouse keeper on a fading coast takes in a runaway girl, and the two ' +
@@ -80,28 +81,14 @@ let fetchMock: ReturnType<
  */
 const OVERFLOWING_LAYOUT = { scrollHeight: 320, clientHeight: 100 };
 
+stubResizeObserver();
+
 beforeEach(() => {
   for (const prop of ['scrollHeight', 'clientHeight'] as const) {
     Object.defineProperty(HTMLElement.prototype, prop, {
       configurable: true,
       get: () => OVERFLOWING_LAYOUT[prop],
     });
-  }
-  if (!('ResizeObserver' in globalThis)) {
-    vi.stubGlobal(
-      'ResizeObserver',
-      class {
-        observe() {
-          return undefined;
-        }
-        unobserve() {
-          return undefined;
-        }
-        disconnect() {
-          return undefined;
-        }
-      }
-    );
   }
 
   fetchMock =
