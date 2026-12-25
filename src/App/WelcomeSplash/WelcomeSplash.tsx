@@ -22,7 +22,6 @@ import {
 } from './WelcomeSplash.styles';
 
 export type { WordmarkLanding } from './WelcomeSplash.styles';
-export { REDUCED_MOTION_QUERY } from './WelcomeSplash.styles';
 
 /** The sweep bands' colours, as `rgb()` channels. */
 const ORANGE = '255,150,90';

@@ -100,6 +100,7 @@ export function detailView(
     castText: hasCast ? movie.cast.join(', ') : MISSING_CREDIT,
     posterUrl: imageUrl(movie.posterPath),
     backdropUrl: imageUrl(movie.backdropPath),
+    backdropClipUrl: imageUrl(movie.backdropClipPath ?? null),
     g1,
     g2,
     topTag: toTopTag(movie),

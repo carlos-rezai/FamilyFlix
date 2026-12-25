@@ -6,6 +6,7 @@ import styled, {
 } from 'styled-components';
 
 import { WORDMARK_WEIGHT } from '@/tokens';
+import { REDUCED_MOTION_QUERY } from '@/utils';
 import {
   DROP_LANDING,
   DROP_MS,
@@ -24,9 +25,6 @@ import {
  * Every time below is read off `welcomeTimeline`, the clock the **Welcome
  * tune**'s score reads too, so each **Intro cue** note lands on its frame.
  */
-
-/** The media query the welcome reads, once at the start (log 55 Q15). */
-export const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 
 /** Where the splash wordmark lands: the header wordmark's top-left and size. */
 export interface WordmarkLanding {

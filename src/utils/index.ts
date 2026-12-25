@@ -31,6 +31,10 @@ export {
   type EntryLocation,
 } from './isLaunchEntry/isLaunchEntry';
 export { libraryTabOptions } from './libraryTabOptions/libraryTabOptions';
+export {
+  prefersReducedMotion,
+  REDUCED_MOTION_QUERY,
+} from './prefersReducedMotion/prefersReducedMotion';
 export { openOnKey } from './openOnKey/openOnKey';
 export { stopActivationKey } from './stopActivationKey/stopActivationKey';
 export { stopHeldKey } from './stopHeldKey/stopHeldKey';

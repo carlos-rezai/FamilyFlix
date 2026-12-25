@@ -34,6 +34,7 @@ function aMovie(over: Partial<MovieDetailModel> = {}): MovieDetailModel {
     castText: '—',
     posterUrl: null,
     backdropUrl: null,
+    backdropClipUrl: null,
     g1: '#000',
     g2: '#111',
     topTag: null,

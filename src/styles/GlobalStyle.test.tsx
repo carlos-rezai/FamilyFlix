@@ -110,9 +110,21 @@ describe('GlobalStyle — Reduced motion', () => {
       'src/primitives/LogoLoader/LogoLoader.styles.ts',
       'src/styles/GlobalStyle.ts',
     ];
+    // `prefersReducedMotion` holds the media query's name and no rule, handed
+    // out by the utils barrel: a sheet that names the query through it, as
+    // the splash's does, counts as one that writes it out.
     expect(
-      shippingSourcesMatching('src', /prefers-reduced-motion/).sort()
-    ).toEqual(allowed);
+      shippingSourcesMatching(
+        'src',
+        /prefers-reduced-motion|REDUCED_MOTION_QUERY/
+      ).sort()
+    ).toEqual(
+      [
+        ...allowed,
+        'src/utils/index.ts',
+        'src/utils/prefersReducedMotion/prefersReducedMotion.ts',
+      ].sort()
+    );
     expect(
       shippingSourcesMatching(
         'src',

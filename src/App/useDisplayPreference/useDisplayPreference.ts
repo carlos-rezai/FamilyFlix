@@ -43,6 +43,13 @@ export interface DisplayPreferenceApi {
   /** Turn it on or off, on `setUltrawideMargins`' bargain. Never rejects. */
   setHalfStarBands: (on: boolean) => Promise<void>;
   /**
+   * The household's **Moving backdrop**: `null` until the same read lands,
+   * which every page reads as off, the stored value after.
+   */
+  movingBackdrop: boolean | null;
+  /** Turn it on or off, on `setUltrawideMargins`' bargain. Never rejects. */
+  setMovingBackdrop: (on: boolean) => Promise<void>;
+  /**
    * The household's **Start tab**: `null` until the same read lands, the
    * stored tab after.
    */
@@ -75,11 +82,11 @@ export const DisplayPreferenceContext =
 /**
  * `{ ultrawideMargins, setUltrawideMargins, tmdbRatings, setTmdbRatings,
  * qualityTags, setQualityTags, leadGenreOnly, setLeadGenreOnly,
- * halfStarBands, setHalfStarBands, startTab, setStartTab, movieRowView,
- * setMovieRowView, seriesRowView, setSeriesRowView }` off the app-level
- * `DisplayPreferenceProvider`. The provider is mounted in `App`, so a consumer
- * outside one is a wiring mistake, and a silent `null` would hide it: it
- * throws, naming itself.
+ * halfStarBands, setHalfStarBands, movingBackdrop, setMovingBackdrop,
+ * startTab, setStartTab, movieRowView, setMovieRowView, seriesRowView,
+ * setSeriesRowView }` off the app-level `DisplayPreferenceProvider`. The
+ * provider is mounted in `App`, so a consumer outside one is a wiring mistake,
+ * and a silent `null` would hide it: it throws, naming itself.
  */
 export function useDisplayPreference(): DisplayPreferenceApi {
   const value = useContext(DisplayPreferenceContext);

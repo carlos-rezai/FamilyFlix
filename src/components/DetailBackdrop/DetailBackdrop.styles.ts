@@ -17,6 +17,21 @@ export const ArtArea = styled.div`
 `;
 
 /**
+ * The **Backdrop clip**, covering the still: unseen until it plays, then faded
+ * in over it.
+ */
+export const Clip = styled.video<{ $playing: boolean }>`
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: ${({ $playing }) => ($playing ? 1 : 0)};
+  transition: opacity
+    ${({ theme }) => `${theme.motion.durSlow} ${theme.motion.easeOut}`};
+`;
+
+/**
  * The **Backdrop veil**: a darkening gradient that lands on the page
  * background, over a faint wash of the theme's own `accentSoft`.
  */

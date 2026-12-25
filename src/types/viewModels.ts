@@ -144,6 +144,8 @@ export interface MovieDetailModel {
   /** Ready image-route URLs, or `null` → the gradient fallback. */
   posterUrl: string | null;
   backdropUrl: string | null;
+  /** Its **Backdrop clip**, or `null` for none: the page stays still. */
+  backdropClipUrl: string | null;
   /** The placeholder gradient stops — the same ones the movie's card draws. */
   g1: string;
   g2: string;

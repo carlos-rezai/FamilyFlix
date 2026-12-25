@@ -8,7 +8,7 @@ import {
 } from 'react';
 import { useLocation } from 'react-router-dom';
 
-import { isLaunchEntry } from '@/utils';
+import { isLaunchEntry, prefersReducedMotion } from '@/utils';
 import { WelcomeContext, type WelcomeApi } from '@/App/useWelcome/useWelcome';
 import {
   welcomeStep,
@@ -17,7 +17,6 @@ import {
   type WelcomeState,
 } from '@/App/welcomeStep/welcomeStep';
 import {
-  REDUCED_MOTION_QUERY,
   WelcomeSplash,
   type WordmarkLanding,
 } from '@/App/WelcomeSplash/WelcomeSplash';
@@ -52,14 +51,6 @@ const STILL_CLOCK: Clock = {
   handoff: { ms: STILL_HANDOFF_MS, ends: 'handoffEnded' },
   skipping: { ms: SKIP_MS, ends: 'skipEnded' },
 };
-
-/** Whether the system asks for reduced motion; no `matchMedia` is a no. */
-function prefersReducedMotion(): boolean {
-  return (
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia(REDUCED_MOTION_QUERY).matches
-  );
-}
 
 /** The design's frame the geometry scales from (log 55 Q13). */
 const FRAME_WIDTH = 480;

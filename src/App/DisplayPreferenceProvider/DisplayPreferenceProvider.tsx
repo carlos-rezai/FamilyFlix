@@ -16,6 +16,7 @@ import { saveTmdbRatings } from '@/App/saveTmdbRatings/saveTmdbRatings';
 import { saveQualityTags } from '@/App/saveQualityTags/saveQualityTags';
 import { saveLeadGenreOnly } from '@/App/saveLeadGenreOnly/saveLeadGenreOnly';
 import { saveHalfStarBands } from '@/App/saveHalfStarBands/saveHalfStarBands';
+import { saveMovingBackdrop } from '@/App/saveMovingBackdrop/saveMovingBackdrop';
 import { saveStartTab } from '@/App/saveStartTab/saveStartTab';
 import { saveMovieRowView } from '@/App/saveMovieRowView/saveMovieRowView';
 import { saveSeriesRowView } from '@/App/saveSeriesRowView/saveSeriesRowView';
@@ -65,8 +66,8 @@ function useHeldValue<T>(save: (next: T) => Promise<T>): HeldValue<T> {
 /**
  * The household's display preferences (**Ultrawide margins**, _Fill in
  * ratings from TMDB_, _Show video quality_, _First genre only_, _Half-star
- * rating filter_, the **Start tab** and each tab's **Row view**), held
- * app-wide so a change on the Settings page reaches the **Content frame**
+ * rating filter_, **Moving backdrop**, the **Start tab** and each tab's **Row
+ * view**), held app-wide so a change on the Settings page reaches the **Content frame**
  * and every star at once, and a choice on the **Row view switch** redraws the
  * browse home in **All** or **By genre**: `SnackbarProvider`'s shape. It
  * reads the shared `fetchSettings` once on mount, and one read lands them all
@@ -86,6 +87,7 @@ export function DisplayPreferenceProvider({
   const qualityTags = useHeldValue<boolean>(saveQualityTags);
   const leadGenreOnly = useHeldValue<boolean>(saveLeadGenreOnly);
   const halfStarBands = useHeldValue<boolean>(saveHalfStarBands);
+  const movingBackdrop = useHeldValue<boolean>(saveMovingBackdrop);
   const startTab = useHeldValue<LibraryTab>(saveStartTab);
   const movieRowView = useHeldValue<RowView>(saveMovieRowView);
   const seriesRowView = useHeldValue<RowView>(saveSeriesRowView);
@@ -94,6 +96,7 @@ export function DisplayPreferenceProvider({
   const { land: landQualityTags } = qualityTags;
   const { land: landLeadGenreOnly } = leadGenreOnly;
   const { land: landHalfStarBands } = halfStarBands;
+  const { land: landMovingBackdrop } = movingBackdrop;
   const { land: landStartTab } = startTab;
   const { land: landMovieRowView } = movieRowView;
   const { land: landSeriesRowView } = seriesRowView;
@@ -109,6 +112,7 @@ export function DisplayPreferenceProvider({
           landQualityTags(landed.qualityTags);
           landLeadGenreOnly(landed.leadGenreOnly);
           landHalfStarBands(landed.halfStarBands);
+          landMovingBackdrop(landed.movingBackdrop);
           landStartTab(landed.startTab);
           landMovieRowView(landed.movieRowView);
           landSeriesRowView(landed.seriesRowView);
@@ -133,6 +137,7 @@ export function DisplayPreferenceProvider({
     landQualityTags,
     landLeadGenreOnly,
     landHalfStarBands,
+    landMovingBackdrop,
     landStartTab,
     landMovieRowView,
     landSeriesRowView,
@@ -150,6 +155,8 @@ export function DisplayPreferenceProvider({
       setLeadGenreOnly: leadGenreOnly.set,
       halfStarBands: halfStarBands.value,
       setHalfStarBands: halfStarBands.set,
+      movingBackdrop: movingBackdrop.value,
+      setMovingBackdrop: movingBackdrop.set,
       startTab: startTab.value,
       setStartTab: startTab.set,
       movieRowView: movieRowView.value,
@@ -168,6 +175,8 @@ export function DisplayPreferenceProvider({
       leadGenreOnly.set,
       halfStarBands.value,
       halfStarBands.set,
+      movingBackdrop.value,
+      movingBackdrop.set,
       startTab.value,
       startTab.set,
       movieRowView.value,

@@ -15,6 +15,7 @@ import {
   HeartOutlineIcon,
 } from '@/primitives';
 import { AddToPlaylist } from '@/features/playlists/AddToPlaylist/AddToPlaylist';
+import { useBackdropClip } from '@/hooks/useBackdropClip/useBackdropClip';
 import { useDecodedArt } from '@/hooks/useDecodedArt/useDecodedArt';
 import { useImageFallback } from '@/hooks/useImageFallback/useImageFallback';
 import { moviePath } from '@/utils';
@@ -80,7 +81,8 @@ const FAVORITE_TIP = {
  *
  * The backdrop is drawn once decoded (`useDecodedArt`): the gradient alone
  * until then, then the whole picture, never in bands; one warmed from its card
- * is in the first paint.
+ * is in the first paint. Its **Backdrop clip** plays over it when
+ * `useBackdropClip` says so.
  */
 export function MovieDetail() {
   const { id } = useParams<{ id: string }>();
@@ -91,6 +93,9 @@ export function MovieDetail() {
   );
   const backdropUrl = useDecodedArt(
     detail.status === 'ready' ? detail.movie.backdropUrl : null
+  );
+  const clipUrl = useBackdropClip(
+    detail.status === 'ready' ? detail.movie.backdropClipUrl : null
   );
 
   if (detail.status === 'loading') {
@@ -125,7 +130,12 @@ export function MovieDetail() {
 
   return (
     <>
-      <DetailBackdrop url={backdropUrl} g1={movie.g1} g2={movie.g2} />
+      <DetailBackdrop
+        url={backdropUrl}
+        g1={movie.g1}
+        g2={movie.g2}
+        clipUrl={clipUrl}
+      />
 
       <EditMenu
         movieId={movie.id}
