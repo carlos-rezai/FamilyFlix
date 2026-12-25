@@ -1,8 +1,8 @@
-import styled, { css } from 'styled-components';
+import styled from 'styled-components';
 
 import {
   cardFocus,
-  cardLift,
+  rowCard,
 } from '@/styles/interactionStates/interactionStates';
 import { hungMenu } from '../hungMenu.styles';
 import { Menu } from '../Menu/Menu';
@@ -10,22 +10,9 @@ import { Menu } from '../Menu/Menu';
 export { MoreButton } from '../hungMenu.styles';
 
 /**
- * The row while its **Episode menu** is open: the lift held off, so the panel
- * stays where it was pressed. After `cardLift`, whose shadow at rest it keeps.
- */
-const heldDown = css`
-  &:hover,
-  &:active {
-    transform: none;
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
-  }
-`;
-
-/**
- * The row — a **Card**: it lifts on `cardLift` and outlines on `cardFocus`,
- * never recolouring its fill (the prototype's own −2px and surface change are
- * the vocabulary the contract replaced). It stands above its neighbours while
- * its menu is open, since the panel hangs over the rows below.
+ * The row, a **Row card**: `rowCard` under the pointer and `cardFocus` under the
+ * keyboard, never moving or recolouring its fill. It stands above its
+ * neighbours while its menu is open, since the panel hangs over the rows below.
  */
 export const Root = styled.div<{ $menuOpen: boolean }>`
   position: relative;
@@ -39,8 +26,7 @@ export const Root = styled.div<{ $menuOpen: boolean }>`
   border-radius: ${({ theme }) => theme.radius.md};
   cursor: pointer;
 
-  ${cardLift}
-  ${({ $menuOpen }) => ($menuOpen ? heldDown : '')}
+  ${rowCard}
   ${cardFocus}
 `;
 

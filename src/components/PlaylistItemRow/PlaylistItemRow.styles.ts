@@ -1,8 +1,8 @@
-import styled, { css } from 'styled-components';
+import styled from 'styled-components';
 
 import {
   cardFocus,
-  cardLift,
+  rowCard,
 } from '@/styles/interactionStates/interactionStates';
 import { hungMenu } from '../hungMenu.styles';
 import { Menu } from '../Menu/Menu';
@@ -10,19 +10,7 @@ import { Menu } from '../Menu/Menu';
 export { MoreButton } from '../hungMenu.styles';
 
 /**
- * The row while its menu is open, as the Episode row's: the lift held off, so
- * the panel stays where it was pressed.
- */
-const heldDown = css`
-  &:hover,
-  &:active {
-    transform: none;
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
-  }
-`;
-
-/**
- * The row: a **Card**, as the Episode row is, edged when it is the current one.
+ * The row: a **Row card**, as the Episode row is, edged when it is the current one.
  * It stands above its neighbours while its menu is open.
  */
 export const Root = styled.div<{ $current: boolean; $menuOpen: boolean }>`
@@ -39,8 +27,7 @@ export const Root = styled.div<{ $current: boolean; $menuOpen: boolean }>`
   border-radius: ${({ theme }) => theme.radius.md};
   cursor: pointer;
 
-  ${cardLift}
-  ${({ $menuOpen }) => ($menuOpen ? heldDown : '')}
+  ${rowCard}
   ${cardFocus}
 `;
 

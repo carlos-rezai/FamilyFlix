@@ -33,8 +33,7 @@ export interface PlaylistItemRowProps {
  * title over its line, and its kind, then a ⋯. The row the playlist is on is
  * marked, with a third line that says so. Presentational. One control, named by
  * the title and the kind; the ⋯ is a tab stop of its own that never opens the
- * title. While its menu is open the row holds its lift off and stands above its
- * neighbours.
+ * title. While its menu is open the row stands above its neighbours.
  */
 export function PlaylistItemRow({
   item,

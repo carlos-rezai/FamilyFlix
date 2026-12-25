@@ -48,33 +48,28 @@ export function controlStates(pressTransform: string) {
 }
 
 /**
- * The lift of the two rows, the **Episode row** and the playlist's; the cards
- * are on `cardRoot`, `cardFrame` and `cardArt` below. A row signals with elevation, never with colour, so this recolours no
- * fill. It rests on a shadow, lifts 4px on hover with a deeper one and the
- * `accentLine` edge, and settles to `-1px` on press — in 70ms, faster than the
- * lift, the one place 70ms is spelled.
- *
- * The lift is the row's own `:hover`.
+ * The **Row card** vocabulary: a Card as wide as its page, the **Episode row**
+ * and the **Playlist item row**. It answers with its shadow and its edge, never
+ * its fill, and never moves, so it declares no `transform`. The press returns
+ * it to the resting shadow, and is written last because a press is also a
+ * hover. Its keyboard outline is `cardFocus`.
  */
-export const cardLift = css`
+export const rowCard = css`
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
   transition:
-    transform ${({ theme }) => theme.motion.durBase}
+    box-shadow ${({ theme }) => theme.motion.durHover}
       ${({ theme }) => theme.motion.easeOut},
-    box-shadow ${({ theme }) => theme.motion.durBase}
-      ${({ theme }) => theme.motion.easeOut},
-    border-color ${({ theme }) => theme.motion.durBase}
+    border-color ${({ theme }) => theme.motion.durHover}
       ${({ theme }) => theme.motion.easeOut};
 
   &:hover {
-    transform: translateY(-4px);
     box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5);
     border-color: ${({ theme }) => theme.colors.accentLine};
   }
 
   &:active {
-    transform: translateY(-1px);
-    transition-duration: 70ms;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+    transition-duration: ${({ theme }) => theme.motion.durInstant};
   }
 `;
 
