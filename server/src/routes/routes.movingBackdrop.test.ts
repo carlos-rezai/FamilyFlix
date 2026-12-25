@@ -9,7 +9,8 @@
 // for its run; off, it stops it.
 //
 // `GET /api/movies/:id` alone carries `backdropClipPath`: the movie's
-// **Backdrop clip**, `null` for none or for one of another video.
+// **Backdrop clip**, `null` for none or for one of another video. Of the
+// series reads (Phase 3, issue #893), `GET /api/series/:id` alone carries it.
 //
 // Over a real listener, a real `fetch` and a real library.
 
@@ -42,7 +43,7 @@ import { idleLibrarySheet } from '../test-support/idleLibrarySheet/idleLibrarySh
 import { newMovie } from '../test-support/newMovie/newMovie';
 import { offlineTmdb } from '../test-support/offlineTmdb/offlineTmdb';
 import { sandboxRoot } from '../test-support/sandboxRoot/sandboxRoot';
-import type { Movie, Settings } from '@/types';
+import type { Movie, Series, SeriesDetail, Settings } from '@/types';
 
 const storages: LibraryStorage[] = [];
 const servers: Server[] = [];
@@ -328,5 +329,105 @@ describe('GET /api/movies/:id: backdropClipPath', () => {
       expect(text, list).toContain(solo.id);
       expect(text, list).not.toContain('backdropClipPath');
     }
+  });
+});
+
+describe('GET /api/series/:id: backdropClipPath', () => {
+  const PILOT = { videoPath: 'harbor-2019/s01e02.mkv', videoFolderId: null };
+  const HARBOR_CLIP = 'harbor-2019/backdrop.clip.mp4';
+
+  /** _Harbor_, its first episode the second of season 1. */
+  const addHarbor = (storage: LibraryStorage): Series =>
+    storage.addSeries(
+      {
+        title: 'Harbor',
+        year: 2019,
+        genres: ['Drama'],
+        mediaFolder: 'harbor-2019',
+      },
+      [
+        { season: 1, number: 2, videoPath: PILOT.videoPath },
+        { season: 2, number: 1, videoPath: 'harbor-2019/s02e01.mkv' },
+      ]
+    );
+
+  const readSeries = async (
+    baseUrl: string,
+    id: string
+  ): Promise<SeriesDetail> =>
+    (await (await fetch(`${baseUrl}/api/series/${id}`)).json()) as SeriesDetail;
+
+  it('is null for a show with no clip, and for one with no episode', async () => {
+    const { storage, baseUrl } = freshApi();
+    const harbor = addHarbor(storage);
+    const empty = storage.addSeries({ title: 'Empty' });
+
+    for (const { id } of [harbor, empty]) {
+      expect((await readSeries(baseUrl, id)).backdropClipPath).toBeNull();
+    }
+  });
+
+  it('names the clip, with the switch off too', async () => {
+    const { storage, baseUrl } = freshApi();
+    const { id } = addHarbor(storage);
+    storage.recordBackdropClip('series', id, PILOT, HARBOR_CLIP);
+
+    expect((await readSeries(baseUrl, id)).backdropClipPath).toBe(HARBOR_CLIP);
+  });
+
+  it('is null once its episode is no longer first', async () => {
+    const { storage, baseUrl } = freshApi();
+    const { id } = addHarbor(storage);
+    storage.recordBackdropClip('series', id, PILOT, HARBOR_CLIP);
+    storage.addEpisode(id, {
+      season: 1,
+      number: 1,
+      videoPath: 'harbor-2019/s01e01.mkv',
+    });
+
+    expect((await readSeries(baseUrl, id)).backdropClipPath).toBeNull();
+  });
+
+  it('is on the detail itself, and on no season, episode or list read', async () => {
+    const { storage, baseUrl } = freshApi();
+    const { id } = addHarbor(storage);
+    storage.setSeriesFavorite(id, true);
+    storage.recordBackdropClip('series', id, PILOT, HARBOR_CLIP);
+
+    const { backdropClipPath, ...rest } = await readSeries(baseUrl, id);
+    expect(backdropClipPath).toBe(HARBOR_CLIP);
+    expect(JSON.stringify(rest)).not.toContain('backdropClipPath');
+
+    const [first] = storage.listEpisodes(id);
+    // Part-watched, it is in the Continue row too.
+    storage.setEpisodeResumePosition(first.id, 600);
+    for (const read of [
+      `/api/episodes/${first.id}`,
+      '/api/series',
+      '/api/series/rows',
+      '/api/series/genre/Drama',
+    ]) {
+      const response = await fetch(`${baseUrl}${read}`);
+      expect(response.status, read).toBe(200);
+      const text = await response.text();
+      expect(text, read).toContain(id);
+      expect(text, read).not.toContain('backdropClipPath');
+    }
+  });
+
+  it('switched on, a show’s clip appears and its read names a file the images route serves', async () => {
+    const { storage, baseUrl, media } = freshApi();
+    mkdirSync(join(media, 'harbor-2019'));
+    writeFileSync(join(media, PILOT.videoPath), 'an episode');
+    const { id } = addHarbor(storage);
+
+    await post(baseUrl, { value: true });
+
+    await vi.waitFor(async () =>
+      expect((await readSeries(baseUrl, id)).backdropClipPath).toBe(HARBOR_CLIP)
+    );
+    const clip = await fetch(`${baseUrl}/api/images/${HARBOR_CLIP}`);
+    expect(clip.status).toBe(200);
+    expect(await clip.text()).toBe('ten silent seconds');
   });
 });

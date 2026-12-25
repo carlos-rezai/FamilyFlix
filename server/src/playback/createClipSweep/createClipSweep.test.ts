@@ -1,6 +1,7 @@
 // @vitest-environment node
 //
-// 92, Moving backdrop, Phase 2 (issue #891): the **Clip sweep**, over movies.
+// 92, Moving backdrop, Phase 2 (issue #891): the **Clip sweep**, over movies,
+// then series (Phase 3, issue #893), each from its first episode.
 //
 // `createClipSweep({ storage, media, playback, isShuttingDown })` answers
 // `start` and `stop`, nothing else.
@@ -29,7 +30,7 @@ import { basename, dirname, join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { Movie } from '@/types';
+import type { Movie, Series } from '@/types';
 
 import { createSqliteStorage, type LibraryStorage } from '../../library';
 import { createMedia, type Media } from '../../media/createMedia/createMedia';
@@ -132,6 +133,11 @@ interface World {
   mediaRoot: string;
   /** A copied movie, its video on disk in its own Media folder. */
   film(title: string): Movie;
+  /**
+   * A copied show of season 1, its episodes' videos (`Harbor.S01E01.mkv`) in
+   * its own Media folder; those in `missing` have a row and no file.
+   */
+  show(title: string, episodes: number, missing?: number[]): Series;
   sweep(over?: {
     media?: Media;
     playback?: Pick<Playback, 'clip'>;
@@ -166,6 +172,21 @@ function world(storage = freshStorage()): World {
       writeFileSync(join(mediaRoot, videoPath), 'a film');
       return storage.addMovie(
         newMovie({ title, videoPath, mediaFolder: folder })
+      );
+    },
+    show: (title, episodes, missing = []) => {
+      const folder = title.toLowerCase();
+      mkdirSync(join(mediaRoot, folder, 'season-01'), { recursive: true });
+      return storage.addSeries(
+        { title, mediaFolder: folder },
+        Array.from({ length: episodes }, (_, index) => {
+          const number = index + 1;
+          const videoPath = `${folder}/season-01/${title}.S01E0${number}.mkv`;
+          if (!missing.includes(number)) {
+            writeFileSync(join(mediaRoot, videoPath), 'an episode');
+          }
+          return { season: 1, number, videoPath };
+        })
       );
     },
     sweep: (over = {}) =>
@@ -403,6 +424,135 @@ describe('createClipSweep: the run', () => {
     expect(component.spawned).toEqual(['Solo.mkv']);
     expect(storage.mediaFolderOf('movie', solo.id)).toBeNull();
     expect(readdirSync(mediaRoot)).toEqual([]);
+  });
+});
+
+describe('createClipSweep: series', () => {
+  it('cuts series A to Z after the last movie, one at a time, each from its first episode', async () => {
+    const { component, film, show, sweep } = world();
+    show('Tidewater', 2);
+    show('Amber', 2);
+    film('Zulu');
+    film('Heat');
+
+    await sweep().start();
+
+    expect(component.spawned).toEqual([
+      'Heat.mkv',
+      'Zulu.mkv',
+      'Amber.S01E01.mkv',
+      'Tidewater.S01E01.mkv',
+    ]);
+    expect(component.mostRunning).toBe(1);
+  });
+
+  it('writes each clip into the show’s own Media folder and records it', async () => {
+    const { storage, mediaRoot, show, sweep } = world();
+    const harbor = show('Harbor', 1);
+
+    await sweep().start();
+
+    expect(storage.backdropClipOf('series', harbor.id)).toBe(
+      'harbor/backdrop.clip.mp4'
+    );
+    expect(
+      readFileSync(join(mediaRoot, 'harbor', 'backdrop.clip.mp4'), 'utf8')
+    ).toBe('clip of Harbor.S01E01.mkv');
+  });
+
+  it('gives a linked show a Media folder, and writes nothing beside the originals', async () => {
+    const { storage, root, mediaRoot, sweep } = world();
+    const library = join(root, 'Shows');
+    const season = join(library, 'Harbor (2019)', 'Season 01');
+    mkdirSync(season, { recursive: true });
+    writeFileSync(join(season, 'S01E01.mkv'), 'an episode');
+    const folder = storage.addLibraryFolder(library);
+    const harbor = storage.addSeries({ title: 'Harbor', year: 2019 }, [
+      {
+        season: 1,
+        number: 1,
+        videoPath: 'Harbor (2019)/Season 01/S01E01.mkv',
+        videoFolderId: folder.id,
+      },
+    ]);
+    expect(storage.mediaFolderOf('series', harbor.id)).toBeNull();
+
+    await sweep().start();
+
+    expect(storage.mediaFolderOf('series', harbor.id)).toBe('harbor-2019');
+    expect(storage.backdropClipOf('series', harbor.id)).toBe(
+      'harbor-2019/backdrop.clip.mp4'
+    );
+    expect(readdirSync(join(mediaRoot, 'harbor-2019'))).toEqual([
+      'backdrop.clip.mp4',
+    ]);
+    expect(readdirSync(join(library, 'Harbor (2019)'))).toEqual(['Season 01']);
+    expect(readdirSync(season)).toEqual(['S01E01.mkv']);
+  });
+
+  it('gives no clip to a show whose first episode’s file is missing, trying no other', async () => {
+    const { storage, component, show, sweep } = world();
+    const harbor = show('Harbor', 2, [1]);
+    const tidewater = show('Tidewater', 1);
+
+    await sweep().start();
+
+    expect(component.spawned).toEqual(['Tidewater.S01E01.mkv']);
+    expect(storage.backdropClipOf('series', harbor.id)).toBeNull();
+    expect(storage.backdropClipOf('series', tidewater.id)).toBe(
+      'tidewater/backdrop.clip.mp4'
+    );
+  });
+
+  it('gives no clip to a show whose first episode is on a drive not there, trying no other', async () => {
+    const { storage, component, root, mediaRoot, show, sweep } = world();
+    const unplugged = storage.addLibraryFolder(join(root, 'Unplugged'));
+    const amber = storage.addSeries({ title: 'Amber', mediaFolder: 'amber' }, [
+      {
+        season: 1,
+        number: 1,
+        videoPath: 'Amber/S01E01.mkv',
+        videoFolderId: unplugged.id,
+      },
+      { season: 1, number: 2, videoPath: 'amber/Amber.S01E02.mkv' },
+    ]);
+    mkdirSync(join(mediaRoot, 'amber'));
+    writeFileSync(join(mediaRoot, 'amber', 'Amber.S01E02.mkv'), 'an episode');
+    show('Harbor', 1);
+
+    await sweep().start();
+
+    expect(component.spawned).toEqual(['Harbor.S01E01.mkv']);
+    expect(storage.backdropClipOf('series', amber.id)).toBeNull();
+    expect(readdirSync(join(mediaRoot, 'amber'))).toEqual(['Amber.S01E02.mkv']);
+  });
+
+  it('cuts again over the clip of an episode that is no longer first', async () => {
+    const { storage, component, mediaRoot, show, sweep } = world();
+    const harbor = show('Harbor', 1);
+    const clips = sweep();
+    await clips.start();
+    const earlier = 'harbor/season-01/Harbor.S01E00.mkv';
+    writeFileSync(join(mediaRoot, earlier), 'an episode');
+    storage.addEpisode(harbor.id, {
+      season: 1,
+      number: 0,
+      videoPath: earlier,
+    });
+
+    await clips.start();
+    await clips.start();
+
+    expect(component.spawned).toEqual([
+      'Harbor.S01E01.mkv',
+      'Harbor.S01E00.mkv',
+    ]);
+    expect(storage.backdropClipOf('series', harbor.id)).toBe(
+      'harbor/backdrop.clip.mp4'
+    );
+    expect(
+      readFileSync(join(mediaRoot, 'harbor', 'backdrop.clip.mp4'), 'utf8')
+    ).toBe('clip of Harbor.S01E00.mkv');
   });
 });
 

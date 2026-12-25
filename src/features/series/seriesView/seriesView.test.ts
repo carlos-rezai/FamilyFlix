@@ -462,3 +462,32 @@ describe('seriesView — the Season poster', () => {
     expect(seriesView(detail, false).seasons[1].posterUrl).toBeNull();
   });
 });
+
+// 92, Moving backdrop (issue #893): the clip is served by the images route.
+describe('seriesView: the Backdrop clip', () => {
+  const detail: SeriesDetail = {
+    series: makeSeries(),
+    seasons: [],
+    next: null,
+  };
+
+  it('resolves its path through the image route', () => {
+    const vm = seriesView(
+      { ...detail, backdropClipPath: 'harbor-2019/backdrop.clip.mp4' },
+      false
+    );
+
+    expect(vm.backdropClipUrl).toBe(
+      '/api/images/harbor-2019/backdrop.clip.mp4'
+    );
+  });
+
+  it.each([null, undefined])(
+    'reports no clip when the read carries %s',
+    (backdropClipPath) => {
+      const vm = seriesView({ ...detail, backdropClipPath }, false);
+
+      expect(vm.backdropClipUrl).toBeNull();
+    }
+  );
+});
