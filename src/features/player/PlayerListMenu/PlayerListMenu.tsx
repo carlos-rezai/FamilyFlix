@@ -19,7 +19,7 @@ export interface PlayerListMenuProps {
 
 /**
  * The **Player list**: the round 44px chrome button, and the menu it opens
- * upward from its left edge, the title playing marked and in view.
+ * upward from its right edge, the title playing marked and in view.
  *
  * Disabled rather than absent with fewer than two titles, which is also how it
  * stands until the list lands. The title playing only shuts the menu, so no
@@ -37,7 +37,6 @@ export function PlayerListMenu({
 
   return (
     <Root
-      align="left"
       onOpenChange={onOpenChange}
       trigger={(props) => (
         <ChromeIconButton

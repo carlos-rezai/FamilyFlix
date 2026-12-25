@@ -181,7 +181,7 @@ const BOTTOM_DRIFT = '12px';
  * disabled at the first or last episode of the show, or title of the playlist.
  * CC is missing for a whole film, while this pair changes from one press to the
  * next, and a button that came and went would move the other under the pointer.
- * The **Player list**'s button stands beside it by the same rule.
+ * The **Player list**'s button, directly before fullscreen, keeps the same rule.
  */
 export function PlayerControls({
   title,
@@ -298,11 +298,6 @@ export function PlayerControls({
                   >
                     <NextIcon size={22} />
                   </ChromeIconButton>
-                  <PlayerListMenu
-                    name={inPlaylist ? 'Playlist' : 'Episodes'}
-                    sections={playerList}
-                    onOpenChange={onPlayerListChange}
-                  />
                 </>
               ) : null}
               <VolumeSlider
@@ -338,6 +333,13 @@ export function PlayerControls({
                   <SubtitlesIcon size={22} />
                   CC
                 </SubtitleButton>
+              ) : null}
+              {hasEpisodeSkip ? (
+                <PlayerListMenu
+                  name={inPlaylist ? 'Playlist' : 'Episodes'}
+                  sections={playerList}
+                  onOpenChange={onPlayerListChange}
+                />
               ) : null}
               <ChromeIconButton
                 label="Fullscreen"
