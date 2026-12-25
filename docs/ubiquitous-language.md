@@ -1606,6 +1606,20 @@ playlist, chosen without leaving the player.
 | **Up next card** (updated)  | Since issue 887 an open menu of the player's is drawn over it: a menu opened by hand goes over what appears by itself. Its seconds still run under one.                                                                                                                                                                               |                                     |
 | **Sideways move** (updated) | Since log 91 choosing a **Player list** row is one too, the same move **Episode skip** makes there.                                                                                                                                                                                                                                   |                                     |
 
+## Moving backdrop
+
+Design log 92: step 74, initiative `moving-backdrop`. A title's page plays a few
+seconds of its own video behind it, cut ahead and kept in managed storage.
+
+| Term                          | Definition                                                                                                                                                                                                                                                                                                                                          | Aliases to avoid                    |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| **Moving backdrop** (new)     | The household's Setting, off by default (`movingBackdrop`), under which a **Movie detail page** or a Series page plays its title's **Backdrop clip** over its still **Detail backdrop**, from 1.5 s after it opens; never under reduced motion, nor on a **Season page** or a **Playlist page**.                                                    | video background, autoplay, trailer |
+| **Backdrop clip** (new)       | A title's 10 silent seconds from the **Frame point** of its **Clip source**, the last fading into the first so it loops: `backdrop.clip.mp4` in its **Media folder**, recorded in `backdrop_clips` with the video it was cut from. Never exported, nor written into a **Library folder**.                                                           | trailer, preview, teaser, loop      |
+| **Clip source** (new)         | The one video a title's **Backdrop clip** is cut from: a movie's own, or a series' first **Episode**, a special only when it has no other. A clip of any other video is out of date, and never drawn.                                                                                                                                               | sample, input                       |
+| **Clip sweep** (new)          | The server's background pass while **Moving backdrop** is on: each title with no **Backdrop clip** of its **Clip source**, movies first, cut one at a time below normal priority. Started by the server's start, the switch and a **Library change**; stopped around a **Component swap** and a **Factory reset**, and by the **Ordered shutdown**. | clip job, generator, backfill       |
+| **Clip budget** (new)         | How long one cut may take: 60 s; when it runs out the process is killed and the title has no clip until the next start asks again.                                                                                                                                                                                                                  | timeout (in prose)                  |
+| **Detail backdrop** (updated) | Since log 92 the movie and series pages may draw a **Backdrop clip** in it, between the art and the **Backdrop veil**: its only motion.                                                                                                                                                                                                             |                                     |
+
 ## Relationships
 
 - A **Relocate** changes one **Library folder**'s path and nothing else; its titles, **Left-out videos** and **Fill records** follow its id (new, log 90).
@@ -1842,6 +1856,7 @@ playlist, chosen without leaving the player.
 - A title is **Removed from Continue** until it is watched again; a removal touches no **Resume position**, no **Watched** flag and no **Last watched at**, and removing an **Episode continue card** removes its whole **Series** (new, log 87).
 - Each removal raises one **Undo notice**, which goes after 7s or when its body unmounts; the **Snackbar stack**'s own timing rule is unchanged (new, log 87).
 - A **Player list** marks exactly one row, the title playing; in a show the row after it is always its next **Neighbour episode** (new, log 91).
+- A **Movie** or **Series** has at most one **Backdrop clip**, cut from exactly one **Clip source**; it goes with its title's **Media folder**, and turning **Moving backdrop** off deletes none (new, log 92).
 
 ## Example dialogue
 
@@ -2738,6 +2753,14 @@ Hard` gets found and `Die Hard\extras` doesn't become a second film."
 > **Dev:** "And in Friday's **Playlist**, with the show and its season 1 both in it?"
 > **Domain expert:** "Then S01E01 is listed twice, and only the place she is
 > at is marked. The **Playlist cursor** goes onto the row she chooses."
+
+> **Dev:** "Dad swaps Heat's file for the right film. Does the page still play the
+> old one's clip?"
+> **Domain expert:** "No. The **Clip source** changed, so that **Backdrop clip** is
+> out of date and the still is drawn until the **Clip sweep** cuts a new one."
+> **Dev:** "And a show whose first episode is on a drive that's unplugged?"
+> **Domain expert:** "If it was cut before, it plays: the clip is ours. If not, the
+> still stays, and the next start asks again."
 
 ## Flagged ambiguities
 
@@ -3865,3 +3888,8 @@ Hard` gets found and `Die Hard\extras` doesn't become a second film."
 - **"Choose", not "pick", in the player (new):** a row of the **Player list**, the
   **Audio picker** or the **Subtitle picker** is chosen (`onChoose`); **Pick** is
   the **Library tree**'s ticked titles.
+- **"Backdrop" is the picture (new):** the **Backdrop** is a title's wide image,
+  the **Detail backdrop** the layer that draws it, the **Backdrop clip** a video
+  file, and **Moving backdrop** the Setting. Never call the clip a backdrop.
+- **"Clip" alone (new):** in prose about the app it is a **Backdrop clip**; the
+  end-to-end tests' `writePlayableClip` writes a stand-in film, not one of these.
