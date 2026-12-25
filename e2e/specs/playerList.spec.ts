@@ -5,6 +5,7 @@ import type { Locator, Page } from '@playwright/test';
 import { test, expect } from '../test-support/appTest/appTest';
 import { linkAndScan } from '../test-support/linkAndScan/linkAndScan';
 import { writePlayableClip } from '../test-support/mediaWriters/mediaWriters';
+import { seenPlayingThenPaused } from '../test-support/seenPlayingThenPaused/seenPlayingThenPaused';
 import { waitOutIntro } from '../test-support/waitOutIntro/waitOutIntro';
 
 /** The playlist the second test makes: Die Hard, then the whole of Tidewater. */
@@ -28,30 +29,6 @@ const rows = (window: Page): Locator => window.getByRole('menuitem');
 /** The row the list marks as playing. */
 const marked = (window: Page): Locator =>
   window.locator('[role="menuitem"][aria-current="true"]');
-
-/**
- * Waits until `titleLine` is on screen and the picture is moving, then pauses
- * it. The clips run 30 seconds: paused, **Up next** cannot play on by itself
- * and do the list's work, and the **Chrome** stays up.
- */
-async function seenPlayingThenPaused(window: Page, titleLine: RegExp) {
-  await expect(window.getByText(titleLine)).toBeVisible();
-  await expect
-    .poll(() =>
-      window
-        .locator('video')
-        .evaluate(
-          (element: HTMLVideoElement) =>
-            !element.paused && element.currentTime > 0
-        )
-    )
-    .toBe(true);
-  // The Chrome hides while a title plays, so a pointer move draws it first.
-  await window.mouse.move(200, 200);
-  await window.mouse.move(240, 240);
-  await button(window, 'Pause').click();
-  await expect(button(window, 'Play')).toBeVisible();
-}
 
 /**
  * The **Player list** of a show in the real window: _Episodes_ opens on the
