@@ -1,0 +1,146 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script src="./support.js"></script>
+  </head>
+  <body>
+    <x-dc>
+      <helmet>
+        <link rel="stylesheet" href="tokens.css" />
+        <style></style>
+      </helmet>
+      <!-- Playlist name modal (Playlists, step 71): the one small dialog that names a playlist, for
+           New playlist and Rename. A scrim, a 440px panel (the Delete modal's), one text field,
+           Cancel and the primary button. An empty or blank name keeps the button enabled and says
+           what is missing under the field (Restraint: never a disabled button). Enter submits,
+           Escape and the scrim cancel. -->
+      <sc-if value="{{ open }}" hint-placeholder-val="{{ false }}">
+        <div
+          onClick="{{ onCancel }}"
+          style="
+            position: absolute;
+            inset: 0;
+            z-index: 90;
+            display: grid;
+            place-items: center;
+            background: var(--color-scrim);
+            backdrop-filter: blur(4px);
+            animation: ffFade var(--dur-base) var(--ease-out) both;
+            padding: 24px;
+          "
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="{{ heading }}"
+            onClick="{{ stop }}"
+            onKeyDown="{{ onKey }}"
+            style="
+              width: 440px;
+              max-width: 100%;
+              background: var(--color-surface-2);
+              border: 1px solid var(--color-border);
+              border-radius: var(--radius-lg);
+              box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
+              animation: ffPop var(--dur-slow) var(--ease-out) both;
+              padding: 28px;
+            "
+          >
+            <h2
+              style="
+                font-family: var(--font-serif);
+                font-weight: 600;
+                font-size: 24px;
+                color: var(--color-text);
+                margin: 0;
+              "
+            >
+              {{ heading }}
+            </h2>
+            <p
+              style="
+                font-family: var(--font-sans);
+                font-size: 14px;
+                color: var(--color-text-faint);
+                margin: 6px 0 18px;
+              "
+            >
+              {{ hint }}
+            </p>
+            <dc-import
+              name="prim.TextField"
+              value="{{ value }}"
+              placeholder="Playlist name"
+              icon="none"
+              rounded="{{ false }}"
+              on-input="{{ onInput }}"
+              hint-size="100%,46px"
+            ></dc-import>
+            <div
+              aria-live="polite"
+              style="
+                min-height: 20px;
+                margin-top: 8px;
+                font-family: var(--font-sans);
+                font-size: 13px;
+                color: var(--color-danger);
+              "
+            >
+              {{ error }}
+            </div>
+            <div
+              style="
+                display: flex;
+                justify-content: flex-end;
+                gap: 12px;
+                margin-top: 14px;
+              "
+            >
+              <dc-import
+                name="prim.Button"
+                label="Cancel"
+                variant="ghost"
+                size="md"
+                icon="none"
+                on-click="{{ onCancel }}"
+                hint-size="90px,44px"
+              ></dc-import>
+              <dc-import
+                name="prim.Button"
+                label="{{ confirmLabel }}"
+                variant="primary"
+                size="md"
+                icon="none"
+                on-click="{{ onConfirm }}"
+                hint-size="130px,44px"
+              ></dc-import>
+            </div>
+          </div>
+        </div>
+      </sc-if>
+    </x-dc>
+    <script
+      type="text/x-dc"
+      data-dc-script
+      data-props='{"$preview":{"width":640,"height":420},"open":{"editor":"boolean","default":true,"tsType":"boolean"},"mode":{"editor":"enum","default":"create","options":["create","rename"],"tsType":"&apos;create&apos; | &apos;rename&apos;"},"value":{"editor":"text","default":"","tsType":"string"},"error":{"editor":"text","default":"","tsType":"string"},"onInput":{"editor":null,"tsType":"(e: InputEvent) =&gt; void"},"onConfirm":{"editor":null,"tsType":"() =&gt; void"},"onCancel":{"editor":null,"tsType":"() =&gt; void"}}'
+    >
+      class Component extends DCLogic {
+        renderVals(){
+          const rename=this.props.mode==='rename';
+          return {
+            open:!!this.props.open,
+            heading: rename?'Rename playlist':'New playlist',
+            hint: rename?'The name shows on its card and in Continue Watching.':'Name it now; add titles next. You can change both later.',
+            confirmLabel: rename?'Rename':'Create',
+            value:this.props.value||'', error:this.props.error||'',
+            onInput:this.props.onInput||(()=>{}), onConfirm:this.props.onConfirm||(()=>{}), onCancel:this.props.onCancel||(()=>{}),
+            stop:(ev)=>{ if(ev&&ev.stopPropagation) ev.stopPropagation(); },
+            onKey:(ev)=>{ if(ev.key==='Enter'){ ev.preventDefault(); (this.props.onConfirm||(()=>{}))(); } else if(ev.key==='Escape'){ (this.props.onCancel||(()=>{}))(); } }
+          };
+        }
+      }
+    </script>
+  </body>
+</html>

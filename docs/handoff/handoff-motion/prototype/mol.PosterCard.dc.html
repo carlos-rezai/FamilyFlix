@@ -1,0 +1,156 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script src="./support.js"></script>
+  </head>
+  <body>
+    <x-dc>
+      <helmet>
+        <link rel="stylesheet" href="tokens.css" />
+      </helmet>
+      <div
+        class="ff-card"
+        onClick="{{ onOpen }}"
+        tabindex="0"
+        style="{{ rootStyle }}"
+        style-focus-visible="outline:2px solid var(--color-focus-ring);outline-offset:4px;border-radius:var(--poster-radius)"
+      >
+        <div class="ff-card-frame" style="{{ posterStyle }}">
+          <div class="ff-card-img" style="{{ gradientStyle }}">
+            <sc-if value="{{ noPoster }}" hint-placeholder-val="{{ true }}"
+              ><span aria-hidden="true" style="{{ wordmarkStyle }}"
+                ><span style="{{ wordFamily }}">Family</span
+                ><span style="{{ wordFlix }}">Flix</span></span
+              ></sc-if
+            >
+          </div>
+          <div style="{{ innerBorder }}"></div>
+          <button
+            onClick="{{ onFav }}"
+            title="Favorite"
+            style="{{ favBtnStyle }}"
+            style-hover="background:rgba(18,14,10,.82);border-color:rgba(255,255,255,.45);transform:scale(1.08)"
+            style-active="transform:scale(.92);transition-duration:60ms"
+            style-focus-visible="outline:none;box-shadow:0 0 0 3px var(--color-focus-ring)"
+          >
+            <sc-if value="{{ favorite }}" hint-placeholder-val="{{ false }}"
+              ><svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="var(--color-accent)"
+              >
+                <path
+                  d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"
+                ></path></svg
+            ></sc-if>
+            <sc-if value="{{ notFavorite }}" hint-placeholder-val="{{ true }}"
+              ><svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                <path
+                  d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"
+                  stroke="#fff"
+                  stroke-width="1.7"
+                  stroke-linejoin="round"
+                ></path></svg
+            ></sc-if>
+          </button>
+          <sc-if value="{{ noPoster }}" hint-placeholder-val="{{ true }}"
+            ><div style="{{ titleOverlay }}">{{ title }}</div></sc-if
+          >
+          <sc-if value="{{ watched }}" hint-placeholder-val="{{ false }}"
+            ><div style="{{ badgeWrap }}">
+              <dc-import
+                name="prim.StatusBadge"
+                size="30"
+                hint-size="30px,30px"
+              ></dc-import></div
+          ></sc-if>
+          <sc-if value="{{ inProgress }}" hint-placeholder-val="{{ false }}"
+            ><div style="{{ progressWrap }}">
+              <dc-import
+                name="prim.ProgressBar"
+                percent="{{ progress }}"
+                height="5"
+                hint-size="100%,5px"
+              ></dc-import></div
+          ></sc-if>
+        </div>
+        <div style="{{ metaWrap }}">
+          <div style="{{ titleBelow }}">{{ title }}</div>
+          <div style="{{ starRow }}">
+            <dc-import
+              name="prim.StarRating"
+              rating="{{ rating }}"
+              size="13"
+              show-value="{{ true }}"
+              value-scale="{{ scoreScale }}"
+              tag="{{ ratingTag }}"
+              hint-size="120px,18px"
+            ></dc-import>
+            <sc-if value="{{ hasQuality }}" hint-placeholder-val="{{ true }}"
+              ><dc-import
+                name="prim.MetaTag"
+                label="{{ quality }}"
+                hint-size="44px,17px"
+              ></dc-import
+            ></sc-if>
+          </div>
+        </div>
+      </div>
+    </x-dc>
+    <script
+      type="text/x-dc"
+      data-dc-script
+      data-props='{"$preview":{"width":210,"height":360},"movie":{"editor":null,"default":{"title":"Comet Season","g1":"#1f2a3a","g2":"#3a6a8a","rating":87,"ratingSource":"tmdb","scoreScale":"points","watched":false,"progress":64,"favorite":false,"posterUrl":null,"quality":"1080p"},"tsType":"PosterCardMovie"},"onOpen":{"editor":null,"tsType":"() =&gt; void"},"onToggleFav":{"editor":null,"tsType":"() =&gt; void"}}'
+    >
+      class Component extends DCLogic {
+        renderVals(){
+          const m=this.props.movie||{title:'Comet Season',g1:'#1f2a3a',g2:'#3a6a8a',rating:87,ratingSource:'tmdb',scoreScale:'points',watched:false,progress:64,favorite:false};
+          const fav=m.favorite??false;
+          const watched=m.watched??false;
+          const progress=Math.max(0,Math.min(100,m.progress??0));
+          const inProgress=!watched && progress>0;
+          // The Video quality tag: at the Star row's end, none when null.
+          const quality=m.quality??null;
+          // The number beside the stars (log 83): by default the Score label,
+          // 8.7; under Half-star bands (scoreScale 'percent') the Percent
+          // label, 87%. Either way the TMDB tag follows a TMDB rating, and an
+          // Unrated card prints no number. StarRating draws it as valueScale.
+          const scoreScale=m.scoreScale??'points';
+          const ratingTag=m.ratingSource==='tmdb'?'TMDB':'';
+          // The Default poster: no posterUrl draws the gradient with the
+          // Wordmark centred on both axes, at 11% of the tile's shorter side
+          // (11cqmin — about 23px here), 90% opaque, under the title
+          // overlay's own shadow. A posterUrl is a layer over the gradient,
+          // so an image that fails to load shows the gradient.
+          const posterUrl=m.posterUrl??null;
+          const gradient=`linear-gradient(155deg, ${m.g1||'#2a241f'} 0%, ${m.g2||'#7a5a34'} 100%)`;
+          return {
+            onOpen:this.props.onOpen,
+            onFav:(e)=>{ if(e&&e.stopPropagation)e.stopPropagation(); this.props.onToggleFav&&this.props.onToggleFav(); },
+            title:m.title??'Untitled', rating:m.rating===undefined?0:m.rating, scoreScale, ratingTag,
+            favorite:fav, notFavorite:!fav, watched, inProgress, progress, noPoster:!posterUrl,
+            quality:quality??'', hasQuality:quality!==null,
+            rootStyle:{width:'100%',cursor:'pointer'},
+            posterStyle:{position:'relative',width:'100%',aspectRatio:'2 / 3',borderRadius:'var(--poster-radius)',overflow:'hidden',border:'1px solid var(--color-border-soft)'},
+            gradientStyle:{position:'absolute',inset:0,containerType:'size',display:'grid',placeItems:'center',backgroundImage:posterUrl?`url(${posterUrl}), ${gradient}`:gradient,backgroundPosition:'center',backgroundSize:'cover',backgroundRepeat:'no-repeat'},
+            wordmarkStyle:{display:'inline-flex',alignItems:'baseline',fontSize:'11cqmin',lineHeight:1,opacity:.9,textShadow:'0 1px 8px rgba(0,0,0,.55)'},
+            wordFamily:{fontFamily:'var(--font-serif)',fontWeight:700,color:'var(--color-text)'},
+            wordFlix:{fontFamily:'var(--font-serif)',fontWeight:700,color:'var(--color-accent)'},
+            innerBorder:{position:'absolute',inset:0,border:'1px solid rgba(255,255,255,.08)',borderRadius:'var(--poster-radius)',pointerEvents:'none'},
+            favBtnStyle:{position:'absolute',top:'10px',left:'10px',width:'34px',height:'34px',borderRadius:'999px',border:'1px solid rgba(255,255,255,.22)',background:'rgba(18,14,10,.5)',backdropFilter:'blur(4px)',transition:'background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out)',display:'grid',placeItems:'center',cursor:'pointer',padding:0,zIndex:3},
+            favHover:{background:'rgba(18,14,10,.82)'},
+            titleOverlay:{position:'absolute',left:'14px',right:'14px',bottom:'18px',fontFamily:'var(--font-serif)',fontWeight:600,fontSize:'21px',lineHeight:1.12,color:'#fff',textShadow:'0 1px 8px rgba(0,0,0,.55)'},
+            badgeWrap:{position:'absolute',top:'10px',right:'10px'},
+            progressWrap:{position:'absolute',left:0,right:0,bottom:0},
+            metaWrap:{marginTop:'10px'},
+            titleBelow:{fontFamily:'var(--font-sans)',fontSize:'15px',fontWeight:500,color:'var(--color-text)',lineHeight:1.3,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'},
+            starRow:{marginTop:'5px',display:'flex',justifyContent:'space-between',alignItems:'center'},
+          };
+        }
+      }
+    </script>
+  </body>
+</html>

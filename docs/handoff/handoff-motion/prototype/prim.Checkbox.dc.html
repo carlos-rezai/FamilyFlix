@@ -1,0 +1,86 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script src="./support.js"></script>
+  </head>
+  <body>
+    <x-dc>
+      <helmet>
+        <link rel="stylesheet" href="tokens.css" />
+      </helmet>
+      <!-- Checkbox (new with the Library tree, step 67): 20px, 6px radius, tri-state. On and
+           mixed: `accent` fill, `#1a1109` glyph (check, or a dash); off: transparent with a
+           1.5px `textFaint` ring, the ring `accent` on hover. Press scales .9 over 60ms.
+           A real <button role="checkbox">; the label is its accessible name. -->
+      <button
+        type="button"
+        role="checkbox"
+        aria-checked="{{ checked }}"
+        aria-label="{{ label }}"
+        disabled="{{ isDisabled }}"
+        onClick="{{ onChange }}"
+        style="{{ boxStyle }}"
+        style-hover="border-color:var(--color-accent)"
+        style-active="transform:scale(.9);transition-duration:60ms"
+        style-focus-visible="outline:none;box-shadow:0 0 0 3px var(--color-focus-ring)"
+      >
+        <sc-if value="{{ isOn }}" hint-placeholder-val="{{ true }}">
+          <svg
+            width="12"
+            height="12"
+            viewBox="0 0 24 24"
+            fill="none"
+            aria-hidden="true"
+            style="display: block"
+          >
+            <path
+              d="M5 12.5l4.5 4.5L19 7.5"
+              stroke="currentColor"
+              stroke-width="3.2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </sc-if>
+        <sc-if value="{{ isMixed }}" hint-placeholder-val="{{ false }}">
+          <svg
+            width="12"
+            height="12"
+            viewBox="0 0 24 24"
+            fill="none"
+            aria-hidden="true"
+            style="display: block"
+          >
+            <path
+              d="M6 12h12"
+              stroke="currentColor"
+              stroke-width="3.2"
+              stroke-linecap="round"
+            />
+          </svg>
+        </sc-if>
+      </button>
+    </x-dc>
+    <script
+      type="text/x-dc"
+      data-dc-script
+      data-props='{"$preview":{"width":48,"height":48},"checked":{"editor":"enum","default":"false","options":["false","true","mixed"],"tsType":"&apos;true&apos; | &apos;false&apos; | &apos;mixed&apos;"},"label":{"editor":"text","default":"Pick this title","tsType":"string"},"disabled":{"editor":"boolean","default":false,"tsType":"boolean"},"onChange":{"editor":null,"tsType":"() =&gt; void"}}'
+    >
+      class Component extends DCLogic {
+        renderVals(){
+          const c = String(this.props.checked === undefined ? 'false' : this.props.checked);
+          const on = c === 'true', mixed = c === 'mixed', filled = on || mixed;
+          const disabled = !!this.props.disabled;
+          return {
+            checked: c, label: this.props.label || '', isDisabled: disabled,
+            isOn: on, isMixed: mixed,
+            onChange: disabled ? (()=>{}) : (this.props.onChange || (()=>{})),
+            boxStyle: { flex:'0 0 auto', width:'20px', height:'20px', padding:0, display:'flex', alignItems:'center', justifyContent:'center', borderRadius:'6px', cursor: disabled ? 'not-allowed' : 'pointer', color:'#1a1109', opacity: disabled ? 0.45 : 1, background: filled ? 'var(--color-accent)' : 'transparent', border:'1.5px solid ' + (filled ? 'var(--color-accent)' : 'var(--color-text-faint)'), transition:'background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out)' }
+          };
+        }
+      }
+    </script>
+  </body>
+</html>

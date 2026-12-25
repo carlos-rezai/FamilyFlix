@@ -1,0 +1,847 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script src="./support.js"></script>
+  </head>
+  <body>
+    <x-dc>
+      <helmet>
+        <link rel="stylesheet" href="tokens.css" />
+        <style>
+          /* The Backdrop clip plays twice, then settles back to the still.
+               22 s in all: in over --dur-reveal (900 ms) after the page has
+               drawn for 1.5 s, held for two plays of the 10 s clip, out over
+               the last 1.6 s. The still is under it all the while. */
+          @keyframes ffClipPlay {
+            0% {
+              opacity: 0;
+              animation-timing-function: var(--ease-out);
+            }
+            4% {
+              opacity: 1;
+            }
+            92.7% {
+              opacity: 1;
+              animation-timing-function: var(--ease-in-out);
+            }
+            100% {
+              opacity: 0;
+            }
+          }
+          @keyframes ffClipDrift {
+            from {
+              transform: translate(-12%, -6%);
+            }
+            to {
+              transform: translate(12%, 6%);
+            }
+          }
+          .ff-clip {
+            animation: ffClipPlay 22s linear 1.5s both;
+          }
+          .ff-clip-scene {
+            animation: ffClipDrift 5s ease-in-out 4 alternate both;
+          }
+          @media (prefers-reduced-motion: reduce) {
+            .ff-clip {
+              display: none;
+            }
+          }
+        </style>
+      </helmet>
+      <div
+        data-screen-label="Series detail"
+        style="
+          position: relative;
+          height: 100%;
+          overflow-y: auto;
+          background: var(--color-bg);
+        "
+      >
+        <div
+          aria-hidden="true"
+          style="
+            position: sticky;
+            top: 0;
+            height: 100vh;
+            margin-bottom: -100vh;
+            overflow: hidden;
+          "
+        >
+          <div style="{{ sr.posterStyle }}"></div>
+          <!-- The Backdrop clip (design log 92, Moving backdrop): between the
+               art and the Backdrop veil, drawn only with the switch on and a
+               clip made. The page opens on the still; after 1.5 s the clip
+               fades in over it slowly (--dur-reveal), plays twice and
+               fades back out to the still, which stays under it all along. With no Backdrop it plays over the Gradient fallback.
+               Under reduced motion there is none. In the app it is a muted
+               video played twice (not looped), object-fit cover, unseen until it is playing; the
+               drifting light here only stands in for one. -->
+          <sc-if value="{{ sr.hasClip }}" hint-placeholder-val="{{ false }}">
+            <div
+              class="ff-clip"
+              style="position: absolute; inset: 0; overflow: hidden"
+            >
+              <div class="ff-clip-scene" style="{{ sr.clipSceneStyle }}"></div>
+            </div>
+          </sc-if>
+          <div
+            style="
+              position: absolute;
+              inset: 0;
+              background:
+                linear-gradient(
+                  180deg,
+                  rgba(20, 17, 13, 0.65) 0%,
+                  rgba(20, 17, 13, 0.85) 50%,
+                  var(--color-bg) 100%
+                ),
+                var(--color-accent-soft);
+            "
+          ></div>
+        </div>
+
+        <div style="position: fixed; top: 24px; left: 24px; z-index: 30">
+          <button
+            onClick="{{ sr.onBack }}"
+            title="Back"
+            style="
+              display: grid;
+              place-items: center;
+              width: 44px;
+              height: 44px;
+              background: rgba(20, 17, 13, 0.6);
+              backdrop-filter: blur(10px);
+              border: 1px solid rgba(255, 255, 255, 0.14);
+              border-radius: var(--radius-pill);
+              color: #fff;
+              cursor: pointer;
+            "
+            style-hover="background:rgba(40,34,27,.85)"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+              <path
+                d="M15 5l-7 7 7 7"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              ></path>
+            </svg>
+          </button>
+        </div>
+
+        <!-- SeriesEditMenu: the movie page's ⋯ menu, in the same corner, worded for a series.
+             The series page alone draws it — the season page is a part of the title, not one. -->
+        <div style="position: fixed; top: 24px; right: 24px; z-index: 30">
+          <button
+            onClick="{{ sr.onToggleEditMenu }}"
+            title="Edit / delete"
+            style="
+              display: grid;
+              place-items: center;
+              width: 44px;
+              height: 44px;
+              background: rgba(20, 17, 13, 0.6);
+              backdrop-filter: blur(10px);
+              border: 1px solid var(--color-border);
+              border-radius: var(--radius-pill);
+              color: var(--color-text-dim);
+              cursor: pointer;
+            "
+            style-hover="color:var(--color-text);background:var(--color-surface-2)"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+              <circle cx="12" cy="5" r="2" />
+              <circle cx="12" cy="12" r="2" />
+              <circle cx="12" cy="19" r="2" />
+            </svg>
+          </button>
+          <sc-if
+            value="{{ sr.editMenuOpen }}"
+            hint-placeholder-val="{{ false }}"
+          >
+            <div
+              style="
+                position: absolute;
+                top: 52px;
+                right: 0;
+                min-width: 170px;
+                background: var(--color-surface-2);
+                border: 1px solid var(--color-border);
+                border-radius: var(--radius-md);
+                padding: 6px;
+                box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5);
+                animation: ffMenu var(--dur-fast) var(--ease-out) both;
+                z-index: 30;
+              "
+            >
+              <div
+                onClick="{{ sr.onEdit }}"
+                style="
+                  display: flex;
+                  align-items: center;
+                  gap: 10px;
+                  padding: 10px 12px;
+                  border-radius: 8px;
+                  cursor: pointer;
+                  font-family: var(--font-sans);
+                  font-size: 15px;
+                  color: var(--color-text);
+                "
+                style-hover="background:var(--color-surface-3)"
+              >
+                ✎ Edit details
+              </div>
+              <div
+                onClick="{{ sr.onFetchTmdb }}"
+                style="
+                  display: flex;
+                  align-items: center;
+                  gap: 10px;
+                  padding: 10px 12px;
+                  border-radius: 8px;
+                  cursor: pointer;
+                  font-family: var(--font-sans);
+                  font-size: 15px;
+                  color: var(--color-text);
+                "
+                style-hover="background:var(--color-surface-3)"
+              >
+                ⟳ Fetch from TMDB
+              </div>
+              <div
+                style="
+                  height: 1px;
+                  background: var(--color-border-soft);
+                  margin: 4px 6px;
+                "
+              ></div>
+              <div
+                onClick="{{ sr.onDelete }}"
+                style="
+                  display: flex;
+                  align-items: center;
+                  gap: 10px;
+                  padding: 10px 12px;
+                  border-radius: 8px;
+                  cursor: pointer;
+                  font-family: var(--font-sans);
+                  font-size: 15px;
+                  color: #c97a6a;
+                "
+                style-hover="background:rgba(201,122,106,.12)"
+              >
+                🗑 Delete series
+              </div>
+            </div>
+          </sc-if>
+        </div>
+
+        <div
+          style="
+            position: relative;
+            z-index: 10;
+            max-width: 1100px;
+            margin: 0 auto;
+            padding: 130px var(--space-6) var(--space-8);
+          "
+        >
+          <div
+            style="display: flex; gap: var(--space-7); align-items: flex-start"
+          >
+            <div style="flex: 0 0 260px">
+              <div
+                style="
+                  position: relative;
+                  width: 260px;
+                  aspect-ratio: 2/3;
+                  border-radius: var(--radius-lg);
+                  overflow: hidden;
+                  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+                  border: 1px solid var(--color-border);
+                "
+              >
+                <div style="{{ sr.posterStyle }}"></div>
+                <div
+                  aria-hidden="true"
+                  style="
+                    position: absolute;
+                    inset: 0;
+                    container-type: size;
+                    display: grid;
+                    place-items: center;
+                  "
+                >
+                  <!-- The Default poster: no poster art, so the Wordmark is centred
+                       on the gradient — mol.PosterCard's 11cqmin, .9 and shadow. A
+                       poster url would be a layer over the gradient and no Wordmark. -->
+                  <span
+                    style="
+                      display: inline-flex;
+                      align-items: baseline;
+                      font-size: 11cqmin;
+                      line-height: 1;
+                      opacity: 0.9;
+                      text-shadow: 0 1px 8px rgba(0, 0, 0, 0.55);
+                    "
+                    ><span
+                      style="
+                        font-family: var(--font-serif);
+                        font-weight: 700;
+                        color: var(--color-text);
+                      "
+                      >Family</span
+                    ><span
+                      style="
+                        font-family: var(--font-serif);
+                        font-weight: 700;
+                        color: var(--color-accent);
+                      "
+                      >Flix</span
+                    ></span
+                  >
+                </div>
+                <div
+                  style="
+                    position: absolute;
+                    left: 18px;
+                    right: 18px;
+                    top: 18px;
+                    font-family: var(--font-sans);
+                    font-size: 11px;
+                    font-weight: 600;
+                    letter-spacing: 1.5px;
+                    text-transform: uppercase;
+                    color: rgba(255, 255, 255, 0.6);
+                  "
+                >
+                  {{ sr.topTag }}
+                </div>
+                <div
+                  style="
+                    position: absolute;
+                    left: 18px;
+                    right: 18px;
+                    bottom: 22px;
+                    font-family: var(--font-serif);
+                    font-weight: 600;
+                    font-size: 25px;
+                    line-height: 1.1;
+                    color: #fff;
+                    text-shadow: 0 1px 10px rgba(0, 0, 0, 0.6);
+                  "
+                >
+                  {{ sr.title }}
+                </div>
+              </div>
+            </div>
+
+            <div style="flex: 1 1 auto; min-width: 0; padding-top: 6px">
+              <h1
+                style="
+                  font-family: var(--font-serif);
+                  font-weight: 700;
+                  font-size: 46px;
+                  line-height: 1.04;
+                  color: var(--color-text);
+                  margin: 0;
+                "
+              >
+                {{ sr.title }}
+              </h1>
+
+              <div
+                style="
+                  display: flex;
+                  align-items: center;
+                  gap: 14px;
+                  margin-top: 14px;
+                  flex-wrap: wrap;
+                "
+              >
+                <span
+                  style="
+                    white-space: nowrap;
+                    font-family: var(--font-sans);
+                    font-size: 17px;
+                    color: var(--color-text-dim);
+                  "
+                  >{{ sr.yearLabel }}</span
+                >
+                <span style="color: var(--color-text-faint)">•</span>
+                <span
+                  style="
+                    white-space: nowrap;
+                    font-family: var(--font-sans);
+                    font-size: 17px;
+                    color: var(--color-text-dim);
+                  "
+                  >{{ sr.countLabel }}</span
+                >
+                <span style="color: var(--color-text-faint)">•</span>
+                <dc-import
+                  name="prim.StarRating"
+                  rating="{{ sr.ratingPct }}"
+                  size="20"
+                  show-value="{{ true }}"
+                  hint-size="120px,24px"
+                ></dc-import>
+              </div>
+
+              <div
+                style="
+                  display: flex;
+                  gap: 10px;
+                  margin-top: 18px;
+                  flex-wrap: wrap;
+                "
+              >
+                <sc-for
+                  list="{{ sr.genres }}"
+                  as="g"
+                  hint-placeholder-count="2"
+                >
+                  <dc-import
+                    name="prim.Chip"
+                    label="{{ g }}"
+                    size="sm"
+                    hint-size="80px,32px"
+                  ></dc-import>
+                </sc-for>
+              </div>
+
+              <div
+                style="
+                  display: flex;
+                  align-items: center;
+                  gap: 14px;
+                  margin-top: 28px;
+                  flex-wrap: wrap;
+                "
+              >
+                <dc-import
+                  name="prim.Button"
+                  label="{{ sr.playLabel }}"
+                  variant="primary"
+                  size="lg"
+                  icon="play"
+                  on-click="{{ sr.onPlayNext }}"
+                  hint-size="230px,58px"
+                ></dc-import>
+                <!-- Watched edit (step 70): the check button opens Mark series as watched / Reset all
+                     seasons. It keeps its place and shape beside Play and the heart. -->
+                <div style="position: relative; flex: 0 0 auto">
+                  <button
+                    type="button"
+                    aria-haspopup="menu"
+                    aria-expanded="{{ sr.markOpenAttr }}"
+                    onClick="{{ sr.onToggleMark }}"
+                    title="{{ sr.watchedTip }}"
+                    aria-label="{{ sr.watchedTip }}"
+                    style="{{ sr.watchedIconStyle }}"
+                    style-hover="border-color:var(--color-accent-line);color:var(--color-accent)"
+                  >
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                      <path
+                        d="M5 12.5l4.5 4.5L19 7.5"
+                        stroke="currentColor"
+                        stroke-width="2.4"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      />
+                    </svg>
+                  </button>
+                  <dc-import
+                    name="mol.ActionMenu"
+                    open="{{ sr.markOpen }}"
+                    items="{{ sr.markItems }}"
+                    align="left"
+                    width="240"
+                    on-close="{{ sr.onCloseMark }}"
+                  ></dc-import>
+                </div>
+                <button
+                  onClick="{{ sr.onToggleFavorite }}"
+                  title="{{ sr.favTip }}"
+                  aria-label="{{ sr.favTip }}"
+                  style="{{ sr.favIconStyle }}"
+                  style-hover="border-color:var(--color-accent-line);color:var(--color-accent)"
+                >
+                  <svg
+                    width="24"
+                    height="24"
+                    viewBox="0 0 24 24"
+                    fill="currentColor"
+                  >
+                    <path
+                      d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"
+                    ></path>
+                  </svg>
+                </button>
+                <!-- Playlists (step 71): add the whole series to a playlist -->
+                <dc-import
+                  name="mol.PlaylistButton"
+                  variant="round"
+                  in-count="{{ sr.pl.inCount }}"
+                  open="{{ sr.pl.open }}"
+                  items="{{ sr.pl.items }}"
+                  on-toggle="{{ sr.pl.onToggle }}"
+                  on-close="{{ sr.pl.onClose }}"
+                  hint-size="58px,58px"
+                ></dc-import>
+                <span
+                  style="
+                    font-family: var(--font-sans);
+                    font-size: 14px;
+                    color: var(--color-text-faint);
+                  "
+                  >{{ sr.progressLabel }}</span
+                >
+              </div>
+
+              <div style="margin-top: 26px; max-width: 640px">
+                <dc-import
+                  name="mol.ExpandableText"
+                  text="{{ sr.synopsis }}"
+                  lines="4"
+                  font-size="17"
+                  hint-size="100%,120px"
+                ></dc-import>
+              </div>
+
+              <div
+                style="
+                  display: flex;
+                  gap: 40px;
+                  margin-top: 26px;
+                  flex-wrap: wrap;
+                "
+              >
+                <div>
+                  <div
+                    style="
+                      font-family: var(--font-sans);
+                      font-size: 12px;
+                      font-weight: 700;
+                      letter-spacing: 0.9px;
+                      text-transform: uppercase;
+                      color: var(--color-text-faint);
+                      margin-bottom: 6px;
+                    "
+                  >
+                    Created by
+                  </div>
+                  <div
+                    style="
+                      font-family: var(--font-sans);
+                      font-size: 16px;
+                      color: var(--color-text);
+                    "
+                  >
+                    {{ sr.creator }}
+                  </div>
+                </div>
+                <div style="min-width: 0">
+                  <div
+                    style="
+                      font-family: var(--font-sans);
+                      font-size: 12px;
+                      font-weight: 700;
+                      letter-spacing: 0.9px;
+                      text-transform: uppercase;
+                      color: var(--color-text-faint);
+                      margin-bottom: 6px;
+                    "
+                  >
+                    Starring
+                  </div>
+                  <div
+                    style="
+                      font-family: var(--font-sans);
+                      font-size: 16px;
+                      color: var(--color-text);
+                    "
+                  >
+                    {{ sr.castText }}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div style="margin-top: var(--space-8)">
+            <h2
+              style="
+                font-family: var(--font-serif);
+                font-weight: 600;
+                font-size: 24px;
+                color: var(--color-text);
+                margin: 0 0 var(--space-4);
+              "
+            >
+              Seasons
+            </h2>
+            <div
+              style="
+                display: grid;
+                grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+                gap: var(--space-5);
+              "
+            >
+              <sc-for
+                list="{{ sr.seasons }}"
+                as="sn"
+                hint-placeholder-count="3"
+              >
+                <dc-import
+                  name="mol.SeasonCard"
+                  season="{{ sn.card }}"
+                  on-open="{{ sn.open }}"
+                  hint-size="100%,340px"
+                ></dc-import>
+              </sc-for>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ========================= DELETE DIALOG (DeleteSeriesDialog) =========================
+           On Modal, the movie's Delete dialog worded for a series: the title in the heading,
+           the episode count in the body. Escape, the scrim, ✕ and Cancel each close it with
+           nothing sent. Delete series comes first and reads Deleting… and is disabled in flight.
+           Log 52 Q4, Q5: the body is the Manage library Delete dialog's What goes / What stays,
+           the same in the shell and a browser: a linked show's files are in What stays, where
+           they lie. A show whose videos are all another title's reads "Its video file(s), which
+           another title plays". No Delete is refused (log 52 Q7). -->
+      <sc-if value="{{ sr.del.open }}" hint-placeholder-val="{{ false }}">
+        <div
+          onClick="{{ sr.del.onClose }}"
+          style="
+            position: absolute;
+            inset: 0;
+            z-index: 90;
+            display: grid;
+            place-items: center;
+            background: var(--color-scrim);
+            backdrop-filter: blur(4px);
+            animation: ffFade var(--dur-base) var(--ease-out) both;
+            padding: 24px;
+          "
+        >
+          <div
+            onClick="{{ sr.del.stopProp }}"
+            data-screen-label="Delete series"
+            style="
+              width: 520px;
+              max-width: 100%;
+              background: var(--color-surface-2);
+              border: 1px solid var(--color-border);
+              border-radius: var(--radius-lg);
+              box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
+              overflow: hidden;
+              animation: ffPop var(--dur-slow) var(--ease-out) both;
+            "
+          >
+            <div style="padding: 28px 28px 0">
+              <div style="display: flex; align-items: flex-start; gap: 14px">
+                <div
+                  style="
+                    flex: 0 0 auto;
+                    width: 44px;
+                    height: 44px;
+                    border-radius: 12px;
+                    background: var(--color-accent-soft);
+                    border: 1px solid var(--color-accent-line);
+                    display: grid;
+                    place-items: center;
+                    font-size: 20px;
+                  "
+                >
+                  🗑
+                </div>
+                <div style="flex: 1">
+                  <h2
+                    style="
+                      font-family: var(--font-serif);
+                      font-weight: 600;
+                      font-size: 24px;
+                      color: var(--color-text);
+                      margin: 0;
+                    "
+                  >
+                    {{ sr.del.heading }}
+                  </h2>
+                  <p
+                    style="
+                      font-family: var(--font-sans);
+                      font-size: 14px;
+                      color: var(--color-text-faint);
+                      margin: 4px 0 0;
+                    "
+                  >
+                    This can’t be undone.
+                  </p>
+                </div>
+                <button
+                  onClick="{{ sr.del.onClose }}"
+                  style="
+                    flex: 0 0 auto;
+                    display: grid;
+                    place-items: center;
+                    width: 34px;
+                    height: 34px;
+                    background: transparent;
+                    border: none;
+                    border-radius: 8px;
+                    color: var(--color-text-faint);
+                    cursor: pointer;
+                    font-size: 16px;
+                  "
+                  style-hover="background:var(--color-surface-3);color:var(--color-text-dim)"
+                >
+                  ✕
+                </button>
+              </div>
+            </div>
+
+            <div
+              style="
+                padding: 22px 28px 28px;
+                display: flex;
+                flex-direction: column;
+                gap: 20px;
+              "
+            >
+              <div
+                style="
+                  display: grid;
+                  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+                  gap: 12px;
+                "
+              >
+                <div>
+                  <div
+                    style="
+                      font-family: var(--font-sans);
+                      font-size: 12px;
+                      font-weight: 700;
+                      letter-spacing: 0.9px;
+                      text-transform: uppercase;
+                      color: var(--color-danger);
+                      margin-bottom: 8px;
+                    "
+                  >
+                    What goes
+                  </div>
+                  <sc-for
+                    list="{{ sr.del.removed }}"
+                    as="x"
+                    hint-placeholder-count="3"
+                  >
+                    <div
+                      style="
+                        display: flex;
+                        gap: 8px;
+                        font-family: var(--font-sans);
+                        font-size: 14px;
+                        line-height: 1.45;
+                        color: var(--color-text);
+                        margin-bottom: 4px;
+                      "
+                    >
+                      <span style="color: var(--color-danger)">✕</span>{{ x }}
+                    </div>
+                  </sc-for>
+                </div>
+                <div>
+                  <div
+                    style="
+                      font-family: var(--font-sans);
+                      font-size: 12px;
+                      font-weight: 700;
+                      letter-spacing: 0.9px;
+                      text-transform: uppercase;
+                      color: var(--color-text-faint);
+                      margin-bottom: 8px;
+                    "
+                  >
+                    What stays
+                  </div>
+                  <sc-for
+                    list="{{ sr.del.kept }}"
+                    as="x"
+                    hint-placeholder-count="2"
+                  >
+                    <div
+                      style="
+                        display: flex;
+                        gap: 8px;
+                        font-family: var(--font-sans);
+                        font-size: 14px;
+                        line-height: 1.45;
+                        color: var(--color-text-dim);
+                        margin-bottom: 4px;
+                      "
+                    >
+                      <span style="color: var(--color-success)">✓</span>{{ x }}
+                    </div>
+                  </sc-for>
+                  <sc-if
+                    value="{{ sr.del.keptNone }}"
+                    hint-placeholder-val="{{ false }}"
+                  >
+                    <div
+                      style="
+                        font-family: var(--font-sans);
+                        font-size: 14px;
+                        color: var(--color-text-faint);
+                      "
+                    >
+                      Nothing
+                    </div>
+                  </sc-if>
+                </div>
+              </div>
+              <div
+                style="
+                  display: flex;
+                  align-items: center;
+                  gap: 12px;
+                  margin-top: 4px;
+                "
+              >
+                <dc-import
+                  name="prim.Button"
+                  label="{{ sr.del.deleteLabel }}"
+                  variant="danger"
+                  size="md"
+                  icon="none"
+                  disabled="{{ sr.del.deleting }}"
+                  on-click="{{ sr.del.onConfirm }}"
+                  hint-size="160px,50px"
+                ></dc-import>
+                <dc-import
+                  name="prim.Button"
+                  label="Cancel"
+                  variant="secondary"
+                  size="md"
+                  icon="none"
+                  on-click="{{ sr.del.onClose }}"
+                  hint-size="110px,50px"
+                ></dc-import>
+              </div>
+            </div>
+          </div>
+        </div>
+      </sc-if>
+    </x-dc>
+    <script
+      type="text/x-dc"
+      data-dc-script
+      data-props='{"$preview":{"width":1280,"height":860},"sr":{"editor":null,"tsType":"SeriesPageModel"}}'
+    ></script>
+  </body>
+</html>

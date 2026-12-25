@@ -1,0 +1,1263 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script src="./support.js"></script>
+  </head>
+  <body>
+    <x-dc>
+      <helmet>
+        <link rel="stylesheet" href="tokens.css" />
+      </helmet>
+      <div
+        data-screen-label="TMDB Sync"
+        style="height: 100%; overflow-y: auto; background: var(--color-bg-2)"
+      >
+        <div
+          style="
+            max-width: 880px;
+            margin: 0 auto;
+            padding: var(--space-6) var(--space-6) var(--space-8);
+          "
+        >
+          <div
+            style="
+              display: flex;
+              align-items: center;
+              gap: 16px;
+              margin-bottom: 6px;
+            "
+          >
+            <dc-import
+              name="prim.IconButton"
+              icon="back"
+              variant="outline"
+              size="42"
+              title="Back"
+              on-click="{{ en.onBack }}"
+              hint-size="42px,42px"
+            ></dc-import>
+            <h1
+              style="
+                font-family: var(--font-serif);
+                font-weight: 600;
+                font-size: 30px;
+                color: var(--color-text);
+                margin: 0;
+                flex: 1;
+              "
+            >
+              Sync with TMDB
+            </h1>
+            <span style="{{ en.keyBadgeStyle }}">{{ en.keyBadgeLabel }}</span>
+          </div>
+          <p
+            style="
+              font-family: var(--font-sans);
+              font-size: 15px;
+              color: var(--color-text-faint);
+              margin: 0 0 28px 58px;
+            "
+          >
+            Fetch synopses, artwork, and credits for movies already in your
+            library. Your own ratings and watched marks are never touched.
+          </p>
+
+          <!-- ============================ SETUP ============================ -->
+          <sc-if value="{{ en.setup }}" hint-placeholder-val="{{ true }}">
+            <div style="display: flex; flex-direction: column; gap: 20px">
+              <sc-if
+                value="{{ en.offline }}"
+                hint-placeholder-val="{{ false }}"
+              >
+                <div
+                  style="
+                    display: flex;
+                    align-items: flex-start;
+                    gap: 14px;
+                    padding: 16px 18px;
+                    background: rgba(201, 122, 106, 0.1);
+                    border: 1px solid rgba(201, 122, 106, 0.32);
+                    border-radius: var(--radius-md);
+                  "
+                >
+                  <span style="flex: 0 0 auto; color: #c97a6a; margin-top: 1px"
+                    ><svg
+                      width="20"
+                      height="20"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                    >
+                      <path
+                        d="M12 3a9 9 0 100 18 9 9 0 000-18zM12 8v5M12 16.5v.5"
+                        stroke="currentColor"
+                        stroke-width="1.8"
+                        stroke-linecap="round"
+                      /></svg
+                  ></span>
+                  <div style="flex: 1">
+                    <div
+                      style="
+                        font-family: var(--font-sans);
+                        font-size: 15px;
+                        font-weight: 600;
+                        color: var(--color-text);
+                      "
+                    >
+                      No internet connection
+                    </div>
+                    <div
+                      style="
+                        font-family: var(--font-sans);
+                        font-size: 13px;
+                        color: var(--color-text-dim);
+                        margin-top: 3px;
+                      "
+                    >
+                      FamilyFlix works fine offline. This is the one feature
+                      that needs the network. Everything already in your library
+                      stays available.
+                    </div>
+                  </div>
+                  <div style="flex: 0 0 auto">
+                    <dc-import
+                      name="prim.Button"
+                      label="Retry"
+                      variant="secondary"
+                      size="md"
+                      icon="none"
+                      on-click="{{ en.onRetry }}"
+                      hint-size="100px,50px"
+                    ></dc-import>
+                  </div>
+                </div>
+              </sc-if>
+
+              <sc-if
+                value="{{ en.needsKey }}"
+                hint-placeholder-val="{{ false }}"
+              >
+                <div
+                  style="
+                    display: flex;
+                    align-items: center;
+                    gap: 14px;
+                    padding: 16px 18px;
+                    background: var(--color-accent-soft);
+                    border: 1px solid var(--color-accent-line);
+                    border-radius: var(--radius-md);
+                  "
+                >
+                  <div style="flex: 1">
+                    <div
+                      style="
+                        font-family: var(--font-sans);
+                        font-size: 15px;
+                        font-weight: 600;
+                        color: var(--color-text);
+                      "
+                    >
+                      A TMDB API key is needed first
+                    </div>
+                    <div
+                      style="
+                        font-family: var(--font-sans);
+                        font-size: 13px;
+                        color: var(--color-text-dim);
+                        margin-top: 3px;
+                      "
+                    >
+                      It’s free and takes a minute. Paste it under Settings →
+                      Network, and it stays on this machine.
+                    </div>
+                  </div>
+                  <div style="flex: 0 0 auto">
+                    <dc-import
+                      name="prim.Button"
+                      label="Open Network settings"
+                      variant="primary"
+                      size="md"
+                      icon="none"
+                      on-click="{{ en.onOpenKeySettings }}"
+                      hint-size="210px,50px"
+                    ></dc-import>
+                  </div>
+                </div>
+              </sc-if>
+
+              <!-- scope — a single-title run draws one card alone: Just this movie from a
+                   film's ⋯ menu, Just this series from a series', its line the title. Arriving
+                   from a run (?added=), a third card, Just what was added, chosen (log 54). -->
+              <div>
+                <div
+                  style="
+                    font-family: var(--font-sans);
+                    font-size: 12px;
+                    font-weight: 700;
+                    letter-spacing: 0.9px;
+                    text-transform: uppercase;
+                    color: var(--color-text-faint);
+                    margin: 0 0 12px 2px;
+                  "
+                >
+                  What to sync
+                </div>
+                <div style="display: flex; gap: 12px; flex-wrap: wrap">
+                  <sc-for
+                    list="{{ en.scopes }}"
+                    as="sp"
+                    hint-placeholder-count="2"
+                  >
+                    <button
+                      onClick="{{ sp.onSelect }}"
+                      style="{{ sp.cardStyle }}"
+                    >
+                      <span
+                        style="display: flex; align-items: center; gap: 10px"
+                      >
+                        <span style="{{ sp.dotStyle }}"></span>
+                        <span
+                          style="
+                            font-family: var(--font-sans);
+                            font-size: 15px;
+                            font-weight: 600;
+                            color: var(--color-text);
+                          "
+                          >{{ sp.label }}</span
+                        >
+                      </span>
+                      <span
+                        style="
+                          display: block;
+                          font-family: var(--font-sans);
+                          font-size: 13px;
+                          color: var(--color-text-faint);
+                          margin: 6px 0 0 28px;
+                        "
+                        >{{ sp.desc }}</span
+                      >
+                    </button>
+                  </sc-for>
+                </div>
+              </div>
+
+              <!-- Pick titles (step 67): the Library tree in pick mode, under the cards. Mounted only
+                   with the scope chosen; its pick is held by the run model, so it survives a
+                   switch of scope and a trip to Manage library. -->
+              <sc-if
+                value="{{ en.pickScope }}"
+                hint-placeholder-val="{{ false }}"
+              >
+                <div>
+                  <dc-import
+                    name="feat.LibraryTree"
+                    mode="pick"
+                    height="440"
+                    seed="{{ en.pickSeed }}"
+                    on-selection="{{ en.onPicked }}"
+                    hint-size="100%,520px"
+                  ></dc-import>
+                </div>
+              </sc-if>
+
+              <!-- fields -->
+              <div>
+                <div
+                  style="
+                    font-family: var(--font-sans);
+                    font-size: 12px;
+                    font-weight: 700;
+                    letter-spacing: 0.9px;
+                    text-transform: uppercase;
+                    color: var(--color-text-faint);
+                    margin: 0 0 12px 2px;
+                  "
+                >
+                  Fields to fill
+                </div>
+                <div style="display: flex; flex-wrap: wrap; gap: 9px">
+                  <sc-for
+                    list="{{ en.fields }}"
+                    as="f"
+                    hint-placeholder-count="8"
+                  >
+                    <dc-import
+                      name="prim.Chip"
+                      label="{{ f.label }}"
+                      selected="{{ f.on }}"
+                      on-click="{{ f.toggle }}"
+                      hint-size="96px,38px"
+                    ></dc-import>
+                  </sc-for>
+                </div>
+                <div
+                  style="
+                    display: flex;
+                    align-items: center;
+                    gap: 8px;
+                    font-family: var(--font-sans);
+                    font-size: 13px;
+                    color: var(--color-text-faint);
+                    margin-top: 12px;
+                  "
+                >
+                  <!-- A full StarIcon (log 83), 13px, in the accent. -->
+                  <svg
+                    width="13"
+                    height="13"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    aria-hidden="true"
+                    style="flex: 0 0 auto; color: var(--color-accent)"
+                  >
+                    <path
+                      d="M12 0.59L14.83 9.31L24 9.31L16.58 14.69L19.42 23.41L12 18.02L4.58 23.41L7.42 14.69L0 9.31L9.17 9.31Z"
+                      fill="currentColor"
+                    ></path></svg
+                  >Your household rating is yours. TMDB’s score is stored beside
+                  it, never over it.
+                </div>
+                <div
+                  style="
+                    font-family: var(--font-sans);
+                    font-size: 13px;
+                    color: var(--color-text-faint);
+                    margin-top: 6px;
+                    line-height: 1.5;
+                    text-wrap: pretty;
+                  "
+                >
+                  Series get the same fields at show level, plus episode titles,
+                  air dates, and stills for every season found on disk.
+                </div>
+              </div>
+
+              <!-- where it is written -->
+              <div>
+                <div
+                  style="
+                    font-family: var(--font-sans);
+                    font-size: 12px;
+                    font-weight: 700;
+                    letter-spacing: 0.9px;
+                    text-transform: uppercase;
+                    color: var(--color-text-faint);
+                    margin: 0 0 12px 2px;
+                  "
+                >
+                  Where it is saved
+                </div>
+                <div
+                  style="
+                    background: var(--color-surface);
+                    border: 1px solid var(--color-border-soft);
+                    border-radius: var(--radius-md);
+                    overflow: hidden;
+                  "
+                >
+                  <div
+                    style="
+                      display: flex;
+                      align-items: center;
+                      gap: 14px;
+                      padding: 16px 18px;
+                    "
+                  >
+                    <span
+                      style="
+                        flex: 0 0 auto;
+                        display: grid;
+                        place-items: center;
+                        width: 38px;
+                        height: 38px;
+                        border-radius: 9px;
+                        background: var(--color-surface-3);
+                        color: var(--color-text-dim);
+                      "
+                      ><svg
+                        width="19"
+                        height="19"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                      >
+                        <ellipse
+                          cx="12"
+                          cy="6"
+                          rx="7"
+                          ry="3"
+                          stroke="currentColor"
+                          stroke-width="1.7"
+                        />
+                        <path
+                          d="M5 6v12c0 1.66 3.13 3 7 3s7-1.34 7-3V6"
+                          stroke="currentColor"
+                          stroke-width="1.7"
+                        />
+                        <path
+                          d="M5 12c0 1.66 3.13 3 7 3s7-1.34 7-3"
+                          stroke="currentColor"
+                          stroke-width="1.7"
+                        /></svg
+                    ></span>
+                    <div style="flex: 1">
+                      <div
+                        style="
+                          font-family: var(--font-sans);
+                          font-size: 15px;
+                          font-weight: 600;
+                          color: var(--color-text);
+                        "
+                      >
+                        Your library
+                      </div>
+                      <div
+                        style="
+                          font-family: var(--font-sans);
+                          font-size: 13px;
+                          color: var(--color-text-faint);
+                          margin-top: 2px;
+                        "
+                      >
+                        Always. This is what the app reads from.
+                      </div>
+                    </div>
+                    <span
+                      style="
+                        font-family: var(--font-sans);
+                        font-size: 12px;
+                        font-weight: 600;
+                        color: var(--color-text-faint);
+                        background: var(--color-surface-3);
+                        border: 1px solid var(--color-border);
+                        padding: 4px 11px;
+                        border-radius: var(--radius-pill);
+                      "
+                      >Required</span
+                    >
+                  </div>
+                  <div
+                    style="height: 1px; background: var(--color-border-soft)"
+                  ></div>
+                  <!-- log 58: the Write target toggles are gone. The Layout fill and the
+                       Library sheet are not a choice, so the row is marked Always. -->
+                  <div
+                    style="
+                      display: flex;
+                      align-items: center;
+                      gap: 14px;
+                      padding: 16px 18px;
+                    "
+                  >
+                    <span
+                      style="
+                        flex: 0 0 auto;
+                        display: grid;
+                        place-items: center;
+                        width: 38px;
+                        height: 38px;
+                        border-radius: 9px;
+                        background: var(--color-surface-3);
+                        color: var(--color-text-dim);
+                      "
+                      ><svg
+                        width="19"
+                        height="19"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                      >
+                        <path
+                          d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"
+                          stroke="currentColor"
+                          stroke-width="1.7"
+                          stroke-linejoin="round"
+                        /></svg
+                    ></span>
+                    <div style="flex: 1; min-width: 0">
+                      <div
+                        style="
+                          font-family: var(--font-sans);
+                          font-size: 15px;
+                          font-weight: 600;
+                          color: var(--color-text);
+                        "
+                      >
+                        Your library folders
+                      </div>
+                      <div
+                        style="
+                          font-family: var(--font-mono);
+                          font-size: 12px;
+                          color: var(--color-text-faint);
+                          margin-top: 3px;
+                          overflow: hidden;
+                          text-overflow: ellipsis;
+                          white-space: nowrap;
+                        "
+                      >
+                        <!-- One library folder: its path. Several: "<title folder>\Images in each library folder" -->
+                        {{ en.layoutPath }}
+                      </div>
+                    </div>
+                    <span
+                      style="
+                        font-family: var(--font-sans);
+                        font-size: 12px;
+                        font-weight: 600;
+                        color: var(--color-text-faint);
+                        background: var(--color-surface-3);
+                        border: 1px solid var(--color-border);
+                        padding: 4px 11px;
+                        border-radius: var(--radius-pill);
+                      "
+                      >Always</span
+                    >
+                  </div>
+                </div>
+                <div
+                  style="
+                    font-family: var(--font-sans);
+                    font-size: 13px;
+                    color: var(--color-text-faint);
+                    margin: 10px 0 0 2px;
+                    line-height: 1.5;
+                    text-wrap: pretty;
+                  "
+                >
+                  Art goes into each title folder's
+                  <span
+                    style="
+                      font-family: var(--font-mono);
+                      color: var(--color-text-dim);
+                    "
+                    >Images</span
+                  >
+                  folder, only where there isn’t one already: nothing of yours
+                  is ever replaced. The sheet in
+                  <span
+                    style="
+                      font-family: var(--font-mono);
+                      color: var(--color-text-dim);
+                    "
+                    >_meta</span
+                  >
+                  is FamilyFlix’s own and is kept up to date.
+                </div>
+              </div>
+
+              <div
+                style="
+                  display: flex;
+                  align-items: center;
+                  gap: 14px;
+                  margin-top: 4px;
+                "
+              >
+                <dc-import
+                  name="prim.Button"
+                  label="{{ en.startLabel }}"
+                  variant="{{ en.startVariant }}"
+                  size="md"
+                  icon="none"
+                  on-click="{{ en.onStart }}"
+                  hint-size="190px,50px"
+                ></dc-import>
+                <span
+                  style="
+                    font-family: var(--font-sans);
+                    font-size: 13px;
+                    color: var(--color-text-faint);
+                  "
+                  >{{ en.estimateLabel }}</span
+                >
+              </div>
+            </div>
+          </sc-if>
+
+          <!-- ============================ RUNNING ============================ -->
+          <sc-if value="{{ en.running }}" hint-placeholder-val="{{ false }}">
+            <div
+              style="
+                background: var(--color-surface);
+                border: 1px solid var(--color-border-soft);
+                border-radius: var(--radius-md);
+                padding: 24px;
+              "
+            >
+              <div
+                style="
+                  display: flex;
+                  align-items: baseline;
+                  justify-content: space-between;
+                  gap: 16px;
+                  margin-bottom: 6px;
+                "
+              >
+                <div
+                  style="
+                    font-family: var(--font-serif);
+                    font-size: 22px;
+                    font-weight: 600;
+                    color: var(--color-text);
+                  "
+                >
+                  {{ en.headline }}
+                </div>
+                <div
+                  style="
+                    font-family: var(--font-mono);
+                    font-size: 13px;
+                    color: var(--color-text-faint);
+                  "
+                >
+                  {{ en.elapsedLabel }}
+                </div>
+              </div>
+              <div
+                style="
+                  font-family: var(--font-sans);
+                  font-size: 14px;
+                  color: var(--color-text-dim);
+                  margin-bottom: 16px;
+                "
+              >
+                {{ en.statLine }}
+              </div>
+              <dc-import
+                name="prim.ProgressBar"
+                percent="{{ en.percent }}"
+                indeterminate="{{ en.indeterminate }}"
+                hint-size="100%,8px"
+              ></dc-import>
+              <div
+                style="
+                  display: flex;
+                  align-items: center;
+                  justify-content: space-between;
+                  gap: 16px;
+                  margin-top: 12px;
+                "
+              >
+                <div
+                  style="
+                    font-family: var(--font-mono);
+                    font-size: 12px;
+                    color: var(--color-text-faint);
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                    white-space: nowrap;
+                  "
+                >
+                  {{ en.currentItem }}
+                </div>
+                <div
+                  style="
+                    flex: 0 0 auto;
+                    font-family: var(--font-sans);
+                    font-size: 13px;
+                    color: var(--color-text-faint);
+                  "
+                >
+                  {{ en.etaLabel }}
+                </div>
+              </div>
+              <div style="margin-top: 20px">
+                <dc-import
+                  name="mol.LogConsole"
+                  lines="{{ en.log }}"
+                  max-height="260"
+                  hint-size="100%,260px"
+                ></dc-import>
+              </div>
+              <div style="display: flex; gap: 12px; margin-top: 20px">
+                <dc-import
+                  name="prim.Button"
+                  label="Stop"
+                  variant="secondary"
+                  size="md"
+                  icon="none"
+                  on-click="{{ en.onCancel }}"
+                  hint-size="100px,46px"
+                ></dc-import>
+                <span style="flex: 1"></span>
+                <span
+                  style="
+                    font-family: var(--font-sans);
+                    font-size: 13px;
+                    color: var(--color-text-faint);
+                    align-self: center;
+                  "
+                  >Anything already fetched is kept.</span
+                >
+              </div>
+            </div>
+          </sc-if>
+
+          <!-- ============================ REVIEW ============================ -->
+          <sc-if value="{{ en.review }}" hint-placeholder-val="{{ false }}">
+            <div style="display: flex; flex-direction: column; gap: 20px">
+              <div style="display: flex; gap: 12px; flex-wrap: wrap">
+                <div
+                  style="
+                    flex: 1;
+                    min-width: 190px;
+                    background: var(--color-surface);
+                    border: 1px solid var(--color-border-soft);
+                    border-radius: var(--radius-md);
+                    padding: 18px;
+                  "
+                >
+                  <div
+                    style="
+                      font-family: var(--font-serif);
+                      font-size: 30px;
+                      font-weight: 600;
+                      color: var(--color-accent);
+                    "
+                  >
+                    {{ en.matched }}
+                  </div>
+                  <div
+                    style="
+                      font-family: var(--font-sans);
+                      font-size: 14px;
+                      color: var(--color-text-dim);
+                      margin-top: 2px;
+                    "
+                  >
+                    movies enriched
+                  </div>
+                </div>
+                <div
+                  style="
+                    flex: 1;
+                    min-width: 190px;
+                    background: var(--color-surface);
+                    border: 1px solid var(--color-border-soft);
+                    border-radius: var(--radius-md);
+                    padding: 18px;
+                  "
+                >
+                  <div
+                    style="
+                      font-family: var(--font-serif);
+                      font-size: 30px;
+                      font-weight: 600;
+                      color: var(--color-text);
+                    "
+                  >
+                    {{ en.pendingCount }}
+                  </div>
+                  <div
+                    style="
+                      font-family: var(--font-sans);
+                      font-size: 14px;
+                      color: var(--color-text-dim);
+                      margin-top: 2px;
+                    "
+                  >
+                    need your decision
+                  </div>
+                </div>
+              </div>
+
+              <!-- The Seasons section: a single-series Sync only, above the Decision rows and on
+                   All done too. One Season choice per Season on disk — S02 over its held Season
+                   poster, else the gradient — then up to ten TMDB posters beside it, the season's own
+                   and then the series' marked Series poster: CandidatePicker's face with no score. A
+                   press stores that image as the season's poster, replacing the held one. -->
+              <sc-if
+                value="{{ en.hasSeasons }}"
+                hint-placeholder-val="{{ false }}"
+              >
+                <div role="group" aria-labelledby="en-seasons-heading">
+                  <div
+                    id="en-seasons-heading"
+                    style="{{ en.groupHeadingStyle }}"
+                  >
+                    Seasons
+                  </div>
+                  <div style="display: flex; flex-direction: column; gap: 12px">
+                    <sc-for
+                      list="{{ en.seasons }}"
+                      as="sn"
+                      hint-placeholder-count="2"
+                    >
+                      <div
+                        style="
+                          background: var(--color-surface);
+                          border: 1px solid var(--color-border-soft);
+                          border-radius: var(--radius-md);
+                          padding: 18px;
+                        "
+                      >
+                        <div
+                          role="group"
+                          aria-label="{{ sn.pickerLabel }}"
+                          style="
+                            display: flex;
+                            gap: 12px;
+                            align-items: flex-start;
+                            overflow-x: auto;
+                            padding: 2px 2px 4px;
+                          "
+                        >
+                          <div style="flex: 0 0 auto; width: 112px">
+                            <div style="{{ sn.heldStyle }}">
+                              <span
+                                style="
+                                  position: absolute;
+                                  left: 10px;
+                                  bottom: 8px;
+                                  font-family: var(--font-serif);
+                                  font-size: 24px;
+                                  font-weight: 700;
+                                  color: #fff;
+                                  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.55);
+                                "
+                                >{{ sn.label }}</span
+                              >
+                            </div>
+                            <span
+                              style="
+                                display: block;
+                                font-family: var(--font-sans);
+                                font-size: 12px;
+                                color: var(--color-text-faint);
+                                margin-top: 8px;
+                              "
+                              >{{ sn.heldCaption }}</span
+                            >
+                          </div>
+                          <div
+                            aria-hidden="true"
+                            style="
+                              flex: 0 0 1px;
+                              align-self: stretch;
+                              background: var(--color-border-soft);
+                            "
+                          ></div>
+                          <sc-for
+                            list="{{ sn.choices }}"
+                            as="ch"
+                            hint-placeholder-count="4"
+                          >
+                            <button
+                              onClick="{{ ch.onPick }}"
+                              aria-label="{{ ch.name }}"
+                              aria-pressed="{{ ch.pressed }}"
+                              style="{{ ch.cardStyle }}"
+                              style-hover="border-color:var(--color-accent-line);background:var(--color-surface-3)"
+                              style-focus-visible="outline:none;box-shadow:0 0 0 3px var(--color-focus-ring)"
+                            >
+                              <span style="{{ ch.posterStyle }}"></span>
+                              <sc-if
+                                value="{{ ch.isSeries }}"
+                                hint-placeholder-val="{{ false }}"
+                              >
+                                <span
+                                  style="
+                                    display: inline-block;
+                                    margin-top: 8px;
+                                    font-family: var(--font-sans);
+                                    font-size: 11px;
+                                    font-weight: 700;
+                                    letter-spacing: 0.3px;
+                                    padding: 3px 8px;
+                                    border-radius: var(--radius-pill);
+                                    color: var(--color-text-faint);
+                                    background: var(--color-surface-3);
+                                  "
+                                  >Series poster</span
+                                >
+                              </sc-if>
+                            </button>
+                          </sc-for>
+                        </div>
+                        <!-- The Poster refusal (log 75): a refused press, its Busy phase back to idle,
+                             draws this line under the picker, no choice pressed and the held caption
+                             kept, until that season's next press. Another season's card is untouched. -->
+                        <sc-if
+                          value="{{ sn.refused }}"
+                          hint-placeholder-val="{{ false }}"
+                        >
+                          <div
+                            role="status"
+                            style="
+                              font-family: var(--font-sans);
+                              font-size: 13px;
+                              color: var(--color-danger);
+                              line-height: 1.5;
+                              margin-top: 10px;
+                            "
+                          >
+                            That poster wasn’t saved. Try again.
+                          </div>
+                        </sc-if>
+                      </div>
+                    </sc-for>
+                  </div>
+                </div>
+              </sc-if>
+
+              <sc-if
+                value="{{ en.allResolved }}"
+                hint-placeholder-val="{{ false }}"
+              >
+                <div
+                  style="
+                    background: var(--color-surface);
+                    border: 1px solid var(--color-border-soft);
+                    border-radius: var(--radius-md);
+                    padding: 26px;
+                    text-align: center;
+                  "
+                >
+                  <div
+                    style="
+                      font-family: var(--font-serif);
+                      font-size: 21px;
+                      font-weight: 600;
+                      color: var(--color-text);
+                    "
+                  >
+                    All done
+                  </div>
+                  <div
+                    style="
+                      font-family: var(--font-sans);
+                      font-size: 14px;
+                      color: var(--color-text-dim);
+                      margin: 6px 0 4px;
+                      text-wrap: pretty;
+                    "
+                  >
+                    {{ en.writtenSummary }}
+                  </div>
+                </div>
+              </sc-if>
+
+              <sc-if
+                value="{{ en.hasPending }}"
+                hint-placeholder-val="{{ true }}"
+              >
+                <!-- The Kind filter, as the Import review's: All N, then ambiguous, missing and
+                     conflict with their counts, drawn only with two kinds or more; Skip all beside a
+                     chosen kind. Filtered, never grouped: a Sync raises one Decision per title. -->
+                <sc-if
+                  value="{{ en.hasKindFilter }}"
+                  hint-placeholder-val="{{ true }}"
+                >
+                  <div
+                    style="
+                      display: flex;
+                      align-items: center;
+                      gap: 12px;
+                      flex-wrap: wrap;
+                      margin-bottom: 14px;
+                    "
+                  >
+                    <!-- The track scrolls sideways rather than wrapping when every kind is held. -->
+                    <div
+                      style="min-width: 0; max-width: 100%; overflow-x: auto"
+                    >
+                      <dc-import
+                        name="mol.PillTabs"
+                        label="Decision kinds"
+                        options="{{ en.kindOptions }}"
+                        value="{{ en.kind }}"
+                        on-change="{{ en.onKind }}"
+                        hint-size="380px,48px"
+                      ></dc-import>
+                    </div>
+                    <div
+                      style="flex: 1; display: flex; justify-content: flex-end"
+                    >
+                      <sc-if
+                        value="{{ en.hasSkipKind }}"
+                        hint-placeholder-val="{{ false }}"
+                      >
+                        <dc-import
+                          name="prim.Button"
+                          label="Skip all"
+                          variant="ghost"
+                          size="md"
+                          icon="none"
+                          on-click="{{ en.onSkipKind }}"
+                          hint-size="106px,50px"
+                        ></dc-import>
+                      </sc-if>
+                    </div>
+                  </div>
+                </sc-if>
+                <div style="display: flex; flex-direction: column; gap: 14px">
+                  <sc-for
+                    list="{{ en.shownPending }}"
+                    as="r"
+                    hint-placeholder-count="3"
+                  >
+                    <div
+                      style="
+                        background: var(--color-surface);
+                        border: 1px solid var(--color-border-soft);
+                        border-radius: var(--radius-md);
+                        padding: 18px;
+                      "
+                    >
+                      <div
+                        style="
+                          display: flex;
+                          align-items: flex-start;
+                          gap: 14px;
+                        "
+                      >
+                        <span style="{{ r.dotStyle }}"></span>
+                        <div style="flex: 1; min-width: 0">
+                          <div
+                            style="
+                              font-family: var(--font-sans);
+                              font-size: 16px;
+                              font-weight: 600;
+                              color: var(--color-text);
+                            "
+                          >
+                            {{ r.title }}
+                          </div>
+                          <div
+                            style="
+                              font-family: var(--font-sans);
+                              font-size: 13px;
+                              color: var(--color-text-faint);
+                              margin-top: 2px;
+                            "
+                          >
+                            {{ r.reason }}
+                          </div>
+                          <div
+                            style="
+                              font-family: var(--font-mono);
+                              font-size: 12px;
+                              color: var(--color-text-faint);
+                              margin-top: 4px;
+                              overflow: hidden;
+                              text-overflow: ellipsis;
+                              white-space: nowrap;
+                            "
+                          >
+                            {{ r.path }}
+                          </div>
+                        </div>
+                        <div style="flex: 0 0 auto">
+                          <dc-import
+                            name="prim.Button"
+                            label="Skip"
+                            variant="ghost"
+                            size="md"
+                            icon="none"
+                            on-click="{{ r.onSkip }}"
+                            hint-size="86px,50px"
+                          ></dc-import>
+                        </div>
+                      </div>
+
+                      <!-- ambiguous: poster picker -->
+                      <sc-if
+                        value="{{ r.isAmbiguous }}"
+                        hint-placeholder-val="{{ true }}"
+                      >
+                        <div
+                          style="
+                            display: flex;
+                            gap: 12px;
+                            overflow-x: auto;
+                            padding: 16px 2px 4px;
+                            margin-top: 6px;
+                          "
+                        >
+                          <sc-for
+                            list="{{ r.candidates }}"
+                            as="c"
+                            hint-placeholder-count="3"
+                          >
+                            <button
+                              onClick="{{ c.onPick }}"
+                              style="{{ c.cardStyle }}"
+                            >
+                              <span style="{{ c.posterStyle }}"></span>
+                              <span
+                                style="
+                                  display: block;
+                                  font-family: var(--font-sans);
+                                  font-size: 13px;
+                                  font-weight: 600;
+                                  color: var(--color-text);
+                                  margin-top: 9px;
+                                  line-height: 1.3;
+                                "
+                                >{{ c.title }}</span
+                              >
+                              <span
+                                style="
+                                  display: block;
+                                  font-family: var(--font-sans);
+                                  font-size: 12px;
+                                  color: var(--color-text-faint);
+                                  margin-top: 2px;
+                                "
+                                >{{ c.meta }}</span
+                              >
+                              <span style="{{ c.scoreStyle }}"
+                                >{{ c.scoreLabel }}</span
+                              >
+                            </button>
+                          </sc-for>
+                          <button
+                            onClick="{{ r.onSearch }}"
+                            style="
+                              flex: 0 0 auto;
+                              width: 132px;
+                              display: grid;
+                              place-items: center;
+                              gap: 8px;
+                              padding: 16px 10px;
+                              background: transparent;
+                              border: 1px dashed var(--color-border);
+                              border-radius: var(--radius-md);
+                              color: var(--color-text-faint);
+                              cursor: pointer;
+                              font-family: var(--font-sans);
+                              font-size: 13px;
+                            "
+                            style-hover="border-color:var(--color-accent-line);color:var(--color-text-dim)"
+                          >
+                            <svg
+                              width="20"
+                              height="20"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                            >
+                              <circle
+                                cx="11"
+                                cy="11"
+                                r="6.5"
+                                stroke="currentColor"
+                                stroke-width="1.8"
+                              />
+                              <path
+                                d="M16 16l4 4"
+                                stroke="currentColor"
+                                stroke-width="1.8"
+                                stroke-linecap="round"
+                              />
+                            </svg>
+                            Search by title
+                          </button>
+                        </div>
+                      </sc-if>
+
+                      <!-- not found: manual search -->
+                      <sc-if
+                        value="{{ r.isMissing }}"
+                        hint-placeholder-val="{{ false }}"
+                      >
+                        <div
+                          style="
+                            display: flex;
+                            gap: 10px;
+                            align-items: center;
+                            margin-top: 14px;
+                          "
+                        >
+                          <input
+                            value="{{ r.query }}"
+                            onInput="{{ r.onQuery }}"
+                            placeholder="Search TMDB by title and year"
+                            style="
+                              flex: 1;
+                              height: 44px;
+                              padding: 0 14px;
+                              background: var(--color-bg-2);
+                              border: 1px solid var(--color-border);
+                              border-radius: 9px;
+                              color: var(--color-text);
+                              font-family: var(--font-sans);
+                              font-size: 15px;
+                              outline: none;
+                            "
+                          />
+                          <dc-import
+                            name="prim.Button"
+                            label="Search"
+                            variant="secondary"
+                            size="md"
+                            icon="none"
+                            on-click="{{ r.onSearch }}"
+                            hint-size="110px,50px"
+                          ></dc-import>
+                        </div>
+                        <!-- The Title fix, said before the pick: a pick from a missing or
+                             ambiguous row makes TMDB's title the title's own. The same caption
+                             sits under the box an ambiguous row opens with Search by title. -->
+                        <div
+                          style="
+                            font-family: var(--font-sans);
+                            font-size: 13px;
+                            color: var(--color-text-faint);
+                            margin-top: 8px;
+                          "
+                        >
+                          Try another title. The one you pick becomes its title.
+                        </div>
+                      </sc-if>
+
+                      <!-- conflict: field-by-field, the shared mol.FieldDiff as Yours | TMDB -->
+                      <sc-if
+                        value="{{ r.isConflict }}"
+                        hint-placeholder-val="{{ false }}"
+                      >
+                        <dc-import
+                          name="mol.FieldDiff"
+                          rows="{{ r.diffRows }}"
+                          theirs-label="TMDB"
+                          on-apply="{{ r.onApply }}"
+                          on-keep-all="{{ r.onKeepAll }}"
+                          hint-size="100%,260px"
+                        ></dc-import>
+                      </sc-if>
+                    </div>
+                  </sc-for>
+                </div>
+              </sc-if>
+
+              <div style="display: flex; gap: 12px; align-items: center">
+                <dc-import
+                  name="prim.Button"
+                  label="{{ en.finishLabel }}"
+                  variant="primary"
+                  size="md"
+                  icon="none"
+                  on-click="{{ en.onFinish }}"
+                  hint-size="150px,50px"
+                ></dc-import>
+                <dc-import
+                  name="prim.Button"
+                  label="Sync again"
+                  variant="ghost"
+                  size="md"
+                  icon="none"
+                  on-click="{{ en.onAgain }}"
+                  hint-size="120px,50px"
+                ></dc-import>
+              </div>
+            </div>
+          </sc-if>
+        </div>
+      </div>
+    </x-dc>
+    <script
+      type="text/x-dc"
+      data-dc-script
+      data-props='{"$preview":{"width":980,"height":820},"en":{"editor":null,"tsType":"EnrichmentModel"}}'
+    ></script>
+  </body>
+</html>

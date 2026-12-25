@@ -1,0 +1,120 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script src="./support.js"></script>
+  </head>
+  <body>
+    <x-dc>
+      <helmet>
+        <link rel="stylesheet" href="tokens.css" />
+      </helmet>
+      <!-- Playlist item row (Playlists, step 71): one entry of a playlist, in playing order. The
+           Episode row's shape: position, 16:9 thumbnail, title and a line under it, a kind tag
+           (Movie, Series, Season 2), then the ⋯ menu (Move up, Move down, Remove from playlist).
+           The row opens the title's own page. The item the playlist will play next wears an
+           accent "Up next" line and an accent ring; a series or a season counts as one item. The
+           ⋯ wrapper stops the press, and the hover lift is off while its menu is open (the
+           Episode row's rule). Reordering is by menu, not drag, so it works by keyboard and on
+           touch. -->
+      <div
+        role="button"
+        tabindex="0"
+        onClick="{{ onOpen }}"
+        style="{{ rootStyle }}"
+        style-hover="{{ rootHover }}"
+        style-focus-visible="outline:2px solid var(--color-focus-ring);outline-offset:2px"
+      >
+        <span style="{{ posStyle }}">{{ position }}</span>
+        <div style="{{ thumbStyle }}"></div>
+        <div style="flex: 1; min-width: 0">
+          <div
+            style="
+              font-family: var(--font-serif);
+              font-weight: 600;
+              font-size: 18px;
+              color: var(--color-text);
+              overflow: hidden;
+              text-overflow: ellipsis;
+              white-space: nowrap;
+            "
+          >
+            {{ title }}
+          </div>
+          <div
+            style="
+              font-family: var(--font-sans);
+              font-size: 14px;
+              color: var(--color-text-faint);
+              margin-top: 3px;
+              overflow: hidden;
+              text-overflow: ellipsis;
+              white-space: nowrap;
+            "
+          >
+            {{ sub }}
+          </div>
+          <sc-if value="{{ upNext }}" hint-placeholder-val="{{ false }}">
+            <div
+              style="
+                font-family: var(--font-sans);
+                font-size: 13px;
+                font-weight: 600;
+                color: var(--color-accent);
+                margin-top: 4px;
+              "
+            >
+              {{ upNextLabel }}
+            </div>
+          </sc-if>
+        </div>
+        <span style="{{ tagStyle }}">{{ tag }}</span>
+        <div onClick="{{ stop }}" style="position: relative; flex: 0 0 auto">
+          <dc-import
+            name="prim.IconButton"
+            icon="more"
+            size="36"
+            variant="ghost"
+            active="{{ menuOpen }}"
+            title="{{ menuTitle }}"
+            on-click="{{ onToggleMenu }}"
+            hint-size="36px,36px"
+          ></dc-import>
+          <dc-import
+            name="mol.ActionMenu"
+            open="{{ menuOpen }}"
+            items="{{ menuItems }}"
+            align="right"
+            width="240"
+            on-close="{{ onCloseMenu }}"
+          ></dc-import>
+        </div>
+      </div>
+    </x-dc>
+    <script
+      type="text/x-dc"
+      data-dc-script
+      data-props='{"$preview":{"width":820,"height":110},"item":{"editor":null,"tsType":"{ position: number; title: string; sub: string; tag: string; g1: string; g2: string; upNext: boolean; upNextLabel?: string }"},"menuOpen":{"editor":"boolean","default":false,"tsType":"boolean"},"menuItems":{"editor":null,"tsType":"Array&lt;{ label: string; tone?: &apos;danger&apos;; onSelect: () =&gt; void }&gt;"},"onOpen":{"editor":null,"tsType":"() =&gt; void"},"onToggleMenu":{"editor":null,"tsType":"() =&gt; void"},"onCloseMenu":{"editor":null,"tsType":"() =&gt; void"}}'
+    >
+      class Component extends DCLogic {
+        renderVals(){
+          const it=this.props.item||{position:1,title:'Paper Moons',sub:'98 min',tag:'Movie',g1:'#43321f',g2:'#bd853f',upNext:false};
+          const open=!!this.props.menuOpen;
+          const up=!!it.upNext;
+          return {
+            position:it.position, title:it.title, sub:it.sub, tag:it.tag, upNext:up, upNextLabel:it.upNextLabel||'Up next',
+            menuOpen:open, menuItems:this.props.menuItems||[], menuTitle:'More for '+it.title,
+            onOpen:this.props.onOpen||(()=>{}), onToggleMenu:this.props.onToggleMenu||(()=>{}), onCloseMenu:this.props.onCloseMenu||(()=>{}),
+            stop:(ev)=>{ if(ev&&ev.stopPropagation) ev.stopPropagation(); },
+            rootHover: open ? 'background:var(--color-surface-2);border-color:var(--color-accent-line)' : 'background:var(--color-surface-2);border-color:var(--color-accent-line);transform:translateY(-2px);box-shadow:0 10px 24px rgba(0,0,0,.34)',
+            rootStyle:{position:'relative',zIndex:open?20:0,display:'flex',alignItems:'center',gap:'16px',padding:'12px 12px 12px 16px',background:'var(--color-surface)',border:'1px solid '+(up?'var(--color-accent-line)':'var(--color-border-soft)'),borderRadius:'var(--radius-md)',cursor:'pointer',transition:'background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), transform var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out)'},
+            posStyle:{flex:'0 0 auto',width:'24px',textAlign:'center',fontFamily:'var(--font-sans)',fontSize:'15px',fontWeight:600,color:up?'var(--color-accent)':'var(--color-text-faint)'},
+            thumbStyle:{flex:'0 0 auto',width:'120px',aspectRatio:'16 / 9',borderRadius:'8px',background:'linear-gradient(150deg, '+it.g1+' 0%, '+it.g2+' 100%)',border:'1px solid var(--color-border-soft)'},
+            tagStyle:{flex:'0 0 auto',height:'26px',display:'inline-flex',alignItems:'center',padding:'0 10px',borderRadius:'999px',border:'1px solid var(--color-border)',color:'var(--color-text-dim)',fontFamily:'var(--font-sans)',fontSize:'12px',fontWeight:600,letterSpacing:'.4px'}
+          };
+        }
+      }
+    </script>
+  </body>
+</html>

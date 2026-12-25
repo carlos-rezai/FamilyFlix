@@ -1,0 +1,985 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script src="./support.js"></script>
+  </head>
+  <body>
+    <x-dc>
+      <helmet>
+        <link rel="stylesheet" href="tokens.css" />
+      </helmet>
+      <div
+        data-screen-label="Import"
+        style="height: 100%; overflow-y: auto; background: var(--color-bg-2)"
+      >
+        <div
+          style="
+            max-width: 760px;
+            margin: 0 auto;
+            padding: var(--space-6) var(--space-6) var(--space-8);
+          "
+        >
+          <div
+            style="
+              display: flex;
+              align-items: center;
+              gap: 16px;
+              margin-bottom: 8px;
+            "
+          >
+            <dc-import
+              name="prim.IconButton"
+              icon="back"
+              variant="outline"
+              size="42"
+              title="Back"
+              on-click="{{ imp.onBack }}"
+              hint-size="42px,42px"
+            ></dc-import>
+            <h1
+              style="
+                font-family: var(--font-serif);
+                font-weight: 600;
+                font-size: 30px;
+                color: var(--color-text);
+                margin: 0;
+              "
+            >
+              {{ imp.heading }}
+            </h1>
+          </div>
+          <p
+            style="
+              font-family: var(--font-sans);
+              font-size: 15px;
+              color: var(--color-text-faint);
+              margin: 0 0 28px 58px;
+            "
+          >
+            {{ imp.lede }}
+          </p>
+
+          <sc-if value="{{ imp.setup }}" hint-placeholder-val="{{ true }}">
+            <div style="display: flex; flex-direction: column; gap: 18px">
+              <label style="display: block">
+                <span style="{{ imp.labelStyle }}">Spreadsheet</span>
+                <div
+                  style="
+                    display: flex;
+                    align-items: center;
+                    gap: 10px;
+                    height: 50px;
+                    padding: 0 14px;
+                    background: var(--color-surface);
+                    border: 1px solid var(--color-border);
+                    border-radius: 10px;
+                  "
+                >
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                    <rect
+                      x="4"
+                      y="3"
+                      width="16"
+                      height="18"
+                      rx="2"
+                      stroke="var(--color-text-faint)"
+                      stroke-width="1.6"
+                    />
+                    <path
+                      d="M9 8h6M9 12h6M9 16h4"
+                      stroke="var(--color-text-faint)"
+                      stroke-width="1.6"
+                      stroke-linecap="round"
+                    />
+                  </svg>
+                  <input
+                    value="{{ imp.sheet }}"
+                    onInput="{{ imp.onSheet }}"
+                    placeholder="C:\Movies\library.xlsx"
+                    style="
+                      flex: 1;
+                      background: transparent;
+                      border: none;
+                      outline: none;
+                      color: var(--color-text);
+                      font-family: var(--font-mono);
+                      font-size: 14px;
+                    "
+                  />
+                </div>
+              </label>
+              <!-- The group Library folders, in place of the Movies root folder field: the run reads
+                   every listed folder. Each row its path in mono and its title count, or Can't be
+                   reached right now in danger; no ✕ — setup is not where the list is edited, so
+                   not FolderRow. Blank until the list lands. Labelled by the Group heading, a
+                   section's label; labelStyle is only the caption over an input. -->
+              <sc-if
+                value="{{ imp.foldersLanded }}"
+                hint-placeholder-val="{{ true }}"
+              >
+                <div>
+                  <div
+                    style="
+                      display: flex;
+                      align-items: center;
+                      justify-content: space-between;
+                      gap: 12px;
+                    "
+                  >
+                    <span style="{{ imp.groupHeadingStyle }}"
+                      >Library folders</span
+                    >
+                    <sc-if
+                      value="{{ imp.hasFolders }}"
+                      hint-placeholder-val="{{ true }}"
+                    >
+                      <button
+                        onClick="{{ imp.onManageFolders }}"
+                        style="
+                          height: 34px;
+                          padding: 0 12px;
+                          margin-bottom: 12px;
+                          background: transparent;
+                          border: none;
+                          border-radius: 8px;
+                          color: var(--color-text-dim);
+                          font-family: var(--font-sans);
+                          font-size: 14px;
+                          font-weight: 600;
+                          cursor: pointer;
+                        "
+                        style-hover="color:var(--color-text);background:var(--color-surface-2)"
+                      >
+                        Manage folders
+                      </button>
+                    </sc-if>
+                  </div>
+                  <sc-if
+                    value="{{ imp.hasFolders }}"
+                    hint-placeholder-val="{{ true }}"
+                  >
+                    <div
+                      style="
+                        display: flex;
+                        flex-direction: column;
+                        background: var(--color-surface);
+                        border: 1px solid var(--color-border);
+                        border-radius: 10px;
+                        overflow: hidden;
+                      "
+                    >
+                      <sc-for
+                        list="{{ imp.folders }}"
+                        as="fo"
+                        hint-placeholder-count="2"
+                      >
+                        <div style="{{ fo.rowStyle }}">
+                          <svg
+                            width="20"
+                            height="20"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            style="flex: 0 0 auto"
+                          >
+                            <path
+                              d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z"
+                              stroke="var(--color-text-faint)"
+                              stroke-width="1.6"
+                            />
+                          </svg>
+                          <span
+                            style="
+                              flex: 1;
+                              min-width: 0;
+                              font-family: var(--font-mono);
+                              font-size: 14px;
+                              color: var(--color-text);
+                              overflow-wrap: anywhere;
+                            "
+                            >{{ fo.path }}</span
+                          >
+                          <span style="{{ fo.lineStyle }}">{{ fo.line }}</span>
+                        </div>
+                      </sc-for>
+                    </div>
+                  </sc-if>
+                  <sc-if
+                    value="{{ imp.noFolders }}"
+                    hint-placeholder-val="{{ false }}"
+                  >
+                    <div
+                      style="
+                        display: flex;
+                        align-items: center;
+                        justify-content: space-between;
+                        gap: 14px;
+                        padding: 14px 16px;
+                        background: var(--color-surface);
+                        border: 1px dashed var(--color-border);
+                        border-radius: 10px;
+                      "
+                    >
+                      <span
+                        style="
+                          font-family: var(--font-sans);
+                          font-size: 15px;
+                          color: var(--color-text-dim);
+                        "
+                        >No library folders yet.</span
+                      >
+                      <dc-import
+                        name="prim.Button"
+                        label="Add library folders"
+                        variant="secondary"
+                        size="md"
+                        icon="none"
+                        on-click="{{ imp.onManageFolders }}"
+                        hint-size="190px,50px"
+                      ></dc-import>
+                    </div>
+                  </sc-if>
+                  <!-- The route's refusal on `folders` — a stale screen's start — one 13px danger line. -->
+                  <sc-if
+                    value="{{ imp.foldersRefused }}"
+                    hint-placeholder-val="{{ false }}"
+                  >
+                    <div
+                      style="
+                        font-family: var(--font-sans);
+                        font-size: 13px;
+                        color: var(--color-danger);
+                        margin-top: 8px;
+                      "
+                    >
+                      {{ imp.foldersRefusal }}
+                    </div>
+                  </sc-if>
+                </div>
+              </sc-if>
+              <div
+                style="
+                  display: flex;
+                  gap: 14px;
+                  padding: 14px 16px;
+                  background: var(--color-bg-2);
+                  border: 1px solid var(--color-border-soft);
+                  border-radius: 10px;
+                "
+              >
+                <span
+                  style="
+                    flex: 0 0 auto;
+                    color: var(--color-text-faint);
+                    margin-top: 1px;
+                  "
+                  ><svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <path
+                      d="M12 3a9 9 0 100 18 9 9 0 000-18zM12 11v6M12 7.5v.5"
+                      stroke="currentColor"
+                      stroke-width="1.7"
+                      stroke-linecap="round"
+                    /></svg
+                ></span>
+                <span style="flex: 1; min-width: 0">
+                  <span
+                    style="
+                      display: block;
+                      font-family: var(--font-sans);
+                      font-size: 13px;
+                      font-weight: 600;
+                      color: var(--color-text-dim);
+                      margin-bottom: 6px;
+                    "
+                    >What the scanner accepts</span
+                  >
+                  <!-- The examples (log 76): a film and a series side by side, each in the shapes'
+                       face, nested lines indented two spaces. -->
+                  <span style="display: flex; gap: 32px; flex-wrap: wrap">
+                    <span
+                      style="
+                        display: block;
+                        font-family: var(--font-mono);
+                        font-size: 12px;
+                        color: var(--color-text-faint);
+                        line-height: 1.8;
+                      "
+                      >Heat (1995)\<br />&nbsp;&nbsp;Heat.mkv<br />&nbsp;&nbsp;Images\poster.jpg<br />&nbsp;&nbsp;Images\backdrop.jpg<br />&nbsp;&nbsp;Subtitles\English.srt</span
+                    >
+                    <span
+                      style="
+                        display: block;
+                        font-family: var(--font-mono);
+                        font-size: 12px;
+                        color: var(--color-text-faint);
+                        line-height: 1.8;
+                      "
+                      >The Show (2019)\<br />&nbsp;&nbsp;Images\poster.jpg<br />&nbsp;&nbsp;Season
+                      01\<br />&nbsp;&nbsp;&nbsp;&nbsp;The Show S01E01.mkv<br />&nbsp;&nbsp;&nbsp;&nbsp;Images\poster.jpg<br />&nbsp;&nbsp;&nbsp;&nbsp;Images\Stills\S01E01.jpg<br />&nbsp;&nbsp;&nbsp;&nbsp;Subtitles\S01E01\English.srt</span
+                    >
+                  </span>
+                  <!-- The three rules, in the rule's face, the folder and file names in mono. -->
+                  <span
+                    style="
+                      display: block;
+                      font-family: var(--font-sans);
+                      font-size: 13px;
+                      color: var(--color-text-faint);
+                      margin-top: 8px;
+                      line-height: 1.5;
+                      text-wrap: pretty;
+                    "
+                    >A folder with one video is a film; one with Season folders
+                    (<span style="font-family: var(--font-mono)">Season 01</span
+                    >) is a series.</span
+                  >
+                  <span
+                    style="
+                      display: block;
+                      font-family: var(--font-sans);
+                      font-size: 13px;
+                      color: var(--color-text-faint);
+                      margin-top: 8px;
+                      line-height: 1.5;
+                      text-wrap: pretty;
+                    "
+                    >Each episode’s number comes from its filename (<span
+                      style="font-family: var(--font-mono)"
+                      >S01E03</span
+                    >, <span style="font-family: var(--font-mono)">1x03</span>),
+                    its season from its Season folder.</span
+                  >
+                  <span
+                    style="
+                      display: block;
+                      font-family: var(--font-sans);
+                      font-size: 13px;
+                      color: var(--color-text-faint);
+                      margin-top: 8px;
+                      line-height: 1.5;
+                      text-wrap: pretty;
+                    "
+                    >Art goes in
+                    <span style="font-family: var(--font-mono)">Images\</span>,
+                    named ending in
+                    <span style="font-family: var(--font-mono)">poster</span> or
+                    <span style="font-family: var(--font-mono)">backdrop</span>;
+                    subtitles go in
+                    <span style="font-family: var(--font-mono)">Subtitles\</span
+                    >. Anything it can’t place lands in the review list.</span
+                  >
+                  <!-- The Sheet note (log 74): the rules' style, the path in mono. -->
+                  <span
+                    style="
+                      display: block;
+                      font-family: var(--font-sans);
+                      font-size: 13px;
+                      color: var(--color-text-faint);
+                      margin-top: 8px;
+                      line-height: 1.5;
+                      text-wrap: pretty;
+                    "
+                    >FamilyFlix keeps a sheet of each folder’s titles in
+                    <span style="font-family: var(--font-mono)"
+                      >_meta\familyflix-library.csv</span
+                    >
+                    and reads it first, so a scan after a reset or on another
+                    computer brings every title back as it was, ratings, hearts
+                    and what’s been watched included.</span
+                  >
+                </span>
+              </div>
+              <!-- The Import mode, ImportModeChoice: the caption Files over two ChoiceCards in a
+                   radiogroup — FormatCard's pixels, renamed for its second caller. Link chosen on
+                   every visit, never remembered; posted as `mode` with Start import. The caption
+                   is the Group heading: Link or copy labels a section, not one input. -->
+              <div>
+                <span style="{{ imp.groupHeadingStyle }}" id="imp-mode-caption"
+                  >Link or copy</span
+                >
+                <div
+                  role="radiogroup"
+                  aria-labelledby="imp-mode-caption"
+                  style="display: flex; gap: 10px"
+                >
+                  <sc-for
+                    list="{{ imp.modes }}"
+                    as="m"
+                    hint-placeholder-count="2"
+                  >
+                    <button
+                      role="radio"
+                      aria-checked="{{ m.checked }}"
+                      onClick="{{ m.onSelect }}"
+                      style="{{ m.cardStyle }}"
+                    >
+                      <div
+                        style="
+                          display: flex;
+                          align-items: center;
+                          justify-content: space-between;
+                        "
+                      >
+                        <span
+                          style="
+                            font-family: var(--font-sans);
+                            font-size: 16px;
+                            font-weight: 600;
+                            color: var(--color-text);
+                          "
+                          >{{ m.label }}</span
+                        ><span style="{{ m.dotStyle }}"></span>
+                      </div>
+                      <div
+                        style="
+                          font-family: var(--font-sans);
+                          font-size: 12.5px;
+                          color: var(--color-text-faint);
+                          margin-top: 4px;
+                          text-align: left;
+                        "
+                      >
+                        {{ m.line }}
+                      </div>
+                    </button>
+                  </sc-for>
+                </div>
+              </div>
+              <dc-import
+                name="mol.EnrichCheckCard"
+                checked="{{ imp.enrich }}"
+                key-set="{{ imp.keySet }}"
+                keyed-hint="{{ imp.keyedHint }}"
+                on-toggle="{{ imp.onToggleEnrich }}"
+                hint-size="100%,74px"
+              ></dc-import>
+              <!-- With no folder listed Start import is disabled: drawn secondary and inert, as the
+                   Sync's Start is before its key is tested (the built Button takes `disabled`). -->
+              <div style="{{ imp.startWrapStyle }}">
+                <dc-import
+                  name="prim.Button"
+                  label="Start import"
+                  variant="{{ imp.startVariant }}"
+                  size="md"
+                  icon="none"
+                  on-click="{{ imp.onStart }}"
+                  hint-size="150px,50px"
+                ></dc-import>
+              </div>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{ imp.running }}" hint-placeholder-val="{{ false }}">
+            <div style="padding: 8px 0 0">
+              <!-- phase stepper -->
+              <div
+                style="
+                  display: flex;
+                  align-items: center;
+                  gap: 10px;
+                  margin-bottom: 26px;
+                "
+              >
+                <div style="display: flex; align-items: center; gap: 8px">
+                  <div
+                    style="
+                      display: grid;
+                      place-items: center;
+                      width: 24px;
+                      height: 24px;
+                      border-radius: 50%;
+                      font-family: var(--font-sans);
+                      font-size: 12px;
+                      font-weight: 700;
+                      background: var(--color-watched);
+                      color: #14110d;
+                    "
+                  >
+                    ✓
+                  </div>
+                  <span
+                    style="
+                      font-family: var(--font-sans);
+                      font-size: 14px;
+                      font-weight: 600;
+                      color: var(--color-text-dim);
+                    "
+                    >Connect</span
+                  >
+                </div>
+                <div
+                  style="
+                    flex: 0 0 28px;
+                    height: 1px;
+                    background: var(--color-border);
+                  "
+                ></div>
+                <div style="display: flex; align-items: center; gap: 8px">
+                  <sc-if
+                    value="{{ imp.stepScanDone }}"
+                    hint-placeholder-val="{{ false }}"
+                    ><div
+                      style="
+                        display: grid;
+                        place-items: center;
+                        width: 24px;
+                        height: 24px;
+                        border-radius: 50%;
+                        font-family: var(--font-sans);
+                        font-size: 12px;
+                        font-weight: 700;
+                        background: var(--color-watched);
+                        color: #14110d;
+                      "
+                    >
+                      ✓
+                    </div></sc-if
+                  >
+                  <sc-if
+                    value="{{ imp.stepScanActive }}"
+                    hint-placeholder-val="{{ true }}"
+                    ><div
+                      style="
+                        display: grid;
+                        place-items: center;
+                        width: 24px;
+                        height: 24px;
+                        border-radius: 50%;
+                        font-family: var(--font-sans);
+                        font-size: 12px;
+                        font-weight: 700;
+                        background: var(--color-accent);
+                        color: #14110d;
+                      "
+                    >
+                      2
+                    </div></sc-if
+                  >
+                  <span
+                    style="
+                      font-family: var(--font-sans);
+                      font-size: 14px;
+                      font-weight: 600;
+                      color: var(--color-text);
+                    "
+                    >Scan</span
+                  >
+                </div>
+                <div
+                  style="
+                    flex: 0 0 28px;
+                    height: 1px;
+                    background: var(--color-border);
+                  "
+                ></div>
+                <div style="display: flex; align-items: center; gap: 8px">
+                  <div style="{{ imp.importStepDotStyle }}">3</div>
+                  <span style="{{ imp.importStepLabelStyle }}">Import</span>
+                </div>
+              </div>
+
+              <div
+                style="
+                  font-family: var(--font-serif);
+                  font-size: 24px;
+                  font-weight: 600;
+                  color: var(--color-text);
+                  margin-bottom: 4px;
+                "
+              >
+                {{ imp.headline }}
+              </div>
+              <div
+                style="
+                  font-family: var(--font-sans);
+                  font-size: 15px;
+                  color: var(--color-text-dim);
+                  margin-bottom: 16px;
+                "
+              >
+                {{ imp.statLine }}
+              </div>
+
+              <dc-import
+                name="prim.ProgressBar"
+                percent="{{ imp.percent }}"
+                indeterminate="{{ imp.indeterminate }}"
+                height="10"
+                hint-size="100%,10px"
+              ></dc-import>
+
+              <div
+                style="
+                  display: flex;
+                  align-items: center;
+                  justify-content: space-between;
+                  gap: 16px;
+                  margin: 12px 0 22px;
+                "
+              >
+                <div
+                  style="
+                    flex: 1;
+                    min-width: 0;
+                    font-family: var(--font-mono);
+                    font-size: 12.5px;
+                    color: var(--color-text-faint);
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                    white-space: nowrap;
+                  "
+                >
+                  {{ imp.currentItem }}
+                </div>
+                <div
+                  style="
+                    flex: 0 0 auto;
+                    font-family: var(--font-sans);
+                    font-size: 13px;
+                    color: var(--color-text-faint);
+                  "
+                >
+                  {{ imp.elapsedLabel }}<sc-if
+                    value="{{ imp.hasEta }}"
+                    hint-placeholder-val="{{ false }}"
+                  >
+                    · {{ imp.etaLabel }}</sc-if
+                  >
+                </div>
+              </div>
+
+              <div
+                style="
+                  font-family: var(--font-sans);
+                  font-size: 12px;
+                  font-weight: 600;
+                  letter-spacing: 0.6px;
+                  text-transform: uppercase;
+                  color: var(--color-text-faint);
+                  margin-bottom: 8px;
+                "
+              >
+                Activity log
+              </div>
+              <dc-import
+                name="mol.LogConsole"
+                lines="{{ imp.log }}"
+                max-height="220"
+                hint-size="100%,220px"
+              ></dc-import>
+
+              <div style="margin-top: 22px">
+                <dc-import
+                  name="prim.Button"
+                  label="Cancel import"
+                  variant="danger"
+                  size="md"
+                  icon="none"
+                  on-click="{{ imp.onCancel }}"
+                  hint-size="150px,50px"
+                ></dc-import>
+              </div>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{ imp.review }}" hint-placeholder-val="{{ false }}">
+            <div style="display: flex; gap: 16px; margin-bottom: 28px">
+              <div
+                style="
+                  flex: 1;
+                  padding: 22px;
+                  background: var(--color-surface);
+                  border: 1px solid var(--color-border-soft);
+                  border-radius: var(--radius-md);
+                "
+              >
+                <div
+                  style="
+                    font-family: var(--font-serif);
+                    font-weight: 700;
+                    font-size: 40px;
+                    color: var(--color-watched);
+                    line-height: 1;
+                  "
+                >
+                  {{ imp.matched }}
+                </div>
+                <div
+                  style="
+                    font-family: var(--font-sans);
+                    font-size: 15px;
+                    color: var(--color-text-dim);
+                    margin-top: 6px;
+                  "
+                >
+                  matched confidently<br />and imported
+                </div>
+              </div>
+              <div
+                style="
+                  flex: 1;
+                  padding: 22px;
+                  background: var(--color-surface);
+                  border: 1px solid var(--color-accent-line);
+                  border-radius: var(--radius-md);
+                "
+              >
+                <div
+                  style="
+                    font-family: var(--font-serif);
+                    font-weight: 700;
+                    font-size: 40px;
+                    color: var(--color-accent);
+                    line-height: 1;
+                  "
+                >
+                  {{ imp.problemCount }}
+                </div>
+                <div
+                  style="
+                    font-family: var(--font-sans);
+                    font-size: 15px;
+                    color: var(--color-text-dim);
+                    margin-top: 6px;
+                  "
+                >
+                  need your<br />attention
+                </div>
+              </div>
+            </div>
+
+            <sc-if
+              value="{{ imp.hasProblems }}"
+              hint-placeholder-val="{{ true }}"
+            >
+              <div
+                style="
+                  font-family: var(--font-sans);
+                  font-size: 13px;
+                  font-weight: 600;
+                  letter-spacing: 0.6px;
+                  text-transform: uppercase;
+                  color: var(--color-text-faint);
+                  margin-bottom: 12px;
+                "
+              >
+                Needs attention
+              </div>
+              <!-- The Kind filter: PillTabs reading All N, then each kind present with its count in
+                   the glossary's order — drawn only with two kinds or more, screen state, never in the
+                   URL. A chosen kind draws its Bulk actions at the row's end: Skip all for every kind;
+                   Import all as guessed before it for no-row; for differs, Keep all mine in its place —
+                   the row's own word for the same Dismiss. No confirm. -->
+              <sc-if
+                value="{{ imp.hasKindFilter }}"
+                hint-placeholder-val="{{ true }}"
+              >
+                <div
+                  style="
+                    display: flex;
+                    align-items: center;
+                    gap: 12px;
+                    flex-wrap: wrap;
+                    margin-bottom: 14px;
+                  "
+                >
+                  <!-- The track scrolls sideways rather than wrapping when every kind is held. -->
+                  <div style="min-width: 0; max-width: 100%; overflow-x: auto">
+                    <dc-import
+                      name="mol.PillTabs"
+                      label="Problem kinds"
+                      options="{{ imp.kindOptions }}"
+                      value="{{ imp.kind }}"
+                      on-change="{{ imp.onKind }}"
+                      hint-size="520px,48px"
+                    ></dc-import>
+                  </div>
+                  <div
+                    style="
+                      flex: 1;
+                      display: flex;
+                      justify-content: flex-end;
+                      align-items: center;
+                      gap: 4px;
+                    "
+                  >
+                    <sc-if
+                      value="{{ imp.hasImportAllGuessed }}"
+                      hint-placeholder-val="{{ false }}"
+                    >
+                      <button
+                        onClick="{{ imp.onImportAllGuessed }}"
+                        style="
+                          height: 34px;
+                          padding: 0 14px;
+                          background: var(--color-surface-3);
+                          border: 1px solid var(--color-border);
+                          border-radius: 8px;
+                          color: var(--color-text);
+                          font-family: var(--font-sans);
+                          font-size: 14px;
+                          font-weight: 600;
+                          cursor: pointer;
+                        "
+                        style-hover="background:var(--color-border)"
+                      >
+                        Import all as guessed
+                      </button>
+                    </sc-if>
+                    <sc-if
+                      value="{{ imp.hasKeepAllMine }}"
+                      hint-placeholder-val="{{ false }}"
+                    >
+                      <button
+                        onClick="{{ imp.onKeepAllMine }}"
+                        style="
+                          height: 34px;
+                          padding: 0 14px;
+                          background: var(--color-surface-3);
+                          border: 1px solid var(--color-border);
+                          border-radius: 8px;
+                          color: var(--color-text);
+                          font-family: var(--font-sans);
+                          font-size: 14px;
+                          font-weight: 600;
+                          cursor: pointer;
+                        "
+                        style-hover="background:var(--color-border)"
+                      >
+                        Keep all mine
+                      </button>
+                    </sc-if>
+                    <sc-if
+                      value="{{ imp.hasSkipKind }}"
+                      hint-placeholder-val="{{ false }}"
+                    >
+                      <button
+                        onClick="{{ imp.onSkipKind }}"
+                        style="
+                          height: 34px;
+                          padding: 0 14px;
+                          background: transparent;
+                          border: none;
+                          color: var(--color-text-faint);
+                          font-family: var(--font-sans);
+                          font-size: 14px;
+                          cursor: pointer;
+                        "
+                        style-hover="color:var(--color-text-dim)"
+                      >
+                        Skip all
+                      </button>
+                    </sc-if>
+                  </div>
+                </div>
+              </sc-if>
+
+              <!-- Review groups: the Problems that share a title. A group of one is its bare
+                   Problem row, exactly as before; two or more are one mol.Accordion — the title,
+                   each kind's dot, the count, Skip all among its actions — closed until opened.
+                   Groups holding a hard kind come first, in the run's order; groups of soft kinds
+                   only (missing-meta, differs) after them. A group whose last row settles goes. -->
+              <div style="display: flex; flex-direction: column; gap: 10px">
+                <sc-for
+                  list="{{ imp.groups }}"
+                  as="g"
+                  hint-placeholder-count="4"
+                >
+                  <sc-if
+                    value="{{ g.single }}"
+                    hint-placeholder-val="{{ true }}"
+                  >
+                    <dc-import
+                      name="mol.ProblemRow"
+                      problem="{{ g.problem }}"
+                      hint-size="100%,76px"
+                    ></dc-import>
+                  </sc-if>
+                  <sc-if
+                    value="{{ g.grouped }}"
+                    hint-placeholder-val="{{ false }}"
+                  >
+                    <dc-import
+                      name="mol.Accordion"
+                      label="{{ g.title }}"
+                      count="{{ g.count }}"
+                      expanded="{{ g.expanded }}"
+                      on-toggle="{{ g.onToggle }}"
+                      marks="{{ g.marks }}"
+                      actions="{{ g.actions }}"
+                      hint-size="100%,58px"
+                    >
+                      <sc-for
+                        list="{{ g.problems }}"
+                        as="gp"
+                        hint-placeholder-count="2"
+                      >
+                        <dc-import
+                          name="mol.ProblemRow"
+                          problem="{{ gp }}"
+                          hint-size="100%,76px"
+                        ></dc-import>
+                      </sc-for>
+                    </dc-import>
+                  </sc-if>
+                </sc-for>
+              </div>
+            </sc-if>
+            <sc-if
+              value="{{ imp.allResolved }}"
+              hint-placeholder-val="{{ false }}"
+            >
+              <div
+                style="
+                  text-align: center;
+                  padding: 40px 20px;
+                  background: var(--color-surface);
+                  border: 1px solid var(--color-border-soft);
+                  border-radius: var(--radius-md);
+                "
+              >
+                <div
+                  style="
+                    font-family: var(--font-serif);
+                    font-size: 24px;
+                    color: var(--color-watched);
+                    margin-bottom: 6px;
+                  "
+                >
+                  ✓ All done
+                </div>
+                <div
+                  style="
+                    font-family: var(--font-sans);
+                    font-size: 15px;
+                    color: var(--color-text-dim);
+                  "
+                >
+                  Every flagged movie has been handled.
+                </div>
+              </div>
+            </sc-if>
+
+            <div style="margin-top: 28px">
+              <dc-import
+                name="prim.Button"
+                label="{{ imp.finishLabel }}"
+                variant="primary"
+                size="md"
+                icon="none"
+                on-click="{{ imp.onFinish }}"
+                hint-size="220px,50px"
+              ></dc-import>
+            </div>
+          </sc-if>
+        </div>
+      </div>
+    </x-dc>
+    <script
+      type="text/x-dc"
+      data-dc-script
+      data-props='{"$preview":{"width":820,"height":600},"imp":{"editor":null,"tsType":"ImportFlowModel"}}'
+    ></script>
+  </body>
+</html>
