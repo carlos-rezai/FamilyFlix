@@ -253,15 +253,14 @@ function PlaylistBody({ id }: { id: string }) {
           </>
         )}
       </Column>
-      {adding ? (
-        <PlaylistAddModal
-          playlist={data}
-          holds={holds}
-          onToggle={toggleItem}
-          onAdd={addItems}
-          onClose={endAdd}
-        />
-      ) : null}
+      <PlaylistAddModal
+        open={adding}
+        playlist={data}
+        holds={holds}
+        onToggle={toggleItem}
+        onAdd={addItems}
+        onClose={endAdd}
+      />
       <PlaylistNameModal {...modal} />
       <ConfirmDialog {...deleteModal} />
     </>

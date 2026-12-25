@@ -2,12 +2,14 @@ import {
   useEffect,
   useId,
   useRef,
+  useState,
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
   type RefObject,
 } from 'react';
 import { createPortal } from 'react-dom';
 
+import { useExit } from '@/hooks/useExit/useExit';
 import {
   Scrim,
   Card,
@@ -25,7 +27,10 @@ import {
 import { DialogLoader } from '../DialogLoader/DialogLoader';
 
 export interface ModalProps {
-  /** Whether the dialog is on screen. Closed, it renders nothing at all. */
+  /**
+   * Whether the dialog is open. Closed, it is drawn for its **Exit** as it last
+   * was, whatever its other props say by then, and after that not at all.
+   */
   open: boolean;
   /** The heading, and the dialog's accessible name. */
   title: string;
@@ -105,6 +110,11 @@ const focusablesIn = (card: HTMLElement) =>
  * when open, rather than hiding when closed, is what lets a caller keep one
  * `<Modal>` in its tree without paying for it.
  *
+ * Closed, it is held for its **Exit** (`useExit`) with all it drew: words, size
+ * and face. By then it is only a picture: inert from the scrim down, so a press
+ * lands on the page under it, its keys and its focus already given back. Opened
+ * again meanwhile, the picture goes and the content starts afresh.
+ *
  * The whole of the dismissal contract lives here, on the argument `Menu` made:
  * it is the half that is easy to half-implement. Three ways out — the ✕,
  * Escape, a press on the scrim — and each one asks the caller to close through
@@ -117,23 +127,21 @@ const focusablesIn = (card: HTMLElement) =>
  * `<dialog>` — jsdom cannot drive `showModal()` — and no scroll-locking behind
  * the scrim, because the prototype does not.
  */
-export function Modal({
-  open,
-  title,
-  subtitle,
-  icon,
-  onClose,
-  bare = false,
-  locked = false,
-  loader,
-  size = 'default',
-  role = 'dialog',
-  initialFocus,
-  children,
-}: ModalProps) {
+export function Modal(props: ModalProps) {
+  const { open, onClose, locked = false, loader, initialFocus } = props;
+  const { shown, leaving } = useExit(open ? props : null);
+  // Which opening this is, the content's key: each one mounts it afresh.
+  const [wasOpen, setWasOpen] = useState(open);
+  const [opening, setOpening] = useState(0);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
+      setOpening(opening + 1);
+    }
+  }
   const titleId = useId();
   const cardRef = useRef<HTMLDivElement>(null);
-  /** A **Dialog loader** is drawn. */
+  /** A **Dialog loader** is asked for. */
   const busy = loader !== undefined;
 
   // Focus in on open, and back out on close, to the element that had it. Taken
@@ -146,11 +154,18 @@ export function Modal({
     }
 
     const previous = document.activeElement;
-    (initialFocus?.current ?? cardRef.current)?.focus();
+    const card = cardRef.current;
+    (initialFocus?.current ?? card)?.focus();
 
     return () => {
       if (previous instanceof HTMLElement) {
         previous.focus();
+      }
+      // The element can be gone, and the leaving card is still drawn: focus
+      // then falls to the page rather than staying in it.
+      const active = document.activeElement;
+      if (active instanceof HTMLElement && card?.contains(active)) {
+        active.blur();
       }
     };
   }, [open, initialFocus]);
@@ -212,20 +227,40 @@ export function Modal({
     };
   }, [open, locked, onClose]);
 
-  if (!open) {
+  if (shown === null) {
     return null;
   }
+
+  // What is drawn is what is shown, which a leaving card's own props no longer
+  // are.
+  const {
+    title,
+    subtitle,
+    icon,
+    bare = false,
+    size = 'default',
+    role = 'dialog',
+    children,
+  } = shown;
+  const loading = shown.loader !== undefined;
 
   // The third way out: a press that lands on the scrim itself. A press inside
   // the card bubbles up to here too, and its target says where it started.
   const onScrimClick = (event: ReactMouseEvent<HTMLDivElement>) => {
-    if (!locked && event.target === event.currentTarget) {
+    if (open && !locked && event.target === event.currentTarget) {
       onClose();
     }
   };
 
   return createPortal(
-    <Scrim $size={size} onClick={onScrimClick}>
+    <Scrim
+      key={opening}
+      $size={size}
+      $leaving={leaving}
+      inert={leaving || undefined}
+      aria-hidden={leaving ? 'true' : undefined}
+      onClick={onScrimClick}
+    >
       <Card
         ref={cardRef}
         role={role}
@@ -234,9 +269,10 @@ export function Modal({
         aria-labelledby={bare ? undefined : titleId}
         tabIndex={-1}
         $size={size}
-        aria-busy={busy ? 'true' : undefined}
+        $leaving={leaving}
+        aria-busy={loading ? 'true' : undefined}
       >
-        <Face $hidden={busy} $size={size}>
+        <Face $hidden={loading} $size={size}>
           {bare ? (
             children
           ) : (
@@ -252,11 +288,11 @@ export function Modal({
                       <Subtitle>{subtitle}</Subtitle>
                     )}
                   </Heading>
-                  {locked ? null : (
+                  {shown.locked ? null : (
                     <CloseButton
                       type="button"
                       aria-label="Close"
-                      onClick={onClose}
+                      onClick={shown.onClose}
                     >
                       ✕
                     </CloseButton>
@@ -267,7 +303,9 @@ export function Modal({
             </>
           )}
         </Face>
-        {loader === undefined ? null : <DialogLoader label={loader} />}
+        {shown.loader === undefined ? null : (
+          <DialogLoader label={shown.loader} />
+        )}
       </Card>
     </Scrim>,
     document.body

@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import { useDisplayPreference } from '@/App/useDisplayPreference/useDisplayPreference';
 import { useSnackbar } from '@/App/useSnackbar/useSnackbar';
+import { useExit } from '@/hooks/useExit/useExit';
 import type { BusyPhase, LibraryTitle, TitlePick, TreeMode } from '@/types';
 import { NO_PICK, isPicked, spellCount } from '@/utils';
 import { BulkBar } from '../BulkBar/BulkBar';
@@ -63,7 +64,8 @@ const named = (titles: readonly LibraryTitle[]) =>
  * `onPick`; the bar only counts the Pick. `playlist` mode is `pick`, but a
  * Title folder row is a leaf whose press ticks it, those of `inPlaylist` read
  * _In playlist_ and can't be ticked, and it starts over on every mount. The
- * organism holds only which dialog is open, and for which titles.
+ * organism holds only which dialog is open, and for which titles, which it
+ * keeps through the dialog's **Exit**.
  */
 export function LibraryTree({
   mode,
@@ -113,6 +115,8 @@ export function LibraryTree({
   // The titles each dialog is open over: one title's, or the **Pick**'s.
   const [asked, setAsked] = useState<LibraryTitle[] | null>(null);
   const [doomed, setDoomed] = useState<LibraryTitle[] | null>(null);
+  const clear = useExit(asked);
+  const doom = useExit(doomed);
   const { tmdbRatings } = useDisplayPreference();
   // What a Title folder's press does where it is a leaf, opening nothing.
   const pressTitle =
@@ -224,18 +228,20 @@ export function LibraryTree({
         />
       )}
 
-      {asked === null ? null : (
+      {clear.shown === null ? null : (
         <TitlesClear
-          titles={asked}
+          open={!clear.leaving}
+          titles={clear.shown}
           clearing={clearing}
           clearDetails={clearDetails}
           onClose={() => setAsked(null)}
         />
       )}
 
-      {doomed === null ? null : (
+      {doom.shown === null ? null : (
         <TitlesDelete
-          titles={doomed}
+          open={!doom.leaving}
+          titles={doom.shown}
           deleting={deleting}
           failed={deleteFailed}
           deleteTitles={deleteTitles}
@@ -252,11 +258,13 @@ export function LibraryTree({
  * a refused one leaves it open, live.
  */
 function TitlesClear({
+  open,
   titles,
   clearing,
   clearDetails,
   onClose,
 }: {
+  open: boolean;
   titles: LibraryTitle[];
   clearing: BusyPhase;
   clearDetails: (titles: readonly LibraryTitle[]) => Promise<boolean>;
@@ -276,6 +284,7 @@ function TitlesClear({
 
   return (
     <ClearDialog
+      open={open}
       title={titles}
       clearing={clearing}
       onConfirm={() => void confirm()}
@@ -290,12 +299,14 @@ function TitlesClear({
  * a failed one leaves it open, its failure line drawn.
  */
 function TitlesDelete({
+  open,
   titles,
   deleting,
   failed,
   deleteTitles,
   onClose,
 }: {
+  open: boolean;
   titles: LibraryTitle[];
   deleting: BusyPhase;
   failed: boolean;
@@ -316,6 +327,7 @@ function TitlesDelete({
 
   return (
     <DeleteTitleDialog
+      open={open}
       title={titles}
       deleting={deleting}
       failed={failed}

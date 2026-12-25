@@ -7,6 +7,7 @@ import { DeleteTitleBody } from '../DeleteTitleBody/DeleteTitleBody';
 import { PathWell } from '../titleDialog.styles';
 
 export interface DeleteTitleDialogProps {
+  open: boolean;
   /** The title the delete is asked of, or the **Pick**'s titles. */
   title: LibraryTitle | readonly LibraryTitle[];
   /**
@@ -33,6 +34,7 @@ export interface DeleteTitleDialogProps {
  * Presentational, the organism owns the request.
  */
 export function DeleteTitleDialog({
+  open,
   title,
   deleting,
   failed,
@@ -44,7 +46,7 @@ export function DeleteTitleDialog({
 
   return (
     <Modal
-      open
+      open={open}
       locked={deleting !== 'idle'}
       loader={deleting === 'shown' ? view.loader : undefined}
       title={view.heading}

@@ -111,6 +111,9 @@ describe('Modal: how it leaves', () => {
   it('goes at once with a page that goes, and leaves no timer', () => {
     const { unmount } = closeFromPage();
     expect(cards()).toHaveLength(1);
+    // jsdom's own, one per focus moved, run out first.
+    wait(0);
+    expect(vi.getTimerCount()).toBe(1);
 
     unmount();
 

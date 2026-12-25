@@ -65,9 +65,17 @@ export const GlobalStyle = createGlobalStyle`
     from { opacity: 0; }
     to { opacity: 1; }
   }
+  @keyframes ffFadeOut {
+    from { opacity: 1; }
+    to { opacity: 0; }
+  }
   @keyframes ffPop {
     from { opacity: 0; transform: translateY(12px) scale(0.97); }
     to { opacity: 1; transform: none; }
+  }
+  @keyframes ffPopOut {
+    from { opacity: 1; transform: none; }
+    to { opacity: 0; transform: translateY(12px) scale(0.97); }
   }
   @keyframes ffMenu {
     from { opacity: 0; transform: translateY(-6px) scale(0.97); }

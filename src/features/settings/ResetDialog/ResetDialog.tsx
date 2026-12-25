@@ -23,7 +23,7 @@ const WHAT_STAYS = [
 ];
 
 export interface ResetDialogProps {
-  /** Whether the dialog is on screen. Closed, it renders nothing at all. */
+  /** Whether the dialog is open. */
   open: boolean;
   /** What Cancel, the ✕, Escape and the scrim ask for. */
   onClose: () => void;

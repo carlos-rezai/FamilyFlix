@@ -7,6 +7,7 @@ import { GoesAndStays } from '../GoesAndStays/GoesAndStays';
 import { Actions, PathWell } from '../titleDialog.styles';
 
 export interface ClearDialogProps {
+  open: boolean;
   /** The title the clear is asked of, or the **Pick**'s titles. */
   title: LibraryTitle | readonly LibraryTitle[];
   /**
@@ -29,6 +30,7 @@ export interface ClearDialogProps {
  * the organism owns the request.
  */
 export function ClearDialog({
+  open,
   title,
   clearing,
   onConfirm,
@@ -39,7 +41,7 @@ export function ClearDialog({
 
   return (
     <Modal
-      open
+      open={open}
       title={view.heading}
       subtitle={view.subtitle}
       icon={<BinIcon size={22} />}

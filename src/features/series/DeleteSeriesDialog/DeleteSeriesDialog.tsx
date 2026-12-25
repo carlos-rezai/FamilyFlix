@@ -11,7 +11,7 @@ export interface DeleteSeriesDialogProps {
   title: string;
   /** The show's **Delete facts**, as Manage library reads them. */
   deleteFacts: DeleteFacts;
-  /** Whether the dialog is on screen. Closed, it renders nothing at all. */
+  /** Whether the dialog is open. */
   open: boolean;
   /** What Cancel, the ✕, Escape and the scrim ask for. */
   onClose: () => void;

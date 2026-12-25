@@ -254,6 +254,7 @@ describe('DeleteTitleDialog — the buttons', () => {
     rerender(
       <ThemeProvider theme={theme}>
         <DeleteTitleDialog
+          open
           title={COCO}
           deleting="idle"
           failed

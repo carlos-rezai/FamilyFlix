@@ -2,13 +2,19 @@ import styled, { css } from 'styled-components';
 
 export type ModalSize = 'narrow' | 'default' | 'wide' | 'picker';
 
+/** An **Exit**: the arrival's way back, its last frame held until removed. */
+const leave = (keyframes: 'ffFadeOut' | 'ffPopOut') => css`
+  animation: ${keyframes} ${({ theme }) => theme.motion.durFast}
+    ${({ theme }) => theme.motion.easeIn} forwards;
+`;
+
 /**
  * The scrim: the whole viewport, dimmed and blurred, with the card centred in
  * it. `fixed` where the prototype's frame uses `absolute; inset: 0` — the card
  * is portalled to the document body precisely so it does not sit inside a
  * scroll container, and `fixed` is what covers the viewport from there.
  */
-export const Scrim = styled.div<{ $size: ModalSize }>`
+export const Scrim = styled.div<{ $size: ModalSize; $leaving: boolean }>`
   position: fixed;
   inset: 0;
   z-index: 90;
@@ -19,6 +25,8 @@ export const Scrim = styled.div<{ $size: ModalSize }>`
   animation: ffFade ${({ theme }) => theme.motion.durBase}
     ${({ theme }) => theme.motion.easeOut};
   padding: 24px;
+
+  ${({ $leaving }) => $leaving && leave('ffFadeOut')}
 
   /* An auto row grows to a picker's 620px, and its max-height with it. */
   ${({ $size }) =>
@@ -54,7 +62,7 @@ const SIZES = {
  * for it: the prototype shows none, and the card is where focus starts, not a
  * control.
  */
-export const Card = styled.div<{ $size: ModalSize }>`
+export const Card = styled.div<{ $size: ModalSize; $leaving: boolean }>`
   outline: none;
   max-width: 100%;
   background: ${({ theme }) => theme.colors.surface2};
@@ -65,6 +73,8 @@ export const Card = styled.div<{ $size: ModalSize }>`
   position: relative;
   animation: ffPop ${({ theme }) => theme.motion.durSlow}
     ${({ theme }) => theme.motion.easeOut};
+
+  ${({ $leaving }) => $leaving && leave('ffPopOut')}
 
   ${({ $size }) => SIZES[$size]}
 `;

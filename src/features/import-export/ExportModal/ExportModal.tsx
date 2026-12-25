@@ -45,7 +45,7 @@ import {
 } from './ExportModal.styles';
 
 export interface ExportModalProps {
-  /** Whether the dialog is on screen. Closed, it renders nothing at all. */
+  /** Whether the dialog is open. */
   open: boolean;
   /** What the ✕, _Cancel_, _Done_, Escape and a press on the scrim all ask for. */
   onClose: () => void;
