@@ -57,6 +57,10 @@ export const GlobalStyle = createGlobalStyle`
     }
   }
 
+  @keyframes ffScreen {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
   @keyframes ffFade {
     from { opacity: 0; }
     to { opacity: 1; }

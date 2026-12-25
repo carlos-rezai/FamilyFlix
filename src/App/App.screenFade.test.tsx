@@ -247,4 +247,46 @@ describe('App: the home under the Welcome splash', () => {
       .filter((node) => resolvedStyle(node).opacity === '0');
     expect(unseen).toHaveLength(1);
   });
+
+  it('adds nothing to the splash’s own fade when the home mounts late', async () => {
+    let landSettings: () => void = () => undefined;
+    const answer = vi.mocked(fetch).getMockImplementation();
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      if (String(input) === '/api/settings') {
+        await new Promise<void>((resolve) => {
+          const before = landSettings;
+          landSettings = () => {
+            before();
+            resolve();
+          };
+        });
+      }
+      return (answer as typeof fetch)(input, init);
+    });
+    renderApp(['/']);
+    // Skipped before it is ready: the home shows from the frame it mounts.
+    fireEvent.keyDown(window, { key: 'a' });
+    expect(screen.queryByRole('banner')).toBeNull();
+    landSettings();
+
+    const home = fadeAround(await banner());
+    expect(resolvedStyle(home)['animation-duration']).toBe('0s');
+
+    // Nor does it start late, the welcome over or the Tab changed.
+    await waitFor(() =>
+      expect(
+        resolvedStyle(home.parentElement?.parentElement as Element)
+      ).toEqual({})
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Movies' }));
+    expect(resolvedStyle(home)['animation-duration']).toBe('0s');
+
+    // The next screen, and the home on Back, have their own.
+    fireEvent.click(await screen.findByRole('button', { name: 'Northwind' }));
+    const movie = fadeAround(await heading('Northwind'));
+    expect(resolvedStyle(movie)).not.toHaveProperty('animation-duration');
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    const back = fadeAround(await banner());
+    expect(resolvedStyle(back)).not.toHaveProperty('animation-duration');
+  });
 });

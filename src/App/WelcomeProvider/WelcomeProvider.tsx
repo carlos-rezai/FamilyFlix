@@ -121,12 +121,19 @@ export interface WelcomeProviderProps {
  * **Welcome tune** through `useWelcomeTune`, told each phase the moment it
  * starts: the **Intro cue** from the start, the **Closing chord** as the
  * handoff starts (the hold silent between them), a 150ms fade on a skip, and
- * under reduced motion the chord alone. Anywhere else it draws nothing but
+ * under reduced motion the chord alone. The home it opens has no **Screen
+ * fade** of its own to add to the Home layer's. Anywhere else it draws nothing but
  * its children, and makes no sound.
  */
 export function WelcomeProvider({ children }: WelcomeProviderProps) {
   const location = useLocation();
   const [played] = useState(() => isLaunchEntry(location) && !wasWelcomed());
+  // Cleared in the render that leaves the home, so the next screen has its
+  // own fade; a Tab changes only the query, and leaves nothing.
+  const [fadesScreen, setFadesScreen] = useState(played);
+  if (fadesScreen && location.pathname !== '/') {
+    setFadesScreen(false);
+  }
   const [scale] = useState(() =>
     played
       ? Math.min(
@@ -231,8 +238,9 @@ export function WelcomeProvider({ children }: WelcomeProviderProps) {
         phase !== 'done' &&
         phase !== 'skipping' &&
         !(reducedMotion && phase === 'handoff'),
+      fadesScreen,
     }),
-    [wordmarkRef, phase, reducedMotion]
+    [wordmarkRef, phase, reducedMotion, fadesScreen]
   );
 
   return (
