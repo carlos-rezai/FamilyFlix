@@ -324,6 +324,15 @@ electron/.ffmpeg/ffmpeg.exe -i release/smoke.mp4 -c:v libx265 -c:a copy release/
       _Up next_ card, and shutting it shows the card whole. In the playlist
       the button reads _Playlist_, and the chip before the title follows the
       choice. A movie by itself has no button.
+- [ ] Moving backdrop, over the family's library: in Settings → Display the
+      switch is off at first. Turn it on: `backdrop.clip.mp4` files appear in
+      the media folder little by little. A movie's page and a show's open on
+      their stills and then move, with no seam where the clip loops; a Season
+      page stays still. A film played meanwhile doesn't stutter. Check that
+      **on the parents' PC**: the walk of issue 896 could not measure it. Drop
+      an FFmpeg onto Codecs while clips are being made: it installs with no
+      refusal, and the clips go on. Turn the switch off: the stills are back.
+      On again, a clip already made plays with no wait for a new one.
 
 ## 6. The slot over the default
 
