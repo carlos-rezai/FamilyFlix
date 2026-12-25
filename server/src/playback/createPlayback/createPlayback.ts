@@ -325,13 +325,25 @@ const FIT_BUDGET_MS = 10_000;
 const CLIP_BUDGET_MS = 60_000;
 
 /**
+ * Keep every chunk a process writes to its stdout; the answer joins what has
+ * come so far.
+ */
+function gather({ stdout }: PlaybackProcess): () => Buffer {
+  const chunks: Buffer[] = [];
+  stdout.on('data', (chunk: Buffer | string) => {
+    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+  });
+  return () => Buffer.concat(chunks);
+}
+
+/**
  * A fit's stdout collected whole, answered once the process exits: `fitted`
  * on `0`, `failed` on any other exit or an error, `timed-out` at the budget,
  * the process killed.
  */
 function collectFit(fit: PlaybackProcess): Promise<FitOutcome> {
   return new Promise((resolve) => {
-    const chunks: Buffer[] = [];
+    const gathered = gather(fit);
     let settled = false;
 
     const settle = (outcome: FitOutcome): void => {
@@ -355,11 +367,8 @@ function collectFit(fit: PlaybackProcess): Promise<FitOutcome> {
       fit.stdout.on('error', done);
     });
 
-    fit.stdout.on('data', (chunk: Buffer | string) => {
-      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
-    });
     void Promise.all([fit.exited, ended]).then(([code]) => {
-      const bytes = Buffer.concat(chunks);
+      const bytes = gathered();
       settle(
         code === 0 && bytes.length > 0
           ? { kind: 'fitted', picture: bytes }
@@ -379,7 +388,7 @@ function collectFrame(
   signal: AbortSignal
 ): Promise<FrameOutcome> {
   return new Promise((resolve) => {
-    const chunks: Buffer[] = [];
+    const gathered = gather(conversion);
     let settled = false;
 
     const settle = (outcome: FrameOutcome): void => {
@@ -402,13 +411,10 @@ function collectFrame(
     const timer = setTimeout(() => settle(none('timed-out')), FRAME_BUDGET_MS);
 
     signal.addEventListener('abort', onAbort);
-    conversion.stdout.on('data', (chunk: Buffer | string) => {
-      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
-    });
     conversion.stdout.on('error', () => settle(none('failed')));
     conversion.stdout.on('close', () => settle(none('failed')));
     conversion.stdout.on('end', () => {
-      const bytes = Buffer.concat(chunks);
+      const bytes = gathered();
       settle(
         bytes.length > 0
           ? { kind: 'frame', picture: Readable.from([bytes]) }
@@ -429,7 +435,7 @@ function collectClip(
   signal: AbortSignal
 ): Promise<ClipOutcome> {
   return new Promise((resolve) => {
-    const chunks: Buffer[] = [];
+    const gathered = gather(cut);
     let stopped: NoClipReason | null = null;
 
     const stop = (reason: NoClipReason): void => {
@@ -446,14 +452,11 @@ function collectClip(
     });
 
     signal.addEventListener('abort', onAbort);
-    cut.stdout.on('data', (chunk: Buffer | string) => {
-      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
-    });
     cut.stdout.on('error', () => stop('failed'));
     void Promise.all([cut.exited, ended]).then(([code]) => {
       clearTimeout(timer);
       signal.removeEventListener('abort', onAbort);
-      const bytes = Buffer.concat(chunks);
+      const bytes = gathered();
       resolve(
         stopped === null && code === 0 && bytes.length > 0
           ? { kind: 'clip', clip: Readable.from([bytes]) }
