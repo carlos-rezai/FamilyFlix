@@ -148,6 +148,7 @@ describe('GET /api/settings: qualityTags', () => {
       qualityTags: true,
       leadGenreOnly: false,
       halfStarBands: false,
+      movingBackdrop: false,
       startTab: 'movies',
       movieRowView: 'genre',
       seriesRowView: 'all',

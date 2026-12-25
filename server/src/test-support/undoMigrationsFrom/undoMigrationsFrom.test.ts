@@ -20,6 +20,7 @@ const ADDED: Record<number, string[]> = {
   19: ['movies.continue_removed_at', 'series.continue_removed_at'],
   20: ['playlists', 'playlist_items'],
   21: ['library_folders.sheet_hash'],
+  22: ['backdrop_clips'],
 };
 
 const VERSIONS = Object.keys(ADDED).map(Number);

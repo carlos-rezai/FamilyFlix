@@ -20,6 +20,9 @@
 // 89, Playlists, Phase 2 (issue #837): migration 20's `playlist_items` and
 // `playlists` join the erased list, the items before their playlist and both
 // before the titles.
+//
+// 92, Moving backdrop, Phase 2 (issue #891): migration 22's `backdrop_clips`
+// joins the erased list, a child of both titles.
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -115,6 +118,9 @@ function fill(db: SqliteDatabase, n = 1): void {
     db.prepare(
       'INSERT INTO playlist_items (playlist_id, position, movie_id) VALUES (?, 0, ?)'
     ).run(`playlist-${i}`, `movie-${i}`);
+    db.prepare(
+      'INSERT INTO backdrop_clips (movie_id, path, video_path) VALUES (?, ?, ?)'
+    ).run(`movie-${i}`, `film-${i}/backdrop.clip.mp4`, `film-${i}/film.mp4`);
     db.prepare('INSERT INTO settings (key, value) VALUES (?, ?)').run(
       `key-${i}`,
       'value'
@@ -135,6 +141,7 @@ describe('resetDatabase', () => {
 
   it('spells the two lists, erased child-first and the genre pool kept', () => {
     expect(ERASED_TABLES).toEqual([
+      'backdrop_clips',
       'playlist_items',
       'playlists',
       'movie_genres',

@@ -1,6 +1,8 @@
 // @vitest-environment node
 //
 // 75 — Poster pick, phase 1 (issue #708): the **Late reserve**.
+// It moved here from `enrichment/`, unchanged, once the **Clip sweep** needed
+// it too (issue #891).
 //
 // `lateReserve({ storage, media }, kind, { id, title, year })` gives a title's
 // **Media folder** as a lazy, memoised getter. Asked, it answers the recorded
@@ -16,7 +18,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 
-import { createMedia } from '../../media/createMedia/createMedia';
+import { createMedia } from '../createMedia/createMedia';
 import { freshStorage } from '../../test-support/freshStorage/freshStorage';
 import { newMovie } from '../../test-support/newMovie/newMovie';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';

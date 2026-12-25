@@ -13,6 +13,8 @@
 //      fitted after the shutdown has begun;
 //   3. `closeAllConnections()`, **before** `close()`, so a playing film's
 //      streaming response cannot hold the exit past the shell's 5 s;
+//   3a. stop the **Clip sweep** (issue #891), awaited, once no request can
+//      start it again and before the database closes;
 //   3b. flush the **Layout fill** (issue #738), awaited, so a pending
 //      Touched fill writes its Title folder and touches its sheet;
 //   4. flush the **Library sheet writer** (issue #540), awaited, while the
@@ -127,6 +129,11 @@ function worldOver(server: Server, log: string[]): ShutdownWorld {
         log.push('stop art sweep');
       }),
     },
+    clipSweep: {
+      stop: vi.fn(async () => {
+        log.push('stop clip sweep');
+      }),
+    },
     layoutFill: {
       flush: vi.fn(async () => {
         log.push('flush layout fill');
@@ -148,7 +155,7 @@ function worldOver(server: Server, log: string[]): ShutdownWorld {
 }
 
 describe('orderedShutdown', () => {
-  it('cancels the import and the sync, stops both sweeps, drops connections before closing, flushes the Layout fill then the Library sheet, closes the database, and exits 0, in that order', async () => {
+  it('cancels the import and the sync, stops both sweeps, drops connections before closing, stops the Clip sweep, flushes the Layout fill then the Library sheet, closes the database, and exits 0, in that order', async () => {
     const log: string[] = [];
     const server = await listening();
 
@@ -161,6 +168,7 @@ describe('orderedShutdown', () => {
       'stop art sweep',
       'closeAllConnections',
       'close',
+      'stop clip sweep',
       'flush layout fill',
       'flush library sheet',
       'close database',
@@ -283,6 +291,40 @@ describe('orderedShutdown', () => {
     await done;
 
     expect(log.indexOf('art sweep stopped')).toBeLessThan(
+      log.indexOf('close database')
+    );
+    expect(world.exit).toHaveBeenCalledWith(0);
+  });
+
+  it('stops the Clip sweep after the listener closes, and waits for it before closing the database', async () => {
+    const log: string[] = [];
+    const server = await listening();
+    const world = worldOver(server, log);
+    let listeningAtStop: boolean | undefined;
+    let swept!: () => void;
+    world.clipSweep.stop = vi.fn(() => {
+      listeningAtStop = server.listening;
+      return new Promise<void>((resolve) => {
+        swept = () => {
+          log.push('clip sweep stopped');
+          resolve();
+        };
+      });
+    });
+
+    const done = orderedShutdown(world);
+    await vi.waitFor(() =>
+      expect(world.clipSweep.stop).toHaveBeenCalledTimes(1)
+    );
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(listeningAtStop).toBe(false);
+    expect(world.closeDatabase).not.toHaveBeenCalled();
+    expect(world.exit).not.toHaveBeenCalled();
+
+    swept();
+    await done;
+
+    expect(log.indexOf('clip sweep stopped')).toBeLessThan(
       log.indexOf('close database')
     );
     expect(world.exit).toHaveBeenCalledWith(0);

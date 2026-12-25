@@ -1,0 +1,332 @@
+// @vitest-environment node
+//
+// 92, Moving backdrop, Phase 2 (issue #891): the Setting and the movie's read.
+//
+// _Moving backdrop_ is `Settings.movingBackdrop`, off until set.
+// `POST /api/settings/moving-backdrop { value: boolean }` is a **Single-signal
+// write** answering `200 { value }`; anything but a boolean is a `400` that
+// stores nothing. On, it starts the **Clip sweep** and answers without waiting
+// for its run; off, it stops it.
+//
+// `GET /api/movies/:id` alone carries `backdropClipPath`: the movie's
+// **Backdrop clip**, `null` for none or for one of another video.
+//
+// Over a real listener, a real `fetch` and a real library.
+
+import express from 'express';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import type { Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { join } from 'node:path';
+import { PassThrough } from 'node:stream';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { createApiRouter } from '.';
+import { createEnrichment } from '../enrichment/createEnrichment/createEnrichment';
+import { createImporter } from '../import-export/createImporter/createImporter';
+import { createLayoutFill } from '../import-export/createLayoutFill/createLayoutFill';
+import { createSqliteStorage, type LibraryStorage } from '../library';
+import { createMedia } from '../media/createMedia/createMedia';
+import { unfittedArt } from '../test-support/unfittedArt/unfittedArt';
+import {
+  type ClipSweep,
+  createClipSweep,
+} from '../playback/createClipSweep/createClipSweep';
+import { createPlayback } from '../playback/createPlayback/createPlayback';
+import type { PlaybackComponent } from '../playback/ffmpegComponent/ffmpegComponent';
+import { fixedSlot } from '../test-support/fixedSlot/fixedSlot';
+import { idleLayoutFill } from '../test-support/idleLayoutFill/idleLayoutFill';
+import { idleFrameFill } from '../test-support/idleFrameFill/idleFrameFill';
+import { idleRelocate } from '../test-support/idleRelocate/idleRelocate';
+import { idleLibrarySheet } from '../test-support/idleLibrarySheet/idleLibrarySheet';
+import { newMovie } from '../test-support/newMovie/newMovie';
+import { offlineTmdb } from '../test-support/offlineTmdb/offlineTmdb';
+import { sandboxRoot } from '../test-support/sandboxRoot/sandboxRoot';
+import type { Movie, Settings } from '@/types';
+
+const storages: LibraryStorage[] = [];
+const servers: Server[] = [];
+
+afterEach(async () => {
+  for (const server of servers.splice(0)) {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+  for (const storage of storages.splice(0)) {
+    storage.close();
+  }
+});
+
+/** A **Clip sweep** that cuts nothing and says what it was asked. */
+function recordingSweep(): ClipSweep & { asked: string[] } {
+  const asked: string[] = [];
+  return {
+    asked,
+    start: async () => {
+      asked.push('start');
+    },
+    stop: async () => {
+      asked.push('stop');
+    },
+  };
+}
+
+/** A component whose every cut is the same few bytes. */
+const cuttingComponent = (): PlaybackComponent => ({
+  hardwareEncoder: null,
+  decoders: () => null,
+  probe: () => ({
+    container: 'matroska',
+    videoCodec: 'h264',
+    frameSize: { width: 1920, height: 1080 },
+    audioStreams: [],
+    durationSeconds: 8100,
+  }),
+  spawn: () => {
+    const stdout = new PassThrough();
+    stdout.end('ten silent seconds');
+    return {
+      stdout,
+      exited: new Promise((resolve) => setImmediate(() => resolve(0))),
+      kill: () => undefined,
+    };
+  },
+});
+
+/** A fresh library behind a listening API, composed the way `main.ts` does. */
+function freshApi(
+  path = ':memory:',
+  clipSweep?: ClipSweep
+): {
+  storage: LibraryStorage;
+  baseUrl: string;
+  media: string;
+} {
+  const storage = createSqliteStorage(path);
+  storages.push(storage);
+
+  const media = join(sandboxRoot('familyflix-moving-backdrop-'), 'media');
+  mkdirSync(media);
+
+  const playback = createPlayback(
+    media,
+    fixedSlot(cuttingComponent()),
+    () => null
+  );
+  const mediaDomain = createMedia(media, unfittedArt());
+  const app = express();
+  app.use(
+    '/api',
+    createApiRouter(
+      storage,
+      media,
+      playback,
+      mediaDomain,
+      createImporter({
+        storage,
+        media: mediaDomain,
+        playback,
+        librarySheet: idleLibrarySheet(),
+        layoutFill: idleLayoutFill(),
+        frameFill: idleFrameFill(),
+      }),
+      createEnrichment({
+        storage,
+        client: offlineTmdb(),
+        media: mediaDomain,
+        playback,
+        layoutFill: createLayoutFill({
+          storage,
+          media: mediaDomain,
+          librarySheet: idleLibrarySheet(),
+        }),
+      }),
+      createLayoutFill({
+        storage,
+        media: mediaDomain,
+        librarySheet: idleLibrarySheet(),
+      }),
+      idleFrameFill(),
+      idleRelocate(),
+      clipSweep ??
+        createClipSweep({
+          storage,
+          media: mediaDomain,
+          playback,
+          isShuttingDown: () => false,
+        })
+    )
+  );
+  const server = app.listen(0);
+  servers.push(server);
+
+  const { port } = server.address() as AddressInfo;
+  return { storage, baseUrl: `http://127.0.0.1:${port}`, media };
+}
+
+const readSettings = async (baseUrl: string): Promise<Settings> =>
+  (await (await fetch(`${baseUrl}/api/settings`)).json()) as Settings;
+
+const readMovie = async (baseUrl: string, id: string): Promise<Movie> =>
+  (await (await fetch(`${baseUrl}/api/movies/${id}`)).json()) as Movie;
+
+/** The write, with whatever body the test wants on the wire. */
+const post = (baseUrl: string, body: unknown) =>
+  fetch(`${baseUrl}/api/settings/moving-backdrop`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+
+const SOLO = { videoPath: 'solo-2018/Solo.mkv', videoFolderId: null };
+const CLIP = 'solo-2018/backdrop.clip.mp4';
+
+const addSolo = (storage: LibraryStorage): Movie =>
+  storage.addMovie(
+    newMovie({
+      title: 'Solo',
+      year: 2018,
+      videoPath: SOLO.videoPath,
+      mediaFolder: 'solo-2018',
+    })
+  );
+
+describe('the Moving backdrop Setting', () => {
+  it('is off on a new library', async () => {
+    const { baseUrl } = freshApi();
+
+    expect((await readSettings(baseUrl)).movingBackdrop).toBe(false);
+  });
+
+  it('echoes each write as JSON, and the next read carries it', async () => {
+    const { baseUrl } = freshApi(':memory:', recordingSweep());
+
+    for (const value of [true, false]) {
+      const response = await post(baseUrl, { value });
+
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ value });
+      expect((await readSettings(baseUrl)).movingBackdrop).toBe(value);
+    }
+  });
+
+  it('stays on across a restart', async () => {
+    const path = join(sandboxRoot('familyflix-moving-backdrop-db-'), 'f.db');
+    const first = freshApi(path, recordingSweep());
+    await post(first.baseUrl, { value: true });
+    first.storage.close();
+    storages.splice(storages.indexOf(first.storage), 1);
+
+    const second = freshApi(path, recordingSweep());
+
+    expect((await readSettings(second.baseUrl)).movingBackdrop).toBe(true);
+  });
+
+  it.each([
+    ['no body', undefined, false],
+    ['a missing value', {}, false],
+    ['the string "true"', { value: 'true' }, false],
+    ['the string "false"', { value: 'false' }, true],
+    ['the number 1', { value: 1 }, false],
+    ['the number 0', { value: 0 }, true],
+    ['a null', { value: null }, true],
+  ])(
+    'answers 400 for %s, storing nothing and leaving the sweep alone',
+    async (_, body, stored) => {
+      const clipSweep = recordingSweep();
+      const { storage, baseUrl } = freshApi(':memory:', clipSweep);
+      storage.setMovingBackdrop(stored);
+
+      const response = await post(baseUrl, body);
+
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({
+        error: expect.stringMatching(/./),
+      });
+      expect(storage.settings().movingBackdrop).toBe(stored);
+      expect(clipSweep.asked).toEqual([]);
+    }
+  );
+});
+
+describe('the Moving backdrop switch and the Clip sweep', () => {
+  it('starts it going on, once the Setting is stored, and stops it going off', async () => {
+    const clipSweep = recordingSweep();
+    const { storage, baseUrl } = freshApi(':memory:', clipSweep);
+    const start = vi.fn(async () => {
+      clipSweep.asked.push(`start, on: ${storage.settings().movingBackdrop}`);
+    });
+    clipSweep.start = start;
+
+    await post(baseUrl, { value: true });
+    expect(clipSweep.asked).toEqual(['start, on: true']);
+
+    await post(baseUrl, { value: false });
+    expect(clipSweep.asked).toEqual(['start, on: true', 'stop']);
+  });
+
+  it('answers without waiting for the run', async () => {
+    const { baseUrl } = freshApi(':memory:', {
+      start: () => new Promise(() => undefined),
+      stop: async () => undefined,
+    });
+
+    expect((await post(baseUrl, { value: true })).status).toBe(200);
+  });
+
+  it('on, Solo’s clip appears and its read names a file the images route serves', async () => {
+    const { storage, baseUrl, media } = freshApi();
+    mkdirSync(join(media, 'solo-2018'));
+    writeFileSync(join(media, SOLO.videoPath), 'a film');
+    const solo = addSolo(storage);
+
+    await post(baseUrl, { value: true });
+
+    await vi.waitFor(async () =>
+      expect((await readMovie(baseUrl, solo.id)).backdropClipPath).toBe(CLIP)
+    );
+    const clip = await fetch(`${baseUrl}/api/images/${CLIP}`);
+    expect(clip.status).toBe(200);
+    expect(clip.headers.get('content-type')).toContain('video/mp4');
+    expect(await clip.text()).toBe('ten silent seconds');
+  });
+});
+
+describe('GET /api/movies/:id: backdropClipPath', () => {
+  it('is null for a movie with no clip', async () => {
+    const { storage, baseUrl } = freshApi();
+    const solo = addSolo(storage);
+
+    expect((await readMovie(baseUrl, solo.id)).backdropClipPath).toBeNull();
+  });
+
+  it('names the clip, with the switch off too', async () => {
+    const { storage, baseUrl } = freshApi();
+    const solo = addSolo(storage);
+    storage.recordBackdropClip('movie', solo.id, SOLO, CLIP);
+
+    expect((await readMovie(baseUrl, solo.id)).backdropClipPath).toBe(CLIP);
+  });
+
+  it('is null for an out-of-date clip', async () => {
+    const { storage, baseUrl } = freshApi();
+    const solo = addSolo(storage);
+    storage.recordBackdropClip('movie', solo.id, SOLO, CLIP);
+    storage.updateMovie(solo.id, { videoPath: 'solo-2018/Solo.4K.mkv' });
+
+    expect((await readMovie(baseUrl, solo.id)).backdropClipPath).toBeNull();
+  });
+
+  it('is on no movie list', async () => {
+    const { storage, baseUrl } = freshApi();
+    const solo = addSolo(storage);
+    storage.setFavorite(solo.id, true);
+    storage.recordBackdropClip('movie', solo.id, SOLO, CLIP);
+    expect((await readMovie(baseUrl, solo.id)).backdropClipPath).toBe(CLIP);
+
+    for (const list of ['/api/movies', '/api/home']) {
+      const text = await (await fetch(`${baseUrl}${list}`)).text();
+      expect(text, list).toContain(solo.id);
+      expect(text, list).not.toContain('backdropClipPath');
+    }
+  });
+});
