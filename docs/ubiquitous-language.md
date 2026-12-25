@@ -1624,6 +1624,27 @@ seconds of its own video behind it, cut ahead and kept in managed storage.
 | **Factory reset** (updated)    | Since log 92, also takes the **Backdrop clips** and their rows. It stops the **Clip sweep** before the erase, and asks for a running import or **Sync** again after its waits, so one begun meanwhile refuses it.                                                                                                                                   |                                     |
 | **Component swap** (updated)   | Since log 92, made with the **Clip sweep** stopped, the sweep started again whatever came of it, so a cut never causes the **In-use refusal**. Taking the **Uploaded component** out is done the same way.                                                                                                                                          |                                     |
 
+## Motion
+
+Design log 93: step 75, initiative `motion`. One scale for everything that moves:
+cards that grow and never lift, things that leave as well as arrive, and a
+Backdrop clip that plays twice and settles.
+
+| Term                          | Definition                                                                                                                                                                                                                                                                                                                                                    | Aliases to avoid                           |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| **Exit** (new)                | The `durFast` for which a closed dialog, menu or snackbar is still drawn, going back the way it came on `easeIn`. It is already closed: `inert`, hidden from assistive technology, its focus handed back. Held by `useExit`, with the content it had; a screen has none.                                                                                      | closing state, unmount animation, fade-out |
+| **Screen fade** (new)         | The opacity-only arrival of a screen, `durScreen`, drawn by the **Content frame** as the screen mounts; never the player's, and never between two **Seasons** or two **Genre pages**.                                                                                                                                                                         | page transition, route animation, slide    |
+| **Row card** (new)            | A **Card** as wide as its page, the **Episode row** and the **Playlist item row**: its **Hover** deepens the shadow and draws the accent line, and it never moves. Composes `rowCard`.                                                                                                                                                                        | list card, lifted row                      |
+| **Clip reveal** (new)         | The **Backdrop clip** fading in over its still for `durReveal`, once it is playing.                                                                                                                                                                                                                                                                           | pop-in, crossfade                          |
+| **Settled clip** (new)        | A **Backdrop clip** that has ended twice in one visit, faded out over 1.6 s and played no more until the page is opened again.                                                                                                                                                                                                                                | stopped clip, finished video               |
+| **Card** (updated)            | Since log 93, its **Hover** grows the frame to `1.035` under a sheen, a deeper shadow and an accent ring while the art zooms to `1.07`, answered on the card's root and by **Keyboard focus** too; its **Press** sinks to `.985`. No Card lifts. Composes `cardRoot`, `cardFrame` and `cardArt`. A **Season card** has no zoom, and a **Row card** no travel. |                                            |
+| **Hover** (updated)           | Since log 93, `durHover` on a **Card**, still `durFast` on a **Control**; a Card's scale needs a pointer that can hover.                                                                                                                                                                                                                                      |                                            |
+| **Press** (updated)           | Since log 93, `durInstant` (80ms) on a **Card**, a token; a **Control** keeps its 60ms, written once in `controlStates`.                                                                                                                                                                                                                                      |                                            |
+| **Motion tokens** (updated)   | Since log 93, `durInstant` 80ms, `durFast` 140ms, `durBase` 200ms, `durHover` 260ms, `durSlow` 320ms, `durScreen` 240ms and `durReveal` 900ms, with `easeOut` to arrive, `easeIn` to leave and `easeInOut` to do both; the **Welcome splash** keeps its own three curves.                                                                                     |                                            |
+| **Reduced motion** (updated)  | Since log 93, also takes every delay, a **Card**'s scale and zoom, and the **Exit**.                                                                                                                                                                                                                                                                          |                                            |
+| **Moving backdrop** (updated) | Since log 93, plays its clip twice per visit, then the **Settled clip** leaves the still; it pauses while the window is hidden or less than 15% of the page's first screenful is in view, and a pause is no play.                                                                                                                                             |                                            |
+| **Backdrop clip** (updated)   | Since log 93, its fade joins the first play to the second; the page no longer loops it. The file is unchanged.                                                                                                                                                                                                                                                |                                            |
+
 ## Relationships
 
 - A **Relocate** changes one **Library folder**'s path and nothing else; its titles, **Left-out videos** and **Fill records** follow its id (new, log 90).
@@ -1861,6 +1882,8 @@ seconds of its own video behind it, cut ahead and kept in managed storage.
 - Each removal raises one **Undo notice**, which goes after 7s or when its body unmounts; the **Snackbar stack**'s own timing rule is unchanged (new, log 87).
 - A **Player list** marks exactly one row, the title playing; in a show the row after it is always its next **Neighbour episode** (new, log 91).
 - A **Movie** or **Series** has at most one **Backdrop clip**, cut from exactly one **Clip source**; it goes with its title's **Media folder**, and turning **Moving backdrop** off deletes none (new, log 92).
+- A closed dialog, menu or snackbar has at most one **Exit**, and opening it again ends it; none delays what its closing does (new, log 93).
+- A **Backdrop clip** plays at most twice in one visit to its page, whatever pauses it, and is then a **Settled clip** (new, log 93).
 
 ## Example dialogue
 
@@ -2765,6 +2788,14 @@ Hard` gets found and `Die Hard\extras` doesn't become a second film."
 > **Dev:** "And a show whose first episode is on a drive that's unplugged?"
 > **Domain expert:** "If it was cut before, it plays: the clip is ours. If not, the
 > still stays, and the next start asks again."
+
+> **Dev:** "Mum deletes a **Playlist**. The dialog is still fading: can she press
+> the card under it?"
+> **Domain expert:** "At once. That's an **Exit**, only a picture. The dialog
+> closed when she pressed, and focus has already gone back."
+> **Dev:** "And if she scrolls to the cast while the **Backdrop clip** plays?"
+> **Domain expert:** "It pauses, and goes on when she comes back up. After its
+> second end it's a **Settled clip**, and the still stays until her next visit."
 
 ## Flagged ambiguities
 
@@ -3897,3 +3928,10 @@ Hard` gets found and `Die Hard\extras` doesn't become a second film."
   file, and **Moving backdrop** the Setting. Never call the clip a backdrop.
 - **"Clip" alone (new):** in prose about the app it is a **Backdrop clip**; the
   end-to-end tests' `writePlayableClip` writes a stand-in film, not one of these.
+- **"Lift" is history (new):** since log 93 no **Card** lifts; it grows, and a
+  **Row card** only deepens its shadow. Older entries that say a card or a row
+  lifts read as its **Hover**.
+- **"Motion" is one initiative in two logs (new):** log 21 set the **Interaction
+  contract**, log 93 its present values. Where they differ, log 93 holds.
+- **"Settled" (new):** a **Settled clip** has finished playing; an unsettled
+  **Problem** in an import review is another word's use, and never of a clip.
