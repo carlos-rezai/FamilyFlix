@@ -6,9 +6,10 @@
 // `DELETE /movies/:id`'s precedent — and answered over a real listener, a real
 // `:memory:` library and a real managed media directory. Its order is the
 // point: the two `409`s first, so a running import or Sync erases nothing; then
-// the Sync in review let go, the transaction, the media root emptied, the
-// uploaded component taken back with its outcome ignored; and last the import
-// in review let go. Then `204`.
+// what is pending written, the **Clip sweep** stopped and the `409`s asked again
+// (`routes.makingWay.test`); then the Sync in review let go, the transaction,
+// the media root emptied, the uploaded component taken back with its outcome
+// ignored; and last the import in review let go. Then `204`.
 
 import express from 'express';
 import {

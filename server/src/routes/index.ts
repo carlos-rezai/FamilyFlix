@@ -890,7 +890,8 @@ const RESET_REFUSALS: Record<
  * injected so no route learns there are drive letters.
  *
  * `clipSweep` is the **Clip sweep**, which the _Moving backdrop_ switch starts
- * and stops; injected so the router and the composition root hold the one.
+ * and stops, and which makes way for a **Component swap** and a **Factory
+ * reset**; injected so the router and the composition root hold the one.
  *
  * All ten are required, `media` included. It used to default to the domain
  * over `mediaPath` so that a test could compose the router with three
@@ -933,6 +934,29 @@ export function createApiRouter(
       throw new ImportBusyError();
     }
     await relocate.lookForMoved();
+  }
+
+  /**
+   * Install or remove a component with the **Clip sweep** stopped, so a cut in
+   * hand never holds the binary, and start it again whatever came of it.
+   * Nothing is awaited between the stop and `act`: a start asked during the
+   * stop gives way for one turn of the event loop only.
+   */
+  async function swapComponent<Outcome>(act: () => Outcome): Promise<Outcome> {
+    await clipSweep.stop();
+    try {
+      return act();
+    } finally {
+      void clipSweep.start();
+    }
+  }
+
+  /** The running import or Sync a **Factory reset** is refused for, if any. */
+  function runBeforeReset(): 'import' | 'sync' | null {
+    if (isLiveRun(importer.current())) {
+      return 'import';
+    }
+    return isLiveRun(enrichment.current()) ? 'sync' : null;
   }
 
   // The default limit holds about 800 **Watch states**; a long show has more.
@@ -2431,11 +2455,11 @@ export function createApiRouter(
   // never reaches `close` while a part nobody listened to is pending, and a
   // hung request is a worse answer than a refused one.
   //
-  // Nothing new is injected for this route. It reaches the **Component slot**
-  // through the `playback` the router was composed with, so the report and
-  // pressing Play cannot disagree about which component is live — and nothing
-  // here reasons about directories or errno: the slot answers a reason and
-  // this maps it to a status.
+  // It reaches the **Component slot** through the `playback` the router was
+  // composed with, so the report and pressing Play cannot disagree about which
+  // component is live, and nothing here reasons about directories or errno:
+  // the slot answers a reason and this maps it to a status. The **Clip sweep**
+  // is stopped only once there is a pair to install (`swapComponent`).
   //
   // **Every refusal leaves the staged folder gone**, so a retry is a fresh
   // attempt and not a repair. Success echoes the whole report, the precedent
@@ -2479,7 +2503,7 @@ export function createApiRouter(
 
     // The slot discards its own staging folder on every refusal, which is why
     // there is nothing to take back here.
-    const outcome = incoming.install();
+    const outcome = await swapComponent(() => incoming.install());
     if (!outcome.ok) {
       const refused = REFUSALS[outcome.reason];
       res.status(refused.status).json({ error: refused.error });
@@ -2498,11 +2522,11 @@ export function createApiRouter(
   // cannot disagree. No body travels the other way either — there is one
   // uploaded component and the server knows which.
   //
-  // Nothing new is injected here either, and nothing reasons about directories
-  // or errno: the slot answers a reason through `playback` and this maps it to
-  // a status.
-  router.delete('/playback/component', (_req: Request, res: Response) => {
-    const outcome = playback.removeComponent();
+  // Nothing here reasons about directories or errno either: the slot answers a
+  // reason through `playback` and this maps it to a status. The **Clip sweep**
+  // makes way for it as it does for the upload.
+  router.delete('/playback/component', async (_req: Request, res: Response) => {
+    const outcome = await swapComponent(() => playback.removeComponent());
     if (!outcome.ok) {
       const refused = REMOVE_REFUSALS[outcome.reason];
       res.status(refused.status).json({ error: refused.error });
@@ -3254,33 +3278,44 @@ export function createApiRouter(
   // so a running import or Sync erases nothing and writes nothing. Then what
   // is pending is written: the **Layout fill** first, then the **Library
   // sheet**, so the sheet sees what the fill wrote and a Decision settled
-  // just before the reset comes back on the round trip. Then the Sync in
-  // review is let go, the library's rows go in one transaction, the media
-  // root is emptied and kept, and the uploaded component is taken back with
-  // its outcome ignored: a component in use is no reason to refuse a reset
-  // already done. The import in review is let go last. The **Library
+  // just before the reset comes back on the round trip. Then the **Clip
+  // sweep** is stopped, and the two `409`s are asked again: a run can have
+  // started during the waits. From there to the erase nothing is awaited, so
+  // neither a run nor a cut gets in between. The Sync in review is let go,
+  // the library's rows go in one transaction, the media root is emptied and
+  // kept, and the uploaded component is taken back with its outcome ignored:
+  // a component in use is no reason to refuse a reset already done. The import
+  // in review is let go last. The sweep starts again only if the reset was
+  // refused after its stop. The **Library
   // folders** on disk are never touched: nothing here knows where they are
   // any more.
   router.post('/reset', async (_req: Request, res: Response) => {
-    if (isLiveRun(importer.current())) {
-      const { status, error } = RESET_REFUSALS.import;
+    const refuse = (reason: keyof typeof RESET_REFUSALS): void => {
+      const { status, error } = RESET_REFUSALS[reason];
       res.status(status).json({ error });
-      return;
-    }
-    if (isLiveRun(enrichment.current())) {
-      const { status, error } = RESET_REFUSALS.sync;
-      res.status(status).json({ error });
+    };
+
+    const running = runBeforeReset();
+    if (running !== null) {
+      refuse(running);
       return;
     }
 
     await layoutFill.flush();
     await importer.flushSheets();
+    await clipSweep.stop();
+    const startedSince = runBeforeReset();
+    if (startedSince !== null) {
+      void clipSweep.start();
+      refuse(startedSince);
+      return;
+    }
     enrichment.cancel();
     try {
       storage.reset();
     } catch {
-      const { status, error } = RESET_REFUSALS.failed;
-      res.status(status).json({ error });
+      void clipSweep.start();
+      refuse('failed');
       return;
     }
     media.emptyRoot();

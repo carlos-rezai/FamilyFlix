@@ -9,7 +9,8 @@
 //   before its install never touches it.
 // - `POST /api/reset` stops it last before the erase, after the pending fills
 //   and sheets are written, and starts it again only if the erase was refused.
-//   A `409` never touches it.
+//   A `409` never touches it, but for a run that started during the reset's
+//   own waits: that one is refused after the stop, and starts it again.
 // - So a cut in hand never causes the **In-use refusal**, while a film being
 //   played still does; a title that gave no clip is asked again after a swap;
 //   and a start asked during one of these stops cuts nothing until the
@@ -59,7 +60,7 @@ import { newMovie } from '../test-support/newMovie/newMovie';
 import { offlineTmdb } from '../test-support/offlineTmdb/offlineTmdb';
 import { sandboxRoot } from '../test-support/sandboxRoot/sandboxRoot';
 import { unfittedArt } from '../test-support/unfittedArt/unfittedArt';
-import type { ImportRun, Movie } from '@/types';
+import type { EnrichmentRun, ImportRun, Movie } from '@/types';
 
 const IN_USE =
   "The playback component is in use. Stop the film that's playing and try again.";
@@ -221,6 +222,10 @@ interface Api {
   baseUrl: string;
   /** Have the import running, or not, as `GET /import/current` would say. */
   importing(is: boolean): void;
+  /** The same for a Sync, as `GET /enrichment/current` would say. */
+  syncing(is: boolean): void;
+  /** Whether the Sync held was let go. */
+  syncLetGo(): boolean;
 }
 
 /**
@@ -259,6 +264,14 @@ function listeningApi(
     layoutFill,
     frameFill: idleFrameFill(),
   });
+  const enrichment = createEnrichment({
+    storage,
+    client: offlineTmdb(),
+    media: mediaDomain,
+    playback,
+    layoutFill,
+  });
+  const letGo = vi.spyOn(enrichment, 'cancel');
   const erase = storage.reset.bind(storage);
   vi.spyOn(storage, 'reset').mockImplementation(() => {
     on.events.push('erase');
@@ -282,13 +295,7 @@ function listeningApi(
       playback,
       mediaDomain,
       importer,
-      createEnrichment({
-        storage,
-        client: offlineTmdb(),
-        media: mediaDomain,
-        playback,
-        layoutFill,
-      }),
+      enrichment,
       layoutFill,
       idleFrameFill(),
       idleRelocate(),
@@ -310,6 +317,13 @@ function listeningApi(
         is ? (run as ImportRun) : null
       );
     },
+    syncing: (is) => {
+      const run: Pick<EnrichmentRun, 'phase'> = { phase: 'running' };
+      vi.spyOn(enrichment, 'current').mockReturnValue(
+        is ? (run as EnrichmentRun) : null
+      );
+    },
+    syncLetGo: () => letGo.mock.calls.length > 0,
   };
 }
 
@@ -425,6 +439,30 @@ describe('a component swap and the Clip sweep: the order', () => {
 
     expect((await upload(api)).status).toBe(200);
     expect(on.events).toEqual(['stop', 'stopped', 'install', 'start']);
+  });
+});
+
+describe.each(SWAPS)('$swap that throws', ({ act, send }) => {
+  it('reaches the error handler, the sweep started again', async () => {
+    const on = machine();
+    const slot = lockedSlot(on, {});
+    const thrown = (): never => {
+      on.events.push(act);
+      throw new Error('the slot broke');
+    };
+    const api = listeningApi(
+      on,
+      {
+        ...slot,
+        receive: () => ({ ...slot.receive(), install: thrown }),
+        remove: thrown,
+      },
+      recordingSweep(on)
+    );
+
+    expect((await send(api)).status).toBe(500);
+
+    expect(on.events).toEqual(['stop', 'stopped', act, 'start']);
   });
 });
 
@@ -597,6 +635,38 @@ describe('a Factory reset and the Clip sweep', () => {
     expect((await reset(api)).status).toBe(204);
     expect(on.events).toContain('stop');
   });
+
+  it.each([
+    ['import', 'An import is running. Stop it before erasing everything.'],
+    ['sync', 'A sync is running. Stop it before erasing everything.'],
+  ] as const)(
+    'erases nothing when an %s started while the sweep was being stopped',
+    async (which, error) => {
+      const on = machine();
+      const sweep = recordingSweep(on);
+      const api: Api = listeningApi(on, lockedSlot(on, {}), {
+        ...sweep,
+        stop: async () => {
+          await sweep.stop();
+          if (which === 'import') api.importing(true);
+          else api.syncing(true);
+        },
+      });
+
+      const refused = await reset(api);
+
+      expect(refused.status).toBe(409);
+      expect(await refused.json()).toEqual({ error });
+      expect(on.events).toEqual([
+        'fills',
+        'sheets',
+        'stop',
+        'stopped',
+        'start',
+      ]);
+      expect(api.syncLetGo()).toBe(false);
+    }
+  );
 
   it('leaves no clip, no row and the switch off, with a cut in hand', async () => {
     const on = machine();
