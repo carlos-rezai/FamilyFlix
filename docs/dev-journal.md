@@ -11,6 +11,40 @@ Newest entry first.
 
 ---
 
+## 2026-12-25: Player list, the walk (issue 886)
+
+`e2e/specs/playerList.spec.ts`, over shipped behaviour, so it landed green. **The
+build of the initiative is done**; step 73 stays 🚧 until its refactor. `npm run
+e2e` passes its fourteen tests, the twelve before it unedited. **16142 tests
+pass across 1195 files** (one skipped), and `tsc -b --force` is clean.
+
+### What the walk covers
+
+- **A show**: from Tidewater's S01E01, _Episodes_ opens focused on the row
+  playing, under _Season 1_. S01E02 is chosen and plays, though S01E01 was
+  paused, and one Back lands on the Season page.
+- **A playlist** of Die Hard and Tidewater: from the film, _Playlist_ lists all
+  three in playing order, the last is chosen and plays, and the chip reads _3 of
+  3_.
+
+Each title is paused once seen playing, so **Up next** can't do the list's work.
+
+### What a later session should know
+
+- **Not walked**: a choice made in fullscreen, and the **Audio choice** and
+  **Subtitle choice** carried over by one. The unit suites hold those.
+- **The load flakes are still there.** `MoviePage.playlistUndo`,
+  `SeriesPage.playlists`, `PlaylistPage`'s backdrop case and
+  `SeasonEpisodes.warm` each failed one full run during the build and passed
+  alone.
+- **A race in a test helper was fixed in two suites only** (issue 883).
+  `runningOn` answered once the `<video>` was unpaused, before the screen had
+  heard it, and a move made in between was not saved. `Player.episodeSkip` and
+  `Player.playerList` now settle first; `Player.test.tsx` still waits the old
+  way.
+
+---
+
 ## 2026-12-25: Player list, 500 episodes measured (issue 885)
 
 **Nothing stalled, so no shipping code changed**: no `memo` on the menu, and
