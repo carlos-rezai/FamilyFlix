@@ -11,6 +11,61 @@ Newest entry first.
 
 ---
 
+## 2026-12-25: Player list, 500 episodes measured (issue 885)
+
+**Nothing stalled, so no shipping code changed**: no `memo` on the menu, and
+`Menu`'s search for each row's place stays as it is. **16142 tests pass across
+1195 files** (one skipped), and `tsc -b --force` is clean.
+
+### The numbers
+
+A show of 20 seasons of 25 episodes, S10E12 playing, on the development PC.
+
+| With the list                 | Shut, controls hidden | Shut, controls up | Open        |
+| ----------------------------- | --------------------- | ----------------- | ----------- |
+| Main thread for each tick     | 1.5 to 1.7ms          | 2.7 to 3.1ms      | 7.9 to 11ms |
+| Longest task, 6s of playback  | 4.6ms                 | not traced        | 6.9ms       |
+| Frames dropped, of about 1800 | 0                     | 0                 | 0           |
+
+- **Opening the list**: 23ms from the press to the paint, 43ms at worst; the
+  longest task was 12ms. It opened with S10E12 marked and focused.
+- **An arrow key**: 3.4ms to the focus moving, 4.9ms at worst; 5.2ms to the
+  paint, 18ms at worst. The longest task was 5.4ms, End and Home included.
+- **Long tasks (over 50ms)**: none anywhere.
+
+### How it was measured
+
+A throwaway spec, not committed, over the built app in a **Spec sandbox**, so
+the repo's own library was never opened. Every episode was a hard link to one
+1080p60 H.264 clip, played as it is.
+
+- **A tick** is one `timeupdate`. Its cost is Chromium's `TaskDuration` over two
+  spans of 15 seconds, divided by the ticks in them, so it holds everything the
+  main thread did and not the redraw alone. Frames are `getVideoPlaybackQuality`
+  over the same spans.
+- **Longest tasks** are the renderer's main thread in an Electron
+  `contentTracing` recording; long tasks were counted by a `PerformanceObserver`
+  too.
+- **Opening** was pressed 13 times and **the keys** 64, each timed in the page
+  from the press or `keydown` to the frame after it.
+- Playwright's own trace was off: it snapshots the page, and would have been
+  measured too.
+
+### What a later session should know
+
+- **A PC four times slower would feel it a little.** With the CPU slowed 4x, a
+  tick cost 30 to 35ms with the list open against 11ms with it shut. In 6
+  seconds of playback 5 tasks passed 50ms, the longest 93ms, and so did 5 while
+  the keys walked, the longest 72ms. Opening took 112ms. The film still dropped
+  no more frames than with the list shut, 2 in either case.
+- **If a real PC ever stalls, the first thing to try is the `memo`**: most of an
+  open list's tick is script, not layout, and `usePlayerList` already keeps its
+  answer between ticks.
+- **The controls are unmounted when idle**, so a script that presses the button
+  has to move the pointer first.
+
+---
+
 ## 2026-12-24: Drive handover, the two filed defects (issues 878 and 879)
 
 The two the refactor filed, each a RED `test:` and a `fix:`. Both were real.
