@@ -15,6 +15,7 @@ import { SnackbarProvider } from '@/App/SnackbarProvider/SnackbarProvider';
 import { theme } from '@/styles/theme';
 import type { EpisodeRead, PlaybackRead, SeriesDetail } from '@/types';
 import { comesBefore } from '@/test-support/comesBefore/comesBefore';
+import { layerOf } from '@/test-support/layerOf/layerOf';
 import {
   LocationProbe,
   navigationType,
@@ -420,6 +421,57 @@ describe('Player: choosing from the Player list', () => {
     });
 
     await expectMovedTo(container, 's1e2');
+  });
+});
+
+describe('Player: the Player list over the Up next card', () => {
+  stubMediaElement();
+
+  const barLayer = () =>
+    layerOf(screen.getByRole('button', { name: 'Fullscreen' }));
+
+  /** S01E01 with ten seconds left, the list open over the card. */
+  async function openInTheLastSeconds() {
+    const { container } = renderScreen();
+    const video = await runningOn(container, S01E01_STREAM);
+    moveTo(video, 2630);
+    const menu = await openList();
+    return {
+      container,
+      video,
+      menu,
+      card: await screen.findByRole('button', { name: 'Cancel' }),
+    };
+  }
+
+  it('is drawn over the card, which stays', async () => {
+    const { menu, card } = await openInTheLastSeconds();
+
+    expect(menu.isConnected).toBe(true);
+    expect(layerOf(menu)).toBe(barLayer());
+    expect(barLayer()).toBeGreaterThan(layerOf(card));
+  });
+
+  it('gives the card back once it shuts, its Cancel working', async () => {
+    const { card } = await openInTheLastSeconds();
+
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(barLayer()).toBeLessThan(layerOf(card));
+    fireEvent.click(card);
+    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
+  });
+
+  it('goes with its player when the file ends under it', async () => {
+    const { container, video } = await openInTheLastSeconds();
+
+    act(() => {
+      video.dispatchEvent(new Event('ended'));
+    });
+
+    await expectMovedTo(container, 's1e2');
+    expect(screen.queryByRole('menu')).toBeNull();
   });
 });
 

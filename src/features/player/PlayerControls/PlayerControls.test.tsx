@@ -7,7 +7,10 @@ import { PlayerControls } from './PlayerControls';
 import { theme } from '@/styles/theme';
 import type { AudioTrack, Subtitle } from '@/types';
 import type { PlayerListSection } from '../playerList/playerList';
+import { SubtitleOverlay } from '../SubtitleOverlay/SubtitleOverlay';
+import { UpNextCard } from '../UpNextCard/UpNextCard';
 import { comesBefore } from '@/test-support/comesBefore/comesBefore';
+import { layerOf } from '@/test-support/layerOf/layerOf';
 import { ChromeIconButton } from './PlayerControls.styles';
 import {
   normCss,
@@ -80,6 +83,7 @@ function renderControls(
         onNextEpisode={null}
         playerList={[]}
         onPlayerListChange={vi.fn()}
+        menuOpen={false}
         {...overrides}
       />
     </ThemeProvider>
@@ -243,6 +247,7 @@ describe('PlayerControls — the transport row', () => {
           onNextEpisode={null}
           playerList={[]}
           onPlayerListChange={vi.fn()}
+          menuOpen={false}
         />
       </ThemeProvider>
     );
@@ -1060,5 +1065,53 @@ describe('PlayerControls: the Player list', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'S01E02' }));
     expect(play).toHaveBeenCalledTimes(1);
     expect(onPlayerListChange).toHaveBeenLastCalledWith(false);
+  });
+});
+
+/**
+ * 91, Player list, the refactor (issue #887): a menu opened by hand is drawn
+ * over what appears by itself, so the bottom bar goes above the **Up next
+ * card** and the subtitle line while one is open, and only then.
+ */
+describe('PlayerControls: the bottom bar’s layer', () => {
+  /** The bar, the card and the line, each on its own layer. */
+  function layers(menuOpen: boolean) {
+    renderControls({ menuOpen });
+    render(
+      <ThemeProvider theme={theme}>
+        <UpNextCard
+          next={{
+            code: 'S01E02',
+            title: null,
+            artPath: null,
+            gradientId: 's1e2',
+            play: () => undefined,
+          }}
+          secondsLeft={12}
+          onPlayNow={vi.fn()}
+          onCancel={vi.fn()}
+        />
+        <SubtitleOverlay text="Low tide." lifted />
+      </ThemeProvider>
+    );
+    return {
+      bar: layerOf(screen.getByRole('button', { name: 'Fullscreen' })),
+      card: layerOf(screen.getByRole('button', { name: 'Cancel' })),
+      line: layerOf(screen.getByText('Low tide.')),
+    };
+  }
+
+  it('is above the Up next card and the subtitle line while a menu is open', () => {
+    const { bar, card, line } = layers(true);
+
+    expect(bar).toBeGreaterThan(card);
+    expect(bar).toBeGreaterThan(line);
+  });
+
+  it('is under both while none is', () => {
+    const { bar, card, line } = layers(false);
+
+    expect(bar).toBeLessThan(card);
+    expect(bar).toBeLessThan(line);
   });
 });
