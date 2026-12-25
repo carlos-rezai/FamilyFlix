@@ -6,6 +6,10 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { ContentFrame } from './ContentFrame';
 import { DisplayPreferenceContext } from '@/App/useDisplayPreference/useDisplayPreference';
 import { theme } from '@/styles/theme';
+import {
+  normCss,
+  resolvedStyle,
+} from '@/test-support/resolvedStyle/resolvedStyle';
 import { makeDisplayPreferenceApi } from '@/test-support/makeDisplayPreferenceApi/makeDisplayPreferenceApi';
 
 /**
@@ -82,5 +86,52 @@ describe('ContentFrame', () => {
 
     expect(screen.getByText('Framed screen')).toBeTruthy();
     expect(container.firstElementChild).toBe(frame());
+  });
+});
+
+/**
+ * 93, Motion (issue #903): the **Screen fade**, on whatever screen the outlet
+ * renders. When it plays, and when it doesn't, is walked through `App` in
+ * `App.screenFade.test.tsx`; its keyframes are `GlobalStyle.test.tsx`'s.
+ */
+describe('ContentFrame: the Screen fade', () => {
+  it.each([
+    ['on', true],
+    ['off', false],
+    ['not read yet', null],
+  ])(
+    'fades the screen in over durScreen on easeOut, Ultrawide margins %s',
+    (_state, ultrawideMargins) => {
+      renderFramed(ultrawideMargins);
+
+      const { animation = '' } = resolvedStyle(
+        screen.getByText('Framed screen')
+      );
+      expect(animation).toMatch(/\bffScreen\b/);
+      expect(animation).toContain(theme.motion.durScreen);
+      expect(animation).toContain(normCss(theme.motion.easeOut));
+    }
+  );
+
+  it('leaves nothing behind on the screen once it has played', () => {
+    renderFramed(true);
+
+    const style = resolvedStyle(screen.getByText('Framed screen'));
+    expect(style.animation ?? '').toMatch(/\bffScreen\b/);
+    // Held past its end, an opacity animation stays a stacking context.
+    expect(style.animation).not.toMatch(/\b(forwards|both|infinite)\b/);
+    expect(style['animation-fill-mode'] ?? '').not.toMatch(/forwards|both/);
+    for (const property of ['opacity', 'transform', 'filter', 'will-change']) {
+      expect(style).not.toHaveProperty(property);
+    }
+  });
+
+  it('is the screen’s and not the frame’s, which outlives it', () => {
+    renderFramed(true);
+
+    expect(
+      resolvedStyle(screen.getByText('Framed screen')).animation ?? ''
+    ).toMatch(/\bffScreen\b/);
+    expect(resolvedStyle(frame())).not.toHaveProperty('animation');
   });
 });

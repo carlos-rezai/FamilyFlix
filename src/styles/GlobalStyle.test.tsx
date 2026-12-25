@@ -195,7 +195,8 @@ describe('GlobalStyle — with motion allowed', () => {
 
 /**
  * 93, Motion, Phase 2 (issue #900): every shared arrival is defined once, with
- * the global styles, as `tokens.css` draws it.
+ * the global styles, as `tokens.css` draws it; the **Screen fade** among them
+ * (issue #903).
  */
 describe('GlobalStyle: the shared arrivals', () => {
   /** What a named arrival starts from and comes to, whitespace aside. */
@@ -211,9 +212,12 @@ describe('GlobalStyle: the shared arrivals', () => {
     return (body?.[1] ?? '').split(';').filter(Boolean).sort();
   }
 
-  it('fades a scrim by opacity alone', () => {
-    expect(frame('ffFade', 'from')).toEqual(['opacity:0']);
-    expect(frame('ffFade', 'to')).toEqual(['opacity:1']);
+  it.each([
+    ['a scrim', 'ffFade'],
+    ['a screen', 'ffScreen'],
+  ])('fades %s by opacity alone', (_what, name) => {
+    expect(frame(name, 'from')).toEqual(['opacity:0']);
+    expect(frame(name, 'to')).toEqual(['opacity:1']);
   });
 
   it.each([
@@ -228,7 +232,7 @@ describe('GlobalStyle: the shared arrivals', () => {
     expect(frame(name, 'to')).toEqual(['opacity:1', 'transform:none']);
   });
 
-  it.each(['ffFade', 'ffPop', 'ffMenu', 'ffSnackIn'])(
+  it.each(['ffFade', 'ffPop', 'ffMenu', 'ffSnackIn', 'ffScreen'])(
     'defines %s here and nowhere else',
     (name) => {
       expect(
