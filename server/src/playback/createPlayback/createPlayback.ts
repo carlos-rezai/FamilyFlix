@@ -295,6 +295,19 @@ export type ClipOutcome =
   | { kind: 'none'; reason: NoClipReason };
 
 /**
+ * A video opened to be read by the component: which one, over which file, and
+ * how long it runs; or the reason there is nothing to read.
+ */
+type OpenedVideo =
+  | {
+      kind: 'opened';
+      component: PlaybackComponent;
+      file: string;
+      durationSeconds: number;
+    }
+  | { kind: 'none'; reason: Exclude<NoFrameReason, 'timed-out' | 'failed'> };
+
+/**
  * The **Frame budget**: how long one picture may take before its process is
  * killed. Input seeking makes a grab a second or two; a stalled share or a
  * damaged file is what this is for.
@@ -568,7 +581,7 @@ export function createPlayback(
   /**
    * A row's video → its file: under the media root, or a **Linked video**
    * under its Library folder, whose reach is read afresh on every call. Read
-   * by its member and by `frame`.
+   * by its member and by `openVideo`.
    */
   const videoFile: Playback['videoFile'] = ({ videoPath, videoFolderId }) => {
     let file: string | null;
@@ -582,6 +595,30 @@ export function createPlayback(
       file = folder === null ? null : linkedVideoPath(folder, videoPath);
     }
     return file === null ? { kind: 'missing' } : { kind: 'file', file };
+  };
+
+  /**
+   * How `frame` and `clip` both begin: the slot read once, so the probe and
+   * the spawn are the same component, the video resolved, its length measured
+   * and the signal asked, the first that fails being the reason.
+   */
+  const openVideo = (video: StoredVideo, signal: AbortSignal): OpenedVideo => {
+    const component = slot.current();
+    if (component === null) {
+      return { kind: 'none', reason: 'no-component' };
+    }
+    const found = videoFile(video);
+    if (found.kind !== 'file') {
+      return { kind: 'none', reason: found.kind };
+    }
+    const { durationSeconds } = measureOf(found.file, component);
+    if (durationSeconds === null || durationSeconds <= 0) {
+      return { kind: 'none', reason: 'no-duration' };
+    }
+    if (signal.aborted) {
+      return { kind: 'none', reason: 'aborted' };
+    }
+    return { kind: 'opened', component, file: found.file, durationSeconds };
   };
 
   return {
@@ -657,25 +694,14 @@ export function createPlayback(
     removeComponent: () => slot.remove(),
     frame: async (video, signal) => {
       try {
-        // Read once, so the probe and the grab are the same component.
-        const component = slot.current();
-        if (component === null) {
-          return { kind: 'none', reason: 'no-component' };
+        const opened = openVideo(video, signal);
+        if (opened.kind === 'none') {
+          return opened;
         }
-        const found = videoFile(video);
-        if (found.kind !== 'file') {
-          return { kind: 'none', reason: found.kind };
-        }
-        const seconds = measureOf(found.file, component).durationSeconds;
-        if (seconds === null || seconds <= 0) {
-          return { kind: 'none', reason: 'no-duration' };
-        }
-        if (signal.aborted) {
-          return { kind: 'none', reason: 'aborted' };
-        }
+        const { component, file, durationSeconds } = opened;
 
         const conversion = component.spawn(
-          frameArgs(found.file, seconds * FRAME_POINT)
+          frameArgs(file, durationSeconds * FRAME_POINT)
         );
         return await collectFrame(conversion, signal);
       } catch {
@@ -684,28 +710,17 @@ export function createPlayback(
     },
     clip: async (video, signal) => {
       try {
-        // Read once, so the probe and the cut are the same component.
-        const component = slot.current();
-        if (component === null) {
-          return { kind: 'none', reason: 'no-component' };
+        const opened = openVideo(video, signal);
+        if (opened.kind === 'none') {
+          return opened;
         }
-        const found = videoFile(video);
-        if (found.kind !== 'file') {
-          return { kind: 'none', reason: found.kind };
-        }
-        const seconds = measureOf(found.file, component).durationSeconds;
-        if (seconds === null || seconds <= 0) {
-          return { kind: 'none', reason: 'no-duration' };
-        }
-        const atSeconds = seconds * FRAME_POINT;
-        if (seconds - atSeconds < CLIP_SECONDS + CLIP_FADE_SECONDS) {
+        const { component, file, durationSeconds } = opened;
+        const atSeconds = durationSeconds * FRAME_POINT;
+        if (durationSeconds - atSeconds < CLIP_SECONDS + CLIP_FADE_SECONDS) {
           return { kind: 'none', reason: 'too-short' };
         }
-        if (signal.aborted) {
-          return { kind: 'none', reason: 'aborted' };
-        }
 
-        const cut = component.spawn(clipArgs(found.file, atSeconds), {
+        const cut = component.spawn(clipArgs(file, atSeconds), {
           background: true,
         });
         return await collectClip(cut, signal);
