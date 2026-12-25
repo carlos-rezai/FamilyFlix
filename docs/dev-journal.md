@@ -11,6 +11,64 @@ Newest entry first.
 
 ---
 
+## 2026-12-25: Player list, the refactor (issue 887)
+
+Every commit of `docs/refactor-plans/91-player-list-refactor.md`. This is the
+initiative's closing round: step 73 is ✅ and issue 880 is done. **16156 tests
+pass across 1197 files** (one skipped), against 16142 across 1195 at the build's
+end. `tsc -b --force` is clean and `npm run e2e` passes its fourteen tests.
+
+A household sees two changes: the button stands directly left of _Fullscreen_,
+and an open menu is drawn over the **Up next card**.
+
+### What each commit changed
+
+- **The new place** (`7d28edff` to `e12b2c1a`), prototype first. The right group
+  reads _Audio_, _CC_, _Episodes_ or _Playlist_, _Fullscreen_, and the menu hangs
+  from the button's right edge.
+- **An open menu on top** (`42228802`, `9a190c18`). `PlayerControls` is told
+  `menuOpen` and raises the bottom bar above the card and the subtitle line, for
+  the two pickers as well, and only while a menu is open.
+- **One upward menu** (`38b71f3f`, `a9923147`). `ChromeMenu`, and `PickerMenu`
+  over it, in `PlayerControls`' styles; the pickers' own styles files are gone.
+  Then the comments.
+- **The suites** (`b1dd815d` to `79c4edc1`). `playerPicture` in `test-support/`
+  is the one way to wait on the picture, and `seenPlayingThenPaused` in
+  `e2e/test-support/` the one pause. `layerOf`, not in the plan, answers which of
+  two things is on top, for the two suites that ask.
+- **The documents** (`64665146`, and this entry).
+
+The claims about the button's place and the panel's edge were rewritten for the
+new place. No other claim was removed or weakened.
+
+### Two answers of log 91 this replaces
+
+The log is a snapshot and is not edited.
+
+- **Q14, the button after _Next episode_**, kept out of the right group as that
+  was about how the film is shown. The right group is now the player's menus and
+  _Fullscreen_.
+- **The trade-off of the card covering the list on a narrow window.** A menu
+  opened by hand is now drawn over what appears by itself. Q20 stands: the card
+  is still there, its seconds still run, and the next title still plays.
+
+### What a later session should know
+
+- **The bar measures 139px in the app, and the card stands 150px up.** Raising
+  the bar covers nothing by itself only while that holds, so a taller transport
+  row has to be checked against the card.
+- **`Player.test.tsx` had the race of issue 883 and hid nothing by it**: every
+  test passed unedited once it waited for the screen. Five tests that only claim
+  the film started, or how it opens, keep their own wait.
+- **`MovieDetail.warm` failed one full run of the round and `SeasonEpisodes.warm`
+  the one before it**, and passed alone: the `decode()` race, still there.
+
+### Deliberately not changed
+
+Everything in the plan's _Considered and kept_ and _Out of Scope_.
+
+---
+
 ## 2026-12-25: Player list, the walk (issue 886)
 
 `e2e/specs/playerList.spec.ts`, over shipped behaviour, so it landed green. **The
