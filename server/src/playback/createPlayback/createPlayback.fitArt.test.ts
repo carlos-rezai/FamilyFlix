@@ -5,7 +5,7 @@
 // `Playback.fitArt(picture, width, format)`, beside `frame`, fits one picture
 // to a width: the component the **Component slot** holds at the call, spawned
 // over `fitArgs(width, format)` with the picture handed in as its stdin
-// (`spawn(args, input)`), its stdout collected. It answers
+// (`spawn(args, { input })`), its stdout collected. It answers
 // `{ kind: 'fitted', picture }` once the process exits `0`, and otherwise
 // `{ kind: 'none', reason }`: `no-component` with an empty slot, `failed` on a
 // non-zero exit (the process says how it ended through `exited`, its exit
@@ -30,6 +30,7 @@ import {
   ffmpegComponent,
   type PlaybackComponent,
   type PlaybackProcess,
+  type SpawnOptions,
 } from '../ffmpegComponent/ffmpegComponent';
 import { fitArgs } from '../fitArgs/fitArgs';
 
@@ -63,8 +64,8 @@ function scriptedComponent(script: Script): ScriptedComponent {
     hardwareEncoder: null,
     decoders: () => null,
     probe: () => null,
-    spawn: (args: string[], input?: Buffer): PlaybackProcess => {
-      component.spawned.push({ args, input });
+    spawn: (args: string[], options?: SpawnOptions): PlaybackProcess => {
+      component.spawned.push({ args, input: options?.input });
       if (script.kind === 'spawn-throws') {
         throw new Error('spawn ENOENT');
       }
