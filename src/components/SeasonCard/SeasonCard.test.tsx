@@ -9,6 +9,7 @@ import {
   normCss,
   resolvedStyle,
 } from '@/test-support/resolvedStyle/resolvedStyle';
+import { RAISED_SHADOW } from '@/test-support/cardPicture/cardPicture';
 
 /**
  * 22 — Series (TV), Phase 2 (issue #192): `mol.SeasonCard` 1:1.
@@ -284,10 +285,6 @@ describe('SeasonCard — opening it', () => {
 describe('SeasonCard — hover, press and keyboard focus', () => {
   const c = theme.colors;
 
-  const RAISED = normCss(
-    `0 24px 48px -12px rgba(0,0,0,.75), 0 0 0 1px ${c.accentLine}`
-  );
-
   it('rests the frame on the Card shadow, easing at durHover on easeOut', () => {
     renderCard();
 
@@ -309,7 +306,7 @@ describe('SeasonCard — hover, press and keyboard focus', () => {
       const within = { element: card(), ...state };
       const raised = resolvedStyle(tile(), { within });
       expect(raised.transform).toBe('scale(1.035)');
-      expect(raised['box-shadow']).toBe(RAISED);
+      expect(raised['box-shadow']).toBe(RAISED_SHADOW);
       expect(resolvedStyle(tile(), { within, pseudo: 'after' }).opacity).toBe(
         '1'
       );

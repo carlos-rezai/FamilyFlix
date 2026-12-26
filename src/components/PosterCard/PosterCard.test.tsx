@@ -8,9 +8,12 @@ import type { PosterCardMovie } from '@/types';
 import {
   normCss,
   resolvedStyle,
-  type StyleState,
 } from '@/test-support/resolvedStyle/resolvedStyle';
 import { drawnStars } from '@/test-support/drawnStars/drawnStars';
+import {
+  RAISED_SHADOW,
+  zoomedIn,
+} from '@/test-support/cardPicture/cardPicture';
 
 const movie: PosterCardMovie = {
   id: 'm1',
@@ -406,18 +409,6 @@ describe('PosterCard — hover, press and keyboard focus', () => {
     return screen.getByRole('button', { name: 'Favorite' });
   }
 
-  /** What inside the frame zooms while the card is in `within`. */
-  function zoomed(within: StyleState['within']): Element[] {
-    return Array.from(tile().querySelectorAll('*')).filter(
-      (element) =>
-        resolvedStyle(element, { within }).transform === 'scale(1.07)'
-    );
-  }
-
-  const RAISED = normCss(
-    `0 24px 48px -12px rgba(0,0,0,.75), 0 0 0 1px ${c.accentLine}`
-  );
-
   it('rests the frame on the Card shadow, easing at durHover on easeOut', () => {
     renderCard();
 
@@ -439,12 +430,12 @@ describe('PosterCard — hover, press and keyboard focus', () => {
       const within = { element: card(), ...state };
       const raised = resolvedStyle(tile(), { within });
       expect(raised.transform).toBe('scale(1.035)');
-      expect(raised['box-shadow']).toBe(RAISED);
+      expect(raised['box-shadow']).toBe(RAISED_SHADOW);
       expect(resolvedStyle(tile(), { within, pseudo: 'after' }).opacity).toBe(
         '1'
       );
       expect(resolvedStyle(card(), state)['z-index']).toBe('2');
-      const art = zoomed(within);
+      const art = zoomedIn(tile(), within);
       expect(art).toHaveLength(1);
       expect(art[0].querySelector('img')).not.toBeNull();
     }

@@ -8,9 +8,12 @@ import { theme } from '@/styles/theme';
 import {
   normCss,
   resolvedStyle,
-  type StyleState,
 } from '@/test-support/resolvedStyle/resolvedStyle';
 import { paintedBackgrounds } from '@/test-support/paintedBackgrounds/paintedBackgrounds';
+import {
+  RAISED_SHADOW,
+  zoomedIn,
+} from '@/test-support/cardPicture/cardPicture';
 
 /**
  * 89, Playlists, Phase 2 (issue #837): `mol.PlaylistCard`'s name and count.
@@ -119,26 +122,12 @@ describe('PlaylistCard', () => {
 
 /** Issue #901: the **Card** vocabulary, the collage as its art. */
 describe('PlaylistCard: hover, press and keyboard focus', () => {
-  const c = theme.colors;
-
   /** The 2:3 frame, the card's one child. */
   function tile(): Element {
     const first = card().firstElementChild;
     if (first === null) throw new Error('the card has no frame');
     return first;
   }
-
-  /** What inside the frame zooms while the card is in `within`. */
-  function zoomed(within: StyleState['within']): Element[] {
-    return Array.from(tile().querySelectorAll('*')).filter(
-      (element) =>
-        resolvedStyle(element, { within }).transform === 'scale(1.07)'
-    );
-  }
-
-  const RAISED = normCss(
-    `0 24px 48px -12px rgba(0,0,0,.75), 0 0 0 1px ${c.accentLine}`
-  );
 
   it('rests the frame on the Card shadow, easing at durHover on easeOut', () => {
     renderCard();
@@ -161,12 +150,12 @@ describe('PlaylistCard: hover, press and keyboard focus', () => {
       const within = { element: card(), ...state };
       const raised = resolvedStyle(tile(), { within });
       expect(raised.transform).toBe('scale(1.035)');
-      expect(raised['box-shadow']).toBe(RAISED);
+      expect(raised['box-shadow']).toBe(RAISED_SHADOW);
       expect(resolvedStyle(tile(), { within, pseudo: 'after' }).opacity).toBe(
         '1'
       );
       expect(resolvedStyle(card(), state)['z-index']).toBe('2');
-      const art = zoomed(within);
+      const art = zoomedIn(tile(), within);
       expect(art).toHaveLength(1);
       expect(art[0].querySelectorAll('img')).toHaveLength(2);
     }
@@ -248,11 +237,7 @@ describe('PlaylistCard: the edit mode', () => {
         resolvedStyle(tile, { ...state, pseudo: 'after' }).opacity
       );
     }
-    for (const element of tile.querySelectorAll('*')) {
-      expect(resolvedStyle(element, { within }).transform).not.toBe(
-        'scale(1.07)'
-      );
-    }
+    expect(zoomedIn(tile, within)).toEqual([]);
     expect(resolvedStyle(del(), { within, hover: true }).background).toBe(
       normCss(theme.colors.danger)
     );
