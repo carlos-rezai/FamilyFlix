@@ -1645,6 +1645,38 @@ Backdrop clip that plays twice and settles.
 | **Moving backdrop** (updated) | Since log 93, plays its clip twice per visit, then the **Settled clip** leaves the still; it pauses while the window is hidden or less than 15% of the page's first screenful is in view, and a pause is no play.                                                                                                                                                                                                                                         |                                            |
 | **Backdrop clip** (updated)   | Since log 93, its fade joins the first play to the second; the page no longer loops it. The file is unchanged.                                                                                                                                                                                                                                                                                                                                            |                                            |
 
+## Library sync
+
+Design log 94: step 76, initiative `library-sync`. One way in: put a title in a
+linked folder and sync. The words change as they are built; until then the code
+still speaks of scans, exports and Syncs with TMDB.
+
+| Term                           | Definition                                                                                                                                                                                                                         | Aliases to avoid                               |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| **Library sync** (new)         | One press of _Sync library_, or an add of a **Library folder**: every reachable folder checked for new, changed and missing titles, then details fetched for the titles that run added. **Sync** alone now means this, never TMDB. | scan, rescan, refresh, import                  |
+| **Current sync** (new)         | The one run the server holds, a **Library sync** or a spreadsheet import, `CurrentSync` at `/api/sync/current`. It belongs to the app, not to a screen: the `SyncProvider` reads it above the routes.                              | job, sync session, current run                 |
+| **Last sync** (new)            | The last run that finished, with its unsettled **Problems**, kept in the library's `last_sync` row so its review outlives the app. A cancelled run never becomes it.                                                               | history, previous run                          |
+| **Attention count** (new)      | How many **Problems** of the **Last sync** are unsettled, drawn on the Sync card as a button that opens the review.                                                                                                                | badge, error count                             |
+| **Checked video** (new)        | A found video the run has settled: held, imported, left out, or filed as a **Problem**. What the first stage counts.                                                                                                               | scanned file, processed file                   |
+| **Loose video** (new)          | A video at the top of a **Library folder**, in no **Title folder**: a hard `loose` **Problem**, _Skip_ its one press. FamilyFlix never offers to move it.                                                                          | stray file, orphan video                       |
+| **Fetch details** (new)        | The one name for asking TMDB about one title or a **Pick**, on every surface. The **Enrichment** domain does it.                                                                                                                   | sync with TMDB, sync metadata, fetch from TMDB |
+| **Quiet note** (new)           | The one faint line under a run's result that says what was skipped: details, or an **Unreachable** folder. Never a dialog, never red.                                                                                              | warning, alert, banner                         |
+| **Form memory** (new)          | The **Movie form**'s unsaved values and picked files, kept per history entry (`useFormMemory`), so a trip to Settings and Back loses nothing. A save, a cancel or Back out of the form forgets it.                                 | draft store, autosave                          |
+| **Video refusal** (new)        | The notice under a video slot when a pick lies in no **Library folder**: the pick is not taken and the slot stays as it was.                                                                                                       | upload error, copy warning                     |
+| **Empty home** (new)           | What the **Browse home** draws in place of its shelves while the library holds no title at all, on every tab.                                                                                                                      | empty state, onboarding, welcome               |
+| **Page column** (new)          | The one centred column every screen's content sits in, `PageColumn`, at the **Page measure**. The lint rule `familyflix/page-layout` fails on a screen that sets its own.                                                          | container, wrapper, content width              |
+| **Backup** (new)               | What an **Export** is called since log 94, on screen and in code: _Back up library_ writes a **Backup folder**. The formats and every name on disk stay.                                                                           | export, dump                                   |
+| **Backup folder** (new)        | An **Export folder**'s name since log 94. One written before it reads the same.                                                                                                                                                    | export folder, bundle                          |
+| **Library folder** (updated)   | Since log 94, _Linked folder_ on screen; `library_folders` and the term stay. Added and removed on Settings, refused while a run is live, and an add starts a **Library sync**.                                                    |                                                |
+| **Linked video** (updated)     | Since log 94, the only kind of video. No route takes a video's bytes, and an edit's replacement is linked by its path.                                                                                                             |                                                |
+| **Problem** (updated)          | Since log 94, also `loose` (hard), and `several` and `none` (soft), a TMDB match a **Library sync** could not settle. A **Title folder** that cannot be read is `failed`. Settled ones leave the **Last sync** too.                |                                                |
+| **Take out** (updated)         | Since log 94, asks the disk again for a film as it did for a show: a film whose video is back only drops its row.                                                                                                                  |                                                |
+| **Enrichment scope** (updated) | Since log 94, `single` and `picked` alone. A **Library sync** names its titles itself, fills gaps and raises no **Field conflict**.                                                                                                |                                                |
+| **Page measure** (updated)     | Since log 94, 960px, and the Movie, Series, Season and Playlist pages' too.                                                                                                                                                        |                                                |
+| **Movie form** (updated)       | Since log 94, at `/edit`, with four jobs: the two edits and the two **Resolves**. It adds nothing.                                                                                                                                 |                                                |
+| **Folder scan** (retired)      | By log 94, for the **Library sync**, with the **Scan scope** and the **Library folders page**.                                                                                                                                     |                                                |
+| **Import mode** (retired)      | By log 94: everything is linked. The **Kind tabs**, the **Show folder pick**, **Add and sync** and the _Added in FamilyFlix_ root go with it.                                                                                      |                                                |
+
 ## Relationships
 
 - A **Relocate** changes one **Library folder**'s path and nothing else; its titles, **Left-out videos** and **Fill records** follow its id (new, log 90).
@@ -1884,6 +1916,9 @@ Backdrop clip that plays twice and settles.
 - A **Movie** or **Series** has at most one **Backdrop clip**, cut from exactly one **Clip source**; it goes with its title's **Media folder**, and turning **Moving backdrop** off deletes none (new, log 92).
 - A closed dialog, menu or snackbar has at most one **Exit**, and opening it again ends it; none delays what its closing does (new, log 93).
 - A **Backdrop clip** plays at most twice in one visit to its page, whatever pauses it, and is then a **Settled clip** (new, log 93).
+- At most one **Current sync** is live, whatever it reads; a **Fetch details** may run beside it (new, log 94).
+- There is at most one **Last sync**, and the next run to finish replaces it, its unsettled **Problems** with it (new, log 94).
+- Every video belongs to exactly one **Library folder**, so a folder with a title playing from it cannot be removed (new, log 94).
 
 ## Example dialogue
 
@@ -2796,6 +2831,17 @@ Hard` gets found and `Die Hard\extras` doesn't become a second film."
 > **Dev:** "And if she scrolls to the cast while the **Backdrop clip** plays?"
 > **Domain expert:** "It pauses, and goes on when she comes back up. After its
 > second end it's a **Settled clip**, and the still stays until her next visit."
+
+> **Dev:** "Dad drops `Heat.mkv` straight into `E:\Movies` and presses _Sync
+> library_. Do we make its folder for him?"
+> **Domain expert:** "Never. It's a **Loose video**: the review says which folder
+> to make, and the next **Library sync** picks it up."
+> **Dev:** "He goes back to a film, then shuts the PC. Is the review lost?"
+> **Domain expert:** "No, it's the **Last sync**. Tomorrow the **Attention count**
+> is still there, and pressing it opens the same list."
+> **Dev:** "And a title TMDB didn't know, if he skips it?"
+> **Domain expert:** "It stays in the library without details. It isn't new next
+> time, so he uses **Fetch details** when he wants to try again."
 
 ## Flagged ambiguities
 
@@ -3935,3 +3981,11 @@ Hard` gets found and `Die Hard\extras` doesn't become a second film."
   contract**, log 93 its present values. Where they differ, log 93 holds.
 - **"Settled" (new):** a **Settled clip** has finished playing; an unsettled
   **Problem** in an import review is another word's use, and never of a clip.
+- **"Sync" changed owner (new):** until log 94 a **Sync** was one **Enrichment**
+  pass over TMDB. It is now the **Library sync**; TMDB's is **Fetch details**.
+  Older entries that say Sync mean TMDB's, and the **Folder scan** entry's advice
+  to avoid "sync" is history.
+- **"Linked folder" and "Library folder" (new):** one thing. The first is what a
+  person reads, the second is the term and the code's name.
+- **"Skip" and "Skipped" (new):** a person **Skips** a **Problem**; a run's
+  details are **skipped** for want of a key or a connection, in a **Quiet note**.
