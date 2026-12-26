@@ -328,3 +328,18 @@ describe('SyncRun: with no run', () => {
     expect(pathname()).toBe('/sync');
   });
 });
+
+describe('SyncRun: done, with Problems and nothing added', () => {
+  it.each([
+    [3, '3 need attention'],
+    [1, '1 needs attention'],
+  ])('says how many of %i need attention', async (raised, headline) => {
+    serve({ current: makeFinishedSync({ added: 0, raised }) });
+
+    await open();
+
+    expect(screen.getByRole('status').textContent).toBe(headline);
+    expect(screen.getByText('Checked 2 folders.')).toBeDefined();
+    expect(screen.queryByText(/up to date|Nothing new/)).toBeNull();
+  });
+});

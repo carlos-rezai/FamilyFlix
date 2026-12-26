@@ -50,6 +50,7 @@ import { idleFrameFill } from '../test-support/idleFrameFill/idleFrameFill';
 import { idleClipSweep } from '../test-support/idleClipSweep/idleClipSweep';
 import { idleRelocate } from '../test-support/idleRelocate/idleRelocate';
 import { idleLibrarySheet } from '../test-support/idleLibrarySheet/idleLibrarySheet';
+import { idleSync } from '../test-support/idleSync/idleSync';
 import type {
   ImportProblem,
   ImportProblemDetail,
@@ -162,7 +163,8 @@ function freshApi({
       }),
       idleFrameFill(),
       idleRelocate(),
-      idleClipSweep()
+      idleClipSweep(),
+      idleSync()
     )
   );
 

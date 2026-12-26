@@ -95,6 +95,7 @@ import { idleFrameFill } from '../test-support/idleFrameFill/idleFrameFill';
 import { idleClipSweep } from '../test-support/idleClipSweep/idleClipSweep';
 import { idleRelocate } from '../test-support/idleRelocate/idleRelocate';
 import { idleLibrarySheet } from '../test-support/idleLibrarySheet/idleLibrarySheet';
+import { idleSync } from '../test-support/idleSync/idleSync';
 import {
   DEFAULT_SUBTITLE_LANGUAGE,
   type CodecCapability,
@@ -204,7 +205,8 @@ function freshApi({
       }),
       idleFrameFill(),
       idleRelocate(),
-      idleClipSweep()
+      idleClipSweep(),
+      idleSync()
     )
   );
 
@@ -1276,8 +1278,9 @@ describe('POST /api/playback/component — the pair goes live', () => {
     // take is the `enrichment/` domain, issue #203 — not the component; the
     // seventh is the Layout fill, issue #545; the eighth the Frame fill,
     // issue #720; the ninth the Relocate, issue #870; the tenth
-    // the Clip sweep, issue #891.)
-    expect(createApiRouter).toHaveLength(10);
+    // the Clip sweep, issue #891;
+    // the eleventh the Library sync, issue #914.)
+    expect(createApiRouter).toHaveLength(11);
 
     const { baseUrl } = freshApi({ slot: uploadableSlot().slot });
 
@@ -1463,8 +1466,9 @@ describe('POST /api/playback/component — what the router was composed with', (
     // then disagree. (The sixth the router does take is the `enrichment/`
     // domain, issue #203 — not the component; the seventh is the Layout fill,
     // issue #545; the eighth the Frame fill, issue #720; the ninth the
-    // Relocate, issue #870; the tenth the Clip sweep, issue #891.)
-    expect(createApiRouter).toHaveLength(10);
+    // Relocate, issue #870; the tenth the Clip sweep, issue #891;
+    // the eleventh the Library sync, issue #914.)
+    expect(createApiRouter).toHaveLength(11);
   });
 });
 

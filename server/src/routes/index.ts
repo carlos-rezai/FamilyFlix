@@ -41,6 +41,7 @@ import {
   type FoundArt,
 } from '../import-export/copyFoundArt/copyFoundArt';
 import type { LayoutFill } from '../import-export/createLayoutFill/createLayoutFill';
+import type { Sync } from '../sync/createSync/createSync';
 import type { Relocate } from '../import-export/createRelocate/createRelocate';
 import { exportSummary } from '../import-export/exportSummary/exportSummary';
 import {
@@ -78,6 +79,7 @@ import type { Playback } from '../playback/createPlayback/createPlayback';
 import { derivedVideoFacts } from '../playback/derivedVideoFacts/derivedVideoFacts';
 import { genreChain } from '@/utils/genreChain/genreChain';
 import { isLiveRun } from '@/utils/isLiveRun/isLiveRun';
+import { isLiveSync } from '@/utils/isLiveSync/isLiveSync';
 import { exportBody } from './exportBody/exportBody';
 import { pickBody } from './pickBody/pickBody';
 import { playlistBody } from './playlistBody/playlistBody';
@@ -893,7 +895,10 @@ const RESET_REFUSALS: Record<
  * and stops, and which makes way for a **Component swap** and a **Factory
  * reset**; injected so the router and the composition root hold the one.
  *
- * All ten are required, `media` included. It used to default to the domain
+ * `sync` is the sixth domain, the **Library sync** over the importer: its
+ * routes start it and answer what it holds.
+ *
+ * All eleven are required, `media` included. It used to default to the domain
  * over `mediaPath` so that a test could compose the router with three
  * arguments — which made it a seam pointed at the tests rather than at the
  * app, and left two places able to decide what the router is made of. `playback`, the seam this
@@ -910,7 +915,8 @@ export function createApiRouter(
   layoutFill: LayoutFill,
   frameFill: FrameFill,
   relocate: Relocate,
-  clipSweep: ClipSweep
+  clipSweep: ClipSweep,
+  sync: Sync
 ): Router {
   const router = express.Router();
 
@@ -937,6 +943,19 @@ export function createApiRouter(
   }
 
   /**
+   * Why a start is refused, naming the run that is live: a **Library sync**,
+   * a **Folder scan** or a spreadsheet import, whichever way each was started.
+   */
+  function busySentence(): string {
+    if (isLiveSync(sync.current())) {
+      return 'A sync is already running.';
+    }
+    return importer.current()?.source === 'folders'
+      ? 'A folder scan is already running.'
+      : 'An import is already running.';
+  }
+
+  /**
    * Install or remove a component with the **Clip sweep** stopped, so a cut in
    * hand never holds the binary, and start it again whatever came of it.
    * Nothing is awaited between the stop and `act`: a start asked during the
@@ -953,6 +972,10 @@ export function createApiRouter(
 
   /** The running import or Sync a **Factory reset** is refused for, if any. */
   function runBeforeReset(): 'import' | 'sync' | null {
+    // Asked first: a Library sync's run is the importer's as well.
+    if (isLiveSync(sync.current())) {
+      return 'sync';
+    }
     if (isLiveRun(importer.current())) {
       return 'import';
     }
@@ -3059,11 +3082,53 @@ export function createApiRouter(
       res.status(201).json(await importer.scan(folders, enrich, mode));
     } catch (error) {
       if (error instanceof ImportBusyError) {
-        res.status(409).json({ error: error.message });
+        res.status(409).json({ error: busySentence() });
         return;
       }
       res.status(500).json({ error: 'Could not start the scan' });
     }
+  });
+
+  // A **Library sync** over every linked folder: `201` with its first
+  // snapshot, `400` for a body it can't read or with no folder listed, `409`
+  // while a sync, a Folder scan or an import is live. The look for a moved
+  // drive comes first, as before the other two starts.
+  router.post('/sync', async (req: Request, res: Response) => {
+    const { source } = (req.body ?? {}) as { source?: unknown };
+    if (source !== 'folders') {
+      res.status(400).json({ error: 'Nothing to sync from was given.' });
+      return;
+    }
+    try {
+      await lookBeforeRun();
+      const outcome = await sync.start({ source });
+      switch (outcome.kind) {
+        case 'started':
+          res.status(201).json(outcome.run);
+          return;
+        case 'no-folders':
+          res.status(400).json({ error: 'Add a library folder first.' });
+          return;
+        case 'busy':
+          res.status(409).json({ error: busySentence() });
+      }
+    } catch (error) {
+      if (error instanceof ImportBusyError) {
+        res.status(409).json({ error: busySentence() });
+        return;
+      }
+      res.status(500).json({ error: 'Could not start the sync' });
+    }
+  });
+
+  // The **Current sync** and the **Last sync**, each `null` when there is none:
+  // a state rather than a failure.
+  router.get('/sync/current', (_req: Request, res: Response) => {
+    res.json(sync.current());
+  });
+
+  router.get('/sync/last', (_req: Request, res: Response) => {
+    res.json(sync.last());
   });
 
   // The TMDB key, the `enrichment/` domain's. `GET /api/settings` is not
@@ -3322,6 +3387,7 @@ export function createApiRouter(
     // uploaded, or a component in use — leaves the erase standing.
     playback.removeComponent();
     await importer.cancel();
+    sync.forget();
 
     res.status(204).end();
   });
@@ -3711,7 +3777,7 @@ export function createApiRouter(
         return;
       }
       if (error instanceof ImportBusyError) {
-        res.status(409).json({ error: error.message });
+        res.status(409).json({ error: busySentence() });
         return;
       }
       res.status(500).json({ error: 'Could not start the import' });

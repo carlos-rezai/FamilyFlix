@@ -31,6 +31,7 @@ import { idleFrameFill } from '../test-support/idleFrameFill/idleFrameFill';
 import { idleClipSweep } from '../test-support/idleClipSweep/idleClipSweep';
 import { idleRelocate } from '../test-support/idleRelocate/idleRelocate';
 import { idleLibrarySheet } from '../test-support/idleLibrarySheet/idleLibrarySheet';
+import { idleSync } from '../test-support/idleSync/idleSync';
 import { offlineTmdb } from '../test-support/offlineTmdb/offlineTmdb';
 import { sandboxRoot } from '../test-support/sandboxRoot/sandboxRoot';
 import { unfittedArt } from '../test-support/unfittedArt/unfittedArt';
@@ -132,7 +133,8 @@ function freshApi(): {
       }),
       idleFrameFill(),
       idleRelocate(),
-      idleClipSweep()
+      idleClipSweep(),
+      idleSync()
     )
   );
   const server = app.listen(0);

@@ -1,0 +1,33 @@
+import { createContext, useContext } from 'react';
+
+import type { CurrentSync, StartSync } from '@/types';
+
+export interface SyncState {
+  /** The **Current sync** as last read, or `null` when there is none. */
+  current: CurrentSync | null;
+  /** The **Last sync**, or `null` when none has finished. */
+  last: CurrentSync | null;
+  /** Until the first read answers, whether anything has run is not known. */
+  loading: boolean;
+  /**
+   * Start a sync and follow it. With one already live that this window had
+   * not heard of, that one is followed instead. Rejects with an `Error` whose
+   * message is the sentence to draw.
+   */
+  start: (from: StartSync) => Promise<void>;
+}
+
+/** Owned by the hook, so a consumer never pulls the provider in behind it. */
+export const SyncContext = createContext<SyncState | null>(null);
+
+/**
+ * The **Library sync** off the `SyncProvider` above the route table. It throws
+ * outside one, as `useSnackbar` does: a no-op would hide the wiring mistake.
+ */
+export function useSync(): SyncState {
+  const value = useContext(SyncContext);
+  if (value === null) {
+    throw new Error('useSync must be used within a SyncProvider');
+  }
+  return value;
+}

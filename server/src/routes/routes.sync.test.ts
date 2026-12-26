@@ -36,6 +36,7 @@ import { libraryFixture } from '../test-support/libraryFixture/libraryFixture';
 import { offlineTmdb } from '../test-support/offlineTmdb/offlineTmdb';
 import { sandboxRoot } from '../test-support/sandboxRoot/sandboxRoot';
 import { unfittedArt } from '../test-support/unfittedArt/unfittedArt';
+import type { Relocate } from '../import-export/createRelocate/createRelocate';
 import type { CurrentSync, ImportRun } from '@/types';
 
 const storages: LibraryStorage[] = [];
@@ -58,7 +59,10 @@ interface Api {
   sheet: string;
 }
 
-function freshApi(seam: (real: Media) => Media = (real) => real): Api {
+function freshApi(
+  seam: (real: Media) => Media = (real) => real,
+  relocateOver: (storage: LibraryStorage) => Relocate = idleRelocate
+): Api {
   const storage = createSqliteStorage(':memory:');
   storages.push(storage);
   const sandbox = sandboxRoot('familyflix-sync-api-');
@@ -98,7 +102,7 @@ function freshApi(seam: (real: Media) => Media = (real) => real): Api {
       }),
       layoutFill,
       idleFrameFill(),
-      idleRelocate(),
+      relocateOver(storage),
       idleClipSweep(),
       createSync({ storage, importer })
     )
@@ -205,6 +209,47 @@ describe('POST /api/sync', () => {
   );
 });
 
+describe('POST /api/sync: a drive that came back under another letter', () => {
+  it('is looked for first, so the run reads its folder where it is now', async () => {
+    const films: string[] = [];
+    const api = freshApi(undefined, (storage) => ({
+      lookForMoved: async () => {
+        const [folder] = storage.libraryFolders();
+        storage.relocateLibraryFolder(folder.id, films[0]);
+      },
+    }));
+    films.push(api.films);
+    api.storage.addLibraryFolder(`${api.films}-before`);
+
+    await startSync(api);
+    await untilSynced(api);
+
+    expect(await read(api, '/sync/current')).toMatchObject({
+      added: 2,
+      unreachable: [],
+    });
+  });
+
+  it('is not looked for while a run is live', async () => {
+    const hold = heldCopy('poster.png');
+    let looks = 0;
+    const api = freshApi(hold.seam, () => ({
+      lookForMoved: async () => {
+        looks += 1;
+      },
+    }));
+    api.storage.addLibraryFolder(api.films);
+    await startSync(api);
+    await hold.reached;
+
+    expect((await startSync(api)).status).toBe(409);
+
+    expect(looks).toBe(1);
+    hold.release();
+    await untilSynced(api);
+  });
+});
+
 describe('GET /api/sync/current and /api/sync/last', () => {
   it('answer null when nothing has run', async () => {
     const api = freshApi();
@@ -251,6 +296,48 @@ describe('one run at a time, whichever way it was started', () => {
   });
 });
 
+describe('the busy sentence names the run that is live', () => {
+  const STARTS = [startSync, startScan, startImport];
+
+  it.each([
+    ['A sync is already running.', startSync],
+    ['A folder scan is already running.', startScan],
+    ['An import is already running.', startImport],
+  ])('%s', async (error, live) => {
+    const hold = heldCopy('poster.png');
+    const api = freshApi(hold.seam);
+    api.storage.addLibraryFolder(api.films);
+    await live(api);
+    await hold.reached;
+
+    for (const start of STARTS) {
+      expect(await (await start(api)).json()).toMatchObject({ error });
+    }
+
+    hold.release();
+    await untilReview(api);
+  });
+});
+
+describe('POST /api/import/current/cancel during a sync', () => {
+  it('ends the sync too, so another can start', async () => {
+    const hold = heldCopy('poster.png');
+    const api = freshApi(hold.seam);
+    api.storage.addLibraryFolder(api.films);
+    await startSync(api);
+    await hold.reached;
+
+    const cancelled = post(api, '/import/current/cancel');
+    hold.release();
+    expect((await cancelled).status).toBe(204);
+
+    expect(await read(api, '/sync/current')).toBeNull();
+    expect(await read(api, '/sync/last')).toBeNull();
+    expect((await startSync(api)).status).toBe(201);
+    await untilSynced(api);
+  });
+});
+
 describe('POST /api/reset during a sync', () => {
   it('answers 409 and erases nothing, and is taken once the sync ends', async () => {
     const hold = heldCopy('poster.png');
@@ -270,5 +357,8 @@ describe('POST /api/reset during a sync', () => {
     await untilSynced(api);
     expect(api.storage.listMovies({ sort: 'a-z' })).toHaveLength(2);
     expect((await post(api, '/reset')).status).toBe(204);
+    // What the sync was about is erased, so it is forgotten.
+    expect(await read(api, '/sync/current')).toBeNull();
+    expect(await read(api, '/sync/last')).toBeNull();
   });
 });

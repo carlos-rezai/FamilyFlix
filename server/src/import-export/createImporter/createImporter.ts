@@ -253,6 +253,35 @@ export type ReviewOutcome =
  * `dismiss`, `apply`, `pick`, `importGuessed`, `problem`, `resolve` and
  * `resolveSeries`.
  */
+/** What a **Folder scan** that ran to its end came to, for its watcher. */
+export interface ScanEnd {
+  /** The titles it imported; a held show's new episodes are not one. */
+  added: number;
+  /** The folders it read, neither skipped nor failed mid-read. */
+  foldersRead: number;
+  /** Every **Problem** it filed. */
+  problems: ImportProblem[];
+}
+
+/**
+ * What a **Folder scan** tells the **Library sync** that started it, as it
+ * goes. Its videos are every one found in a **Title folder**, a **Left-out
+ * video** among them; one is settled once it is linked, held already, left
+ * out or on a **Problem**.
+ */
+export interface ScanWatch {
+  /** A folder that could not be read is passed over. */
+  skipped(folder: StoredLibraryFolder): void;
+  /** The folder being read, and where in it the scan is, absolute. */
+  reading(folder: StoredLibraryFolder, path: string): void;
+  /** Every folder is walked: how many videos there are. */
+  counted(videos: number): void;
+  /** So many more of them are settled. */
+  settled(videos: number): void;
+  /** It ran to its end, or was cancelled: `null`. Told once, and last. */
+  ended(end: ScanEnd | null): void;
+}
+
 export interface Importer {
   /**
    * Start the **Current run** over a sheet and every listed **Library
@@ -369,12 +398,14 @@ export interface Importer {
    * {@link ImportBusyError} while a run is scanning or importing — a run in
    * review is let go — and `enrich` is only carried. Under the **Import
    * mode** `link` a found film's video is recorded where it lies, a **Linked
-   * video**, rather than copied in; `copy` when none is given.
+   * video**, rather than copied in; `copy` when none is given. A `watch` is
+   * told how it goes, until its one `ended`.
    */
   scan(
     folders: StoredLibraryFolder[],
     enrich?: boolean,
-    mode?: ImportMode
+    mode?: ImportMode,
+    watch?: ScanWatch
   ): Promise<ImportRun>;
 
   /**
@@ -1118,6 +1149,8 @@ export function createImporter({
   /** The cancel of the run that is going, and the run itself, to be awaited. */
   let stop: AbortController = new AbortController();
   let running: Promise<void> = Promise.resolve();
+  /** Who the **Current run** tells how it goes: a **Library sync**, or none. */
+  let watching: ScanWatch | null = null;
 
   /** A copy of the run, so a caller can never reach into the live one. */
   const snapshot = (): ImportRun | null =>
@@ -1912,6 +1945,7 @@ export function createImporter({
       await nextTurn();
       const label = episodeLabel(row.title, episode);
       current.currentItem = label;
+      watching?.reading(libraryFolder, dirname(episode.video));
       try {
         const into = media.seasonFolder(folder, episode.season);
         const video = await placeVideo(
@@ -2012,6 +2046,7 @@ export function createImporter({
         break;
       }
       current.done += 1;
+      watching?.settled(1);
     }
 
     // A held series' files are taken once the run's new episodes are in, so
@@ -2379,6 +2414,13 @@ export function createImporter({
       storage.setSheetHash(folderId, hash);
     }
     current.phase = 'review';
+    const watch = watching;
+    watching = null;
+    watch?.ended({
+      added: earlier + imported,
+      foldersRead: read.length,
+      problems: [...current.problems],
+    });
   };
 
   /**
@@ -2600,11 +2642,13 @@ export function createImporter({
     for (const { match, libraryFolder } of foundAgain) {
       await nextTurn();
       current.currentItem = match.movie.title;
+      watching?.reading(libraryFolder, dirname(match.video));
       await placeFoundAgain(current, match, libraryFolder, signal);
       if (signal.aborted) {
         return null;
       }
       current.done += 1;
+      watching?.settled(1);
     }
 
     let imported = 0;
@@ -2615,6 +2659,7 @@ export function createImporter({
       // the Running step would sit frozen on an empty Activity log.
       await nextTurn();
       current.currentItem = match.row.title;
+      watching?.reading(libraryFolder, match.folder.dir);
       const added = await importMatch(
         match,
         verb === 'Import',
@@ -2635,6 +2680,7 @@ export function createImporter({
         }
       }
       current.done += 1;
+      watching?.settled(1);
     }
 
     for (const { match, libraryFolder } of shows) {
@@ -2682,6 +2728,7 @@ export function createImporter({
     const read: StoredLibraryFolder[] = [];
     let found = 0;
     let leftOut = 0;
+    let videos = 0;
     const sheets = new Map<StoredLibraryFolder, string>();
     // Every folder the walk went through, by the found line's rule, before
     // left-out videos come off: `run.found` follows it as the walk goes.
@@ -2689,8 +2736,10 @@ export function createImporter({
     for (const folder of folders) {
       if ((await readableFolder(folder.path)) !== 'readable') {
         log(current, `⚠ Can't reach ${folder.path}, skipped`, 'warning');
+        watching?.skipped(folder);
         continue;
       }
+      watching?.reading(folder, folder.path);
       let titles: WalkedTitle[] = [];
       try {
         const walk = await walkLibraryFolder(
@@ -2701,6 +2750,7 @@ export function createImporter({
             }
             current.found = walkedFolders.size;
             current.currentItem = title.dir;
+            watching?.reading(folder, title.dir);
           },
           (dir) => {
             log(current, `⚠ Could not read ${dir}, skipped`, 'warning');
@@ -2725,11 +2775,13 @@ export function createImporter({
       } catch {
         // A folder that stopped being readable mid-walk: what was found is
         // what there is, and the run still reaches review.
+        watching?.skipped(folder);
       }
       if (signal.aborted) {
         return null;
       }
       for (const scan of titles.flatMap(scansOf)) {
+        videos += scan.videos.length;
         addFoldersUnder(walkedFolders, folder.path, scan);
       }
       current.found = walkedFolders.size;
@@ -2771,6 +2823,8 @@ export function createImporter({
         'info'
       );
     }
+    watching?.counted(videos);
+    watching?.settled(leftOut);
     return { walked, read };
   };
 
@@ -3650,6 +3704,13 @@ export function createImporter({
     }
 
     for (const scan of foundFilms) {
+      // A turn of the loop per title, as the Import phase takes: a library
+      // already held awaits nothing here, and no poll would be answered.
+      await nextTurn();
+      if (signal.aborted) {
+        return null;
+      }
+      watching?.reading(folder, scan.dir);
       const sheetRow = named.get(scan);
       const row = sheetRow ?? guessedRow(scan.name);
       const heldId = heldFilm(filmsByKey, missing, folder, scan, row);
@@ -3695,6 +3756,8 @@ export function createImporter({
         if (filled.length > 0) {
           await fillTitleFolder(current, heldId);
         }
+        // The video of one Found again is settled once it is placed.
+        watching?.settled(scan.videos.length - (again === null ? 0 : 1));
         continue;
       }
       if (scan.videos.length > 1) {
@@ -3705,6 +3768,7 @@ export function createImporter({
           problemOf('no-video', row.title, MATCH_REASON.manyVideos),
           { row: null, folder: scan, candidates: [] }
         );
+        watching?.settled(scan.videos.length);
         continue;
       }
       films.push({
@@ -3713,6 +3777,11 @@ export function createImporter({
       });
     }
     for (const [matchable, show] of showOf) {
+      await nextTurn();
+      if (signal.aborted) {
+        return null;
+      }
+      watching?.reading(folder, show.dir);
       const sheetRow = named.get(matchable);
       const row = sheetRow ?? guessedRow(show.name);
       const match = showMatch(
@@ -3738,6 +3807,10 @@ export function createImporter({
         );
       }
       fileUnplaced(current, match);
+      // All but the episodes the Import phase takes: held, or Unplaced.
+      watching?.settled(
+        show.episodes.length + show.unplaced.length - match.episodes.length
+      );
       shows.push({ match, libraryFolder: folder });
     }
     return { films, shows, foundAgain };
@@ -3837,13 +3910,15 @@ export function createImporter({
       return snapshot() as ImportRun;
     },
 
-    scan: async (folders, enrich = false, mode = 'copy') => {
+    scan: async (folders, enrich = false, mode = 'copy', watch) => {
       const current = await claimRun(
         'folders',
         enrich,
         mode,
         folders.map((folder) => folder.path)
       );
+
+      watching = watch ?? null;
 
       // Not awaited, as a sheet run's is not.
       running = executeScan(current, folders, stop.signal);
@@ -3874,6 +3949,9 @@ export function createImporter({
       // Gone from the first line: a `current` read while the rollback is
       // still going must not show a run that is being discarded.
       run = null;
+      const watch = watching;
+      watching = null;
+      watch?.ended(null);
       stop.abort();
       await running;
       releaseSheets();

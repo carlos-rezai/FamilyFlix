@@ -2,6 +2,8 @@ import type { Server } from 'node:http';
 
 /** Everything the **Ordered shutdown** stops, in the order it stops them. */
 export interface ShutdownWorld {
+  /** The **Current sync**; its `cancel()` resolves once it has stopped. */
+  sync: { cancel(): Promise<void> };
   /** The **Current run**; its `cancel()` rolls back the folder in flight. */
   importer: { cancel(): Promise<void> };
   /** The **Current enrichment run**. */
@@ -25,8 +27,8 @@ export interface ShutdownWorld {
 }
 
 /**
- * The **Ordered shutdown**: cancel the import (awaiting its rollback) and the
- * sync, stop the Quality sweep and the Art sweep (each awaited), drop every
+ * The **Ordered shutdown**: cancel the **Library sync** and the import (each
+ * awaited, its rollback with it) and the enrichment, stop the Quality sweep and the Art sweep (each awaited), drop every
  * connection before closing the listener (so an open streaming response
  * cannot hold the exit), stop the Clip sweep (once no request can start it
  * again), flush the Layout fill, then the Library sheet (so it names the files
@@ -35,6 +37,7 @@ export interface ShutdownWorld {
  * the standalone server's signals run.
  */
 export async function orderedShutdown(world: ShutdownWorld): Promise<void> {
+  await world.sync.cancel();
   await world.importer.cancel();
   world.enrichment.cancel();
   await world.qualitySweep.stop();

@@ -17,8 +17,10 @@ import LibraryFoldersPage from '@/pages/LibraryFoldersPage/LibraryFoldersPage';
 import ManageLibraryPage from '@/pages/ManageLibraryPage/ManageLibraryPage';
 import ImportPage from '@/pages/ImportPage/ImportPage';
 import EnrichmentPage from '@/pages/EnrichmentPage/EnrichmentPage';
+import SyncPage from '@/pages/SyncPage/SyncPage';
 import { SnackbarProvider } from '@/App/SnackbarProvider/SnackbarProvider';
 import { DisplayPreferenceProvider } from '@/App/DisplayPreferenceProvider/DisplayPreferenceProvider';
+import { SyncProvider } from '@/App/SyncProvider/SyncProvider';
 import { ContentFrame } from '@/App/ContentFrame/ContentFrame';
 import { WelcomeProvider } from '@/App/WelcomeProvider/WelcomeProvider';
 import { SoftwareUpdateNotice } from '@/features/software-update/SoftwareUpdateNotice/SoftwareUpdateNotice';
@@ -43,10 +45,11 @@ import { SoftwareUpdateNotice } from '@/features/software-update/SoftwareUpdateN
  * Settings hub at `/settings` and the **Codecs page** at `/settings/codecs`,
  * the **Library folders page** at `/settings/folders`, the **Manage library
  * page** at `/settings/library`, the bulk importer at `/import` and the TMDB
- * **Sync** at `/enrich`. The URLs were the stable part all along — each screen
- * landed behind the link already pointed at it, without any link changing,
- * which is how every link in the app could be honest before the screen behind
- * it existed.
+ * **Sync** at `/enrich`, and the **Library sync**'s run at `/sync`, whose
+ * `SyncProvider` sits above the routes so a run outlives its screen. The URLs
+ * were the stable part all along: each screen landed behind the link already
+ * pointed at it, without any link changing, which is how every link in the app
+ * could be honest before the screen behind it existed.
  *
  * Every route but the player's two is a child of one layout route whose
  * element is the **Content frame**, so **Ultrawide margins** — held by the
@@ -60,40 +63,46 @@ export default function App() {
       <DisplayPreferenceProvider>
         <SnackbarProvider>
           <SoftwareUpdateNotice />
-          <WelcomeProvider>
-            <Routes>
-              <Route path="/movie/:id/play" element={<PlayerPage />} />
-              <Route
-                path="/episode/:id/play"
-                element={<PlayerPage kind="episode" />}
-              />
-              <Route element={<ContentFrame />}>
-                <Route path="/" element={<LibraryPage />} />
-                <Route path="/movie/:id" element={<MoviePage />} />
-                <Route path="/series/:id" element={<SeriesPage />} />
-                <Route path="/series/:id/season/:n" element={<SeasonPage />} />
-                <Route path="/playlist/:id" element={<PlaylistPage />} />
-                <Route path="/add" element={<AddMoviePage />} />
-                <Route path="/genre/:name" element={<GenrePage />} />
+          <SyncProvider>
+            <WelcomeProvider>
+              <Routes>
+                <Route path="/movie/:id/play" element={<PlayerPage />} />
                 <Route
-                  path="/genre-less"
-                  element={<GenrePage mode="other" />}
+                  path="/episode/:id/play"
+                  element={<PlayerPage kind="episode" />}
                 />
-                <Route path="/settings" element={<SettingsPage />} />
-                <Route path="/settings/codecs" element={<CodecsPage />} />
-                <Route
-                  path="/settings/folders"
-                  element={<LibraryFoldersPage />}
-                />
-                <Route
-                  path="/settings/library"
-                  element={<ManageLibraryPage />}
-                />
-                <Route path="/import" element={<ImportPage />} />
-                <Route path="/enrich" element={<EnrichmentPage />} />
-              </Route>
-            </Routes>
-          </WelcomeProvider>
+                <Route element={<ContentFrame />}>
+                  <Route path="/" element={<LibraryPage />} />
+                  <Route path="/movie/:id" element={<MoviePage />} />
+                  <Route path="/series/:id" element={<SeriesPage />} />
+                  <Route
+                    path="/series/:id/season/:n"
+                    element={<SeasonPage />}
+                  />
+                  <Route path="/playlist/:id" element={<PlaylistPage />} />
+                  <Route path="/add" element={<AddMoviePage />} />
+                  <Route path="/genre/:name" element={<GenrePage />} />
+                  <Route
+                    path="/genre-less"
+                    element={<GenrePage mode="other" />}
+                  />
+                  <Route path="/settings" element={<SettingsPage />} />
+                  <Route path="/settings/codecs" element={<CodecsPage />} />
+                  <Route
+                    path="/settings/folders"
+                    element={<LibraryFoldersPage />}
+                  />
+                  <Route
+                    path="/settings/library"
+                    element={<ManageLibraryPage />}
+                  />
+                  <Route path="/import" element={<ImportPage />} />
+                  <Route path="/enrich" element={<EnrichmentPage />} />
+                  <Route path="/sync" element={<SyncPage />} />
+                </Route>
+              </Routes>
+            </WelcomeProvider>
+          </SyncProvider>
         </SnackbarProvider>
       </DisplayPreferenceProvider>
     </ThemeProvider>

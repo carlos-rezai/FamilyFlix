@@ -172,6 +172,17 @@ describe('SyncProvider: reading the run', () => {
     expect(api.reads()).toBeGreaterThan(2);
   });
 
+  it('follows the run already going when a start is refused for it', async () => {
+    serve({ refusal: { status: 409, error: 'A sync is already running.' } });
+    await open('/');
+    api.state.current = LIVE;
+
+    fireEvent.click(screen.getByRole('button', { name: 'start' }));
+    await advanceClock(0);
+
+    expect(held()).toBe('first');
+  });
+
   it('keeps following a run through a read that fails', async () => {
     serve({ current: LIVE });
     await open('/');
@@ -216,6 +227,30 @@ describe('SyncProvider: the notice', () => {
       expect(views()).toHaveLength(1);
     }
   );
+
+  it.each([
+    [{ added: 0, raised: 3 }, '3 need attention.'],
+    [{ added: 0, raised: 1 }, '1 needs attention.'],
+    [{ added: 4, raised: 1 }, '4 titles added. 1 needs attention.'],
+  ])('says what is left to settle: %j', async (run, message) => {
+    serve({ current: LIVE });
+    await open('/');
+
+    await end(run);
+
+    expect(screen.getByText(message)).toBeDefined();
+  });
+
+  it('is taken back once the run is opened another way', async () => {
+    serve({ current: LIVE });
+    await open('/');
+    await end();
+
+    fireEvent.click(screen.getByRole('link', { name: 'go to the sync' }));
+    await advanceClock(1_000);
+
+    expect(views()).toHaveLength(0);
+  });
 
   it('raises one in Settings too', async () => {
     serve({ current: LIVE });

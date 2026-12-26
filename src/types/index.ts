@@ -157,6 +157,13 @@ export type {
   SheetChoices,
 } from './import';
 export type {
+  CurrentSync,
+  DetailsSkipped,
+  StartSync,
+  SyncPhase,
+  SyncSource,
+} from './sync';
+export type {
   ExportFormat,
   SheetColumn,
   RowType,

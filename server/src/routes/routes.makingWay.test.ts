@@ -55,6 +55,7 @@ import { idleFrameFill } from '../test-support/idleFrameFill/idleFrameFill';
 import { idleLayoutFill } from '../test-support/idleLayoutFill/idleLayoutFill';
 import { idleLibrarySheet } from '../test-support/idleLibrarySheet/idleLibrarySheet';
 import { idleRelocate } from '../test-support/idleRelocate/idleRelocate';
+import { idleSync } from '../test-support/idleSync/idleSync';
 import { newMovie } from '../test-support/newMovie/newMovie';
 import { offlineTmdb } from '../test-support/offlineTmdb/offlineTmdb';
 import { sandboxRoot } from '../test-support/sandboxRoot/sandboxRoot';
@@ -295,7 +296,8 @@ function listeningApi(
       layoutFill,
       idleFrameFill(),
       idleRelocate(),
-      sweep
+      sweep,
+      idleSync()
     )
   );
   const server = app.listen(0);

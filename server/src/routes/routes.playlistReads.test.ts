@@ -30,6 +30,7 @@ import { idleFrameFill } from '../test-support/idleFrameFill/idleFrameFill';
 import { idleClipSweep } from '../test-support/idleClipSweep/idleClipSweep';
 import { idleRelocate } from '../test-support/idleRelocate/idleRelocate';
 import { idleLibrarySheet } from '../test-support/idleLibrarySheet/idleLibrarySheet';
+import { idleSync } from '../test-support/idleSync/idleSync';
 import { newMovie } from '../test-support/newMovie/newMovie';
 import type { Playlist, PlaylistItemRef, QueueEntry } from '@/types';
 import { createLayoutFill } from '../import-export/createLayoutFill/createLayoutFill';
@@ -90,7 +91,8 @@ function freshApi(): { storage: LibraryStorage; baseUrl: string } {
       }),
       idleFrameFill(),
       idleRelocate(),
-      idleClipSweep()
+      idleClipSweep(),
+      idleSync()
     )
   );
   const server = app.listen(0);

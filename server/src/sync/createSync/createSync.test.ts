@@ -14,7 +14,14 @@
 // The runs are real: the film fixture and small shows in sandboxed Library
 // folders, a real library, a real importer, a real `Media`.
 
-import { cpSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -326,6 +333,31 @@ describe('createSync: the count', () => {
       added: 1,
     });
     expect(titlesOf(box.storage)).toEqual(['Die Hard']);
+  });
+
+  it('settles every video: held, new, on a Problem and found again', async () => {
+    const box = sandbox();
+    const films = listFilms(box);
+    const shows = listShows(box);
+    await syncOnce(box.sync);
+    // One held episode beside a new one, one no number can be read off.
+    putEpisode(shows.path, 2);
+    const season = join(shows.path, 'Tidewater (2018)', 'Season 01');
+    cpSync(FIXTURE_VIDEO, join(season, 'Behind the scenes.mp4'));
+    // A folder of two videos, which is asked about.
+    const pair = join(films.path, 'Northwind (1990)');
+    mkdirSync(pair);
+    cpSync(FIXTURE_VIDEO, join(pair, 'One.mp4'));
+    cpSync(FIXTURE_VIDEO, join(pair, 'Two.mp4'));
+    // A held film whose folder was renamed.
+    renameSync(
+      join(films.path, 'Amelie (2001)'),
+      join(films.path, 'Amelie Poulain (2001)')
+    );
+
+    const run = await syncOnce(box.sync);
+
+    expect(run).toMatchObject({ total: 7, done: 7, added: 0 });
   });
 
   it('names the folder being read while it reads it', async () => {

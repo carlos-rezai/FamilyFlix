@@ -32,6 +32,7 @@ import { idleLayoutFill } from '../test-support/idleLayoutFill/idleLayoutFill';
 import { idleFrameFill } from '../test-support/idleFrameFill/idleFrameFill';
 import { idleClipSweep } from '../test-support/idleClipSweep/idleClipSweep';
 import { idleLibrarySheet } from '../test-support/idleLibrarySheet/idleLibrarySheet';
+import { idleSync } from '../test-support/idleSync/idleSync';
 import { createLayoutFill } from '../import-export/createLayoutFill/createLayoutFill';
 import {
   createRelocate,
@@ -156,7 +157,8 @@ function freshApi(): {
       }),
       idleFrameFill(),
       counted,
-      idleClipSweep()
+      idleClipSweep(),
+      idleSync()
     )
   );
   const server = app.listen(0);

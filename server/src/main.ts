@@ -17,6 +17,7 @@ import { createClipSweep } from './playback/createClipSweep/createClipSweep';
 import { createPlayback } from './playback/createPlayback/createPlayback';
 import { createQualitySweep } from './playback/createQualitySweep/createQualitySweep';
 import { createApiRouter } from './routes';
+import { createSync } from './sync/createSync/createSync';
 import { loopbackGuard } from './routes/loopbackGuard/loopbackGuard';
 import { mountRenderer } from './routes/rendererRouter/rendererRouter';
 import { boundPort, listen } from './shell/listen/listen';
@@ -130,6 +131,10 @@ async function start(): Promise<Started> {
     layoutFill,
   });
 
+  // The **Library sync**, over the one importer: a sync, a Folder scan and an
+  // import are never two at once.
+  const sync = createSync({ storage, importer });
+
   // The look for a Library folder whose drive came back under another letter.
   const relocate = createRelocate({
     storage,
@@ -156,7 +161,8 @@ async function start(): Promise<Started> {
       layoutFill,
       frameFill,
       relocate,
-      clipSweep
+      clipSweep,
+      sync
     )
   );
   mountRenderer(app, RENDERER_PATH);
@@ -186,6 +192,7 @@ async function start(): Promise<Started> {
   const shutdown = () => {
     shuttingDown = true;
     stopping ??= orderedShutdown({
+      sync,
       importer,
       enrichment,
       qualitySweep,

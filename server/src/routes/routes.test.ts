@@ -70,6 +70,7 @@ import { idleFrameFill } from '../test-support/idleFrameFill/idleFrameFill';
 import { idleClipSweep } from '../test-support/idleClipSweep/idleClipSweep';
 import { idleRelocate } from '../test-support/idleRelocate/idleRelocate';
 import { idleLibrarySheet } from '../test-support/idleLibrarySheet/idleLibrarySheet';
+import { idleSync } from '../test-support/idleSync/idleSync';
 import { createPlayback } from '../playback/createPlayback/createPlayback';
 import type {
   PlaybackComponent,
@@ -185,7 +186,8 @@ function freshApi(
       }),
       idleFrameFill(),
       idleRelocate(),
-      idleClipSweep()
+      idleClipSweep(),
+      idleSync()
     )
   );
 
@@ -3211,7 +3213,8 @@ function relisten(
       }),
       idleFrameFill(),
       idleRelocate(),
-      idleClipSweep()
+      idleClipSweep(),
+      idleSync()
     )
   );
 

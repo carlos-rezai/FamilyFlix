@@ -1,0 +1,17 @@
+import type { Sync } from '../../sync/createSync/createSync';
+
+/**
+ * A **Library sync** that never runs: nothing current, no last one, and a
+ * start answered as with no folder listed. For the route suites that compose
+ * the router for something else and must still hand it one; `idleClipSweep`'s
+ * twin.
+ */
+export function idleSync(): Sync {
+  return {
+    start: () => Promise.resolve({ kind: 'no-folders' }),
+    current: () => null,
+    last: () => null,
+    cancel: () => Promise.resolve(),
+    forget: () => undefined,
+  };
+}

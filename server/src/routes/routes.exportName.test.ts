@@ -36,6 +36,7 @@ import { idleFrameFill } from '../test-support/idleFrameFill/idleFrameFill';
 import { idleClipSweep } from '../test-support/idleClipSweep/idleClipSweep';
 import { idleRelocate } from '../test-support/idleRelocate/idleRelocate';
 import { idleLibrarySheet } from '../test-support/idleLibrarySheet/idleLibrarySheet';
+import { idleSync } from '../test-support/idleSync/idleSync';
 import { createLayoutFill } from '../import-export/createLayoutFill/createLayoutFill';
 
 const readOnly = vi.hoisted(() => new Set<string>());
@@ -123,7 +124,8 @@ function freshApi(): { baseUrl: string; dir: string; destination: string } {
       createLayoutFill({ storage, media, librarySheet: idleLibrarySheet() }),
       idleFrameFill(),
       idleRelocate(),
-      idleClipSweep()
+      idleClipSweep(),
+      idleSync()
     )
   );
   const server = app.listen(0);

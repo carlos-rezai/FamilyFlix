@@ -286,13 +286,18 @@ const writes = () =>
         )}`
     );
 
-/** The body reads (no settings, no genre lists) since request `from`. */
+/** The body reads (no settings, sync or genre lists) since request `from`. */
 const bodyReadsSince = (from: number) =>
   requests()
     .slice(from)
     .filter((line) => line.startsWith('GET '))
     .map((line) => line.slice('GET '.length).split('?')[0])
-    .filter((path) => path !== '/api/settings' && !path.endsWith('/genres'));
+    .filter(
+      (path) =>
+        path !== '/api/settings' &&
+        !path.startsWith('/api/sync/') &&
+        !path.endsWith('/genres')
+    );
 
 /** Choose one item from a header pill, the way a parent does. */
 function choose(pillName: string | RegExp, item: string | RegExp) {

@@ -11,6 +11,40 @@ Newest entry first.
 
 ---
 
+## 2026-12-26: Library sync, how long the walk takes (issue 914)
+
+The run shows no count until every video is counted, so this is how long the
+screen draws the folder alone. Over **10,000 titles** (19,000 videos):
+
+| The library                    | Total known after | The whole sync |
+| ------------------------------ | ----------------- | -------------- |
+| Empty, five runs               | 2.8 to 3.9 s      | not run        |
+| Empty, then run to its end     | 3.1 s             | 35 s           |
+| All 10,000 held, repeated runs | 9.9 to 10.6 s     | 27 to 28 s     |
+
+**How it was measured.** A throwaway script outside the repo, bundled over the
+real `createSync`, importer and storage: one Library folder of 9,000 film folders
+(a one-byte video and a track each) and 1,000 shows of ten episodes, on the
+maintainer's local disk, the library in `:memory:`, no FFmpeg, and the Layout
+fill, Library sheet and Frame fill idle. The clock ran from `start` to the first
+`current()` with a `total`, asked every millisecond. The folders had just been
+written, so Windows held them in its cache. Folder, script and library are gone.
+
+**Not measured:** a cold disk, a real drive of large files, or a network drive,
+which the log asks about and which will be slower.
+
+### What a later session should know
+
+- **A sync over a held library blocks the server for about 7 s before it starts
+  walking, and about 8 s again near its end.** Nothing else is answered then, a
+  film's stream included. It is not new: the Folder scan does the same, in
+  `missingFilms` and the **Missing check**. A profile puts most of it in
+  `storage.libraryFolders()`, which `playback.videoFile` asks once for every held
+  video. Reading the folders once per run would take most of it away. At the
+  size of a family's library it is far shorter; not changed here.
+
+---
+
 ## 2026-12-26: Motion, the refactor (issue 909)
 
 Every commit of `docs/refactor-plans/93-motion-refactor.md`. This is the
