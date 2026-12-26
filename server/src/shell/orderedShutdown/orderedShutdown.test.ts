@@ -4,6 +4,7 @@
 // function both the **Shell handshake**'s `shutdown` command and the
 // standalone server's `SIGINT`/`SIGTERM` run. In order:
 //
+//   0. cancel the **Current sync** (issue #914), awaited as the import's is;
 //   1. cancel the **Current run** — the importer's `cancel()` rolls back the
 //      Movie folder in flight, so its promise is awaited;
 //   2. cancel the **Current enrichment run**;
@@ -109,6 +110,11 @@ function worldOver(server: Server, log: string[]): ShutdownWorld {
   });
 
   return {
+    sync: {
+      cancel: vi.fn(async () => {
+        log.push('cancel library sync');
+      }),
+    },
     importer: {
       cancel: vi.fn(async () => {
         log.push('cancel import');
@@ -155,13 +161,14 @@ function worldOver(server: Server, log: string[]): ShutdownWorld {
 }
 
 describe('orderedShutdown', () => {
-  it('cancels the import and the sync, stops both sweeps, drops connections before closing, stops the Clip sweep, flushes the Layout fill then the Library sheet, closes the database, and exits 0, in that order', async () => {
+  it('cancels the library sync, the import and the enrichment, stops both sweeps, drops connections before closing, stops the Clip sweep, flushes the Layout fill then the Library sheet, closes the database, and exits 0, in that order', async () => {
     const log: string[] = [];
     const server = await listening();
 
     await orderedShutdown(worldOver(server, log));
 
     expect(log).toEqual([
+      'cancel library sync',
       'cancel import',
       'cancel enrichment',
       'stop quality sweep',
@@ -174,6 +181,32 @@ describe('orderedShutdown', () => {
       'close database',
       'exit 0',
     ]);
+  });
+
+  it('waits for the library sync to stop before the next step', async () => {
+    const log: string[] = [];
+    const server = await listening();
+    const world = worldOver(server, log);
+    let stopped!: () => void;
+    world.sync.cancel = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          stopped = () => {
+            log.push('library sync stopped');
+            resolve();
+          };
+        })
+    );
+
+    const done = orderedShutdown(world);
+    await vi.waitFor(() => expect(world.sync.cancel).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(log).toEqual([]);
+    stopped();
+    await done;
+
+    expect(log[0]).toBe('library sync stopped');
+    expect(log[log.length - 1]).toBe('exit 0');
   });
 
   it('waits for the Layout fill’s flush before flushing the Library sheet', async () => {

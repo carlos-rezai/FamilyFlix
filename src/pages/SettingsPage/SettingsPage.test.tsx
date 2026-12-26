@@ -9,6 +9,7 @@ import { theme } from '@/styles/theme';
 import { comesBefore } from '@/test-support/comesBefore/comesBefore';
 import { okResponse } from '@/test-support/fakeResponse/fakeResponse';
 import { SnackbarProvider } from '@/App/SnackbarProvider/SnackbarProvider';
+import { SyncProvider } from '@/App/SyncProvider/SyncProvider';
 import { DisplayPreferenceProvider } from '@/App/DisplayPreferenceProvider/DisplayPreferenceProvider';
 import { makeSettings } from '@/test-support/makeSettings/makeSettings';
 
@@ -57,6 +58,9 @@ beforeEach(() => {
       if (url === '/api/tmdb/key') {
         return Promise.resolve(okResponse({ key: null }));
       }
+      if (url.startsWith('/api/sync/')) {
+        return Promise.resolve(okResponse(null));
+      }
       return Promise.resolve(okResponse(REPORT));
     });
   vi.stubGlobal('fetch', fetchMock);
@@ -72,7 +76,9 @@ function renderPage() {
       <ThemeProvider theme={theme}>
         <DisplayPreferenceProvider>
           <SnackbarProvider>
-            <SettingsPage />
+            <SyncProvider>
+              <SettingsPage />
+            </SyncProvider>
           </SnackbarProvider>
         </DisplayPreferenceProvider>
       </ThemeProvider>
@@ -173,8 +179,9 @@ describe('SettingsPage', () => {
     // 30 — Library folders (issue #268): the Library group adds one, Library
     // folders. 37 — Factory reset (issue #299): the Storage card adds one,
     // Reset…. 47 — Manage library (issue #407): the Library group adds one,
-    // Manage library.
-    expect(screen.getAllByRole('button')).toHaveLength(10);
+    // Manage library. 94 — Library sync (issue #914): it adds one
+    // more, Sync library.
+    expect(screen.getAllByRole('button')).toHaveLength(11);
   });
 
   it('composes the Storage section under the Playback section', () => {
@@ -301,7 +308,7 @@ describe('SettingsPage', () => {
         screen.getByRole('button', { name: /^Preferred subtitle language: / })
       ).toBeDefined()
     );
-    expect(screen.getAllByRole('button')).toHaveLength(15);
+    expect(screen.getAllByRole('button')).toHaveLength(16);
     // Six Group headings, and only six — Display joined in log 27.
     const groupHeadings = [
       'Library',

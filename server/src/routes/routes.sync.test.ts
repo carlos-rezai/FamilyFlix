@@ -1,0 +1,274 @@
+// @vitest-environment node
+//
+// 94, Library sync, Phase 4 (issue #914): the sync's routes.
+//
+// - `POST /api/sync { source: 'folders' }`: `201` with the first snapshot,
+//   `400` with no folder listed or a source it doesn't know, `409` while a
+//   sync, an old scan or an old import runs;
+// - `GET /api/sync/current` and `GET /api/sync/last`: `200`, the run or `null`;
+// - the old scan and the old import answer `409` during a sync, and so does
+//   `POST /api/reset`, which erases nothing.
+//
+// A real listener over a real `:memory:` library, composed as `main.ts` does.
+
+import express from 'express';
+import { mkdirSync } from 'node:fs';
+import type { Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { createApiRouter } from '.';
+import { createEnrichment } from '../enrichment/createEnrichment/createEnrichment';
+import { createImporter } from '../import-export/createImporter/createImporter';
+import { createSqliteStorage, type LibraryStorage } from '../library';
+import { createMedia, type Media } from '../media/createMedia/createMedia';
+import { createPlayback } from '../playback/createPlayback/createPlayback';
+import { createSync } from '../sync/createSync/createSync';
+import { fixedSlot } from '../test-support/fixedSlot/fixedSlot';
+import { heldCopy } from '../test-support/heldCopy/heldCopy';
+import { idleClipSweep } from '../test-support/idleClipSweep/idleClipSweep';
+import { idleFrameFill } from '../test-support/idleFrameFill/idleFrameFill';
+import { idleLayoutFill } from '../test-support/idleLayoutFill/idleLayoutFill';
+import { idleLibrarySheet } from '../test-support/idleLibrarySheet/idleLibrarySheet';
+import { idleRelocate } from '../test-support/idleRelocate/idleRelocate';
+import { libraryFixture } from '../test-support/libraryFixture/libraryFixture';
+import { offlineTmdb } from '../test-support/offlineTmdb/offlineTmdb';
+import { sandboxRoot } from '../test-support/sandboxRoot/sandboxRoot';
+import { unfittedArt } from '../test-support/unfittedArt/unfittedArt';
+import type { CurrentSync, ImportRun } from '@/types';
+
+const storages: LibraryStorage[] = [];
+const servers: Server[] = [];
+
+afterEach(async () => {
+  for (const server of servers.splice(0)) {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+  for (const storage of storages.splice(0)) {
+    storage.close();
+  }
+});
+
+interface Api {
+  baseUrl: string;
+  storage: LibraryStorage;
+  /** The film fixture's folder, not listed yet, and the sheet beside it. */
+  films: string;
+  sheet: string;
+}
+
+function freshApi(seam: (real: Media) => Media = (real) => real): Api {
+  const storage = createSqliteStorage(':memory:');
+  storages.push(storage);
+  const sandbox = sandboxRoot('familyflix-sync-api-');
+  const mediaPath = join(sandbox, 'media');
+  mkdirSync(mediaPath);
+  const { root, sheet } = libraryFixture(sandbox);
+
+  const media = createMedia(mediaPath, unfittedArt());
+  // A reset takes an uploaded component back, which the fixed slot refuses.
+  const slot = { ...fixedSlot(null), remove: () => ({ ok: true }) as const };
+  const playback = createPlayback(mediaPath, slot, () => null);
+  const layoutFill = idleLayoutFill();
+  const importer = createImporter({
+    storage,
+    media: seam(media),
+    playback,
+    librarySheet: idleLibrarySheet(),
+    layoutFill,
+    frameFill: idleFrameFill(),
+  });
+
+  const app = express();
+  app.use(
+    '/api',
+    createApiRouter(
+      storage,
+      mediaPath,
+      playback,
+      media,
+      importer,
+      createEnrichment({
+        storage,
+        client: offlineTmdb(),
+        media,
+        playback,
+        layoutFill,
+      }),
+      layoutFill,
+      idleFrameFill(),
+      idleRelocate(),
+      idleClipSweep(),
+      createSync({ storage, importer })
+    )
+  );
+  const server = app.listen(0);
+  servers.push(server);
+  const { port } = server.address() as AddressInfo;
+  return { baseUrl: `http://127.0.0.1:${port}`, storage, films: root, sheet };
+}
+
+const post = (api: Api, path: string, body: unknown = {}) =>
+  fetch(`${api.baseUrl}/api${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+
+async function read<T>(api: Api, path: string): Promise<T> {
+  const response = await fetch(`${api.baseUrl}/api${path}`);
+  expect(response.status).toBe(200);
+  return (await response.json()) as T;
+}
+
+const startSync = (api: Api) => post(api, '/sync', { source: 'folders' });
+const startScan = (api: Api) =>
+  post(api, '/library-folders/scan', {
+    enrich: false,
+    mode: 'link',
+    scope: 'all',
+  });
+const startImport = (api: Api) =>
+  post(api, '/import', { sheetPath: api.sheet, enrich: false, mode: 'link' });
+
+async function until(ended: () => Promise<boolean>): Promise<void> {
+  const deadline = Date.now() + 10_000;
+  while (!(await ended())) {
+    if (Date.now() > deadline) {
+      throw new Error('the run never ended');
+    }
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+}
+
+const untilSynced = (api: Api) =>
+  until(
+    async () =>
+      (await read<CurrentSync | null>(api, '/sync/current'))?.phase ===
+      'finished'
+  );
+const untilReview = (api: Api) =>
+  until(
+    async () =>
+      (await read<ImportRun>(api, '/import/current')).phase === 'review'
+  );
+
+/** A refusal: its status, and a sentence to draw. */
+async function expectRefused(
+  response: Response,
+  status: number
+): Promise<void> {
+  expect(response.status).toBe(status);
+  expect(await response.json()).toMatchObject({
+    error: expect.stringMatching(/^\S.*\.$/),
+  });
+}
+
+describe('POST /api/sync', () => {
+  it('answers 201 with the first snapshot, and the run goes on by itself', async () => {
+    const api = freshApi();
+    api.storage.addLibraryFolder(api.films);
+
+    const response = await startSync(api);
+
+    expect(response.status).toBe(201);
+    const first = (await response.json()) as CurrentSync;
+    expect(first).toMatchObject({
+      source: 'folders',
+      phase: 'first',
+      total: null,
+    });
+    await untilSynced(api);
+    const current = await read<CurrentSync>(api, '/sync/current');
+    expect(current).toMatchObject({ id: first.id, added: 2, done: 2 });
+    expect(await read(api, '/sync/last')).toEqual(current);
+  });
+
+  it('answers 400 with a sentence when no folder is listed', async () => {
+    const api = freshApi();
+
+    await expectRefused(await startSync(api), 400);
+
+    expect(await read(api, '/sync/current')).toBeNull();
+  });
+
+  it.each([{}, { source: 'elsewhere' }])(
+    'answers 400 for a body it cannot read: %j',
+    async (body) => {
+      const api = freshApi();
+      api.storage.addLibraryFolder(api.films);
+
+      expect((await post(api, '/sync', body)).status).toBe(400);
+      expect(await read(api, '/sync/current')).toBeNull();
+    }
+  );
+});
+
+describe('GET /api/sync/current and /api/sync/last', () => {
+  it('answer null when nothing has run', async () => {
+    const api = freshApi();
+
+    expect(await read(api, '/sync/current')).toBeNull();
+    expect(await read(api, '/sync/last')).toBeNull();
+  });
+});
+
+describe('one run at a time, whichever way it was started', () => {
+  it.each([
+    ['a sync', startSync],
+    ['an old scan', startScan],
+    ['an old import', startImport],
+  ])('refuses %s during a sync with 409', async (_name, start) => {
+    const hold = heldCopy('poster.png');
+    const api = freshApi(hold.seam);
+    api.storage.addLibraryFolder(api.films);
+    expect((await startSync(api)).status).toBe(201);
+    await hold.reached;
+
+    await expectRefused(await start(api), 409);
+
+    hold.release();
+    await untilSynced(api);
+    expect(await read(api, '/sync/current')).toMatchObject({ added: 2 });
+  });
+
+  it.each([
+    ['an old scan', startScan],
+    ['an old import', startImport],
+  ])('refuses a sync during %s with 409', async (_name, start) => {
+    const hold = heldCopy('poster.png');
+    const api = freshApi(hold.seam);
+    api.storage.addLibraryFolder(api.films);
+    expect((await start(api)).status).toBe(201);
+    await hold.reached;
+
+    await expectRefused(await startSync(api), 409);
+
+    expect(await read(api, '/sync/current')).toBeNull();
+    hold.release();
+    await untilReview(api);
+  });
+});
+
+describe('POST /api/reset during a sync', () => {
+  it('answers 409 and erases nothing, and is taken once the sync ends', async () => {
+    const hold = heldCopy('poster.png');
+    const api = freshApi(hold.seam);
+    api.storage.addLibraryFolder(api.films);
+    await startSync(api);
+    await hold.reached;
+
+    const refused = await post(api, '/reset');
+
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toEqual({
+      error: 'A sync is running. Stop it before erasing everything.',
+    });
+    expect(api.storage.libraryFolders()).toHaveLength(1);
+    hold.release();
+    await untilSynced(api);
+    expect(api.storage.listMovies({ sort: 'a-z' })).toHaveLength(2);
+    expect((await post(api, '/reset')).status).toBe(204);
+  });
+});

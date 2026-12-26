@@ -1,0 +1,330 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { ThemeProvider } from 'styled-components';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+
+import { SyncRun } from './SyncRun';
+import { SnackbarProvider } from '@/App/SnackbarProvider/SnackbarProvider';
+import { SyncProvider } from '@/App/SyncProvider/SyncProvider';
+import { GlobalStyle } from '@/styles/GlobalStyle';
+import { theme } from '@/styles/theme';
+import { advanceClock } from '@/test-support/advanceClock/advanceClock';
+import {
+  fakeSyncApi,
+  type FakeSyncState,
+} from '@/test-support/fakeSyncApi/fakeSyncApi';
+import {
+  LocationProbe,
+  navigationType,
+  pathname,
+} from '@/test-support/LocationProbe/LocationProbe';
+import {
+  makeCurrentSync,
+  makeFinishedSync,
+} from '@/test-support/makeCurrentSync/makeCurrentSync';
+import { resolvedStyle } from '@/test-support/resolvedStyle/resolvedStyle';
+
+/**
+ * 94, Library sync, Phase 4 (issue #914).
+ *
+ * `/sync`'s screen, from `feat.SyncRun.dc.html`: the **Current sync** in its
+ * running and done faces, read off `useSync`. Running: the real count and bar
+ * once the videos are counted, the folder being read and the time elapsed.
+ * Done: what was added, how many folders were checked, and any that couldn't
+ * be reached. With no run it draws the **Last sync**, and with neither it goes
+ * to Settings. No _Cancel_ yet, and a run's Problems are not listed.
+ */
+
+let api: ReturnType<typeof fakeSyncApi>;
+
+function serve(initial: Partial<FakeSyncState>) {
+  api = fakeSyncApi(initial);
+  vi.stubGlobal('fetch', vi.fn(api.fetch));
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  vi.setSystemTime(new Date('2026-09-13T10:00:14.000Z'));
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+async function open(entries = ['/settings', '/sync']) {
+  render(
+    <MemoryRouter initialEntries={entries}>
+      <ThemeProvider theme={theme}>
+        <GlobalStyle />
+        <SnackbarProvider>
+          <SyncProvider>
+            <Routes>
+              <Route path="/" element={<p>the home</p>} />
+              <Route path="/settings" element={<p>the settings</p>} />
+              <Route path="/sync" element={<SyncRun />} />
+            </Routes>
+            <LocationProbe />
+          </SyncProvider>
+        </SnackbarProvider>
+      </ThemeProvider>
+    </MemoryRouter>
+  );
+  await advanceClock(0);
+}
+
+const user = () =>
+  userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
+
+const press = (name: string) =>
+  user().click(screen.getByRole('button', { name }));
+
+const bar = () => screen.getByRole('progressbar');
+const statLine = () => screen.queryByText(/^Checked .* videos$/);
+
+const COUNTED = makeCurrentSync({
+  done: 1204,
+  total: 4816,
+  currentItem: 'E:\\Movies\\Harbor Lights (1998)',
+  folderId: 'f1',
+});
+
+describe('SyncRun: running', () => {
+  it('shows the videos checked, the bar, the folder being read and the time', async () => {
+    serve({ current: COUNTED });
+
+    await open();
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Sync library' })
+    ).toBeDefined();
+    expect(screen.getByText('Checking your folders…')).toBeDefined();
+    expect(statLine()?.textContent).toBe('Checked 1,204 of 4,816 videos');
+    expect(bar().getAttribute('aria-valuenow')).toBe('25');
+    expect(screen.getByText('E:\\Movies\\Harbor Lights (1998)')).toBeDefined();
+    expect(screen.getByText('Elapsed 0:14')).toBeDefined();
+  });
+
+  it('shows no count until the videos are counted, and the folder still moves', async () => {
+    serve({ current: makeCurrentSync({ currentItem: 'E:\\Movies' }) });
+    await open();
+
+    expect(statLine()).toBeNull();
+    expect(bar().getAttribute('aria-valuenow')).toBe('0');
+    api.state.current = makeCurrentSync({ currentItem: 'F:\\Kids' });
+    await advanceClock(2_000);
+
+    expect(screen.getByText('F:\\Kids')).toBeDefined();
+    expect(statLine()).toBeNull();
+    api.state.current = makeCurrentSync({ total: 60 });
+    await advanceClock(2_000);
+
+    expect(statLine()?.textContent).toBe('Checked 0 of 60 videos');
+  });
+
+  it('keeps the time going', async () => {
+    serve({ current: COUNTED });
+    await open();
+
+    await advanceClock(60_000);
+
+    expect(screen.getByText(/^Elapsed 1:1[4-6]$/)).toBeDefined();
+  });
+
+  it('says it can be left, and has no Cancel', async () => {
+    serve({ current: COUNTED });
+
+    await open();
+
+    expect(
+      screen.getByText('You can leave this screen. The sync keeps going.')
+    ).toBeDefined();
+    expect(screen.queryByRole('button', { name: /cancel/i })).toBeNull();
+  });
+
+  it('announces the count politely, from a region there before it', async () => {
+    serve({ current: makeCurrentSync() });
+    await open();
+    const regions = Array.from(
+      document.querySelectorAll('[aria-live="polite"]')
+    );
+
+    api.state.current = COUNTED;
+    await advanceClock(2_000);
+
+    const line = statLine();
+    expect(line).not.toBeNull();
+    expect(regions.some((region) => region.contains(line))).toBe(true);
+  });
+
+  it('keeps nothing turning under reduced motion, its words staying', async () => {
+    serve({ current: makeCurrentSync({ currentItem: 'E:\\Movies' }) });
+
+    await open();
+
+    const page = document.body.querySelectorAll('*');
+    for (const element of Array.from(page)) {
+      const style = resolvedStyle(element, { reducedMotion: true });
+      const animated = (style['animation'] ?? 'none') !== 'none';
+      const count = style['animation-iteration-count'] ?? '1';
+      expect(animated && !count.startsWith('1')).toBe(false);
+    }
+    expect(screen.getByText('Checking your folders…')).toBeDefined();
+    expect(screen.getByText('E:\\Movies')).toBeDefined();
+  });
+
+  it('turns into the result where it stands', async () => {
+    serve({ current: COUNTED });
+    await open();
+
+    api.state.current = makeFinishedSync({ added: 4 });
+    await advanceClock(2_000);
+
+    expect(screen.queryByRole('progressbar')).toBeNull();
+    expect(screen.getByText('4 titles added')).toBeDefined();
+  });
+});
+
+describe('SyncRun: done', () => {
+  it.each([
+    [{ added: 4, foldersChecked: 3 }, '4 titles added', 'Checked 3 folders.'],
+    [{ added: 1, foldersChecked: 1 }, '1 title added', 'Checked 1 folder.'],
+    [
+      { added: 0, foldersChecked: 2 },
+      'Everything is up to date',
+      'Checked 2 folders. Nothing new or missing.',
+    ],
+  ])('says what %j came to', async (run, headline, line) => {
+    serve({ current: makeFinishedSync(run) });
+
+    await open();
+
+    expect(screen.getByRole('status').textContent).toBe(headline);
+    expect(screen.getByText(line)).toBeDefined();
+  });
+
+  it.each([
+    [['F:\\Kids'], 'F:\\Kids couldn’t be reached, so it was skipped.'],
+    [
+      ['F:\\Kids', 'G:\\Series'],
+      '2 folders couldn’t be reached, so they were skipped.',
+    ],
+  ])('says %j was not reached', async (unreachable, sentence) => {
+    serve({ current: makeFinishedSync({ added: 4, unreachable }) });
+
+    await open();
+
+    expect(screen.getByText('4 titles added')).toBeDefined();
+    expect(screen.getByText(sentence)).toBeDefined();
+  });
+
+  it('lists none of its Problems yet', async () => {
+    serve({
+      current: makeFinishedSync({
+        added: 2,
+        raised: 1,
+        problems: [
+          {
+            id: 'p1',
+            kind: 'missing',
+            title: 'Harbor Lights',
+            reason: 'Its video is gone.',
+          },
+        ],
+      }),
+    });
+
+    await open();
+
+    expect(screen.getByText('2 titles added')).toBeDefined();
+    expect(screen.queryByText('Harbor Lights')).toBeNull();
+  });
+
+  it('goes back to Settings from Done', async () => {
+    serve({ current: makeFinishedSync() });
+    await open();
+
+    await press('Done');
+
+    expect(pathname()).toBe('/settings');
+  });
+
+  it('goes to Settings from Back, also with nothing behind it', async () => {
+    serve({ current: makeFinishedSync() });
+    await open(['/sync']);
+
+    await press('Back to Settings');
+
+    expect(pathname()).toBe('/settings');
+  });
+
+  it('opens the library from View library, offered only when a title was added', async () => {
+    serve({ current: makeFinishedSync({ added: 1 }) });
+    await open();
+
+    await press('View library');
+
+    expect(pathname()).toBe('/');
+  });
+
+  it('offers no View library when nothing was added', async () => {
+    serve({ current: makeFinishedSync({ added: 0 }) });
+
+    await open();
+
+    expect(screen.getByRole('button', { name: 'Done' })).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'View library' })).toBeNull();
+  });
+
+  it('is pressed by keyboard alone', async () => {
+    serve({ current: makeFinishedSync({ added: 1 }) });
+    await open();
+    const keyboard = user();
+
+    const reached: (string | null)[] = [];
+    for (let step = 0; step < 3; step += 1) {
+      await keyboard.tab();
+      const focused = document.activeElement as HTMLElement;
+      reached.push(focused.getAttribute('aria-label') ?? focused.textContent);
+      expect(
+        resolvedStyle(focused, { focusVisible: true })['box-shadow']
+      ).toContain('0 0 0 3px');
+    }
+
+    expect(reached).toEqual(['Back to Settings', 'Done', 'View library']);
+    await keyboard.keyboard('{Enter}');
+    expect(pathname()).toBe('/');
+  });
+});
+
+describe('SyncRun: with no run', () => {
+  it('draws the Last sync', async () => {
+    serve({ last: makeFinishedSync({ added: 4 }) });
+
+    await open();
+
+    expect(pathname()).toBe('/sync');
+    expect(screen.getByText('4 titles added')).toBeDefined();
+  });
+
+  it('goes to Settings with no Last sync either, leaving no step back here', async () => {
+    serve({});
+
+    await open(['/sync']);
+
+    expect(pathname()).toBe('/settings');
+    expect(navigationType()).toBe('REPLACE');
+  });
+
+  it('goes nowhere until it knows', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise<Response>(() => undefined))
+    );
+
+    await open();
+
+    expect(pathname()).toBe('/sync');
+  });
+});

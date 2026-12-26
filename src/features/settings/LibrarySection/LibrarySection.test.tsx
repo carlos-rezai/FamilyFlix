@@ -5,6 +5,8 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 import { LibrarySection } from './LibrarySection';
 import { GroupHeading } from '../section.styles';
+import { SnackbarProvider } from '@/App/SnackbarProvider/SnackbarProvider';
+import { SyncProvider } from '@/App/SyncProvider/SyncProvider';
 import { theme } from '@/styles/theme';
 import {
   LocationProbe,
@@ -46,6 +48,10 @@ import { okResponse } from '@/test-support/fakeResponse/fakeResponse';
  * 47 — Manage library, Phase 1 (issue #407) adds a fifth row, third: ☰
  * _Manage library_, with the line _Edit, clear or delete any title in your
  * library._, pushing the **Manage library page** at `/settings/library`.
+ *
+ * 94 — Library sync, Phase 4 (issue #914) adds the _Sync library_ button beside
+ * the rows, so the section is drawn under the `SyncProvider`. What the button
+ * does is `LibrarySection.sync.test.tsx`'s.
  */
 let fetchMock: ReturnType<
   typeof vi.fn<
@@ -53,12 +59,18 @@ let fetchMock: ReturnType<
   >
 >;
 
+/** The `SyncProvider`'s own reads, which answer that nothing has run. */
+const isSyncRead = (input: RequestInfo | URL) =>
+  String(input).startsWith('/api/sync/');
+
 beforeEach(() => {
   // The dialog asks for the **Export summary** on open; the section's tests
   // are not about the count, so every read answers a small library.
   fetchMock = vi
     .fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>()
-    .mockResolvedValue(okResponse({ movieCount: 3 }));
+    .mockImplementation((input) =>
+      Promise.resolve(okResponse(isSyncRead(input) ? null : { movieCount: 3 }))
+    );
   vi.stubGlobal('fetch', fetchMock);
 });
 
@@ -70,25 +82,34 @@ function renderSection() {
   return render(
     <MemoryRouter initialEntries={['/settings']}>
       <ThemeProvider theme={theme}>
-        <Routes>
-          <Route path="/settings" element={<LibrarySection />} />
-          <Route path="/add" element={<p>the movie form</p>} />
-          <Route path="/import" element={<p>the import flow</p>} />
-          <Route
-            path="/settings/folders"
-            element={<p>the library folders page</p>}
-          />
-          <Route
-            path="/settings/library"
-            element={<p>the manage library page</p>}
-          />
-        </Routes>
+        <SnackbarProvider>
+          <SyncProvider>
+            <Routes>
+              <Route path="/settings" element={<LibrarySection />} />
+              <Route path="/add" element={<p>the movie form</p>} />
+              <Route path="/import" element={<p>the import flow</p>} />
+              <Route
+                path="/settings/folders"
+                element={<p>the library folders page</p>}
+              />
+              <Route
+                path="/settings/library"
+                element={<p>the manage library page</p>}
+              />
+            </Routes>
+          </SyncProvider>
+        </SnackbarProvider>
         <LocationProbe />
       </ThemeProvider>
     </MemoryRouter>
   );
 }
 
+/** The section's rows, in order: every button but _Sync library_. */
+const rows = () =>
+  screen
+    .getAllByRole('button')
+    .filter((button) => button.textContent !== 'Sync library');
 const addRow = () => screen.getByRole('button', { name: /add a title/i });
 const foldersRow = () =>
   screen.getByRole('button', { name: /library folders/i });
@@ -126,7 +147,7 @@ describe('LibrarySection', () => {
   it('draws exactly five rows: Add a title, Library folders, Manage library, Import from spreadsheet, Export to CSV', () => {
     renderSection();
 
-    expect(screen.getAllByRole('button')).toHaveLength(5);
+    expect(rows()).toHaveLength(5);
     expect(comesBefore(addRow(), foldersRow())).toBe(true);
     expect(comesBefore(foldersRow(), manageRow())).toBe(true);
     expect(comesBefore(manageRow(), importRow())).toBe(true);
@@ -162,7 +183,9 @@ describe('LibrarySection', () => {
     renderSection();
 
     expect(exportDialog()).toBeNull();
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(
+      fetchMock.mock.calls.filter(([input]) => !isSyncRead(input))
+    ).toEqual([]);
   });
 
   it('lands on the movie form from Add a title, on the movie kind', () => {
@@ -178,7 +201,7 @@ describe('LibrarySection', () => {
   it('draws the Library folders row second, with its glyph and its line', () => {
     renderSection();
 
-    expect(screen.getAllByRole('button')[1]).toBe(foldersRow());
+    expect(rows()[1]).toBe(foldersRow());
     expect(screen.getByText('📁')).toBeDefined();
     expect(
       screen.getByText('The folders your movies and series are kept in.')
@@ -197,7 +220,7 @@ describe('LibrarySection', () => {
   it('draws the Manage library row third, with its glyph and its line', () => {
     renderSection();
 
-    expect(screen.getAllByRole('button')[2]).toBe(manageRow());
+    expect(rows()[2]).toBe(manageRow());
     expect(screen.getByText('☰')).toBeDefined();
     expect(
       screen.getByText('Edit, clear or delete any title in your library.')
@@ -259,7 +282,7 @@ describe('LibrarySection — the Export row', () => {
 
     expect(exportDialog()).toBeNull();
     expect(pathname()).toBe('/settings');
-    expect(screen.getAllByRole('button')).toHaveLength(5);
+    expect(rows()).toHaveLength(5);
   });
 
   it('closes from the ✕', () => {

@@ -6,6 +6,7 @@ import App from './App';
 import { okResponse } from '@/test-support/fakeResponse/fakeResponse';
 import { makeMovie } from '@/test-support/makeMovie/makeMovie';
 import { emptyPlaylistDetailJson } from '@/test-support/makePlaylist/makePlaylist';
+import { makeFinishedSync } from '@/test-support/makeCurrentSync/makeCurrentSync';
 import { makeSeriesDetail } from '@/test-support/makeSeriesDetail/makeSeriesDetail';
 import { makeSettings } from '@/test-support/makeSettings/makeSettings';
 import {
@@ -27,6 +28,8 @@ let holding: boolean;
 const DETAILS: Record<string, unknown> = {
   '/api/movies/a1': makeMovie({ id: 'a1', title: 'Northwind' }),
   '/api/series/harbor': makeSeriesDetail(),
+  '/api/sync/current': makeFinishedSync(),
+  '/api/sync/last': makeFinishedSync(),
   '/api/playlists/fri': emptyPlaylistDetailJson('fri', 'Friday'),
 };
 
@@ -107,6 +110,7 @@ const SCREENS: [entry: string, heading: string, rooms: number][] = [
   ['/settings/library', 'Manage library', 1],
   ['/import', 'Import library', 1],
   ['/enrich', 'Sync with TMDB', 1],
+  ['/sync', 'Sync library', 1],
 ];
 
 describe('App: every column screen sits in the one Page column', () => {
