@@ -32,6 +32,7 @@ interface Prototype {
     folderRefusal: string | null;
   };
   addFolder(path: string): void;
+  finishSync(): void;
 }
 
 /** The prototype as it opens, its `setState` landing at once. */
@@ -98,6 +99,8 @@ describe('the prototype’s addFolder: an Unreachable sample folder', () => {
     const count = prototype.state.libraryFolders.length;
     const { folder } = unreachableSample(prototype);
     prototype.addFolder(underNewDrive(folder.path));
+    // A Relocate starts a sync (log 94), and an add is refused until it ends.
+    prototype.finishSync();
 
     prototype.addFolder('D:\\Films');
 
