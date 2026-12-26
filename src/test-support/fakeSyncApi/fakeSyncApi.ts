@@ -1,4 +1,9 @@
-import type { CurrentSync, ImportProblemDetail } from '@/types';
+import type {
+  Candidate,
+  CurrentSync,
+  ImportProblemDetail,
+  SyncProblem,
+} from '@/types';
 import {
   createdResponse,
   noContentResponse,
@@ -20,6 +25,8 @@ export interface FakeSyncState {
   pressHeld: Promise<void> | null;
   /** What a _Resolve_ reads of each **Problem**, by its id; else a `404`. */
   details: Record<string, ImportProblemDetail>;
+  /** What a search on a `none` **Problem** finds; nothing by default. */
+  found: Candidate[];
 }
 
 const PROBLEMS = '/api/sync/problems/';
@@ -35,7 +42,7 @@ const refused = ({ status, error }: { status: number; error: string }) =>
  * The sync's routes over a state the test moves by hand: a press starts
  * `next`, and a finished `current` is the `last` one too. A press on a
  * **Problem** settles it: the bulk ones answer the run, the others `204`,
- * and a resolve the title it added. Any other path answers from
+ * a resolve the title it added, and a search the Problem as it now stands. Any other path answers from
  * `wire`, and one that is not there is refused, as a server that can't be
  * reached would be.
  */
@@ -51,6 +58,7 @@ export function fakeSyncApi(
     pressRefusal: null,
     pressHeld: null,
     details: {},
+    found: [],
     ...initial,
   };
   const calls: { path: string; method: string; body: unknown }[] = [];
@@ -67,6 +75,32 @@ export function fakeSyncApi(
     state.last = without(state.last);
   };
 
+  /** A search: `several` over what it found, or the `none` as it was. */
+  const search = (id: string, query: string): SyncProblem | undefined => {
+    const redraw = (run: CurrentSync | null) =>
+      run === null || state.found.length === 0
+        ? run
+        : {
+            ...run,
+            problems: run.problems.map((problem) =>
+              problem.id === id
+                ? {
+                    ...problem,
+                    kind: 'several' as const,
+                    reason: 'Several titles on TMDB match. Pick the right one.',
+                    matches: state.found,
+                    query,
+                  }
+                : problem
+            ),
+          };
+    state.current = redraw(state.current);
+    state.last = redraw(state.last);
+    return (state.current ?? state.last)?.problems.find(
+      (problem) => problem.id === id
+    );
+  };
+
   const answerPress = (press: string, body: unknown): Response => {
     if (state.pressRefusal !== null) {
       return refused(state.pressRefusal);
@@ -76,6 +110,10 @@ export function fakeSyncApi(
       return okResponse(state.current ?? state.last);
     }
     const [id, name] = press.split('/');
+    if (name === 'search') {
+      const { query } = body as { query: string };
+      return okResponse(search(decodeURIComponent(id), query));
+    }
     settle([decodeURIComponent(id)]);
     return name === 'resolve'
       ? createdResponse(makeMovie())

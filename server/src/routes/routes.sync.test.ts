@@ -17,6 +17,9 @@
 //   form opens on, and its save. The import's own answers, but over the folders
 //   listed now, and `409` for a video a held title already plays.
 //
+// - `match` and `search` (issue #918): a TMDB match picked, `204`, and a title
+//   searched for, `200` with the Problem redrawn.
+//
 // A real listener over a real `:memory:` library, composed as `main.ts` does.
 
 import express from 'express';
@@ -34,7 +37,12 @@ import { createSqliteStorage, type LibraryStorage } from '../library';
 import { createMedia, type Media } from '../media/createMedia/createMedia';
 import { createPlayback } from '../playback/createPlayback/createPlayback';
 import { createSync } from '../sync/createSync/createSync';
-import { fakeTmdb, TMDB_KEY } from '../test-support/fakeTmdb/fakeTmdb';
+import {
+  fakeTmdb,
+  TMDB_KEY,
+  tmdbMovieDetail,
+  tmdbMovieResult,
+} from '../test-support/fakeTmdb/fakeTmdb';
 import { fixedSlot } from '../test-support/fixedSlot/fixedSlot';
 import { FIXTURE_VIDEO } from '../test-support/fixtureVideo/fixtureVideo';
 import { heldCopy } from '../test-support/heldCopy/heldCopy';
@@ -591,7 +599,17 @@ describe('a Resolve under /api/sync/problems', () => {
   });
 
   it('links the film saved, settles its Problem and fetches it no details', async () => {
-    const tmdb = fakeTmdb();
+    // It knows the two films beside them, so neither is a match to settle.
+    const tmdb = fakeTmdb({
+      searches: {
+        Amelie: [tmdbMovieResult(194, 'Amelie', 2001)],
+        'Die Hard': [tmdbMovieResult(562, 'Die Hard', 1988)],
+      },
+      movies: [
+        tmdbMovieDetail(194, 'Amelie', 2001),
+        tmdbMovieDetail(562, 'Die Hard', 1988),
+      ],
+    });
     const { api, folder, film, show } = await apiToResolve(tmdb);
     const asked = tmdb.searchMovie.mock.calls.length;
     expect(asked).toBeGreaterThan(0);
@@ -714,4 +732,83 @@ describe('a Resolve under /api/sync/problems', () => {
     expect(response.status).toBe(201);
     expect(api.storage.titleHolding(added.id, CUT)).not.toBeNull();
   });
+});
+
+describe('the TMDB matches under /api/sync/problems', () => {
+  /** A finished sync whose one Problem is _Amelie_, with two matches. */
+  async function apiToMatch() {
+    const tmdb = fakeTmdb({
+      searches: {
+        Amelie: [
+          tmdbMovieResult(301, 'Amelie', 1963),
+          tmdbMovieResult(302, 'Amelie', 2014),
+        ],
+      },
+      movies: [tmdbMovieDetail(302, 'Amelie', 2014)],
+    });
+    const api = freshApi(undefined, undefined, tmdb);
+    api.storage.setTmdbKey(TMDB_KEY);
+    rmSync(join(api.films, 'Die Hard (1988)'), { recursive: true });
+    api.storage.addLibraryFolder(api.films);
+    await startSync(api);
+    await untilSynced(api);
+    const { problems } = await read<CurrentSync>(api, '/sync/last');
+    expect(problems).toMatchObject([{ kind: 'several' }]);
+    return { api, tmdb, id: problems[0].id };
+  }
+
+  const problemsLeft = async (api: Api) =>
+    (await read<CurrentSync>(api, '/sync/last')).problems;
+
+  it('match answers 204, the details saved and the Problem settled', async () => {
+    const { api, id } = await apiToMatch();
+
+    const response = await post(api, `/sync/problems/${id}/match`, {
+      tmdbId: 302,
+    });
+
+    expect(response.status).toBe(204);
+    expect(api.storage.listMovies({ sort: 'a-z' })).toMatchObject([
+      { title: 'Amelie', tmdbId: 302 },
+    ]);
+    expect(await problemsLeft(api)).toEqual([]);
+  });
+
+  it('search answers 200 with the Problem as it now stands', async () => {
+    const { api, id } = await apiToMatch();
+
+    const response = await post(api, `/sync/problems/${id}/search`, {
+      query: 'Nothing Like It',
+    });
+
+    expect(response.status).toBe(200);
+    const problem = await response.json();
+    expect(problem).toMatchObject({ kind: 'none', title: 'Amelie' });
+    expect(await problemsLeft(api)).toEqual([problem]);
+  });
+
+  it.each([
+    ['match', { tmdbId: '302' }, { tmdbId: 302 }],
+    ['search', { query: '  ' }, { query: 'Amelie' }],
+  ])(
+    '%s refuses a bad body, a Problem not there and a TMDB out of reach, each with a sentence',
+    async (press, bad, good) => {
+      const { api, tmdb, id } = await apiToMatch();
+      const before = await problemsLeft(api);
+      const method = press === 'match' ? 'movie' : 'searchMovie';
+      tmdb.fail(method, tmdb[method].mock.calls.length + 1, 'unreachable');
+
+      const answers = [
+        await post(api, `/sync/problems/${id}/${press}`, bad),
+        await post(api, `/sync/problems/gone/${press}`, good),
+        await post(api, `/sync/problems/${id}/${press}`, good),
+      ];
+
+      expect(answers.map(({ status }) => status)).toEqual([400, 404, 503]);
+      for (const answer of answers) {
+        expect(await answer.json()).toEqual({ error: expect.any(String) });
+      }
+      expect(await problemsLeft(api)).toEqual(before);
+    }
+  );
 });

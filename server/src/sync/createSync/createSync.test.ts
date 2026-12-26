@@ -16,6 +16,10 @@
 // TMDB. With no key, a refused one or no connection the folders sync anyway,
 // and `detailsSkipped` says which from the first stage on.
 //
+// Phase 7 (issue #918): a title TMDB can't settle files `several`, a card per
+// match, or `none`; `pickMatch` and `searchMatch` settle them from what the
+// Problem holds.
+//
 // The runs are real: the film fixture and small shows in sandboxed Library
 // folders, a real library, a real importer, a real `Media`.
 
@@ -1116,5 +1120,222 @@ describe('createSync: the presses on its Problems', () => {
     expect(await sync.pick(listed.id, 'E:\\Heat')).toEqual({
       kind: 'not-found',
     });
+  });
+});
+
+/** A film TMDB does not know by its folder's name, which holds no year. */
+const SUNDIAL = 'Sundial';
+
+/** Puts one bare film in a Library folder, in a Title folder of that name. */
+function putFilm(folder: string, name: string): void {
+  mkdirSync(join(folder, name));
+  cpSync(FIXTURE_VIDEO, join(folder, name, `${name}.mp4`));
+}
+
+/** An empty listed Library folder, for the films a test puts in it. */
+function listEmpty(box: Box) {
+  const path = join(box.disk, 'Bare');
+  mkdirSync(path);
+  return box.storage.addLibraryFolder(path);
+}
+
+/** Two films called _Northwind_, and neither from 1990. */
+const TWO_NORTHWINDS: TmdbScript = {
+  searches: {
+    Northwind: [
+      tmdbMovieResult(701, 'Northwind', 1963),
+      tmdbMovieResult(702, 'Northwind', 2011),
+    ],
+  },
+  movies: [
+    tmdbMovieDetail(701, 'Northwind', 1963),
+    tmdbMovieDetail(702, 'Northwind', 2011),
+  ],
+};
+
+/** One film synced that TMDB could not settle, and the Problem it filed. */
+async function unsettled(name: string, script: TmdbScript) {
+  const box = keyedBox(script);
+  putFilm(listEmpty(box).path, name);
+  const run = await syncOnce(box.sync);
+  expect(run).toMatchObject({ added: 1, raised: 1 });
+  return { box, run, problem: run.problems[0] };
+}
+
+const severalNorthwinds = () => unsettled('Northwind (1990)', TWO_NORTHWINDS);
+const noSundial = (script: TmdbScript = {}) => unsettled(SUNDIAL, script);
+
+describe('createSync: the matches TMDB could not settle', () => {
+  it('files several with a card each, and saves the one picked', async () => {
+    const { box, problem } = await severalNorthwinds();
+    const film = filmNamed(box.storage, 'Northwind');
+    expect(film.tmdbId).toBeNull();
+    expect(problem).toMatchObject({
+      kind: 'several',
+      title: 'Northwind',
+      reason: 'Several titles on TMDB match. Pick the right one.',
+      movieId: film.id,
+      query: 'Northwind',
+    });
+    expect(problem.matches).toHaveLength(2);
+    expect(problem.matches).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          tmdbId: 701,
+          title: 'Northwind',
+          year: 1963,
+          genre: 'Drama',
+        }),
+        expect.objectContaining({ tmdbId: 702, year: 2011 }),
+      ])
+    );
+
+    expect(await box.sync.pickMatch(problem.id, 702)).toEqual({
+      kind: 'picked',
+    });
+
+    expect(filmNamed(box.storage, 'Northwind')).toMatchObject({
+      id: film.id,
+      tmdbId: 702,
+      synopsis: 'The 2011 Northwind.',
+      posterPath: expect.stringMatching(/poster/),
+    });
+    expect(box.sync.current()).toMatchObject({ raised: 1, problems: [] });
+    expect(box.sync.last()?.problems).toEqual([]);
+  });
+
+  it('files a show the same, and saves its details', async () => {
+    const box = keyedBox({
+      tvSearches: {
+        Tidewater: [
+          tmdbTvResult(901, 'Tidewater', 1974),
+          tmdbTvResult(902, 'Tidewater', 1999),
+        ],
+      },
+      shows: [tmdbTvDetail(902, 'Tidewater', 1999)],
+      seasons: { 902: { 1: tmdbSeason(1, []) } },
+    });
+    listShows(box);
+    const { problems } = await syncOnce(box.sync);
+    const [show] = box.storage.getSeriesHome().series;
+    expect(problems).toEqual([
+      expect.objectContaining({ kind: 'several', seriesId: show.id }),
+    ]);
+
+    expect(await box.sync.pickMatch(problems[0].id, 902)).toEqual({
+      kind: 'picked',
+    });
+
+    expect(box.storage.getSeries(show.id)).toMatchObject({
+      tmdbId: 902,
+      synopsis: 'The 1999 Tidewater.',
+    });
+    expect(box.sync.current()?.problems).toEqual([]);
+  });
+
+  it('files none for no match, and a search that finds one redraws it as several', async () => {
+    const { box, problem } = await noSundial();
+    expect(problem).toMatchObject({
+      kind: 'none',
+      title: SUNDIAL,
+      reason: 'Nothing on TMDB matches this title.',
+      query: SUNDIAL,
+    });
+
+    expect(await box.sync.searchMatch(problem.id, 'Northwind')).toMatchObject({
+      kind: 'ok',
+    });
+
+    const redrawn = box.sync.current()?.problems ?? [];
+    expect(redrawn).toEqual([
+      expect.objectContaining({
+        kind: 'several',
+        title: SUNDIAL,
+        reason: 'Several titles on TMDB match. Pick the right one.',
+        matches: [expect.objectContaining({ tmdbId: 700, year: 1990 })],
+      }),
+    ]);
+    // Found, not saved: the pick is the maintainer's, and names the title.
+    expect(filmNamed(box.storage, SUNDIAL).tmdbId).toBeNull();
+    await box.sync.pickMatch(redrawn[0].id, 700);
+    expect(filmNamed(box.storage, 'Northwind').tmdbId).toBe(700);
+  });
+
+  it('keeps a none whose search finds nothing or fails', async () => {
+    const { box, problem } = await noSundial();
+
+    expect(await box.sync.searchMatch(problem.id, 'Sun Dial')).toMatchObject({
+      kind: 'ok',
+    });
+    expect(box.sync.current()?.problems).toMatchObject([
+      { kind: 'none', title: SUNDIAL },
+    ]);
+
+    const [{ id }] = box.sync.current()?.problems ?? [];
+    const asked = box.tmdb.searchMovie.mock.calls.length;
+    box.tmdb.fail('searchMovie', asked + 1, 'unreachable');
+    expect(await box.sync.searchMatch(id, 'Northwind')).toEqual({
+      kind: 'unreachable',
+    });
+    expect(box.sync.current()?.problems).toMatchObject([
+      { id, kind: 'none', title: SUNDIAL },
+    ]);
+  });
+
+  it('keeps a several whose pick TMDB does not answer, writing nothing', async () => {
+    const { box, problem } = await severalNorthwinds();
+    box.tmdb.fail('movie', 1, 'unreachable');
+
+    expect(await box.sync.pickMatch(problem.id, 702)).toEqual({
+      kind: 'unreachable',
+    });
+
+    expect(box.sync.current()?.problems).toEqual([problem]);
+    expect(filmNamed(box.storage, 'Northwind').tmdbId).toBeNull();
+  });
+
+  it('leaves a skipped title in the library, under No details', async () => {
+    const { box, problem } = await noSundial();
+
+    expect(box.sync.dismiss([problem.id])?.problems).toEqual([]);
+
+    expect(box.storage.libraryTitles().movies).toEqual([
+      expect.objectContaining({ title: SUNDIAL, details: 'none' }),
+    ]);
+  });
+
+  it('only drops the row of a title since deleted, picked or searched', async () => {
+    const press = {
+      pick: (sync: Sync, id: string) => sync.pickMatch(id, 702),
+      search: (sync: Sync, id: string) => sync.searchMatch(id, 'Northwind'),
+    };
+    for (const settle of [press.pick, press.search]) {
+      const { box, problem } = await severalNorthwinds();
+      box.storage.deleteMovie(filmNamed(box.storage, 'Northwind').id);
+
+      expect(await settle(box.sync, problem.id)).toEqual({ kind: 'not-found' });
+
+      expect(box.sync.current()?.problems).toEqual([]);
+      expect(titlesOf(box.storage)).toEqual([]);
+    }
+  });
+
+  it('settles a match from what the Problem holds, whatever enrichment runs since', async () => {
+    const box = keyedBox(TWO_NORTHWINDS);
+    putFilm(listEmpty(box).path, 'Northwind (1990)');
+    // The one the run used, then one that has never run, as after a restart.
+    let live = box.detailsOver(box.tmdb);
+    const enrichment = new Proxy(live, {
+      get: (_, name) => Reflect.get(live, name) as unknown,
+    });
+    const { storage, importer } = box;
+    const sync = createSync({ storage, importer, enrichment });
+    const [problem] = (await syncOnce(sync)).problems;
+    live = box.detailsOver(box.tmdb);
+
+    expect(await sync.pickMatch(problem.id, 701)).toEqual({ kind: 'picked' });
+
+    expect(filmNamed(storage, 'Northwind').tmdbId).toBe(701);
+    expect(sync.current()?.problems).toEqual([]);
   });
 });

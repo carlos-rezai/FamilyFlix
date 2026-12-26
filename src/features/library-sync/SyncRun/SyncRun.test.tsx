@@ -23,7 +23,8 @@ import {
   makeCurrentSync,
   makeFinishedSync,
 } from '@/test-support/makeCurrentSync/makeCurrentSync';
-import type { ImportProblem, ProblemKind } from '@/types';
+import { makeCandidate } from '@/test-support/makeCandidate/makeCandidate';
+import type { ImportProblem, ProblemKind, SyncProblem } from '@/types';
 import { resolvedStyle } from '@/test-support/resolvedStyle/resolvedStyle';
 import { visibleLabel } from '@/test-support/visibleLabel/visibleLabel';
 
@@ -44,6 +45,8 @@ import { visibleLabel } from '@/test-support/visibleLabel/visibleLabel';
  * two tiles, the quiet notes, then _Needs attention_ with _In your folders_.
  * Issue #917: _Resolve_ on the kinds the **Movie form** settles; the way there
  * and back is `App.syncResolve.test`'s.
+ * Phase 7 (issue #918): the second section, _Matches on TMDB_: a card for each
+ * match of a `several`, and _Search by title_ on a `none`.
  * Reduced motion stopping its loader is `GlobalStyle.test`'s one rule.
  */
 
@@ -486,7 +489,7 @@ const DIFFERS: ImportProblem = {
 };
 
 const reviewOf = (
-  problems: ImportProblem[],
+  problems: SyncProblem[],
   overrides: Parameters<typeof makeFinishedSync>[0] = {}
 ) => makeFinishedSync({ raised: problems.length, problems, ...overrides });
 
@@ -561,6 +564,8 @@ describe('SyncRun: the review', () => {
       'missing',
       'off-layout',
       'loose',
+      'several',
+      'none',
     ];
     for (const kind of kinds) {
       serve({ current: reviewOf([{ ...NO_VIDEO, kind }]) });
@@ -753,5 +758,240 @@ describe('SyncRun: the review', () => {
       'Skip',
       'Done',
     ]);
+  });
+});
+
+const SEVERAL: SyncProblem = {
+  id: 'several-harbor',
+  kind: 'several',
+  title: 'Harbor Lights',
+  reason: 'Several titles on TMDB match. Pick the right one.',
+  movieId: 'm1',
+  query: 'Harbor Lights',
+  matches: [
+    makeCandidate({ tmdbId: 11, title: 'Harbor Lights', year: 1963 }),
+    makeCandidate({
+      tmdbId: 12,
+      title: 'The Harbor Lights',
+      year: null,
+      genre: 'Thriller',
+    }),
+  ],
+};
+const NONE: SyncProblem = {
+  id: 'none-sundial',
+  kind: 'none',
+  title: 'Sundial',
+  reason: 'Nothing on TMDB matches this title.',
+  movieId: 'm2',
+  query: 'Sundial',
+};
+const NOTHING_FOUND = 'Nothing on TMDB matches that title. Try another.';
+
+const onTmdb = () => screen.getByRole('region', { name: 'Matches on TMDB' });
+const matchesFor = (title: string) =>
+  screen.getByRole('group', { name: `Matches for ${title}` });
+const searchBox = () =>
+  screen.getByRole<HTMLInputElement>('textbox', {
+    name: 'Search TMDB by title and year',
+  });
+
+/** Opens the search box on the one `none` row and searches for a title. */
+async function searchFor(title: string) {
+  await press('Search by title');
+  const keyboard = user();
+  await keyboard.clear(searchBox());
+  await keyboard.type(searchBox(), `${title}{Enter}`);
+  await advanceClock(1000);
+}
+
+describe('SyncRun: the matches on TMDB', () => {
+  it('gives each section its own count, hint and Skip all, the folders first', async () => {
+    serve({ current: reviewOf([SEVERAL, NONE, LOOSE, MISSING, NO_ROW]) });
+    await open();
+
+    expect(
+      inFolders().compareDocumentPosition(onTmdb()) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    expect(within(inFolders()).getByText('3 items')).toBeDefined();
+    expect(within(onTmdb()).getByText('2 items')).toBeDefined();
+    expect(
+      within(onTmdb()).getByText(
+        'Pick the right match. A title you skip stays in your library without details.'
+      )
+    ).toBeDefined();
+    expect(within(onTmdb()).queryByRole('link')).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Several matches 1' })
+    ).toBeDefined();
+    expect(screen.getByRole('button', { name: 'No match 1' })).toBeDefined();
+
+    await pressAndSettle('Skip all in Matches on TMDB');
+
+    expect(api.presses()).toEqual([
+      {
+        press: 'dismiss',
+        body: { ids: ['several-harbor', 'none-sundial'] },
+      },
+    ]);
+    expect(
+      screen.queryByRole('region', { name: 'Matches on TMDB' })
+    ).toBeNull();
+    expect(within(inFolders()).getByText('3 items')).toBeDefined();
+  });
+
+  it('draws no folders section when only matches are left', async () => {
+    serve({ current: reviewOf([NONE]) });
+    await open();
+
+    expect(within(onTmdb()).getByText('1 item')).toBeDefined();
+    expect(
+      screen.queryByRole('region', { name: 'In your folders' })
+    ).toBeNull();
+  });
+
+  it('draws a card for each match, and saves the one pressed', async () => {
+    serve({ current: reviewOf([SEVERAL, LOOSE]) });
+    await open();
+    const cards = within(matchesFor('Harbor Lights')).getAllByRole('button');
+    expect(cards.map((card) => card.textContent)).toEqual([
+      'Harbor LightsMovie · 1963 · Drama',
+      'The Harbor LightsMovie · Thriller',
+    ]);
+
+    await user().click(cards[0]);
+    await advanceClock(1000);
+
+    expect(api.presses()).toEqual([
+      { press: 'several-harbor/match', body: { tmdbId: 11 } },
+    ]);
+    expect(screen.getByText('Match saved.')).toBeDefined();
+    expect(screen.queryByText(SEVERAL.reason)).toBeNull();
+    expect(screen.getByText('Heat.mkv')).toBeDefined();
+  });
+
+  it('calls a show’s matches Series', async () => {
+    const show = { ...SEVERAL, movieId: undefined, seriesId: 's1' };
+    serve({ current: reviewOf([show]) });
+    await open();
+
+    expect(screen.getByText('Series · 1963 · Drama')).toBeDefined();
+  });
+
+  it('only drops the row of a title since deleted', async () => {
+    serve({ current: reviewOf([SEVERAL, LOOSE]) });
+    await open();
+    api.state.pressRefusal = { status: 404, error: 'No such problem' };
+    api.state.current = reviewOf([LOOSE]);
+
+    await user().click(
+      within(matchesFor('Harbor Lights')).getAllByRole('button')[0]
+    );
+    await advanceClock(1000);
+
+    expect(screen.queryByText(SEVERAL.reason)).toBeNull();
+    expect(screen.queryByText('Match saved.')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('searches by title, the box filled in, and draws what it finds', async () => {
+    serve({ current: reviewOf([NONE]), found: SEVERAL.matches });
+    await open();
+    expect(screen.queryByRole('textbox')).toBeNull();
+
+    await press('Search by title');
+
+    expect(searchBox().value).toBe('Sundial');
+    expect(document.activeElement).toBe(searchBox());
+    await pressAndSettle('Search');
+    expect(api.presses()).toEqual([
+      { press: 'none-sundial/search', body: { query: 'Sundial' } },
+    ]);
+    expect(within(matchesFor('Sundial')).getAllByRole('button')).toHaveLength(
+      2
+    );
+    expect(screen.queryByRole('textbox')).toBeNull();
+  });
+
+  it('says politely that a search found nothing, and keeps the row', async () => {
+    serve({ current: reviewOf([NONE]) });
+    await open();
+
+    await searchFor('Sun Dial');
+
+    const line = within(onTmdb()).getByText(NOTHING_FOUND);
+    expect(
+      line.closest('[aria-live="polite"], [role="status"]')
+    ).not.toBeNull();
+    expect(screen.getByText('Sundial')).toBeDefined();
+    expect(searchBox().value).toBe('Sun Dial');
+  });
+
+  it('announces a search that failed in its own words, and keeps the row', async () => {
+    const error = 'TMDB could not be reached';
+    serve({
+      current: reviewOf([NONE]),
+      pressRefusal: { status: 503, error },
+    });
+    await open();
+
+    await searchFor('Sun Dial');
+
+    expect(within(onTmdb()).getByRole('alert').textContent).toBe(error);
+    expect(screen.queryByText(NOTHING_FOUND)).toBeNull();
+    expect(searchBox().value).toBe('Sun Dial');
+  });
+
+  it('says politely that a slow search, and a slow pick, is under way', async () => {
+    serve({
+      current: reviewOf([NONE, SEVERAL]),
+      pressHeld: new Promise(() => undefined),
+    });
+    await open();
+
+    await user().click(
+      within(matchesFor('Harbor Lights')).getAllByRole('button')[0]
+    );
+    await searchFor('Sun Dial');
+
+    const said = within(onTmdb())
+      .getAllByRole('status')
+      .filter((each) => each.getAttribute('aria-live') === 'polite')
+      .map((each) => each.textContent)
+      .join(' ');
+    expect(said).toContain('Saving…');
+    expect(said).toContain('Searching…');
+  });
+
+  it('is worked by keyboard alone, the focus ring on every control', async () => {
+    serve({ current: reviewOf([SEVERAL, NONE]) });
+    await open();
+    const keyboard = user();
+    await press('Search by title');
+    screen.getByRole('button', { name: 'No match 1' }).focus();
+
+    const reached: (string | null)[] = [];
+    while (reached[reached.length - 1] !== 'Done' && reached.length < 12) {
+      await keyboard.tab();
+      const focused = document.activeElement as HTMLElement;
+      reached.push(focused.getAttribute('aria-label') ?? visibleLabel(focused));
+      expect(
+        resolvedStyle(focused, { focusVisible: true })['box-shadow']
+      ).toContain('0 0 0 3px');
+    }
+
+    expect(reached).toHaveLength(8);
+    expect(reached).toEqual(
+      expect.arrayContaining([
+        'Skip all in Matches on TMDB',
+        'Skip',
+        expect.stringContaining('1963'),
+        expect.stringContaining('Thriller'),
+        'Search TMDB by title and year',
+        'Search',
+        'Done',
+      ])
+    );
   });
 });
