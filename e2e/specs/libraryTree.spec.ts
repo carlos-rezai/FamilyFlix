@@ -114,6 +114,7 @@ test('every Back of the navigation table finds the tree as left', async ({
 
   // The peek on Library folders: open Series, press Tidewater, its page; Back.
   await back(window);
+  await window.getByRole('button', { name: /Manage library/ }).click();
   await window.getByRole('button', { name: /^Library folders/ }).click();
   await expect(
     window.getByText('Titles in these folders', { exact: true })

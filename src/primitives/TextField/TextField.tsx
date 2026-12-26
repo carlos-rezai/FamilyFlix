@@ -1,4 +1,4 @@
-import type { ReactNode, Ref } from 'react';
+import type { KeyboardEvent, ReactNode, Ref } from 'react';
 
 import { Field, IconSlot, Input } from './TextField.styles';
 
@@ -31,6 +31,16 @@ export interface TextFieldProps {
    * nothing else does.
    */
   mono?: boolean;
+  /** On the second background, for a field drawn on a card of its own fill. */
+  sunken?: boolean;
+  /** What was typed was refused: `aria-invalid`, over a danger border. */
+  invalid?: boolean;
+  /** The id of the line that says why, or what the field is for. */
+  describedBy?: string;
+  /** The input's id, for a visible `<label>`. */
+  id?: string;
+  /** Enter in the field, for one that is sent without a form around it. */
+  onEnter?: () => void;
   /** Reports the new text, already unwrapped from the change event. */
   onChange: (value: string) => void;
   /**
@@ -63,22 +73,46 @@ export function TextField({
   height = DEFAULT_HEIGHT,
   rounded = true,
   mono = false,
+  sunken = false,
+  invalid = false,
+  describedBy,
+  id,
+  onEnter,
   onChange,
   'aria-label': ariaLabel,
   ref,
 }: TextFieldProps) {
+  const onKeyDown =
+    onEnter === undefined
+      ? undefined
+      : (event: KeyboardEvent) => {
+          if (event.key === 'Enter') onEnter();
+        };
+
   return (
-    <Field $hasIcon={Boolean(icon)} $height={height} $rounded={rounded}>
+    <Field
+      $hasIcon={Boolean(icon)}
+      $height={height}
+      $rounded={rounded}
+      $sunken={sunken}
+      $invalid={invalid}
+    >
       {/* Decorative: the icon atom hides itself from the accessibility tree
           unless it is given a title, so the field's name stays the label. */}
       {icon ? <IconSlot>{icon}</IconSlot> : null}
       <Input
         ref={ref}
+        id={id}
         $mono={mono}
+        $sunken={sunken}
         type="text"
         value={value}
         placeholder={placeholder}
         aria-label={ariaLabel}
+        aria-invalid={invalid || undefined}
+        aria-describedby={describedBy}
+        spellCheck={mono ? false : undefined}
+        onKeyDown={onKeyDown}
         onChange={(event) => onChange(event.target.value)}
       />
     </Field>

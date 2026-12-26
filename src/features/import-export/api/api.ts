@@ -8,8 +8,6 @@ import {
   type ImportMode,
   type ImportProblem,
   type ImportRun,
-  type LibraryFolder,
-  type LibraryFolderView,
   type ScanScope,
   type SheetChoices,
   type StartExport,
@@ -328,99 +326,6 @@ export async function startExport(
   }
 
   return { kind: 'written', result: (await response.json()) as ExportResult };
-}
-
-const FOLDERS_ENDPOINT = '/api/library-folders';
-
-/**
- * The **Library folders** in the order added, each with its title count and
- * whether the disk could reach it just now. Any status but a `200` rejects.
- */
-export async function fetchLibraryFolders(): Promise<LibraryFolderView[]> {
-  const response = await fetch(FOLDERS_ENDPOINT);
-
-  if (!response.ok) {
-    throw new Error(`GET ${FOLDERS_ENDPOINT} failed: ${response.status}`);
-  }
-
-  return (await response.json()) as LibraryFolderView[];
-}
-
-/**
- * What an add came to: the folder the route answered, or its one sentence. The
- * folder may be one already listed, its id the same and its path the new one:
- * a **Relocate**.
- */
-export type AddFolderOutcome =
-  | { kind: 'added'; folder: LibraryFolder }
-  | { kind: 'refused'; sentence: string };
-
-/**
- * List one folder. A `400` or `409` resolves with the route's own sentence,
- * because the screen draws it; any other failure rejects.
- */
-export async function addLibraryFolder(
-  path: string
-): Promise<AddFolderOutcome> {
-  const response = await fetch(FOLDERS_ENDPOINT, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ path }),
-  });
-
-  if (response.status === 400 || response.status === 409) {
-    const sentence = await refusalSentence(response);
-    if (sentence !== null) {
-      return { kind: 'refused', sentence };
-    }
-  }
-  if (!response.ok) {
-    throw new Error(`POST ${FOLDERS_ENDPOINT} failed: ${response.status}`);
-  }
-
-  return { kind: 'added', folder: (await response.json()) as LibraryFolder };
-}
-
-/** What a remove came to: the folder taken off, or the route's sentence. */
-export type RemoveFolderOutcome =
-  | { kind: 'removed' }
-  | { kind: 'refused'; sentence: string };
-
-/**
- * Take one folder off the list. Its titles stay. A `409` — linked videos play
- * from the folder — resolves with the route's own sentence, because the
- * screen draws it; any other failure rejects.
- */
-export async function removeLibraryFolder(
-  id: string
-): Promise<RemoveFolderOutcome> {
-  const url = `${FOLDERS_ENDPOINT}/${encodeURIComponent(id)}`;
-  const response = await fetch(url, { method: 'DELETE' });
-
-  if (response.status === 409) {
-    const sentence = await refusalSentence(response);
-    if (sentence !== null) {
-      return { kind: 'refused', sentence };
-    }
-  }
-  if (!response.ok) {
-    throw new Error(`DELETE ${url} failed: ${response.status}`);
-  }
-
-  return { kind: 'removed' };
-}
-
-/**
- * **Bring back**: forget one folder's **Left-out videos**, so the next Folder
- * scan adds them again. Any failure rejects.
- */
-export async function bringBackLeftOut(id: string): Promise<void> {
-  const url = `${FOLDERS_ENDPOINT}/${encodeURIComponent(id)}/left-out`;
-  const response = await fetch(url, { method: 'DELETE' });
-
-  if (!response.ok) {
-    throw new Error(`DELETE ${url} failed: ${response.status}`);
-  }
 }
 
 const SCAN_ENDPOINT = '/api/library-folders/scan';

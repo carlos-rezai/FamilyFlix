@@ -4,6 +4,7 @@ import type { BusyPhase } from '@/types';
 import { useSnackbar } from '@/App/useSnackbar/useSnackbar';
 import { useDelayedBusy } from '@/hooks/useDelayedBusy/useDelayedBusy';
 import { fetchTmdbKey } from '@/api/fetchTmdbKey/fetchTmdbKey';
+import { announceTmdbKeySaved } from '@/api/tmdbKeySaved/tmdbKeySaved';
 import { saveTmdbKey } from '../api/api';
 
 export interface TmdbKeyState {
@@ -35,13 +36,15 @@ export function useTmdbKey(): TmdbKeyState {
   const { phase: testing, run } = useDelayedBusy();
   // A key typed before the read lands is not overwritten by it.
   const edited = useRef(false);
+  // Nor is a key saved before it lands taken for not stored.
+  const saved = useRef(false);
 
   useEffect(() => {
     let wanted = true;
 
     fetchTmdbKey().then(
       (landed) => {
-        if (!wanted) {
+        if (!wanted || saved.current) {
           return;
         }
         setStored(landed);
@@ -71,8 +74,10 @@ export function useTmdbKey(): TmdbKeyState {
     const outcome = await run(() => saveTmdbKey(key));
 
     if (outcome.kind === 'saved') {
+      saved.current = true;
       setStored(outcome.key);
       setKey(outcome.key);
+      announceTmdbKeySaved();
       notify({ variant: 'success', message: 'Connected to TMDB.' });
     } else if (outcome.kind === 'refused') {
       notify({ variant: 'error', message: "TMDB didn't accept that key." });

@@ -437,6 +437,7 @@ test('a moved drive added again keeps its films and where they were left', async
   const { electronApp, window } = await launch();
   await waitOutOpening(window);
   await window.getByRole('button', { name: 'Settings' }).click();
+  await window.getByRole('button', { name: /Manage library/ }).click();
   await window.getByRole('button', { name: /^Library folders/ }).click();
   // The Folder row's path and the peek's root both name a folder.
   for (const name of names) {
@@ -462,6 +463,8 @@ test('a moved drive added again keeps its films and where they were left', async
     await expect(window.getByText(join(mine, name))).toHaveCount(0);
   }
 
+  // Library folders, Manage library, Settings, home.
+  await window.getByRole('button', { name: 'Back', exact: true }).click();
   await window.getByRole('button', { name: 'Back', exact: true }).click();
   await window.getByRole('button', { name: /^Back/ }).click();
   await posterCard(window, 'Die Hard').click();

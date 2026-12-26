@@ -13,6 +13,7 @@ import {
   pathname,
 } from '@/test-support/LocationProbe/LocationProbe';
 import { makeFinishedSync } from '@/test-support/makeCurrentSync/makeCurrentSync';
+import { makeLibraryFolder } from '@/test-support/makeLibraryFolder/makeLibraryFolder';
 import { makeMovie } from '@/test-support/makeMovie/makeMovie';
 import { makeSettings } from '@/test-support/makeSettings/makeSettings';
 import { resolvedStyle } from '@/test-support/resolvedStyle/resolvedStyle';
@@ -77,6 +78,7 @@ async function openReview(
     },
     {
       '/api/settings': makeSettings(),
+      '/api/library-folders': [{ ...makeLibraryFolder(), leftOut: 0 }],
       '/api/genres/pool': { genres: [{ id: 'g1', name: 'Drama' }] },
       '/api/movies/m1': makeMovie({ id: 'm1', title: 'Heat' }),
     }

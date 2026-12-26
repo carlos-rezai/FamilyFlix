@@ -3,12 +3,10 @@ import { useCallback, useEffect, useState } from 'react';
 import type { BusyPhase, LibraryFolder, LibraryFolderView } from '@/types';
 import { useDelayedBusy } from '@/hooks/useDelayedBusy/useDelayedBusy';
 import { useDelayedBusyByKey } from '@/hooks/useDelayedBusyByKey/useDelayedBusyByKey';
-import {
-  addLibraryFolder,
-  bringBackLeftOut,
-  fetchLibraryFolders,
-  removeLibraryFolder,
-} from '../api/api';
+import { addLibraryFolder } from '@/api/addLibraryFolder/addLibraryFolder';
+import { bringBackLeftOut } from '@/api/bringBackLeftOut/bringBackLeftOut';
+import { fetchLibraryFolders } from '@/api/fetchLibraryFolders/fetchLibraryFolders';
+import { removeLibraryFolder } from '@/api/removeLibraryFolder/removeLibraryFolder';
 
 export interface LibraryFoldersState {
   /**
@@ -146,7 +144,9 @@ export function useLibraryFolders(): LibraryFoldersState {
   const bringBack = useCallback(
     async (id: string) => {
       try {
-        await runRow(id, () => bringBackLeftOut(id));
+        const outcome = await runRow(id, () => bringBackLeftOut(id));
+        // The line stays, as for any failure: this page draws no reason.
+        if (outcome.kind === 'refused') return;
         setFolders(
           (listed) =>
             listed?.map((folder) =>

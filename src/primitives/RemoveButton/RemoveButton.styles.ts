@@ -1,5 +1,7 @@
 import styled from 'styled-components';
 
+import { controlStates } from '@/styles/interactionStates/interactionStates';
+
 /**
  * The ✕, as `mol.FileField.dc.html` and `mol.SubtitleRow.dc.html` both draw
  * it: a 32px square on a 7px corner, in the faintest ink until it is hovered,
@@ -21,6 +23,13 @@ export const Root = styled.button`
   border-radius: 7px;
   color: ${({ theme }) => theme.colors.textFaint};
   cursor: pointer;
+
+  ${controlStates('none')}
+
+  &:disabled {
+    opacity: 0.4;
+    pointer-events: none;
+  }
 
   &:hover {
     color: ${({ theme }) => theme.colors.danger};

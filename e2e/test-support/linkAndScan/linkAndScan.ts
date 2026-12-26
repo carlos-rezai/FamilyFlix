@@ -3,7 +3,7 @@ import { expect, type ElectronApplication, type Page } from '@playwright/test';
 import { stubFolderDialog } from '../stubFolderDialog/stubFolderDialog';
 
 /**
- * Settings → Library folders: `folders` linked through a stubbed _Browse…_,
+ * Settings → Manage library → Library folders: `folders` linked through a stubbed _Browse…_,
  * each shown in the list, then scanned and finished onto the home.
  */
 export async function linkAndScan(
@@ -12,6 +12,7 @@ export async function linkAndScan(
   folders: string[]
 ): Promise<void> {
   await window.getByRole('button', { name: 'Settings' }).click();
+  await window.getByRole('button', { name: /Manage library/ }).click();
   await window.getByRole('button', { name: /^Library folders/ }).click();
   await expect(
     window.getByRole('heading', { name: 'Library folders' })

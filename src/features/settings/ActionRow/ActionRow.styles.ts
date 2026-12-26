@@ -1,5 +1,7 @@
 import styled from 'styled-components';
 
+import { controlStates } from '@/styles/interactionStates/interactionStates';
+
 /**
  * The whole row, one button, from `page.SettingsPage.dc.html`'s Library
  * group: the glyph tile, the two lines and the chevron on the surface fill,
@@ -16,6 +18,8 @@ export const Row = styled.button`
   border: 1px solid ${({ theme }) => theme.colors.borderSoft};
   border-radius: ${({ theme }) => theme.radius.md};
   cursor: pointer;
+
+  ${controlStates('none')}
 
   &:hover {
     background: ${({ theme }) => theme.colors.surface2};

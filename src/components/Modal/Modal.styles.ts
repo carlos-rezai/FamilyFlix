@@ -149,6 +149,11 @@ export const CloseButton = styled.button`
     background: ${({ theme }) => theme.colors.surface3};
     color: ${({ theme }) => theme.colors.textDim};
   }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px ${({ theme }) => theme.colors.focusRing};
+  }
 `;
 
 export const Body = styled.div`

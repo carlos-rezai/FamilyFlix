@@ -1,4 +1,9 @@
-import type { CurrentSync, DetailsSkipped } from '@/types';
+import type {
+  CurrentSync,
+  DetailsSkipped,
+  EnrichmentSummary,
+  LibraryFolder,
+} from '@/types';
 import { formatElapsed, spellCount } from '@/utils';
 import { isLiveSync } from '@/utils/isLiveSync/isLiveSync';
 import { spellWhen } from '@/utils/spellWhen/spellWhen';
@@ -66,6 +71,55 @@ export function offersKey({
   return detailsSkipped === 'no-key' || detailsSkipped === 'refused-key';
 }
 
+/** How far a live run has got: its line, `null` until counted, and its bar. */
+export interface ProgressView {
+  line: string | null;
+  /** The bar's percent, `0` until there is a total. */
+  percent: number;
+}
+
+/** The two screens word the second stage's titles their own way. */
+function progressOf(
+  { phase, done, total }: CurrentSync,
+  titles: 'titles' | 'new titles'
+): ProgressView {
+  if (total === null) return { line: null, percent: 0 };
+  return {
+    line:
+      phase === 'second'
+        ? `Details for ${count(done)} of ${count(total)} ${titles}`
+        : `Checked ${count(done)} of ${count(total)} videos`,
+    percent: total === 0 ? 0 : (done / total) * 100,
+  };
+}
+
+/** The Sync card's bar and the line under it. */
+export const cardProgress = (run: CurrentSync): ProgressView =>
+  progressOf(run, 'titles');
+
+/**
+ * The Sync card's second line before a run: why none can start, or that
+ * details will be skipped; `null` with neither to say.
+ */
+export function cardHint(
+  folders: readonly Pick<LibraryFolder, 'reachable'>[],
+  tmdb: Pick<EnrichmentSummary, 'keySet' | 'online'> | null
+): string | null {
+  if (folders.length === 0) return null;
+  if (!folders.some(({ reachable }) => reachable)) {
+    return folders.length === 1
+      ? 'Your folder can’t be reached right now.'
+      : 'None of your folders can be reached right now.';
+  }
+  if (tmdb === null) return null;
+  if (!tmdb.keySet) {
+    return 'No TMDB key, so new titles are added without details.';
+  }
+  return tmdb.online
+    ? null
+    : 'You’re offline, so new titles are added without details.';
+}
+
 /** What the running face prints, from a snapshot and the clock. */
 export interface RunningView {
   /**
@@ -81,16 +135,11 @@ export interface RunningView {
 
 /** The running face's words, worked out here because no snapshot carries them. */
 export function runningView(run: CurrentSync, now: Date): RunningView {
-  const { phase, done, total } = run;
+  const { line, percent } = progressOf(run, 'new titles');
   const seconds = (now.getTime() - Date.parse(run.startedAt)) / MS_PER_SECOND;
   return {
-    statLine:
-      total === null
-        ? null
-        : phase === 'second'
-          ? `Details for ${count(done)} of ${count(total)} new titles`
-          : `Checked ${count(done)} of ${count(total)} videos`,
-    percent: total === null || total === 0 ? 0 : (done / total) * 100,
+    statLine: line,
+    percent,
     elapsed: `Elapsed ${formatElapsed(seconds)}`,
   };
 }

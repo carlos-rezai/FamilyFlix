@@ -390,8 +390,8 @@ function noVideoFile(res: Response, kind: PlayableKind, id: string): void {
  */
 function inUseSentence(titles: number): string {
   return titles === 1
-    ? '1 title plays from this folder. Delete it before removing it.'
-    : `${titles} titles play from this folder. Delete them before removing it.`;
+    ? '1 title plays from this folder. Delete it first, then remove the folder.'
+    : `${titles} titles play from this folder. Delete them first, then remove the folder.`;
 }
 
 /**
@@ -795,7 +795,7 @@ const FOLDER_REFUSALS: Record<
   FolderRefusal,
   { status: number; error: string }
 > = {
-  empty: { status: 400, error: 'Type the folder’s path first.' },
+  empty: { status: 400, error: 'Type a folder path, or press Browse.' },
   relative: {
     status: 400,
     error: 'Type the folder’s full path, starting with its drive.',
@@ -804,7 +804,7 @@ const FOLDER_REFUSALS: Record<
   media: {
     status: 409,
     error:
-      'That folder overlaps where FamilyFlix keeps its own copies. Choose another one.',
+      'That folder is where FamilyFlix keeps its own files. Choose another one.',
   },
 };
 
@@ -1006,6 +1006,20 @@ export function createApiRouter(
     } finally {
       void clipSweep.start();
     }
+  }
+
+  /**
+   * Answer a change to the **Library folders** `409` while a sync is live, so
+   * the folders it reads stay as they are. Whether it was refused.
+   */
+  function refusedMidSync(res: Response, retry: string): boolean {
+    if (!sync.running()) {
+      return false;
+    }
+    res.status(409).json({
+      error: `A sync is running. ${retry} when it finishes.`,
+    });
+    return true;
   }
 
   /** The running import or Sync a **Factory reset** is refused for, if any. */
@@ -3039,8 +3053,11 @@ export function createApiRouter(
   // Add one folder: `201` with it, or `200` with the listed one it
   // **Relocated**; `400` for no path, a relative one or one that is not a
   // readable directory, `409` for a folder that is, is inside or holds one
-  // already listed or the media directory. Every refusal is one sentence.
+  // already listed or the media directory, and while a sync is live. Every refusal is one sentence.
   router.post('/library-folders', async (req: Request, res: Response) => {
+    if (refusedMidSync(res, 'Add the folder')) {
+      return;
+    }
     const { path } = (req.body ?? {}) as { path?: unknown };
     const admission = await admitFolder(
       storage,
@@ -3065,8 +3082,12 @@ export function createApiRouter(
   });
 
   // Remove one folder: its titles stay, forgetting only where they came from.
-  // A folder a Linked video plays from is refused in one sentence.
+  // A folder a Linked video plays from is refused in one sentence, and any
+  // folder while a sync is live.
   router.delete('/library-folders/:id', (req: Request, res: Response) => {
+    if (refusedMidSync(res, 'Remove the folder')) {
+      return;
+    }
     const removal = storage.removeLibraryFolder(String(req.params.id));
     switch (removal.kind) {
       case 'removed':
@@ -3083,10 +3104,14 @@ export function createApiRouter(
   });
 
   // **Bring back**: forget the folder's **Left-out videos**, so the next
-  // Folder scan adds them again. `204` whether or not it held any.
+  // run adds them again. `204` whether or not it held any, `409` while a sync
+  // is live.
   router.delete(
     '/library-folders/:id/left-out',
     (req: Request, res: Response) => {
+      if (refusedMidSync(res, 'Bring them back')) {
+        return;
+      }
       storage.bringBack(String(req.params.id));
       res.status(204).end();
     }

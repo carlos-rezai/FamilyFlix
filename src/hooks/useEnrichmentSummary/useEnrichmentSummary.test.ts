@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 
 import { useEnrichmentSummary } from './useEnrichmentSummary';
+import { announceTmdbKeySaved } from '@/api/tmdbKeySaved/tmdbKeySaved';
 import type { EnrichmentSummary } from '@/types';
 import {
   okResponse,
@@ -103,6 +104,34 @@ describe('useEnrichmentSummary', () => {
     again.settle(okResponse({ ...SUMMARY, online: false }));
     await waitFor(() => expect(result.current.summary?.online).toBe(false));
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('reads again once a key is stored, and not after it has gone', async () => {
+    fetchMock.mockResolvedValueOnce(okResponse({ ...SUMMARY, keySet: false }));
+    const { result, unmount } = renderHook(() => useEnrichmentSummary());
+    await waitFor(() => expect(result.current.summary?.keySet).toBe(false));
+    fetchMock.mockResolvedValueOnce(okResponse(SUMMARY));
+
+    act(() => announceTmdbKeySaved());
+
+    await waitFor(() => expect(result.current.summary?.keySet).toBe(true));
+    unmount();
+    announceTmdbKeySaved();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('drops an older read that lands after a newer one', async () => {
+    const older = held();
+    fetchMock.mockReturnValueOnce(older.pending);
+    const { result } = renderHook(() => useEnrichmentSummary());
+    fetchMock.mockResolvedValueOnce(okResponse(SUMMARY));
+    act(() => announceTmdbKeySaved());
+    await waitFor(() => expect(result.current.summary?.keySet).toBe(true));
+
+    older.settle(okResponse({ ...SUMMARY, keySet: false }));
+    await act(async () => undefined);
+
+    expect(result.current.summary?.keySet).toBe(true);
   });
 
   it('keeps the summary drawn when a Retry is refused', async () => {

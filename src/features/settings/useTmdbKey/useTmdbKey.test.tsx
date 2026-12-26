@@ -109,6 +109,26 @@ describe('useTmdbKey — the stored key', () => {
     expect(result.current.key).toBe(OTHER);
   });
 
+  it('stays connected when the read lands after a key was saved', async () => {
+    let answer: (response: Response) => void = () => undefined;
+    fetchMock.mockImplementation((_input, init) =>
+      isRead(init)
+        ? new Promise((resolve) => {
+            answer = resolve;
+          })
+        : Promise.resolve(okResponse({ key: STORED }))
+    );
+    const { result } = renderHook(() => useTmdbKey(), { wrapper });
+    act(() => result.current.onKey(STORED));
+    await act(() => result.current.test());
+    expect(result.current.connected).toBe(true);
+
+    answer(okResponse({ key: null }));
+    await act(async () => undefined);
+
+    expect(result.current.connected).toBe(true);
+  });
+
   it('is no longer connected the moment the field is edited', async () => {
     serve(STORED);
     const { result } = renderHook(() => useTmdbKey(), { wrapper });

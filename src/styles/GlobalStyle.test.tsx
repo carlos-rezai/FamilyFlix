@@ -109,7 +109,8 @@ describe('GlobalStyle — Reduced motion', () => {
     //
     // The Card fragments name the query too (issue #901), and out-rank
     // nothing: a hover's scale and zoom are not a time, so the `*` rule can't
-    // hold them.
+    // hold them. A **Linked folder**'s spinner names it to stand still beside
+    // _Checking…_ (issue #921), and out-ranks nothing either.
     const allowed = [
       'src/App/WelcomeSplash/WelcomeSplash.styles.ts',
       'src/primitives/Button/Button.styles.ts',
@@ -127,6 +128,7 @@ describe('GlobalStyle — Reduced motion', () => {
     ).toEqual(
       [
         ...allowed,
+        'src/features/library-sync/FolderRow/FolderRow.styles.ts',
         'src/styles/interactionStates/interactionStates.ts',
         'src/utils/index.ts',
         'src/utils/prefersReducedMotion/prefersReducedMotion.ts',

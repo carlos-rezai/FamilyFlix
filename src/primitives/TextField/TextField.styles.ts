@@ -20,6 +20,8 @@ export const Field = styled.div<{
   $hasIcon: boolean;
   $height: number;
   $rounded: boolean;
+  $sunken: boolean;
+  $invalid: boolean;
 }>`
   position: relative;
   display: flex;
@@ -28,8 +30,11 @@ export const Field = styled.div<{
   width: 100%;
   height: ${({ $height }) => `${$height}px`};
   padding: ${({ $hasIcon }) => ($hasIcon ? '0 16px' : '0 14px')};
-  background: ${({ theme }) => theme.colors.surface};
-  border: 1px solid ${({ theme }) => theme.colors.border};
+  background: ${({ theme, $sunken }) =>
+    $sunken ? theme.colors.bg2 : theme.colors.surface};
+  border: 1px solid
+    ${({ theme, $invalid }) =>
+      $invalid ? theme.colors.danger : theme.colors.border};
   border-radius: ${({ theme, $rounded }) =>
     $rounded ? theme.radius.pill : theme.radius.md};
 `;
@@ -53,10 +58,13 @@ export const IconSlot = styled.span`
  * `$mono` is the **Setup step**'s face: a path is set on the mono font at 14px,
  * as `feat.ImportFlow.dc.html` draws it, where every other field is sans at 16.
  */
-export const Input = styled.input<{ $mono: boolean }>`
+export const Input = styled.input<{ $mono: boolean; $sunken: boolean }>`
   flex: 1;
   min-width: 0;
   height: 100%;
+  /* The sunken field's prototype pads the input itself, so the browser's own
+     2px must not be added to the box's. */
+  ${({ $sunken }) => ($sunken ? 'padding: 0;' : '')}
   background: transparent;
   border: none;
   color: ${({ theme }) => theme.colors.text};

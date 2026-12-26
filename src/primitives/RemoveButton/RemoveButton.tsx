@@ -9,6 +9,8 @@ export interface RemoveButtonProps {
    */
   removes: string;
   onClick: () => void;
+  /** Drawn faded and taking no press, while what it removes is in use. */
+  disabled?: boolean;
 }
 
 /**
@@ -21,11 +23,21 @@ export interface RemoveButtonProps {
  * glyph — `type="button"`, a name and a title built from one string, and the
  * hover — which two molecules were each writing for themselves.
  */
-export function RemoveButton({ removes, onClick }: RemoveButtonProps) {
+export function RemoveButton({
+  removes,
+  onClick,
+  disabled = false,
+}: RemoveButtonProps) {
   const name = `Remove ${removes}`;
 
   return (
-    <Root type="button" aria-label={name} title={name} onClick={onClick}>
+    <Root
+      type="button"
+      aria-label={name}
+      title={name}
+      disabled={disabled}
+      onClick={onClick}
+    >
       ✕
     </Root>
   );
