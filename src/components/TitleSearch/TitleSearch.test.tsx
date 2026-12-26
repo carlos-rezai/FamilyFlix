@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { cleanup, render, screen, fireEvent } from '@testing-library/react';
 import { ThemeProvider } from 'styled-components';
 
 import { theme } from '@/styles/theme';
@@ -7,7 +7,7 @@ import {
   normCss,
   resolvedStyle,
 } from '@/test-support/resolvedStyle/resolvedStyle';
-import { TitleSearch } from './TitleSearch';
+import { TitleSearch, type TitleSearchProps } from './TitleSearch';
 
 /**
  * 23 — Enrichment refactor (issue #214), Group 4: `TitleSearch` is its own
@@ -16,11 +16,14 @@ import { TitleSearch } from './TitleSearch';
  * The review's search box: the 44px input prefilled with what it is handed,
  * and _Search_ — or Enter — reporting the query exactly as typed.
  */
-function renderSearch(initial = 'Sundial') {
+function renderSearch(
+  initial = 'Sundial',
+  props: Partial<TitleSearchProps> = {}
+) {
   const onSearch = vi.fn<(query: string) => void>();
   render(
     <ThemeProvider theme={theme}>
-      <TitleSearch initial={initial} onSearch={onSearch} />
+      <TitleSearch initial={initial} onSearch={onSearch} {...props} />
     </ThemeProvider>
   );
   return onSearch;
@@ -91,5 +94,35 @@ describe('TitleSearch', () => {
     expect(
       screen.getByText('Try another title. The one you pick becomes its title.')
     ).toBeDefined();
+  });
+
+  // 94, Library sync (issue #918): a sync's `none` row draws it too.
+  it('takes the focus as it opens only when asked to', () => {
+    renderSearch();
+    expect(document.activeElement).not.toBe(box());
+    cleanup();
+
+    renderSearch('Sundial', { focused: true });
+    expect(document.activeElement).toBe(box());
+  });
+
+  it('draws the 3px focus ring under the keyboard', () => {
+    renderSearch();
+
+    expect(resolvedStyle(box(), { focusVisible: true })['box-shadow']).toBe(
+      normCss(`0 0 0 3px ${theme.colors.focusRing}`)
+    );
+  });
+
+  it('says politely that nothing was found, and reports an edit', () => {
+    const onEdit = vi.fn();
+    renderSearch('Sundial', { nothingFound: true, onEdit });
+
+    const line = screen.getByText(
+      'Nothing on TMDB matches that title. Try another.'
+    );
+    expect(line.getAttribute('aria-live')).toBe('polite');
+    fireEvent.change(box(), { target: { value: 'Sun' } });
+    expect(onEdit).toHaveBeenCalledTimes(1);
   });
 });

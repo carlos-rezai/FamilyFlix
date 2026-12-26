@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import { useSnackbar } from '@/App/useSnackbar/useSnackbar';
 import { useSync } from '@/App/useSync/useSync';
 import { dismissSyncProblems } from '@/api/dismissSyncProblems/dismissSyncProblems';
 import { useDelayedBusy } from '@/hooks/useDelayedBusy/useDelayedBusy';
@@ -10,6 +11,8 @@ import {
   importAllGuessed,
   importProblem,
   pickFolder,
+  pickMatch,
+  searchMatch,
   takeOutProblem,
 } from '../api/api';
 
@@ -29,6 +32,12 @@ export interface SyncReviewState {
   importAs: (id: string) => void;
   apply: (id: string, choices: SheetChoices) => void;
   pick: (id: string, folder: string) => void;
+  /** A TMDB match pressed: saved, it raises _Match saved._ */
+  pickMatch: (id: string, tmdbId: number) => void;
+  search: (id: string, query: string) => void;
+  /** Whether the row's last search found nothing, until `editSearch`. */
+  foundNothing: (id: string) => boolean;
+  editSearch: (id: string) => void;
   /**
    * _Skip all_ and _Keep all mine_, from the button named `from`; one bulk
    * press runs at a time.
@@ -49,23 +58,42 @@ export interface SyncReviewState {
  */
 export function useSyncReview(): SyncReviewState {
   const { readAgain } = useSync();
+  const { notify } = useSnackbar();
   const { phaseOf, run: runRow, cover } = useDelayedBusyByKey();
   const { phase: skipping, run: runSkip } = useDelayedBusy();
   const { phase: importPhase, run: runImport } = useDelayedBusy();
   const [skipFrom, setSkipFrom] = useState<string | null>(null);
   const [refusal, setRefusal] = useState<Refusal | null>(null);
+  const [missed, setMissed] = useState<ReadonlySet<string>>(() => new Set());
 
-  /** One press sent on its loader, then drawn, or its refusal kept. */
-  const send = async (
+  const markMissed = (id: string, nothing: boolean): void =>
+    setMissed((was) => {
+      if (was.has(id) === nothing) return was;
+      const next = new Set(was);
+      if (nothing) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+
+  /**
+   * One press sent on its loader, then drawn and its answer handed to `drawn`,
+   * or its refusal kept.
+   */
+  const send = async <Answer>(
     id: string | null,
     timed: (work: () => Promise<() => void>) => Promise<() => void>,
-    press: () => Promise<void>
+    press: () => Promise<Answer>,
+    drawn?: (answer: Answer) => void
   ): Promise<void> => {
     setRefusal(null);
     try {
       const draw = await timed(async () => {
-        await press();
-        return readAgain();
+        const answer = await press();
+        const drawRun = await readAgain();
+        return () => {
+          drawRun();
+          drawn?.(answer);
+        };
       });
       draw();
     } catch (error) {
@@ -76,8 +104,11 @@ export function useSyncReview(): SyncReviewState {
     }
   };
 
-  const onRow = (id: string, press: () => Promise<void>): void =>
-    void send(id, (work) => runRow(id, work), press);
+  const onRow = <Answer>(
+    id: string,
+    press: () => Promise<Answer>,
+    drawn?: (answer: Answer) => void
+  ): void => void send(id, (work) => runRow(id, work), press, drawn);
 
   const bulkBusy = skipping !== 'idle' || importPhase !== 'idle';
 
@@ -89,6 +120,25 @@ export function useSyncReview(): SyncReviewState {
     importAs: (id) => onRow(id, () => importProblem(id)),
     apply: (id, choices) => onRow(id, () => applyChoices(id, choices)),
     pick: (id, folder) => onRow(id, () => pickFolder(id, folder)),
+    pickMatch: (id, tmdbId) =>
+      onRow(
+        id,
+        () => pickMatch(id, tmdbId),
+        (saved) => {
+          if (saved) notify({ variant: 'success', message: 'Match saved.' });
+        }
+      ),
+    search: (id, query) => {
+      // Taken back first, so finding nothing again is announced again.
+      markMissed(id, false);
+      onRow(
+        id,
+        () => searchMatch(id, query),
+        (problem) => markMissed(id, problem?.kind === 'none')
+      );
+    },
+    foundNothing: (id) => missed.has(id),
+    editSearch: (id) => markMissed(id, false),
     skipMany: (from, ids) => {
       if (bulkBusy) return;
       setSkipFrom(from);

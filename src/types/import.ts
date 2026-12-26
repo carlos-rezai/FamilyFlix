@@ -97,9 +97,10 @@ export interface LogLine {
 /**
  * The kinds of **Problem**, in the glossary's order: the hard ones, whose
  * title is not in the library (`off-layout` among them: a root folder the walk
- * turned away, fixed only on disk), and the three soft kinds, `missing-meta`,
- * `differs` and `missing`, each about a title the library holds and carrying
- * its `movieId` or `seriesId`.
+ * turned away, fixed only on disk), and the soft kinds, each about a title the
+ * library holds and carrying its `movieId` or `seriesId`: `several` and `none`,
+ * a TMDB match only a **Library sync** files, then `missing-meta`, `differs`
+ * and `missing`.
  */
 export const PROBLEM_KINDS = [
   'no-folder',
@@ -110,6 +111,8 @@ export const PROBLEM_KINDS = [
   'unplaced',
   'off-layout',
   'loose',
+  'several',
+  'none',
   'missing-meta',
   'differs',
   'missing',

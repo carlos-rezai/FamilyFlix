@@ -1,6 +1,7 @@
 import styled from 'styled-components';
 
 import { busyRow, busyRowLock } from '@/styles/busyRow';
+import { controlStates } from '@/styles/interactionStates/interactionStates';
 import type { BusyPhase, ProblemKind } from '@/types';
 
 /**
@@ -16,8 +17,8 @@ const GOLD = '#c9a86a';
  * The dot's colour by kind: `danger` for the film that is not there and cannot
  * be got without a hand — `no-folder`, `no-video`, `failed`, and the episode
  * that is `unplaced`, and the held film gone `missing`; `accent` for
- * `ambiguous`, a choice to make; `text-faint` for `no-row` and the soft
- * `missing-meta`, which the library can live with; and the Sync's gold for
+ * `ambiguous` and `several`, a choice to make; `text-faint` for `no-row` and
+ * the soft `none` and `missing-meta`, which the library can live with; and the Sync's gold for
  * `differs`, a comparison to settle on the row, and `loose`, a video to put in
  * a folder of its own.
  */
@@ -30,6 +31,8 @@ export const DOT_TONE: Record<ProblemKind, DotTone> = {
   'no-row': 'textFaint',
   'off-layout': 'textFaint',
   loose: 'gold',
+  several: 'accent',
+  none: 'textFaint',
   'missing-meta': 'textFaint',
   differs: 'gold',
   missing: 'danger',
@@ -94,7 +97,36 @@ export const Refusal = styled.p`
   color: ${({ theme }) => theme.colors.danger};
 `;
 
-/** A `no-row` row's face: _Import as_, under the head past the dot. */
-export const ImportAsSlot = styled.div`
+/** A one-button face, under the head past the dot. */
+export const FaceSlot = styled.div`
   padding: 14px 0 0 24px;
+`;
+
+/** The search box's face, past the dot: the box brings its own space above. */
+export const SearchSlot = styled.div`
+  padding-left: 24px;
+`;
+
+/** _Search by title_ on a `none` row: the dashed button. */
+export const SearchByTitle = styled.button`
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 14px;
+  background: transparent;
+  border: 1px dashed ${({ theme }) => theme.colors.border};
+  border-radius: 8px;
+  color: ${({ theme }) => theme.colors.textDim};
+  font-family: ${({ theme }) => theme.fonts.sans};
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+
+  ${controlStates('none')}
+
+  &:hover {
+    border-color: ${({ theme }) => theme.colors.accentLine};
+    color: ${({ theme }) => theme.colors.text};
+  }
 `;

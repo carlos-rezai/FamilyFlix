@@ -75,6 +75,8 @@ const DOT: Record<ProblemKind, string> = {
   'no-row': TEXT_FAINT,
   'off-layout': TEXT_FAINT,
   loose: GOLD,
+  several: ACCENT,
+  none: TEXT_FAINT,
   'missing-meta': TEXT_FAINT,
   differs: GOLD,
   missing: DANGER,

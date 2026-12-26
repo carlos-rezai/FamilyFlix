@@ -161,6 +161,7 @@ export type {
   DetailsSkipped,
   StartSync,
   SyncPhase,
+  SyncProblem,
   SyncSource,
 } from './sync';
 export type {

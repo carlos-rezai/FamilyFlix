@@ -98,6 +98,17 @@ export type PickOutcome =
   | { kind: 'refused' }
   | { kind: 'unreachable' };
 
+/** What a search for a title no run holds came to: the face it answers. */
+export type TitleSearchOutcome =
+  | { kind: 'ok'; face: DecisionFace }
+  | Exclude<SearchOutcome, { kind: 'ok' }>;
+
+/**
+ * What a pick for a title no run holds came to: a pick's own, `not-found` the
+ * title gone from the library and `not-on-tmdb` the match gone from TMDB.
+ */
+export type TitlePickOutcome = PickOutcome | { kind: 'not-on-tmdb' };
+
 /** What _Apply choices_ came to, as a value the route maps to a status. */
 export type ApplyOutcome = { kind: 'applied' } | { kind: 'not-found' };
 
@@ -147,13 +158,31 @@ export interface Enrichment {
    * Fill only what is empty on `titles`, one at a time, overwriting nothing
    * and raising no **Field conflict**: the **Library sync**'s own run.
    * `fetching` is told of each title as it is asked for, and how many are
-   * through. Answers once the run is over and dropped: `null` when it went
+   * through; `unsettled` of each TMDB could not settle, with the Decision that
+   * would list it. Answers once the run is over and dropped: `null` when it went
    * through or was cancelled, else why TMDB stopped it, what was written kept.
    */
   fillGaps(
     titles: readonly TitleReference[],
-    fetching: (title: string, done: number) => void
+    fetching: (title: string, done: number) => void,
+    unsettled: (title: TitleReference, decision: Decision) => void
   ): Promise<DetailsSkipped | null>;
+  /**
+   * Search TMDB for `query` as typed, for a title of the library rather than a
+   * Decision of the Current run, which is neither read nor touched.
+   */
+  searchTitle(
+    title: TitleReference,
+    query: string
+  ): Promise<TitleSearchOutcome>;
+  /**
+   * Fill what is empty on a title from the TMDB match picked for it, and name
+   * it by the **Title fix**; the Current run is neither read nor touched.
+   */
+  pickForTitle(
+    title: TitleReference,
+    tmdbId: number
+  ): Promise<TitlePickOutcome>;
   /** The **Current enrichment run**'s snapshot, or `null` when none is held. */
   current(): EnrichmentRun | null;
   /**
@@ -1056,9 +1085,15 @@ export function createEnrichment({
     titles: readonly Title[],
     fieldsOf: (title: Movie | Series) => readonly EnrichField[],
     signal: AbortSignal,
-    fetching?: (title: string, done: number) => void
+    fetching?: (title: string, done: number) => void,
+    unsettled?: (title: TitleReference, decision: Decision) => void
   ): Promise<Stop | null> {
     let stopped: Stop | null = null;
+    const raise = (reference: TitleReference, decision: Decision): void => {
+      current.decisions.push(decision);
+      decided.set(decision.id, reference);
+      unsettled?.(reference, decision);
+    };
     for (const title of titles) {
       const fields = fieldsOf(recordOf(title));
       fetching?.(recordOf(title).title, current.done);
@@ -1079,8 +1114,7 @@ export function createEnrichment({
           stopped = outcome.stop;
           break;
         } else if (outcome.kind === 'unsettled') {
-          current.decisions.push(outcome.decision);
-          decided.set(outcome.decision.id, { kind: 'series', id: series.id });
+          raise({ kind: 'series', id: series.id }, outcome.decision);
           log(current, `⚠ ${series.title}: ${outcome.reason}`, 'warning');
         } else if (outcome.conflicts.length > 0) {
           raiseConflict(
@@ -1111,8 +1145,7 @@ export function createEnrichment({
         break;
       }
       if (found.kind === 'unsettled') {
-        current.decisions.push(found.decision);
-        decided.set(found.decision.id, { kind: 'movie', id: movie.id });
+        raise({ kind: 'movie', id: movie.id }, found.decision);
         log(current, `⚠ ${movie.title}: ${found.reason}`, 'warning');
       } else {
         try {
@@ -1231,21 +1264,17 @@ export function createEnrichment({
     return { kind: 'started', run: structuredClone(current) };
   }
 
-  /** Make a run over `titles` the Current one and set it going. */
-  function begin(
-    apiKey: string,
-    titles: readonly Title[],
+  /** A run that has just started, held by nobody yet. */
+  function freshRun(
     about: Pick<EnrichmentRun, 'scope' | 'movieId' | 'seriesId'>,
-    fields: readonly EnrichField[],
-    fieldsOf: (title: Movie | Series) => readonly EnrichField[],
-    fetching?: (title: string, done: number) => void
-  ): { current: EnrichmentRun; over: Promise<Stop | null> } {
-    const current: EnrichmentRun = {
+    total: number
+  ): EnrichmentRun {
+    return {
       id: randomUUID(),
       phase: 'running',
       ...about,
       startedAt: new Date().toISOString(),
-      total: titles.length,
+      total,
       done: 0,
       enriched: 0,
       currentItem: null,
@@ -1253,6 +1282,19 @@ export function createEnrichment({
       decisions: [],
       written: { sheet: false, posters: false },
     };
+  }
+
+  /** Make a run over `titles` the Current one and set it going. */
+  function begin(
+    apiKey: string,
+    titles: readonly Title[],
+    about: Pick<EnrichmentRun, 'scope' | 'movieId' | 'seriesId'>,
+    fields: readonly EnrichField[],
+    fieldsOf: (title: Movie | Series) => readonly EnrichField[],
+    fetching?: (title: string, done: number) => void,
+    unsettled?: (title: TitleReference, decision: Decision) => void
+  ): { current: EnrichmentRun; over: Promise<Stop | null> } {
+    const current = freshRun(about, titles.length);
     log(current, 'Contacting api.themoviedb.org …', 'info');
     log(
       current,
@@ -1272,7 +1314,8 @@ export function createEnrichment({
       titles,
       fieldsOf,
       controller.signal,
-      fetching
+      fetching,
+      unsettled
     ).catch(() => {
       if (!controller.signal.aborted) reachReview(current);
       return null;
@@ -1304,7 +1347,8 @@ export function createEnrichment({
 
   async function fillGaps(
     titles: readonly TitleReference[],
-    fetching: (title: string, done: number) => void
+    fetching: (title: string, done: number) => void,
+    unsettled: (title: TitleReference, decision: Decision) => void
   ): Promise<DetailsSkipped | null> {
     const apiKey = storage.tmdbKey();
     if (apiKey === null) {
@@ -1318,7 +1362,8 @@ export function createEnrichment({
       { scope: 'missing' },
       ENRICH_FIELDS,
       gapFields,
-      fetching
+      fetching,
+      unsettled
     );
     const stop = await over;
     // Nobody reviews it, so nothing of it is kept.
@@ -1374,43 +1419,46 @@ export function createEnrichment({
     disputed.delete(id);
   }
 
+  /** TMDB asked for `query` as typed, for a title: the face of its answer. */
+  async function askFor(
+    apiKey: string,
+    title: Title,
+    query: string
+  ): Promise<{ kind: 'ok'; face: DecisionFace } | { kind: Stop }> {
+    const record = recordOf(title);
+    const ours: TitledYear = { title: record.title, year: record.year };
+    const typed = query.trim();
+    const rungs = searchLadder(typed, null);
+    const missing = noMatchFor(typed);
+    if (title.kind === 'series') {
+      const answer = await searchTitled(apiKey, 'tv', rungs);
+      if (answer.kind !== 'ok') return { kind: answer.kind };
+      return {
+        kind: 'ok',
+        face: tvDecisionFace(ours, typed, answer.value, missing, posterBase),
+      };
+    }
+    const answer = await searchTitled(apiKey, 'movie', rungs);
+    if (answer.kind !== 'ok') return { kind: answer.kind };
+    return {
+      kind: 'ok',
+      face: decisionFace(ours, typed, answer.value, missing, posterBase),
+    };
+  }
+
   async function search(id: string, query: string): Promise<SearchOutcome> {
     const found = held(id);
     const apiKey = storage.tmdbKey();
     if (found === null) return { kind: 'not-found' };
     if (apiKey === null) return { kind: 'refused' };
     const { current, decision, title } = found;
-    const record = recordOf(title);
-    const ours: TitledYear = { title: record.title, year: record.year };
-    const typed = query.trim();
-    const rungs = searchLadder(typed, null);
-    let face: DecisionFace;
-    if (title.kind === 'series') {
-      const answer = await searchTitled(apiKey, 'tv', rungs);
-      if (answer.kind !== 'ok') return { kind: answer.kind };
-      face = tvDecisionFace(
-        ours,
-        typed,
-        answer.value,
-        noMatchFor(typed),
-        posterBase
-      );
-    } else {
-      const answer = await searchTitled(apiKey, 'movie', rungs);
-      if (answer.kind !== 'ok') return { kind: answer.kind };
-      face = decisionFace(
-        ours,
-        typed,
-        answer.value,
-        noMatchFor(typed),
-        posterBase
-      );
-    }
+    const answer = await askFor(apiKey, title, query);
+    if (answer.kind !== 'ok') return answer;
     const next: Decision = {
       id: decision.id,
       title: decision.title,
       path: decision.path,
-      ...face,
+      ...answer.face,
     };
     // A Skip or a new run while TMDB answered leaves nothing to put back.
     if (run !== current || !decided.has(id)) return { kind: 'not-found' };
@@ -1420,26 +1468,46 @@ export function createEnrichment({
     return { kind: 'ok', decision: structuredClone(next) };
   }
 
-  async function pick(id: string, tmdbId: number): Promise<PickOutcome> {
-    const found = held(id);
+  async function searchTitle(
+    reference: TitleReference,
+    query: string
+  ): Promise<TitleSearchOutcome> {
+    const title = titleOf(reference);
     const apiKey = storage.tmdbKey();
-    if (found === null) return { kind: 'not-found' };
+    if (title === null) return { kind: 'not-found' };
     if (apiKey === null) return { kind: 'refused' };
-    const { current, decision, title } = found;
-    // The Title fix: a pick from a missing or ambiguous row names the title.
-    const fixesTitle = decision.kind !== 'conflict';
-    const signal = abort?.signal ?? new AbortController().signal;
+    const answer = await askFor(apiKey, title, query);
+    // Deleted while TMDB answered.
+    return titleOf(reference) === null ? { kind: 'not-found' } : answer;
+  }
+
+  /**
+   * TMDB's detail for the match picked, written onto the title, which takes
+   * TMDB's name when `fixesTitle`. `stillWanted` is asked once TMDB has
+   * answered, before anything is written.
+   */
+  async function writePicked(
+    current: EnrichmentRun,
+    apiKey: string,
+    title: Title,
+    tmdbId: number,
+    fields: readonly EnrichField[],
+    fixesTitle: boolean,
+    signal: AbortSignal,
+    stillWanted: () => boolean
+  ): Promise<TitlePickOutcome> {
     if (title.kind === 'series') {
       const { series } = title;
       const detail = await client.tv(apiKey, tmdbId, signal);
+      if (detail.kind === 'not-found') return { kind: 'not-on-tmdb' };
       if (detail.kind !== 'ok') return { kind: detail.kind };
-      if (run !== current || !decided.has(id)) return { kind: 'not-found' };
+      if (!stillWanted()) return { kind: 'not-found' };
       const written = await writeShow(
         current,
         apiKey,
         series,
         detail.value,
-        runFields,
+        fields,
         signal
       );
       if (signal.aborted) return { kind: 'not-found' };
@@ -1454,9 +1522,10 @@ export function createEnrichment({
     } else {
       const { movie } = title;
       const detail = await client.movie(apiKey, tmdbId, signal);
+      if (detail.kind === 'not-found') return { kind: 'not-on-tmdb' };
       if (detail.kind !== 'ok') return { kind: detail.kind };
-      if (run !== current || !decided.has(id)) return { kind: 'not-found' };
-      await write(current, movie, detail.value, runFields, signal);
+      if (!stillWanted()) return { kind: 'not-found' };
+      await write(current, movie, detail.value, fields, signal);
       if (signal.aborted) return { kind: 'not-found' };
       if (fixesTitle) {
         storage.enrichMovie(
@@ -1465,6 +1534,49 @@ export function createEnrichment({
         );
       }
     }
+    return { kind: 'picked' };
+  }
+
+  async function pickForTitle(
+    reference: TitleReference,
+    tmdbId: number
+  ): Promise<TitlePickOutcome> {
+    const title = titleOf(reference);
+    const apiKey = storage.tmdbKey();
+    if (title === null) return { kind: 'not-found' };
+    if (apiKey === null) return { kind: 'refused' };
+    return writePicked(
+      // A run of its own that nobody holds: the scope is all that is read.
+      freshRun({ scope: 'missing' }, 1),
+      apiKey,
+      title,
+      tmdbId,
+      gapFields(recordOf(title)),
+      true,
+      new AbortController().signal,
+      () => titleOf(reference) !== null
+    );
+  }
+
+  async function pick(id: string, tmdbId: number): Promise<PickOutcome> {
+    const found = held(id);
+    const apiKey = storage.tmdbKey();
+    if (found === null) return { kind: 'not-found' };
+    if (apiKey === null) return { kind: 'refused' };
+    const { current, decision, title } = found;
+    const outcome = await writePicked(
+      current,
+      apiKey,
+      title,
+      tmdbId,
+      runFields,
+      // The Title fix: a pick from a missing or ambiguous row names the title.
+      decision.kind !== 'conflict',
+      abort?.signal ?? new AbortController().signal,
+      () => run === current && decided.has(id)
+    );
+    if (outcome.kind === 'not-on-tmdb') return { kind: 'not-found' };
+    if (outcome.kind !== 'picked') return outcome;
     settle(current, id);
     current.enriched += 1;
     log(current, `✓ Matched   ${named(recordOf(title))}`, 'success');
@@ -1555,6 +1667,8 @@ export function createEnrichment({
     probe,
     withGaps,
     fillGaps,
+    searchTitle,
+    pickForTitle,
     current,
     cancel,
     summary,

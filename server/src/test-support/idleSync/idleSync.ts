@@ -18,6 +18,8 @@ export function idleSync(): Sync {
     apply: () => false,
     pick: () => Promise.resolve({ kind: 'not-found' }),
     importGuessed: () => Promise.resolve({ kind: 'not-found' }),
+    pickMatch: () => Promise.resolve({ kind: 'not-found' }),
+    searchMatch: () => Promise.resolve({ kind: 'not-found' }),
     problem: () => null,
     resolve: (id) => Promise.reject(new ProblemNotFoundError(id)),
     resolveSeries: (id) => Promise.reject(new ProblemNotFoundError(id)),

@@ -1,6 +1,11 @@
 import { useState } from 'react';
 
-import { BusyOverlay, FieldDiff, type FieldDiffSide } from '@/components';
+import {
+  BusyOverlay,
+  FieldDiff,
+  TitleSearch,
+  type FieldDiffSide,
+} from '@/components';
 import { useBusyRow } from '@/hooks/useBusyRow/useBusyRow';
 import { Button } from '@/primitives';
 import type {
@@ -10,7 +15,6 @@ import type {
   Decision,
 } from '@/types';
 import { CandidatePicker } from '../CandidatePicker/CandidatePicker';
-import { TitleSearch } from '../TitleSearch/TitleSearch';
 import {
   Card,
   Dot,

@@ -45,6 +45,13 @@ export const Actions = styled(RunActions)`
   margin-top: 28px;
 `;
 
+/** The two sections, set apart. */
+export const Sections = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+`;
+
 /** A section's title, its count and, pushed right, its _Skip all_. */
 export const SectionHead = styled.div`
   display: flex;

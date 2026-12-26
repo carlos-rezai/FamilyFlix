@@ -1,3 +1,4 @@
+import type { Candidate } from './enrichment';
 import type { ImportProblem } from './import';
 
 /** What a sync reads: every linked **Library folder**. */
@@ -13,6 +14,14 @@ export type SyncPhase = 'first' | 'second' | 'cancelled' | 'finished';
 
 /** Why details were not fetched; `null` when they were, or none were due. */
 export type DetailsSkipped = 'no-key' | 'refused-key' | 'offline';
+
+/** A **Problem** a sync files: an import's, or a match TMDB left to settle. */
+export interface SyncProblem extends ImportProblem {
+  /** Set on `several`: a card each. */
+  matches?: Candidate[];
+  /** Set on `several` and `none`: what TMDB was last asked. */
+  query?: string;
+}
 
 /**
  * The **Current sync**'s snapshot, and the **Last sync**'s. Elapsed and percent
@@ -44,5 +53,5 @@ export interface CurrentSync {
   detailsSkipped: DetailsSkipped | null;
   /** How many **Problems** it ended with. */
   raised: number;
-  problems: ImportProblem[];
+  problems: SyncProblem[];
 }

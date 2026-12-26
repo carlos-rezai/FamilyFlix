@@ -1,5 +1,7 @@
 import styled from 'styled-components';
 
+import { controlStates } from '@/styles/interactionStates/interactionStates';
+
 /** The search box and _Search_. */
 export const SearchRow = styled.div`
   display: flex;
@@ -21,9 +23,15 @@ export const SearchInput = styled.input`
   border: 1px solid ${({ theme }) => theme.colors.border};
   border-radius: 9px;
   outline: none;
+
+  ${controlStates('none')}
+
+  &:focus {
+    border-color: ${({ theme }) => theme.colors.accentLine};
+  }
 `;
 
-/** The **Title fix**, said before the pick: the 13px faint caption. */
+/** The 13px faint line under the box: the **Title fix**, or nothing found. */
 export const Caption = styled.div`
   margin-top: 8px;
   font-family: ${({ theme }) => theme.fonts.sans};

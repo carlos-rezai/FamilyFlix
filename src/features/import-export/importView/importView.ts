@@ -66,16 +66,20 @@ export function importView(run: ImportRun, now: Date): ImportView {
 }
 
 /** One **Review group**: the Problems sharing a title, and the kinds they hold. */
-export interface ReviewGroup {
+export interface ReviewGroup<P extends ImportProblem = ImportProblem> {
   title: string;
   /** In the run's order. */
-  problems: ImportProblem[];
+  problems: P[];
   /** Each kind held, once, in the glossary's order — the header's dots. */
   kinds: ProblemKind[];
 }
 
-/** The soft kinds: what the library can live with. */
+/**
+ * The soft kinds: what the library can live with. Not `several`, soft as it
+ * is: the prototype lists a match to pick before the titles with none.
+ */
 const SOFT_KINDS: ReadonlySet<ProblemKind> = new Set([
+  'none',
   'missing-meta',
   'differs',
   'missing',
@@ -87,11 +91,11 @@ const SOFT_KINDS: ReadonlySet<ProblemKind> = new Set([
  * spelled. Groups holding a hard kind first, at their first row's place in the
  * run; groups of soft kinds only after them, in the same order.
  */
-export function reviewGroups(
-  problems: readonly ImportProblem[],
+export function reviewGroups<P extends ImportProblem>(
+  problems: readonly P[],
   filter: ProblemKind | 'all'
-): ReviewGroup[] {
-  const byTitle = new Map<string, ImportProblem[]>();
+): ReviewGroup<P>[] {
+  const byTitle = new Map<string, P[]>();
   for (const problem of problems) {
     if (filter !== 'all' && problem.kind !== filter) continue;
     const rows = byTitle.get(problem.title);
@@ -99,7 +103,7 @@ export function reviewGroups(
     else byTitle.set(problem.title, [problem]);
   }
 
-  const groups = Array.from(byTitle, ([title, rows]): ReviewGroup => {
+  const groups = Array.from(byTitle, ([title, rows]): ReviewGroup<P> => {
     const held = new Set(rows.map((p) => p.kind));
     return {
       title,
@@ -107,7 +111,7 @@ export function reviewGroups(
       kinds: PROBLEM_KINDS.filter((kind) => held.has(kind)),
     };
   });
-  const isHard = (group: ReviewGroup) =>
+  const isHard = (group: ReviewGroup<P>) =>
     group.kinds.some((kind) => !SOFT_KINDS.has(kind));
 
   return [
@@ -126,6 +130,8 @@ export const PROBLEM_KIND_LABELS: Readonly<Record<ProblemKind, string>> = {
   unplaced: 'Unplaced',
   'off-layout': 'Off layout',
   loose: 'Loose video',
+  several: 'Several matches',
+  none: 'No match',
   'missing-meta': 'Missing details',
   differs: 'Differs',
   missing: 'Missing',

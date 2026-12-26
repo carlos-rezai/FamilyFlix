@@ -111,4 +111,5 @@ export {
   ImportModeChoice,
   type ImportModeChoiceProps,
 } from './ImportModeChoice/ImportModeChoice';
+export { TitleSearch, type TitleSearchProps } from './TitleSearch/TitleSearch';
 export { BusyOverlay, type BusyOverlayProps } from './BusyOverlay/BusyOverlay';

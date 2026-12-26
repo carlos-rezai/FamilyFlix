@@ -1,30 +1,52 @@
-import { BusyOverlay, FieldDiff, type FieldDiffSide } from '@/components';
+import { useState } from 'react';
+
+import {
+  BusyOverlay,
+  FieldDiff,
+  TitleSearch,
+  type FieldDiffSide,
+} from '@/components';
 import { useBusyRow } from '@/hooks/useBusyRow/useBusyRow';
-import { Button } from '@/primitives';
+import { Button, SearchIcon } from '@/primitives';
 import type {
   BusyPhase,
   ImportProblem,
   ProblemKind,
   SheetChoices,
   SheetField,
+  SyncProblem,
 } from '@/types';
 import { movieFormPath, opensSeriesResolve } from '@/utils';
 import { FolderPicker } from '../FolderPicker/FolderPicker';
+import { MatchPicker } from '../MatchPicker/MatchPicker';
 import {
   Card,
   DOT_TONE,
   Dot,
   Head,
-  ImportAsSlot,
+  FaceSlot,
   Reason,
   Refusal,
+  SearchByTitle,
+  SearchSlot,
   Text,
   Title,
 } from './ProblemRow.styles';
 
+/** The presses on a TMDB match, which only a sync's review has. */
+export interface MatchPresses {
+  /** A match pressed on a `several` row, by its TMDB id. */
+  onPick: (tmdbId: number) => void;
+  /** _Search_ on a `none` row, with the title as typed, never a blank one. */
+  onSearch: (query: string) => void;
+  /** The row's last search found nothing, until the box is edited. */
+  nothingFound: boolean;
+  onEdit: () => void;
+}
+
 export interface ProblemRowProps {
   /** The **Problem** the row is about. */
-  problem: ImportProblem;
+  problem: SyncProblem;
   /**
    * The row's phase on the **Loader timing**, handed by the review: from
    * `waiting` it is locked, once `shown` it draws its **Busy overlay**.
@@ -44,6 +66,8 @@ export interface ProblemRowProps {
   onImportAs: () => void;
   /** _Take out of library_ on a `missing` row: the title taken out. */
   onTakeOut: () => void;
+  /** Set on a sync's review: what its `several` and `none` rows report. */
+  match?: MatchPresses;
 }
 
 /**
@@ -66,23 +90,27 @@ const resolveRoute = (problem: ImportProblem, review?: 'sync'): string =>
 
 /**
  * The kinds that draw no _Resolve_: a `differs` row is settled on the row by
- * the diff, a `missing` row on the row by _Take out_, and an `off-layout` or a
- * `loose` row is fixed only on disk.
+ * the diff, a `missing` row on the row by _Take out_, a `several` or a `none`
+ * by a TMDB match, and an `off-layout` or a `loose` row is fixed only on disk.
  */
 const NO_RESOLVE: ReadonlySet<ProblemKind> = new Set<ProblemKind>([
   'differs',
   'missing',
   'off-layout',
   'loose',
+  'several',
+  'none',
 ]);
 
 /** The presses a row is timed across, and what its loader reads for each. */
-type Press = 'import' | 'takeOut' | 'apply' | 'skip';
+type Press = 'import' | 'takeOut' | 'apply' | 'skip' | 'match' | 'search';
 const PRESS_LABELS: Record<Press, string> = {
   import: 'Importing…',
   takeOut: 'Taking out…',
   apply: 'Updating details…',
   skip: 'Skipping…',
+  match: 'Saving…',
+  search: 'Searching…',
 };
 
 /** The diff's `'theirs'` read back as the import's own `'sheet'`. */
@@ -112,8 +140,9 @@ const sheetChoices = (
  * `missing` row, a film or a show's gone episodes, has no _Resolve_: it
  * draws its `takeOut` words (_Take out of library_, _Take out 1 episode_) as
  * a button beside _Skip_, pressed with no confirm. An `off-layout` or
- * `loose` row is fixed only on disk, so it draws _Skip_ alone. None knows what happens
- * next: the row draws a problem and reports a press.
+ * `loose` row is fixed only on disk, so it draws _Skip_ alone. A `several` row
+ * draws a card per TMDB match, and a `none` row _Search by title_, which opens
+ * the search box in its place. None knows what happens next: the row draws a problem and reports a press.
  *
  * A **Busy row**: from `waiting` its root is `inert` and `aria-busy`, every
  * control keeping its own face, and it refuses a press, as a **Busy button**
@@ -130,7 +159,9 @@ export function ProblemRow({
   onPick,
   onImportAs,
   onTakeOut,
+  match,
 }: ProblemRowProps) {
+  const [searching, setSearching] = useState(false);
   const { pressed, label: pressLabel } = useBusyRow(busy, PRESS_LABELS);
   const skip = pressed('skip', onSkip);
   const differs = problem.kind === 'differs';
@@ -187,14 +218,43 @@ export function ProblemRow({
         />
       ) : null}
       {problem.kind === 'no-row' && problem.guess !== undefined ? (
-        <ImportAsSlot>
+        <FaceSlot>
           <Button
             label={`Import as “${problem.guess}”`}
             variant="secondary"
             size="sm"
             onClick={pressed('import', onImportAs)}
           />
-        </ImportAsSlot>
+        </FaceSlot>
+      ) : null}
+      {problem.kind === 'several' && match !== undefined ? (
+        <MatchPicker
+          matches={problem.matches ?? []}
+          kind={problem.seriesId === undefined ? 'Movie' : 'Series'}
+          label={`Matches for ${problem.title}`}
+          onPick={pressed('match', match.onPick)}
+        />
+      ) : null}
+      {problem.kind === 'none' && match !== undefined && !searching ? (
+        <FaceSlot>
+          <SearchByTitle type="button" onClick={() => setSearching(true)}>
+            <SearchIcon size={16} />
+            Search by title
+          </SearchByTitle>
+        </FaceSlot>
+      ) : null}
+      {problem.kind === 'none' && match !== undefined && searching ? (
+        <SearchSlot>
+          <TitleSearch
+            initial={problem.query ?? problem.title}
+            focused
+            nothingFound={match.nothingFound}
+            onEdit={match.onEdit}
+            onSearch={(query) => {
+              if (query.trim() !== '') pressed('search', match.onSearch)(query);
+            }}
+          />
+        </SearchSlot>
       ) : null}
       {pressLabel !== null ? <BusyOverlay label={pressLabel} /> : null}
     </Card>

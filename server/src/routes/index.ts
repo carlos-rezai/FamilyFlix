@@ -738,6 +738,19 @@ const DECISION_REFUSALS: Record<
 };
 
 /**
+ * Why a press on a TMDB match of the **Last sync** was refused, as a status; a
+ * Problem not there, or whose title is gone, is `noSuchProblem`'s `404`.
+ */
+const MATCH_REFUSALS: Record<
+  'refused' | 'unreachable' | 'not-on-tmdb',
+  { status: number; error: string }
+> = {
+  refused: DECISION_REFUSALS.refused,
+  unreachable: DECISION_REFUSALS.unreachable,
+  'not-on-tmdb': { status: 422, error: 'TMDB no longer has that title' },
+};
+
+/**
  * The sentence every review-row route answers its `404` with — Skip, _Apply
  * choices_, the Folder picker, _Import as_, the **Problem detail** and both
  * resolves: the id it was asked for.
@@ -3178,6 +3191,61 @@ export function createApiRouter(
         return;
       }
       res.json(sync.last());
+    }
+  );
+
+  // The two presses on a TMDB match of the **Last sync**. `match` saves the
+  // details of the one picked: `204`. `search` asks TMDB for a title as typed:
+  // `200` with the Problem as it now stands. Each `400` for a body it can't
+  // read, `404` for a Problem not there or whose title is gone, `422` and `503`
+  // for what TMDB answered, the Problem kept.
+  router.post(
+    '/sync/problems/:id/match',
+    async (req: Request<{ id: string }>, res: Response) => {
+      const { id } = req.params;
+      const { tmdbId } = (req.body ?? {}) as { tmdbId?: unknown };
+      if (typeof tmdbId !== 'number' || !Number.isInteger(tmdbId)) {
+        res.status(400).json({ error: 'A match names its TMDB id' });
+        return;
+      }
+      try {
+        const outcome = await sync.pickMatch(id, tmdbId);
+        if (outcome.kind === 'picked') {
+          res.status(204).end();
+        } else if (outcome.kind === 'not-found') {
+          res.status(404).json({ error: noSuchProblem(id) });
+        } else {
+          const { status, error } = MATCH_REFUSALS[outcome.kind];
+          res.status(status).json({ error });
+        }
+      } catch {
+        res.status(500).json({ error: 'Could not save that match' });
+      }
+    }
+  );
+
+  router.post(
+    '/sync/problems/:id/search',
+    async (req: Request<{ id: string }>, res: Response) => {
+      const { id } = req.params;
+      const { query } = (req.body ?? {}) as { query?: unknown };
+      if (typeof query !== 'string' || query.trim().length === 0) {
+        res.status(400).json({ error: 'A search names its query' });
+        return;
+      }
+      try {
+        const outcome = await sync.searchMatch(id, query);
+        if (outcome.kind === 'ok') {
+          res.json(outcome.problem);
+        } else if (outcome.kind === 'not-found') {
+          res.status(404).json({ error: noSuchProblem(id) });
+        } else {
+          const { status, error } = MATCH_REFUSALS[outcome.kind];
+          res.status(status).json({ error });
+        }
+      } catch {
+        res.status(500).json({ error: 'Could not search TMDB' });
+      }
     }
   );
 

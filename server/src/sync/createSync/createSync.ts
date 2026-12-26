@@ -1,6 +1,10 @@
 import { randomUUID } from 'node:crypto';
 
-import type { Enrichment } from '../../enrichment/createEnrichment/createEnrichment';
+import type {
+  Enrichment,
+  TitlePickOutcome,
+} from '../../enrichment/createEnrichment/createEnrichment';
+import type { DecisionFace } from '../../enrichment/decisionFace/decisionFace';
 import {
   ImportBusyError,
   ProblemNotFoundError,
@@ -14,12 +18,13 @@ import type { LibraryStorage } from '../../library';
 import type {
   CurrentSync,
   DetailsSkipped,
-  ImportProblem,
   ImportProblemDetail,
   Movie,
   Series,
   SheetChoices,
   StartSync,
+  SyncProblem,
+  TitleReference,
 } from '@/types';
 import { isLiveSync } from '@/utils/isLiveSync/isLiveSync';
 
@@ -30,6 +35,13 @@ export type StartSyncOutcome =
   | { kind: 'busy' }
   /** No **Library folder** is listed. */
   | { kind: 'no-folders' };
+
+/** What a search on a **Problem** came to: the Problem as it now stands. */
+export type SearchMatchOutcome =
+  | { kind: 'ok'; problem: SyncProblem }
+  | { kind: 'not-found' }
+  | { kind: 'refused' }
+  | { kind: 'unreachable' };
 
 export interface Sync {
   /**
@@ -65,6 +77,16 @@ export interface Sync {
   pick(id: string, folder: string): Promise<ReviewOutcome>;
   importGuessed(id: string): Promise<ReviewOutcome>;
   /**
+   * The two presses on a `several` or a `none`, settled from what the Problem
+   * holds and never from an enrichment run. `pickMatch` saves the details of
+   * the match picked and takes the Problem off; `searchMatch` asks TMDB for a
+   * title as typed and redraws the Problem in its place, `several` or `none`.
+   * One whose title has been deleted is only taken off, `not-found`; any other
+   * refusal leaves it as it was.
+   */
+  pickMatch(id: string, tmdbId: number): Promise<TitlePickOutcome>;
+  searchMatch(id: string, query: string): Promise<SearchMatchOutcome>;
+  /**
    * What a _Resolve_ opens the form on, for a Problem of the **Last sync**, or
    * `null` for one not there.
    */
@@ -81,7 +103,7 @@ export interface Sync {
 }
 
 export interface SyncDeps {
-  storage: Pick<LibraryStorage, 'libraryFolders'>;
+  storage: Pick<LibraryStorage, 'libraryFolders' | 'getMovie' | 'getSeries'>;
   /** The one importer, so a sync, a Folder scan and an import never overlap. */
   importer: Pick<
     Importer,
@@ -98,7 +120,56 @@ export interface SyncDeps {
     | 'resolveSeries'
   >;
   /** The sync's own, never the routes': a **Fetch details** runs beside it. */
-  enrichment: Pick<Enrichment, 'probe' | 'withGaps' | 'fillGaps' | 'cancel'>;
+  enrichment: Pick<
+    Enrichment,
+    | 'probe'
+    | 'withGaps'
+    | 'fillGaps'
+    | 'searchTitle'
+    | 'pickForTitle'
+    | 'cancel'
+  >;
+}
+
+const SEVERAL_REASON = 'Several titles on TMDB match. Pick the right one.';
+const NONE_REASON = 'Nothing on TMDB matches this title.';
+
+/** A title TMDB could not settle, as the Problem that keeps what it answered. */
+function matchProblem(
+  id: string,
+  title: string,
+  about: TitleReference,
+  face: DecisionFace
+): SyncProblem {
+  const held = {
+    id,
+    title,
+    ...(about.kind === 'series'
+      ? { seriesId: about.id }
+      : { movieId: about.id }),
+    query: face.query,
+  };
+  return face.kind === 'ambiguous'
+    ? {
+        ...held,
+        kind: 'several',
+        reason: SEVERAL_REASON,
+        matches: face.candidates,
+      }
+    : { ...held, kind: 'none', reason: NONE_REASON };
+}
+
+/** The title a `several` or a `none` is about; `null` for any other kind. */
+function matchedTitle(problem: SyncProblem): TitleReference | null {
+  if (problem.kind !== 'several' && problem.kind !== 'none') {
+    return null;
+  }
+  if (problem.seriesId !== undefined) {
+    return { kind: 'series', id: problem.seriesId };
+  }
+  return problem.movieId === undefined
+    ? null
+    : { kind: 'movie', id: problem.movieId };
 }
 
 /** A run's own copy, so a caller can never reach into the live one. */
@@ -178,10 +249,21 @@ export function createSync({ storage, importer, enrichment }: SyncDeps): Sync {
     run.phase = 'second';
     run.done = 0;
     run.total = due.length;
-    const filled = enrichment.fillGaps(due, (title, done) => {
-      run.currentItem = title;
-      run.done = done;
-    });
+    const filled = enrichment.fillGaps(
+      due,
+      (title, done) => {
+        run.currentItem = title;
+        run.done = done;
+      },
+      (about, decision) => {
+        // It disagrees with nothing, so it raises no `conflict`.
+        if (decision.kind === 'conflict') return;
+        run.problems.push(
+          matchProblem(decision.id, decision.title, about, decision)
+        );
+        run.raised += 1;
+      }
+    );
     fetching = filled;
     const stopped = await filled;
     if (current === run) {
@@ -200,7 +282,7 @@ export function createSync({ storage, importer, enrichment }: SyncDeps): Sync {
   function settle(
     run: CurrentSync,
     id: string,
-    redrawn: ImportProblem | null = null
+    redrawn: SyncProblem | null = null
   ): void {
     run.problems = run.problems.flatMap((problem) =>
       problem.id !== id ? [problem] : redrawn === null ? [] : [redrawn]
@@ -236,6 +318,36 @@ export function createSync({ storage, importer, enrichment }: SyncDeps): Sync {
       run.problems = run.problems.filter(
         (problem) => problem.kind !== 'missing' || listed.has(problem.id)
       );
+    }
+    return outcome;
+  }
+
+  /**
+   * A press on a TMDB match, over the title its Problem is about: `not-found`
+   * with none listed, and the Problem taken off once that title is gone.
+   */
+  async function pressMatch<Outcome extends { kind: string }>(
+    id: string,
+    press: (
+      about: TitleReference,
+      problem: SyncProblem,
+      run: CurrentSync
+    ) => Promise<Outcome>
+  ): Promise<Outcome | { kind: 'not-found' }> {
+    const run = last;
+    const problem = run?.problems.find((each) => each.id === id);
+    const about = problem === undefined ? null : matchedTitle(problem);
+    if (run === null || problem === undefined || about === null) {
+      return { kind: 'not-found' };
+    }
+    const outcome = await press(about, problem, run);
+    const held =
+      about.kind === 'series'
+        ? storage.getSeries(about.id)
+        : storage.getMovie(about.id);
+    if (held === null) {
+      settle(run, id);
+      return { kind: 'not-found' };
     }
     return outcome;
   }
@@ -304,7 +416,8 @@ export function createSync({ storage, importer, enrichment }: SyncDeps): Sync {
             run.added = end.added.length;
             run.foldersChecked = end.foldersRead;
             run.raised = end.problems.length;
-            run.problems = end.problems;
+            // Its own list: the second stage adds to it.
+            run.problems = [...end.problems];
             fetchDetails(run, end, probed).catch(() => {
               if (current === run) {
                 finish(run, null);
@@ -360,6 +473,26 @@ export function createSync({ storage, importer, enrichment }: SyncDeps): Sync {
     pick: (id, folder) => pressFolder(id, () => importer.pick(id, folder)),
 
     importGuessed: (id) => pressFolder(id, () => importer.importGuessed(id)),
+
+    pickMatch: (id, tmdbId) =>
+      pressMatch(id, async (about, _problem, run) => {
+        const outcome = await enrichment.pickForTitle(about, tmdbId);
+        if (outcome.kind === 'picked') {
+          settle(run, id);
+        }
+        return outcome;
+      }),
+
+    searchMatch: (id, query) =>
+      pressMatch(id, async (about, { title }, run) => {
+        const outcome = await enrichment.searchTitle(about, query);
+        if (outcome.kind !== 'ok') {
+          return outcome;
+        }
+        const problem = matchProblem(id, title, about, outcome.face);
+        settle(run, id, problem);
+        return { kind: 'ok', problem };
+      }),
 
     problem: (id) => (lists(id) ? importer.problem(id) : null),
 

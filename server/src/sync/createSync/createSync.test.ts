@@ -1294,6 +1294,17 @@ describe('createSync: the matches TMDB could not settle', () => {
     expect(filmNamed(box.storage, 'Northwind').tmdbId).toBeNull();
   });
 
+  it('keeps a several whose match TMDB no longer has', async () => {
+    const { box, problem } = await severalNorthwinds();
+    box.tmdb.fail('movie', 1, 'not-found');
+
+    expect(await box.sync.pickMatch(problem.id, 702)).toEqual({
+      kind: 'not-on-tmdb',
+    });
+
+    expect(box.sync.current()?.problems).toEqual([problem]);
+  });
+
   it('leaves a skipped title in the library, under No details', async () => {
     const { box, problem } = await noSundial();
 
