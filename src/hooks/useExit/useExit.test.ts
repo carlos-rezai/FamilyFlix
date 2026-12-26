@@ -4,6 +4,7 @@ import { renderHook } from '@testing-library/react';
 import { useExit } from './useExit';
 import { motion } from '@/tokens';
 import { tickClock } from '@/test-support/tickClock/tickClock';
+import { stubReducedMotion } from '@/test-support/stubReducedMotion/stubReducedMotion';
 
 /**
  * 93, Motion, Phase 6 (issue #904): what is closed is still drawn for its
@@ -134,15 +135,7 @@ describe('useExit: leaving', () => {
 
 describe('useExit: under reduced motion', () => {
   it('holds nothing', () => {
-    vi.stubGlobal(
-      'matchMedia',
-      vi.fn((query: string) => ({
-        matches: query === '(prefers-reduced-motion: reduce)',
-        media: query,
-        addEventListener: () => undefined,
-        removeEventListener: () => undefined,
-      }))
-    );
+    stubReducedMotion();
     const { result, rerender } = renderExit('Heat');
     expect(result.current).toEqual({ shown: 'Heat', leaving: false });
 

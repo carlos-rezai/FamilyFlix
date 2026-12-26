@@ -15,6 +15,7 @@ import {
 } from '@/test-support/resolvedStyle/resolvedStyle';
 import { snackbarStack } from '@/test-support/snackbarStack/snackbarStack';
 import { tickClock } from '@/test-support/tickClock/tickClock';
+import { stubReducedMotion } from '@/test-support/stubReducedMotion/stubReducedMotion';
 
 /**
  * 93, Motion, Phase 8 (issue #906): a snackbar's **Exit**. Taken off, however
@@ -147,15 +148,7 @@ describe('SnackbarProvider: how a message leaves', () => {
     // With motion allowed it is held, so the emptiness below is the setting's.
     expect(cards()).toHaveLength(1);
     unmount();
-    vi.stubGlobal(
-      'matchMedia',
-      vi.fn((query: string) => ({
-        matches: query === '(prefers-reduced-motion: reduce)',
-        media: query,
-        addEventListener: () => undefined,
-        removeEventListener: () => undefined,
-      }))
-    );
+    stubReducedMotion();
 
     renderStack();
     dismiss(raise(PLAIN));

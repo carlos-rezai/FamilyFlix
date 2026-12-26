@@ -14,6 +14,7 @@ import {
   resolvedStyle,
 } from '@/test-support/resolvedStyle/resolvedStyle';
 import { stubScrollMetrics } from '@/test-support/stubScrollMetrics/stubScrollMetrics';
+import { stubReducedMotion } from '@/test-support/stubReducedMotion/stubReducedMotion';
 
 import { WelcomeProvider } from './WelcomeProvider';
 
@@ -42,23 +43,6 @@ const HANDOFF = 400;
 const SKIP = 150;
 
 const REDUCE = '(prefers-reduced-motion: reduce)';
-
-/** A `matchMedia` that answers yes to reduced motion and no to all else. */
-function stubReducedMotion() {
-  vi.stubGlobal(
-    'matchMedia',
-    vi.fn((query: string) => ({
-      matches: normCss(query) === normCss(REDUCE),
-      media: query,
-      onchange: null,
-      addEventListener: () => undefined,
-      removeEventListener: () => undefined,
-      addListener: () => undefined,
-      removeListener: () => undefined,
-      dispatchEvent: () => false,
-    }))
-  );
-}
 
 let releaseSettings: () => void = () => undefined;
 

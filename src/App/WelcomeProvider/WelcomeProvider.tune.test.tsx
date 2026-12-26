@@ -22,9 +22,9 @@ import {
   type FakeAudioContext,
   type FakeAudioNode,
 } from '@/test-support/stubAudioContext/stubAudioContext';
+import { stubReducedMotion } from '@/test-support/stubReducedMotion/stubReducedMotion';
 
 import { INTRO_CUE } from '@/App/welcomeScore/welcomeScore';
-import { REDUCED_MOTION_QUERY } from '@/utils';
 
 import { WelcomeProvider } from './WelcomeProvider';
 
@@ -412,23 +412,6 @@ describe('WelcomeProvider: the Welcome hold is silent', () => {
  * never reaches the handoff, so it plays no chord.
  */
 const STILL_INTRO = 900;
-
-/** A `matchMedia` that answers yes to reduced motion and no to all else. */
-function stubReducedMotion() {
-  vi.stubGlobal(
-    'matchMedia',
-    vi.fn((query: string) => ({
-      matches: query === REDUCED_MOTION_QUERY,
-      media: query,
-      onchange: null,
-      addEventListener: () => undefined,
-      removeEventListener: () => undefined,
-      addListener: () => undefined,
-      removeListener: () => undefined,
-      dispatchEvent: () => false,
-    }))
-  );
-}
 
 describe('WelcomeProvider: reduced motion plays the chord alone', () => {
   beforeEach(() => {

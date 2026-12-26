@@ -10,6 +10,7 @@ import {
   resolvedStyle,
 } from '@/test-support/resolvedStyle/resolvedStyle';
 import { tickClock } from '@/test-support/tickClock/tickClock';
+import { stubReducedMotion } from '@/test-support/stubReducedMotion/stubReducedMotion';
 
 /**
  * 93, Motion, Phase 7 (issue #905): the Menu's **Exit**. Closed, its panel is
@@ -151,15 +152,7 @@ describe('Menu: how it leaves', () => {
     // With motion allowed it is held, so the emptiness below is the setting's.
     expect(panels()).toHaveLength(1);
     unmount();
-    vi.stubGlobal(
-      'matchMedia',
-      vi.fn((query: string) => ({
-        matches: query === '(prefers-reduced-motion: reduce)',
-        media: query,
-        addEventListener: () => undefined,
-        removeEventListener: () => undefined,
-      }))
-    );
+    stubReducedMotion();
 
     openAndClose();
 

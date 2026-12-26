@@ -6,6 +6,7 @@ import { useBackdropClip } from './useBackdropClip';
 import { DisplayPreferenceContext } from '@/App/useDisplayPreference/useDisplayPreference';
 import { advanceClock } from '@/test-support/advanceClock/advanceClock';
 import { makeDisplayPreferenceApi } from '@/test-support/makeDisplayPreferenceApi/makeDisplayPreferenceApi';
+import { stubReducedMotion } from '@/test-support/stubReducedMotion/stubReducedMotion';
 
 /**
  * 92, Moving backdrop, Phase 2 (issue #892): which **Backdrop clip** a page
@@ -85,13 +86,7 @@ describe('useBackdropClip', () => {
   });
 
   it('never answers the clip under reduced motion, whatever the switch says', async () => {
-    vi.stubGlobal(
-      'matchMedia',
-      vi.fn((query: string) => ({
-        matches: query === '(prefers-reduced-motion: reduce)',
-        media: query,
-      }))
-    );
+    stubReducedMotion();
     const page = openPage(true, CLIP);
 
     await advanceClock(10_000);
