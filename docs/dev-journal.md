@@ -11,6 +11,117 @@ Newest entry first.
 
 ---
 
+## 2026-12-26: Motion, the build and the walk (issues 899 to 908)
+
+Nine slices, `d9ee0c06` to `9632b8e6`, then this walk, which found one fault and
+fixed it. **The build of the initiative is done**; step 75 stays 🚧 until its
+refactor. Client only: no migration, route, Setting or dependency.
+**16599 tests pass across 1231 files** (one skipped), `tsc -b --force` is clean
+and `npm run e2e` passes its fifteen tests. The full run before that one lost
+`LibraryTree.find`, "restores the whole tree on Clear filters", to load: it
+passes alone.
+
+### One defect, found by measuring: 500 cards stuttered
+
+A **Card**'s hover gave its root a `z-index` and its frame a `transform` that
+neither had at rest. Either one coming or going makes Chromium lay the whole
+grid out again, about 50ms for each card the pointer passed in a grid of 500.
+The old lift had the fault too, less of it. At rest a card now has `z-index: 0`
+and `scale(1)`, which draw nothing, and `interactionStates.cards.test.tsx` holds
+it.
+
+| Late frames of 600, five runs     | Before (`97e725fc`)       | After, as built (`9632b8e6`) | After, fixed |
+| --------------------------------- | ------------------------- | ---------------------------- | ------------ |
+| Pointer off the cards             | 0 to 1                    | 0                            | 0            |
+| Pointer over them, 40px a frame   | 13 to 20; again, 3 to 11  | 107 to 113                   | 0            |
+| Pointer over them, a real wheel   | 75 to 79; again, 76 to 83 | 84 to 88                     | 0            |
+| Longest frame, over, 40px a frame | 34ms                      | 67ms                         | 17ms         |
+| Layout time, over, 40px a frame   | 1.8 s                     | 2.7 s                        | 0.02 s       |
+
+**How it was counted.** A throwaway script, not committed, over each built app in
+its own **Spec sandbox**: 500 generated films with posters on one Genre page, a
+1400x900 window at a pixel ratio of 3, 60 Hz. Over 600 animation frames the page
+moved 40px a frame, or a wheel turned 120px every 40ms or so, with the pointer
+parked on a column of cards; about 55 and 40 cards passed under it. A frame is
+late past 1.5 times the median gap of 16.7ms. The layout time is Chromium's own
+`LayoutDuration`. Both builds had the same library, window and count. The frames
+are the page's own; what the compositor put on the screen was not counted.
+
+### The turn between the clip's two plays
+
+**No frame is held.** The first frame of the second play was presented 18ms after
+the last of the first (20ms in a second run), where two frames of one play were
+mostly 50ms apart, and the page missed no animation frame around it. The picture
+changed no more than between two ordinary frames: 4.6 of 255 a channel, against a
+median of 5.0. Measured with `requestVideoFrameCallback` in a 1400x900 window, on
+a 1280x720 clip the **Clip sweep** cut from a generated film.
+
+### The walk
+
+The built app under Playwright's Electron, in a sandbox, beside the prototype in
+a headless Edge. Screenshots were taken at rest and partway, with the animations
+slowed or frozen, and each arrival and exit was read frame by frame at full speed.
+
+- **Cards.** A pointer 1px inside a poster's lower edge stayed on it for all of
+  56 frames while it grew. The first and last Continue cards and the last poster
+  of a row are drawn whole, shadow and ring. Season and Playlist cards grow like
+  the rest, a Season card with no zoom. In both edit modes the card stands still
+  on its resting shadow and its round button answers.
+- **A hovered poster's shadow dims its title and stars**, as it does in the
+  prototype, side by side: the title goes from white to grey and still reads.
+- **Rows.** Both change shadow and edge and move by 0px. An open row menu lies
+  over the rows below, and still does partway through its Exit; so does the
+  player's _Episodes_ menu over the **Up next card**.
+- **The carousel, which draws no scrollbar,** scrolls by a horizontal wheel, by
+  Shift and the wheel, by its arrows and by Tab. A vertical wheel over it moves
+  the page and not the row.
+- **Dialogs**: Add titles, name, Delete playlist, Export, Reset, Delete movie,
+  Delete series, Delete title and Clear details. **Menus**: Genre, Sort, _Add to
+  playlist_, the page and row menus, the tree's and the player's. **Messages**:
+  one with _Undo_ and one that goes by itself. Each arrived with the prototype's
+  keyframes and times and left the way it came, inert and hidden; Clear details
+  kept its words.
+- **The Screen fade**, frozen partway on a page scrolled first: the tree's stuck
+  bulk bar, the fixed Back button and the scroll place are where they are at
+  rest, on the tree, the home and a Genre page. No page has a sticky header; the
+  home's stands outside what scrolls.
+- **A late home**, its settings held back 3.5 s: the splash waits, and the home
+  comes in once, over the Home layer's 400ms, with no second fade.
+- **The clip on a Series page** plays, pauses once the top is scrolled away and
+  goes on from the same frame, and settles after its second end. **Minimised**,
+  in an Electron window started without Playwright, it stood at 3.06 s with
+  `document.hidden` true, and went on once restored.
+- **Reduced motion.** No card grows, zooms or sinks, its shadow, ring and sheen
+  still change, no row moves, and a closed dialog, menu or message is gone by the
+  next frame. No clip is drawn. An arrival takes one or two frames, the first
+  drawn at its start. The home now stands whole from the start of the splash's
+  handoff, not 100ms in, and the splash fades off it over its 300ms: a plain
+  cross-fade in a frozen frame, and as acceptable as before. The old one was not
+  looked at beside it.
+
+### What a later session should know
+
+- **An Exit loses its last frame or two.** `useExit` counts its 140ms from the
+  render, and the animation starts a frame later, so what goes is last drawn at
+  17% opacity, or at 52% when the press fell badly. Nobody judged by eye
+  whether that shows. Holding a frame or two longer would end it, but log 93 set the hold
+  at `durFast` exactly, so it is the maintainer's to decide.
+- **A focused Continue card covers the sides of its own outline**: grown by 6px
+  each side, it passes an outline that stands 4px clear. The numbers are the
+  prototype's. The top and bottom still show, with the ring.
+- **A card's root is a stacking context now**, so nothing inside a card can be
+  drawn over what is outside it.
+
+### Not checked
+
+A touch screen, the parents' PC, and any screen that isn't 60 Hz. The Busy
+overlay, the Dialog loader, the player's notices, the _Audio_ and _CC_ menus and
+an error message were not opened. No real film's clip was watched at its turn.
+The prototype draws no exit, so the exits had nothing to be held against but the
+arrivals.
+
+---
+
 ## 2026-12-25: Moving backdrop, the refactor (issue 897)
 
 Every commit of `docs/refactor-plans/92-moving-backdrop-refactor.md`. This is

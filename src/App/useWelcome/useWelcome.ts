@@ -1,8 +1,14 @@
 import { createContext, useContext, type RefCallback } from 'react';
 
-/** What `MainLayout`'s `LogoMark` and the **Content frame** take from the welcome. */
+/**
+ * What `MainLayout`'s `LogoMark` and the **Content frame** take from the
+ * welcome.
+ */
 export interface WelcomeApi {
-  /** Receives the header wordmark: its mounting is what makes the home **Ready**. */
+  /**
+   * Receives the header wordmark: its mounting is what makes the home
+   * **Ready**.
+   */
   wordmarkRef: RefCallback<HTMLElement>;
   /** Whether the header wordmark is held `visibility: hidden` under the splash. */
   wordmarkHidden: boolean;
@@ -14,7 +20,10 @@ export interface WelcomeApi {
   fadesScreen: boolean;
 }
 
-/** Outside a welcome: a ref that does nothing and a wordmark always shown, no screen faded. */
+/**
+ * Outside a welcome: a ref that does nothing, a wordmark always shown, and no
+ * screen faded in for its caller.
+ */
 const NO_WELCOME: WelcomeApi = {
   wordmarkRef: () => undefined,
   wordmarkHidden: false,
@@ -28,9 +37,10 @@ const NO_WELCOME: WelcomeApi = {
 export const WelcomeContext = createContext<WelcomeApi>(NO_WELCOME);
 
 /**
- * `{ wordmarkRef, wordmarkHidden, fadesScreen }` off the `WelcomeProvider`. Outside one
- * (the chrome mounted alone, in a test) it answers a no-op ref and `false`
- * twice, so the wordmark shows and every screen has its own fade: the welcome is an addition, never a requirement.
+ * `{ wordmarkRef, wordmarkHidden, fadesScreen }` off the `WelcomeProvider`.
+ * Outside one (the chrome mounted alone, in a test) it answers a no-op ref and
+ * `false` twice, so the wordmark shows and every screen has its own fade: the
+ * welcome is an addition, never a requirement.
  */
 export function useWelcome(): WelcomeApi {
   return useContext(WelcomeContext);

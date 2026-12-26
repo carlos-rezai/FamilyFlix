@@ -10,8 +10,8 @@ import { Menu } from '../Menu/Menu';
 export { MoreButton } from '../hungMenu.styles';
 
 /**
- * The row: a **Row card**, as the Episode row is, edged when it is the current one.
- * It stands above its neighbours until its menu's panel has gone.
+ * The row: a **Row card**, as the Episode row is, edged when it is the current
+ * one. It stands above its neighbours until its menu's panel has gone.
  */
 export const Root = styled.div<{ $current: boolean; $raised: boolean }>`
   position: relative;
