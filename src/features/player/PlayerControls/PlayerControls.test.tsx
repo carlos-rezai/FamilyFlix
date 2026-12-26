@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { act, render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { ThemeProvider } from 'styled-components';
 import { readFileSync } from 'node:fs';
 
@@ -16,6 +16,8 @@ import {
   normCss,
   resolvedStyle,
 } from '@/test-support/resolvedStyle/resolvedStyle';
+import { tickClock } from '@/test-support/tickClock/tickClock';
+import { EXIT_MS } from '@/hooks/useExit/useExit';
 
 /**
  * 10 — Video player, Phase 3 (issue #85).
@@ -1124,8 +1126,6 @@ describe('PlayerControls: the bottom bar’s layer', () => {
    * moment it closes, while its panel still folds back.
    */
   describe('while a menu leaves', () => {
-    const HOLD = parseFloat(theme.motion.durFast);
-    const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
     const bar = () =>
       layerOf(screen.getByRole('button', { name: 'Fullscreen' }));
 
@@ -1147,10 +1147,10 @@ describe('PlayerControls: the bottom bar’s layer', () => {
       update({ menuOpen: false });
       expect(bar()).toBe(raised);
 
-      wait(HOLD - 1);
+      tickClock(EXIT_MS - 1);
       expect(bar()).toBe(raised);
 
-      wait(1);
+      tickClock(1);
       expect(bar()).toBe(low);
     });
 
@@ -1158,11 +1158,11 @@ describe('PlayerControls: the bottom bar’s layer', () => {
       const { update } = renderControls({ menuOpen: true });
       const raised = bar();
       update({ menuOpen: false });
-      wait(HOLD - 1);
+      tickClock(EXIT_MS - 1);
       expect(bar()).toBe(raised);
 
       update({ menuOpen: true });
-      wait(HOLD);
+      tickClock(EXIT_MS);
 
       expect(bar()).toBe(raised);
     });

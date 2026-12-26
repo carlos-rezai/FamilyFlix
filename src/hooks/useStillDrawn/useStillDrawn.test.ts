@@ -1,12 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { act, renderHook } from '@testing-library/react';
+import { renderHook } from '@testing-library/react';
+import { tickClock } from '@/test-support/tickClock/tickClock';
 
 import { EXIT_MS } from '../useExit/useExit';
 import { useStillDrawn } from './useStillDrawn';
 
 /** 93, Motion, the refactor (issue #909): open, or closed and not yet gone. */
-
-const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -31,20 +30,20 @@ describe('useStillDrawn', () => {
     expect(result.current).toBe(true);
 
     rerender({ open: false });
-    wait(EXIT_MS - 1);
+    tickClock(EXIT_MS - 1);
     expect(result.current).toBe(true);
 
-    wait(1);
+    tickClock(1);
     expect(result.current).toBe(false);
   });
 
   it('stays true when opened again on the way out', () => {
     const { result, rerender } = renderDrawn(true);
     rerender({ open: false });
-    wait(EXIT_MS - 1);
+    tickClock(EXIT_MS - 1);
 
     rerender({ open: true });
-    wait(EXIT_MS);
+    tickClock(EXIT_MS);
 
     expect(result.current).toBe(true);
   });

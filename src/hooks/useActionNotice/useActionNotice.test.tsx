@@ -5,6 +5,7 @@ import { ThemeProvider } from 'styled-components';
 
 import { useActionNotice } from './useActionNotice';
 import { SnackbarProvider } from '@/App/SnackbarProvider/SnackbarProvider';
+import { EXIT_MS } from '@/hooks/useExit/useExit';
 import { theme } from '@/styles/theme';
 import { advanceClock } from '@/test-support/advanceClock/advanceClock';
 
@@ -14,9 +15,6 @@ import { advanceClock } from '@/test-support/advanceClock/advanceClock';
  * `useUndoNotice` is this hook called with _Undo_, and its own suite, unedited,
  * proves the rest through it.
  */
-
-/** A notice taken off is drawn for its **Exit** first (issue #906). */
-const HOLD = parseFloat(theme.motion.durFast);
 
 type ActionNotice = ReturnType<typeof useActionNotice>;
 
@@ -108,7 +106,7 @@ describe('useActionNotice', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Open' }));
 
     expect(onAction).toHaveBeenCalledTimes(1);
-    await advanceClock(HOLD);
+    await advanceClock(EXIT_MS);
     expect(isUp('Added.')).toBe(false);
     expect(vi.getTimerCount()).toBe(0);
   });
@@ -122,7 +120,7 @@ describe('useActionNotice', () => {
     expect(isUp('Added.')).toBe(true);
 
     await advanceClock(1);
-    await advanceClock(HOLD);
+    await advanceClock(EXIT_MS);
     expect(isUp('Added.')).toBe(false);
     expect(onAction).not.toHaveBeenCalled();
   });
@@ -135,7 +133,7 @@ describe('useActionNotice', () => {
 
     owners.retract('Open');
 
-    await advanceClock(HOLD);
+    await advanceClock(EXIT_MS);
     expect(isUp('First.')).toBe(false);
     expect(isUp('Second.')).toBe(false);
     expect(isUp('Removed.')).toBe(true);
@@ -146,7 +144,7 @@ describe('useActionNotice', () => {
     owners.raise('Open', 'Added.');
 
     owners.leave();
-    await advanceClock(HOLD);
+    await advanceClock(EXIT_MS);
     expect(isUp('Added.')).toBe(false);
 
     owners.raise('Open', 'Too late.');

@@ -6,6 +6,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { LibraryTree } from './LibraryTree';
 import { SnackbarProvider } from '@/App/SnackbarProvider/SnackbarProvider';
 import { DisplayPreferenceContext } from '@/App/useDisplayPreference/useDisplayPreference';
+import { EXIT_MS } from '@/hooks/useExit/useExit';
 import type { LibraryTree as LibraryTreeRead } from '@/types';
 import { theme } from '@/styles/theme';
 import { advanceClock } from '@/test-support/advanceClock/advanceClock';
@@ -20,7 +21,6 @@ import { makeLibraryMovie } from '@/test-support/makeLibraryTitle/makeLibraryTit
  * can be looked at while it runs.
  */
 
-const HOLD = parseFloat(theme.motion.durFast);
 const MOVIES = 'D:\\Movies';
 
 const HEAT = makeLibraryMovie({
@@ -124,7 +124,7 @@ describe('LibraryTree: its dialogs leave with their title', () => {
       expect(drawn()[0]).toContain(heading);
       expect(drawn()[0]).toContain(HEAT.path);
 
-      await advanceClock(HOLD);
+      await advanceClock(EXIT_MS);
       expect(drawn()).toEqual([]);
     }
   );
@@ -141,7 +141,7 @@ describe('LibraryTree: its dialogs leave with their title', () => {
       expect(drawn()).toHaveLength(1);
       expect(drawn()[0]).toContain(HEAT.path);
 
-      await advanceClock(HOLD);
+      await advanceClock(EXIT_MS);
       expect(drawn()).toEqual([]);
     }
   );
@@ -160,7 +160,7 @@ describe('LibraryTree: its dialogs leave with their title', () => {
       expect(drawn()[0]).toContain(COCO.path);
       expect(drawn()[0]).not.toContain(HEAT.path);
 
-      await advanceClock(HOLD);
+      await advanceClock(EXIT_MS);
       expect(screen.getByRole('dialog').textContent).toContain(COCO.path);
     }
   );

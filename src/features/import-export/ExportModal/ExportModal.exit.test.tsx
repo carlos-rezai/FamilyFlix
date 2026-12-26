@@ -12,6 +12,7 @@ import {
   okResponse,
 } from '@/test-support/fakeResponse/fakeResponse';
 import { resolvedStyle } from '@/test-support/resolvedStyle/resolvedStyle';
+import { EXIT_MS } from '@/hooks/useExit/useExit';
 
 /**
  * 93, Motion, Phase 6 (issue #904): the **Export dialog** changes its face by
@@ -19,8 +20,6 @@ import { resolvedStyle } from '@/test-support/resolvedStyle/resolvedStyle';
  * as Export ready, and the idle face with what was typed in it. The clock is
  * faked, so the Exit can be looked at while it runs.
  */
-
-const HOLD = parseFloat(theme.motion.durFast);
 
 const SUMMARY: ExportSummary = {
   movieCount: 3,
@@ -96,7 +95,7 @@ describe('ExportModal: leaving as the face it had', () => {
     expect(card().textContent).toBe(words);
     expect(resolvedStyle(card()).width).toBe(width);
 
-    await advanceClock(HOLD);
+    await advanceClock(EXIT_MS);
     expect(document.querySelector('[role="dialog"]')).toBeNull();
   });
 

@@ -1,7 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { ComponentProps } from 'react';
 import {
-  act,
   render,
   screen,
   fireEvent,
@@ -16,6 +15,8 @@ import {
   normCss,
   resolvedStyle,
 } from '@/test-support/resolvedStyle/resolvedStyle';
+import { tickClock } from '@/test-support/tickClock/tickClock';
+import { EXIT_MS } from '@/hooks/useExit/useExit';
 
 /**
  * 22 — Series (TV), Phase 3 (issue #193): `mol.EpisodeRow` 1:1.
@@ -663,8 +664,6 @@ describe('EpisodeRow: the Episode menu', () => {
  * its place above them until the panel has gone, and no longer.
  */
 describe('EpisodeRow: while its menu leaves', () => {
-  const HOLD = parseFloat(theme.motion.durFast);
-  const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
   const height = () => Number(resolvedStyle(row())['z-index'] ?? 0);
   /** Every panel drawn, a leaving one among them. */
   const panels = () => document.querySelectorAll('[role="menu"]').length;
@@ -690,10 +689,10 @@ describe('EpisodeRow: while its menu leaves', () => {
     toggle();
     expect([panels(), height()]).toEqual([1, raised]);
 
-    wait(HOLD - 1);
+    tickClock(EXIT_MS - 1);
     expect([panels(), height()]).toEqual([1, raised]);
 
-    wait(1);
+    tickClock(1);
     expect([panels(), height()]).toEqual([0, shut]);
   });
 
@@ -702,11 +701,11 @@ describe('EpisodeRow: while its menu leaves', () => {
     toggle();
     const raised = height();
     toggle();
-    wait(HOLD - 1);
+    tickClock(EXIT_MS - 1);
     expect(height()).toBe(raised);
 
     toggle();
-    wait(HOLD);
+    tickClock(EXIT_MS);
 
     expect([panels(), height()]).toEqual([1, raised]);
   });

@@ -1,13 +1,15 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { ThemeProvider } from 'styled-components';
 
 import { FilterDropdown, Menu, MenuItem, Modal } from '@/components';
+import { EXIT_MS } from '@/hooks/useExit/useExit';
 import { theme } from '@/styles/theme';
 import {
   normCss,
   resolvedStyle,
 } from '@/test-support/resolvedStyle/resolvedStyle';
+import { tickClock } from '@/test-support/tickClock/tickClock';
 
 /**
  * 93, Motion, Phase 7 (issue #905): the Menu's **Exit**. Closed, its panel is
@@ -15,10 +17,6 @@ import {
  * only a picture by then: inert, hidden from assistive technology, its focus
  * handed back and its caller told. Opened again, it is a new opening.
  */
-
-const HOLD = parseFloat(theme.motion.durFast);
-
-const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
 
 const onOpenChange = vi.fn<(open: boolean) => void>();
 const onBeneath = vi.fn<() => void>();
@@ -128,10 +126,10 @@ describe('Menu: how it leaves', () => {
   it('is drawn for durFast, then removed', () => {
     openAndClose();
 
-    wait(HOLD - 1);
+    tickClock(EXIT_MS - 1);
     expect(panels()).toHaveLength(1);
 
-    wait(1);
+    tickClock(1);
     expect(panels()).toHaveLength(0);
   });
 
@@ -139,7 +137,7 @@ describe('Menu: how it leaves', () => {
     const { unmount } = openAndClose();
     expect(panels()).toHaveLength(1);
     // jsdom's own, one per focus moved, run out first.
-    wait(0);
+    tickClock(0);
     expect(vi.getTimerCount()).toBe(1);
 
     unmount();
@@ -223,7 +221,7 @@ describe('Menu: leaving, only a picture', () => {
     expect(document.activeElement).toBe(trigger());
 
     // And tells nobody again when the picture goes.
-    wait(HOLD);
+    tickClock(EXIT_MS);
     expect(onOpenChange).toHaveBeenCalledTimes(2);
   });
 
@@ -232,7 +230,7 @@ describe('Menu: leaving, only a picture', () => {
     expect(panels()).toHaveLength(1);
     beneath().focus();
 
-    wait(HOLD);
+    tickClock(EXIT_MS);
 
     expect(panels()).toHaveLength(0);
     expect(document.activeElement).toBe(beneath());
@@ -323,7 +321,7 @@ describe('Menu: opened again during its Exit', () => {
     open();
     escape();
     rerender(<Host marked="Comedy" />);
-    wait(HOLD - 1);
+    tickClock(EXIT_MS - 1);
     const leaving = panel();
 
     open();
@@ -348,7 +346,7 @@ describe('Menu: opened again during its Exit', () => {
     expect(animationOf(panel())).toContain(
       normCss(`ffMenu ${theme.motion.durFast} ${theme.motion.easeOut}`)
     );
-    wait(HOLD);
+    tickClock(EXIT_MS);
     expect(screen.getByRole('menu')).toBe(panel());
   });
 });

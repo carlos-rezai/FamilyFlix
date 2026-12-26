@@ -14,6 +14,7 @@ import {
   type ContinueRemovalOptions,
 } from './useContinueRemoval';
 import { SnackbarProvider } from '@/App/SnackbarProvider/SnackbarProvider';
+import { EXIT_MS } from '@/hooks/useExit/useExit';
 import { theme } from '@/styles/theme';
 import type { ContinueCardMovie } from '@/types';
 import { advanceClock } from '@/test-support/advanceClock/advanceClock';
@@ -25,9 +26,6 @@ import { makeContinueCardMovie } from '@/test-support/makeContinueCardMovie/make
  * it last read, the save and the reload; the hook answers the cards still in
  * the row and raises its notices on the real **Snackbar stack**.
  */
-
-/** A notice taken off is drawn for its **Exit** first (issue #906). */
-const HOLD = parseFloat(theme.motion.durFast);
 
 const [A, B, C] = [
   { id: 'a', title: 'Alpha' },
@@ -326,7 +324,7 @@ describe('useContinueRemoval: the 7 seconds', () => {
     expect(notices()).toEqual([removedLine('Alpha'), removedLine('Bravo')]);
 
     await advanceClock(1);
-    await advanceClock(HOLD);
+    await advanceClock(EXIT_MS);
     expect(notices()).toEqual([removedLine('Bravo')]);
 
     await advanceClock(3_000);
@@ -345,7 +343,7 @@ describe('useContinueRemoval: the 7 seconds', () => {
 
     row.leave();
 
-    await advanceClock(HOLD);
+    await advanceClock(EXIT_MS);
     expect(notices()).toEqual([]);
     expect(vi.getTimerCount()).toBe(0);
   });

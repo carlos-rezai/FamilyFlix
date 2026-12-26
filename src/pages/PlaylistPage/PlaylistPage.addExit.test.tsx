@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 import PlaylistPage from './PlaylistPage';
 import { SnackbarProvider } from '@/App/SnackbarProvider/SnackbarProvider';
+import { EXIT_MS } from '@/hooks/useExit/useExit';
 import { theme } from '@/styles/theme';
 import { advanceClock } from '@/test-support/advanceClock/advanceClock';
 import { fakePlaylistsApi } from '@/test-support/fakePlaylistsApi/fakePlaylistsApi';
@@ -20,8 +21,6 @@ import { stubImage } from '@/test-support/stubImage/stubImage';
  * opened again meanwhile it is fresh: on _Movies_ with nothing searched. The
  * clock is faked, so the Exit can be looked at while it runs.
  */
-
-const HOLD = parseFloat(theme.motion.durFast);
 
 stubImage();
 
@@ -117,13 +116,13 @@ describe('PlaylistPage: the Add titles dialog leaves', () => {
     expect(cards()[0].textContent).toContain('Add titles to “Friday”');
     expect(cards()[0].querySelector('input')?.value).toBe('tide');
 
-    await advanceClock(HOLD);
+    await advanceClock(EXIT_MS);
     expect(cards()).toHaveLength(0);
   });
 
   it('and opened again meanwhile is on Movies, nothing searched, focus in it', async () => {
     await searchThenClose();
-    await advanceClock(HOLD - 1);
+    await advanceClock(EXIT_MS - 1);
     expect(cards()).toHaveLength(1);
 
     await openDialog();
@@ -134,7 +133,7 @@ describe('PlaylistPage: the Add titles dialog leaves', () => {
     expect(field().placeholder).toBe('Search your movies');
     expect(dialog().contains(document.activeElement)).toBe(true);
 
-    await advanceClock(HOLD);
+    await advanceClock(EXIT_MS);
     expect(dialog()).toBe(cards()[0]);
   });
 });

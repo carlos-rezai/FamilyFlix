@@ -1,7 +1,6 @@
 import type { ComponentProps } from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
-  act,
   cleanup,
   fireEvent,
   render,
@@ -19,6 +18,8 @@ import {
   normCss,
   resolvedStyle,
 } from '@/test-support/resolvedStyle/resolvedStyle';
+import { tickClock } from '@/test-support/tickClock/tickClock';
+import { EXIT_MS } from '@/hooks/useExit/useExit';
 
 /**
  * 89, Playlists, Phase 3 (issue #840): `mol.PlaylistItemRow`, one title of a
@@ -302,8 +303,6 @@ describe('PlaylistItemRow: hover, press and keyboard focus', () => {
  * its place above them until the panel has gone, and no longer.
  */
 describe('PlaylistItemRow: while its menu leaves', () => {
-  const HOLD = parseFloat(theme.motion.durFast);
-  const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
   const height = () => Number(resolvedStyle(row())['z-index'] ?? 0);
   /** Every panel drawn, a leaving one among them. */
   const panels = () => document.querySelectorAll('[role="menu"]').length;
@@ -331,10 +330,10 @@ describe('PlaylistItemRow: while its menu leaves', () => {
     toggle();
     expect([panels(), height()]).toEqual([1, raised]);
 
-    wait(HOLD - 1);
+    tickClock(EXIT_MS - 1);
     expect([panels(), height()]).toEqual([1, raised]);
 
-    wait(1);
+    tickClock(1);
     expect([panels(), height()]).toEqual([0, shut]);
   });
 
@@ -345,11 +344,11 @@ describe('PlaylistItemRow: while its menu leaves', () => {
     toggle();
     const raised = height();
     toggle();
-    wait(HOLD - 1);
+    tickClock(EXIT_MS - 1);
     expect(height()).toBe(raised);
 
     toggle();
-    wait(HOLD);
+    tickClock(EXIT_MS);
 
     expect([panels(), height()]).toEqual([1, raised]);
   });

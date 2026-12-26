@@ -6,6 +6,7 @@ import { ThemeProvider } from 'styled-components';
 import { useUndoNotice } from './useUndoNotice';
 import { SnackbarProvider } from '@/App/SnackbarProvider/SnackbarProvider';
 import { useSnackbar } from '@/App/useSnackbar/useSnackbar';
+import { EXIT_MS } from '@/hooks/useExit/useExit';
 import { theme } from '@/styles/theme';
 import { advanceClock } from '@/test-support/advanceClock/advanceClock';
 
@@ -14,9 +15,6 @@ import { advanceClock } from '@/test-support/advanceClock/advanceClock';
  * whichever of its ends comes first. The hook answers `raise` and `retract`;
  * its notices go up on the real **Snackbar stack**, which never times them.
  */
-
-/** A notice taken off is drawn for its **Exit** first (issue #906). */
-const HOLD = parseFloat(theme.motion.durFast);
 
 type UndoNotice = ReturnType<typeof useUndoNotice>;
 
@@ -120,7 +118,7 @@ describe('useUndoNotice', () => {
     fireEvent.click(onNotice('Marked.', 'Undo'));
 
     expect(onUndo).toHaveBeenCalledTimes(1);
-    await advanceClock(HOLD);
+    await advanceClock(EXIT_MS);
     expect(isUp('Marked.')).toBe(false);
     expect(vi.getTimerCount()).toBe(0);
   });
@@ -150,7 +148,7 @@ describe('useUndoNotice: the 7 seconds', () => {
     expect(isUp('Marked.')).toBe(true);
 
     await advanceClock(1);
-    await advanceClock(HOLD);
+    await advanceClock(EXIT_MS);
     expect(isUp('Marked.')).toBe(false);
     expect(onUndo).not.toHaveBeenCalled();
   });
@@ -162,7 +160,7 @@ describe('useUndoNotice: the 7 seconds', () => {
     owner.raise('Second.');
 
     await advanceClock(4_000);
-    await advanceClock(HOLD);
+    await advanceClock(EXIT_MS);
     expect(isUp('First.')).toBe(false);
     expect(isUp('Second.')).toBe(true);
 
@@ -180,7 +178,7 @@ describe('useUndoNotice: retract', () => {
 
     owner.retract();
 
-    await advanceClock(HOLD);
+    await advanceClock(EXIT_MS);
     expect(isUp('First.')).toBe(false);
     expect(isUp('Second.')).toBe(false);
     expect(onUndo).not.toHaveBeenCalled();
@@ -194,7 +192,7 @@ describe('useUndoNotice: retract', () => {
 
     owner.retract();
 
-    await advanceClock(HOLD);
+    await advanceClock(EXIT_MS);
     expect(isUp('Marked.')).toBe(false);
     expect(isUp('Someone else’s.')).toBe(true);
   });
@@ -218,7 +216,7 @@ describe('useUndoNotice: retract', () => {
     expect(isUp('Second.')).toBe(true);
 
     await advanceClock(1);
-    await advanceClock(HOLD);
+    await advanceClock(EXIT_MS);
     expect(isUp('Second.')).toBe(false);
   });
 });
@@ -232,7 +230,7 @@ describe('useUndoNotice: once unmounted', () => {
 
     owner.leave();
 
-    await advanceClock(HOLD);
+    await advanceClock(EXIT_MS);
     expect(isUp('First.')).toBe(false);
     expect(isUp('Second.')).toBe(false);
     expect(isUp('Someone else’s.')).toBe(true);

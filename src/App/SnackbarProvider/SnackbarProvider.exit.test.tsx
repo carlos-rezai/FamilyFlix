@@ -7,12 +7,14 @@ import {
   useSnackbar,
   type SnackbarNotice,
 } from '@/App/useSnackbar/useSnackbar';
+import { EXIT_MS } from '@/hooks/useExit/useExit';
 import { theme } from '@/styles/theme';
 import {
   normCss,
   resolvedStyle,
 } from '@/test-support/resolvedStyle/resolvedStyle';
 import { snackbarStack } from '@/test-support/snackbarStack/snackbarStack';
+import { tickClock } from '@/test-support/tickClock/tickClock';
 
 /**
  * 93, Motion, Phase 8 (issue #906): a snackbar's **Exit**. Taken off, however
@@ -21,7 +23,6 @@ import { snackbarStack } from '@/test-support/snackbarStack/snackbarStack';
  * and a second dismissal ignored.
  */
 
-const HOLD = parseFloat(theme.motion.durFast);
 const LIFETIME = 5_000;
 
 const onUndo = vi.fn<() => void>();
@@ -59,7 +60,6 @@ function raise(notice: SnackbarNotice): number {
 }
 
 const dismiss = (id: number) => act(() => api.dismiss(id));
-const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
 
 /** Every card drawn, oldest first, a leaving one among them. */
 const cards = () =>
@@ -98,7 +98,7 @@ function animationOf(element: HTMLElement) {
 
 /** Each way a message goes: raise it, then send it off. */
 const WAYS: [string, SnackbarNotice, (id: number) => void][] = [
-  ['its time up', PLAIN, () => wait(LIFETIME)],
+  ['its time up', PLAIN, () => tickClock(LIFETIME)],
   ['its ✕', PLAIN, () => fireEvent.click(button('Saved.', 'Dismiss'))],
   ['its action', REMOVED, () => fireEvent.click(button('Removed.', 'Undo'))],
   ['its caller', PLAIN, (id) => dismiss(id)],
@@ -134,9 +134,9 @@ describe('SnackbarProvider: how a message leaves', () => {
       expect(animation).toMatch(/\b(forwards|both)\b/);
       expect(isPicture(arrived)).toBe(true);
 
-      wait(HOLD - 1);
+      tickClock(EXIT_MS - 1);
       expect(cards()).toHaveLength(1);
-      wait(1);
+      tickClock(1);
       expect(cards()).toHaveLength(0);
     }
   );
@@ -187,7 +187,7 @@ describe('SnackbarProvider: leaving, only a picture', () => {
     expect(undo.isConnected).toBe(true);
 
     fireEvent.click(undo);
-    wait(HOLD);
+    tickClock(EXIT_MS);
     expect(onUndo).toHaveBeenCalledTimes(1);
   });
 
@@ -199,7 +199,7 @@ describe('SnackbarProvider: leaving, only a picture', () => {
     takeOff(raise(REMOVED));
 
     fireEvent.click(button('Removed.', 'Undo'));
-    wait(HOLD);
+    tickClock(EXIT_MS);
 
     expect(onUndo).not.toHaveBeenCalled();
   });
@@ -211,13 +211,13 @@ describe('SnackbarProvider: leaving, only a picture', () => {
       const id = raise(notice);
       takeOff(id);
 
-      wait(HOLD - 1);
+      tickClock(EXIT_MS - 1);
       dismiss(id);
       fireEvent.click(button(notice.message, 'Dismiss'));
       expect(cards()).toHaveLength(1);
       expect(vi.getTimerCount()).toBe(1);
 
-      wait(1);
+      tickClock(1);
       expect(cards()).toHaveLength(0);
       expect(vi.getTimerCount()).toBe(0);
     }
@@ -250,7 +250,7 @@ describe('SnackbarProvider: leaving, only a picture', () => {
     expect(isPicture(card('Saved.'))).toBe(true);
     expect(document.activeElement).toBe(elsewhere);
 
-    wait(HOLD);
+    tickClock(EXIT_MS);
     expect(document.activeElement).toBe(elsewhere);
   });
 });
@@ -268,7 +268,7 @@ describe('SnackbarProvider: the messages around a leaving one', () => {
     expect(messages()).toEqual(['First.', 'Second.', 'Third.']);
     expect(cards().map(isPicture)).toEqual([false, true, false]);
 
-    wait(HOLD);
+    tickClock(EXIT_MS);
     expect(messages()).toEqual(['First.', 'Third.']);
     expect(cards()[0]).toBe(first);
     expect(cards()[1]).toBe(third);
@@ -278,7 +278,7 @@ describe('SnackbarProvider: the messages around a leaving one', () => {
     renderStack();
     raise(REMOVED);
     dismiss(raise(PLAIN));
-    wait(HOLD - 1);
+    tickClock(EXIT_MS - 1);
 
     raise(saying('Added.'));
 
@@ -288,11 +288,11 @@ describe('SnackbarProvider: the messages around a leaving one', () => {
       normCss(`ffSnackIn ${theme.motion.durSlow} ${theme.motion.easeOut}`)
     );
 
-    wait(1);
+    tickClock(1);
     expect(messages()).toEqual(['Removed.', 'Added.']);
-    wait(LIFETIME - 2);
+    tickClock(LIFETIME - 2);
     expect(isPicture(card('Added.'))).toBe(false);
-    wait(1);
+    tickClock(1);
     expect(isPicture(card('Added.'))).toBe(true);
   });
 
@@ -302,12 +302,12 @@ describe('SnackbarProvider: the messages around a leaving one', () => {
     const second = raise(saying('Second.'));
 
     dismiss(first);
-    wait(HOLD / 2);
+    tickClock(EXIT_MS / 2);
     dismiss(second);
 
-    wait(HOLD / 2);
+    tickClock(EXIT_MS / 2);
     expect(messages()).toEqual(['Second.']);
-    wait(HOLD / 2);
+    tickClock(EXIT_MS / 2);
     expect(messages()).toEqual([]);
   });
 });

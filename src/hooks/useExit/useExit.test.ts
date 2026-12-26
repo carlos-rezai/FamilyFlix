@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { act, renderHook } from '@testing-library/react';
+import { renderHook } from '@testing-library/react';
 
 import { useExit } from './useExit';
 import { motion } from '@/tokens';
+import { tickClock } from '@/test-support/tickClock/tickClock';
 
 /**
  * 93, Motion, Phase 6 (issue #904): what is closed is still drawn for its
@@ -21,8 +22,6 @@ function renderExit(initial: string | null) {
     initialProps: { value: initial },
   });
 }
-
-const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -45,7 +44,7 @@ describe('useExit: with nothing leaving', () => {
     const { result } = renderExit('Heat');
     expect(result.current).toEqual({ shown: 'Heat', leaving: false });
 
-    wait(HOLD * 10);
+    tickClock(HOLD * 10);
     expect(result.current).toEqual({ shown: 'Heat', leaving: false });
   });
 
@@ -66,20 +65,20 @@ describe('useExit: leaving', () => {
     rerender({ value: null });
     expect(result.current).toEqual({ shown: 'Coco', leaving: true });
 
-    wait(HOLD - 1);
+    tickClock(HOLD - 1);
     expect(result.current).toEqual({ shown: 'Coco', leaving: true });
 
-    wait(1);
+    tickClock(1);
     expect(result.current).toEqual(NOTHING);
   });
 
   it('is not held longer by a render on the way', () => {
     const { result, rerender } = renderExit('Heat');
     rerender({ value: null });
-    wait(HOLD - 1);
+    tickClock(HOLD - 1);
 
     rerender({ value: null });
-    wait(1);
+    tickClock(1);
 
     expect(result.current).toEqual(NOTHING);
   });
@@ -97,13 +96,13 @@ describe('useExit: leaving', () => {
     (next) => {
       const { result, rerender } = renderExit('Heat');
       rerender({ value: null });
-      wait(HOLD - 1);
+      tickClock(HOLD - 1);
 
       rerender({ value: next });
       expect(result.current).toEqual({ shown: next, leaving: false });
 
       // The first Exit's end is not this value's.
-      wait(HOLD);
+      tickClock(HOLD);
       expect(result.current).toEqual({ shown: next, leaving: false });
     }
   );
@@ -111,14 +110,14 @@ describe('useExit: leaving', () => {
   it('gives a second Exit its whole time', () => {
     const { result, rerender } = renderExit('Heat');
     rerender({ value: null });
-    wait(HOLD - 1);
+    tickClock(HOLD - 1);
     rerender({ value: 'Coco' });
 
     rerender({ value: null });
-    wait(HOLD - 1);
+    tickClock(HOLD - 1);
     expect(result.current).toEqual({ shown: 'Coco', leaving: true });
 
-    wait(1);
+    tickClock(1);
     expect(result.current).toEqual(NOTHING);
   });
 
