@@ -9,6 +9,9 @@
 // presses must work from the row alone, there as after any run that replaced
 // the importer's own.
 //
+// Phase 9 (issue #920): a cancelled run is never stored, and one the app was
+// closed on leaves no cancelled face behind.
+//
 // The runs are real, over sandboxed Library folders; TMDB is scripted.
 
 import {
@@ -55,7 +58,10 @@ import {
 import { heldCopy } from '../../test-support/heldCopy/heldCopy';
 import { idleFrameFill } from '../../test-support/idleFrameFill/idleFrameFill';
 import { idleLayoutFill } from '../../test-support/idleLayoutFill/idleLayoutFill';
-import { libraryFixture } from '../../test-support/libraryFixture/libraryFixture';
+import {
+  LIBRARY_FIXTURE,
+  libraryFixture,
+} from '../../test-support/libraryFixture/libraryFixture';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
 import { unfittedArt } from '../../test-support/unfittedArt/unfittedArt';
 import type { CurrentSync, SyncProblem } from '@/types';
@@ -444,6 +450,70 @@ describe('createSync: the Last sync, kept', () => {
 
     expect(storedRows(world)).toBe(0);
     expect(restarted(world).sync.last()).toBeNull();
+  });
+});
+
+/** A film whose poster an import can be held at. */
+function putPostered(folder: string, name: string): void {
+  putFilm(folder, name);
+  cpSync(
+    join(LIBRARY_FIXTURE, 'root', 'Amelie (2001)', 'Images', 'poster.png'),
+    join(folder, name, 'Images', 'poster.png')
+  );
+}
+
+describe('createSync: a run that never finished', () => {
+  it('leaves the last review as it was, pressed as ever, after a restart too', async () => {
+    const hold = heldCopy('poster.png');
+    const { world, folder, run } = await fullReview(hold.seam);
+    putPostered(folder.path, 'Sundial (1977)');
+    await world.sync.start({ source: 'folders' });
+    await hold.reached;
+    const cancelled = world.sync.cancel();
+    hold.release();
+    await cancelled;
+
+    expect(world.sync.current()).toMatchObject({
+      phase: 'cancelled',
+      cancelledIn: 'first',
+    });
+    expect(world.sync.last()).toEqual(run);
+    expect(world.sync.takeOutMissing(missing(world, 'movieId'))).toBe(true);
+    // The press is the review's: the cancelled run stands beside it.
+    expect(world.sync.current()?.phase).toBe('cancelled');
+    const left = lastOf(world);
+    expect(left.problems).toHaveLength(run.problems.length - 1);
+
+    const again = restarted(world);
+    expect(again.sync.current()).toBeNull();
+    expect(again.sync.last()).toEqual(left);
+  });
+
+  it('keeps what it added when the app is closed on it, with no run to show', async () => {
+    const hold = heldCopy('poster.png');
+    const world = freshWorld(hold.seam);
+    putFilm(listFolder(world).path, 'Heat (1995)');
+    const finishedRun = await syncOnce(world.sync);
+    const through = listFolder(world, 'Through');
+    putFilm(through.path, 'Ronin (1998)');
+    const cut = listFolder(world, 'Cut short');
+    putPostered(cut.path, 'Sundial (1977)');
+    await world.sync.start({ source: 'folders' });
+    await hold.reached;
+
+    const quitting = quit(world);
+    hold.release();
+    await quitting;
+    const again = restarted(world);
+
+    expect(again.sync.current()).toBeNull();
+    expect(again.sync.last()).toEqual(finishedRun);
+    expect(filmsOf(again)).toEqual(['Heat', 'Ronin']);
+    const stamps = new Map(
+      again.storage.libraryFolders().map(({ id, scannedAt }) => [id, scannedAt])
+    );
+    expect(stamps.get(through.id)).not.toBeNull();
+    expect(stamps.get(cut.id)).toBeNull();
   });
 });
 

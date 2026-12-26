@@ -344,6 +344,37 @@ describe('the busy sentence names the run that is live', () => {
   });
 });
 
+describe('POST /api/sync/current/cancel', () => {
+  it('answers 204, the run cancelled until the next start and never the last', async () => {
+    const tmdb = fakeTmdb();
+    const api = freshApi(undefined, undefined, tmdb);
+    api.storage.setTmdbKey(TMDB_KEY);
+    api.storage.addLibraryFolder(api.films);
+    const held = tmdb.hold('searchMovie');
+    await startSync(api);
+    await held.reached;
+
+    const cancelled = post(api, '/sync/current/cancel');
+    held.release();
+    expect((await cancelled).status).toBe(204);
+
+    expect(await read(api, '/sync/current')).toMatchObject({
+      phase: 'cancelled',
+      cancelledIn: 'second',
+    });
+    expect(await read(api, '/sync/last')).toBeNull();
+    expect((await startSync(api)).status).toBe(201);
+    await untilSynced(api);
+  });
+
+  it('answers 204 with no run to cancel', async () => {
+    const api = freshApi();
+
+    expect((await post(api, '/sync/current/cancel')).status).toBe(204);
+    expect(await read(api, '/sync/current')).toBeNull();
+  });
+});
+
 describe('POST /api/import/current/cancel during a sync', () => {
   it('ends the sync too, so another can start', async () => {
     const hold = heldCopy('poster.png');
@@ -356,7 +387,10 @@ describe('POST /api/import/current/cancel during a sync', () => {
     hold.release();
     expect((await cancelled).status).toBe(204);
 
-    expect(await read(api, '/sync/current')).toBeNull();
+    expect(await read(api, '/sync/current')).toMatchObject({
+      phase: 'cancelled',
+      cancelledIn: 'first',
+    });
     expect(await read(api, '/sync/last')).toBeNull();
     expect((await startSync(api)).status).toBe(201);
     await untilSynced(api);

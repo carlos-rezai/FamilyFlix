@@ -49,9 +49,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-/** What the provider holds, as a consumer reads it, and its start. */
+/** What the provider holds, as a consumer reads it, its start and cancel. */
 function Consumer() {
-  const { current, last, loading, start } = useSync();
+  const { current, last, loading, start, cancel } = useSync();
   return (
     <>
       <p data-testid="current">
@@ -63,6 +63,9 @@ function Consumer() {
         onClick={() => void start({ source: 'folders' }).catch(() => undefined)}
       >
         start
+      </button>
+      <button type="button" onClick={() => void cancel()}>
+        cancel
       </button>
     </>
   );
@@ -207,6 +210,38 @@ describe('SyncProvider: reading the run', () => {
     await advanceClock(A_WHILE);
 
     expect(api.reads()).toBe(reads);
+  });
+});
+
+describe('SyncProvider: a cancel', () => {
+  const pressCancel = async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'cancel' }));
+    await advanceClock(0);
+  };
+
+  it('holds the cancelled run at once, the last one as it was, and says nothing', async () => {
+    serve({ current: LIVE, last: makeFinishedSync({ id: 'yesterday' }) });
+    await open('/');
+
+    await pressCancel();
+
+    expect(held()).toBe('cancelled');
+    expect(screen.getByTestId('last').textContent).toBe('yesterday');
+    const reads = api.reads();
+    await advanceClock(A_WHILE);
+    expect(api.reads()).toBe(reads);
+    expect(views()).toHaveLength(0);
+  });
+
+  it('holds the run as finished when it ended before the cancel reached it', async () => {
+    serve({ current: LIVE, last: makeFinishedSync({ id: 'yesterday' }) });
+    await open('/sync');
+    api.state.current = makeFinishedSync({ id: 'today' });
+
+    await pressCancel();
+
+    expect(held()).toBe('finished');
+    expect(screen.getByTestId('last').textContent).toBe('today');
   });
 });
 

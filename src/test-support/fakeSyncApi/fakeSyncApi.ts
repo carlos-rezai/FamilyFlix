@@ -19,6 +19,8 @@ export interface FakeSyncState {
   next: CurrentSync | null;
   /** When set, what `POST /api/sync` answers instead of a run. */
   refusal: { status: number; error: string } | null;
+  /** When set, what a cancel answers, the run going on. */
+  cancelRefusal: { status: number; error: string } | null;
   /** When set, what a press on a **Problem** answers, settling nothing. */
   pressRefusal: { status: number; error: string } | null;
   /** When set, a press on a **Problem** is answered only once it resolves. */
@@ -40,7 +42,8 @@ const refused = ({ status, error }: { status: number; error: string }) =>
 
 /**
  * The sync's routes over a state the test moves by hand: a press starts
- * `next`, and a finished `current` is the `last` one too. A press on a
+ * `next`, a cancel stops a live `current` where it is, and a finished one is
+ * the `last` one too. A press on a
  * **Problem** settles it: the bulk ones answer the run, the others `204`,
  * a resolve the title it added, and a search the Problem as it now stands. Any other path answers from
  * `wire`, and one that is not there is refused, as a server that can't be
@@ -55,6 +58,7 @@ export function fakeSyncApi(
     last: null,
     next: null,
     refusal: null,
+    cancelRefusal: null,
     pressRefusal: null,
     pressHeld: null,
     details: {},
@@ -134,6 +138,20 @@ export function fakeSyncApi(
       }
       state.current = state.next;
       return createdResponse(state.current);
+    }
+    if (path === '/api/sync/current/cancel' && method === 'POST') {
+      if (state.cancelRefusal !== null) {
+        return refused(state.cancelRefusal);
+      }
+      const { current } = state;
+      if (current?.phase === 'first' || current?.phase === 'second') {
+        state.current = {
+          ...current,
+          phase: 'cancelled',
+          cancelledIn: current.phase,
+        };
+      }
+      return noContentResponse();
     }
     if (path.startsWith(PROBLEMS) && method === 'GET') {
       const id = decodeURIComponent(path.slice(PROBLEMS.length));

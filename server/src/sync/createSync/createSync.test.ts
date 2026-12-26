@@ -20,6 +20,11 @@
 // match, or `none`; `pickMatch` and `searchMatch` settle them from what the
 // Problem holds.
 //
+// Phase 9 (issue #920): a cancel leaves the run as `cancelled`, naming the stage
+// it stopped, until the next start. Imports go folder by folder, each folder
+// stamped, and its sheet's hash recorded, as its last title settles, so the
+// next sync picks up exactly what was left.
+//
 // The runs are real: the film fixture and small shows in sandboxed Library
 // folders, a real library, a real importer, a real `Media`.
 
@@ -27,6 +32,7 @@ import {
   cpSync,
   existsSync,
   mkdirSync,
+  readFileSync,
   readdirSync,
   renameSync,
   rmSync,
@@ -45,6 +51,7 @@ import {
   type Importer,
   type ReviewOutcome,
 } from '../../import-export/createImporter/createImporter';
+import { sheetHashOf } from '../../import-export/sheetHashOf/sheetHashOf';
 import type { LibraryStorage } from '../../library';
 import { createMedia, type Media } from '../../media/createMedia/createMedia';
 import { createPlayback } from '../../playback/createPlayback/createPlayback';
@@ -68,7 +75,10 @@ import { idleFrameFill } from '../../test-support/idleFrameFill/idleFrameFill';
 import { idleLayoutFill } from '../../test-support/idleLayoutFill/idleLayoutFill';
 import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrarySheet';
 import { newMovie } from '../../test-support/newMovie/newMovie';
-import { libraryFixture } from '../../test-support/libraryFixture/libraryFixture';
+import {
+  LIBRARY_FIXTURE,
+  libraryFixture,
+} from '../../test-support/libraryFixture/libraryFixture';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
 import { unfittedArt } from '../../test-support/unfittedArt/unfittedArt';
 import { ENRICH_FIELDS, type CurrentSync, type ImportRun } from '@/types';
@@ -531,13 +541,18 @@ describe('createSync.cancel', () => {
     const hold = heldCopy('poster.png');
     const box = sandbox(hold.seam);
     listFilms(box);
-    await started(box.sync);
+    const { id } = await started(box.sync);
     await hold.reached;
 
     const stopped = box.sync.cancel();
+    // At once, the title in flight still being rolled back.
+    const cancelled = { id, phase: 'cancelled', cancelledIn: 'first' };
+    expect(box.sync.current()).toMatchObject(cancelled);
+    expect(box.sync.running()).toBe(false);
     hold.release();
     await stopped;
 
+    expect(box.sync.current()).toMatchObject(cancelled);
     expect(titlesOf(box.storage)).not.toContain('Amelie');
     expect(existsSync(join(box.media, 'amelie-2001'))).toBe(false);
     // A cancelled run never becomes the Last sync.
@@ -550,6 +565,126 @@ describe('createSync.cancel', () => {
     const { sync } = sandbox();
 
     await expect(sync.cancel()).resolves.toBeUndefined();
+  });
+});
+
+/**
+ * A listed Library folder of films, each with a poster to hold its import at,
+ * and a sheet of the maintainer's own that gives each its director.
+ */
+function listSheeted(box: Box, name: string, films: [string, string][]) {
+  const path = join(box.disk, name);
+  mkdirSync(join(path, '_meta'), { recursive: true });
+  for (const [title, year] of films) {
+    const folder = join(path, `${title} (${year})`);
+    mkdirSync(folder);
+    cpSync(FIXTURE_VIDEO, join(folder, `${title}.mp4`));
+    cpSync(
+      join(LIBRARY_FIXTURE, 'root', AMELIE, 'Images', 'poster.png'),
+      join(folder, 'Images', 'poster.png')
+    );
+  }
+  writeFileSync(
+    join(path, '_meta', 'familyflix-library.csv'),
+    [
+      'Type,Folder,Title,Year,Director',
+      ...films.map(
+        ([title, year]) =>
+          `Movie,${title} (${year}),${title},${year},${title} Hand`
+      ),
+    ].join('\n')
+  );
+  return box.storage.addLibraryFolder(path);
+}
+
+/** Whether a folder is stamped, and whether its sheet's hash is recorded. */
+function recordOf(
+  { storage }: Box,
+  { id, path }: { id: string; path: string }
+) {
+  const sheet = join(path, '_meta', 'familyflix-library.csv');
+  const listed = storage.libraryFolders().find((folder) => folder.id === id);
+  return {
+    stamped: typeof listed?.scannedAt === 'string',
+    hashed: storage.sheetHash(id) === sheetHashOf(readFileSync(sheet)),
+  };
+}
+
+const RECORDED = { stamped: true, hashed: true };
+const UNRECORDED = { stamped: false, hashed: false };
+
+describe('createSync.cancel: folder by folder', () => {
+  it.each([
+    ['between two folders', 'Heat (1995)', ['Arrival', 'Collateral']],
+    [
+      'inside the second one',
+      'Ronin (1998)',
+      ['Arrival', 'Collateral', 'Heat'],
+    ],
+  ])(
+    'records a folder with its last title, and leaves the rest to the next sync: %s',
+    async (_where, heldAt, kept) => {
+      const hold = heldCopy(join(heldAt, 'Images', 'poster.png'));
+      const box = sandbox(hold.seam);
+      const first = listSheeted(box, 'First', [
+        ['Arrival', '2016'],
+        ['Collateral', '2004'],
+      ]);
+      const second = listSheeted(box, 'Second', [
+        ['Heat', '1995'],
+        ['Ronin', '1998'],
+      ]);
+      await started(box.sync);
+      await hold.reached;
+      // Its last title is in, and the next folder's still to come.
+      expect(recordOf(box, first)).toEqual(RECORDED);
+
+      const stopped = box.sync.cancel();
+      hold.release();
+      await stopped;
+
+      expect(titlesOf(box.storage)).toEqual(kept);
+      expect(recordOf(box, first)).toEqual(RECORDED);
+      expect(recordOf(box, second)).toEqual(UNRECORDED);
+
+      const next = await syncOnce(box.sync);
+
+      expect(next).toMatchObject({ added: 4 - kept.length, raised: 0 });
+      expect(titlesOf(box.storage)).toEqual([
+        'Arrival',
+        'Collateral',
+        'Heat',
+        'Ronin',
+      ]);
+      expect(filmNamed(box.storage, 'Ronin').director).toBe('Ronin Hand');
+      expect(recordOf(box, second)).toEqual(RECORDED);
+    }
+  );
+
+  it('finishes a folder, its films and its shows, before the next', async () => {
+    const hold = heldCopy(join('Heat (1995)', 'Images', 'poster.png'));
+    const box = sandbox(hold.seam);
+    const first = listShows(box);
+    listSheeted(box, 'Second', [['Heat', '1995']]);
+    await started(box.sync);
+    await hold.reached;
+
+    const stopped = box.sync.cancel();
+    hold.release();
+    await stopped;
+
+    expect(
+      box.storage.getSeriesHome().series.map(({ title }) => title)
+    ).toEqual(['Tidewater']);
+    expect(titlesOf(box.storage)).toEqual([]);
+    expect(
+      box.storage
+        .libraryFolders()
+        .map(({ id, scannedAt }) => [id === first.id, scannedAt !== null])
+    ).toEqual([
+      [true, true],
+      [false, false],
+    ]);
   });
 });
 
@@ -753,13 +888,17 @@ describe('createSync: details for what it added', () => {
     const stopped = box.sync.cancel().then(() => {
       settled = true;
     });
-    expect(box.sync.current()).toBeNull();
+    expect(box.sync.current()).toMatchObject({
+      phase: 'cancelled',
+      cancelledIn: 'second',
+    });
     await nextLook();
     // An **Ordered shutdown** closes the database next, so it is waited for.
     expect(settled).toBe(false);
     first.release();
     await stopped;
 
+    expect(box.sync.current()?.phase).toBe('cancelled');
     expect(askedFor(box.tmdb)).toHaveLength(1);
     expect(titlesOf(box.storage)).toEqual(['Amelie', 'Die Hard']);
     expect(box.sync.last()).toBeNull();

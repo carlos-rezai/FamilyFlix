@@ -5,6 +5,7 @@ import { ThemeProvider } from 'styled-components';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 import { SyncRun } from './SyncRun';
+import { SyncStatus } from '../SyncStatus/SyncStatus';
 import { SnackbarProvider } from '@/App/SnackbarProvider/SnackbarProvider';
 import { SyncProvider } from '@/App/SyncProvider/SyncProvider';
 import { GlobalStyle } from '@/styles/GlobalStyle';
@@ -36,7 +37,7 @@ import { visibleLabel } from '@/test-support/visibleLabel/visibleLabel';
  * once the videos are counted, the folder being read and the time elapsed.
  * Done: what was added, how many folders were checked, and any that couldn't
  * be reached. With no run it draws the **Last sync**, and with neither it goes
- * to Settings. No _Cancel_ yet.
+ * to Settings.
  *
  * Phase 5 (issue #915): the step line and the second stage, and the quiet note
  * saying why details are, or were, skipped, with _Add a key_ once it is over.
@@ -47,6 +48,7 @@ import { visibleLabel } from '@/test-support/visibleLabel/visibleLabel';
  * and back is `App.syncResolve.test`'s.
  * Phase 7 (issue #918): the second section, _Matches on TMDB_: a card for each
  * match of a `several`, and _Search by title_ on a `none`.
+ * Phase 9 (issue #920): _Cancel_, and the cancelled face, in each stage's words.
  * Reduced motion stopping its loader is `GlobalStyle.test`'s one rule.
  */
 
@@ -76,7 +78,15 @@ async function open(entries = ['/settings', '/sync']) {
           <SyncProvider>
             <Routes>
               <Route path="/" element={<p>the home</p>} />
-              <Route path="/settings" element={<p>the settings</p>} />
+              <Route
+                path="/settings"
+                element={
+                  <>
+                    <p>the settings</p>
+                    <SyncStatus />
+                  </>
+                }
+              />
               <Route path="/sync" element={<SyncRun />} />
             </Routes>
             <LocationProbe />
@@ -146,7 +156,7 @@ describe('SyncRun: running', () => {
     expect(screen.getByText(/^Elapsed 1:1[4-6]$/)).toBeDefined();
   });
 
-  it('says it can be left, and has no Cancel', async () => {
+  it('says it can be left, beside its Cancel', async () => {
     serve({ current: COUNTED });
 
     await open();
@@ -154,7 +164,7 @@ describe('SyncRun: running', () => {
     expect(
       screen.getByText('You can leave this screen. The sync keeps going.')
     ).toBeDefined();
-    expect(screen.queryByRole('button', { name: /cancel/i })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDefined();
   });
 
   it('announces the count politely, from a region there before it', async () => {
@@ -203,6 +213,138 @@ describe('SyncRun: running', () => {
 
     expect(screen.queryByRole('progressbar')).toBeNull();
     expect(screen.getByText('4 titles added')).toBeDefined();
+  });
+});
+
+const cancelledIn = (stage: 'first' | 'second') =>
+  makeCurrentSync({ phase: 'cancelled', cancelledIn: stage });
+
+/** The face's own way back, after the header's of the same name. */
+const backButton = () =>
+  screen.getAllByRole('button', { name: 'Back to Settings' })[1];
+
+/** The controls Tab reaches in turn, each wearing the focus ring. */
+async function tabbed(
+  keyboard: ReturnType<typeof user>,
+  count: number
+): Promise<(string | null)[]> {
+  const reached: (string | null)[] = [];
+  for (let step = 0; step < count; step += 1) {
+    await keyboard.tab();
+    const focused = document.activeElement as HTMLElement;
+    reached.push(focused.getAttribute('aria-label') ?? focused.textContent);
+    expect(
+      resolvedStyle(focused, { focusVisible: true })['box-shadow']
+    ).toContain('0 0 0 3px');
+  }
+  return reached;
+}
+
+describe('SyncRun: cancelled', () => {
+  it.each([
+    [
+      'first',
+      'The folders checked so far were kept. Press Sync library to start again.',
+    ],
+    [
+      'second',
+      'The new titles are in your library, some without their details. Fetch them from Manage library.',
+    ],
+  ] as const)(
+    'stops the %s stage from Cancel, and says what was kept',
+    async (phase, words) => {
+      serve({ current: { ...COUNTED, phase } });
+      await open();
+
+      await press('Cancel');
+      await advanceClock(0);
+
+      const headline = screen.getByText('Sync cancelled');
+      expect(headline.closest('[role="status"]')).not.toBeNull();
+      expect(screen.getByText(words)).toBeDefined();
+      expect(screen.queryByRole('progressbar')).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
+      expect(
+        screen.getByRole('button', { name: 'Sync library' })
+      ).toBeDefined();
+    }
+  );
+
+  it('announces a cancel that was refused, the run still going', async () => {
+    const error = 'Could not cancel the sync. Try again.';
+    serve({ current: COUNTED, cancelRefusal: { status: 500, error } });
+    await open();
+
+    await press('Cancel');
+    await advanceClock(0);
+
+    expect(screen.getByRole('alert').textContent).toBe(error);
+    expect(bar()).toBeDefined();
+  });
+
+  it('starts again from Sync library, where it stands', async () => {
+    serve({ current: cancelledIn('first'), next: { ...COUNTED, id: 'next' } });
+    await open();
+
+    await press('Sync library');
+    await advanceClock(1_000);
+
+    expect(api.starts()).toEqual([{ source: 'folders' }]);
+    expect(screen.queryByText('Sync cancelled')).toBeNull();
+    expect(bar()).toBeDefined();
+    expect(pathname()).toBe('/sync');
+  });
+
+  it('announces a start that was refused, the face staying', async () => {
+    const error = 'Add a folder first.';
+    serve({
+      current: cancelledIn('first'),
+      refusal: { status: 400, error },
+    });
+    await open();
+
+    await press('Sync library');
+    await advanceClock(1_000);
+
+    expect(screen.getByRole('alert').textContent).toBe(error);
+    expect(screen.getByText('Sync cancelled')).toBeDefined();
+  });
+
+  it('leaves the last review to be opened from Settings', async () => {
+    serve({
+      current: cancelledIn('second'),
+      last: makeFinishedSync({ raised: 1, problems: [LOOSE] }),
+    });
+    await open();
+    // Opened again before the next start, it is still the cancelled face.
+    expect(screen.getByText('Sync cancelled')).toBeDefined();
+
+    await user().click(backButton());
+    expect(pathname()).toBe('/settings');
+    await press('1 needs attention');
+
+    expect(pathname()).toBe('/sync');
+    expect(screen.queryByText('Sync cancelled')).toBeNull();
+    expect(inFolders()).toBeDefined();
+  });
+
+  it('is worked by keyboard alone, the focus ring on every control', async () => {
+    serve({ current: COUNTED });
+    await open();
+    const keyboard = user();
+
+    expect(await tabbed(keyboard, 2)).toEqual(['Back to Settings', 'Cancel']);
+    await keyboard.keyboard('{Enter}');
+    await advanceClock(0);
+    expect(screen.getByText('Sync cancelled')).toBeDefined();
+    screen.getAllByRole('button', { name: 'Back to Settings' })[0].focus();
+
+    expect(await tabbed(keyboard, 2)).toEqual([
+      'Sync library',
+      'Back to Settings',
+    ]);
+    await keyboard.keyboard('{Enter}');
+    expect(pathname()).toBe('/settings');
   });
 });
 
