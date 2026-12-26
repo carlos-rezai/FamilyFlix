@@ -1,11 +1,11 @@
-import styled, { css } from 'styled-components';
+import styled from 'styled-components';
 
 import { Artwork } from '@/primitives';
 import {
   cardArt,
   cardFrame,
-  cardFrameRest,
   cardRoot,
+  cardStill,
 } from '@/styles/interactionStates/interactionStates';
 import { PosterCollage } from '../PosterCollage/PosterCollage';
 
@@ -24,16 +24,6 @@ export const Root = styled.div<{ $editing: boolean }>`
   ${cardRoot}
 `;
 
-/**
- * The tile while its row is edited: the Card's rest and nothing more. The hover
- * is left out rather than only starved of the pointer, because hovering
- * _Remove_, which takes one, is also a hover on the tile around it.
- */
-const inert = css`
-  pointer-events: none;
-  ${cardFrameRest}
-`;
-
 export const Tile = styled.div<{ $editing: boolean }>`
   position: relative;
   width: 100%;
@@ -42,7 +32,7 @@ export const Tile = styled.div<{ $editing: boolean }>`
   overflow: hidden;
   border: 1px solid ${({ theme }) => theme.colors.borderSoft};
 
-  ${({ $editing }) => ($editing ? inert : cardFrame(Root))}
+  ${({ $editing }) => ($editing ? cardStill : cardFrame(Root))}
 `;
 
 export const Scrim = styled.div`

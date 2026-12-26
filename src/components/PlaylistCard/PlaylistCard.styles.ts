@@ -1,10 +1,10 @@
-import styled, { css } from 'styled-components';
+import styled from 'styled-components';
 
 import {
   cardArt,
   cardFrame,
-  cardFrameRest,
   cardRoot,
+  cardStill,
 } from '@/styles/interactionStates/interactionStates';
 import { PosterCollage } from '../PosterCollage/PosterCollage';
 
@@ -18,12 +18,6 @@ export const Root = styled.div<{ $editing: boolean }>`
   ${cardRoot}
 `;
 
-/** The frame in the edit mode: the Card's rest, and it stands still. */
-const inert = css`
-  pointer-events: none;
-  ${cardFrameRest}
-`;
-
 /** The Poster card's 2:3 frame. */
 export const Frame = styled.div<{ $editing: boolean }>`
   position: relative;
@@ -34,7 +28,7 @@ export const Frame = styled.div<{ $editing: boolean }>`
   background: ${({ theme }) => theme.colors.surface2};
   border: 1px solid ${({ theme }) => theme.colors.borderSoft};
 
-  ${({ $editing }) => ($editing ? inert : cardFrame(Root))}
+  ${({ $editing }) => ($editing ? cardStill : cardFrame(Root))}
 `;
 
 /** The collage, zoomed whole as the card's art. */

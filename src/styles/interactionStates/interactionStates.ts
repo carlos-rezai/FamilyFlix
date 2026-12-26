@@ -119,12 +119,11 @@ export const cardRoot = css`
 `;
 
 /**
- * A card's frame at rest, its sheen unlit. Alone, it is the frame of a card in
- * an edit mode, which stands still while its round buttons answer. Its
- * `scale(1)` draws nothing: a transform that came with the hover would cost the
- * same layout as the root's layer.
+ * A card's frame at rest, its sheen unlit. Its `scale(1)` draws nothing: a
+ * transform that came with the hover would cost the same layout as the root's
+ * layer.
  */
-export const cardFrameRest = css`
+const cardFrameRest = css`
   transform: scale(1);
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
   transition:
@@ -184,6 +183,17 @@ export const cardFrame = (root: CardRoot) => css`
       transition-duration: ${({ theme }) => theme.motion.durInstant};
     }
   }
+`;
+
+/**
+ * The frame of a card in an edit mode (`.ff-card--still`): it stands still, and
+ * takes no pointer, while its round button answers. In place of `cardFrame`,
+ * whose hover is left out rather than only starved of the pointer: hovering the
+ * button, which takes one, is also a hover on the card around it.
+ */
+export const cardStill = css`
+  pointer-events: none;
+  ${cardFrameRest}
 `;
 
 /**
