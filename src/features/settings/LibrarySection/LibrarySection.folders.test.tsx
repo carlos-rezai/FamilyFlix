@@ -34,6 +34,7 @@ import {
 } from '@/test-support/makeCurrentSync/makeCurrentSync';
 import { makeLibraryFolder } from '@/test-support/makeLibraryFolder/makeLibraryFolder';
 import { resolvedStyle } from '@/test-support/resolvedStyle/resolvedStyle';
+import { visibleLabel } from '@/test-support/visibleLabel/visibleLabel';
 import type { LibraryFolderView } from '@/types';
 
 /**
@@ -281,6 +282,32 @@ describe('Linked folders: adding one', () => {
   });
 });
 
+describe('Linked folders: in a browser', () => {
+  it('draws no Browse…, only the field and Add folder', async () => {
+    open({});
+
+    expect(
+      await screen.findByRole('button', { name: 'Add folder' })
+    ).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Browse…' })).toBeNull();
+  });
+});
+
+describe('Linked folders: a refused add put right', () => {
+  it('lets its sentence go as the path is typed again', async () => {
+    const error = 'No folder at that path.';
+    open({ addRefusal: { status: 400, error } });
+    fireEvent.change(await field(), { target: { value: 'Q:\\Gone' } });
+    await press('Add folder');
+    await screen.findByRole('alert');
+
+    fireEvent.change(await field(), { target: { value: 'Q:\\Films' } });
+
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByText('Adding a folder starts a sync.')).toBeDefined();
+  });
+});
+
 describe('Linked folders: removing one', () => {
   it('takes a folder no title plays from off the list', async () => {
     open({ folders: [folder()] });
@@ -372,7 +399,7 @@ describe('Linked folders: by keyboard, and from elsewhere', () => {
     await userEvent.tab();
     while (document.activeElement !== document.body) {
       const at = document.activeElement as HTMLElement;
-      reached.push(at.getAttribute('aria-label') ?? at.textContent);
+      reached.push(at.getAttribute('aria-label') ?? visibleLabel(at));
       if (at.tagName === 'BUTTON') {
         expect(
           resolvedStyle(at, { focusVisible: true })['box-shadow']

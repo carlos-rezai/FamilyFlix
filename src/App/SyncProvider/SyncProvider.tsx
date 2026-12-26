@@ -30,6 +30,9 @@ const POLL_INTERVAL_MS = 500;
 /** The run's own screen, where its end is seen and needs no notice. */
 const SYNC_PATH = '/sync';
 
+/** The hub the run's screen steps back onto when it was opened from there. */
+const SETTINGS_PATH = '/settings';
+
 /** The notice's sentence: what the run came to, and what is left to settle. */
 const noticeOf = (run: CurrentSync): string =>
   run.added > 0 && run.raised > 0
@@ -102,7 +105,13 @@ export function SyncProvider({ children }: SyncProviderProps) {
       notice.current = notify({
         variant: run.raised > 0 ? 'info' : 'success',
         message: noticeOf(run),
-        action: { label: 'View', onClick: () => navigate(SYNC_PATH) },
+        action: {
+          label: 'View',
+          onClick: () =>
+            navigate(SYNC_PATH, {
+              state: { fromSettings: at.current === SETTINGS_PATH },
+            }),
+        },
       });
     },
     [navigate, notify]

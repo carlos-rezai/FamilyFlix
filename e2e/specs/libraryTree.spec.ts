@@ -1,14 +1,14 @@
 import type { Locator, Page } from '@playwright/test';
 
 import { test, expect } from '../test-support/appTest/appTest';
-import { linkAndScan } from '../test-support/linkAndScan/linkAndScan';
+import { syncLibrary } from '../test-support/syncLibrary/syncLibrary';
 import { waitOutIntro } from '../test-support/waitOutIntro/waitOutIntro';
 
 /**
  * The **Library tree**'s navigation table (design log 85, the handoff's
- * README): every way out of Manage library, and out of the peek on Library
- * folders, comes Back to the tree as it was left. No TMDB origin is given,
- * so no Sync reaches anything online; each one is left before it starts.
+ * README): every way out of Manage library comes Back to the tree as it was
+ * left. No TMDB origin is given, so no Sync reaches anything online; each one
+ * is left before it starts.
  */
 
 /** A root row of the tree: a Library folder, by its path. */
@@ -60,7 +60,10 @@ test('every Back of the navigation table finds the tree as left', async ({
   const { movies, series } = sandbox.libraryFolders;
 
   await waitOutIntro(window);
-  await linkAndScan(window, electronApp, [movies, series]);
+  await syncLibrary(window, {
+    added: 4,
+    link: { electronApp, folders: [movies, series] },
+  });
 
   // Manage library: every root shut on arrival, then Movies opened.
   await openManageLibrary(window);
@@ -83,10 +86,10 @@ test('every Back of the navigation table finds the tree as left', async ({
   await back(window);
   await expectAsLeft(window, movies, series);
 
-  // Library folders, from the toolbar; Back.
+  // Library folders, from the toolbar, opens Settings where they are; Back.
   await window.getByRole('button', { name: 'Library folders' }).click();
   await expect(
-    window.getByRole('heading', { name: 'Library folders' })
+    window.getByRole('region', { name: 'Linked folders' })
   ).toBeVisible();
   await back(window);
   await expectAsLeft(window, movies, series);
@@ -111,24 +114,4 @@ test('every Back of the navigation table finds the tree as left', async ({
       .getByRole('region', { name: 'Selection' })
       .getByText('1 title picked')
   ).toBeVisible();
-
-  // The peek on Library folders: open Series, press Tidewater, its page; Back.
-  await back(window);
-  await window.getByRole('button', { name: /Manage library/ }).click();
-  await window.getByRole('button', { name: /^Library folders/ }).click();
-  await expect(
-    window.getByText('Titles in these folders', { exact: true })
-  ).toBeVisible();
-  await root(window, series).getByText(series).click();
-  await titleRow(window, 'Tidewater').getByText('Tidewater').first().click();
-  await expect(
-    window.getByRole('heading', { level: 1, name: 'Tidewater' })
-  ).toBeVisible();
-  await back(window);
-  await expect(
-    window.getByText('Titles in these folders', { exact: true })
-  ).toBeVisible();
-  await expect(root(window, series)).toHaveAttribute('aria-expanded', 'true');
-  await expect(titleRow(window, 'Tidewater')).toBeVisible();
-  await expect(root(window, movies)).toHaveAttribute('aria-expanded', 'false');
 });

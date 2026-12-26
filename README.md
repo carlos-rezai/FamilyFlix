@@ -23,7 +23,7 @@ FamilyFlix is a desktop app for Windows and Linux (an AppImage, run on a Steam D
 
 Download the latest [Release](https://github.com/carlos-rezai/FamilyFlix/releases/latest).
 
-**Windows:** run `FamilyFlix-Setup-<version>.exe`. It is unsigned, so SmartScreen stops it once: _More info → Run anyway_. It installs for the current user with no other prompt and opens FamilyFlix. Then add your collection: Settings → Library folders. The library lives in `%APPDATA%\FamilyFlix\` and survives an uninstall.
+**Windows:** run `FamilyFlix-Setup-<version>.exe`. It is unsigned, so SmartScreen stops it once: _More info → Run anyway_. It installs for the current user with no other prompt and opens FamilyFlix. Then add your collection: Settings → Linked folders. The library lives in `%APPDATA%\FamilyFlix\` and survives an uninstall.
 
 **Steam Deck (SteamOS):** in Desktop Mode, download `FamilyFlix-x86_64.AppImage`. No helper app (AppImageLauncher, Gear Lever) is needed.
 

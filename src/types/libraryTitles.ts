@@ -110,10 +110,10 @@ export interface TitlePick {
 
 /**
  * Which **Tree mode** a host draws the **Library tree** in: `manage` on Manage
- * library, `pick` where titles are picked, `peek` on Library folders,
- * `playlist` in the **Add titles dialog**.
+ * library, `pick` where titles are picked, `playlist` in the **Add titles
+ * dialog**.
  */
-export type TreeMode = 'manage' | 'pick' | 'peek' | 'playlist';
+export type TreeMode = 'manage' | 'pick' | 'playlist';
 
 /** One file row under a Title folder in the **Library tree**. */
 export interface TreeFile {

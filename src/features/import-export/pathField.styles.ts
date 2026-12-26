@@ -2,8 +2,8 @@ import styled from 'styled-components';
 
 /**
  * The path field's furniture: the row a typed path sits in and the one line a
- * refused path is answered with. The **Library folders page**'s add row and
- * the **Export dialog**'s _Save to_ both draw with it.
+ * refused path is answered with. Import setup's folder add row and the
+ * **Export dialog**'s _Save to_ both draw with it.
  *
  * This is the feature's furniture rather than either organism's, on
  * `movie-form/filesCard.styles.ts`' precedent: both blocks were written twice,

@@ -20,8 +20,7 @@ import {
  * new movies and series in your library folders._; a sheet run keeps the
  * existing _Import library_ and its lede.
  *
- * The seam is `fetch` and the router: the run is already there on arrival, as
- * it is after _Scan new folders_ or _Scan all folders_ pushes `/import`.
+ * The seam is `fetch` and the router: the run is already there on arrival.
  */
 
 type FetchFn = (
@@ -63,7 +62,7 @@ function serve(run: ImportRun) {
 }
 
 function renderFlow() {
-  const history = ['/', '/settings', '/settings/folders', '/import'];
+  const history = ['/', '/settings', '/import'];
   return render(
     <MemoryRouter initialEntries={history} initialIndex={history.length - 1}>
       <ThemeProvider theme={theme}>

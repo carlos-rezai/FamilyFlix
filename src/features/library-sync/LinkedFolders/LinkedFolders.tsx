@@ -127,6 +127,7 @@ export function LinkedFolders({
         )}
         <Button
           label="Add folder"
+          busyLabel="Adding…"
           variant={typed.trim() === '' ? 'secondary' : 'primary'}
           busy={adding}
           onClick={() => void submit()}

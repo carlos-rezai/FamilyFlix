@@ -50,7 +50,7 @@ export class SyncRunningError extends Error {
 /** What a start came to. */
 export type StartSyncOutcome =
   | { kind: 'started'; run: CurrentSync }
-  /** A sync, a **Folder scan** or an import is live. */
+  /** A sync or an import is live. */
   | { kind: 'busy' }
   /** No **Library folder** is listed. */
   | { kind: 'no-folders' };
@@ -84,7 +84,7 @@ export interface Sync {
    * FamilyFlix it was in, or `null`.
    */
   last(): CurrentSync | null;
-  /** Whether a run is live, a Folder scan's or an import's included. */
+  /** Whether a run is live, an import's included. */
   running(): boolean;
   /**
    * Stop the live sync: it is `cancelled` at once, every title already added
@@ -144,7 +144,7 @@ export interface SyncDeps {
     | 'keepLastSync'
     | 'dropLastSync'
   >;
-  /** The one importer, so a sync, a Folder scan and an import never overlap. */
+  /** The one importer, so a sync and an import never overlap. */
   importer: Pick<
     Importer,
     | 'scan'

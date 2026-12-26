@@ -3,9 +3,9 @@ import { join } from 'node:path';
 import type { Locator, Page } from '@playwright/test';
 
 import { test, expect } from '../test-support/appTest/appTest';
-import { linkAndScan } from '../test-support/linkAndScan/linkAndScan';
 import { writePlayableClip } from '../test-support/mediaWriters/mediaWriters';
 import { seenPlayingThenPaused } from '../test-support/seenPlayingThenPaused/seenPlayingThenPaused';
+import { syncLibrary } from '../test-support/syncLibrary/syncLibrary';
 import { waitOutIntro } from '../test-support/waitOutIntro/waitOutIntro';
 
 const previousEpisode = (window: Page): Locator =>
@@ -38,7 +38,10 @@ test('Next and Previous walk the show and one Back leaves it', async ({
   }
 
   await waitOutIntro(window);
-  await linkAndScan(window, electronApp, [series]);
+  await syncLibrary(window, {
+    added: 2,
+    link: { electronApp, folders: [series] },
+  });
 
   // The Series tab, the show, its season.
   await window.getByRole('button', { name: 'Series', exact: true }).click();

@@ -4,10 +4,11 @@
 //
 // - `POST /api/sync { source: 'folders' }`: `201` with the first snapshot,
 //   `400` with no folder listed or a source it doesn't know, `409` while a
-//   sync, an old scan or an old import runs;
+//   sync or an import runs;
 // - `GET /api/sync/current` and `GET /api/sync/last`: `200`, the run or `null`;
-// - the old scan and the old import answer `409` during a sync, and so does
-//   `POST /api/reset`, which erases nothing.
+// - an import answers `409` during a sync, and so does `POST /api/reset`,
+//   which erases nothing;
+// - the old Folder scan's route is gone (issue #922).
 //
 // - the presses on a run's Problems, under `/api/sync/problems/` (issue
 //   #916): `dismiss` and `import-guessed` answer the run, the others `204`,
@@ -307,8 +308,7 @@ describe('GET /api/sync/current and /api/sync/last', () => {
 describe('one run at a time, whichever way it was started', () => {
   it.each([
     ['a sync', startSync],
-    ['an old scan', startScan],
-    ['an old import', startImport],
+    ['an import', startImport],
   ])('refuses %s during a sync with 409', async (_name, start) => {
     const hold = heldCopy('poster.png');
     const api = freshApi(hold.seam);
@@ -323,14 +323,11 @@ describe('one run at a time, whichever way it was started', () => {
     expect(await read(api, '/sync/current')).toMatchObject({ added: 2 });
   });
 
-  it.each([
-    ['an old scan', startScan],
-    ['an old import', startImport],
-  ])('refuses a sync during %s with 409', async (_name, start) => {
+  it('refuses a sync during an import with 409', async () => {
     const hold = heldCopy('poster.png');
     const api = freshApi(hold.seam);
     api.storage.addLibraryFolder(api.films);
-    expect((await start(api)).status).toBe(201);
+    expect((await startImport(api)).status).toBe(201);
     await hold.reached;
 
     await expectRefused(await startSync(api), 409);
@@ -342,11 +339,10 @@ describe('one run at a time, whichever way it was started', () => {
 });
 
 describe('the busy sentence names the run that is live', () => {
-  const STARTS = [startSync, startScan, startImport];
+  const STARTS = [startSync, startImport];
 
   it.each([
     ['A sync is already running.', startSync],
-    ['A folder scan is already running.', startScan],
     ['An import is already running.', startImport],
   ])('%s', async (error, live) => {
     const hold = heldCopy('poster.png');
@@ -455,7 +451,7 @@ describe('while a sync fetches details, its walk through', () => {
     await held.reached;
     expect(await read(api, '/sync/current')).toMatchObject({ phase: 'second' });
 
-    for (const start of [startSync, startScan, startImport]) {
+    for (const start of [startSync, startImport]) {
       const refused = await start(api);
       expect(refused.status).toBe(409);
       expect(await refused.json()).toEqual({

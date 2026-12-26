@@ -17,7 +17,7 @@ import { enrichPath, pickOf } from '@/utils';
  * TMDB_ the **Enrichment flow** **Started on arrival** with `from=manage`, no
  * title page between; the **Bulk bar**'s _Sync with TMDB_ the flow on _Pick
  * titles_, the **Pick** handed over as location state, nothing started;
- * _Library folders_ the **Library folders page**.
+ * _Library folders_ Settings, where the **Linked folders** are.
  */
 export function ManageLibrary() {
   const goBack = useGoBack('/settings');
@@ -39,7 +39,7 @@ export function ManageLibrary() {
             state: pickOf(titles),
           })
         }
-        onOpenFolders={() => navigate('/settings/folders')}
+        onOpenFolders={() => navigate('/settings')}
       />
     </>
   );

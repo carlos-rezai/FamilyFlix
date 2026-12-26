@@ -128,8 +128,8 @@ async function start(): Promise<Started> {
     createEnrichment({ storage, client: tmdb, media, playback, layoutFill });
   const enrichment = enrichmentOf();
 
-  // The **Library sync**, over the one importer: a sync, a Folder scan and an
-  // import are never two at once. Its enrichment is its own, so a Fetch
+  // The **Library sync**, over the one importer: a sync and an import are
+  // never two at once. Its enrichment is its own, so a Fetch
   // details can run beside it.
   const sync = createSync({ storage, importer, enrichment: enrichmentOf() });
 

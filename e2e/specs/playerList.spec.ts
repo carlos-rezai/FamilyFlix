@@ -3,9 +3,9 @@ import { join } from 'node:path';
 import type { Locator, Page } from '@playwright/test';
 
 import { test, expect } from '../test-support/appTest/appTest';
-import { linkAndScan } from '../test-support/linkAndScan/linkAndScan';
 import { writePlayableClip } from '../test-support/mediaWriters/mediaWriters';
 import { seenPlayingThenPaused } from '../test-support/seenPlayingThenPaused/seenPlayingThenPaused';
+import { syncLibrary } from '../test-support/syncLibrary/syncLibrary';
 import { waitOutIntro } from '../test-support/waitOutIntro/waitOutIntro';
 
 /** The playlist the second test makes: Die Hard, then the whole of Tidewater. */
@@ -51,7 +51,10 @@ test('an episode is chosen from the list and one Back leaves it', async ({
   }
 
   await waitOutIntro(window);
-  await linkAndScan(window, electronApp, [series]);
+  await syncLibrary(window, {
+    added: 2,
+    link: { electronApp, folders: [series] },
+  });
 
   await button(window, 'Series').click();
   await button(window, 'Tidewater').first().click();
@@ -100,7 +103,10 @@ test('a playlist goes from its film to its last episode', async ({
   }
 
   await waitOutIntro(window);
-  await linkAndScan(window, electronApp, [movies, series]);
+  await syncLibrary(window, {
+    added: 4,
+    link: { electronApp, folders: [movies, series] },
+  });
 
   // Made from the film's page, then the whole show from its own.
   await button(window, 'Die Hard').first().click();

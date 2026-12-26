@@ -42,7 +42,6 @@ import {
   LIBRARY_SHEET,
   type LibrarySheet,
 } from '../createLibrarySheet/createLibrarySheet';
-import { foldersToScan } from '../foldersToScan/foldersToScan';
 import { readSheet } from '../readSheet/readSheet';
 import type { ImportRun, Movie } from '@/types';
 
@@ -252,23 +251,6 @@ describe('createImporter.scan: a Foreign sheet', () => {
 
     expect(readFileSync(sheetOf(root)).equals(again)).toBe(true);
     expect(here.storage.sheetHash(folder.id)).toBe(hashOf(foreign));
-  });
-
-  it('is neither read nor recorded by Scan new folders', async () => {
-    const { dir, root, here, folder, own, foreign, heartHeat } =
-      await toppedUpDrive();
-    await heartHeat();
-    const kids = join(dir, 'Kids');
-    layFilm(kids, 'Up (2009)');
-    here.storage.addLibraryFolder(kids);
-
-    await scanned(here, foldersToScan(here.storage.libraryFolders(), 'new'));
-    await finish(here);
-
-    expect(filmTitled(here, 'Up')).not.toBeNull();
-    expect(filmTitled(here, 'Ronin')).toBeNull();
-    expect(here.storage.sheetHash(folder.id)).toBe(hashOf(own));
-    expect(readFileSync(sheetOf(root)).equals(foreign)).toBe(true);
   });
 });
 

@@ -4,9 +4,8 @@ import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 
 import { test, expect } from '../test-support/appTest/appTest';
-import { linkAndScan } from '../test-support/linkAndScan/linkAndScan';
 import { writePlayableClip } from '../test-support/mediaWriters/mediaWriters';
-import { scanAllFolders } from '../test-support/scanAllFolders/scanAllFolders';
+import { syncLibrary } from '../test-support/syncLibrary/syncLibrary';
 import { waitOutIntro } from '../test-support/waitOutIntro/waitOutIntro';
 
 /** Past the 1.5 seconds a page waits before it asks for its clip. */
@@ -61,7 +60,10 @@ test('a film’s page plays its clip twice over the still, until switched off', 
     )
   );
   await waitOutIntro(window);
-  await linkAndScan(window, electronApp, [sandbox.libraryFolders.movies]);
+  await syncLibrary(window, {
+    added: 2,
+    link: { electronApp, folders: [sandbox.libraryFolders.movies] },
+  });
 
   // Off until it is turned on, and then the clip is made with nothing pressed.
   expect(await clipsIn(FAMILYFLIX_MEDIA_PATH)).toEqual([]);
@@ -74,10 +76,7 @@ test('a film’s page plays its clip twice over the still, until switched off', 
   const heat = join(sandbox.libraryFolders.movies, 'Heat (1995)');
   await mkdir(heat);
   await writePlayableClip(FAMILYFLIX_FFMPEG_PATH, join(heat, 'heat.mp4'));
-  await scanAllFolders(window);
-  await window
-    .getByRole('button', { name: 'Finish and go to library' })
-    .click();
+  await syncLibrary(window, { added: 1 });
   await expect
     .poll(() => clipsIn(FAMILYFLIX_MEDIA_PATH), { timeout: 30_000 })
     .toHaveLength(2);

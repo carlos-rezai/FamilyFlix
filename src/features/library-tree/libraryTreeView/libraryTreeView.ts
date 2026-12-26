@@ -415,7 +415,7 @@ export function treeRows(
           level: 2,
           text: folder.scanned
             ? 'Nothing in this folder.'
-            : 'Nothing yet. Scan new folders on Library folders to read it.',
+            : 'Nothing yet. Press Sync library in Settings to read it.',
         },
       ];
     }

@@ -26,8 +26,6 @@ export interface LibraryTreeProps {
   onSyncMany?: (titles: LibraryTitle[]) => void;
   /** The toolbar's _Library folders_, `manage` mode's. */
   onOpenFolders?: () => void;
-  /** A Title folder's press, `peek` mode's: the host opens its page. */
-  onOpenTitle?: (title: LibraryTitle) => void;
   /** Above 0, the tree scrolls within this many pixels. */
   height?: number;
   /** The **Pick** its host holds, `pick` and `playlist` modes': the ticks. */
@@ -57,9 +55,8 @@ const named = (titles: readonly LibraryTitle[]) =>
  * dialog** and _Delete…_ the **Delete dialog**. **Select** ticks Library folder
  * and Title folder rows; once one title is picked the **Bulk bar** opens the
  * same two dialogs over the **Pick**. A write that lands closes its dialog with
- * its `success` notice; a refused one leaves it open, live. In `peek` mode it
- * is read-only: a Title folder row is a leaf whose press hands its title to
- * `onOpenTitle`; with a `height` it scrolls within it. In `pick` mode every row
+ * its `success` notice; a refused one leaves it open, live. With a `height` it
+ * scrolls within it. In `pick` mode every row
  * ticks from arrival over the `pick` its host holds, each change handed to
  * `onPick`; the bar only counts the Pick. `playlist` mode is `pick`, but a
  * Title folder row is a leaf whose press ticks it, those of `inPlaylist` read
@@ -73,7 +70,6 @@ export function LibraryTree({
   onSync,
   onSyncMany,
   onOpenFolders,
-  onOpenTitle,
   height = 0,
   pick,
   inPlaylist = NO_PICK,
@@ -119,12 +115,7 @@ export function LibraryTree({
   const doom = useExit(doomed);
   const { tmdbRatings } = useDisplayPreference();
   // What a Title folder's press does where it is a leaf, opening nothing.
-  const pressTitle =
-    mode === 'peek'
-      ? (title: LibraryTitle) => onOpenTitle?.(title)
-      : mode === 'playlist'
-        ? tickTitle
-        : undefined;
+  const pressTitle = mode === 'playlist' ? tickTitle : undefined;
   // → opens no leaf, as its press doesn't.
   const keyToggle = (key: string) => {
     if (

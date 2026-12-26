@@ -3,8 +3,8 @@ import { join } from 'node:path';
 import type { Locator, Page } from '@playwright/test';
 
 import { test, expect } from '../test-support/appTest/appTest';
-import { linkAndScan } from '../test-support/linkAndScan/linkAndScan';
 import { writePlayableClip } from '../test-support/mediaWriters/mediaWriters';
+import { syncLibrary } from '../test-support/syncLibrary/syncLibrary';
 import { waitOutIntro } from '../test-support/waitOutIntro/waitOutIntro';
 
 /** The playlist the spec makes: Amelie, then Tidewater's Season 1. */
@@ -91,7 +91,10 @@ test('a playlist is made, played round, removed, deleted and undone', async ({
   }
 
   await waitOutIntro(window);
-  await linkAndScan(window, electronApp, [movies, series]);
+  await syncLibrary(window, {
+    added: 4,
+    link: { electronApp, folders: [movies, series] },
+  });
 
   // Made from the film's page, holding it, and the page stays.
   await button(window, 'Amelie').first().click();

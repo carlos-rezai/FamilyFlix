@@ -74,7 +74,7 @@ export interface TreeRowProps {
   /** The row's tick pressed. */
   onTick?: () => void;
   /**
-   * `peek` and `playlist` modes': a Title folder row is a leaf, no chevron,
+   * `playlist` mode's: a Title folder row is a leaf, no chevron,
    * whose press hands its title here instead of opening it.
    */
   onPressTitle?: (title: LibraryTitle) => void;
@@ -104,8 +104,8 @@ export interface TitleMenu {
  * episodes; a file row, its icon what it is on disk; _Show 50 more_ with _N
  * left_; or a note. A Title folder row in `manage` mode ends in its ⋯: _Edit
  * details_, _Sync with TMDB_, _Clear details_ (disabled at _No details_), then,
- * below a divider, _Delete…_, each with its hint. In `peek` and `playlist`
- * modes a Title folder row is a leaf, its chevron's place kept, whose press
+ * below a divider, _Delete…_, each with its hint. In `playlist`
+ * mode a Title folder row is a leaf, its chevron's place kept, whose press
  * hands its title to `onPressTitle`. Under **Select** a Library folder or Title
  * folder row opens on its tick, in the Tab order only beside the row's own
  * press.

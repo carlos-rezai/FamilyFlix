@@ -4,8 +4,8 @@ import { join } from 'node:path';
 import type { Locator, Page } from '@playwright/test';
 
 import { test, expect } from '../test-support/appTest/appTest';
-import { linkAndScan } from '../test-support/linkAndScan/linkAndScan';
 import { writePlayableClip } from '../test-support/mediaWriters/mediaWriters';
+import { syncLibrary } from '../test-support/syncLibrary/syncLibrary';
 import { waitOutIntro } from '../test-support/waitOutIntro/waitOutIntro';
 
 const TIDEWATER = 'Tidewater (2018)';
@@ -80,7 +80,10 @@ test('a mark over two seasons is undone, and a season reset', async ({
   );
 
   await waitOutIntro(window);
-  await linkAndScan(window, electronApp, [series]);
+  await syncLibrary(window, {
+    added: 2,
+    link: { electronApp, folders: [series] },
+  });
 
   // The Series tab, the show, its second season: part-way into S02E01.
   await window.getByRole('button', { name: 'Series', exact: true }).click();

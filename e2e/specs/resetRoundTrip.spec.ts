@@ -7,16 +7,15 @@ import {
   knowsTheLibrary,
   TIDEWATER_ID,
 } from '../test-support/knowsTheLibrary/knowsTheLibrary';
-import { linkAndScan } from '../test-support/linkAndScan/linkAndScan';
 import { tinyJpeg } from '../test-support/mediaWriters/mediaWriters';
 import { posterCard } from '../test-support/posterCard/posterCard';
-import { syncTheLibrary } from '../test-support/syncTheLibrary/syncTheLibrary';
+import { syncLibrary } from '../test-support/syncLibrary/syncLibrary';
 import { waitOutIntro } from '../test-support/waitOutIntro/waitOutIntro';
 
 /**
- * The **Reset round trip** through the window: a library Synced against the
- * Fake TMDB server, Tidewater's Decision settled, a Factory reset, the
- * Library folders linked and scanned again from their **Library sheets**.
+ * The **Reset round trip** through the window: a library synced against the
+ * Fake TMDB server, Tidewater's match settled, a Factory reset, the
+ * Library folders linked and synced again from their **Library sheets**.
  * Every title comes back with its poster, and Tidewater its Season poster.
  */
 test('a Synced library comes back whole after a Factory reset', async ({
@@ -36,12 +35,12 @@ test('a Synced library comes back whole after a Factory reset', async ({
     const { electronApp, window } = await launch({ tmdbOrigin: server.origin });
     await waitOutIntro(window);
 
-    await linkAndScan(window, electronApp, [movies, series]);
+    const link = { electronApp, folders: [movies, series] };
+    await syncLibrary(window, { added: 4, link, withDetails: true });
     await expect(posterCard(window, 'Die Hard')).toBeVisible();
 
-    await syncTheLibrary(window);
-
-    // Done goes back to Settings; a Factory reset there, onto a Fresh home.
+    // A Factory reset in Settings, onto a Fresh home.
+    await window.getByRole('button', { name: 'Settings' }).click();
     await expect(
       window.getByRole('heading', { level: 1, name: 'Settings' })
     ).toBeVisible();
@@ -50,7 +49,7 @@ test('a Synced library comes back whole after a Factory reset', async ({
     await expect(window.getByText('Your library is empty')).toBeVisible();
 
     // The same folders linked again; their sheets bring the library back.
-    await linkAndScan(window, electronApp, [movies, series]);
+    await syncLibrary(window, { added: 4, link });
 
     for (const title of ['Die Hard', 'Amelie']) {
       await expectArtLoaded(posterCard(window, title));

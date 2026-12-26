@@ -31,10 +31,8 @@ export interface ImportModeChoiceProps {
 const LINK_DISABLED_LINE = 'Only for files inside one of your library folders.';
 
 /**
- * The **Import mode**, from `feat.ImportFlow.dc.html` and
- * `page.LibraryFoldersPage.dc.html`, `EnrichCheckCard`'s precedent: the
- * caption _Link or copy_ — the **Group heading**, as _Folders_ and _Scan_ are drawn —
- * over two `ChoiceCard`s in a `radiogroup` labelled by it,
+ * The **Import mode**, from `feat.ImportFlow.dc.html`, `EnrichCheckCard`'s precedent: the
+ * caption _Link or copy_, the **Group heading**, over two `ChoiceCard`s in a `radiogroup` labelled by it,
  * Link then Copy. Presentational: a press hands back the mode pressed, and
  * Link can be disabled with its line.
  */

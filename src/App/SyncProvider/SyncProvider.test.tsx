@@ -7,6 +7,7 @@ import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 import { SyncProvider } from './SyncProvider';
 import { SnackbarProvider } from '@/App/SnackbarProvider/SnackbarProvider';
 import { useSync } from '@/App/useSync/useSync';
+import { SyncRun } from '@/features/library-sync/SyncRun/SyncRun';
 import { theme } from '@/styles/theme';
 import { advanceClock } from '@/test-support/advanceClock/advanceClock';
 import {
@@ -15,6 +16,7 @@ import {
 } from '@/test-support/fakeSyncApi/fakeSyncApi';
 import {
   LocationProbe,
+  navigationType,
   pathname,
 } from '@/test-support/LocationProbe/LocationProbe';
 import {
@@ -81,6 +83,7 @@ async function open(at: string, options?: { wrapper: typeof StrictMode }) {
             <Link to="/">go home</Link>
             <Link to="/sync">go to the sync</Link>
             <Routes>
+              <Route path="/sync" element={<SyncRun />} />
               <Route path="*" element={null} />
             </Routes>
             <LocationProbe />
@@ -316,6 +319,20 @@ describe('SyncProvider: the notice', () => {
 
     expect(pathname()).toBe('/sync');
     expect(views()).toHaveLength(0);
+  });
+
+  it('leaves Settings once in the history, so Done steps back onto it', async () => {
+    serve({ current: LIVE });
+    await open('/settings');
+    await end({ added: 1, raised: 0, problems: [] });
+
+    fireEvent.click(views()[0]);
+    await advanceClock(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    await advanceClock(0);
+
+    expect(pathname()).toBe('/settings');
+    expect(navigationType()).toBe('POP');
   });
 
   it('is not raised for a run watched to its end, nor on leaving after', async () => {

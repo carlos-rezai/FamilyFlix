@@ -4,8 +4,8 @@ import { join } from 'node:path';
 import type { Locator, Page } from '@playwright/test';
 
 import { test, expect } from '../test-support/appTest/appTest';
-import { linkAndScan } from '../test-support/linkAndScan/linkAndScan';
 import { writePlayableClip } from '../test-support/mediaWriters/mediaWriters';
+import { syncLibrary } from '../test-support/syncLibrary/syncLibrary';
 import { waitOutIntro } from '../test-support/waitOutIntro/waitOutIntro';
 
 /** The folder's three films: the fixture's two, and one of the spec's own. */
@@ -84,7 +84,10 @@ test('a removed film leaves the row until it is watched again', async ({
   );
 
   await waitOutIntro(window);
-  await linkAndScan(window, electronApp, [movies]);
+  await syncLibrary(window, {
+    added: FILMS.length,
+    link: { electronApp, folders: [movies] },
+  });
 
   await expect.poll(() => cardTitles(window)).toHaveLength(FILMS.length);
   const [first, middle, last] = await cardTitles(window);

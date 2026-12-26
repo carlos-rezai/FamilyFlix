@@ -106,7 +106,6 @@ const SCREENS: [entry: string, heading: string, rooms: number][] = [
   ['/add', 'Add a movie', 1],
   ['/settings', 'Settings', 1],
   ['/settings/codecs', 'Codecs', 1],
-  ['/settings/folders', 'Library folders', 1],
   ['/settings/library', 'Manage library', 1],
   ['/import', 'Import library', 1],
   ['/enrich', 'Sync with TMDB', 1],

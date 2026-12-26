@@ -54,7 +54,6 @@ import {
   type FilmSource,
 } from '../import-export/placeFilmFolder/placeFilmFolder';
 import { listedFolderOf } from '../import-export/listedFolderOf/listedFolderOf';
-import { foldersToScan } from '../import-export/foldersToScan/foldersToScan';
 import { leftOutEntries } from '../import-export/leftOutEntries/leftOutEntries';
 import {
   placeFoundVideo,
@@ -122,7 +121,6 @@ import {
   startEnrichmentBody,
 } from './enrichmentBody/enrichmentBody';
 import {
-  folderScanBody,
   importModeOf,
   importStartBody,
   pickFolderBody,
@@ -981,15 +979,12 @@ export function createApiRouter(
   }
 
   /**
-   * Why a start is refused, naming the run that is live: a **Library sync**,
-   * a **Folder scan** or a spreadsheet import, whichever way each was started.
+   * Why a start is refused, naming the run that is live: a **Library sync** or
+   * a spreadsheet import.
    */
   function busySentence(): string {
-    if (isLiveSync(sync.current())) {
-      return 'A sync is already running.';
-    }
-    return importer.current()?.source === 'folders'
-      ? 'A folder scan is already running.'
+    return isLiveSync(sync.current())
+      ? 'A sync is already running.'
       : 'An import is already running.';
   }
 
@@ -3117,45 +3112,10 @@ export function createApiRouter(
     }
   );
 
-  // A **Folder scan** over the folders its **Scan scope** picks: `201` with
-  // the run's first snapshot, `400` with none listed or, for `new`, none new,
-  // `409` while a **Current run** is scanning or importing — one in review is
-  // let go, as _Finish_ would have.
-  router.post('/library-folders/scan', async (req: Request, res: Response) => {
-    const read = folderScanBody(req.body);
-    if (!read.ok) {
-      res.status(400).json({ error: read.error });
-      return;
-    }
-    // `enrich` is only carried on the run, as a sheet import's is.
-    const { enrich, mode, scope } = read.value;
-    const listed = storage.libraryFolders();
-    if (listed.length === 0) {
-      res.status(400).json({ error: 'Add a library folder to scan first.' });
-      return;
-    }
-    if (foldersToScan(listed, scope).length === 0) {
-      res.status(400).json({ error: 'No new folders to scan.' });
-      return;
-    }
-    try {
-      await lookBeforeRun();
-      // Read again: the look may have re-pointed one.
-      const folders = foldersToScan(storage.libraryFolders(), scope);
-      res.status(201).json(await importer.scan(folders, enrich, mode));
-    } catch (error) {
-      if (error instanceof ImportBusyError) {
-        res.status(409).json({ error: busySentence() });
-        return;
-      }
-      res.status(500).json({ error: 'Could not start the scan' });
-    }
-  });
-
   // A **Library sync** over every linked folder: `201` with its first
   // snapshot, `400` for a body it can't read or with no folder listed, `409`
-  // while a sync, a Folder scan or an import is live. The look for a moved
-  // drive comes first, as before the other two starts.
+  // while a sync or an import is live. The look for a moved drive comes
+  // first, as before an import's start.
   router.post('/sync', async (req: Request, res: Response) => {
     const { source } = (req.body ?? {}) as { source?: unknown };
     if (source !== 'folders') {
@@ -3948,7 +3908,6 @@ export function createApiRouter(
         .json({ error: 'No spreadsheet was given.', field: 'sheet' });
       return;
     }
-    // `enrich` and the **Import mode**, read as the Folder scan's are.
     // `enrich` is only carried on the run: the import goes nowhere near TMDB.
     const read = importStartBody(body);
     if (!read.ok) {

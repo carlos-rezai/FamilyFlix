@@ -160,8 +160,8 @@ describe('titleFolderView — the unreachable line', () => {
  *   from here._, _the series_ for a show;
  * - `goes` — _Its details, poster and artwork_; _Its watch history, rating
  *   and heart_; _FamilyFlix’s copy of its video and subtitles_;
- * - `stays` — with an original in a Library folder, _Your original in its
- *   library folder — Scan all folders would bring it back_; without, _Nothing_;
+ * - `stays` — with an original in a Library folder, _Your original, in
+ *   its library folder_; without, _Nothing_;
  * - `confirm` — _Delete movie_ / _Delete series_.
  */
 const COPIED_GOES = [
@@ -169,9 +169,7 @@ const COPIED_GOES = [
   'Its watch history, rating and heart',
   'FamilyFlix’s copy of its video and subtitles',
 ];
-const ORIGINAL_STAYS = [
-  'Your original in its library folder — Scan all folders would bring it back',
-];
+const ORIGINAL_STAYS = ['Your original, in its library folder'];
 
 describe('deleteView — the heading and subtitle', () => {
   it('names the title in the heading', () => {
@@ -412,23 +410,20 @@ describe('clearView', () => {
 
 /**
  * 85, Library tree, the refactor (issue #804): `titlePaths` is where the
- * tree's presses go: `edit` the **Movie form**'s edit, `page` the title's own
- * page (the peek's press), `sync` the Sync from the tree, **Started on
+ * tree's presses go: `edit` the **Movie form**'s edit, `sync` the Sync from the tree, **Started on
  * arrival** with `from=manage`, so its _Finish_ goes back onto the tree.
  */
 describe('titlePaths', () => {
-  it('answers a film’s edit, page and Sync from the tree', () => {
+  it('answers a film’s edit and Sync from the tree', () => {
     expect(titlePaths(makeLibraryMovie({ id: 'm 7' }))).toEqual({
       edit: '/add?movie=m+7',
-      page: '/movie/m%207',
       sync: '/enrich?movie=m+7&start=1&from=manage',
     });
   });
 
-  it('answers a show’s edit, page and Sync from the tree', () => {
+  it('answers a show’s edit and Sync from the tree', () => {
     expect(titlePaths(makeLibrarySeries({ id: 's1' }))).toEqual({
       edit: '/add?series=s1',
-      page: '/series/s1',
       sync: '/enrich?series=s1&start=1&from=manage',
     });
   });

@@ -61,7 +61,7 @@ export interface ImportSetupProps {
  * picked with _Browse…_ beside it, the system file dialog for one `.xlsx` or
  * `.csv`, a cancel leaving the field as it was; then the group **Library
  * folders**, because the run reads every listed folder — the
- * `FolderListEditor`, the Library folders page's own list, so folders are
+ * `FolderListEditor`, so folders are
  * added (typed, or several at once with _Browse…_ in the desktop app) and
  * removed here without leaving the import. Nothing of the group is drawn
  * until the list lands. Under it, _What the scanner

@@ -370,7 +370,7 @@ describe('ImportFlow — Finish on a run without enrich', () => {
 // box from the Library folders page on the same `ImportRun.enrich`, so its
 // _Finish_ reads it exactly as a sheet run's does.
 describe('ImportFlow — Finish on a Folder scan', () => {
-  const FROM_FOLDERS = ['/', '/settings', '/settings/folders', '/import'];
+  const FROM_SETTINGS = ['/', '/settings', '/import'];
 
   it('replaces /import with /enrich?added=<startedAt> when the scan was ticked', async () => {
     serve({
@@ -384,7 +384,7 @@ describe('ImportFlow — Finish on a Folder scan', () => {
         }),
       ],
     });
-    renderFlow(FROM_FOLDERS);
+    renderFlow(FROM_SETTINGS);
 
     fireEvent.click(await finish());
 
@@ -405,7 +405,7 @@ describe('ImportFlow — Finish on a Folder scan', () => {
         }),
       ],
     });
-    renderFlow(FROM_FOLDERS);
+    renderFlow(FROM_SETTINGS);
 
     fireEvent.click(await finish());
 

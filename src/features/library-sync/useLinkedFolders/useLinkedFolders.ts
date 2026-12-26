@@ -65,16 +65,24 @@ export function useLinkedFolders(): LinkedFoldersState {
   /** Counts the reads, so one that a newer has overtaken draws nothing. */
   const reads = useRef(0);
 
-  const read = useCallback(async () => {
+  /** Ask for the list, and resolve what draws it, for the caller to time. */
+  const ask = useCallback(async () => {
     reads.current += 1;
     const mine = reads.current;
     const during = reading.current;
     const listed = await fetchLibraryFolders().catch(() => null);
-    if (mine !== reads.current) return;
-    // A read that fails keeps the list, but holds no row at _Checking…_.
-    if (listed !== null) setFolders(listed);
-    setReadDuring(during);
+    return () => {
+      if (mine !== reads.current) return;
+      // A read that fails keeps the list, but holds no row at _Checking…_.
+      if (listed !== null) setFolders(listed);
+      setReadDuring(during);
+    };
   }, []);
+
+  const read = useCallback(async () => {
+    const draw = await ask();
+    draw();
+  }, [ask]);
 
   useEffect(() => {
     reading.current = readingId;
@@ -90,7 +98,10 @@ export function useLinkedFolders(): LinkedFoldersState {
     };
   }, [read]);
 
-  /** Link the paths: whether any was taken, and why the last refused was. */
+  /**
+   * Link the paths: why the last refused was, and what draws the list if any
+   * was taken, else `null`.
+   */
   const link = async (paths: readonly string[]) => {
     let taken = false;
     let refused: string | null = null;
@@ -103,14 +114,14 @@ export function useLinkedFolders(): LinkedFoldersState {
         refused = 'Could not add the folder. Try again.';
       }
     }
-    if (taken) await read();
-    return { taken, refused };
+    return { draw: taken ? await ask() : null, refused };
   };
 
   const add = async (paths: readonly string[]): Promise<boolean> => {
-    const { taken, refused } = await runAdd(() => link(paths));
+    const { draw, refused } = await runAdd(() => link(paths));
     setRefusal(refused);
-    if (taken) {
+    if (draw !== null) {
+      draw();
       try {
         await start({ source: 'folders' });
       } catch (error) {
@@ -128,16 +139,18 @@ export function useLinkedFolders(): LinkedFoldersState {
     send: (id: string) => Promise<RowOutcome>,
     failed: string
   ): Promise<void> => {
-    const sentence = await runRow(id, async () => {
+    const { draw, sentence } = await runRow(id, async () => {
       try {
         const outcome = await send(id);
-        if ('sentence' in outcome) return outcome.sentence;
+        if ('sentence' in outcome) {
+          return { draw: null, sentence: outcome.sentence };
+        }
       } catch {
-        return failed;
+        return { draw: null, sentence: failed };
       }
-      await read();
-      return null;
+      return { draw: await ask(), sentence: null };
     });
+    draw?.();
     setRowRefusal(sentence === null ? null : { id, sentence });
   };
 

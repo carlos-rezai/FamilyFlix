@@ -52,8 +52,7 @@ function Example({ lines }: { lines: readonly ExampleLine[] }) {
  * _What the scanner accepts_, from the amended `feat.ImportFlow.dc.html`: a
  * film and a series example side by side in mono, then the three rules, their
  * folder and file names in mono, and the **Sheet note** in the rules' style,
- * its path in mono. No props: Import setup and the Library folders page's
- * group **Scan** draw the same block.
+ * its path in mono. No props: Import setup draws it.
  */
 export function FolderShapes() {
   return (

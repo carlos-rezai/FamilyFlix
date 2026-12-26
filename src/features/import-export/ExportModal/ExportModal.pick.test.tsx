@@ -25,6 +25,7 @@ import {
   okResponse,
 } from '@/test-support/fakeResponse/fakeResponse';
 import { resolvedStyle } from '@/test-support/resolvedStyle/resolvedStyle';
+import { gutterAround } from '@/test-support/scrollerAround/scrollerAround';
 import {
   makeLibraryMovie,
   makeLibrarySeries,
@@ -212,6 +213,8 @@ describe('ExportModal — Choose titles…', () => {
     expect(box).not.toBeNull();
     expect(resolvedStyle(box as HTMLElement)['max-height']).toBe('300px');
     expect(resolvedStyle(box as HTMLElement)['overflow-y']).toBe('auto');
+    // Its gutter is kept, so opening a folder moves no row sideways.
+    expect(gutterAround(box as HTMLElement)).toBe('stable');
   });
 
   it('wraps the tree’s toolbar, so the search can take its own line', async () => {

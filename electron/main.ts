@@ -353,7 +353,7 @@ if (!app.requestSingleInstanceLock()) {
         ? dialog.showOpenDialog(window, options)
         : dialog.showOpenDialog(options);
 
-    // The **Library folders page**'s _Browse…_: several folders at once, a
+    // The **Linked folders** card's _Browse…_: several folders at once, a
     // cancel answered as `[]`.
     ipcMain.handle(FOLDER_CHANNELS.pick, async () =>
       pickFolders(

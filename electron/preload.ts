@@ -41,7 +41,7 @@ const updates: UpdateBridge = {
 };
 
 /**
- * The native pickers: the **Library folders page**'s _Browse…_, the Export
+ * The native pickers: the **Linked folders** card's _Browse…_, the Export
  * dialog's and Import setup's spreadsheet; the Storage card's _Open
  * folder_; and the **Path bridge** the movie add reads a picked video with.
  */

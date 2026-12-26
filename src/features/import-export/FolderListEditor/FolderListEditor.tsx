@@ -31,8 +31,7 @@ export type FolderListEditorProps = Omit<LibraryFoldersState, 'folders'> & {
  * A row's ✕ and _Bring back_ lock that row alone, on its own clock.
  *
  * The list is the caller's `useLibraryFolders()`, handed in, because the
- * caller decides what a listed folder enables — **Scan all folders** on the
- * Library folders page, _Start import_ in Import setup.
+ * caller decides what a listed folder enables: _Start import_ in Import setup.
  */
 export function FolderListEditor({
   folders,

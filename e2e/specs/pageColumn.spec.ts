@@ -1,8 +1,8 @@
 import type { ElectronApplication, Page } from '@playwright/test';
 
 import { test, expect } from '../test-support/appTest/appTest';
-import { linkAndScan } from '../test-support/linkAndScan/linkAndScan';
 import { posterCard } from '../test-support/posterCard/posterCard';
+import { syncLibrary } from '../test-support/syncLibrary/syncLibrary';
 import { waitOutIntro } from '../test-support/waitOutIntro/waitOutIntro';
 
 /**
@@ -91,7 +91,10 @@ test('no screen moves sideways, however long it is', async ({
     window.getByRole('button', { name: /^Back( to series)?$/ }).click();
 
   await waitOutIntro(window);
-  await linkAndScan(window, electronApp, [movies, series]);
+  await syncLibrary(window, {
+    added: 4,
+    link: { electronApp, folders: [movies, series] },
+  });
   await resize(electronApp, window, 900);
 
   // A film's page fits a tall window and scrolls in a short one, in place.

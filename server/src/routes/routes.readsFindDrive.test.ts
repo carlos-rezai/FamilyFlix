@@ -3,7 +3,7 @@
 // 90, Drive handover, Phase 7 (issue #871): the lists and the runs find it too.
 //
 // The **Library folders** list, the **Library tree**, and the start of a sheet
-// import and of a **Folder scan** each make the look first when a listed folder
+// import and of a **Library sync** each make the look first when a listed folder
 // is **Unreachable**, so each reads the folder where its drive is now. Still
 // out of reach, it is said to be so and skipped as ever; with every folder
 // reachable no look is made; and a refused start is refused as before.
@@ -232,14 +232,7 @@ describe.each([
   });
 });
 
-type Start = (api: Api, mode?: 'link' | 'copy') => Promise<Response>;
-
-const scanOf =
-  (scope: 'new' | 'all'): Start =>
-  (api, mode = 'link') =>
-    post(api, '/library-folders/scan', { enrich: false, mode, scope });
-
-const sheetImport: Start = (api, mode = 'link') =>
+const sheetImport = (api: Api, mode: 'link' | 'copy' = 'link') =>
   post(api, '/import', { sheetPath: api.sheet, enrich: false, mode });
 
 /** The Current run once it reaches review. */
@@ -269,16 +262,12 @@ const folderLines = (run: ImportRun): string[] =>
 const filmCount = (api: Api): number =>
   api.storage.listMovies({ sort: 'a-z' }).length;
 
-describe.each([
-  ['a Folder scan of all folders', scanOf('all')],
-  ['a Folder scan of new folders', scanOf('new')],
-  ['a sheet import', sheetImport],
-] as const)('%s', (_name, start) => {
+describe('a sheet import', () => {
   it('walks a folder its own look found, under its new path', async () => {
     const api = freshApi();
     plugIn(api, 'E');
 
-    expect((await start(api)).status).toBe(201);
+    expect((await sheetImport(api)).status).toBe(201);
     const run = await untilReview(api);
 
     expect(folderLines(run)).toEqual([`Scanning   ${api.moved}`]);
@@ -292,7 +281,7 @@ describe.each([
   it('skips a drive not plugged in as today, after one look', async () => {
     const api = freshApi();
 
-    expect((await start(api)).status).toBe(201);
+    expect((await sheetImport(api)).status).toBe(201);
     const run = await untilReview(api);
 
     expect(folderLines(run)).toContain(`⚠ Can't reach ${api.library}, skipped`);
@@ -304,7 +293,7 @@ describe.each([
     const api = freshApi();
     plugIn(api, 'D');
 
-    expect((await start(api)).status).toBe(201);
+    expect((await sheetImport(api)).status).toBe(201);
     const run = await untilReview(api);
 
     expect(folderLines(run)).toEqual([`Scanning   ${api.library}`]);
@@ -316,11 +305,11 @@ describe.each([
     const hold = heldCopy('Amelie.mp4');
     const api = freshApi({ media: hold.seam });
     plugIn(api, 'D');
-    expect((await start(api, 'copy')).status).toBe(201);
+    expect((await sheetImport(api, 'copy')).status).toBe(201);
     await hold.reached;
     api.storage.addLibraryFolder(join(api.disk, 'F', 'Shows'));
 
-    const refused = await start(api);
+    const refused = await sheetImport(api);
 
     hold.release();
     await untilReview(api);
@@ -353,18 +342,6 @@ describe('a Library sync', () => {
 });
 
 describe('a start refused with a folder out of reach', () => {
-  it('is the scan’s 400 with no new folder, even one the look would find', async () => {
-    const api = freshApi();
-    api.storage.markScanned([api.folderId], '2026-12-24T12:00:00.000Z');
-    plugIn(api, 'E');
-
-    const response = await scanOf('new')(api);
-
-    expect(response.status).toBe(400);
-    expect(await response.json()).toEqual({ error: 'No new folders to scan.' });
-    expect((await fetch(`${api.baseUrl}/api/import/current`)).status).toBe(404);
-  });
-
   it('is the import’s 400 on the sheet field for a sheet that is not there', async () => {
     const api = freshApi();
     plugIn(api, 'E');

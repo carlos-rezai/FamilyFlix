@@ -1,12 +1,5 @@
 import type { DeleteSubject, DetailsState, LibraryTitle } from '@/types';
-import {
-  enrichPath,
-  movieFormPath,
-  moviePath,
-  seriesPath,
-  spellCount,
-  spellYearSpan,
-} from '@/utils';
+import { enrichPath, movieFormPath, spellCount, spellYearSpan } from '@/utils';
 
 /** The tone of a **Details state**'s dot, a theme colour's name. */
 export type DotTone = 'success' | 'info' | 'warning';
@@ -53,8 +46,6 @@ export function titleFolderView(title: LibraryTitle): TitleFolderView {
 export interface TitlePaths {
   /** The **Movie form**'s edit of the title. */
   edit: string;
-  /** The title's own page. */
-  page: string;
   /**
    * Its Sync from the tree, **Started on arrival** with `from=manage`, so its
    * _Finish_ goes back onto the tree.
@@ -63,19 +54,16 @@ export interface TitlePaths {
 }
 
 /**
- * Pure: a **Library title** → where _Edit details_, the peek's press and
- * _Sync with TMDB_ go.
+ * Pure: a **Library title** → where _Edit details_ and _Sync with TMDB_ go.
  */
 export function titlePaths(title: LibraryTitle): TitlePaths {
   return title.kind === 'movie'
     ? {
         edit: movieFormPath({ movie: title.id }),
-        page: moviePath(title.id),
         sync: enrichPath({ movie: title.id, start: true, from: 'manage' }),
       }
     : {
         edit: movieFormPath({ series: title.id }),
-        page: seriesPath(title.id),
         sync: enrichPath({ series: title.id, start: true, from: 'manage' }),
       };
 }
@@ -179,9 +167,7 @@ function filesStaying(title: DeleteSubject): string[] {
       return [`Its files on ${title.path} — they can’t be reached right now`];
     default:
       return title.originalPath !== null
-        ? [
-            'Your original in its library folder — Scan all folders would bring it back',
-          ]
+        ? ['Your original, in its library folder']
         : ['Nothing'];
   }
 }

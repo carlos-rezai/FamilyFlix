@@ -8,7 +8,6 @@ import {
   type ImportMode,
   type ImportProblem,
   type ImportRun,
-  type ScanScope,
   type SheetChoices,
   type StartExport,
 } from '@/types';
@@ -71,8 +70,7 @@ function isFieldRefusal<F extends string>(
  * Start the **Current run** over the sheet the **Setup step** holds and every
  * listed **Library folder**, and resolve the snapshot the route answered its
  * `201` with. `enrich` — the _Also fetch from TMDB_ box — and the **Import
- * mode** are always sent, as `startFolderScan` sends them; `enrich` is only
- * carried on the run.
+ * mode** are always sent; `enrich` is only carried on the run.
  *
  * A `400` rejects with {@link ImportRefusedError} naming the field — the
  * sheet, or `folders` when none is listed; a `409` with
@@ -326,33 +324,4 @@ export async function startExport(
   }
 
   return { kind: 'written', result: (await response.json()) as ExportResult };
-}
-
-const SCAN_ENDPOINT = '/api/library-folders/scan';
-
-/**
- * Start a **Folder scan** over the **Library folders** its **Scan scope**
- * picks, and resolve the snapshot the route answered its `201` with. `enrich`
- * is always sent, and only carried on the run; `mode` is the run's **Import
- * mode**. A `409` rejects with {@link ImportBusyError} — a run exists
- * already — and every other failure with a plain `Error`.
- */
-export async function startFolderScan(
-  enrich: boolean,
-  mode: ImportMode,
-  scope: ScanScope
-): Promise<ImportRun> {
-  const response = await fetch(SCAN_ENDPOINT, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ enrich, mode, scope }),
-  });
-
-  if (response.status === 409) {
-    throw new ImportBusyError();
-  }
-  if (!response.ok) {
-    throw new Error(`POST ${SCAN_ENDPOINT} failed: ${response.status}`);
-  }
-  return (await response.json()) as ImportRun;
 }

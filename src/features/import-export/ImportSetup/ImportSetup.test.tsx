@@ -164,10 +164,6 @@ function renderSetup(props: Partial<ImportSetupProps> = {}) {
               />
             }
           />
-          <Route
-            path="/settings/folders"
-            element={<p>the library folders page</p>}
-          />
         </Routes>
         <LocationProbe />
       </ThemeProvider>

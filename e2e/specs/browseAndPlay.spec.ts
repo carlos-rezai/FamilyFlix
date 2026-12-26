@@ -1,8 +1,8 @@
 import { join } from 'node:path';
 
 import { test, expect } from '../test-support/appTest/appTest';
-import { linkAndScan } from '../test-support/linkAndScan/linkAndScan';
 import { writePlayableClip } from '../test-support/mediaWriters/mediaWriters';
+import { syncLibrary } from '../test-support/syncLibrary/syncLibrary';
 import { waitOutIntro } from '../test-support/waitOutIntro/waitOutIntro';
 
 /**
@@ -26,7 +26,10 @@ test('a linked film plays and Back returns to its page', async ({
   );
 
   await waitOutIntro(window);
-  await linkAndScan(window, electronApp, [sandbox.libraryFolders.movies]);
+  await syncLibrary(window, {
+    added: 2,
+    link: { electronApp, folders: [sandbox.libraryFolders.movies] },
+  });
 
   // Both films are on the home.
   const dieHard = window.getByRole('button', { name: 'Die Hard', exact: true });

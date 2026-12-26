@@ -3,9 +3,8 @@
 // 64, Rescan a folder, Phase 1 (issue #618): a yearless Title folder imported.
 //
 // A folder in a **Library folder**'s root named the way the household reads
-// the title (`Heat`, no year) is a **Title folder**: a **Folder scan**, _Scan
-// all folders_ and _Scan new folders_ alike, imports it with its **Folder
-// key**'s title and a null year. `Heat` beside `Heat (1986)` is two titles,
+// the title (`Heat`, no year) is a **Title folder**: a run over the
+// folder imports it with its **Folder key**'s title and a null year. `Heat` beside `Heat (1986)` is two titles,
 // and a second scan finds it **Already in library**, importing nothing twice.
 //
 // The runs are real, `createImporter.folderLayout.test.ts`' sandbox: Library
@@ -18,7 +17,6 @@ import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { createImporter, type Importer } from './createImporter';
-import { foldersToScan } from '../foldersToScan/foldersToScan';
 import {
   createSqliteStorage,
   type LibraryStorage,
@@ -168,22 +166,6 @@ describe('createImporter.scan: a yearless Title folder', () => {
     expect(held(box.storage)).toEqual([
       { title: 'Heat', year: null },
       { title: 'Heat', year: 1986 },
-    ]);
-  });
-});
-
-describe('createImporter.scan: Scan new folders, a yearless Title folder', () => {
-  it('imports Heat/ from a New folder with a null year', async () => {
-    const box = sandbox();
-    const old = libraryFolder(box, 'Old', ['Die Hard (1988)/die-hard.mkv']);
-    await scanned(box, [old]);
-    libraryFolder(box, 'New', ['Heat/heat.mkv']);
-
-    await scanned(box, foldersToScan(box.storage.libraryFolders(), 'new'));
-
-    expect(held(box.storage)).toEqual([
-      { title: 'Die Hard', year: 1988 },
-      { title: 'Heat', year: null },
     ]);
   });
 });

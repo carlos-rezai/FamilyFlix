@@ -11,19 +11,17 @@ import {
 } from '../test-support/appTest/appTest';
 import { expectArtLoaded } from '../test-support/expectArtLoaded/expectArtLoaded';
 import { knowsTheLibrary } from '../test-support/knowsTheLibrary/knowsTheLibrary';
-import { linkAndScan } from '../test-support/linkAndScan/linkAndScan';
 import {
   tinyJpeg,
   writePlayableClip,
 } from '../test-support/mediaWriters/mediaWriters';
 import { posterCard } from '../test-support/posterCard/posterCard';
-import { scanAllFolders } from '../test-support/scanAllFolders/scanAllFolders';
 import type {
   SandboxEnv,
   SpecSandbox,
 } from '../test-support/specSandbox/specSandbox';
 import { stubFolderDialog } from '../test-support/stubFolderDialog/stubFolderDialog';
-import { syncTheLibrary } from '../test-support/syncTheLibrary/syncTheLibrary';
+import { syncLibrary } from '../test-support/syncLibrary/syncLibrary';
 import { waitOutIntro } from '../test-support/waitOutIntro/waitOutIntro';
 import { waitOutOpening } from '../test-support/waitOutOpening/waitOutOpening';
 
@@ -124,11 +122,14 @@ async function toppedUpDrive(
   const { mine, theirs } = drives(sandbox);
   const maintainer = await launch({ tmdbOrigin });
   await waitOutIntro(maintainer.window);
-  await linkAndScan(maintainer.window, maintainer.electronApp, [
-    join(mine, 'movies'),
-    join(mine, 'series'),
-  ]);
-  await syncTheLibrary(maintainer.window);
+  await syncLibrary(maintainer.window, {
+    added: 4,
+    link: {
+      electronApp: maintainer.electronApp,
+      folders: [join(mine, 'movies'), join(mine, 'series')],
+    },
+    withDetails: true,
+  });
   await quit(maintainer);
 
   await rename(mine, theirs);
@@ -147,16 +148,7 @@ async function toppedUpDrive(
   );
   const again = await launch({ tmdbOrigin });
   await waitOutOpening(again.window);
-  await scanAllFolders(again.window);
-  await finish(again.window);
-  await again.window.getByRole('button', { name: 'Settings' }).click();
-  await again.window
-    .getByRole('button', { name: /^Sync metadata & posters/ })
-    .click();
-  await again.window.getByRole('button', { name: 'Start sync' }).click();
-  await expect(
-    again.window.getByRole('button', { name: 'Done', exact: true })
-  ).toBeVisible();
+  await syncLibrary(again.window, { added: 1 });
   await quit(again);
   return env;
 }
@@ -180,11 +172,14 @@ test('a Synced drive gives a PC with no internet every title and picture', async
   try {
     const maintainer = await launch({ tmdbOrigin: server.origin });
     await waitOutIntro(maintainer.window);
-    await linkAndScan(maintainer.window, maintainer.electronApp, [
-      join(mine, 'movies'),
-      join(mine, 'series'),
-    ]);
-    await syncTheLibrary(maintainer.window);
+    await syncLibrary(maintainer.window, {
+      added: 4,
+      link: {
+        electronApp: maintainer.electronApp,
+        folders: [join(mine, 'movies'), join(mine, 'series')],
+      },
+      withDetails: true,
+    });
     await quit(maintainer);
   } finally {
     await server.close();
@@ -250,7 +245,7 @@ test('a Synced drive gives a PC with no internet every title and picture', async
 
 /**
  * The drive taken back, a film added and Synced, and handed over again: the
- * parents' _Scan all folders_ brings in that film alone, its poster with it.
+ * parents' _Sync library_ brings in that film alone, its poster with it.
  */
 test('a drive topped up later brings only the new film', async ({
   launch,
@@ -268,10 +263,7 @@ test('a drive topped up later brings only the new film', async ({
     await rename(mine, theirs);
     const { window } = await launch({ env });
     await waitOutOpening(window);
-    await scanAllFolders(window);
-    await expect(window.getByText('All done')).toBeVisible();
-    await expectLogged(window, 'Scan complete: 1 imported, 0 need attention.');
-    await finish(window);
+    await syncLibrary(window, { added: 1 });
     await expectArtLoaded(posterCard(window, 'Heat'));
   } finally {
     await server.close();
@@ -300,12 +292,14 @@ test('two movie folders import from either sheet, nothing asked and nothing twic
   try {
     const maintainer = await launch({ tmdbOrigin: server.origin });
     await waitOutIntro(maintainer.window);
-    await linkAndScan(
-      maintainer.window,
-      maintainer.electronApp,
-      names.map((name) => join(mine, name))
-    );
-    await syncTheLibrary(maintainer.window);
+    await syncLibrary(maintainer.window, {
+      added: 5,
+      link: {
+        electronApp: maintainer.electronApp,
+        folders: names.map((name) => join(mine, name)),
+      },
+      withDetails: true,
+    });
     await quit(maintainer);
   } finally {
     await server.close();
@@ -336,10 +330,10 @@ test('two movie folders import from either sheet, nothing asked and nothing twic
 
 /**
  * The drive topped up and Synced while it was away, and a film hearted on the
- * parents' PC before they scan it: the drive's **Foreign sheet** outlives the
- * heart, and the scan still brings the new film in with its details.
+ * parents' PC before they sync it: the drive's **Foreign sheet** outlives the
+ * heart, and the sync still brings the new film in with its details.
  */
-test('a heart before the scan costs a topped-up drive nothing', async ({
+test('a heart before the sync costs a topped-up drive nothing', async ({
   launch,
   quit,
   sandbox,
@@ -372,10 +366,7 @@ test('a heart before the scan costs a topped-up drive nothing', async ({
     const last = await launch({ env });
     const { window } = last;
     await waitOutOpening(window);
-    await scanAllFolders(window);
-    await expect(window.getByText('All done')).toBeVisible();
-    await expectLogged(window, 'Scan complete: 1 imported, 0 need attention.');
-    await finish(window);
+    await syncLibrary(window, { added: 1 });
     await posterCard(window, 'Heat').click();
     await expect(
       window.getByText('Heat, as TMDB tells it.').first()
@@ -410,11 +401,13 @@ test('a moved drive added again keeps its films and where they were left', async
   const names = ['movies', 'series'];
   const before = await launch();
   await waitOutIntro(before.window);
-  await linkAndScan(
-    before.window,
-    before.electronApp,
-    names.map((name) => join(mine, name))
-  );
+  await syncLibrary(before.window, {
+    added: 4,
+    link: {
+      electronApp: before.electronApp,
+      folders: names.map((name) => join(mine, name)),
+    },
+  });
   await posterCard(before.window, 'Die Hard').click();
   await before.window
     .getByRole('button', { name: 'Play', exact: true })
@@ -437,11 +430,10 @@ test('a moved drive added again keeps its films and where they were left', async
   const { electronApp, window } = await launch();
   await waitOutOpening(window);
   await window.getByRole('button', { name: 'Settings' }).click();
-  await window.getByRole('button', { name: /Manage library/ }).click();
-  await window.getByRole('button', { name: /^Library folders/ }).click();
-  // The Folder row's path and the peek's root both name a folder.
   for (const name of names) {
-    await expect(window.getByText(join(mine, name)).first()).toBeVisible();
+    await expect(
+      window.getByText(join(mine, name), { exact: true })
+    ).toBeVisible();
   }
   await stubFolderDialog(
     electronApp,
@@ -450,22 +442,19 @@ test('a moved drive added again keeps its films and where they were left', async
   await window.getByRole('button', { name: 'Browse…' }).click();
   for (const name of names) {
     await expect(
-      window.getByText(join(theirs, name), { exact: true }).first()
+      window.getByText(join(theirs, name), { exact: true })
     ).toBeVisible();
   }
   // Each row is redrawn in place, so none is left under the old path.
   await window.reload();
   await waitOutOpening(window);
   await expect(
-    window.getByText(join(theirs, 'movies'), { exact: true }).first()
+    window.getByText(join(theirs, 'movies'), { exact: true })
   ).toBeVisible();
   for (const name of names) {
     await expect(window.getByText(join(mine, name))).toHaveCount(0);
   }
 
-  // Library folders, Manage library, Settings, home.
-  await window.getByRole('button', { name: 'Back', exact: true }).click();
-  await window.getByRole('button', { name: 'Back', exact: true }).click();
   await window.getByRole('button', { name: /^Back/ }).click();
   await posterCard(window, 'Die Hard').click();
   await window.getByRole('button', { name: /^Resume/ }).click();

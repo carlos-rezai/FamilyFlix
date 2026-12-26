@@ -21,9 +21,8 @@ export interface EnrichCheckCardProps {
  * `mol.EnrichCheckCard.dc.html`: _Also fetch metadata and posters from TMDB_,
  * a `<label>` card over the one native checkbox, clipped by `visuallyHidden`
  * so it keeps its place in the tab order, the 22px box drawn first in it, the
- * label and the hint chosen by whether a key is stored. Import setup, the
- * Library folders page's group Scan and the Movie form's plain add compose
- * it, each with its own keyed hint. Controlled.
+ * label and the hint chosen by whether a key is stored. Import setup
+ * and the Movie form's plain add compose it, each with its own keyed hint. Controlled.
  */
 export function EnrichCheckCard({
   checked,

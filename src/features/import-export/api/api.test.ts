@@ -105,7 +105,7 @@ describe('startImport', () => {
   });
 
   // 41 — Link or copy, Slice 4 (issue #344): the sheet start posts the
-  // **Import mode** beside `enrich`, as `startFolderScan` does.
+  // **Import mode** beside `enrich`.
   it.each(['link', 'copy'] as const)(
     'POSTs mode %s beside the sheet and the box',
     async (mode) => {
