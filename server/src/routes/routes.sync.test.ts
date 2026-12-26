@@ -9,10 +9,14 @@
 // - the old scan and the old import answer `409` during a sync, and so does
 //   `POST /api/reset`, which erases nothing.
 //
+// - the presses on a run's Problems, under `/api/sync/problems/` (issue
+//   #916): `dismiss` and `import-guessed` answer the run, the others `204`,
+//   and an id that is not there is a `404`.
+//
 // A real listener over a real `:memory:` library, composed as `main.ts` does.
 
 import express from 'express';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, rmSync } from 'node:fs';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
@@ -395,4 +399,91 @@ describe('while a sync fetches details, its walk through', () => {
     await untilSynced(api);
     expect((await post(api, '/reset')).status).toBe(204);
   });
+});
+
+describe('the presses under /api/sync/problems', () => {
+  /** A finished sync whose one Problem is _Amelie_, its video gone. */
+  async function apiInReview() {
+    const api = freshApi();
+    api.storage.addLibraryFolder(api.films);
+    await startSync(api);
+    await untilSynced(api);
+    rmSync(join(api.films, 'Amelie (2001)'), { recursive: true });
+    const { id: before } = await read<CurrentSync>(api, '/sync/current');
+    await startSync(api);
+    await until(async () => {
+      const run = await read<CurrentSync | null>(api, '/sync/current');
+      return run?.id !== before && run?.phase === 'finished';
+    });
+    const { problems } = await read<CurrentSync>(api, '/sync/current');
+    expect(problems).toHaveLength(1);
+    return { api, id: problems[0].id };
+  }
+
+  it('dismiss answers the run without the Problems it named, passing over one not there', async () => {
+    const { api, id } = await apiInReview();
+
+    const response = await post(api, '/sync/problems/dismiss', {
+      ids: ['gone', id],
+    });
+
+    expect(response.status).toBe(200);
+    const run = await response.json();
+    expect(run).toMatchObject({ raised: 1, problems: [] });
+    expect(await read(api, '/sync/current')).toEqual(run);
+    expect(api.storage.listMovies({ sort: 'a-z' })).toHaveLength(2);
+  });
+
+  it('take-out answers 204, the film out and the Problem settled', async () => {
+    const { api, id } = await apiInReview();
+
+    expect((await post(api, `/sync/problems/${id}/take-out`)).status).toBe(204);
+
+    expect(api.storage.listMovies({ sort: 'a-z' })).toHaveLength(1);
+    expect(await read(api, '/sync/last')).toMatchObject({ problems: [] });
+  });
+
+  it.each([
+    ['take-out', {}],
+    ['apply', { choices: { year: 'sheet' } }],
+    ['pick', { folder: 'E:\\Movies\\Heat' }],
+    ['import', {}],
+  ])(
+    '%s answers 404 with a sentence for one not there',
+    async (press, body) => {
+      const { api } = await apiInReview();
+
+      const response = await post(api, `/sync/problems/gone/${press}`, body);
+
+      expect(response.status).toBe(404);
+      expect(await response.json()).toMatchObject({
+        error: expect.any(String),
+      });
+    }
+  );
+
+  it('import-guessed answers the run, passing over what is no guess', async () => {
+    const { api, id } = await apiInReview();
+
+    const response = await post(api, '/sync/problems/import-guessed', {
+      ids: [id],
+    });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ problems: [{ id }] });
+  });
+
+  it.each(['dismiss', 'import-guessed'])(
+    '%s answers 400 for a body with no ids, and 404 with no run',
+    async (press) => {
+      const api = freshApi();
+
+      await expectRefused(await post(api, `/sync/problems/${press}`), 400);
+      const response = await post(api, `/sync/problems/${press}`, { ids: [] });
+      expect(response.status).toBe(404);
+      expect(await response.json()).toMatchObject({
+        error: expect.any(String),
+      });
+    }
+  );
 });

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ThemeProvider } from 'styled-components';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -23,6 +23,7 @@ import {
   makeCurrentSync,
   makeFinishedSync,
 } from '@/test-support/makeCurrentSync/makeCurrentSync';
+import type { ImportProblem } from '@/types';
 import { resolvedStyle } from '@/test-support/resolvedStyle/resolvedStyle';
 
 /**
@@ -33,10 +34,14 @@ import { resolvedStyle } from '@/test-support/resolvedStyle/resolvedStyle';
  * once the videos are counted, the folder being read and the time elapsed.
  * Done: what was added, how many folders were checked, and any that couldn't
  * be reached. With no run it draws the **Last sync**, and with neither it goes
- * to Settings. No _Cancel_ yet, and a run's Problems are not listed.
+ * to Settings. No _Cancel_ yet.
  *
  * Phase 5 (issue #915): the step line and the second stage, and the quiet note
  * saying why details are, or were, skipped, with _Add a key_ once it is over.
+ *
+ * Phase 6 (issue #916): the review face, over a run that raised **Problems**:
+ * two tiles, the quiet notes, then _Needs attention_ with _In your folders_.
+ * Reduced motion stopping its loader is `GlobalStyle.test`'s one rule.
  */
 
 let api: ReturnType<typeof fakeSyncApi>;
@@ -228,28 +233,6 @@ describe('SyncRun: done', () => {
     expect(screen.getByText(sentence)).toBeDefined();
   });
 
-  it('lists none of its Problems yet', async () => {
-    serve({
-      current: makeFinishedSync({
-        added: 2,
-        raised: 1,
-        problems: [
-          {
-            id: 'p1',
-            kind: 'missing',
-            title: 'Harbor Lights',
-            reason: 'Its video is gone.',
-          },
-        ],
-      }),
-    });
-
-    await open();
-
-    expect(screen.getByText('2 titles added')).toBeDefined();
-    expect(screen.queryByText('Harbor Lights')).toBeNull();
-  });
-
   it('goes back to Settings from Done', async () => {
     serve({ current: makeFinishedSync() });
     await open();
@@ -335,21 +318,6 @@ describe('SyncRun: with no run', () => {
     await open();
 
     expect(pathname()).toBe('/sync');
-  });
-});
-
-describe('SyncRun: done, with Problems and nothing added', () => {
-  it.each([
-    [3, '3 need attention'],
-    [1, '1 needs attention'],
-  ])('says how many of %i need attention', async (raised, headline) => {
-    serve({ current: makeFinishedSync({ added: 0, raised }) });
-
-    await open();
-
-    expect(screen.getByRole('status').textContent).toBe(headline);
-    expect(screen.getByText('Checked 2 folders.')).toBeDefined();
-    expect(screen.queryByText(/up to date|Nothing new/)).toBeNull();
   });
 });
 
@@ -474,5 +442,290 @@ describe('SyncRun: details skipped', () => {
     );
     await keyboard.keyboard('{Enter}');
     expect(pathname()).toBe('/settings');
+  });
+});
+
+const LOOSE: ImportProblem = {
+  id: 'loose-heat',
+  kind: 'loose',
+  title: 'Heat.mkv',
+  reason:
+    'This video is loose in E:\\Movies. It needs its own folder, such as E:\\Movies\\Heat. Make one, put the video in it, then sync again. FamilyFlix never moves your files.',
+};
+const MISSING: ImportProblem = {
+  id: 'missing-harbor',
+  kind: 'missing',
+  title: 'Harbor Lights',
+  reason: 'Its video, Harbor Lights.mkv, is no longer on disk.',
+  movieId: 'm1',
+  takeOut: 'Take out of library',
+};
+const NO_VIDEO: ImportProblem = {
+  id: 'no-video-harbor',
+  kind: 'no-video',
+  title: 'Harbor Lights',
+  reason: 'More than one video.',
+};
+const NO_ROW: ImportProblem = {
+  id: 'no-row-ironwood',
+  kind: 'no-row',
+  title: 'Ironwood (2018)',
+  reason: 'Not in the spreadsheet.',
+  guess: 'Ironwood (2018)',
+};
+const DIFFERS: ImportProblem = {
+  id: 'differs-harbor',
+  kind: 'differs',
+  title: 'Harbor Lights',
+  reason: 'The spreadsheet says otherwise.',
+  movieId: 'm1',
+  differences: [{ field: 'year', label: 'Year', mine: '1998', sheet: '1999' }],
+};
+
+const reviewOf = (
+  problems: ImportProblem[],
+  overrides: Parameters<typeof makeFinishedSync>[0] = {}
+) => makeFinishedSync({ raised: problems.length, problems, ...overrides });
+
+const inFolders = () => screen.getByRole('region', { name: 'In your folders' });
+const buttonsIn = (element: HTMLElement) =>
+  within(element)
+    .getAllByRole('button')
+    .map((each) => each.getAttribute('aria-label') ?? each.textContent);
+
+/** Presses it, and waits out the loader a slow press would show. */
+async function pressAndSettle(name: string | RegExp, nth = 0) {
+  await user().click(screen.getAllByRole('button', { name })[nth]);
+  await advanceClock(1000);
+}
+
+describe('SyncRun: the review', () => {
+  it('draws the tiles, the quiet notes, then what to put right in the folders', async () => {
+    serve({
+      current: reviewOf([LOOSE, MISSING], {
+        added: 4,
+        detailsSkipped: 'no-key',
+        unreachable: ['F:\\'],
+      }),
+    });
+
+    await open();
+
+    const inOrder = [
+      screen.getByText(/titles added/),
+      screen.getByText(/need your attention/),
+      screen.getByText(/there is no TMDB key.*F:\\ couldn’t be reached/),
+      screen.getByRole('heading', { name: 'Needs attention' }),
+      within(inFolders()).getByRole('heading', { name: /^In your folders/ }),
+      screen.getByText(
+        'Fix these in your folders, then sync again. Or skip them for now.'
+      ),
+      screen.getByText('Heat.mkv'),
+    ];
+    inOrder.slice(1).forEach((element, index) => {
+      expect(
+        inOrder[index].compareDocumentPosition(element) &
+          Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
+    });
+    expect(within(inFolders()).getByText('2 items')).toBeDefined();
+    expect(screen.getByText(LOOSE.reason)).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Add a key' })).toBeDefined();
+    expect(screen.queryByText('Matches on TMDB')).toBeNull();
+    // The done face it replaces said this over a run that added nothing.
+    expect(screen.queryByText('2 need attention')).toBeNull();
+  });
+
+  it('offers a loose video Skip alone, and no row a Resolve', async () => {
+    serve({ current: reviewOf([LOOSE]) });
+    await open();
+    expect(buttonsIn(inFolders())).toEqual(['Skip']);
+
+    api.state.current = reviewOf([NO_VIDEO, NO_ROW, MISSING]);
+    cleanup();
+    await open();
+    expect(screen.getByText('Ironwood (2018)')).toBeDefined();
+    expect(screen.queryByText('Resolve')).toBeNull();
+  });
+
+  it('filters by kind, and only with two kinds or more', async () => {
+    serve({ current: reviewOf([LOOSE, NO_VIDEO, NO_ROW]) });
+    await open();
+    const kinds = screen.getByRole('group', { name: 'Problem kinds' });
+    expect(buttonsIn(kinds)).toEqual([
+      'All 3',
+      'No video 1',
+      'Not in sheet 1',
+      'Loose video 1',
+    ]);
+
+    await press('Loose video 1');
+    expect(screen.getByText('Heat.mkv')).toBeDefined();
+    expect(screen.queryByText('Harbor Lights')).toBeNull();
+
+    // Its kind emptied, the filter is back to All; then one kind is left.
+    await pressAndSettle('Skip');
+    expect(screen.getByText('Harbor Lights')).toBeDefined();
+    await pressAndSettle('Skip');
+    expect(screen.queryByRole('group', { name: 'Problem kinds' })).toBeNull();
+  });
+
+  it.each([
+    ['Loose video 2', 'Skip all', 'dismiss', ['loose-heat', 'loose-2']],
+    ['Differs 1', 'Keep all mine', 'dismiss', ['differs-harbor']],
+    [
+      'Not in sheet 1',
+      'Import all as guessed',
+      'import-guessed',
+      ['no-row-ironwood'],
+    ],
+  ])('acts on a whole kind at once: %s, %s', async (kind, bulk, path, ids) => {
+    const second = { ...LOOSE, id: 'loose-2', title: 'Ronin.mkv' };
+    serve({ current: reviewOf([LOOSE, second, DIFFERS, NO_ROW]) });
+    await open();
+    await press(kind);
+
+    // The filter row's own comes first; a differs row has one like it.
+    await pressAndSettle(bulk);
+
+    expect(api.presses()).toEqual([{ press: path, body: { ids } }]);
+    expect(screen.queryByRole('button', { name: kind })).toBeNull();
+  });
+
+  it('skips a whole section at once', async () => {
+    serve({ current: reviewOf([LOOSE, MISSING, NO_ROW]) });
+    await open();
+
+    await pressAndSettle('Skip all in In your folders');
+
+    expect(api.presses()).toEqual([
+      {
+        press: 'dismiss',
+        body: { ids: ['loose-heat', 'missing-harbor', 'no-row-ironwood'] },
+      },
+    ]);
+    expect(
+      screen.queryByRole('region', { name: 'In your folders' })
+    ).toBeNull();
+  });
+
+  it('groups the Problems that share a title, hard kinds first', async () => {
+    const soft = { ...DIFFERS, id: 'differs-amelie', title: 'Amelie' };
+    serve({ current: reviewOf([soft, DIFFERS, NO_VIDEO]) });
+    await open();
+
+    const group = screen.getByRole('button', { name: /^Harbor Lights/ });
+    expect(group.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByText(NO_VIDEO.reason)).toBeNull();
+    expect(
+      group.compareDocumentPosition(screen.getByText('Amelie')) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+
+    await user().click(group);
+    expect(screen.getByText(NO_VIDEO.reason)).toBeDefined();
+    await pressAndSettle('Skip all for Harbor Lights');
+    expect(api.presses()).toEqual([
+      {
+        press: 'dismiss',
+        body: { ids: ['differs-harbor', 'no-video-harbor'] },
+      },
+    ]);
+  });
+
+  it('reads All done once the last one is settled', async () => {
+    serve({ current: reviewOf([LOOSE], { added: 2 }) });
+    await open();
+
+    await pressAndSettle('Skip');
+
+    expect(screen.getByRole('status').textContent).toMatch(/All done/);
+    expect(screen.getByText('Everything has been settled.')).toBeDefined();
+    expect(screen.queryByText('Needs attention')).toBeNull();
+    await press('Done');
+    expect(pathname()).toBe('/settings');
+  });
+
+  it.each([
+    ['Take out of library', MISSING, 'missing-harbor/take-out', undefined],
+    [
+      'Import as “Ironwood (2018)”',
+      NO_ROW,
+      'no-row-ironwood/import',
+      undefined,
+    ],
+    [
+      'Apply choices',
+      DIFFERS,
+      'differs-harbor/apply',
+      { choices: { year: 'sheet' } },
+    ],
+  ])('settles a row by %s', async (name, problem, path, body) => {
+    serve({ current: reviewOf([problem, LOOSE]) });
+    await open();
+
+    await pressAndSettle(name);
+
+    expect(api.presses()).toEqual([{ press: path, body }]);
+    expect(screen.queryByText(problem.reason)).toBeNull();
+    expect(screen.getByText('Heat.mkv')).toBeDefined();
+  });
+
+  it('says politely what a slow press is doing', async () => {
+    serve({
+      current: reviewOf([MISSING]),
+      pressHeld: new Promise(() => undefined),
+    });
+    await open();
+
+    await pressAndSettle('Take out of library');
+
+    const busy = within(inFolders()).getByRole('status', {
+      name: /^Taking out/,
+    });
+    expect(busy.getAttribute('aria-live')).toBe('polite');
+    expect(busy.textContent).toContain('Taking out…');
+  });
+
+  it('announces a refusal in its own words, and keeps the row', async () => {
+    const error = 'That folder is no longer under a Library folder.';
+    serve({
+      current: reviewOf([NO_ROW]),
+      pressRefusal: { status: 400, error },
+    });
+    await open();
+
+    await pressAndSettle('Import as “Ironwood (2018)”');
+
+    expect(screen.getByRole('alert').textContent).toBe(error);
+    expect(screen.getByText(NO_ROW.reason)).toBeDefined();
+  });
+
+  it('is worked by keyboard alone, the focus ring on every control', async () => {
+    serve({ current: reviewOf([LOOSE, MISSING]) });
+    await open();
+    const keyboard = user();
+    await press('Missing 1');
+    screen.getByRole('button', { name: 'Back to Settings' }).focus();
+
+    const reached: (string | null)[] = [];
+    while (reached[reached.length - 1] !== 'Done' && reached.length < 12) {
+      await keyboard.tab();
+      const focused = document.activeElement as HTMLElement;
+      reached.push(focused.getAttribute('aria-label') ?? focused.textContent);
+      expect(
+        resolvedStyle(focused, { focusVisible: true })['box-shadow']
+      ).toContain('0 0 0 3px');
+    }
+
+    expect(reached).toEqual([
+      'All 2',
+      'Loose video 1',
+      'Missing 1',
+      'Skip all',
+      'Take out of library',
+      'Skip',
+      'Done',
+    ]);
   });
 });

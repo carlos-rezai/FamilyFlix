@@ -410,7 +410,7 @@ describe('the Import review’s Kind filter — its words and order', () => {
     expect(
       kindFilter(problems, PROBLEM_KINDS, PROBLEM_KIND_LABELS, 'all').options
     ).toEqual([
-      { value: 'all', label: 'All 10' },
+      { value: 'all', label: 'All 11' },
       { value: 'no-folder', label: 'No folder 1' },
       { value: 'ambiguous', label: 'Ambiguous 1' },
       { value: 'no-video', label: 'No video 1' },
@@ -418,6 +418,7 @@ describe('the Import review’s Kind filter — its words and order', () => {
       { value: 'failed', label: 'Failed 1' },
       { value: 'unplaced', label: 'Unplaced 1' },
       { value: 'off-layout', label: 'Off layout 1' },
+      { value: 'loose', label: 'Loose video 1' },
       { value: 'missing-meta', label: 'Missing details 1' },
       { value: 'differs', label: 'Differs 1' },
       { value: 'missing', label: 'Missing 1' },

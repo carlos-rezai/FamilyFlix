@@ -26,19 +26,6 @@ describe('runningView', () => {
 });
 
 describe('doneView', () => {
-  it.each([
-    [3, '3 need attention'],
-    [1, '1 needs attention'],
-  ])(
-    'never says all is well over %i Problems and nothing added',
-    (raised, headline) => {
-      expect(doneView(makeFinishedSync({ raised }))).toMatchObject({
-        headline,
-        line: 'Checked 2 folders.',
-      });
-    }
-  );
-
   it('never says all is well when no folder could be reached', () => {
     expect(
       doneView(makeFinishedSync({ foldersChecked: 0, unreachable: ['F:\\'] }))

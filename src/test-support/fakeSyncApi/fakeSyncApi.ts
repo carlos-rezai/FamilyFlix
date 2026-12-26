@@ -1,6 +1,7 @@
 import type { CurrentSync } from '@/types';
 import {
   createdResponse,
+  noContentResponse,
   okResponse,
 } from '@/test-support/fakeResponse/fakeResponse';
 
@@ -12,11 +13,25 @@ export interface FakeSyncState {
   next: CurrentSync | null;
   /** When set, what `POST /api/sync` answers instead of a run. */
   refusal: { status: number; error: string } | null;
+  /** When set, what a press on a **Problem** answers, settling nothing. */
+  pressRefusal: { status: number; error: string } | null;
+  /** When set, a press on a **Problem** is answered only once it resolves. */
+  pressHeld: Promise<void> | null;
 }
 
+const PROBLEMS = '/api/sync/problems/';
+
+const refused = ({ status, error }: { status: number; error: string }) =>
+  ({
+    ok: false,
+    status,
+    json: () => Promise.resolve({ error }),
+  }) as unknown as Response;
+
 /**
- * The sync's three routes over a state the test moves by hand: a press starts
- * `next`, and a finished `current` is the `last` one too. Any other path
+ * The sync's routes over a state the test moves by hand: a press starts
+ * `next`, and a finished `current` is the `last` one too. A press on a
+ * **Problem** settles it: the bulk ones answer the run, the others `204`. Any other path
  * answers from `wire`, and one that is not there is refused, as a server that
  * can't be reached would be.
  */
@@ -29,9 +44,35 @@ export function fakeSyncApi(
     last: null,
     next: null,
     refusal: null,
+    pressRefusal: null,
+    pressHeld: null,
     ...initial,
   };
   const calls: { path: string; method: string; body: unknown }[] = [];
+
+  const settle = (ids: readonly string[]): void => {
+    const without = (run: CurrentSync | null) =>
+      run === null
+        ? null
+        : {
+            ...run,
+            problems: run.problems.filter(({ id }) => !ids.includes(id)),
+          };
+    state.current = without(state.current);
+    state.last = without(state.last);
+  };
+
+  const answerPress = (press: string, body: unknown): Response => {
+    if (state.pressRefusal !== null) {
+      return refused(state.pressRefusal);
+    }
+    if (press === 'dismiss' || press === 'import-guessed') {
+      settle((body as { ids: string[] }).ids);
+      return okResponse(state.current ?? state.last);
+    }
+    settle([press.split('/')[0]]);
+    return noContentResponse();
+  };
 
   const answer = (path: string, method: string): Response | undefined => {
     if (path === '/api/sync/current' && method === 'GET') {
@@ -43,12 +84,7 @@ export function fakeSyncApi(
     }
     if (path === '/api/sync' && method === 'POST') {
       if (state.refusal !== null) {
-        const { status, error } = state.refusal;
-        return {
-          ok: false,
-          status,
-          json: () => Promise.resolve({ error }),
-        } as unknown as Response;
+        return refused(state.refusal);
       }
       state.current = state.next;
       return createdResponse(state.current);
@@ -64,6 +100,11 @@ export function fakeSyncApi(
       const body: unknown =
         typeof init?.body === 'string' ? JSON.parse(init.body) : undefined;
       calls.push({ path, method, body });
+      if (path.startsWith(PROBLEMS) && method === 'POST') {
+        return (state.pressHeld ?? Promise.resolve()).then(() =>
+          answerPress(path.slice(PROBLEMS.length), body)
+        );
+      }
       const response = answer(path, method);
       return response === undefined
         ? Promise.reject(new Error(`Unexpected request: ${method} ${path}`))
@@ -74,6 +115,14 @@ export function fakeSyncApi(
       calls.filter(
         ({ path, method }) => path === '/api/sync/current' && method === 'GET'
       ).length,
+    /** Every press on a **Problem** so far: its path's end, and its body. */
+    presses: () =>
+      calls
+        .filter(({ path }) => path.startsWith(PROBLEMS))
+        .map(({ path, body }) => ({
+          press: path.slice(PROBLEMS.length),
+          body,
+        })),
     /** The body of every start posted so far. */
     starts: () =>
       calls

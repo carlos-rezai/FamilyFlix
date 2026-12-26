@@ -29,7 +29,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createSync, type Sync } from './createSync';
 import {
@@ -62,10 +62,30 @@ import { heldCopy } from '../../test-support/heldCopy/heldCopy';
 import { idleFrameFill } from '../../test-support/idleFrameFill/idleFrameFill';
 import { idleLayoutFill } from '../../test-support/idleLayoutFill/idleLayoutFill';
 import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrarySheet';
+import { newMovie } from '../../test-support/newMovie/newMovie';
 import { libraryFixture } from '../../test-support/libraryFixture/libraryFixture';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
 import { unfittedArt } from '../../test-support/unfittedArt/unfittedArt';
 import { ENRICH_FIELDS, type CurrentSync, type ImportRun } from '@/types';
+
+/** The one folder whose read fails; `null` for none. */
+const failing = vi.hoisted(() => ({ dir: null as string | null }));
+
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:fs/promises')>();
+  const readdir = ((path: unknown, ...rest: unknown[]) =>
+    failing.dir !== null && String(path) === failing.dir
+      ? Promise.reject(new Error('EACCES: permission denied'))
+      : (actual.readdir as (...args: unknown[]) => Promise<unknown>)(
+          path,
+          ...rest
+        )) as typeof actual.readdir;
+  return { ...actual, default: { ...actual, readdir }, readdir };
+});
+
+afterEach(() => {
+  failing.dir = null;
+});
 
 interface Box {
   storage: LibraryStorage;
@@ -856,5 +876,216 @@ describe('createSync: a Fetch details beside it', () => {
     expect(filmNamed(box.storage, 'Amelie').tmdbId).toBe(194);
     expect(askedFor(client)).toEqual(['Amelie']);
     expect(box.sync.current()).toEqual(run);
+  });
+});
+
+/** Puts a video at the top of a Library folder, in no folder of its own. */
+const putLoose = (folder: string, name: string) =>
+  cpSync(FIXTURE_VIDEO, join(folder, name));
+
+const AMELIE = 'Amelie (2001)';
+
+/**
+ * The two films synced, _Amelie_ watched and then its folder gone, and synced
+ * again: a review of its one `missing` Problem.
+ */
+async function missingAmelie(box: Box) {
+  const folder = listFilms(box);
+  await syncOnce(box.sync);
+  const film = filmNamed(box.storage, 'Amelie');
+  box.storage.markWatched(film.id);
+  renameSync(join(folder.path, AMELIE), join(box.disk, 'aside'));
+  const run = await syncOnce(box.sync);
+  expect(run.problems.map(({ kind }) => kind)).toEqual(['missing']);
+  return { folder, film, problem: run.problems[0] };
+}
+
+describe('createSync: the Problems a sync files', () => {
+  it('names the folder to make for each loose video, but for one held or left out', async () => {
+    const box = sandbox();
+    const folder = listFilms(box);
+    for (const name of [
+      'Heat.mkv',
+      'Drive (2011).mp4',
+      'Held.mkv',
+      'Left out.mkv',
+    ]) {
+      putLoose(folder.path, name);
+    }
+    box.storage.addMovie(
+      newMovie({
+        title: 'Held',
+        videoPath: 'Held.mkv',
+        videoFolderId: folder.id,
+      })
+    );
+    box.storage.leaveOut([{ folderId: folder.id, videoPath: 'Left out.mkv' }]);
+
+    const run = await syncOnce(box.sync);
+
+    const reason = (name: string) =>
+      `This video is loose in ${folder.path}. It needs its own folder, such as ${join(folder.path, name)}. Make one, put the video in it, then sync again. FamilyFlix never moves your files.`;
+    expect(run).toMatchObject({ added: 2, raised: 2 });
+    expect(
+      run.problems
+        .map(({ kind, title, reason: why }) => [kind, title, why])
+        .sort()
+    ).toEqual([
+      ['loose', 'Drive (2011).mp4', reason('Drive (2011)')],
+      ['loose', 'Heat.mkv', reason('Heat')],
+    ]);
+  });
+
+  it('files a Title folder it cannot read as failed, and adds the rest', async () => {
+    const box = sandbox();
+    const folder = listFilms(box);
+    failing.dir = join(folder.path, AMELIE);
+
+    const run = await syncOnce(box.sync);
+
+    expect(run).toMatchObject({ added: 1, raised: 1 });
+    expect(run.problems).toEqual([
+      expect.objectContaining({
+        kind: 'failed',
+        title: expect.stringContaining('Amelie'),
+        reason: expect.stringMatching(/^\S.*\.$/),
+      }),
+    ]);
+  });
+});
+
+describe('createSync: the presses on its Problems', () => {
+  it('skips a Problem until the next sync finds it still true', async () => {
+    const box = sandbox();
+    const { folder } = await missingAmelie(box);
+    putLoose(folder.path, 'Heat.mkv');
+    const { problems } = await syncOnce(box.sync);
+    expect(problems).toHaveLength(2);
+
+    const skipped = box.sync.dismiss(problems.map(({ id }) => id));
+
+    expect(skipped).toMatchObject({ raised: 2, problems: [] });
+    expect(box.sync.current()).toEqual(skipped);
+    expect(box.sync.last()).toEqual(skipped);
+    const again = await syncOnce(box.sync);
+    expect(again.problems.map(({ kind }) => kind).sort()).toEqual([
+      'loose',
+      'missing',
+    ]);
+  });
+
+  it('answers a skip with no run at all with null', () => {
+    expect(sandbox().sync.dismiss(['p1'])).toBeNull();
+  });
+
+  it('takes out a film whose video is still gone', async () => {
+    const box = sandbox();
+    const { problem } = await missingAmelie(box);
+
+    expect(box.sync.takeOutMissing(problem.id)).toBe(true);
+
+    expect(titlesOf(box.storage)).toEqual(['Die Hard']);
+    expect(box.sync.current()?.problems).toEqual([]);
+    expect(box.sync.takeOutMissing(problem.id)).toBe(false);
+  });
+
+  it.each<[string, (box: Box, folder: { id: string; path: string }) => void]>([
+    [
+      'back in its place',
+      (box, { path }) => {
+        renameSync(join(box.disk, 'aside'), join(path, AMELIE));
+      },
+    ],
+    [
+      'back in a folder listed at another place since',
+      (box, { id, path }) => {
+        const moved = join(box.disk, 'Elsewhere');
+        renameSync(path, moved);
+        renameSync(join(box.disk, 'aside'), join(moved, AMELIE));
+        box.storage.relocateLibraryFolder(id, moved);
+      },
+    ],
+  ])('only drops the row of a film whose video is %s', async (_name, back) => {
+    const box = sandbox();
+    const { folder, film, problem } = await missingAmelie(box);
+    back(box, folder);
+
+    expect(box.sync.takeOutMissing(problem.id)).toBe(true);
+
+    expect(box.storage.getMovie(film.id)).toMatchObject({ watched: true });
+    expect(box.sync.current()?.problems).toEqual([]);
+  });
+
+  it('takes no film out while its folder cannot be reached', async () => {
+    const box = sandbox();
+    const { folder, film, problem } = await missingAmelie(box);
+    rmSync(folder.path, { recursive: true });
+
+    box.sync.takeOutMissing(problem.id);
+
+    expect(box.storage.getMovie(film.id)).toMatchObject({ watched: true });
+  });
+
+  it('moves no file of the maintainer’s, whatever is pressed', async () => {
+    const box = sandbox();
+    const { folder } = await missingAmelie(box);
+    putLoose(folder.path, 'Heat.mkv');
+    const { problems } = await syncOnce(box.sync);
+    const onDisk = () => readdirSync(box.disk, { recursive: true }).sort();
+    const before = onDisk();
+
+    for (const { id, kind } of problems) {
+      if (kind === 'missing') {
+        box.sync.takeOutMissing(id);
+      } else {
+        box.sync.dismiss([id]);
+      }
+    }
+
+    expect(box.sync.current()?.problems).toEqual([]);
+    expect(onDisk()).toEqual(before);
+  });
+
+  it('fetches no details for a title Import as adds: its run is over', async () => {
+    const box = keyedBox();
+    listFilms(box);
+    const noRow = {
+      id: 'p1',
+      kind: 'no-row' as const,
+      title: 'Northwind (1990)',
+      reason: 'Not in the spreadsheet.',
+      guess: 'Northwind (1990)',
+    };
+    // No sync of the folders files a `no-row`, so the importer is scripted to.
+    const sync = createSync({
+      storage: box.storage,
+      importer: {
+        ...box.importer,
+        scan: (folders, enrich, mode, watch) =>
+          box.importer.scan(folders, enrich, mode, {
+            ...watch,
+            skipped: (folder) => watch?.skipped(folder),
+            reading: (folder, path) => watch?.reading(folder, path),
+            counted: (videos) => watch?.counted(videos),
+            settled: (videos) => watch?.settled(videos),
+            ended: (end) =>
+              watch?.ended(end === null ? null : { ...end, problems: [noRow] }),
+          }),
+        importGuessed: async () => {
+          box.storage.addMovie(newMovie({ title: 'Northwind' }));
+          return { kind: 'imported' };
+        },
+      },
+      enrichment: box.detailsOver(box.tmdb),
+    });
+    const asked = (await syncOnce(sync)).added;
+    expect(askedFor(box.tmdb)).toHaveLength(asked);
+
+    expect(await sync.importGuessed('p1')).toEqual({ kind: 'imported' });
+    await nextLook();
+
+    expect(titlesOf(box.storage)).toContain('Northwind');
+    expect(askedFor(box.tmdb)).not.toContain('Northwind');
+    expect(sync.current()).toMatchObject({ phase: 'finished', problems: [] });
   });
 });

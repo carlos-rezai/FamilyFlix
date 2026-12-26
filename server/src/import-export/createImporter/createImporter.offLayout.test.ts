@@ -12,7 +12,8 @@
 //   is fixed on disk, a _Skip_ settling it for that run alone;
 // - a fixed folder (a video put in, loose videos sorted) is imported by the
 //   next scan like any new folder;
-// - the root's loose videos and a **Doubled place** stay warnings only.
+// - a **Doubled place** stays a warning only; since log 94 each of the root's
+//   loose videos files a `loose` Problem beside its warning.
 //
 // The runs are real: the fixture copied into a sandboxed Library folder, an
 // on-disk library, a real `Media` over a sandbox managed directory, and the
@@ -258,15 +259,18 @@ describe('createImporter: a fixed Off-layout folder', () => {
   });
 });
 
-describe('createImporter: warnings that stay warnings', () => {
-  it('files no Problem for the root’s loose videos, a warning line only', async () => {
+describe('createImporter: what a warning files beside it', () => {
+  it('files a loose Problem for each of the root’s videos, beside the warning line', async () => {
     const box = sandbox();
     makeEmptyHeat(box);
     putVideo(box, 'Loose.Film.mp4');
 
     const run = await scanOnce(box);
 
-    expect(run.problems.map((problem) => problem.kind)).toEqual(['off-layout']);
+    expect(run.problems.map((problem) => problem.kind).sort()).toEqual([
+      'loose',
+      'off-layout',
+    ]);
     expect(warningLines(run)).toContain(
       `⚠ 1 video lies loose at the top of ${box.films.path}, left out`
     );

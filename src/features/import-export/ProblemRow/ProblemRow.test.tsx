@@ -74,6 +74,7 @@ const DOT: Record<ProblemKind, string> = {
   ambiguous: ACCENT,
   'no-row': TEXT_FAINT,
   'off-layout': TEXT_FAINT,
+  loose: GOLD,
   'missing-meta': TEXT_FAINT,
   differs: GOLD,
   missing: DANGER,
@@ -506,6 +507,19 @@ describe('ProblemRow — a missing show’s Take out wording', () => {
       expect(screen.queryByRole('link', { name: 'Resolve' })).toBeNull();
     }
   );
+});
+
+describe('ProblemRow — a loose row', () => {
+  it('offers Skip alone, as only the folder can settle it', () => {
+    renderRow({
+      problem: problem({ id: 'p10', kind: 'loose', title: 'Heat.mkv' }),
+    });
+
+    expect(screen.queryByRole('link', { name: 'Resolve' })).toBeNull();
+    expect(
+      screen.getAllByRole('button').map((button) => button.textContent)
+    ).toEqual(['Skip']);
+  });
 });
 
 /**
