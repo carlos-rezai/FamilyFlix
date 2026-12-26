@@ -9,13 +9,11 @@ import {
 } from '@/App/useSnackbar/useSnackbar';
 import { EXIT_MS } from '@/hooks/useExit/useExit';
 import { theme } from '@/styles/theme';
-import {
-  normCss,
-  resolvedStyle,
-} from '@/test-support/resolvedStyle/resolvedStyle';
+import { normCss } from '@/test-support/resolvedStyle/resolvedStyle';
 import { snackbarStack } from '@/test-support/snackbarStack/snackbarStack';
 import { tickClock } from '@/test-support/tickClock/tickClock';
 import { stubReducedMotion } from '@/test-support/stubReducedMotion/stubReducedMotion';
+import { animationOf } from '@/test-support/animationOf/animationOf';
 
 /**
  * 93, Motion, Phase 8 (issue #906): a snackbar's **Exit**. Taken off, however
@@ -90,12 +88,6 @@ const button = (message: string, name: string) =>
 const isPicture = (element: HTMLElement) =>
   element.closest('[inert]') !== null &&
   element.closest('[aria-hidden="true"]') !== null;
-
-/** An element's animation, its fill mode written either way. */
-function animationOf(element: HTMLElement) {
-  const style = resolvedStyle(element);
-  return `${style['animation'] ?? ''} ${style['animation-fill-mode'] ?? ''}`;
-}
 
 /** Each way a message goes: raise it, then send it off. */
 const WAYS: [string, SnackbarNotice, (id: number) => void][] = [

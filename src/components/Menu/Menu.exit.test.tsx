@@ -11,6 +11,7 @@ import {
 } from '@/test-support/resolvedStyle/resolvedStyle';
 import { tickClock } from '@/test-support/tickClock/tickClock';
 import { stubReducedMotion } from '@/test-support/stubReducedMotion/stubReducedMotion';
+import { animationOf } from '@/test-support/animationOf/animationOf';
 
 /**
  * 93, Motion, Phase 7 (issue #905): the Menu's **Exit**. Closed, its panel is
@@ -105,12 +106,6 @@ function openAndClose(props: HostProps = {}) {
   open();
   escape();
   return view;
-}
-
-/** An element's animation, its fill mode written either way. */
-function animationOf(element: HTMLElement) {
-  const style = resolvedStyle(element);
-  return `${style['animation'] ?? ''} ${style['animation-fill-mode'] ?? ''}`;
 }
 
 describe('Menu: how it leaves', () => {

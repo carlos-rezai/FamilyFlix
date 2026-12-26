@@ -11,6 +11,7 @@ import {
   resolvedStyle,
 } from '@/test-support/resolvedStyle/resolvedStyle';
 import { tickClock } from '@/test-support/tickClock/tickClock';
+import { animationOf } from '@/test-support/animationOf/animationOf';
 
 /**
  * 93, Motion, Phase 6 (issue #904): the Modal's **Exit**. Closed, it is still
@@ -71,12 +72,6 @@ function closeFromPage(
   view.rerender(<Host {...opened} />);
   view.rerender(<Host {...closed} open={false} />);
   return view;
-}
-
-/** An element's animation, its fill mode written either way. */
-function animationOf(element: HTMLElement) {
-  const style = resolvedStyle(element);
-  return `${style['animation'] ?? ''} ${style['animation-fill-mode'] ?? ''}`;
 }
 
 describe('Modal: how it leaves', () => {
