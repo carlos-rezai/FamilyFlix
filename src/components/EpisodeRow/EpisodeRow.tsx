@@ -2,8 +2,8 @@ import { useState } from 'react';
 
 import { Artwork, MoreIcon, PlayIcon, ProgressBar } from '@/primitives';
 import type { EpisodeMenuItem, EpisodeRowEpisode } from '@/types';
-import { useExit } from '@/hooks/useExit/useExit';
 import { useImageFallback } from '@/hooks/useImageFallback/useImageFallback';
+import { useStillDrawn } from '@/hooks/useStillDrawn/useStillDrawn';
 import { formatEpisodeTag, openOnKey, stopActivationKey } from '@/utils';
 import {
   Root,
@@ -54,7 +54,7 @@ export function EpisodeRow({
 }: EpisodeRowProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   // Held through the menu's Exit: its panel still lies over the rows below.
-  const raised = useExit(menuOpen || null).shown !== null;
+  const raised = useStillDrawn(menuOpen);
   const code = formatEpisodeTag(episode);
   const title = episode.title || 'Untitled episode';
   const { url: stillUrl, onError } = useImageFallback(episode.stillUrl);

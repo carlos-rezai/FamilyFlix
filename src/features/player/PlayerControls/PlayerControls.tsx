@@ -1,4 +1,4 @@
-import { useExit } from '@/hooks/useExit/useExit';
+import { useStillDrawn } from '@/hooks/useStillDrawn/useStillDrawn';
 import {
   ChevronLeftIcon,
   FullscreenIcon,
@@ -227,7 +227,7 @@ export function PlayerControls({
   onPlayerListChange,
   menuOpen,
 }: PlayerControlsProps) {
-  const raised = useExit(menuOpen || null).shown !== null;
+  const raised = useStillDrawn(menuOpen);
   const previousLabel = inPlaylist
     ? 'Previous in playlist'
     : 'Previous episode';

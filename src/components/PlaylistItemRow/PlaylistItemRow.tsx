@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
-import { useExit } from '@/hooks/useExit/useExit';
 import { useImageFallback } from '@/hooks/useImageFallback/useImageFallback';
+import { useStillDrawn } from '@/hooks/useStillDrawn/useStillDrawn';
 import { Artwork, MoreIcon } from '@/primitives';
 import type { PlaylistItemRowItem, PlaylistRowMenuItem } from '@/types';
 import { openOnKey, stopActivationKey } from '@/utils';
@@ -43,7 +43,7 @@ export function PlaylistItemRow({
 }: PlaylistItemRowProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   // Held through the menu's Exit: its panel still lies over the rows below.
-  const raised = useExit(menuOpen || null).shown !== null;
+  const raised = useStillDrawn(menuOpen);
   const { position, title, sub, tag, currentLabel, g1, g2 } = item;
   const current = currentLabel !== null;
   const { url, onError } = useImageFallback(item.backdropUrl);
