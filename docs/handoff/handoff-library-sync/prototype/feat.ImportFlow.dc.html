@@ -1,0 +1,204 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script src="./support.js"></script>
+  </head>
+  <body>
+    <x-dc>
+      <helmet>
+        <link rel="stylesheet" href="tokens.css" />
+      </helmet>
+      <!-- Import from spreadsheet (step 76, rewrites log 54's Import flow). Setup only: choose the
+           file, then start. The folder list, the Link or Copy choice, the TMDB check, the folder
+           rules and the examples are gone. Start opens feat.SyncRun, which draws the run's progress
+           and review (the same design as Sync library). With no linked folder the screen says one is
+           needed first and Start stays inert. -->
+      <div
+        data-screen-label="Import from spreadsheet"
+        style="height: 100%; overflow-y: auto; background: var(--color-bg-2)"
+      >
+        <dc-import name="prim.PageColumn" hint-size="100%,600px">
+          <div
+            style="
+              display: flex;
+              align-items: center;
+              gap: 16px;
+              margin-bottom: var(--page-head-gap);
+            "
+          >
+            <dc-import
+              name="prim.IconButton"
+              icon="back"
+              variant="outline"
+              size="42"
+              title="Back"
+              on-click="{{ imp.onBack }}"
+              hint-size="42px,42px"
+            ></dc-import>
+            <h1
+              style="
+                font-family: var(--font-serif);
+                font-weight: 600;
+                font-size: 30px;
+                color: var(--color-text);
+                margin: 0;
+              "
+            >
+              Import from spreadsheet
+            </h1>
+          </div>
+          <p
+            style="
+              font-family: var(--font-sans);
+              font-size: 15px;
+              color: var(--color-text-faint);
+              margin: 0 0 var(--page-lede-gap) var(--page-lede-indent);
+              text-wrap: pretty;
+            "
+          >
+            Add the titles in a spreadsheet to your library. Each row finds its
+            video in one of your linked folders.
+          </p>
+
+          <!-- No linked folder: say so, and where to add one. -->
+          <sc-if value="{{ imp.noFolders }}" hint-placeholder-val="{{ false }}">
+            <div
+              role="status"
+              style="
+                display: flex;
+                align-items: center;
+                gap: 16px;
+                padding: 20px;
+                background: var(--color-surface);
+                border: 1px solid var(--color-accent-line);
+                border-radius: var(--radius-md);
+                margin-bottom: 22px;
+              "
+            >
+              <div style="flex: 1; min-width: 0">
+                <div
+                  style="
+                    font-family: var(--font-sans);
+                    font-size: 16px;
+                    font-weight: 600;
+                    color: var(--color-text);
+                  "
+                >
+                  Link a folder first
+                </div>
+                <div
+                  style="
+                    font-family: var(--font-sans);
+                    font-size: 13px;
+                    color: var(--color-text-faint);
+                    margin-top: 3px;
+                  "
+                >
+                  The spreadsheet lists your titles. The videos come from a
+                  folder you have linked.
+                </div>
+              </div>
+              <dc-import
+                name="prim.Button"
+                label="Add a folder"
+                variant="secondary"
+                size="md"
+                icon="none"
+                on-click="{{ imp.onOpenSettings }}"
+                hint-size="140px,50px"
+              ></dc-import>
+            </div>
+          </sc-if>
+
+          <label
+            for="imp-sheet"
+            style="
+              display: block;
+              font-family: var(--font-sans);
+              font-size: 13px;
+              font-weight: 600;
+              color: var(--color-text-dim);
+              margin-bottom: 8px;
+            "
+            >Spreadsheet</label
+          >
+          <div style="display: flex; align-items: center; gap: 10px">
+            <div style="{{ imp.fieldStyle }}">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                <rect
+                  x="4"
+                  y="3"
+                  width="16"
+                  height="18"
+                  rx="2"
+                  stroke="var(--color-text-faint)"
+                  stroke-width="1.6"
+                />
+                <path
+                  d="M9 8h6M9 12h6M9 16h4"
+                  stroke="var(--color-text-faint)"
+                  stroke-width="1.6"
+                  stroke-linecap="round"
+                />
+              </svg>
+              <input
+                id="imp-sheet"
+                value="{{ imp.sheet }}"
+                onInput="{{ imp.onSheet }}"
+                aria-invalid="{{ imp.refused }}"
+                aria-describedby="imp-sheet-note"
+                placeholder="C:\Movies\library.xlsx"
+                spellcheck="false"
+                style="
+                  flex: 1;
+                  min-width: 0;
+                  background: transparent;
+                  border: none;
+                  outline: none;
+                  color: var(--color-text);
+                  font-family: var(--font-mono);
+                  font-size: 14px;
+                "
+              />
+            </div>
+            <dc-import
+              name="prim.Button"
+              label="Choose file…"
+              variant="secondary"
+              size="md"
+              icon="none"
+              on-click="{{ imp.onBrowse }}"
+              hint-size="150px,50px"
+            ></dc-import>
+          </div>
+          <div
+            id="imp-sheet-note"
+            role="{{ imp.noteRole }}"
+            style="{{ imp.noteStyle }}"
+          >
+            {{ imp.note }}
+          </div>
+
+          <div style="{{ imp.startWrapStyle }}">
+            <dc-import
+              name="prim.Button"
+              label="Start import"
+              variant="{{ imp.startVariant }}"
+              size="md"
+              icon="none"
+              on-click="{{ imp.onStart }}"
+              hint-size="150px,50px"
+            ></dc-import>
+          </div>
+        </dc-import>
+      </div>
+    </x-dc>
+    <script
+      type="text/x-dc"
+      data-dc-script
+      data-props='{"$preview":{"width":820,"height":520},"imp":{"editor":null,"tsType":"ImportFlowModel"}}'
+    ></script>
+  </body>
+</html>

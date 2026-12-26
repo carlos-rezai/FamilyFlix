@@ -1,0 +1,76 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script src="./support.js"></script>
+  </head>
+  <body>
+    <x-dc>
+      <helmet>
+        <link rel="stylesheet" href="tokens.css" />
+      </helmet>
+      <!-- Playlist button (Playlists, step 71): the one entry to "put this title in a playlist".
+           On a Movie or Series page it is a 58px round button beside Watched and the heart, the
+           same shape; on the Season page a pill, "Playlists ▾", beside Watched ▾. It opens an
+           Action menu: one checkable item per playlist (a tick when the title is in it; a press
+           adds or removes it) and a last "New playlist…" under a rule. The round button is accent
+           when the title is in at least one playlist, as the heart is when it is a favourite. -->
+      <div style="position: relative; flex: 0 0 auto">
+        <button
+          type="button"
+          aria-haspopup="menu"
+          aria-expanded="{{ expanded }}"
+          aria-label="{{ label }}"
+          title="{{ label }}"
+          onClick="{{ onToggle }}"
+          style="{{ btnStyle }}"
+          style-hover="border-color:var(--color-accent-line);color:var(--color-accent)"
+          style-focus-visible="outline:none;box-shadow:0 0 0 3px var(--color-focus-ring)"
+        >
+          <dc-import
+            name="prim.Icon"
+            icon="playlist"
+            size="{{ iconSize }}"
+            hint-size="24px,24px"
+          ></dc-import>
+          <sc-if value="{{ isPill }}" hint-placeholder-val="{{ false }}">
+            <span>Playlists</span>
+            <span aria-hidden="true" style="color: var(--color-text-faint)"
+              >▾</span
+            >
+          </sc-if>
+        </button>
+        <dc-import
+          name="mol.ActionMenu"
+          open="{{ open }}"
+          items="{{ items }}"
+          align="{{ align }}"
+          width="260"
+          on-close="{{ onClose }}"
+        ></dc-import>
+      </div>
+    </x-dc>
+    <script
+      type="text/x-dc"
+      data-dc-script
+      data-props='{"$preview":{"width":300,"height":120},"variant":{"editor":"enum","default":"round","options":["round","pill"],"tsType":"&apos;round&apos; | &apos;pill&apos;"},"inCount":{"editor":"int","default":0,"min":0,"max":9,"tsType":"number"},"open":{"editor":"boolean","default":false,"tsType":"boolean"},"items":{"editor":null,"tsType":"Array&lt;{ label: string; checkable?: boolean; checked?: boolean; divider?: boolean; onSelect: () =&gt; void }&gt;"},"onToggle":{"editor":null,"tsType":"() =&gt; void"},"onClose":{"editor":null,"tsType":"() =&gt; void"}}'
+    >
+      class Component extends DCLogic {
+        renderVals(){
+          const pill=this.props.variant==='pill'; const n=this.props.inCount||0; const on=n>0;
+          return {
+            isPill:pill, open:!!this.props.open, items:this.props.items||[], align:pill?'right':'left',
+            expanded:this.props.open?'true':'false',
+            label:n===0?'Add to playlist':n===1?'In 1 playlist':'In '+n+' playlists',
+            iconSize:pill?'18':'24',
+            onToggle:this.props.onToggle||(()=>{}), onClose:this.props.onClose||(()=>{}),
+            btnStyle: pill
+              ? {display:'inline-flex',alignItems:'center',gap:'8px',height:'38px',padding:'0 16px',background:on?'var(--color-accent-soft)':'transparent',border:'1px solid '+(on?'var(--color-accent-line)':'var(--color-border)'),borderRadius:'999px',color:on?'var(--color-accent)':'var(--color-text-dim)',fontFamily:'var(--font-sans)',fontSize:'14px',fontWeight:500,cursor:'pointer'}
+              : {display:'grid',placeItems:'center',width:'58px',height:'58px',flex:'0 0 auto',background:on?'var(--color-accent-soft)':'transparent',border:'1px solid '+(on?'var(--color-accent-line)':'var(--color-border)'),borderRadius:'50%',color:on?'var(--color-accent)':'var(--color-text-dim)',cursor:'pointer'}
+          };
+        }
+      }
+    </script>
+  </body>
+</html>

@@ -1,0 +1,165 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script src="./support.js"></script>
+  </head>
+  <body>
+    <x-dc>
+      <helmet>
+        <link rel="stylesheet" href="tokens.css" />
+      </helmet>
+      <!-- A linked folder (step 76, amends log 54). One row on Settings > Library: the path, a
+           status line, and the remove button. States, by the line they read:
+             normal       "214 titles"
+             not synced   "Not synced yet" (alone) or "12 titles · not synced yet"
+             unreachable  "Can't be reached right now", in the danger colour; wins over not synced
+             busy         a spinner and "Checking…", while a sync is reading this folder
+             left out     a second line "3 videos left out" with Bring back, whatever the first says
+           A refused removal draws one danger sentence under the row. Remove is inert while the
+           folder is busy. -->
+      <div>
+        <div style="{{ cardStyle }}">
+          <div
+            style="
+              flex: 0 0 auto;
+              width: 40px;
+              height: 40px;
+              border-radius: 9px;
+              background: var(--color-accent-soft);
+              color: var(--color-accent);
+              display: grid;
+              place-items: center;
+            "
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+              <path
+                d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z"
+                stroke="currentColor"
+                stroke-width="1.6"
+              />
+            </svg>
+          </div>
+          <div style="flex: 1; min-width: 0">
+            <div
+              style="
+                font-family: var(--font-mono);
+                font-size: 14px;
+                color: var(--color-text);
+                overflow-wrap: anywhere;
+              "
+            >
+              {{ path }}
+            </div>
+            <div style="{{ lineStyle }}">
+              <sc-if value="{{ busy }}" hint-placeholder-val="{{ false }}">
+                <span
+                  aria-hidden="true"
+                  style="
+                    display: inline-block;
+                    flex: 0 0 auto;
+                    width: 12px;
+                    height: 12px;
+                    border-radius: 50%;
+                    border: 2px solid var(--color-accent-line);
+                    border-top-color: var(--color-accent);
+                    animation: ffSpin 0.8s linear infinite;
+                  "
+                ></span>
+              </sc-if>
+              <span>{{ line }}</span>
+            </div>
+            <!-- The folder's Left-out videos, drawn only with a count above zero:
+                 "3 videos left out" ("1 video" for one) and Bring back, which forgets
+                 them so the next sync adds them. -->
+            <sc-if value="{{ hasLeftOut }}" hint-placeholder-val="{{ true }}">
+              <div
+                style="
+                  display: flex;
+                  align-items: center;
+                  gap: 10px;
+                  margin-top: 2px;
+                  font-family: var(--font-sans);
+                  font-size: 13px;
+                  color: var(--color-text-faint);
+                "
+              >
+                <span>{{ leftOutLine }}</span>
+                <button
+                  onClick="{{ onBringBack }}"
+                  disabled="{{ busy }}"
+                  style="{{ bringStyle }}"
+                  style-hover="color:var(--color-accent)"
+                  style-focus-visible="outline:none;box-shadow:0 0 0 3px var(--color-focus-ring)"
+                >
+                  Bring back
+                </button>
+              </div>
+            </sc-if>
+          </div>
+          <button
+            onClick="{{ onRemove }}"
+            title="{{ removeLabel }}"
+            aria-label="{{ removeLabel }}"
+            style="{{ removeStyle }}"
+            style-hover="color:#c97a6a;background:rgba(201,122,106,.1)"
+            style-focus-visible="outline:none;box-shadow:0 0 0 3px var(--color-focus-ring)"
+          >
+            ✕
+          </button>
+        </div>
+        <!-- A refused removal: the reason, one sentence, under the row. -->
+        <sc-if value="{{ refused }}" hint-placeholder-val="{{ false }}">
+          <div
+            role="alert"
+            style="
+              margin: 6px 4px 0 56px;
+              font-family: var(--font-sans);
+              font-size: 13px;
+              color: var(--color-danger);
+            "
+          >
+            {{ refusal }}
+          </div>
+        </sc-if>
+      </div>
+    </x-dc>
+    <script
+      type="text/x-dc"
+      data-dc-script
+      data-props='{"$preview":{"width":640,"height":110},"path":{"editor":"text","default":"E:\\Movies","tsType":"string"},"titleCount":{"editor":"number","default":214,"tsType":"number"},"reachable":{"editor":"boolean","default":true,"tsType":"boolean"},"scanned":{"editor":"boolean","default":true,"tsType":"boolean"},"busy":{"editor":"boolean","default":false,"tsType":"boolean"},"leftOut":{"editor":"number","default":3,"tsType":"number"},"refusal":{"editor":"text","default":"","tsType":"string"},"onBringBack":{"editor":null,"tsType":"() =&gt; void"},"onRemove":{"editor":null,"tsType":"() =&gt; void"}}'
+    >
+      class Component extends DCLogic {
+        renderVals(){
+          const reachable=this.props.reachable!==false;
+          const scanned=this.props.scanned!==false;
+          const busy=!!this.props.busy;
+          const count=this.props.titleCount||0;
+          const leftOut=this.props.leftOut||0;
+          const path=this.props.path||'E:\\Movies';
+          const refusal=this.props.refusal||'';
+          // Busy wins over everything (a sync is reading it right now); unreachable wins over not synced.
+          const line = busy ? 'Checking…'
+            : !reachable ? 'Can’t be reached right now'
+            : scanned ? count+(count===1?' title':' titles')
+            : count===0 ? 'Not synced yet' : count+' titles · not synced yet';
+          const danger=!busy&&!reachable;
+          return {
+            path, busy, line,
+            cardStyle:{display:'flex',alignItems:'center',gap:'14px',padding:'13px 14px',background:'var(--color-bg-2)',border:'1px solid '+(refusal?'var(--color-danger)':'var(--color-border-soft)'),borderRadius:'var(--radius-md)'},
+            lineStyle:{display:'flex',alignItems:'center',gap:'8px',marginTop:'4px',fontFamily:'var(--font-sans)',fontSize:'13px',color:danger?'var(--color-danger)':busy?'var(--color-text-dim)':'var(--color-text-faint)'},
+            hasLeftOut:leftOut>0,
+            leftOutLine:leftOut+(leftOut===1?' video':' videos')+' left out',
+            bringStyle:{background:'transparent',border:'none',color:'var(--color-text-dim)',fontFamily:'var(--font-sans)',fontSize:'13px',fontWeight:'600',cursor:busy?'default':'pointer',opacity:busy?0.45:1,pointerEvents:busy?'none':'auto',padding:'2px 2px',whiteSpace:'nowrap',borderRadius:'4px'},
+            onBringBack:this.props.onBringBack,
+            removeLabel:'Remove '+path,
+            onRemove:busy?undefined:this.props.onRemove,
+            removeStyle:{display:'grid',placeItems:'center',width:'32px',height:'32px',flex:'0 0 auto',background:'transparent',border:'none',borderRadius:'7px',color:'var(--color-text-faint)',cursor:busy?'not-allowed':'pointer',opacity:busy?0.4:1,pointerEvents:busy?'none':'auto'},
+            refused:!!refusal, refusal,
+          };
+        }
+      }
+    </script>
+  </body>
+</html>

@@ -1,0 +1,68 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script src="./support.js"></script>
+  </head>
+  <body>
+    <x-dc>
+      <helmet>
+        <link rel="stylesheet" href="tokens.css" />
+      </helmet>
+      <!-- Row edit button (Continue edit, step 69): the pill beside a row's heading that turns
+           the row's edit mode on and off. 36px tall. Off: a pencil and the word "Edit" on a
+           hairline outline. Both states share one width (`min-width` 92px, the wider
+           state's), so the pill never jumps on a press. On: the word "Done" alone on `accent`, the one filled button in
+           view, because it is the way out. Words, not icons, for the two states: a check
+           reads as "confirm and save", and nothing is saved here (Remove already took effect).
+           A toggle, so `aria-pressed`; its name says what a press does. -->
+      <button
+        type="button"
+        aria-label="{{ label }}"
+        aria-pressed="{{ pressed }}"
+        onClick="{{ onClick }}"
+        style="{{ btnStyle }}"
+        style-hover="{{ hoverStyle }}"
+        style-active="transform:scale(.96);transition-duration:60ms"
+        style-focus-visible="outline:none;box-shadow:0 0 0 3px var(--color-focus-ring)"
+      >
+        <sc-if value="{{ showIcon }}" hint-placeholder-val="{{ true }}">
+          <dc-import
+            name="prim.Icon"
+            icon="pencil"
+            size="16"
+            hint-size="16px,16px"
+          ></dc-import>
+        </sc-if>
+        <span>{{ text }}</span>
+      </button>
+    </x-dc>
+    <script
+      type="text/x-dc"
+      data-dc-script
+      data-props='{"$preview":{"width":120,"height":60},"editing":{"editor":"boolean","default":false,"tsType":"boolean"},"rowName":{"editor":"text","default":"Continue Watching","tsType":"string"},"onClick":{"editor":null,"tsType":"() =&gt; void"}}'
+    >
+      class Component extends DCLogic {
+        renderVals(){
+          const on = !!this.props.editing;
+          const row = this.props.rowName || 'this row';
+          return {
+            label: on ? 'Done editing ' + row : 'Edit ' + row,
+            text: on ? 'Done' : 'Edit',
+            showIcon: !on,
+            pressed: on ? 'true' : 'false',
+            onClick: this.props.onClick || (()=>{}),
+            hoverStyle: on ? 'filter:brightness(1.08)' : 'border-color:var(--color-accent-line);color:var(--color-accent)',
+            btnStyle: { flex:'0 0 auto', height:'36px', padding:'0 16px', display:'inline-flex', alignItems:'center', justifyContent:'center', gap:'8px', minWidth:'92px', boxSizing:'border-box', borderRadius:'999px', cursor:'pointer',
+              font:'600 14px/1 var(--font-sans)', whiteSpace:'nowrap',
+              background: on ? 'var(--color-accent)' : 'transparent',
+              border:'1px solid ' + (on ? 'var(--color-accent)' : 'var(--color-border)'),
+              color: on ? '#1a1109' : 'var(--color-text-dim)',
+              transition:'background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out)' }
+          };
+        }
+      }
+    </script>
+  </body>
+</html>

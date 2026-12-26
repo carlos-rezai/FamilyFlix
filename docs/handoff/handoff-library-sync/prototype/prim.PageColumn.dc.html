@@ -1,0 +1,39 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script src="./support.js"></script>
+  </head>
+  <body>
+    <x-dc>
+      <helmet>
+        <link rel="stylesheet" href="tokens.css" />
+      </helmet>
+      <!-- The PageColumn: the one centered column every screen sits in. Its width and padding come
+           only from tokens (--page-w, --page-pad, --page-pad-hero), so no page can pick its own
+           and moving between screens never shifts the content sideways. Structural, not a Control
+           (§2a): no states. Pages put it inside their own scroll area, which reserves the
+           scrollbar's width (scrollbar-gutter: stable in tokens.css).
+           hero:  taller top padding, for Movie and Series, which sit under the backdrop.
+           layer: lifts the column above a backdrop layer (position relative, z-index 10).
+           row:   lays the children out side by side (poster beside details). -->
+      <div style="{{ columnStyle }}">{{ children }}</div>
+    </x-dc>
+    <script
+      type="text/x-dc"
+      data-dc-script
+      data-props='{"$preview":{"width":900,"height":200},"hero":{"editor":"boolean","default":false,"tsType":"boolean"},"layer":{"editor":"boolean","default":false,"tsType":"boolean"},"row":{"editor":"boolean","default":false,"tsType":"boolean"},"children":{"editor":null,"tsType":"ReactNode"}}'
+    >
+      class Component extends DCLogic {
+        renderVals(){
+          const p=this.props;
+          const s={width:'100%',maxWidth:'var(--page-w)',margin:'0 auto',padding:p.hero?'var(--page-pad-hero)':'var(--page-pad)'};
+          if(p.layer){ s.position='relative'; s.zIndex=10; }
+          if(p.row){ s.display='flex'; s.gap='var(--space-7)'; s.alignItems='flex-start'; }
+          return { columnStyle:s, children:p.children||null };
+        }
+      }
+    </script>
+  </body>
+</html>

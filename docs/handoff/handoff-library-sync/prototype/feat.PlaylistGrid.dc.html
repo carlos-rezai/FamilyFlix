@@ -1,0 +1,200 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script src="./support.js"></script>
+  </head>
+  <body>
+    <x-dc>
+      <helmet>
+        <link rel="stylesheet" href="tokens.css" />
+      </helmet>
+      <!-- Playlists tab body (Playlists, step 71): the heading row (Playlists, a count, New playlist
+           at the right) over the same card grid as All series. No playlists: an empty state that
+           says what a playlist is and offers New playlist. A search that finds none says so, as the
+           other tabs do. The Header's Genre, Rating and Sort do not apply here and are not drawn. -->
+      <section>
+        <div
+          style="
+            display: flex;
+            align-items: center;
+            gap: var(--space-4);
+            margin: 0 0 var(--space-3);
+            padding: 0 var(--space-6);
+          "
+        >
+          <h2
+            style="
+              font-family: var(--font-serif);
+              font-weight: 600;
+              font-size: 24px;
+              color: var(--color-text);
+              margin: 0;
+            "
+          >
+            Playlists
+          </h2>
+          <!-- The Edit pill of the Continue Watching row (mol.RowEditButton), here to delete playlists from the card itself. -->
+          <sc-if value="{{ pg.hasCards }}" hint-placeholder-val="{{ true }}">
+            <dc-import
+              name="mol.RowEditButton"
+              editing="{{ pg.editing }}"
+              row-name="Playlists"
+              on-click="{{ pg.onToggleEdit }}"
+              hint-size="92px,36px"
+            ></dc-import>
+          </sc-if>
+          <sc-if value="{{ pg.editing }}" hint-placeholder-val="{{ false }}">
+            <span
+              role="status"
+              style="
+                font: 400 14px/1.3 var(--font-sans);
+                color: var(--color-text-dim);
+              "
+              >Delete playlists you no longer need. Their titles stay in your
+              library.</span
+            >
+          </sc-if>
+          <span style="flex: 1"></span>
+          <button
+            type="button"
+            onClick="{{ pg.onNew }}"
+            style="
+              display: inline-flex;
+              align-items: center;
+              gap: 8px;
+              height: 40px;
+              padding: 0 18px 0 14px;
+              background: var(--color-accent);
+              border: 1px solid var(--color-accent);
+              border-radius: 999px;
+              color: #1a1109;
+              font-family: var(--font-sans);
+              font-size: 15px;
+              font-weight: 600;
+              cursor: pointer;
+            "
+            style-hover="filter:brightness(1.08)"
+            style-active="transform:scale(.97)"
+            style-focus-visible="outline:none;box-shadow:0 0 0 3px var(--color-focus-ring)"
+          >
+            <dc-import
+              name="prim.Icon"
+              icon="plus"
+              size="18"
+              hint-size="18px,18px"
+            ></dc-import>
+            <span>New playlist</span>
+          </button>
+        </div>
+        <sc-if value="{{ pg.hasCards }}" hint-placeholder-val="{{ true }}">
+          <div
+            style="
+              font-family: var(--font-sans);
+              font-size: 15px;
+              color: var(--color-text-faint);
+              padding: 0 var(--space-6);
+            "
+          >
+            {{ pg.countLabel }}
+          </div>
+          <div
+            style="
+              display: grid;
+              grid-template-columns: repeat(
+                auto-fill,
+                minmax(var(--card-w), 1fr)
+              );
+              gap: var(--space-6) var(--space-5);
+              padding: var(--space-6);
+            "
+          >
+            <sc-for list="{{ pg.cards }}" as="c" hint-placeholder-count="3">
+              <dc-import
+                name="mol.PlaylistCard"
+                playlist="{{ c.card }}"
+                editing="{{ pg.editing }}"
+                on-remove="{{ c.remove }}"
+                on-open="{{ c.open }}"
+                hint-size="100%,340px"
+              ></dc-import>
+            </sc-for>
+          </div>
+        </sc-if>
+        <sc-if value="{{ pg.isEmpty }}" hint-placeholder-val="{{ false }}">
+          <div
+            style="
+              margin: var(--space-6);
+              padding: 64px 24px;
+              text-align: center;
+              border: 1px dashed var(--color-border);
+              border-radius: var(--radius-lg);
+              background: var(--color-surface);
+            "
+          >
+            <div
+              style="
+                font-family: var(--font-serif);
+                font-size: 26px;
+                color: var(--color-text-dim);
+                margin-bottom: 8px;
+              "
+            >
+              No playlists yet
+            </div>
+            <div
+              style="
+                font-family: var(--font-sans);
+                font-size: 16px;
+                color: var(--color-text-faint);
+                max-width: 460px;
+                margin: 0 auto 22px;
+              "
+            >
+              A playlist plays movies, whole series and single seasons one after
+              another, in the order you choose, and can loop.
+            </div>
+            <dc-import
+              name="prim.Button"
+              label="New playlist"
+              variant="primary"
+              size="md"
+              icon="none"
+              on-click="{{ pg.onNew }}"
+              hint-size="150px,50px"
+            ></dc-import>
+          </div>
+        </sc-if>
+        <sc-if value="{{ pg.noResults }}" hint-placeholder-val="{{ false }}">
+          <div
+            style="
+              text-align: center;
+              padding: 80px 24px;
+              color: var(--color-text-faint);
+            "
+          >
+            <div
+              style="
+                font-family: var(--font-serif);
+                font-size: 26px;
+                color: var(--color-text-dim);
+                margin-bottom: 8px;
+              "
+            >
+              Nothing here
+            </div>
+            <div style="font-size: 16px">
+              No playlist matches “{{ pg.query }}”.
+            </div>
+          </div>
+        </sc-if>
+      </section>
+    </x-dc>
+    <script
+      type="text/x-dc"
+      data-dc-script
+      data-props='{"$preview":{"width":1100,"height":560},"pg":{"editor":null,"tsType":"PlaylistGridModel"}}'
+    ></script>
+  </body>
+</html>
