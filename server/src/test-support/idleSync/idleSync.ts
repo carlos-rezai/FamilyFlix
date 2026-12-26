@@ -1,3 +1,4 @@
+import { ProblemNotFoundError } from '../../import-export/createImporter/createImporter';
 import type { Sync } from '../../sync/createSync/createSync';
 
 /**
@@ -17,6 +18,9 @@ export function idleSync(): Sync {
     apply: () => false,
     pick: () => Promise.resolve({ kind: 'not-found' }),
     importGuessed: () => Promise.resolve({ kind: 'not-found' }),
+    problem: () => null,
+    resolve: (id) => Promise.reject(new ProblemNotFoundError(id)),
+    resolveSeries: (id) => Promise.reject(new ProblemNotFoundError(id)),
     forget: () => undefined,
   };
 }

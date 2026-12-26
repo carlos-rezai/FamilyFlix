@@ -137,8 +137,8 @@ export class ImportBusyError extends Error {
 }
 
 /**
- * A **Found file** named outside every **Library folder** the **Current run**
- * read — or a folder itself, or a path climbing out of one through `..`.
+ * A **Found file** named outside every **Library folder** listed now, or a
+ * folder itself, or a path climbing out of one through `..`.
  * Refused before anything is copied: the resolve route is the one surface in
  * the app that accepts a path, and the listed folders are the whole of what
  * it may be pointed at. The route answers it as `400`.
@@ -377,8 +377,8 @@ export interface Importer {
   problem(id: string): ImportProblemDetail | null;
   /**
    * _Save & continue_: copy every **Found file** the form names in from under
-   * the run's Library folders, take a file the route already stored as it is,
-   * add the movie by the form's own sequence and dismiss the problem. Rejects
+   * the Library folders listed now, take a file the route already stored as
+   * it is, add the movie by the form's own sequence and dismiss the problem. Rejects
    * with {@link ImportPathError} for a found path outside them — before
    * anything is copied — and with {@link ProblemNotFoundError} for a problem
    * that is not there; a copy that fails leaves no folder behind and keeps the
@@ -1149,8 +1149,6 @@ export function createImporter({
     }
     heldSheets.clear();
   };
-  /** The run's **Library folders**: the only places a found video may be. */
-  let listedPaths: string[] = [];
   /**
    * A sheet run's **Sheet root**, where a Resolve's found art may also be
    * (log 68); `null` for a Folder scan, whose sheets lie in its folders.
@@ -1177,23 +1175,25 @@ export function createImporter({
 
   /**
    * Refuse with {@link ImportPathError} a Resolve's found file lying where
-   * the save may not read: a video under none of the run's **Library
-   * folders**, art (a poster, a track) under none of them nor its **Sheet
-   * root** (log 68). A stored or picked file is never refused here.
+   * the save may not read: a video under none of the **Library folders**
+   * listed now, whatever the run read, art (a poster, a track) under none of
+   * them nor the run's **Sheet root** (log 68). A stored or picked file is
+   * never refused here.
    */
   const refuseUnreadable = (
     videos: readonly ResolveFile[],
     art: readonly ResolveFile[]
   ): void => {
+    const listed = storage.libraryFolders().map((folder) => folder.path);
     const artRoots =
-      sheetRootPath === null ? listedPaths : [...listedPaths, sheetRootPath];
+      sheetRootPath === null ? listed : [...listed, sheetRootPath];
     const check = (slot: ResolveFile, roots: readonly string[]): void => {
       if ('found' in slot && !roots.some((root) => isUnder(root, slot.found))) {
         throw new ImportPathError(slot.found);
       }
     };
     for (const slot of videos) {
-      check(slot, listedPaths);
+      check(slot, listed);
     }
     for (const slot of art) {
       check(slot, artRoots);
@@ -3916,14 +3916,13 @@ export function createImporter({
    * Make a new run the **Current run**, for either start: refused with
    * {@link ImportBusyError} while one is {@link busy}, a run in review let go
    * as _Finish_ would have, and only once a run just cancelled has finished
-   * rolling its folder back. Answers the run, with its Library folders' paths,
-   * an empty problem record and a fresh cancel.
+   * rolling its folder back. Answers the run, with an empty problem
+   * record and a fresh cancel.
    */
   const claimRun = async (
     source: ImportRun['source'],
     enrich: boolean,
-    mode: ImportMode,
-    runFolders: string[]
+    mode: ImportMode
   ): Promise<ImportRun> => {
     if (busy()) {
       throw new ImportBusyError();
@@ -3941,7 +3940,6 @@ export function createImporter({
     releaseSheets();
     const current = freshRun(source, enrich, mode);
     run = current;
-    listedPaths = runFolders;
     sheetRootPath = null;
     readSheetHashes.clear();
     sources.clear();
@@ -3962,12 +3960,7 @@ export function createImporter({
       if (folders.length === 0) {
         throw new ImportStartError('folders', 'Add a library folder first.');
       }
-      const current = await claimRun(
-        'sheet',
-        enrich,
-        mode,
-        folders.map((folder) => folder.path)
-      );
+      const current = await claimRun('sheet', enrich, mode);
       sheetRootPath = sheetRootOf(sheetPath);
 
       // Not awaited: the run goes on in the background, and `current` answers
@@ -3978,12 +3971,7 @@ export function createImporter({
     },
 
     scan: async (folders, enrich = false, mode = 'copy', watch) => {
-      const current = await claimRun(
-        'folders',
-        enrich,
-        mode,
-        folders.map((folder) => folder.path)
-      );
+      const current = await claimRun('folders', enrich, mode);
 
       watching = watch ?? null;
 

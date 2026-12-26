@@ -30,11 +30,8 @@ export interface ProblemRowProps {
    * `waiting` it is locked, once `shown` it draws its **Busy overlay**.
    */
   busy: BusyPhase;
-  /**
-   * `false` where no form can open yet: the **Library sync**'s review draws no
-   * _Resolve_ on any kind.
-   */
-  canResolve?: boolean;
+  /** `sync` on the **Last sync**'s review, for its _Resolve_ to come back to. */
+  review?: 'sync';
   /** Why the row's last press was refused, when it was. */
   refusal?: string | null;
   /** _Skip_ was pressed: the row reports it, and the **Run hook** removes it. */
@@ -57,14 +54,15 @@ export interface ProblemRowProps {
  * form's series kind, naming the held series beside it when there is one;
  * so does a show's `failed` row once its series is held.
  */
-const resolveRoute = (problem: ImportProblem): string =>
+const resolveRoute = (problem: ImportProblem, review?: 'sync'): string =>
   opensSeriesResolve(problem)
     ? movieFormPath({
         kind: 'series',
         problem: problem.id,
         series: problem.seriesId,
+        review,
       })
-    : movieFormPath({ movie: problem.movieId, problem: problem.id });
+    : movieFormPath({ movie: problem.movieId, problem: problem.id, review });
 
 /**
  * The kinds that draw no _Resolve_: a `differs` row is settled on the row by
@@ -125,7 +123,7 @@ const sheetChoices = (
 export function ProblemRow({
   problem,
   busy,
-  canResolve = true,
+  review,
   refusal = null,
   onSkip,
   onApply,
@@ -136,7 +134,7 @@ export function ProblemRow({
   const { pressed, label: pressLabel } = useBusyRow(busy, PRESS_LABELS);
   const skip = pressed('skip', onSkip);
   const differs = problem.kind === 'differs';
-  const resolvable = canResolve && !NO_RESOLVE.has(problem.kind);
+  const resolvable = !NO_RESOLVE.has(problem.kind);
   return (
     <Card $busy={busy}>
       <Head>
@@ -150,7 +148,7 @@ export function ProblemRow({
             label="Resolve"
             variant="secondary"
             size="sm"
-            to={resolveRoute(problem)}
+            to={resolveRoute(problem, review)}
           />
         ) : null}
         {problem.kind === 'missing' && problem.takeOut !== undefined ? (

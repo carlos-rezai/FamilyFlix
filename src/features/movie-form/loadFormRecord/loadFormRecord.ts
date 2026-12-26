@@ -120,7 +120,7 @@ async function resolveRecord(
   const [read, edit] = await Promise.all([
     settled(
       Promise.all([
-        fetchProblem(job.problem),
+        fetchProblem(job.problem, job.review),
         job.joining === null ? null : fetchSeriesDetail(job.joining),
       ])
     ),

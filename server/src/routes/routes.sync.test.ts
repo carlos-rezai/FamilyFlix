@@ -24,7 +24,7 @@ import { cpSync, mkdirSync, rmSync } from 'node:fs';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createApiRouter } from '.';
 import { createEnrichment } from '../enrichment/createEnrichment/createEnrichment';
@@ -622,6 +622,38 @@ describe('a Resolve under /api/sync/problems', () => {
       kind: 'series',
     });
     expect(await left(api)).toEqual([film]);
+  });
+
+  it('joins an episode that failed to the show already held', async () => {
+    const { api, folder, show } = await apiToResolve();
+    expect((await saveShow(api, show)).status).toBe(201);
+    const late = `${SHOW}/Season 01/Lighthouse Keepers S01E02.mp4`;
+    cpSync(FIXTURE_VIDEO, join(api.films, late));
+    vi.spyOn(api.storage, 'addEpisode').mockImplementationOnce(() => {
+      throw new Error('disk I/O error');
+    });
+    await startSync(api);
+    await untilSynced(api);
+    const { problems } = await read<CurrentSync>(api, '/sync/last');
+    const failed = problems.find(({ kind }) => kind === 'failed');
+    expect(failed?.seriesId).toBeDefined();
+
+    const response = await resolveWith(api, failed?.id ?? '', {
+      title: 'Lighthouse Keepers',
+      episode: JSON.stringify({
+        season: 1,
+        number: 2,
+        subtitleLanguages: [],
+        videoPath: join(api.films, late),
+      }),
+    });
+
+    expect(response.status).toBe(201);
+    expect(api.storage.titleHolding(folder.id, late)).toMatchObject({
+      kind: 'series',
+      id: failed?.seriesId,
+    });
+    expect(await left(api)).not.toContain(failed?.id);
   });
 
   it.each([

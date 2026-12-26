@@ -1,12 +1,12 @@
 import { useState } from 'react';
 
 import { useSync } from '@/App/useSync/useSync';
+import { dismissSyncProblems } from '@/api/dismissSyncProblems/dismissSyncProblems';
 import { useDelayedBusy } from '@/hooks/useDelayedBusy/useDelayedBusy';
 import { useDelayedBusyByKey } from '@/hooks/useDelayedBusyByKey/useDelayedBusyByKey';
 import type { BusyPhase, SheetChoices } from '@/types';
 import {
   applyChoices,
-  dismissProblems,
   importAllGuessed,
   importProblem,
   pickFolder,
@@ -84,7 +84,7 @@ export function useSyncReview(): SyncReviewState {
   return {
     rowPhase: phaseOf,
     rowRefusal: (id) => (refusal?.id === id ? refusal.sentence : null),
-    skip: (id) => onRow(id, () => dismissProblems([id])),
+    skip: (id) => onRow(id, () => dismissSyncProblems([id])),
     takeOut: (id) => onRow(id, () => takeOutProblem(id)),
     importAs: (id) => onRow(id, () => importProblem(id)),
     apply: (id, choices) => onRow(id, () => applyChoices(id, choices)),
@@ -95,7 +95,7 @@ export function useSyncReview(): SyncReviewState {
       void send(
         null,
         (work) => cover(ids, () => runSkip(work)),
-        () => dismissProblems(ids)
+        () => dismissSyncProblems(ids)
       );
     },
     skipPhase: (from) => (skipFrom === from ? skipping : 'idle'),

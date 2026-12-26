@@ -215,9 +215,32 @@ export async function fetchGenrePool(): Promise<Genre[]> {
   return ((await response.json()) as GenrePoolPayload).genres;
 }
 
-/** The route of one **Problem**, its id encoded into the path. */
-const problemEndpoint = (id: string): string =>
-  `/api/import/current/problems/${encodeURIComponent(id)}`;
+/**
+ * The route of one **Problem**, its id encoded into the path: the **Last
+ * sync**'s when `review` says so, else the import's.
+ */
+const problemEndpoint = (id: string, review?: 'sync'): string =>
+  `/api/${review === 'sync' ? 'sync' : 'import/current'}/problems/${encodeURIComponent(id)}`;
+
+/**
+ * Throws what a refused resolve comes to: {@link ProblemGoneError} on the
+ * `404`, {@link SaveRefusedError} with the server's sentence when it gave one,
+ * else a plain error.
+ */
+async function refuseResolve(
+  response: Response,
+  id: string,
+  endpoint: string
+): Promise<never> {
+  if (response.status === 404) {
+    throw new ProblemGoneError(id);
+  }
+  const sentence = await refusalSentence(response);
+  if (sentence !== null) {
+    throw new SaveRefusedError(sentence);
+  }
+  throw new Error(`POST ${endpoint} failed: ${response.status}`);
+}
 
 /**
  * The **Problem detail** _Resolve_ prefills the **Movie form** from — the
@@ -227,9 +250,10 @@ const problemEndpoint = (id: string): string =>
  * failure; a `500` and a request that could not be made reject.
  */
 export async function fetchProblem(
-  id: string
+  id: string,
+  review?: 'sync'
 ): Promise<ImportProblemDetail | null> {
-  const endpoint = problemEndpoint(id);
+  const endpoint = problemEndpoint(id, review);
   const response = await fetch(endpoint);
 
   if (response.status === 404) {
@@ -254,26 +278,24 @@ export async function fetchProblem(
  *
  * Rejects on anything but the `201`. A problem that is gone — the `404` —
  * rejects with {@link ProblemGoneError}, the signal to fall back to adding;
- * everything else — a path outside the root, an untitled body, a `500`, a
- * request that could not be made — rejects with a plain `Error`, and the
- * form's honest answer to any of those is to still be standing with
- * everything in it.
+ * a refusal with a sentence of the server's (a video already held, a path
+ * under no Library folder) with {@link SaveRefusedError}, which the form
+ * draws; a request that could not be made with a plain `Error`. The form still
+ * stands after any of those, with everything in it.
  */
 export async function resolveProblem(
   id: string,
-  values: MovieFormValues
+  values: MovieFormValues,
+  review?: 'sync'
 ): Promise<Movie> {
-  const endpoint = `${problemEndpoint(id)}/resolve`;
+  const endpoint = `${problemEndpoint(id, review)}/resolve`;
   const response = await fetch(endpoint, {
     method: 'POST',
     body: movieFormData(values),
   });
 
-  if (response.status === 404) {
-    throw new ProblemGoneError(id);
-  }
   if (!response.ok) {
-    throw new Error(`POST ${endpoint} failed: ${response.status}`);
+    return refuseResolve(response, id, endpoint);
   }
 
   return (await response.json()) as Movie;
@@ -288,20 +310,18 @@ export async function resolveProblem(
 export async function resolveSeriesProblem(
   id: string,
   values: MovieFormValues,
-  episodes: readonly EpisodeFormRow[]
+  episodes: readonly EpisodeFormRow[],
+  review?: 'sync'
 ): Promise<Series> {
-  const endpoint = `${problemEndpoint(id)}/resolve`;
+  const endpoint = `${problemEndpoint(id, review)}/resolve`;
   const response = await fetch(endpoint, {
     method: 'POST',
     // A Series Resolve draws no Season posters, so it sends none.
     body: seriesFormData(values, episodes, []),
   });
 
-  if (response.status === 404) {
-    throw new ProblemGoneError(id);
-  }
   if (!response.ok) {
-    throw new Error(`POST ${endpoint} failed: ${response.status}`);
+    return refuseResolve(response, id, endpoint);
   }
 
   return (await response.json()) as Series;

@@ -3,7 +3,10 @@ import { randomUUID } from 'node:crypto';
 import type { Enrichment } from '../../enrichment/createEnrichment/createEnrichment';
 import {
   ImportBusyError,
+  ProblemNotFoundError,
   type Importer,
+  type ResolveForm,
+  type ResolveSeriesForm,
   type ReviewOutcome,
   type ScanEnd,
 } from '../../import-export/createImporter/createImporter';
@@ -12,6 +15,9 @@ import type {
   CurrentSync,
   DetailsSkipped,
   ImportProblem,
+  ImportProblemDetail,
+  Movie,
+  Series,
   SheetChoices,
   StartSync,
 } from '@/types';
@@ -58,6 +64,18 @@ export interface Sync {
   apply(id: string, choices: SheetChoices): boolean;
   pick(id: string, folder: string): Promise<ReviewOutcome>;
   importGuessed(id: string): Promise<ReviewOutcome>;
+  /**
+   * What a _Resolve_ opens the form on, for a Problem of the **Last sync**, or
+   * `null` for one not there.
+   */
+  problem(id: string): ImportProblemDetail | null;
+  /**
+   * That form's save, of a film and of a show: the importer's own, rejecting
+   * as it does, and with `ProblemNotFoundError` for a Problem the Last sync
+   * does not list. Once the title is in, the Problem leaves the run.
+   */
+  resolve(id: string, form: ResolveForm): Promise<Movie>;
+  resolveSeries(id: string, form: ResolveSeriesForm): Promise<Series>;
   /** Forget both runs, as a **Factory reset** forgets what they were about. */
   forget(): void;
 }
@@ -75,6 +93,9 @@ export interface SyncDeps {
     | 'apply'
     | 'pick'
     | 'importGuessed'
+    | 'problem'
+    | 'resolve'
+    | 'resolveSeries'
   >;
   /** The sync's own, never the routes': a **Fetch details** runs beside it. */
   enrichment: Pick<Enrichment, 'probe' | 'withGaps' | 'fillGaps' | 'cancel'>;
@@ -219,6 +240,20 @@ export function createSync({ storage, importer, enrichment }: SyncDeps): Sync {
     return outcome;
   }
 
+  /** The form's save: a Problem it settled leaves the run it was opened from. */
+  async function saveForm<Title>(
+    id: string,
+    save: () => Promise<Title>
+  ): Promise<Title> {
+    const run = last;
+    if (run === null || !lists(id)) {
+      throw new ProblemNotFoundError(id);
+    }
+    const saved = await save();
+    settle(run, id);
+    return saved;
+  }
+
   return {
     start: async (from) => {
       const folders = storage.libraryFolders();
@@ -325,6 +360,13 @@ export function createSync({ storage, importer, enrichment }: SyncDeps): Sync {
     pick: (id, folder) => pressFolder(id, () => importer.pick(id, folder)),
 
     importGuessed: (id) => pressFolder(id, () => importer.importGuessed(id)),
+
+    problem: (id) => (lists(id) ? importer.problem(id) : null),
+
+    resolve: (id, form) => saveForm(id, () => importer.resolve(id, form)),
+
+    resolveSeries: (id, form) =>
+      saveForm(id, () => importer.resolveSeries(id, form)),
 
     forget: () => {
       current = null;

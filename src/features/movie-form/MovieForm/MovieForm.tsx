@@ -452,8 +452,8 @@ export function MovieForm() {
       {kind === 'series' && showFolderRefusal !== null && (
         <Refusal>{showFolderRefusal}</Refusal>
       )}
-      {/* A save the route refused by name: a held video's add. */}
-      {saveRefusal !== null && <Refusal>{saveRefusal}</Refusal>}
+      {/* A save the route refused in a sentence: a held video, or a Resolve. */}
+      {saveRefusal !== null && <Refusal role="alert">{saveRefusal}</Refusal>}
     </>
   );
 }

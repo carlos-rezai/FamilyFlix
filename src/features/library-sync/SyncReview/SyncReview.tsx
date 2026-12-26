@@ -65,7 +65,7 @@ export interface SyncReviewProps {
  * The review face of `feat.SyncRun.dc.html`: what the run added and what is
  * left, the quiet line, then _Needs attention_ with what is to be put right in
  * the folders, a row or a **Review group** each, and _All done_ once nothing
- * is left. No row draws _Resolve_, and there are no TMDB matches yet.
+ * is left. There are no TMDB matches yet.
  */
 export function SyncReview({
   run,
@@ -100,7 +100,7 @@ export function SyncReview({
       key={problem.id}
       problem={problem}
       busy={review.rowPhase(problem.id)}
-      canResolve={false}
+      review="sync"
       refusal={review.rowRefusal(problem.id)}
       onSkip={() => review.skip(problem.id)}
       onApply={(choices) => review.apply(problem.id, choices)}

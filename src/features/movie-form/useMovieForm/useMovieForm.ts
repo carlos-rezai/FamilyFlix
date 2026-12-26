@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
+import { useReadSyncAgain } from '@/App/useSync/useSync';
 import { dismissProblem } from '@/api/dismissProblem/dismissProblem';
+import { dismissSyncProblems } from '@/api/dismissSyncProblems/dismissSyncProblems';
 import { useQueryParamWriter } from '@/hooks/useQueryParamWriter/useQueryParamWriter';
 import { useGoBack } from '@/hooks/useGoBack/useGoBack';
 import { useDelayedBusy } from '@/hooks/useDelayedBusy/useDelayedBusy';
@@ -509,6 +511,31 @@ export function useMovieForm(): UseMovieFormResult {
   // either read above has answered — see {@link formLanding}.
   const goBack = useGoBack(formLanding(job));
 
+  // A Resolve from the **Last sync**'s review goes over the sync's routes, and
+  // leaves with both runs read again, so its row is gone as the review draws.
+  const review = job.kind === 'resolve' ? job.review : undefined;
+  const readSyncAgain = useReadSyncAgain();
+  const leaveToReview = useCallback(async (): Promise<() => void> => {
+    if (review === undefined) {
+      return goBack;
+    }
+    const draw = await readSyncAgain();
+    return () => {
+      draw();
+      goBack();
+    };
+  }, [review, readSyncAgain, goBack]);
+
+  /** **Dismiss** on the review it is on; one that failed leaves the row listed. */
+  const dismissResolved = useCallback(
+    (id: string): Promise<void> =>
+      (review === undefined
+        ? dismissProblem(id)
+        : dismissSyncProblems([id])
+      ).catch(() => undefined),
+    [review]
+  );
+
   // Read once per job, the way `useGenrePool` reads once per mount: the
   // record is what fills the fields, and asking again would overwrite
   // whatever the maintainer had typed since. A record that is gone or could
@@ -785,9 +812,12 @@ export function useMovieForm(): UseMovieFormResult {
           if (kind === 'series') {
             // The **Series Resolve**: the problem's own resolve route, every
             // row as its found path, then the step back onto the review.
-            return resolveSeriesProblem(problemId, values, episodes).then(
-              () => goBack
-            );
+            return resolveSeriesProblem(
+              problemId,
+              values,
+              episodes,
+              review
+            ).then(leaveToReview);
           }
           if (editing === null) {
             // _Save & continue_ is the resolve route's, and the route
@@ -802,8 +832,9 @@ export function useMovieForm(): UseMovieFormResult {
             // other pick travels as bytes, to be copied.
             return resolveProblem(
               problemId,
-              videoUnderFolder ? withFoundVideo(values, videoPath) : values
-            ).then(() => goBack);
+              videoUnderFolder ? withFoundVideo(values, videoPath) : values,
+              review
+            ).then(leaveToReview);
           }
           // Over the **Edit job** it is the edit's own `PATCH` instead — the
           // film is in the library already, and a resolve would put it there
@@ -812,8 +843,8 @@ export function useMovieForm(): UseMovieFormResult {
           // the review, as _Skip this one_'s does — the row is still listed,
           // which is the honest picture.
           return updateMovie(editing, values)
-            .then(() => dismissProblem(problemId).catch(() => undefined))
-            .then(() => goBack);
+            .then(() => dismissResolved(problemId))
+            .then(leaveToReview);
         }
         case 'seriesEdit':
           // The series page is the entry the edit was opened from, so a step
@@ -887,6 +918,9 @@ export function useMovieForm(): UseMovieFormResult {
     videoUnderFolder,
     navigate,
     goBack,
+    review,
+    leaveToReview,
+    dismissResolved,
     editing,
     editingSeries,
     resolving,
@@ -901,10 +935,10 @@ export function useMovieForm(): UseMovieFormResult {
       goBack();
       return;
     }
-    dismissProblem(resolving.id)
-      .catch(() => undefined)
-      .then(() => goBack());
-  }, [resolving, goBack]);
+    void dismissResolved(resolving.id)
+      .then(leaveToReview)
+      .then((leave) => leave());
+  }, [resolving, goBack, dismissResolved, leaveToReview]);
 
   return {
     loading,

@@ -1,4 +1,4 @@
-import { createContext, useContext } from 'react';
+import { createContext, useCallback, useContext } from 'react';
 
 import type { CurrentSync, StartSync } from '@/types';
 
@@ -36,4 +36,19 @@ export function useSync(): SyncState {
     throw new Error('useSync must be used within a SyncProvider');
   }
   return value;
+}
+
+/**
+ * `readAgain` alone, for the **Movie form**, which needs it only on a Resolve
+ * from the sync's review and is otherwise drawn with no provider. Outside one
+ * it throws when called, not when drawn.
+ */
+export function useReadSyncAgain(): SyncState['readAgain'] {
+  const readAgain = useContext(SyncContext)?.readAgain;
+  return useCallback(() => {
+    if (readAgain === undefined) {
+      throw new Error('useReadSyncAgain must be called within a SyncProvider');
+    }
+    return readAgain();
+  }, [readAgain]);
 }
