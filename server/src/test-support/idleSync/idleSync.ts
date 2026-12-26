@@ -12,6 +12,7 @@ export function idleSync(): Sync {
     start: () => Promise.resolve({ kind: 'no-folders' }),
     current: () => null,
     last: () => null,
+    running: () => false,
     cancel: () => Promise.resolve(),
     dismiss: () => null,
     takeOutMissing: () => false,

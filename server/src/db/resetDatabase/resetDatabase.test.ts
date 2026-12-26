@@ -23,6 +23,9 @@
 //
 // 92, Moving backdrop, Phase 2 (issue #891): migration 22's `backdrop_clips`
 // joins the erased list, a child of both titles.
+//
+// 94, Library sync, Phase 8 (issue #919): migration 23's `last_sync` joins the
+// erased list, its one row hanging off nothing.
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -66,6 +69,7 @@ function genresOf(db: SqliteDatabase): Array<{ id: string; name: string }> {
 /** A row in every erased table, linked the way the app links them. */
 function fill(db: SqliteDatabase, n = 1): void {
   const genre = genresOf(db)[0].id;
+  db.prepare('INSERT INTO last_sync (id, kept) VALUES (1, ?)').run('{}');
   for (let i = 0; i < n; i += 1) {
     const folder = `folder-${i}`;
     db.prepare(
@@ -141,6 +145,7 @@ describe('resetDatabase', () => {
 
   it('spells the two lists, erased child-first and the genre pool kept', () => {
     expect(ERASED_TABLES).toEqual([
+      'last_sync',
       'backdrop_clips',
       'playlist_items',
       'playlists',

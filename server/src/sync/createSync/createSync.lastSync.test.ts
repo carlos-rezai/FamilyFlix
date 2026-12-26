@@ -19,6 +19,7 @@ import {
   renameSync,
   writeFileSync,
 } from 'node:fs';
+import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -37,8 +38,10 @@ import {
 import { createSqliteStorage, type LibraryStorage } from '../../library';
 import { createMedia, type Media } from '../../media/createMedia/createMedia';
 import { createPlayback } from '../../playback/createPlayback/createPlayback';
+import { orderedShutdown } from '../../shell/orderedShutdown/orderedShutdown';
 import {
   fakeTmdb,
+  type FakeTmdb,
   TMDB_KEY,
   tmdbMovieDetail,
   tmdbMovieResult,
@@ -67,6 +70,7 @@ interface World {
   storage: LibraryStorage;
   importer: Importer;
   writer: LibrarySheet;
+  tmdb: FakeTmdb;
   sync: Sync;
 }
 
@@ -108,15 +112,16 @@ function open(dir: string, seam: Seam = (real) => real): World {
     layoutFill,
     frameFill: idleFrameFill(),
   });
+  const tmdb = fakeTmdb(TMDB);
   const enrichment = createEnrichment({
     storage,
-    client: fakeTmdb(TMDB),
+    client: tmdb,
     media,
     playback,
     layoutFill,
   });
   const sync = createSync({ storage, importer, enrichment });
-  return { dir, storage, importer, writer, sync };
+  return { dir, storage, importer, writer, tmdb, sync };
 }
 
 const freshWorld = (seam?: Seam) => open(sandboxRoot('familyflix-last-'), seam);
@@ -125,6 +130,27 @@ const freshWorld = (seam?: Seam) => open(sandboxRoot('familyflix-last-'), seam);
 function restarted({ dir, storage }: World): World {
   storage.close();
   return open(dir);
+}
+
+/**
+ * The **Ordered shutdown** over a world, but for its server and what stops
+ * nothing here; its database is closed by the next start.
+ */
+async function quit({ sync, importer, writer }: World): Promise<void> {
+  const stop = () => Promise.resolve();
+  await orderedShutdown({
+    sync,
+    importer,
+    enrichment: { cancel: () => undefined },
+    qualitySweep: { stop },
+    artSweep: { stop },
+    clipSweep: { stop },
+    layoutFill: { flush: stop },
+    librarySheet: writer,
+    server: createServer(),
+    closeDatabase: () => undefined,
+    exit: () => undefined,
+  });
 }
 
 /** A listed Library folder, empty as yet. */
@@ -516,6 +542,27 @@ describe('createSync: the presses on a Last sync the importer never ran', () => 
   });
 });
 
+describe('createSync: a quit while a match of the review is being saved', () => {
+  it('stops it, writing nothing and keeping its Problem', async () => {
+    const { world, run } = await fullReview();
+    const { id } = problemOf(world, 'several');
+    const asked = world.tmdb.hold('movie');
+    const pick = world.sync.pickMatch(id, 702);
+    await asked.reached;
+
+    const quitting = quit(world);
+    expect(world.tmdb.movie.mock.lastCall?.[2]?.aborted).toBe(true);
+    // Answered all the same: the answer came too late to be wanted.
+    asked.release();
+    expect(await pick).toEqual({ kind: 'not-found' });
+    await quitting;
+
+    const again = restarted(world);
+    expect(filmNamed(again, 'Northwind').tmdbId).toBeNull();
+    expect(again.sync.last()).toEqual(run);
+  });
+});
+
 describe('createSync: a Problem still true after the next run', () => {
   it('keeps its id, and one put right is gone', async () => {
     const world = freshWorld();
@@ -582,6 +629,20 @@ describe('createSync: the Library sheet of a folder that differs', () => {
     await world.writer.flush();
     expect(textOf(differs)).toContain('Our Hand');
     expect(textOf(differs)).not.toContain('Another Hand');
+  });
+
+  it('is let go and written as the app quits, its Problems kept', async () => {
+    const { world, differs, problems } = await heldSheet();
+
+    await quit(world);
+
+    expect(textOf(differs)).toContain('Our Hand');
+    expect(textOf(differs)).not.toContain('Another Hand');
+    const again = restarted(world);
+    expect(lastOf(again).problems).toEqual(problems);
+    again.sync.apply(problems[0].id, { director: 'sheet' });
+    await again.writer.flush();
+    expect(textOf(differs)).toContain('Another Hand');
   });
 
   it.each<[string, (world: World, folder: { path: string }) => Promise<World>]>(

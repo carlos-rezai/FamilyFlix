@@ -6,9 +6,10 @@ import type { SqliteDatabase } from '..';
  * the **Playlist items** before their playlists, the joins, subtitles and
  * Season posters before the titles they hang off, the episodes before their
  * series, and the titles and the **Fill records** before the **Library
- * folders** they were found in.
+ * folders** they were found in. The **Last sync** hangs off nothing.
  */
 export const ERASED_TABLES = [
+  'last_sync',
   'backdrop_clips',
   'playlist_items',
   'playlists',

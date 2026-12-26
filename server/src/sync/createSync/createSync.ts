@@ -8,13 +8,20 @@ import type { DecisionFace } from '../../enrichment/decisionFace/decisionFace';
 import {
   ImportBusyError,
   ProblemNotFoundError,
+  type FiledProblems,
   type Importer,
   type ResolveForm,
   type ResolveSeriesForm,
   type ReviewOutcome,
   type ScanEnd,
 } from '../../import-export/createImporter/createImporter';
+import { problemIdOf } from '../../import-export/problemIdOf/problemIdOf';
 import type { LibraryStorage } from '../../library';
+import {
+  readLastSync,
+  writeLastSync,
+  type KeptSync,
+} from '../lastSyncRow/lastSyncRow';
 import type {
   CurrentSync,
   DetailsSkipped,
@@ -26,7 +33,19 @@ import type {
   SyncProblem,
   TitleReference,
 } from '@/types';
+import { isLiveRun } from '@/utils/isLiveRun/isLiveRun';
 import { isLiveSync } from '@/utils/isLiveSync/isLiveSync';
+
+/**
+ * A press on a **Problem** of the **Last sync** refused because a run is live,
+ * which may raise it again or not. The route answers it as `409`.
+ */
+export class SyncRunningError extends Error {
+  constructor() {
+    super('A sync is running. Try again when it finishes.');
+    this.name = 'SyncRunningError';
+  }
+}
 
 /** What a start came to. */
 export type StartSyncOutcome =
@@ -43,6 +62,11 @@ export type SearchMatchOutcome =
   | { kind: 'refused' }
   | { kind: 'unreachable' };
 
+/**
+ * Every press on a Problem works from what the **Last sync** keeps, whatever
+ * run the importer holds, and rejects or throws {@link SyncRunningError} while
+ * {@link Sync.running}.
+ */
 export interface Sync {
   /**
    * Start a **Library sync** over every listed Library folder, linking each
@@ -52,12 +76,17 @@ export interface Sync {
   start(from: StartSync): Promise<StartSyncOutcome>;
   /** The **Current sync**, live or finished, or `null` when there is none. */
   current(): CurrentSync | null;
-  /** The **Last sync**: the last one that finished, or `null`. */
+  /**
+   * The **Last sync**: the last one that finished, whichever start of
+   * FamilyFlix it was in, or `null`.
+   */
   last(): CurrentSync | null;
+  /** Whether a run is live, a Folder scan's or an import's included. */
+  running(): boolean;
   /**
    * Stop the live sync: it is gone at once, every title already added kept,
-   * and the promise resolves once the title in flight is rolled back. Nothing
-   * to do when none is live.
+   * and the promise resolves once the title in flight is rolled back. With
+   * none live, only a match being saved is stopped, its Problem kept.
    */
   cancel(): Promise<void>;
   /**
@@ -103,7 +132,15 @@ export interface Sync {
 }
 
 export interface SyncDeps {
-  storage: Pick<LibraryStorage, 'libraryFolders' | 'getMovie' | 'getSeries'>;
+  storage: Pick<
+    LibraryStorage,
+    | 'libraryFolders'
+    | 'getMovie'
+    | 'getSeries'
+    | 'lastSync'
+    | 'keepLastSync'
+    | 'dropLastSync'
+  >;
   /** The one importer, so a sync, a Folder scan and an import never overlap. */
   importer: Pick<
     Importer,
@@ -172,6 +209,16 @@ function matchedTitle(problem: SyncProblem): TitleReference | null {
     : { kind: 'movie', id: problem.movieId };
 }
 
+/** The **Last sync** the library keeps; one this version can't read is dropped. */
+function keptIn(storage: SyncDeps['storage']): KeptSync | null {
+  const text = storage.lastSync();
+  const kept = text === null ? null : readLastSync(text);
+  if (text !== null && kept === null) {
+    storage.dropLastSync();
+  }
+  return kept;
+}
+
 /** A run's own copy, so a caller can never reach into the live one. */
 const copyOf = (run: CurrentSync): CurrentSync => ({
   ...run,
@@ -201,7 +248,8 @@ const freshSync = ({ source }: StartSync): CurrentSync => ({
 
 /**
  * Compose the sync domain over the library, the importer and an enrichment of
- * its own: one run at a time, in memory. The importer walks the folders and
+ * its own: one run at a time, in memory, and the last one to finish kept in
+ * the library too, with what its Problems need. The importer walks the folders and
  * adds what they hold, then the enrichment fills the **Sync gaps** of what was
  * added; the sync keeps how both go as one **Current sync** snapshot, and the
  * last one to finish as the **Last sync**.
@@ -211,17 +259,40 @@ const freshSync = ({ source }: StartSync): CurrentSync => ({
  */
 export function createSync({ storage, importer, enrichment }: SyncDeps): Sync {
   let current: CurrentSync | null = null;
-  let last: CurrentSync | null = null;
+  let last: KeptSync | null = keptIn(storage);
   /** The second stage at work: a cancel waits for its title to stop. */
   let fetching: Promise<unknown> | null = null;
 
+  /** Write the **Last sync** as it stands; one replaced meanwhile is not. */
+  function keep(kept: KeptSync): void {
+    if (last === kept) {
+      storage.keepLastSync(writeLastSync(kept));
+    }
+  }
+
+  const running = (): boolean =>
+    isLiveSync(current) || isLiveRun(importer.current());
+
+  /** The **Last sync** for a press, which no live run takes. */
+  function pressable(): KeptSync | null {
+    if (running()) {
+      throw new SyncRunningError();
+    }
+    return last;
+  }
+
   /** The run ends here, and becomes the **Last sync**. */
-  function finish(run: CurrentSync, why: DetailsSkipped | null): void {
+  function finish(
+    run: CurrentSync,
+    filed: FiledProblems,
+    why: DetailsSkipped | null
+  ): void {
     run.phase = 'finished';
     run.finishedAt = new Date().toISOString();
     run.currentItem = '';
     run.detailsSkipped = why;
-    last = run;
+    last = { run, filed };
+    keep(last);
   }
 
   /**
@@ -230,12 +301,12 @@ export function createSync({ storage, importer, enrichment }: SyncDeps): Sync {
    */
   async function fetchDetails(
     run: CurrentSync,
-    { added }: ScanEnd,
+    { added, filed }: ScanEnd,
     probed: Promise<DetailsSkipped | null>
   ): Promise<void> {
     const due = enrichment.withGaps(added);
     if (due.length === 0) {
-      finish(run, null);
+      finish(run, filed, null);
       return;
     }
     const why = await probed;
@@ -243,7 +314,7 @@ export function createSync({ storage, importer, enrichment }: SyncDeps): Sync {
       return;
     }
     if (why !== null) {
-      finish(run, why);
+      finish(run, filed, why);
       return;
     }
     run.phase = 'second';
@@ -259,7 +330,12 @@ export function createSync({ storage, importer, enrichment }: SyncDeps): Sync {
         // It disagrees with nothing, so it raises no `conflict`.
         if (decision.kind === 'conflict') return;
         run.problems.push(
-          matchProblem(decision.id, decision.title, about, decision)
+          matchProblem(
+            problemIdOf('match', about.id),
+            decision.title,
+            about,
+            decision
+          )
         );
         run.raised += 1;
       }
@@ -270,17 +346,17 @@ export function createSync({ storage, importer, enrichment }: SyncDeps): Sync {
       if (stopped === null) {
         run.done = due.length;
       }
-      finish(run, stopped);
+      finish(run, filed, stopped);
     }
   }
 
   /** Whether the **Last sync** still lists the Problem. */
-  const lists = (id: string): boolean =>
-    last?.problems.some((problem) => problem.id === id) ?? false;
+  const lists = ({ run }: KeptSync, id: string): boolean =>
+    run.problems.some((problem) => problem.id === id);
 
   /** Take one Problem off a run, or put what it became in its place. */
-  function settle(
-    run: CurrentSync,
+  function takeOff(
+    { run }: KeptSync,
     id: string,
     redrawn: SyncProblem | null = null
   ): void {
@@ -289,36 +365,51 @@ export function createSync({ storage, importer, enrichment }: SyncDeps): Sync {
     );
   }
 
+  /** {@link takeOff}, and the run as it now stands kept. */
+  function settle(
+    kept: KeptSync,
+    id: string,
+    redrawn: SyncProblem | null = null
+  ): void {
+    takeOff(kept, id, redrawn);
+    keep(kept);
+  }
+
   /** A press the importer answers at once: settled when it took it. */
-  function pressNow(id: string, press: () => boolean): boolean {
-    if (last === null || !lists(id) || !press()) {
+  function pressNow(
+    id: string,
+    press: (filed: FiledProblems) => boolean
+  ): boolean {
+    const kept = pressable();
+    if (kept === null || !lists(kept, id) || !press(kept.filed)) {
       return false;
     }
-    settle(last, id);
+    settle(kept, id);
     return true;
   }
 
   /** A press on one folder, which may also find a `missing` film again. */
   async function pressFolder(
     id: string,
-    press: () => Promise<ReviewOutcome>
+    press: (filed: FiledProblems) => Promise<ReviewOutcome>
   ): Promise<ReviewOutcome> {
-    const run = last;
-    if (run === null || !lists(id)) {
+    const kept = pressable();
+    if (kept === null || !lists(kept, id)) {
       return { kind: 'not-found' };
     }
-    const outcome = await press();
+    const { run, filed } = kept;
+    const outcome = await press(filed);
     if (outcome.kind === 'not-found' || outcome.kind === 'refused') {
       return outcome;
     }
-    settle(run, id, outcome.kind === 'redrawn' ? outcome.problem : null);
-    const left = importer.current()?.problems;
-    if (left !== undefined) {
-      const listed = new Set(left.map((problem) => problem.id));
-      run.problems = run.problems.filter(
-        (problem) => problem.kind !== 'missing' || listed.has(problem.id)
-      );
-    }
+    const listed = new Set(filed.problems.map((problem) => problem.id));
+    run.problems = run.problems.filter(
+      (problem) =>
+        problem.id === id ||
+        problem.kind !== 'missing' ||
+        listed.has(problem.id)
+    );
+    settle(kept, id, outcome.kind === 'redrawn' ? outcome.problem : null);
     return outcome;
   }
 
@@ -331,22 +422,22 @@ export function createSync({ storage, importer, enrichment }: SyncDeps): Sync {
     press: (
       about: TitleReference,
       problem: SyncProblem,
-      run: CurrentSync
+      kept: KeptSync
     ) => Promise<Outcome>
   ): Promise<Outcome | { kind: 'not-found' }> {
-    const run = last;
-    const problem = run?.problems.find((each) => each.id === id);
+    const kept = pressable();
+    const problem = kept?.run.problems.find((each) => each.id === id);
     const about = problem === undefined ? null : matchedTitle(problem);
-    if (run === null || problem === undefined || about === null) {
+    if (kept === null || problem === undefined || about === null) {
       return { kind: 'not-found' };
     }
-    const outcome = await press(about, problem, run);
+    const outcome = await press(about, problem, kept);
     const held =
       about.kind === 'series'
         ? storage.getSeries(about.id)
         : storage.getMovie(about.id);
     if (held === null) {
-      settle(run, id);
+      settle(kept, id);
       return { kind: 'not-found' };
     }
     return outcome;
@@ -355,14 +446,14 @@ export function createSync({ storage, importer, enrichment }: SyncDeps): Sync {
   /** The form's save: a Problem it settled leaves the run it was opened from. */
   async function saveForm<Title>(
     id: string,
-    save: () => Promise<Title>
+    save: (filed: FiledProblems) => Promise<Title>
   ): Promise<Title> {
-    const run = last;
-    if (run === null || !lists(id)) {
+    const kept = pressable();
+    if (kept === null || !lists(kept, id)) {
       throw new ProblemNotFoundError(id);
     }
-    const saved = await save();
-    settle(run, id);
+    const saved = await save(kept.filed);
+    settle(kept, id);
     return saved;
   }
 
@@ -419,8 +510,8 @@ export function createSync({ storage, importer, enrichment }: SyncDeps): Sync {
             // Its own list: the second stage adds to it.
             run.problems = [...end.problems];
             fetchDetails(run, end, probed).catch(() => {
-              if (current === run) {
-                finish(run, null);
+              if (current === run && isLiveSync(run)) {
+                finish(run, end.filed, null);
               }
             });
           },
@@ -441,65 +532,78 @@ export function createSync({ storage, importer, enrichment }: SyncDeps): Sync {
 
     current: () => (current === null ? null : copyOf(current)),
 
-    last: () => (last === null ? null : copyOf(last)),
+    last: () => (last === null ? null : copyOf(last.run)),
+
+    running,
 
     cancel: async () => {
+      // Live or not: a match of the review may be being saved.
+      enrichment.cancel();
       if (!isLiveSync(current)) {
         return;
       }
       current = null;
-      enrichment.cancel();
       await importer.cancel();
       await fetching;
     },
 
     dismiss: (ids) => {
-      if (last === null) {
+      const kept = pressable();
+      if (kept === null) {
         return null;
       }
       for (const id of ids) {
-        if (lists(id)) {
-          importer.dismiss(id);
-          settle(last, id);
+        if (lists(kept, id)) {
+          importer.dismiss(id, kept.filed);
+          takeOff(kept, id);
         }
       }
-      return copyOf(last);
+      keep(kept);
+      return copyOf(kept.run);
     },
 
-    takeOutMissing: (id) => pressNow(id, () => importer.takeOutMissing(id)),
+    takeOutMissing: (id) =>
+      pressNow(id, (filed) => importer.takeOutMissing(id, filed)),
 
-    apply: (id, choices) => pressNow(id, () => importer.apply(id, choices)),
+    apply: (id, choices) =>
+      pressNow(id, (filed) => importer.apply(id, choices, filed)),
 
-    pick: (id, folder) => pressFolder(id, () => importer.pick(id, folder)),
+    pick: (id, folder) =>
+      pressFolder(id, (filed) => importer.pick(id, folder, filed)),
 
-    importGuessed: (id) => pressFolder(id, () => importer.importGuessed(id)),
+    importGuessed: (id) =>
+      pressFolder(id, (filed) => importer.importGuessed(id, filed)),
 
     pickMatch: (id, tmdbId) =>
-      pressMatch(id, async (about, _problem, run) => {
+      pressMatch(id, async (about, _problem, kept) => {
         const outcome = await enrichment.pickForTitle(about, tmdbId);
         if (outcome.kind === 'picked') {
-          settle(run, id);
+          settle(kept, id);
         }
         return outcome;
       }),
 
     searchMatch: (id, query) =>
-      pressMatch(id, async (about, { title }, run) => {
+      pressMatch(id, async (about, { title }, kept) => {
         const outcome = await enrichment.searchTitle(about, query);
         if (outcome.kind !== 'ok') {
           return outcome;
         }
         const problem = matchProblem(id, title, about, outcome.face);
-        settle(run, id, problem);
+        settle(kept, id, problem);
         return { kind: 'ok', problem };
       }),
 
-    problem: (id) => (lists(id) ? importer.problem(id) : null),
+    problem: (id) =>
+      last !== null && lists(last, id)
+        ? importer.problem(id, last.filed)
+        : null,
 
-    resolve: (id, form) => saveForm(id, () => importer.resolve(id, form)),
+    resolve: (id, form) =>
+      saveForm(id, (filed) => importer.resolve(id, form, filed)),
 
     resolveSeries: (id, form) =>
-      saveForm(id, () => importer.resolveSeries(id, form)),
+      saveForm(id, (filed) => importer.resolveSeries(id, form, filed)),
 
     forget: () => {
       current = null;

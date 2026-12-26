@@ -1,6 +1,6 @@
 import styled from 'styled-components';
 
-/** The button and, under it, why a start was refused. */
+/** The button and, under it, the status line and why a start was refused. */
 export const Root = styled.div`
   margin-bottom: ${({ theme }) => theme.space.s4};
 `;

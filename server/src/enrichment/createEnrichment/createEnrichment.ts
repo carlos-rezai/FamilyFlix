@@ -187,7 +187,8 @@ export interface Enrichment {
   current(): EnrichmentRun | null;
   /**
    * _Stop_: abort the request in flight and drop the run, running or
-   * finished. Every row already written stays. Harmless with no run held.
+   * finished, and with them any `pickForTitle` in hand. Every row already
+   * written stays. Harmless with no run held.
    */
   cancel(): void;
   /**
@@ -348,6 +349,8 @@ export function createEnrichment({
   const posterBase = candidatePosterBase(client.origin);
   /** Aborts the Current run's requests in flight — _Stop_'s handle. */
   let abort: AbortController | null = null;
+  /** The cancel of the picks for a title in hand, which no run holds. */
+  let abortPicks = new AbortController();
   /** Each Decision of the Current run → the title it is about. */
   const decided = new Map<string, TitleReference>();
   /** The fields the Current run fills — what a pick writes too. */
@@ -1367,7 +1370,7 @@ export function createEnrichment({
     );
     const stop = await over;
     // Nobody reviews it, so nothing of it is kept.
-    if (run === current) cancel();
+    if (run === current) drop();
     return stop === null ? null : SKIPPED_BY[stop];
   }
 
@@ -1376,6 +1379,13 @@ export function createEnrichment({
   }
 
   function cancel(): void {
+    drop();
+    abortPicks.abort();
+    abortPicks = new AbortController();
+  }
+
+  /** The run gone, its request in flight aborted. */
+  function drop(): void {
     abort?.abort();
     abort = null;
     run = null;
@@ -1545,6 +1555,7 @@ export function createEnrichment({
     const apiKey = storage.tmdbKey();
     if (title === null) return { kind: 'not-found' };
     if (apiKey === null) return { kind: 'refused' };
+    const { signal } = abortPicks;
     return writePicked(
       // A run of its own that nobody holds: the scope is all that is read.
       freshRun({ scope: 'missing' }, 1),
@@ -1553,8 +1564,8 @@ export function createEnrichment({
       tmdbId,
       gapFields(recordOf(title)),
       true,
-      new AbortController().signal,
-      () => titleOf(reference) !== null
+      signal,
+      () => !signal.aborted && titleOf(reference) !== null
     );
   }
 

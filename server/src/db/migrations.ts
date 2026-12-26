@@ -526,4 +526,54 @@ export const migrations: readonly Migration[] = [
       `);
     },
   },
+  {
+    // The **Last sync**: one row, `kept` the JSON `lastSyncRow` reads and
+    // writes. A library in use gets one with nothing to settle, dated by its
+    // newest folder stamp; one never scanned gets none.
+    version: 23,
+    up(db) {
+      db.exec(`
+        CREATE TABLE last_sync (
+          id INTEGER PRIMARY KEY CHECK (id = 1),
+          kept TEXT NOT NULL
+        );
+      `);
+      const { newest, folders } = db
+        .prepare(
+          `SELECT MAX(scanned_at) AS newest, COUNT(scanned_at) AS folders
+           FROM library_folders`
+        )
+        .get() as { newest: string | null; folders: number };
+      if (newest === null) {
+        return;
+      }
+      const run = {
+        id: randomUUID(),
+        source: 'folders',
+        phase: 'finished',
+        cancelledIn: null,
+        startedAt: newest,
+        finishedAt: newest,
+        done: 0,
+        total: null,
+        currentItem: '',
+        folderId: null,
+        added: 0,
+        foldersChecked: folders,
+        unreachable: [],
+        detailsSkipped: null,
+        raised: 0,
+        problems: [],
+      };
+      const filed = {
+        mode: 'link',
+        sheetRoot: null,
+        sources: {},
+        differing: {},
+      };
+      db.prepare('INSERT INTO last_sync (id, kept) VALUES (1, ?)').run(
+        JSON.stringify({ shape: 1, run, filed })
+      );
+    },
+  },
 ];

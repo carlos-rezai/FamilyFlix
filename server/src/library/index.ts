@@ -76,6 +76,7 @@ import { createSeriesCuration } from './series/curation/curation';
 import { createSeriesWatch } from './series/watch/watch';
 import { createTitles, type StoredLibraryTitles } from './titles/titles';
 import { createHolding, type HeldTitle } from './holding/holding';
+import { createLastSync } from './lastSync/lastSync';
 import { createLeftOut, type LeftOutVideo } from './leftOut/leftOut';
 import { createChanges, type ChangeListener } from './changes/changes';
 import {
@@ -777,6 +778,15 @@ export interface LibraryStorage {
     source: StoredVideo,
     path: string
   ): void;
+  /**
+   * The **Last sync** as it was kept, its text the sync's own to read; `null`
+   * when none is.
+   */
+  lastSync(): string | null;
+  /** Keep a Last sync in the place of any other. */
+  keepLastSync(kept: string): void;
+  /** Forget the Last sync, as when its row can't be read. */
+  dropLastSync(): void;
   /** Close the underlying database connection. */
   close(): void;
 }
@@ -822,6 +832,7 @@ export function createSqliteStorage(dbPath: string): LibraryStorage {
   const held = createHeldArt(db);
   const clips = createBackdropClips(db);
   const fills = createFillRecords(db);
+  const lastSync = createLastSync(db);
   const { touch, folderOfTitle, onTitle, beforeTitle, onEpisode } = changes;
 
   return {
@@ -965,6 +976,9 @@ export function createSqliteStorage(dbPath: string): LibraryStorage {
     backdropClipOf: clips.backdropClipOf,
     // Not `onTitle`: the Library sheet holds nothing of it to rewrite.
     recordBackdropClip: clips.recordBackdropClip,
+    lastSync: lastSync.lastSync,
+    keepLastSync: lastSync.keepLastSync,
+    dropLastSync: lastSync.dropLastSync,
     close() {
       db.close();
     },

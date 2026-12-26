@@ -9,7 +9,12 @@ import type {
   StartEnrichmentOutcome,
 } from '../enrichment/createEnrichment/createEnrichment';
 import type { FrameFill } from '../enrichment/createFrameFill/createFrameFill';
-import express, { type Request, type Response, type Router } from 'express';
+import express, {
+  type NextFunction,
+  type Request,
+  type Response,
+  type Router,
+} from 'express';
 
 import type { LibraryStorage, SeriesUpdate } from '../library';
 import { clashSentence } from '../library/folders/folderOverlap/folderOverlap';
@@ -41,7 +46,7 @@ import {
   type FoundArt,
 } from '../import-export/copyFoundArt/copyFoundArt';
 import type { LayoutFill } from '../import-export/createLayoutFill/createLayoutFill';
-import type { Sync } from '../sync/createSync/createSync';
+import { SyncRunningError, type Sync } from '../sync/createSync/createSync';
 import type { Relocate } from '../import-export/createRelocate/createRelocate';
 import { exportSummary } from '../import-export/exportSummary/exportSummary';
 import {
@@ -756,6 +761,18 @@ const MATCH_REFUSALS: Record<
  * resolves: the id it was asked for.
  */
 const noSuchProblem = (id: string): string => `No such problem: ${id}`;
+
+/**
+ * Answer a press a live run refuses, one that went live as a Resolve's files
+ * were still arriving among them; `false` for any other error.
+ */
+function refuseRunning(error: unknown, res: Response): boolean {
+  if (!(error instanceof SyncRunningError)) {
+    return false;
+  }
+  res.status(409).json({ error: error.message });
+  return true;
+}
 
 /** What a bulk press on the **Last sync** is answered when there is none. */
 const NO_SYNC_YET = 'No sync has finished yet.';
@@ -3152,6 +3169,21 @@ export function createApiRouter(
     res.json(sync.last());
   });
 
+  // Every press on the **Last sync**'s **Problems** is refused while a run is
+  // live, `409`, before its body is read. A read of one is not a press.
+  router.post(
+    ['/sync/problems/:name', '/sync/problems/:id/:name'],
+    (req: Request, res: Response, next: NextFunction) => {
+      if (!sync.running()) {
+        next();
+        return;
+      }
+      // A Resolve's body is still arriving, and nothing is going to read it.
+      req.resume();
+      refuseRunning(new SyncRunningError(), res);
+    }
+  );
+
   // The two bulk presses on the **Last sync**'s **Problems**: _Skip_, one or
   // many, and _Import all as guessed_. Each answers the run, an id it does not
   // hold passed over; `404` when no sync has finished. The presses on one
@@ -3186,7 +3218,10 @@ export function createApiRouter(
         for (const id of read.value) {
           await sync.importGuessed(id);
         }
-      } catch {
+      } catch (error) {
+        if (refuseRunning(error, res)) {
+          return;
+        }
         res.status(500).json({ error: 'Could not import those folders' });
         return;
       }
@@ -4266,6 +4301,9 @@ export function createApiRouter(
         res.status(400).json({ error: error.message });
         return;
       }
+      if (refuseRunning(error, res)) {
+        return;
+      }
       if (error instanceof ProblemNotFoundError) {
         res.status(404).json({ error: noSuchProblem(id) });
         return;
@@ -4428,6 +4466,9 @@ export function createApiRouter(
           rollback();
           if (error instanceof ImportPathError) {
             res.status(400).json({ error: error.message });
+            return;
+          }
+          if (refuseRunning(error, res)) {
             return;
           }
           if (error instanceof ProblemNotFoundError) {

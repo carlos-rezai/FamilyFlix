@@ -526,6 +526,18 @@ export function useMovieForm(): UseMovieFormResult {
     };
   }, [review, readSyncAgain, goBack]);
 
+  /**
+   * A **Problem** a later sync no longer raises is not on the review to settle:
+   * the form leaves for it, as a save does. Any other refusal goes on.
+   */
+  const leaveIfGone = useCallback(
+    (error: unknown): Promise<() => void> =>
+      error instanceof ProblemGoneError && review !== undefined
+        ? leaveToReview()
+        : Promise.reject(error),
+    [review, leaveToReview]
+  );
+
   /** **Dismiss** on the review it is on; one that failed leaves the row listed. */
   const dismissResolved = useCallback(
     (id: string): Promise<void> =>
@@ -817,7 +829,7 @@ export function useMovieForm(): UseMovieFormResult {
               values,
               episodes,
               review
-            ).then(leaveToReview);
+            ).then(leaveToReview, leaveIfGone);
           }
           if (editing === null) {
             // _Save & continue_ is the resolve route's, and the route
@@ -834,7 +846,7 @@ export function useMovieForm(): UseMovieFormResult {
               problemId,
               videoUnderFolder ? withFoundVideo(values, videoPath) : values,
               review
-            ).then(leaveToReview);
+            ).then(leaveToReview, leaveIfGone);
           }
           // Over the **Edit job** it is the edit's own `PATCH` instead — the
           // film is in the library already, and a resolve would put it there
@@ -890,7 +902,7 @@ export function useMovieForm(): UseMovieFormResult {
     // The form is still on screen with everything typed still in it, and Save
     // is offered again. Nothing else is said, but for a save the route refused
     // in a sentence of its own, which is drawn. The one exception is a
-    // problem that is gone: there is nothing left to resolve, so the form
+    // problem gone from the import's review: nothing is left to resolve, so the form
     // falls back to the plain add — and empty, because a found file is a path
     // under the run's root, which the plain add can never send.
     run(write)
@@ -920,6 +932,7 @@ export function useMovieForm(): UseMovieFormResult {
     goBack,
     review,
     leaveToReview,
+    leaveIfGone,
     dismissResolved,
     editing,
     editingSeries,

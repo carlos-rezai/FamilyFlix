@@ -53,6 +53,7 @@ import {
   showWithCells,
   type RowCellFiles,
 } from '../pathCellFills/pathCellFills';
+import { problemIdOf } from '../problemIdOf/problemIdOf';
 import { isForeignSheet, sheetHashOf } from '../sheetHashOf/sheetHashOf';
 import { sheetRootOf } from '../sheetRootOf/sheetRootOf';
 import { sourceFolderOf } from '../sourceFolderOf/sourceFolderOf';
@@ -253,8 +254,29 @@ export type ReviewOutcome =
  * as the fifth argument the way `playback` and `media` are, so the route layer
  * never learns there is a spreadsheet. `start`, `scan`, `current`, `cancel`,
  * `dismiss`, `apply`, `pick`, `importGuessed`, `problem`, `resolve` and
- * `resolveSeries`.
+ * `resolveSeries`. Each press is on the **Current run**'s Problems, or on
+ * those `filed` when given: the **Last sync**'s, whatever run is current.
  */
+/**
+ * A run's **Problems** and what it knew when it filed each, by the Problem's
+ * id: all a press on one needs, so it works with the run long gone. It is
+ * plain JSON, and a press changes it in place.
+ */
+export interface FiledProblems {
+  /** The **Import mode** a press places a video by. */
+  mode: ImportMode;
+  /**
+   * A sheet run's **Sheet root**, where a Resolve's found art may also be
+   * (log 68); `null` for a Folder scan, whose sheets lie in its folders.
+   */
+  sheetRoot: string | null;
+  problems: ImportProblem[];
+  /** One settled leaves `problems` alone: what it needed may stay here. */
+  sources: Record<string, ProblemSource>;
+  /** Each `differs` **Problem**'s held title and the sheet's side of it. */
+  differing: Record<string, Differing>;
+}
+
 /** What a **Folder scan** that ran to its end came to, for its watcher. */
 export interface ScanEnd {
   /** The titles it imported; a held show's new episodes are not one. */
@@ -263,6 +285,8 @@ export interface ScanEnd {
   foldersRead: number;
   /** Every **Problem** it filed. */
   problems: ImportProblem[];
+  /** What settling them needs, for the presses once the run is let go. */
+  filed: FiledProblems;
 }
 
 /**
@@ -293,12 +317,14 @@ export interface Importer {
    * when none is listed — before any run exists; with {@link ImportBusyError}
    * while a run is scanning or importing — a run in review is let go. `enrich`
    * is only carried on the run, for _Finish_ to read; `mode`, the **Import
-   * mode**, is carried as `ImportRun.mode` to every import the run makes.
+   * mode**, is carried as `ImportRun.mode` to every import the run makes. A
+   * `watch` is told how it goes, as {@link scan}'s is.
    */
   start(
     sheetPath: string,
     enrich?: boolean,
-    mode?: ImportMode
+    mode?: ImportMode,
+    watch?: ScanWatch
   ): Promise<ImportRun>;
   /** The **Current run**'s snapshot, or `null` when there is none. */
   current(): ImportRun | null;
@@ -321,14 +347,14 @@ export interface Importer {
    * for an id that is not there — one already dismissed, one that never was
    * — and when there is no run; the route turns that into its `404`.
    */
-  dismiss(id: string): boolean;
+  dismiss(id: string, filed?: FiledProblems): boolean;
   /**
    * _Apply choices_ on a `differs` **Problem**: write the sheet's side of each
    * of its fields chosen `sheet`, keep the rest, and take the Problem off —
    * `true` for having gone. `false` for an id that is not there, and when
    * there is no run, writing nothing.
    */
-  apply(id: string, choices: SheetChoices): boolean;
+  apply(id: string, choices: SheetChoices, filed?: FiledProblems): boolean;
   /**
    * _Take out of library_ on a `missing` **Problem**: the disk is asked again,
    * and a film whose video is back, or whose folder cannot be reached, is
@@ -341,7 +367,7 @@ export interface Importer {
    * every episode is gone. `false` for an id not there or not `missing`, and
    * when there is no run, taking nothing out.
    */
-  takeOutMissing(id: string): boolean;
+  takeOutMissing(id: string, filed?: FiledProblems): boolean;
   /**
    * A press on an `ambiguous` **Problem**'s **Folder picker**: import the row
    * from one of its own **Candidate folders** and take the Problem off —
@@ -355,7 +381,11 @@ export interface Importer {
    * that is not a candidate or is under no Library folder listed now, and in
    * Link for a video that is no longer there.
    */
-  pick(id: string, folder: string): Promise<ReviewOutcome>;
+  pick(
+    id: string,
+    folder: string,
+    filed?: FiledProblems
+  ): Promise<ReviewOutcome>;
   /**
    * _Import as_ on a `no-row` **Problem**: import its folder under the row a
    * **Folder scan** would give it — `guessedRow` — and take the Problem off,
@@ -367,14 +397,14 @@ export interface Importer {
    * id that is not there, for a Problem that is not a `no-row`, and when there
    * is no run; `refused` as {@link pick}'s are.
    */
-  importGuessed(id: string): Promise<ReviewOutcome>;
+  importGuessed(id: string, filed?: FiledProblems): Promise<ReviewOutcome>;
   /**
    * The **Problem detail** _Resolve_ prefills the form from: the problem, the
    * **Sheet row**, the **Source folder** it is about, the candidate folders
    * and the folder's **Found files** as absolute paths. `null` for an id that
    * is not there, and when there is no run.
    */
-  problem(id: string): ImportProblemDetail | null;
+  problem(id: string, filed?: FiledProblems): ImportProblemDetail | null;
   /**
    * _Save & continue_: copy every **Found file** the form names in from under
    * the Library folders listed now, take a file the route already stored as
@@ -384,7 +414,7 @@ export interface Importer {
    * that is not there; a copy that fails leaves no folder behind and keeps the
    * problem.
    */
-  resolve(id: string, form: ResolveForm): Promise<Movie>;
+  resolve(id: string, form: ResolveForm, filed?: FiledProblems): Promise<Movie>;
   /**
    * The **Series Resolve**'s _Save & continue_ on an `unplaced` Problem:
    * create the series, or join the one the Problem names, copying every
@@ -394,7 +424,11 @@ export interface Importer {
    * held series has, and {@link ProblemNotFoundError}, each before anything
    * is copied.
    */
-  resolveSeries(id: string, form: ResolveSeriesForm): Promise<Series>;
+  resolveSeries(
+    id: string,
+    form: ResolveSeriesForm,
+    filed?: FiledProblems
+  ): Promise<Series>;
   /**
    * Start the **Current run** as a **Folder scan** over the listed **Library
    * folders**, in the order given, and answer its first snapshot. No sheet:
@@ -481,16 +515,18 @@ const takeOutWords = (gone: number, total: number): string =>
       : `Take out ${count(gone)} episodes`;
 
 /**
- * A **Problem** as the snapshot lists it, under an id of its own — and, for
- * one about a title the library holds, its owner: the movie or the series.
+ * A **Problem** as the snapshot lists it, under the id its kind and what it is
+ * `about` make — and, for one about a title the library holds, its owner: the
+ * movie or the series.
  */
 const problemOf = (
   kind: ProblemKind,
+  about: string,
   title: string,
   reason: string,
   owner?: { movieId: string } | { seriesId: string }
 ): ImportProblem => ({
-  id: randomUUID(),
+  id: problemIdOf(kind, about),
   kind,
   title,
   reason,
@@ -506,7 +542,7 @@ const problemOf = (
  * thousand scans on every poll would be the wire cost of a detail one form
  * reads once.
  */
-interface ProblemSource {
+export interface ProblemSource {
   row: SheetRow | null;
   folder: FilmScan | null;
   candidates: FilmScan[];
@@ -848,7 +884,7 @@ interface GenreReader {
  * **Sheet differences**, as `planSheetFields` proposed it — what _Apply
  * choices_ writes from.
  */
-interface Differing extends HeldTitle {
+export interface Differing extends HeldTitle {
   proposed: SheetFill;
 }
 
@@ -937,8 +973,8 @@ interface MatchableScans {
 
 /** What a sheet run's first pass, folders read by their own sheet, came to. */
 interface OwnSheetPass {
-  /** How many titles it imported. */
-  imported: number;
+  /** The titles it imported. */
+  imported: TitleReference[];
   /** The folders it read, their Problems filed. */
   read: ReadonlySet<StoredLibraryFolder>;
 }
@@ -1137,6 +1173,14 @@ export function createImporter({
     librarySheet.hold(folderId);
   };
   /**
+   * The watched run that is over but still holds sheets, and the unsettled
+   * `differs` of each folder it holds, by id.
+   */
+  let holding: {
+    filed: FiledProblems;
+    unsettled: Map<string, Set<string>>;
+  } | null = null;
+  /**
    * The hash of each **Library sheet** the **Current run** read, by its Library
    * folder's id: recorded only as the run reaches review, so a cancelled run
    * leaves a **Foreign sheet** Foreign.
@@ -1148,21 +1192,81 @@ export function createImporter({
       librarySheet.release(folderId);
     }
     heldSheets.clear();
+    holding = null;
+  };
+  /** Stop holding one folder's sheet. */
+  const letGo = (folderId: string): void => {
+    heldSheets.delete(folderId);
+    librarySheet.release(folderId);
   };
   /**
-   * A sheet run's **Sheet root**, where a Resolve's found art may also be
-   * (log 68); `null` for a Folder scan, whose sheets lie in its folders.
+   * A watched run is over: every folder is let go but those with a `differs`,
+   * since the sheet's side of one would be lost with the rewrite.
    */
-  let sheetRootPath: string | null = null;
-  /** What the run knew when it filed each **Problem**, by the problem's id. */
-  const sources = new Map<string, ProblemSource>();
+  const holdDiffering = (filed: FiledProblems): void => {
+    const unsettled = new Map<string, Set<string>>();
+    for (const { id, kind, movieId, seriesId } of filed.problems) {
+      const titleId = movieId ?? seriesId;
+      if (kind !== 'differs' || titleId === undefined) {
+        continue;
+      }
+      const folderId = storage.titleSource(titleId)?.folderId;
+      if (folderId !== undefined) {
+        const ids = unsettled.get(folderId) ?? new Set();
+        unsettled.set(folderId, ids.add(id));
+      }
+    }
+    for (const folderId of [...heldSheets]) {
+      if (!unsettled.has(folderId)) {
+        letGo(folderId);
+      }
+    }
+    holding = { filed, unsettled };
+  };
+  /** One **Problem** settled: its folder is let go with its last `differs`. */
+  const settledFrom = (filed: FiledProblems, id: string): void => {
+    if (holding?.filed !== filed) {
+      return;
+    }
+    for (const [folderId, ids] of holding.unsettled) {
+      if (ids.delete(id) && ids.size === 0) {
+        letGo(folderId);
+      }
+    }
+  };
+  /** Each run's Problems, and what it knew when it filed them. */
+  const filedBy = new WeakMap<ImportRun, FiledProblems>();
+  const filedOf = (current: ImportRun): FiledProblems => {
+    const filed = filedBy.get(current) ?? {
+      mode: current.mode,
+      sheetRoot: null,
+      problems: current.problems,
+      sources: {},
+      differing: {},
+    };
+    filedBy.set(current, filed);
+    return filed;
+  };
   /**
-   * Each `differs` **Problem**'s held title and the sheet's side of each
-   * difference — what _Apply choices_ writes from.
+   * The run a press is on: one standing for the Problems `filed`, which it
+   * shares, else the **Current run**.
    */
-  const differing = new Map<string, Differing>();
+  const pressedRun = (filed?: FiledProblems): ImportRun | null => {
+    if (filed === undefined) {
+      return run;
+    }
+    const current: ImportRun = {
+      ...freshRun('folders', false, filed.mode),
+      phase: 'review',
+      problems: filed.problems,
+    };
+    filedBy.set(current, filed);
+    return current;
+  };
   /** The cancel of the run that is going, and the run itself, to be awaited. */
   let stop: AbortController = new AbortController();
+  /** The cancel of the presses in hand: they outlive the run they are on. */
+  let stopPresses: AbortController = new AbortController();
   let running: Promise<void> = Promise.resolve();
   /** Who the **Current run** tells how it goes: a **Library sync**, or none. */
   let watching: ScanWatch | null = null;
@@ -1181,12 +1285,12 @@ export function createImporter({
    * never refused here.
    */
   const refuseUnreadable = (
+    { sheetRoot }: FiledProblems,
     videos: readonly ResolveFile[],
     art: readonly ResolveFile[]
   ): void => {
     const listed = storage.libraryFolders().map((folder) => folder.path);
-    const artRoots =
-      sheetRootPath === null ? listed : [...listed, sheetRootPath];
+    const artRoots = sheetRoot === null ? listed : [...listed, sheetRoot];
     const check = (slot: ResolveFile, roots: readonly string[]): void => {
       if ('found' in slot && !roots.some((root) => isUnder(root, slot.found))) {
         throw new ImportPathError(slot.found);
@@ -1200,31 +1304,46 @@ export function createImporter({
     }
   };
 
+  /**
+   * Give a **Problem** about to be listed an id no other on the run has: two
+   * rows can come to the same folder, and a press must tell them apart.
+   */
+  const withFreeId = (
+    current: ImportRun,
+    problem: ImportProblem
+  ): ImportProblem => {
+    const { id } = problem;
+    const taken = (): boolean =>
+      current.problems.some((listed) => listed.id === problem.id);
+    for (let nth = 2; taken(); nth += 1) {
+      problem.id = `${id}-${nth}`;
+    }
+    return problem;
+  };
+
   /** File one **Problem** on a run, and keep what the run knew beside it. */
   const file = (
     current: ImportRun,
     problem: ImportProblem,
     source: ProblemSource
   ): void => {
-    current.problems.push(problem);
-    sources.set(problem.id, source);
+    current.problems.push(withFreeId(current, problem));
+    filedOf(current).sources[problem.id] = source;
   };
 
   /**
-   * Take one **Problem** off the run — `dismiss`, and the last step of
-   * `resolve`. `false` for one that is not there.
+   * Take one **Problem** off a run — `dismiss`, and the last step of
+   * `resolve`. `false` for one that is not there. What was filed beside it
+   * stays: a press in hand has taken off a row its run still lists.
    */
-  const takeOff = (id: string): boolean => {
-    if (run === null) {
+  const takeOff = (current: ImportRun | null, id: string): boolean => {
+    const at =
+      current?.problems.findIndex((problem) => problem.id === id) ?? -1;
+    if (current === null || at === -1) {
       return false;
     }
-    const at = run.problems.findIndex((problem) => problem.id === id);
-    if (at === -1) {
-      return false;
-    }
-    run.problems.splice(at, 1);
-    sources.delete(id);
-    differing.delete(id);
+    current.problems.splice(at, 1);
+    settledFrom(filedOf(current), id);
     return true;
   };
 
@@ -1329,6 +1448,7 @@ export function createImporter({
     const problem: ImportProblem = {
       ...problemOf(
         'differs',
+        held.id,
         titleWithYear(row.title, row.year),
         REASON.differs,
         held.kind === 'movie' ? { movieId: held.id } : { seriesId: held.id }
@@ -1336,7 +1456,7 @@ export function createImporter({
       differences,
     };
     file(current, problem, { row, folder: null, candidates: [] });
-    differing.set(problem.id, held);
+    filedOf(current).differing[problem.id] = held;
   };
 
   /**
@@ -1608,7 +1728,7 @@ export function createImporter({
         // because a film in no genre row is a film the family will not find.
         file(
           current,
-          problemOf('missing-meta', row.title, REASON.missingMeta, {
+          problemOf('missing-meta', added.id, row.title, REASON.missingMeta, {
             movieId: added.id,
           }),
           { row, folder: scan, candidates: [] }
@@ -1626,6 +1746,7 @@ export function createImporter({
           current,
           problemOf(
             'failed',
+            scan.dir,
             row.title,
             `Couldn't copy the video file: ${reason}.`
           ),
@@ -2090,13 +2211,15 @@ export function createImporter({
     // uploaded one, and the show keeps the one Problem it has.
     const filed = current.problems.some(
       ({ id, kind }) =>
-        kind === 'failed' && sources.get(id)?.folder?.dir === show.dir
+        kind === 'failed' &&
+        filedOf(current).sources[id]?.folder?.dir === show.dir
     );
     if (!filed && (failures.length > 0 || artFailures.length > 0)) {
       file(
         current,
         problemOf(
           'failed',
+          show.dir,
           row.title,
           failures.length > 0
             ? failedShowReason(failures.length, failures[0].reason)
@@ -2137,6 +2260,7 @@ export function createImporter({
     }
     const problem = problemOf(
       'unplaced',
+      show.dir,
       row.title,
       unplacedReason(videos.length),
       held === null ? undefined : { seriesId: held.series.id }
@@ -2341,15 +2465,15 @@ export function createImporter({
     libraryFolder: StoredLibraryFolder
   ): Promise<ReviewOutcome> => {
     const at = current.problems.findIndex((problem) => problem.id === id);
-    takeOff(id);
+    takeOff(current, id);
 
     /** The row redrawn in its own place, as `problem` reads it. */
     const redraw = (
       problem: ImportProblem,
       kept: ProblemSource
     ): ReviewOutcome => {
-      current.problems.splice(at, 0, problem);
-      sources.set(problem.id, kept);
+      current.problems.splice(at, 0, withFreeId(current, problem));
+      filedOf(current).sources[problem.id] = kept;
       return { kind: 'redrawn', problem };
     };
 
@@ -2358,6 +2482,7 @@ export function createImporter({
       return redraw(
         problemOf(
           'no-video',
+          scan.dir,
           row.title,
           scan.videos.length === 0
             ? MATCH_REASON.noVideo
@@ -2373,18 +2498,17 @@ export function createImporter({
       named,
       genreReader(),
       current,
-      stop.signal,
+      stopPresses.signal,
       libraryFolder
     );
     if (added === null && current.problems.length > before) {
       // The copy failed: the row becomes the `failed` Problem it filed.
       const [failed] = current.problems.splice(before, 1);
-      const kept = sources.get(failed.id) ?? {
+      const kept = filedOf(current).sources[failed.id] ?? {
         row,
         folder: scan,
         candidates: [],
       };
-      sources.delete(failed.id);
       return redraw(failed, kept);
     }
     return { kind: 'imported' };
@@ -2393,13 +2517,15 @@ export function createImporter({
   /**
    * The **Import phase** both runs end in: the placed titles imported by
    * {@link importTitles}, and the completion line — `✓ Import complete` for
-   * a sheet, `✓ Scan complete` for a **Folder scan**. `earlier` counts the
+   * a sheet, `✓ Scan complete` for a **Folder scan**. `earlier` are the
    * titles a sheet run already imported from its folders' own sheets. A cancel
    * stops it where it is, and the run never reaches review. Before the
    * completion line, the **Missing check** over the folders it `read`, so the
    * line's count of those needing attention includes each `missing` film and
    * show. Reaching review marks every folder the walk `read` as scanned and
-   * records the hash of each sheet read, in the same step.
+   * records the hash of each sheet read, in the same step. A watched run then
+   * lets go of every sheet but those of a `differs`; any other holds them
+   * until it closes.
    */
   const importPlaced = async (
     current: ImportRun,
@@ -2409,7 +2535,7 @@ export function createImporter({
     verb: 'Import' | 'Scan',
     signal: AbortSignal,
     genres: GenreReader,
-    earlier = 0
+    earlier: readonly TitleReference[] = []
   ): Promise<void> => {
     const imported = await importTitles(current, placed, verb, signal, genres);
     if (imported === null) {
@@ -2420,7 +2546,7 @@ export function createImporter({
     current.currentItem = '';
     log(
       current,
-      `✓ ${verb} complete: ${count(earlier + imported.length)} imported, ${count(current.problems.length)} need attention.`,
+      `✓ ${verb} complete: ${count(earlier.length + imported.length)} imported, ${count(current.problems.length)} need attention.`,
       'success'
     );
     storage.markScanned(
@@ -2433,10 +2559,16 @@ export function createImporter({
     current.phase = 'review';
     const watch = watching;
     watching = null;
-    watch?.ended({
-      added: imported,
+    if (watch === null) {
+      return;
+    }
+    const filed = filedOf(current);
+    holdDiffering(filed);
+    watch.ended({
+      added: [...earlier, ...imported],
       foldersRead: read.length,
       problems: [...current.problems],
+      filed,
     });
   };
 
@@ -2527,12 +2659,11 @@ export function createImporter({
 
   /**
    * Take the `off-layout` Problem filed for the folder at `dir` off
-   * `current`, if there is one, and its source with it: a listed title's own
-   * folder, so a gone title appears once.
+   * `current`, if there is one: a listed title's own folder, so a gone title appears once.
    */
   const dropOffLayoutAt = (current: ImportRun, dir: string): void => {
     const at = current.problems.findIndex((problem) => {
-      const off = sources.get(problem.id)?.dir;
+      const off = filedOf(current).sources[problem.id]?.dir;
       return (
         problem.kind === 'off-layout' &&
         off !== undefined &&
@@ -2540,8 +2671,7 @@ export function createImporter({
       );
     });
     if (at !== -1) {
-      const [gone] = current.problems.splice(at, 1);
-      sources.delete(gone?.id ?? '');
+      current.problems.splice(at, 1);
     }
   };
 
@@ -2569,9 +2699,13 @@ export function createImporter({
       file(
         current,
         {
-          ...problemOf('missing', movie.title, missingReason(movie.videoPath), {
-            movieId: movie.id,
-          }),
+          ...problemOf(
+            'missing',
+            movie.id,
+            movie.title,
+            missingReason(movie.videoPath),
+            { movieId: movie.id }
+          ),
           takeOut: TAKE_OUT_TITLE,
         },
         { row: null, folder: null, candidates: [] }
@@ -2614,6 +2748,7 @@ export function createImporter({
         {
           ...problemOf(
             'missing',
+            series.id,
             series.title,
             missingEpisodesReason(gone, episodes.length),
             { seriesId: series.id }
@@ -2750,7 +2885,12 @@ export function createImporter({
       }
       file(
         current,
-        problemOf('loose', basename(video), looseReason(folder.path, video)),
+        problemOf(
+          'loose',
+          video,
+          basename(video),
+          looseReason(folder.path, video)
+        ),
         { row: null, folder: null, candidates: [] }
       );
     }
@@ -2805,7 +2945,7 @@ export function createImporter({
             log(current, `⚠ Could not read ${dir}, skipped`, 'warning');
             file(
               current,
-              problemOf('failed', basename(dir), UNREADABLE_REASON),
+              problemOf('failed', dir, basename(dir), UNREADABLE_REASON),
               { row: null, folder: null, candidates: [] }
             );
           }
@@ -2816,7 +2956,12 @@ export function createImporter({
         for (const off of walk.offLayout) {
           file(
             current,
-            problemOf('off-layout', off.name, OFF_LAYOUT_REASON[off.reason]),
+            problemOf(
+              'off-layout',
+              off.dir,
+              off.name,
+              OFF_LAYOUT_REASON[off.reason]
+            ),
             { row: null, folder: null, candidates: [], dir: off.dir }
           );
         }
@@ -3078,7 +3223,7 @@ export function createImporter({
     libraryFolder: StoredLibraryFolder
   ): Promise<ReviewOutcome> => {
     const at = current.problems.findIndex((problem) => problem.id === id);
-    takeOff(id);
+    takeOff(current, id);
     const again = linkHeld(missing, heldId, libraryFolder, scan);
     const before = current.problems.length;
     const filled =
@@ -3098,7 +3243,7 @@ export function createImporter({
       }
       return outcome;
     }
-    await placeFoundAgain(current, again, libraryFolder, stop.signal);
+    await placeFoundAgain(current, again, libraryFolder, stopPresses.signal);
     const film = storage.getMovie(heldId);
     const listed = current.problems.find(
       (problem) => problem.kind === 'missing' && problem.movieId === heldId
@@ -3108,7 +3253,7 @@ export function createImporter({
       listed !== undefined &&
       playback.videoFile(film).kind !== 'missing'
     ) {
-      takeOff(listed.id);
+      takeOff(current, listed.id);
     }
     return outcome;
   };
@@ -3153,6 +3298,15 @@ export function createImporter({
         );
   };
 
+  /** What a run knew when it filed a **Problem** it still lists. */
+  const sourceOf = (
+    current: ImportRun | null,
+    id: string
+  ): ProblemSource | undefined =>
+    current?.problems.some((problem) => problem.id === id) === true
+      ? filedOf(current).sources[id]
+      : undefined;
+
   /** The last press sent, settled or not: the next waits for it. */
   let pressing: Promise<unknown> = Promise.resolve();
 
@@ -3169,16 +3323,17 @@ export function createImporter({
   };
 
   /** One _Import as_, its turn come: run and library read as they are now. */
-  const importGuessedNow = async (id: string): Promise<ReviewOutcome> => {
-    const current = run;
+  const importGuessedNow = async (
+    id: string,
+    filed?: FiledProblems
+  ): Promise<ReviewOutcome> => {
+    const current = pressedRun(filed);
     const listed = current?.problems.find((problem) => problem.id === id);
-    const folder = sources.get(id)?.folder ?? null;
-    if (
-      current === null ||
-      listed === undefined ||
-      listed.kind !== 'no-row' ||
-      folder === null
-    ) {
+    if (current === null || listed === undefined || listed.kind !== 'no-row') {
+      return { kind: 'not-found' };
+    }
+    const folder = filedOf(current).sources[id]?.folder ?? null;
+    if (folder === null) {
       return { kind: 'not-found' };
     }
     const libraryFolder = listedFolderOf(storage.libraryFolders(), folder.dir);
@@ -3192,15 +3347,12 @@ export function createImporter({
   /** One **Folder picker** press, its turn come, as {@link importGuessedNow}. */
   const pickNow = async (
     id: string,
-    folder: string
+    folder: string,
+    filed?: FiledProblems
   ): Promise<ReviewOutcome> => {
-    const current = run;
-    const source = sources.get(id);
-    if (
-      current === null ||
-      source === undefined ||
-      !current.problems.some((problem) => problem.id === id)
-    ) {
+    const current = pressedRun(filed);
+    const source = sourceOf(current, id);
+    if (current === null || source === undefined) {
       return { kind: 'not-found' };
     }
     const candidate = source.candidates.find((each) => each.dir === folder);
@@ -3261,7 +3413,7 @@ export function createImporter({
       }
     }
     if (ownSheetFirst.length === 0) {
-      return { imported: 0, read: new Set() };
+      return { imported: [], read: new Set() };
     }
     const placed = await placeFolders(
       current,
@@ -3283,7 +3435,7 @@ export function createImporter({
     return imported === null
       ? null
       : {
-          imported: imported.length,
+          imported,
           read: new Set(ownSheetFirst.map(({ folder }) => folder)),
         };
   };
@@ -3340,7 +3492,7 @@ export function createImporter({
       file(
         current,
         {
-          ...problemOf('no-row', scan.name, REASON.noRow),
+          ...problemOf('no-row', scan.dir, scan.name, REASON.noRow),
           guess: titleWithYear(guess.title, guess.year),
         },
         { row: null, folder: scan, candidates: [] }
@@ -3554,7 +3706,15 @@ export function createImporter({
         // The first folder weighed is the one the detail is about — the one
         // an `ambiguous` prefills from, the one a `no-video` matched — and
         // only an `ambiguous` has others to name.
-        const problem = problemOf(kind, row.title, reason);
+        const [first] = candidates;
+        const problem = problemOf(
+          kind,
+          kind === 'no-video' && first !== undefined
+            ? first.dir
+            : JSON.stringify([row.folder, row.title, row.year]),
+          row.title,
+          reason
+        );
         file(
           current,
           kind === 'ambiguous'
@@ -3562,7 +3722,7 @@ export function createImporter({
             : problem,
           {
             row,
-            folder: candidates[0] ?? null,
+            folder: first ?? null,
             candidates: kind === 'ambiguous' ? candidates : [],
             // A row no folder holds offers the art its cells name (log 68).
             ...(kind === 'no-folder'
@@ -3832,7 +3992,7 @@ export function createImporter({
         // Found-file choice, as a sheet run's matcher already asks.
         file(
           current,
-          problemOf('no-video', row.title, MATCH_REASON.manyVideos),
+          problemOf('no-video', scan.dir, row.title, MATCH_REASON.manyVideos),
           { row: null, folder: scan, candidates: [] }
         );
         watching?.settled(scan.videos.length);
@@ -3940,16 +4100,13 @@ export function createImporter({
     releaseSheets();
     const current = freshRun(source, enrich, mode);
     run = current;
-    sheetRootPath = null;
     readSheetHashes.clear();
-    sources.clear();
-    differing.clear();
     stop = new AbortController();
     return current;
   };
 
   return {
-    start: async (sheetPath, enrich = false, mode = 'copy') => {
+    start: async (sheetPath, enrich = false, mode = 'copy', watch) => {
       // Busy before the sheet is read; `claimRun` asks again after it.
       if (busy()) {
         throw new ImportBusyError();
@@ -3961,7 +4118,8 @@ export function createImporter({
         throw new ImportStartError('folders', 'Add a library folder first.');
       }
       const current = await claimRun('sheet', enrich, mode);
-      sheetRootPath = sheetRootOf(sheetPath);
+      filedOf(current).sheetRoot = sheetRootOf(sheetPath);
+      watching = watch ?? null;
 
       // Not awaited: the run goes on in the background, and `current` answers
       // where it has got to. Nothing in `execute` throws past its own catches.
@@ -4008,42 +4166,50 @@ export function createImporter({
       watching = null;
       watch?.ended(null);
       stop.abort();
+      stopPresses.abort();
+      stopPresses = new AbortController();
       await running;
       releaseSheets();
     },
 
-    dismiss: takeOff,
+    dismiss: (id, filed) => takeOff(pressedRun(filed), id),
 
-    apply: (id, choices) => {
-      const listed = run?.problems.some((problem) => problem.id === id);
-      const held = differing.get(id);
-      if (listed !== true || held === undefined) {
+    apply: (id, choices, filed) => {
+      const current = pressedRun(filed);
+      const listed = current?.problems.some((problem) => problem.id === id);
+      if (current === null || listed !== true) {
+        return false;
+      }
+      const held = filedOf(current).differing[id];
+      if (held === undefined) {
         return false;
       }
       writeSheetFill(held, chosenSheetFill(held.proposed, choices));
-      return takeOff(id);
+      return takeOff(current, id);
     },
 
-    takeOutMissing: (id) => {
-      const listed = run?.problems.find((problem) => problem.id === id);
+    takeOutMissing: (id, filed) => {
+      const current = pressedRun(filed);
+      const listed = current?.problems.find((problem) => problem.id === id);
       if (listed?.kind !== 'missing') {
         return false;
       }
       if (listed.seriesId !== undefined) {
-        takeOutShow(listed.seriesId, sources.get(id)?.gone ?? []);
+        takeOutShow(listed.seriesId, sourceOf(current, id)?.gone ?? []);
       } else if (listed.movieId !== undefined) {
         takeOutFilm(listed.movieId);
       }
-      return takeOff(id);
+      return takeOff(current, id);
     },
 
-    pick: (id, folder) => inTurn(() => pickNow(id, folder)),
+    pick: (id, folder, filed) => inTurn(() => pickNow(id, folder, filed)),
 
-    importGuessed: (id) => inTurn(() => importGuessedNow(id)),
+    importGuessed: (id, filed) => inTurn(() => importGuessedNow(id, filed)),
 
-    problem: (id) => {
-      const listed = run?.problems.find((problem) => problem.id === id);
-      const source = sources.get(id);
+    problem: (id, filed) => {
+      const current = pressedRun(filed);
+      const listed = current?.problems.find((problem) => problem.id === id);
+      const source = sourceOf(current, id);
       if (listed === undefined || source === undefined) {
         return null;
       }
@@ -4063,14 +4229,10 @@ export function createImporter({
       };
     },
 
-    resolve: async (id, form) => {
-      const current = run;
-      const source = sources.get(id);
-      if (
-        current === null ||
-        source === undefined ||
-        !current.problems.some((problem) => problem.id === id)
-      ) {
+    resolve: async (id, form, filed) => {
+      const current = pressedRun(filed);
+      const source = sourceOf(current, id);
+      if (current === null || source === undefined) {
         throw new ProblemNotFoundError(id);
       }
 
@@ -4082,7 +4244,7 @@ export function createImporter({
         ...(form.backdrop === null ? [] : [form.backdrop]),
         ...form.subtitles.map((track) => track.file),
       ];
-      refuseUnreadable([form.video], art);
+      refuseUnreadable(filedOf(current), [form.video], art);
       const slots: ResolveFile[] = [form.video, ...art];
 
       // The folder is the one the route's bytes already went into, when there
@@ -4148,7 +4310,7 @@ export function createImporter({
           ...(backdropPath === undefined ? {} : { backdropPath }),
           ...(subtitles.length === 0 ? {} : { subtitles }),
         });
-        takeOff(id);
+        takeOff(current, id);
         return added;
       } catch (error) {
         // A resolve that could not be made leaves no folder behind — the
@@ -4159,9 +4321,9 @@ export function createImporter({
       }
     },
 
-    resolveSeries: async (id, form) => {
-      const current = run;
-      const source = sources.get(id);
+    resolveSeries: async (id, form, filed) => {
+      const current = pressedRun(filed);
+      const source = sourceOf(current, id);
       const listed = current?.problems.find((problem) => problem.id === id);
       if (current === null || source === undefined || listed === undefined) {
         throw new ProblemNotFoundError(id);
@@ -4200,6 +4362,7 @@ export function createImporter({
         ]),
       ];
       refuseUnreadable(
+        filedOf(current),
         form.episodes.map((episode) => episode.video),
         [
           ...seriesArt,
@@ -4313,7 +4476,7 @@ export function createImporter({
           };
           series = storage.addSeries(input, episodes);
         }
-        takeOff(id);
+        takeOff(current, id);
         return series;
       } catch (error) {
         // A held series' folder keeps what it held: only this save's copies go.

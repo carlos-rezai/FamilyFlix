@@ -1,5 +1,7 @@
 import type { CurrentSync, DetailsSkipped } from '@/types';
 import { formatElapsed, spellCount } from '@/utils';
+import { isLiveSync } from '@/utils/isLiveSync/isLiveSync';
+import { spellWhen } from '@/utils/spellWhen/spellWhen';
 import { syncHeadline } from '@/utils/syncHeadline/syncHeadline';
 
 const MS_PER_SECOND = 1000;
@@ -91,6 +93,26 @@ export function runningView(run: CurrentSync, now: Date): RunningView {
     percent: total === null || total === 0 ? 0 : (done / total) * 100,
     elapsed: `Elapsed ${formatElapsed(seconds)}`,
   };
+}
+
+/**
+ * The status line's words, the prototype's `statusText`: what a live run is
+ * at, else when the **Last sync** was.
+ */
+export function statusLine(
+  current: CurrentSync | null,
+  last: CurrentSync | null,
+  now: Date
+): string {
+  if (current !== null && isLiveSync(current)) {
+    return current.phase === 'second'
+      ? 'Fetching details…'
+      : 'Checking folders…';
+  }
+  const finishedAt = last?.finishedAt ?? null;
+  return finishedAt === null
+    ? 'Not synced yet'
+    : `Last synced ${spellWhen(new Date(finishedAt), now)}`;
 }
 
 /** What the done face prints. */
