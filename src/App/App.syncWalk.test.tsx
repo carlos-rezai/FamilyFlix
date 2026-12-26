@@ -13,6 +13,7 @@ import {
   makeCurrentSync,
   makeFinishedSync,
 } from '@/test-support/makeCurrentSync/makeCurrentSync';
+import { makeLibraryFolder } from '@/test-support/makeLibraryFolder/makeLibraryFolder';
 import { makeMovie } from '@/test-support/makeMovie/makeMovie';
 import { makeSettings } from '@/test-support/makeSettings/makeSettings';
 
@@ -37,6 +38,8 @@ beforeEach(() => {
       '/api/settings': makeSettings(),
       '/api/movies/a1': makeMovie({ id: 'a1', title: 'Northwind' }),
       '/api/playlists': [],
+      '/api/library-folders': [{ ...makeLibraryFolder(), leftOut: 0 }],
+      '/api/enrichment': { keySet: true, online: true },
     }
   );
   vi.stubGlobal('fetch', vi.fn(api.fetch));
@@ -67,7 +70,7 @@ describe('App: a sync, from the press to View', () => {
     await press('Back to Settings');
     expect(pathname()).toBe('/settings');
     api.state.current = { ...LIVE, done: 9 };
-    await press('Sync library');
+    await press('View progress');
 
     expect(await screen.findByText('Checked 9 of 12 videos')).toBeDefined();
     expect(api.starts()).toHaveLength(1);

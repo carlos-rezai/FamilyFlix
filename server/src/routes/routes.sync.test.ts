@@ -913,3 +913,49 @@ describe('a press on the Last sync’s Problems while a run is live', () => {
     expect(during).toEqual(last);
   });
 });
+
+/**
+ * Phase 10 (issue #921): the folders a run reads stay as they are until it
+ * ends, whichever window asks.
+ */
+describe('the Library folders while a sync is live', () => {
+  const remove = (api: Api, path: string) =>
+    fetch(`${api.baseUrl}/api/library-folders/${path}`, { method: 'DELETE' });
+
+  it('refuses an add, a remove and a Bring back, and takes them after', async () => {
+    const hold = heldCopy('poster.png');
+    const api = freshApi(hold.seam);
+    api.storage.addLibraryFolder(api.films);
+    const other = join(api.films, '..', 'other');
+    const another = join(api.films, '..', 'another');
+    mkdirSync(other);
+    mkdirSync(another);
+    const { id } = api.storage.addLibraryFolder(other);
+    api.storage.leaveOut([{ folderId: id, videoPath: 'Left out.mkv' }]);
+    expect((await startSync(api)).status).toBe(201);
+    await hold.reached;
+
+    const refusals = [
+      await post(api, '/library-folders', { path: another }),
+      await remove(api, id),
+      await remove(api, `${id}/left-out`),
+    ];
+    const listed = api.storage.libraryFolders().length;
+    const leftOut = api.storage.leftOut(id).size;
+    hold.release();
+    await untilSynced(api);
+
+    expect(refusals.map(({ status }) => status)).toEqual([409, 409, 409]);
+    expect(
+      await Promise.all(refusals.map((refusal) => refusal.json()))
+    ).toEqual([
+      { error: 'A sync is running. Add the folder when it finishes.' },
+      { error: 'A sync is running. Remove the folder when it finishes.' },
+      { error: 'A sync is running. Bring them back when it finishes.' },
+    ]);
+    expect(listed).toBe(2);
+    expect(leftOut).toBe(1);
+    expect((await remove(api, `${id}/left-out`)).status).toBe(204);
+    expect((await remove(api, id)).status).toBe(204);
+  });
+});

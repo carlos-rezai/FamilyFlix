@@ -256,7 +256,9 @@ describe('POST /api/library-folders', () => {
     const response = await add(api, body);
 
     expect(response.status).toBe(400);
-    expect(await sentence(response)).toMatch(ONE_SENTENCE);
+    expect(await sentence(response)).toBe(
+      'Type a folder path, or press Browse.'
+    );
     expect(await list(api)).toEqual([]);
   });
 
@@ -371,7 +373,7 @@ describe('DELETE /api/library-folders/:id', () => {
 
 describe('POST /api/library-folders: the Media directory refusal', () => {
   const MEDIA_REFUSAL =
-    'That folder overlaps where FamilyFlix keeps its own copies. Choose another one.';
+    'That folder is where FamilyFlix keeps its own files. Choose another one.';
 
   it('answers 409 for the media directory itself, and lists nothing', async () => {
     const api = freshApi();

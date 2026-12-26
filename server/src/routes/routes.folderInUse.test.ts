@@ -172,7 +172,7 @@ describe('DELETE /api/library-folders/:id — a folder linked videos play from',
 
     expect(response.status).toBe(409);
     expect(await refusal(response)).toBe(
-      '3 titles play from this folder. Delete them before removing it.'
+      '3 titles play from this folder. Delete them first, then remove the folder.'
     );
     expect(await listedIds(api)).toEqual([api.folderId]);
   });
@@ -185,7 +185,7 @@ describe('DELETE /api/library-folders/:id — a folder linked videos play from',
 
     expect(response.status).toBe(409);
     expect(await refusal(response)).toBe(
-      '1 title plays from this folder. Delete it before removing it.'
+      '1 title plays from this folder. Delete it first, then remove the folder.'
     );
   });
 
@@ -197,7 +197,7 @@ describe('DELETE /api/library-folders/:id — a folder linked videos play from',
 
     expect(response.status).toBe(409);
     expect(await refusal(response)).toBe(
-      '1 title plays from this folder. Delete it before removing it.'
+      '1 title plays from this folder. Delete it first, then remove the folder.'
     );
   });
 
@@ -210,7 +210,7 @@ describe('DELETE /api/library-folders/:id — a folder linked videos play from',
 
     expect(response.status).toBe(409);
     expect(await refusal(response)).toBe(
-      '2 titles play from this folder. Delete them before removing it.'
+      '2 titles play from this folder. Delete them first, then remove the folder.'
     );
   });
 });

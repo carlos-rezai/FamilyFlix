@@ -58,6 +58,9 @@ beforeEach(() => {
       if (url === '/api/tmdb/key') {
         return Promise.resolve(okResponse({ key: null }));
       }
+      if (url === '/api/library-folders') {
+        return Promise.resolve(okResponse([]));
+      }
       if (url.startsWith('/api/sync/')) {
         return Promise.resolve(okResponse(null));
       }
@@ -110,11 +113,8 @@ describe('SettingsPage', () => {
     renderPage();
 
     expect(screen.getByRole('heading', { name: 'Settings' })).toBeDefined();
-    // The header carries no ＋ Add a title: the Library group's first row is
-    // the one door to the form.
-    expect(
-      screen.getAllByRole('button', { name: /add a title/i })
-    ).toHaveLength(1);
+    // No row leads to the form (issue #921): titles come in by Sync library.
+    expect(screen.queryByRole('button', { name: /add a title/i })).toBeNull();
   });
 
   it('composes the Library section under the header', () => {
@@ -162,26 +162,11 @@ describe('SettingsPage', () => {
   it('keeps the Library rows exactly as before, with the Playback card under them', () => {
     renderPage();
 
-    // Back, the "Add a title" row (the header's own went, being the row twice
-    // over), then the two
-    // rows the Library group always had: five buttons; the Playback card adds
-    // one, the Codecs row (26 — Codecs page, issue #245).
     expect(screen.getByText('Codecs')).toBeDefined();
-    expect(
-      screen.getAllByRole('button', { name: /add a title/i })
-    ).toHaveLength(1);
     expect(importRow()).toBeDefined();
     expect(
       screen.getByRole('button', { name: /export to csv/i })
     ).toBeDefined();
-    // 23 — Enrichment, Phase 1 (issue #203): the Network card adds one, Test
-    // connection; and Phase 3 (issue #206) one more, Sync metadata & posters.
-    // 30 — Library folders (issue #268): the Library group adds one, Library
-    // folders. 37 — Factory reset (issue #299): the Storage card adds one,
-    // Reset…. 47 — Manage library (issue #407): the Library group adds one,
-    // Manage library. 94 — Library sync (issue #914): it adds one
-    // more, Sync library.
-    expect(screen.getAllByRole('button')).toHaveLength(11);
   });
 
   it('composes the Storage section under the Playback section', () => {
@@ -297,10 +282,10 @@ describe('SettingsPage', () => {
     expect(screen.queryByText(/software update/i)).toBeNull();
     expect(screen.queryByText(/up to date/i)).toBeNull();
     expect(screen.queryByRole('button', { name: /update/i })).toBeNull();
-    // Back, the "Add a title" row, Import, Export — and the Preferred subtitle
+    // Back, Import, Export — and the Preferred subtitle
     // and audio language pills once the settings land (issue #401), and the Codecs row; Network adds Test connection and Sync
-    // metadata & posters; About adds none; Library folders (issue #268) adds
-    // one; Storage adds Reset… (issue #299); and Manage library (issue #407)
+    // metadata & posters; About adds none; the Linked folders card (issue #921) adds
+    // How to arrange your folders and Add folder, the Sync card one; Storage adds Reset… (issue #299); and Manage library (issue #407)
     // adds one; Display's Start on row (issue #430) adds a pill for each of
     // the three Library tabs, Playlists since issue #837.
     await waitFor(() =>
@@ -308,7 +293,7 @@ describe('SettingsPage', () => {
         screen.getByRole('button', { name: /^Preferred subtitle language: / })
       ).toBeDefined()
     );
-    expect(screen.getAllByRole('button')).toHaveLength(16);
+    await waitFor(() => expect(screen.getAllByRole('button')).toHaveLength(16));
     // Six Group headings, and only six — Display joined in log 27.
     const groupHeadings = [
       'Library',

@@ -11,9 +11,7 @@ import { theme } from '@/styles/theme';
 import {
   LocationProbe,
   pathname,
-  search,
 } from '@/test-support/LocationProbe/LocationProbe';
-import { comesBefore } from '@/test-support/comesBefore/comesBefore';
 import { okResponse } from '@/test-support/fakeResponse/fakeResponse';
 
 /**
@@ -63,13 +61,19 @@ let fetchMock: ReturnType<
 const isSyncRead = (input: RequestInfo | URL) =>
   String(input).startsWith('/api/sync/');
 
+/** Nothing has run, no folder is listed, and the library is a small one. */
+const answerTo = (path: string): unknown => {
+  if (isSyncRead(path)) return null;
+  return path === '/api/library-folders' ? [] : { movieCount: 3 };
+};
+
 beforeEach(() => {
   // The dialog asks for the **Export summary** on open; the section's tests
   // are not about the count, so every read answers a small library.
   fetchMock = vi
     .fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>()
     .mockImplementation((input) =>
-      Promise.resolve(okResponse(isSyncRead(input) ? null : { movieCount: 3 }))
+      Promise.resolve(okResponse(answerTo(String(input))))
     );
   vi.stubGlobal('fetch', fetchMock);
 });
@@ -86,12 +90,7 @@ function renderSection() {
           <SyncProvider>
             <Routes>
               <Route path="/settings" element={<LibrarySection />} />
-              <Route path="/add" element={<p>the movie form</p>} />
               <Route path="/import" element={<p>the import flow</p>} />
-              <Route
-                path="/settings/folders"
-                element={<p>the library folders page</p>}
-              />
               <Route
                 path="/settings/library"
                 element={<p>the manage library page</p>}
@@ -105,14 +104,13 @@ function renderSection() {
   );
 }
 
-/** The section's rows, in order: every button but _Sync library_. */
+/** The section's rows, in order: every button that says what it leads to. */
 const rows = () =>
   screen
     .getAllByRole('button')
-    .filter((button) => button.textContent !== 'Sync library');
-const addRow = () => screen.getByRole('button', { name: /add a title/i });
-const foldersRow = () =>
-  screen.getByRole('button', { name: /library folders/i });
+    .filter((button) =>
+      /spreadsheet|title in your library/.test(button.textContent ?? '')
+    );
 const manageRow = () => screen.getByRole('button', { name: /manage library/i });
 const importRow = () =>
   screen.getByRole('button', { name: /import from spreadsheet/i });
@@ -144,23 +142,20 @@ describe('LibrarySection', () => {
     expect(getComputedStyle(heading).textTransform).toBe('uppercase');
   });
 
-  it('draws exactly five rows: Add a title, Library folders, Manage library, Import from spreadsheet, Export to CSV', () => {
+  it('draws exactly three rows: Manage library, Import from spreadsheet, Export to CSV', () => {
     renderSection();
 
-    expect(rows()).toHaveLength(5);
-    expect(comesBefore(addRow(), foldersRow())).toBe(true);
-    expect(comesBefore(foldersRow(), manageRow())).toBe(true);
-    expect(comesBefore(manageRow(), importRow())).toBe(true);
-    expect(comesBefore(importRow(), exportRow())).toBe(true);
+    expect(rows()).toEqual([manageRow(), importRow(), exportRow()]);
+    // Titles come in by Sync library, and folders have their card.
+    expect(screen.queryByRole('button', { name: /add a title/i })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: /^.?library folders/i })
+    ).toBeNull();
   });
 
   it('draws each row with its glyph and its line', () => {
     renderSection();
 
-    expect(screen.getByText('＋')).toBeDefined();
-    expect(
-      screen.getByText('A movie or a series, with its files.')
-    ).toBeDefined();
     expect(screen.getByText('⇪')).toBeDefined();
     expect(
       screen.getByText(
@@ -173,7 +168,7 @@ describe('LibrarySection', () => {
     ).toBeDefined();
   });
 
-  it('labels the third row Export to CSV, as drawn, though the dialog offers Excel', () => {
+  it('labels the last row Export to CSV, as drawn, though the dialog offers Excel', () => {
     renderSection();
 
     expect(screen.getByText('Export to CSV')).toBeDefined();
@@ -184,43 +179,14 @@ describe('LibrarySection', () => {
 
     expect(exportDialog()).toBeNull();
     expect(
-      fetchMock.mock.calls.filter(([input]) => !isSyncRead(input))
+      fetchMock.mock.calls.filter(([input]) => /export/.test(String(input)))
     ).toEqual([]);
   });
 
-  it('lands on the movie form from Add a title, on the movie kind', () => {
+  it('draws the Manage library row first, with its glyph and its line', () => {
     renderSection();
 
-    fireEvent.click(addRow());
-
-    expect(pathname()).toBe('/add');
-    expect(search()).toBe('');
-    expect(screen.getByText('the movie form')).toBeDefined();
-  });
-
-  it('draws the Library folders row second, with its glyph and its line', () => {
-    renderSection();
-
-    expect(rows()[1]).toBe(foldersRow());
-    expect(screen.getByText('📁')).toBeDefined();
-    expect(
-      screen.getByText('The folders your movies and series are kept in.')
-    ).toBeDefined();
-  });
-
-  it('pushes the Library folders page from Library folders', () => {
-    renderSection();
-
-    fireEvent.click(foldersRow());
-
-    expect(pathname()).toBe('/settings/folders');
-    expect(screen.getByText('the library folders page')).toBeDefined();
-  });
-
-  it('draws the Manage library row third, with its glyph and its line', () => {
-    renderSection();
-
-    expect(rows()[2]).toBe(manageRow());
+    expect(rows()[0]).toBe(manageRow());
     expect(screen.getByText('☰')).toBeDefined();
     expect(
       screen.getByText('Edit, clear or delete any title in your library.')
@@ -267,7 +233,6 @@ describe('LibrarySection — the Export row', () => {
 
     expect(pathname()).toBe('/settings');
     expect(screen.getByText('Library')).toBeDefined();
-    expect(addRow()).toBeDefined();
   });
 
   it('closes from Cancel and leaves the page where it was', () => {
@@ -282,7 +247,7 @@ describe('LibrarySection — the Export row', () => {
 
     expect(exportDialog()).toBeNull();
     expect(pathname()).toBe('/settings');
-    expect(rows()).toHaveLength(5);
+    expect(rows()).toHaveLength(3);
   });
 
   it('closes from the ✕', () => {
