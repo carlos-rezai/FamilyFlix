@@ -84,6 +84,16 @@ function freshApi(
     frameFill: idleFrameFill(),
   });
 
+  // Two of them: the routes' own, for a Fetch details, and the sync's.
+  const enrichmentOf = () =>
+    createEnrichment({
+      storage,
+      client: offlineTmdb(),
+      media,
+      playback,
+      layoutFill,
+    });
+
   const app = express();
   app.use(
     '/api',
@@ -93,18 +103,12 @@ function freshApi(
       playback,
       media,
       importer,
-      createEnrichment({
-        storage,
-        client: offlineTmdb(),
-        media,
-        playback,
-        layoutFill,
-      }),
+      enrichmentOf(),
       layoutFill,
       idleFrameFill(),
       relocateOver(storage),
       idleClipSweep(),
-      createSync({ storage, importer })
+      createSync({ storage, importer, enrichment: enrichmentOf() })
     )
   );
   const server = app.listen(0);

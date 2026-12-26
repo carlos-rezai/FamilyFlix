@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ThemeProvider } from 'styled-components';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -34,6 +34,9 @@ import { resolvedStyle } from '@/test-support/resolvedStyle/resolvedStyle';
  * Done: what was added, how many folders were checked, and any that couldn't
  * be reached. With no run it draws the **Last sync**, and with neither it goes
  * to Settings. No _Cancel_ yet, and a run's Problems are not listed.
+ *
+ * Phase 5 (issue #915): the step line and the second stage, and the quiet note
+ * saying why details are, or were, skipped, with _Add a key_ once it is over.
  */
 
 let api: ReturnType<typeof fakeSyncApi>;
@@ -158,8 +161,14 @@ describe('SyncRun: running', () => {
     expect(regions.some((region) => region.contains(line))).toBe(true);
   });
 
-  it('keeps nothing turning under reduced motion, its words staying', async () => {
-    serve({ current: makeCurrentSync({ currentItem: 'E:\\Movies' }) });
+  it.each([
+    ['Checking your folders…', makeCurrentSync({ currentItem: 'E:\\Movies' })],
+    [
+      'Fetching details…',
+      makeCurrentSync({ phase: 'second', currentItem: 'E:\\Movies' }),
+    ],
+  ])('keeps nothing turning under reduced motion: %s', async (words, run) => {
+    serve({ current: run });
 
     await open();
 
@@ -170,7 +179,7 @@ describe('SyncRun: running', () => {
       const count = style['animation-iteration-count'] ?? '1';
       expect(animated && !count.startsWith('1')).toBe(false);
     }
-    expect(screen.getByText('Checking your folders…')).toBeDefined();
+    expect(screen.getByText(words)).toBeDefined();
     expect(screen.getByText('E:\\Movies')).toBeDefined();
   });
 
@@ -341,5 +350,129 @@ describe('SyncRun: done, with Problems and nothing added', () => {
     expect(screen.getByRole('status').textContent).toBe(headline);
     expect(screen.getByText('Checked 2 folders.')).toBeDefined();
     expect(screen.queryByText(/up to date|Nothing new/)).toBeNull();
+  });
+});
+
+/** The step line as read: each step's text, and which one is the active one. */
+const steps = () =>
+  within(screen.getByRole('list', { name: 'Steps' }))
+    .getAllByRole('listitem')
+    .map((step) => ({
+      text: step.textContent,
+      active: step.getAttribute('aria-current') === 'step',
+    }));
+
+const FETCHING = makeCurrentSync({
+  phase: 'second',
+  done: 2,
+  total: 4,
+  added: 4,
+  currentItem: 'Harbor Lights',
+});
+
+describe('SyncRun: the two steps', () => {
+  it('moves from the folders to the details, the bar and count starting again', async () => {
+    serve({ current: COUNTED });
+    await open();
+    expect(steps()).toEqual([
+      { text: '1Checking folders', active: true },
+      { text: '2Fetching details', active: false },
+    ]);
+    const regions = Array.from(
+      document.querySelectorAll('[aria-live="polite"]')
+    );
+
+    api.state.current = FETCHING;
+    await advanceClock(2_000);
+
+    expect(steps()).toEqual([
+      { text: '✓Checking folders', active: false },
+      { text: '2Fetching details', active: true },
+    ]);
+    expect(screen.getByText('Fetching details…')).toBeDefined();
+    const line = screen.getByText('Details for 2 of 4 new titles');
+    expect(regions.some((region) => region.contains(line))).toBe(true);
+    expect(bar().getAttribute('aria-valuenow')).toBe('50');
+    expect(screen.getByText('Harbor Lights')).toBeDefined();
+    expect(screen.queryByText(/skipped/)).toBeNull();
+  });
+});
+
+describe('SyncRun: details skipped', () => {
+  it.each([
+    [
+      'no-key',
+      'Details and posters will be skipped because there is no TMDB key.',
+    ],
+    [
+      'refused-key',
+      'TMDB refused the key. Details and posters will be skipped.',
+    ],
+    ['offline', 'You’re offline, so details and posters will be skipped.'],
+  ] as const)('says so ahead while it runs: %s', async (why, sentence) => {
+    serve({ current: { ...COUNTED, detailsSkipped: why } });
+
+    await open();
+
+    expect(screen.getByText(sentence)).toBeDefined();
+    expect(steps()).toEqual([
+      { text: '1Checking folders', active: true },
+      { text: '–Fetching details (skipped)', active: false },
+    ]);
+    expect(screen.queryByRole('button', { name: 'Add a key' })).toBeNull();
+  });
+
+  it.each([
+    [
+      'no-key',
+      'Details and posters were skipped because there is no TMDB key.',
+      true,
+    ],
+    [
+      'refused-key',
+      'TMDB refused the key. Details and posters were skipped.',
+      true,
+    ],
+    ['offline', 'You’re offline, so details and posters were skipped.', false],
+  ] as const)(
+    'says so once done, beside a folder not reached: %s',
+    async (why, sentence, offersKey) => {
+      serve({
+        current: makeFinishedSync({
+          added: 4,
+          detailsSkipped: why,
+          unreachable: ['F:\\Kids'],
+        }),
+      });
+
+      await open();
+
+      expect(screen.getByRole('status').textContent).toBe('4 titles added');
+      expect(document.body.textContent).toContain(
+        `${sentence} F:\\Kids couldn’t be reached, so it was skipped.`
+      );
+      expect(
+        screen.queryAllByRole('button', { name: 'Add a key' })
+      ).toHaveLength(offersKey ? 1 : 0);
+    }
+  );
+
+  it('opens Settings from Add a key, by keyboard alone', async () => {
+    serve({
+      current: makeFinishedSync({ added: 1, detailsSkipped: 'no-key' }),
+    });
+    await open(['/sync']);
+    const keyboard = user();
+
+    await keyboard.tab();
+    await keyboard.tab();
+
+    const link = screen.getByRole('button', { name: 'Add a key' });
+    expect(document.activeElement).toBe(link);
+    expect(resolvedStyle(link, { focusVisible: true })['box-shadow']).toContain(
+      '0 0 0 3px'
+    );
+    await keyboard.keyboard('{Enter}');
+    expect(pathname()).toBe('/settings');
   });
 });

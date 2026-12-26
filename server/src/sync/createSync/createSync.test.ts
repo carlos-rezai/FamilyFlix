@@ -11,6 +11,11 @@
 // where it lies. An unreachable folder is skipped and named. `total` is `null`
 // until every video is counted, and `done` counts the videos settled.
 //
+// Phase 5 (issue #915): the second stage, details for the titles the run added
+// that have a **Sync gap**, by an enrichment of the sync's own over a scripted
+// TMDB. With no key, a refused one or no connection the folders sync anyway,
+// and `detailsSkipped` says which from the first stage on.
+//
 // The runs are real: the film fixture and small shows in sandboxed Library
 // folders, a real library, a real importer, a real `Media`.
 
@@ -21,11 +26,16 @@ import {
   readdirSync,
   renameSync,
   rmSync,
+  writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { createSync, type Sync } from './createSync';
+import {
+  createEnrichment,
+  type Enrichment,
+} from '../../enrichment/createEnrichment/createEnrichment';
 import {
   createImporter,
   type Importer,
@@ -33,6 +43,15 @@ import {
 import type { LibraryStorage } from '../../library';
 import { createMedia, type Media } from '../../media/createMedia/createMedia';
 import { createPlayback } from '../../playback/createPlayback/createPlayback';
+import {
+  fakeTmdb,
+  reviewed,
+  TMDB_KEY,
+  tmdbMovieDetail,
+  tmdbMovieResult,
+  type FakeTmdb,
+  type TmdbScript,
+} from '../../test-support/fakeTmdb/fakeTmdb';
 import { fixedSlot } from '../../test-support/fixedSlot/fixedSlot';
 import { FIXTURE_VIDEO } from '../../test-support/fixtureVideo/fixtureVideo';
 import { freshStorage } from '../../test-support/freshStorage/freshStorage';
@@ -43,19 +62,26 @@ import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrar
 import { libraryFixture } from '../../test-support/libraryFixture/libraryFixture';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
 import { unfittedArt } from '../../test-support/unfittedArt/unfittedArt';
-import type { CurrentSync, ImportRun } from '@/types';
+import { ENRICH_FIELDS, type CurrentSync, type ImportRun } from '@/types';
 
 interface Box {
   storage: LibraryStorage;
   importer: Importer;
   sync: Sync;
+  /** The TMDB the sync's own enrichment asks. */
+  tmdb: FakeTmdb;
+  /** A second enrichment over the same library: a **Fetch details**. */
+  detailsOver: (client: FakeTmdb) => Enrichment;
   /** The managed media directory. */
   media: string;
   /** Where the test makes the family's folders. */
   disk: string;
 }
 
-function sandbox(seam: (real: Media) => Media = (real) => real): Box {
+function sandbox(
+  seam: (real: Media) => Media = (real) => real,
+  script: TmdbScript = {}
+): Box {
   const dir = sandboxRoot('familyflix-sync-');
   const media = join(dir, 'media');
   const disk = join(dir, 'disk');
@@ -63,24 +89,31 @@ function sandbox(seam: (real: Media) => Media = (real) => real): Box {
   mkdirSync(disk);
 
   const storage = freshStorage();
+  const managed = seam(createMedia(media, unfittedArt()));
+  const playback = createPlayback(
+    media,
+    fixedSlot(null),
+    (id) =>
+      storage.libraryFolders().find((folder) => folder.id === id)?.path ?? null
+  );
+  const layoutFill = idleLayoutFill();
   const importer = createImporter({
     storage,
-    media: seam(createMedia(media, unfittedArt())),
-    playback: createPlayback(
-      media,
-      fixedSlot(null),
-      (id) =>
-        storage.libraryFolders().find((folder) => folder.id === id)?.path ??
-        null
-    ),
+    media: managed,
+    playback,
     librarySheet: idleLibrarySheet(),
-    layoutFill: idleLayoutFill(),
+    layoutFill,
     frameFill: idleFrameFill(),
   });
+  const detailsOver = (client: FakeTmdb) =>
+    createEnrichment({ storage, client, media: managed, playback, layoutFill });
+  const tmdb = fakeTmdb(script);
   return {
     storage,
     importer,
-    sync: createSync({ storage, importer }),
+    sync: createSync({ storage, importer, enrichment: detailsOver(tmdb) }),
+    tmdb,
+    detailsOver,
     media,
     disk,
   };
@@ -489,5 +522,264 @@ describe('createSync.cancel', () => {
     const { sync } = sandbox();
 
     await expect(sync.cancel()).resolves.toBeUndefined();
+  });
+});
+
+/** What TMDB knows of the two films, and of one more. */
+const FILMS: TmdbScript = {
+  searches: {
+    Amelie: [tmdbMovieResult(194, 'Amelie', 2001)],
+    'Die Hard': [tmdbMovieResult(562, 'Die Hard', 1988)],
+    Northwind: [tmdbMovieResult(700, 'Northwind', 1990)],
+  },
+  movies: [
+    tmdbMovieDetail(194, 'Amelie', 2001),
+    tmdbMovieDetail(562, 'Die Hard', 1988),
+    tmdbMovieDetail(700, 'Northwind', 1990),
+  ],
+};
+
+/** A box whose key is stored and whose TMDB knows the films. */
+function keyedBox(script: TmdbScript = {}, seam?: (real: Media) => Media): Box {
+  const box = sandbox(seam, { ...FILMS, ...script });
+  box.storage.setTmdbKey(TMDB_KEY);
+  return box;
+}
+
+/** One bare film, _Northwind_, put in a Library folder. */
+function putNorthwind(folder: string): void {
+  mkdirSync(join(folder, 'Northwind (1990)'));
+  cpSync(FIXTURE_VIDEO, join(folder, 'Northwind (1990)', 'Northwind.mp4'));
+}
+
+/** The titles TMDB was asked to find, in order. */
+const askedFor = (tmdb: FakeTmdb) =>
+  tmdb.searchMovie.mock.calls.map(([, title]) => title);
+
+const filmNamed = (storage: LibraryStorage, title: string) => {
+  const film = storage
+    .listMovies({ sort: 'a-z' })
+    .find((each) => each.title === title);
+  if (film === undefined) {
+    throw new Error(`${title} is not in the library`);
+  }
+  return film;
+};
+
+/** Waits for the second stage; a run that ends without one fails here. */
+async function untilSecond(sync: Sync): Promise<void> {
+  await vi.waitFor(() => {
+    expect(sync.current()?.phase).toBe('second');
+  });
+}
+
+describe('createSync: details for what it added', () => {
+  it('asks only once the folders are through, and gives each new film its details', async () => {
+    const phases: (string | undefined)[] = [];
+    const box = keyedBox({
+      onCall: ({ method }) => {
+        if (method === 'searchMovie' || method === 'movie') {
+          phases.push(box.sync.current()?.phase);
+        }
+      },
+    });
+    const folder = listFilms(box);
+    putNorthwind(folder.path);
+
+    const run = await syncOnce(box.sync);
+
+    expect(filmNamed(box.storage, 'Northwind')).toMatchObject({
+      tmdbId: 700,
+      synopsis: 'The 1990 Northwind.',
+      posterPath: expect.stringMatching(/poster/),
+    });
+    expect(run).toMatchObject({ added: 3, detailsSkipped: null, raised: 0 });
+    // The importer reads nothing online: no title is asked for before it ends.
+    expect(phases).toHaveLength(6);
+    expect(new Set(phases)).toEqual(new Set(['second']));
+  });
+
+  it('never asks for a title held before the run, gap or not', async () => {
+    const box = sandbox(undefined, FILMS);
+    const folder = listFilms(box);
+    await syncOnce(box.sync);
+    box.storage.setTmdbKey(TMDB_KEY);
+    putNorthwind(folder.path);
+
+    await syncOnce(box.sync);
+
+    expect(askedFor(box.tmdb)).toEqual(['Northwind']);
+    expect(filmNamed(box.storage, 'Amelie').tmdbId).toBeNull();
+  });
+
+  it('skips a title its sheet filled whole, and overwrites nothing of another', async () => {
+    const box = keyedBox();
+    const folder = listFilms(box);
+    mkdirSync(join(folder.path, '_meta'));
+    writeFileSync(
+      join(folder.path, '_meta', 'familyflix-library.csv'),
+      [
+        'Type,Folder,Title,Year,Director,Synopsis,TMDB id',
+        'Movie,Amelie (2001),Amelie,2001,,A shy waitress.,194',
+        'Movie,Die Hard (1988),Die Hard,1988,Our Director,Our synopsis.,',
+      ].join('\n')
+    );
+
+    const run = await syncOnce(box.sync);
+
+    expect(filmNamed(box.storage, 'Amelie')).toMatchObject({
+      tmdbId: 194,
+      synopsis: 'A shy waitress.',
+    });
+    expect(askedFor(box.tmdb)).toEqual(['Die Hard']);
+    expect(box.tmdb.movie.mock.calls.map(([, id]) => id)).toEqual([562]);
+    expect(filmNamed(box.storage, 'Die Hard')).toMatchObject({
+      tmdbId: 562,
+      runtimeMinutes: 98,
+      director: 'Our Director',
+      synopsis: 'Our synopsis.',
+    });
+    // TMDB's other director and synopsis raise no **Field conflict**.
+    expect(run).toMatchObject({ raised: 0, problems: [] });
+  });
+
+  it('counts the titles due afresh, naming the one being fetched', async () => {
+    const box = keyedBox();
+    listFilms(box);
+    const second = box.tmdb.hold('searchMovie', 2);
+    await started(box.sync);
+    await untilSecond(box.sync);
+    await second.reached;
+
+    const during = box.sync.current();
+
+    expect(during).toMatchObject({
+      phase: 'second',
+      done: 1,
+      total: 2,
+      added: 2,
+      folderId: null,
+      finishedAt: null,
+      detailsSkipped: null,
+    });
+    expect(during?.currentItem).toBe(askedFor(box.tmdb)[1]);
+    second.release();
+    await untilFinished(box.sync);
+  });
+
+  it('stops fetching when cancelled, keeping every title added', async () => {
+    const box = keyedBox();
+    listFilms(box);
+    const first = box.tmdb.hold('searchMovie', 1);
+    await started(box.sync);
+    await untilSecond(box.sync);
+    await first.reached;
+
+    const stopped = box.sync.cancel();
+    first.release();
+    await stopped;
+    await nextLook();
+
+    expect(askedFor(box.tmdb)).toHaveLength(1);
+    expect(titlesOf(box.storage)).toEqual(['Amelie', 'Die Hard']);
+    expect(box.sync.last()).toBeNull();
+  });
+});
+
+describe('createSync: details skipped', () => {
+  it.each([
+    ['no-key', null, {}],
+    ['refused-key', TMDB_KEY, { authenticate: 'refused' }],
+    ['offline', TMDB_KEY, { authenticate: 'unreachable', reachable: false }],
+  ] as const)(
+    'says %s from the first stage on, and syncs the folders anyway',
+    async (why, key, script) => {
+      const hold = heldCopy('poster.png');
+      const box = sandbox(hold.seam, { ...FILMS, ...script });
+      if (key !== null) {
+        box.storage.setTmdbKey(key);
+      }
+      listFilms(box);
+      await started(box.sync);
+      await hold.reached;
+
+      await vi.waitFor(() => {
+        expect(box.sync.current()).toMatchObject({
+          phase: 'first',
+          detailsSkipped: why,
+        });
+      });
+
+      hold.release();
+      const seen = await untilFinished(box.sync);
+      expect(seen[seen.length - 1]).toMatchObject({
+        added: 2,
+        detailsSkipped: why,
+      });
+      expect(titlesOf(box.storage)).toEqual(['Amelie', 'Die Hard']);
+      expect(seen.some((run) => run.phase === 'second')).toBe(false);
+      expect(askedFor(box.tmdb)).toEqual([]);
+    }
+  );
+
+  it.each([
+    ['unreachable', 'offline'],
+    ['refused', 'refused-key'],
+  ] as const)(
+    'keeps what was fetched when TMDB is %s midway, ending %s',
+    async (kind, why) => {
+      const box = keyedBox();
+      listFilms(box);
+      box.tmdb.fail('searchMovie', 2, kind);
+
+      const run = await syncOnce(box.sync);
+
+      expect(run).toMatchObject({ added: 2, detailsSkipped: why });
+      const [fetched, lost] = askedFor(box.tmdb);
+      expect(filmNamed(box.storage, fetched).synopsis).toMatch(/^The /);
+      expect(filmNamed(box.storage, lost).tmdbId).toBeNull();
+    }
+  );
+
+  it('says nothing once finished when it added no title', async () => {
+    const box = sandbox();
+    listFilms(box);
+    expect((await syncOnce(box.sync)).detailsSkipped).toBe('no-key');
+
+    expect(await syncOnce(box.sync)).toMatchObject({
+      added: 0,
+      detailsSkipped: null,
+    });
+  });
+});
+
+describe('createSync: a Fetch details beside it', () => {
+  it('goes on through the sync, and each keeps its own run and results', async () => {
+    const box = sandbox(undefined, FILMS);
+    const folder = listFilms(box);
+    await syncOnce(box.sync);
+    box.storage.setTmdbKey(TMDB_KEY);
+    putNorthwind(folder.path);
+    const client = fakeTmdb(FILMS);
+    const details = box.detailsOver(client);
+    const held = client.hold('searchMovie');
+    await details.start({
+      scope: 'single',
+      movieId: filmNamed(box.storage, 'Amelie').id,
+      fields: [...ENRICH_FIELDS],
+    });
+    await held.reached;
+    const before = details.current();
+
+    const run = await syncOnce(box.sync);
+
+    expect(askedFor(box.tmdb)).toEqual(['Northwind']);
+    expect(filmNamed(box.storage, 'Northwind').tmdbId).toBe(700);
+    expect(details.current()).toEqual(before);
+    held.release();
+    expect(await reviewed(details)).toMatchObject({ id: before?.id, done: 1 });
+    expect(filmNamed(box.storage, 'Amelie').tmdbId).toBe(194);
+    expect(askedFor(client)).toEqual(['Amelie']);
+    expect(box.sync.current()).toEqual(run);
   });
 });
