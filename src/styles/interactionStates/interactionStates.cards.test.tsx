@@ -64,8 +64,8 @@ function read(state: RootState = {}, device: Device = {}) {
   };
 }
 
-/** Neither grown, zoomed nor sunk: no transform, or `none`. */
-const STILL = [undefined, 'none'];
+/** Neither grown, zoomed nor sunk: no transform, or one that changes nothing. */
+const STILL = [undefined, 'none', 'scale(1)'];
 
 describe('the Card fragments', () => {
   it('rest on the 0 6px 20px shadow, unmoved, with no sheen', () => {
@@ -75,8 +75,26 @@ describe('the Card fragments', () => {
     expect(STILL).toContain(frame.transform);
     expect(STILL).toContain(art.transform);
     expect(sheen.opacity).toBe('0');
-    expect(root['z-index']).toBeUndefined();
+    expect(root['z-index']).toBe('0');
   });
+
+  // A `z-index` or a transform that comes and goes with the pointer lays the
+  // whole grid out again: 50ms a card in a grid of 500 (issue #908).
+  it.each([
+    ['a mouse', {}],
+    ['reduced motion', { reducedMotion: true }],
+  ])(
+    'only change the values of what the hover moves, under %s',
+    (_, device) => {
+      const rest = read({}, device);
+      const hovered = read({ hover: true }, device);
+
+      for (const { root, frame } of [rest, hovered]) {
+        expect(root['z-index']).toMatch(/^\d+$/);
+        expect(frame.transform).toMatch(/^scale\(/);
+      }
+    }
+  );
 
   it('ease the frame and the sheen at durHover and the art at 600ms, on easeOut', () => {
     const { frame, sheen, art } = read();

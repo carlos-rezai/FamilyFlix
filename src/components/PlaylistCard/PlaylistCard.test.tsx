@@ -242,7 +242,7 @@ describe('PlaylistCard: the edit mode', () => {
     const within = { element: root, hover: true, active: true };
     for (const state of [{ within }, { within, hover: true }]) {
       const still = resolvedStyle(tile, state);
-      expect([undefined, 'none']).toContain(still.transform);
+      expect(still.transform).toBe('scale(1)');
       expect(still['box-shadow']).toBe(normCss('0 6px 20px rgba(0,0,0,.35)'));
       expect([undefined, '0']).toContain(
         resolvedStyle(tile, { ...state, pseudo: 'after' }).opacity

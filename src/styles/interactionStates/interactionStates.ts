@@ -99,9 +99,13 @@ const raised = ({ styledComponentId: id }: CardRoot) =>
  * what is pointed at, focused and pressed. The frame and the art answer it, so
  * a pointer on the title under a poster grows the poster too. It carries the
  * keyboard outline, and is drawn over its neighbours while it is raised.
+ *
+ * At rest it has a layer already: one that came with the hover would lay the
+ * whole grid out again under each card the pointer passes (issue #908).
  */
 export const cardRoot = css`
   position: relative;
+  z-index: 0;
   -webkit-tap-highlight-color: transparent;
 
   ${cardFocus}
@@ -116,9 +120,12 @@ export const cardRoot = css`
 
 /**
  * A card's frame at rest, its sheen unlit. Alone, it is the frame of a card in
- * an edit mode, which stands still while its round buttons answer.
+ * an edit mode, which stands still while its round buttons answer. Its
+ * `scale(1)` draws nothing: a transform that came with the hover would cost the
+ * same layout as the root's layer.
  */
 export const cardFrameRest = css`
+  transform: scale(1);
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
   transition:
     transform ${({ theme }) => theme.motion.durHover}
