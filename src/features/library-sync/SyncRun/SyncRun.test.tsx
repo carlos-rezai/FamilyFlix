@@ -23,7 +23,7 @@ import {
   makeCurrentSync,
   makeFinishedSync,
 } from '@/test-support/makeCurrentSync/makeCurrentSync';
-import type { ImportProblem } from '@/types';
+import type { ImportProblem, ProblemKind } from '@/types';
 import { resolvedStyle } from '@/test-support/resolvedStyle/resolvedStyle';
 import { visibleLabel } from '@/test-support/visibleLabel/visibleLabel';
 
@@ -42,6 +42,8 @@ import { visibleLabel } from '@/test-support/visibleLabel/visibleLabel';
  *
  * Phase 6 (issue #916): the review face, over a run that raised **Problems**:
  * two tiles, the quiet notes, then _Needs attention_ with _In your folders_.
+ * Issue #917: _Resolve_ on the kinds the **Movie form** settles; the way there
+ * and back is `App.syncResolve.test`'s.
  * Reduced motion stopping its loader is `GlobalStyle.test`'s one rule.
  */
 
@@ -537,16 +539,39 @@ describe('SyncRun: the review', () => {
     expect(screen.queryByText('2 need attention')).toBeNull();
   });
 
-  it('offers a loose video Skip alone, and no row a Resolve', async () => {
+  it('offers a loose video Skip alone', async () => {
     serve({ current: reviewOf([LOOSE]) });
     await open();
-    expect(buttonsIn(inFolders())).toEqual(['Skip']);
 
-    api.state.current = reviewOf([NO_VIDEO, NO_ROW, MISSING]);
-    cleanup();
-    await open();
-    expect(screen.getByText('Ironwood (2018)')).toBeDefined();
-    expect(screen.queryByText('Resolve')).toBeNull();
+    expect(buttonsIn(inFolders())).toEqual(['Skip']);
+    expect(screen.queryByRole('link', { name: 'Resolve' })).toBeNull();
+  });
+
+  it('offers Resolve on every kind the Movie form can settle, and no other', async () => {
+    const drawn: ProblemKind[] = [];
+    const kinds: ProblemKind[] = [
+      'no-folder',
+      'ambiguous',
+      'no-video',
+      'no-row',
+      'failed',
+      'unplaced',
+      'missing-meta',
+      'differs',
+      'missing',
+      'off-layout',
+      'loose',
+    ];
+    for (const kind of kinds) {
+      serve({ current: reviewOf([{ ...NO_VIDEO, kind }]) });
+      await open();
+      if (screen.queryByRole('link', { name: 'Resolve' }) !== null) {
+        drawn.push(kind);
+      }
+      cleanup();
+    }
+
+    expect(drawn).toEqual(kinds.slice(0, 7));
   });
 
   it('filters by kind, and only with two kinds or more', async () => {

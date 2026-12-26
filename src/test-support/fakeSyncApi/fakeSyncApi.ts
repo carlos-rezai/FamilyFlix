@@ -1,9 +1,10 @@
-import type { CurrentSync } from '@/types';
+import type { CurrentSync, ImportProblemDetail } from '@/types';
 import {
   createdResponse,
   noContentResponse,
   okResponse,
 } from '@/test-support/fakeResponse/fakeResponse';
+import { makeMovie } from '@/test-support/makeMovie/makeMovie';
 
 /** What the scripted server holds; a test changes it as the run goes on. */
 export interface FakeSyncState {
@@ -17,6 +18,8 @@ export interface FakeSyncState {
   pressRefusal: { status: number; error: string } | null;
   /** When set, a press on a **Problem** is answered only once it resolves. */
   pressHeld: Promise<void> | null;
+  /** What a _Resolve_ reads of each **Problem**, by its id; else a `404`. */
+  details: Record<string, ImportProblemDetail>;
 }
 
 const PROBLEMS = '/api/sync/problems/';
@@ -31,9 +34,10 @@ const refused = ({ status, error }: { status: number; error: string }) =>
 /**
  * The sync's routes over a state the test moves by hand: a press starts
  * `next`, and a finished `current` is the `last` one too. A press on a
- * **Problem** settles it: the bulk ones answer the run, the others `204`. Any other path
- * answers from `wire`, and one that is not there is refused, as a server that
- * can't be reached would be.
+ * **Problem** settles it: the bulk ones answer the run, the others `204`,
+ * and a resolve the title it added. Any other path answers from
+ * `wire`, and one that is not there is refused, as a server that can't be
+ * reached would be.
  */
 export function fakeSyncApi(
   initial: Partial<FakeSyncState> = {},
@@ -46,6 +50,7 @@ export function fakeSyncApi(
     refusal: null,
     pressRefusal: null,
     pressHeld: null,
+    details: {},
     ...initial,
   };
   const calls: { path: string; method: string; body: unknown }[] = [];
@@ -70,8 +75,11 @@ export function fakeSyncApi(
       settle((body as { ids: string[] }).ids);
       return okResponse(state.current ?? state.last);
     }
-    settle([press.split('/')[0]]);
-    return noContentResponse();
+    const [id, name] = press.split('/');
+    settle([decodeURIComponent(id)]);
+    return name === 'resolve'
+      ? createdResponse(makeMovie())
+      : noContentResponse();
   };
 
   const answer = (path: string, method: string): Response | undefined => {
@@ -89,16 +97,26 @@ export function fakeSyncApi(
       state.current = state.next;
       return createdResponse(state.current);
     }
+    if (path.startsWith(PROBLEMS) && method === 'GET') {
+      const id = decodeURIComponent(path.slice(PROBLEMS.length));
+      return id in state.details
+        ? okResponse(state.details[id])
+        : refused({ status: 404, error: `No such problem: ${id}` });
+    }
     return path in wire ? okResponse(wire[path]) : undefined;
   };
 
   return {
     state,
+    /** Every request so far, in order. */
+    calls,
     fetch: (input: RequestInfo | URL, init?: RequestInit) => {
       const [path] = String(input).split('?');
       const method = init?.method ?? 'GET';
       const body: unknown =
-        typeof init?.body === 'string' ? JSON.parse(init.body) : undefined;
+        typeof init?.body === 'string'
+          ? JSON.parse(init.body)
+          : (init?.body ?? undefined);
       calls.push({ path, method, body });
       if (path.startsWith(PROBLEMS) && method === 'POST') {
         return (state.pressHeld ?? Promise.resolve()).then(() =>
@@ -118,7 +136,9 @@ export function fakeSyncApi(
     /** Every press on a **Problem** so far: its path's end, and its body. */
     presses: () =>
       calls
-        .filter(({ path }) => path.startsWith(PROBLEMS))
+        .filter(
+          ({ path, method }) => path.startsWith(PROBLEMS) && method === 'POST'
+        )
         .map(({ path, body }) => ({
           press: path.slice(PROBLEMS.length),
           body,

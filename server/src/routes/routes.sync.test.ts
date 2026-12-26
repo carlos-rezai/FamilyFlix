@@ -13,10 +13,14 @@
 //   #916): `dismiss` and `import-guessed` answer the run, the others `204`,
 //   and an id that is not there is a `404`.
 //
+// - `GET /api/sync/problems/:id` and its `resolve` (issue #917): what the Movie
+//   form opens on, and its save. The import's own answers, but over the folders
+//   listed now, and `409` for a video a held title already plays.
+//
 // A real listener over a real `:memory:` library, composed as `main.ts` does.
 
 import express from 'express';
-import { mkdirSync, rmSync } from 'node:fs';
+import { cpSync, mkdirSync, rmSync } from 'node:fs';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
@@ -32,6 +36,7 @@ import { createPlayback } from '../playback/createPlayback/createPlayback';
 import { createSync } from '../sync/createSync/createSync';
 import { fakeTmdb, TMDB_KEY } from '../test-support/fakeTmdb/fakeTmdb';
 import { fixedSlot } from '../test-support/fixedSlot/fixedSlot';
+import { FIXTURE_VIDEO } from '../test-support/fixtureVideo/fixtureVideo';
 import { heldCopy } from '../test-support/heldCopy/heldCopy';
 import { idleClipSweep } from '../test-support/idleClipSweep/idleClipSweep';
 import { idleFrameFill } from '../test-support/idleFrameFill/idleFrameFill';
@@ -39,11 +44,12 @@ import { idleLayoutFill } from '../test-support/idleLayoutFill/idleLayoutFill';
 import { idleLibrarySheet } from '../test-support/idleLibrarySheet/idleLibrarySheet';
 import { idleRelocate } from '../test-support/idleRelocate/idleRelocate';
 import { libraryFixture } from '../test-support/libraryFixture/libraryFixture';
+import { newMovie } from '../test-support/newMovie/newMovie';
 import { offlineTmdb } from '../test-support/offlineTmdb/offlineTmdb';
 import { sandboxRoot } from '../test-support/sandboxRoot/sandboxRoot';
 import { unfittedArt } from '../test-support/unfittedArt/unfittedArt';
 import type { Relocate } from '../import-export/createRelocate/createRelocate';
-import type { CurrentSync, ImportRun } from '@/types';
+import type { CurrentSync, ImportProblemDetail, ImportRun } from '@/types';
 
 const storages: LibraryStorage[] = [];
 const servers: Server[] = [];
@@ -488,4 +494,192 @@ describe('the presses under /api/sync/problems', () => {
       });
     }
   );
+});
+
+describe('a Resolve under /api/sync/problems', () => {
+  const FILM = 'Northwind (1990)';
+  const SHOW = 'Lighthouse Keepers (2019)';
+  const CUT = `${FILM}/Cut A.mp4`;
+  const BONUS = `${SHOW}/Season 01/Bonus One.mp4`;
+
+  /**
+   * A finished sync that could settle neither a film of two videos nor a show
+   * whose one video has no number.
+   */
+  async function apiToResolve(tmdb: TmdbClient = offlineTmdb()) {
+    const api = freshApi(undefined, undefined, tmdb);
+    api.storage.setTmdbKey(TMDB_KEY);
+    const put = (path: string) => {
+      mkdirSync(join(api.films, path, '..'), { recursive: true });
+      cpSync(FIXTURE_VIDEO, join(api.films, path));
+    };
+    put(CUT);
+    put(`${FILM}/Cut B.mp4`);
+    put(BONUS);
+    const folder = api.storage.addLibraryFolder(api.films);
+    await startSync(api);
+    await untilSynced(api);
+    const { problems } = await read<CurrentSync>(api, '/sync/last');
+    expect(problems.map(({ kind }) => kind).sort()).toEqual([
+      'no-video',
+      'unplaced',
+    ]);
+    const idOf = (kind: string) =>
+      problems.find((problem) => problem.kind === kind)?.id ?? '';
+    return { api, folder, film: idOf('no-video'), show: idOf('unplaced') };
+  }
+
+  const resolveWith = (
+    api: Api,
+    id: string,
+    fields: Record<string, string>
+  ) => {
+    const body = new FormData();
+    for (const [name, value] of Object.entries(fields)) {
+      body.append(name, value);
+    }
+    return fetch(`${api.baseUrl}/api/sync/problems/${id}/resolve`, {
+      method: 'POST',
+      body,
+    });
+  };
+
+  const saveFilm = (api: Api, id: string, videoPath = join(api.films, CUT)) =>
+    resolveWith(api, id, { title: 'Northwind', year: '1990', videoPath });
+
+  const saveShow = (api: Api, id: string) =>
+    resolveWith(api, id, {
+      title: 'Lighthouse Keepers',
+      year: '2019',
+      episode: JSON.stringify({
+        season: 1,
+        number: 1,
+        title: 'Bonus One',
+        subtitleLanguages: [],
+        videoPath: join(api.films, BONUS),
+      }),
+    });
+
+  const titles = (api: Api) => [
+    ...api.storage.listMovies({ sort: 'a-z' }).map(({ title }) => title),
+    ...api.storage.getSeriesHome().series.map(({ title }) => title),
+  ];
+
+  const left = async (api: Api) =>
+    (await read<CurrentSync>(api, '/sync/last')).problems.map(({ id }) => id);
+
+  it('reads what was found, and 404 for a Problem not there', async () => {
+    const { api, film } = await apiToResolve();
+
+    const detail = await read<ImportProblemDetail>(
+      api,
+      `/sync/problems/${film}`
+    );
+
+    expect(detail).toMatchObject({
+      id: film,
+      kind: 'no-video',
+      row: { title: 'Northwind' },
+      folder: join(api.films, FILM),
+      files: {
+        videos: [join(api.films, CUT), join(api.films, FILM, 'Cut B.mp4')],
+      },
+    });
+    const gone = await fetch(`${api.baseUrl}/api/sync/problems/gone`);
+    expect(gone.status).toBe(404);
+    expect((await saveFilm(api, 'gone')).status).toBe(404);
+  });
+
+  it('links the film saved, settles its Problem and fetches it no details', async () => {
+    const tmdb = fakeTmdb();
+    const { api, folder, film, show } = await apiToResolve(tmdb);
+    const asked = tmdb.searchMovie.mock.calls.length;
+    expect(asked).toBeGreaterThan(0);
+
+    const response = await saveFilm(api, film);
+
+    expect(response.status).toBe(201);
+    expect(await response.json()).toMatchObject({ title: 'Northwind' });
+    expect(titles(api)).toContain('Northwind');
+    expect(api.storage.titleHolding(folder.id, CUT)).toMatchObject({
+      kind: 'movie',
+    });
+    expect(await left(api)).toEqual([show]);
+    expect(await read(api, '/sync/current')).toMatchObject({
+      phase: 'finished',
+      problems: [{ id: show }],
+    });
+    expect(tmdb.searchMovie).toHaveBeenCalledTimes(asked);
+  });
+
+  it('links the show saved, and settles its Problem', async () => {
+    const { api, folder, film, show } = await apiToResolve();
+
+    expect((await saveShow(api, show)).status).toBe(201);
+
+    expect(titles(api)).toContain('Lighthouse Keepers');
+    expect(api.storage.titleHolding(folder.id, BONUS)).toMatchObject({
+      kind: 'series',
+    });
+    expect(await left(api)).toEqual([film]);
+  });
+
+  it.each([
+    ['film', CUT, saveFilm],
+    ['show', BONUS, saveShow],
+  ] as const)(
+    'refuses a %s whose video a held title already plays, adding nothing',
+    async (which, videoPath, save) => {
+      const { api, folder, film, show } = await apiToResolve();
+      api.storage.addMovie(
+        newMovie({ title: 'Heat', videoPath, videoFolderId: folder.id })
+      );
+      const before = titles(api);
+
+      const response = await save(api, which === 'film' ? film : show);
+
+      expect(response.status).toBe(409);
+      expect(await response.json()).toEqual({
+        error: 'Heat already plays this file.',
+      });
+      expect(titles(api)).toEqual(before);
+      expect((await left(api)).sort()).toEqual([film, show].sort());
+    }
+  );
+
+  it.each([
+    ['film', saveFilm],
+    ['show', saveShow],
+  ] as const)(
+    'refuses a %s found where its folder is listed no more',
+    async (which, save) => {
+      const { api, folder, film, show } = await apiToResolve();
+      const elsewhere = join(api.films, '..', 'Elsewhere');
+      mkdirSync(elsewhere);
+      api.storage.relocateLibraryFolder(folder.id, elsewhere);
+      const before = titles(api);
+
+      const response = await save(api, which === 'film' ? film : show);
+
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({
+        error: 'That file is not under a library folder.',
+      });
+      expect(titles(api)).toEqual(before);
+      expect((await left(api)).sort()).toEqual([film, show].sort());
+    }
+  );
+
+  it('takes a video in a folder listed since the sync, linked there', async () => {
+    const { api, film } = await apiToResolve();
+    const since = join(api.films, '..', 'Since');
+    mkdirSync(join(since, FILM), { recursive: true });
+    cpSync(FIXTURE_VIDEO, join(since, CUT));
+    const added = api.storage.addLibraryFolder(since);
+
+    const response = await saveFilm(api, film, join(since, CUT));
+
+    expect(response.status).toBe(201);
+    expect(api.storage.titleHolding(added.id, CUT)).not.toBeNull();
+  });
 });
