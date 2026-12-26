@@ -1,12 +1,8 @@
 import styled, { css } from 'styled-components';
 
-export type ModalSize = 'narrow' | 'default' | 'wide' | 'picker';
+import { exitAnimation } from '@/styles/exitAnimation/exitAnimation';
 
-/** An **Exit**: the arrival's way back, its last frame held until removed. */
-const leave = (keyframes: 'ffFadeOut' | 'ffPopOut') => css`
-  animation: ${keyframes} ${({ theme }) => theme.motion.durFast}
-    ${({ theme }) => theme.motion.easeIn} forwards;
-`;
+export type ModalSize = 'narrow' | 'default' | 'wide' | 'picker';
 
 /**
  * The scrim: the whole viewport, dimmed and blurred, with the card centred in
@@ -26,7 +22,7 @@ export const Scrim = styled.div<{ $size: ModalSize; $leaving: boolean }>`
     ${({ theme }) => theme.motion.easeOut};
   padding: 24px;
 
-  ${({ $leaving }) => $leaving && leave('ffFadeOut')}
+  ${({ $leaving }) => $leaving && exitAnimation('ffFadeOut')}
 
   /* An auto row grows to a picker's 620px, and its max-height with it. */
   ${({ $size }) =>
@@ -74,7 +70,7 @@ export const Card = styled.div<{ $size: ModalSize; $leaving: boolean }>`
   animation: ffPop ${({ theme }) => theme.motion.durSlow}
     ${({ theme }) => theme.motion.easeOut};
 
-  ${({ $leaving }) => $leaving && leave('ffPopOut')}
+  ${({ $leaving }) => $leaving && exitAnimation('ffPopOut')}
 
   ${({ $size }) => SIZES[$size]}
 `;

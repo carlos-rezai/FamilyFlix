@@ -1,4 +1,6 @@
-import styled, { css } from 'styled-components';
+import styled from 'styled-components';
+
+import { exitAnimation } from '@/styles/exitAnimation/exitAnimation';
 
 /**
  * The box the panel is positioned against, and the box an outside pointerdown
@@ -35,12 +37,7 @@ export const Panel = styled.div<{
     ${({ theme }) => theme.motion.easeOut};
   z-index: 30;
 
-  ${({ $leaving }) =>
-    $leaving &&
-    css`
-      animation: ffMenuOut ${({ theme }) => theme.motion.durFast}
-        ${({ theme }) => theme.motion.easeIn} forwards;
-    `}
+  ${({ $leaving }) => $leaving && exitAnimation('ffMenuOut')}
 `;
 
 /**

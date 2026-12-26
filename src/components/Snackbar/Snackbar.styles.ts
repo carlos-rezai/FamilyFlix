@@ -1,4 +1,6 @@
-import styled, { css, type DefaultTheme } from 'styled-components';
+import styled, { type DefaultTheme } from 'styled-components';
+
+import { exitAnimation } from '@/styles/exitAnimation/exitAnimation';
 
 /** The four **Snackbar variants** — the prototype's `variant` enum. */
 export type SnackbarVariant = 'info' | 'success' | 'warning' | 'error';
@@ -48,12 +50,7 @@ export const Card = styled.div<{ $leaving: boolean }>`
   animation: ffSnackIn ${({ theme }) => theme.motion.durSlow}
     ${({ theme }) => theme.motion.easeOut};
 
-  ${({ $leaving }) =>
-    $leaving &&
-    css`
-      animation: ffSnackOut ${({ theme }) => theme.motion.durFast}
-        ${({ theme }) => theme.motion.easeIn} forwards;
-    `}
+  ${({ $leaving }) => $leaving && exitAnimation('ffSnackOut')}
 `;
 
 /** The 4px accent bar down the card's left edge, in the variant's colour. */
