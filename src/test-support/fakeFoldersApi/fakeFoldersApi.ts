@@ -8,12 +8,17 @@ import type { LibraryFolder, LibraryFolderView } from '@/types';
 /** What the scripted server holds; a test changes it as the disk would. */
 export interface FakeFoldersState {
   folders: LibraryFolderView[];
-  /** When set, what an add answers: a status and its sentence. */
-  addRefusal: { status: number; error: string } | null;
+  /**
+   * When set, what an add answers: a status and its sentence. With `path`,
+   * only an add of that path.
+   */
+  addRefusal: { status: number; error: string; path?: string } | null;
   /** When set, what a remove and a _Bring back_ answer. */
   rowRefusal: { status: number; error: string } | null;
   /** When set, the folder an add answers as **Relocated**, by its id. */
   relocates: string | null;
+  /** When set, what a remove and a _Bring back_ wait for before they answer. */
+  rowHold: Promise<void> | null;
 }
 
 const FOLDERS = '/api/library-folders';
@@ -35,12 +40,16 @@ export function fakeFoldersApi(initial: Partial<FakeFoldersState> = {}) {
     addRefusal: null,
     rowRefusal: null,
     relocates: null,
+    rowHold: null,
     ...initial,
   };
   const calls: { path: string; method: string; body: unknown }[] = [];
 
   const add = (path: string): Response => {
-    if (state.addRefusal !== null) return refused(state.addRefusal);
+    const refusal = state.addRefusal;
+    if (refusal !== null && (refusal.path ?? path) === path) {
+      return refused(refusal);
+    }
     const moved = state.folders.find(({ id }) => id === state.relocates);
     const { leftOut, ...folder }: LibraryFolderView = moved
       ? { ...moved, path, reachable: true }
@@ -90,7 +99,9 @@ export function fakeFoldersApi(initial: Partial<FakeFoldersState> = {}) {
         return Promise.resolve(add((body as { path: string }).path));
       }
       if (method === 'DELETE') {
-        return Promise.resolve(changeRow(path.slice(FOLDERS.length + 1)));
+        return Promise.resolve(state.rowHold).then(() =>
+          changeRow(path.slice(FOLDERS.length + 1))
+        );
       }
       return Promise.reject(new Error(`Unexpected request: ${method} ${path}`));
     },

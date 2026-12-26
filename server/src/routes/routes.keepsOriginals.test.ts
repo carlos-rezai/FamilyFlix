@@ -36,6 +36,7 @@ import { createSqliteStorage, type LibraryStorage } from '../library';
 import { createMedia } from '../media/createMedia/createMedia';
 import { unfittedArt } from '../test-support/unfittedArt/unfittedArt';
 import type { ComponentSlot } from '../playback/componentSlot/componentSlot';
+import { createSync } from '../sync/createSync/createSync';
 import { createPlayback } from '../playback/createPlayback/createPlayback';
 import { fixedSlot } from '../test-support/fixedSlot/fixedSlot';
 import { FIXTURE_VIDEO } from '../test-support/fixtureVideo/fixtureVideo';
@@ -46,10 +47,9 @@ import { idleFrameFill } from '../test-support/idleFrameFill/idleFrameFill';
 import { idleClipSweep } from '../test-support/idleClipSweep/idleClipSweep';
 import { idleRelocate } from '../test-support/idleRelocate/idleRelocate';
 import { idleLibrarySheet } from '../test-support/idleLibrarySheet/idleLibrarySheet';
-import { idleSync } from '../test-support/idleSync/idleSync';
+import { copiedIn } from '../test-support/copiedIn/copiedIn';
+import { syncToEnd } from '../test-support/syncToEnd/syncToEnd';
 import type {
-  ImportMode,
-  ImportRun,
   LibraryMovieTitle,
   LibrarySeriesTitle,
   LibraryTree,
@@ -91,6 +91,26 @@ async function freshApi() {
     (id) => storage.libraryFolders().find((f) => f.id === id)?.path ?? null
   );
 
+  const importer = createImporter({
+    storage,
+    media: mediaDomain,
+    playback,
+    librarySheet: idleLibrarySheet(),
+    layoutFill: idleLayoutFill(),
+    frameFill: idleFrameFill(),
+  });
+  const enrichment = createEnrichment({
+    storage,
+    client: offlineTmdb(),
+    media: mediaDomain,
+    playback,
+    layoutFill: createLayoutFill({
+      storage,
+      media: mediaDomain,
+      librarySheet: idleLibrarySheet(),
+    }),
+  });
+
   const app = express();
   app.use(
     '/api',
@@ -99,25 +119,8 @@ async function freshApi() {
       media,
       playback,
       mediaDomain,
-      createImporter({
-        storage,
-        media: mediaDomain,
-        playback,
-        librarySheet: idleLibrarySheet(),
-        layoutFill: idleLayoutFill(),
-        frameFill: idleFrameFill(),
-      }),
-      createEnrichment({
-        storage,
-        client: offlineTmdb(),
-        media: mediaDomain,
-        playback,
-        layoutFill: createLayoutFill({
-          storage,
-          media: mediaDomain,
-          librarySheet: idleLibrarySheet(),
-        }),
-      }),
+      importer,
+      enrichment,
       createLayoutFill({
         storage,
         media: mediaDomain,
@@ -126,7 +129,7 @@ async function freshApi() {
       idleFrameFill(),
       idleRelocate(),
       idleClipSweep(),
-      idleSync()
+      createSync({ storage, importer, enrichment })
     )
   );
   const server = app.listen(0);
@@ -142,7 +145,7 @@ async function freshApi() {
   expect(listed.status).toBe(201);
   const folderId = storage.libraryFolders()[0].id;
 
-  return { baseUrl, storage, media, library, folderId };
+  return { baseUrl, storage, importer, media, library, folderId };
 }
 
 type Api = Awaited<ReturnType<typeof freshApi>>;
@@ -169,30 +172,6 @@ function snapshot(api: Api): Map<string, Buffer> {
   };
   walk(api.library);
   return files;
-}
-
-/** A Folder scan in the given Import mode, waited out to its review. */
-async function scanToReview(api: Api, mode: ImportMode): Promise<ImportRun> {
-  const started = await fetch(`${api.baseUrl}/api/library-folders/scan`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ enrich: false, mode, scope: 'all' }),
-  });
-  expect(started.status).toBe(201);
-  const deadline = Date.now() + 10_000;
-  for (;;) {
-    const response = await fetch(`${api.baseUrl}/api/import/current`);
-    if (response.status === 200) {
-      const run = (await response.json()) as ImportRun;
-      if (run.phase === 'review') {
-        return run;
-      }
-    }
-    if (Date.now() > deadline) {
-      throw new Error('the run never reached review');
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
 }
 
 /**
@@ -241,11 +220,11 @@ const QUERIES = [
 ] as const;
 
 describe.each(QUERIES)('%s keeps every original', (_name, query) => {
-  it('deletes a linked movie, every original byte-identical, and a scan does not bring it back', async () => {
+  it('deletes a linked movie, every original byte-identical, and a sync does not bring it back', async () => {
     const api = await freshApi();
     original(api, 'Coco (2017)/Coco.mkv');
     original(api, 'Heat (1995)/Heat.mkv');
-    await scanToReview(api, 'link');
+    await syncToEnd(api.baseUrl);
     const before = snapshot(api);
 
     const response = await fetch(
@@ -256,16 +235,16 @@ describe.each(QUERIES)('%s keeps every original', (_name, query) => {
     expect(response.status).toBe(204);
     expectUntouched(api, before);
     expect(leftOut(api)).toEqual(['Coco (2017)/Coco.mkv']);
-    await scanToReview(api, 'link');
+    await syncToEnd(api.baseUrl);
     expect((await titles(api)).movies.map((m) => m.title)).toEqual(['Heat']);
   });
 
-  it('deletes a linked series, its episodes and the poster beside them byte-identical, and a scan does not bring it back', async () => {
+  it('deletes a linked series, its episodes and the poster beside them byte-identical, and a sync does not bring it back', async () => {
     const api = await freshApi();
     original(api, 'Tidewater (2018)/Season 01/Tidewater.S01E01.mkv');
     original(api, 'Tidewater (2018)/Season 01/Tidewater.S01E02.mkv');
     original(api, 'Heat (1995)/Heat.mkv');
-    await scanToReview(api, 'link');
+    await syncToEnd(api.baseUrl);
     original(api, 'Tidewater (2018)/poster.jpg');
     const before = snapshot(api);
 
@@ -280,15 +259,15 @@ describe.each(QUERIES)('%s keeps every original', (_name, query) => {
       'Tidewater (2018)/Season 01/Tidewater.S01E01.mkv',
       'Tidewater (2018)/Season 01/Tidewater.S01E02.mkv',
     ]);
-    await scanToReview(api, 'link');
+    await syncToEnd(api.baseUrl);
     expect((await titles(api)).series).toEqual([]);
   });
 
-  it('deletes a copied movie, its Managed copy gone and its original byte-identical, and a scan does not copy it back', async () => {
+  it('deletes a copied movie, its Managed copy gone and its original byte-identical, and a sync does not copy it back', async () => {
     const api = await freshApi();
     original(api, 'Coco (2017)/Coco.mkv');
     original(api, 'Heat (1995)/Heat.mkv');
-    await scanToReview(api, 'copy');
+    await copiedIn(api);
     const id = await idOf(api, 'movies', 'Coco');
     const folder = api.storage.mediaFolderOf('movie', id);
     expect(folder).not.toBeNull();
@@ -303,7 +282,7 @@ describe.each(QUERIES)('%s keeps every original', (_name, query) => {
     expect(existsSync(join(api.media, folder ?? ''))).toBe(false);
     expectUntouched(api, before);
     expect(leftOut(api)).toEqual(['Coco (2017)/Coco.mkv']);
-    await scanToReview(api, 'copy');
+    await syncToEnd(api.baseUrl);
     expect((await titles(api)).movies.map((m) => m.title)).toEqual(['Heat']);
   });
 });
@@ -342,7 +321,7 @@ describe('an edit keeps every original', () => {
   it('replaces a linked film’s video, the old original byte-identical where it lies', async () => {
     const api = await freshApi();
     original(api, 'Coco (2017)/Coco.mkv');
-    await scanToReview(api, 'link');
+    await syncToEnd(api.baseUrl);
     const id = await idOf(api, 'movies', 'Coco');
     const movie = api.storage.getMovie(id);
     const before = snapshot(api);
@@ -367,7 +346,7 @@ describe('an edit keeps every original', () => {
     const api = await freshApi();
     original(api, 'Tidewater (2018)/Season 01/Tidewater.S01E01.mkv');
     original(api, 'Tidewater (2018)/Season 01/Tidewater.S01E02.mkv');
-    await scanToReview(api, 'link');
+    await syncToEnd(api.baseUrl);
     const id = await idOf(api, 'series', 'Tidewater');
     const series = api.storage.getSeries(id);
     const [first, second] = api.storage.listEpisodes(id);
@@ -407,7 +386,7 @@ describe('Clear details keeps every original', () => {
     const api = await freshApi();
     original(api, 'Coco (2017)/Coco.mkv');
     original(api, 'Coco (2017)/Images/poster.jpg');
-    await scanToReview(api, 'link');
+    await syncToEnd(api.baseUrl);
     const id = await idOf(api, 'movies', 'Coco');
     const managedPoster = api.storage.getMovie(id)?.posterPath ?? null;
     expect(managedPoster).not.toBeNull();
@@ -436,9 +415,9 @@ describe('Factory reset keeps every original', () => {
     original(api, 'Coco (2017)/Coco.mkv');
     original(api, 'Coco (2017)/Images/poster.jpg');
     original(api, 'Tidewater (2018)/Season 01/Tidewater.S01E01.mkv');
-    await scanToReview(api, 'link');
+    await syncToEnd(api.baseUrl);
     original(api, 'Heat (1995)/Heat.mkv');
-    await scanToReview(api, 'copy');
+    await copiedIn(api);
     expect(filesUnder(api.media)).not.toEqual([]);
     const before = snapshot(api);
 

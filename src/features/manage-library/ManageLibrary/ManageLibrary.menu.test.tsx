@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { ThemeProvider } from 'styled-components';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 import { ManageLibrary } from './ManageLibrary';
@@ -33,7 +34,7 @@ import {
  * - _Sync with TMDB_ pushes the **Enrichment flow** **Started on arrival**,
  *   `enrichPath({ movie | series, start: true, from: 'manage' })`, with no
  *   title page between it and the tree.
- * - The toolbar's _Library folders_ pushes the **Library folders page**.
+ * - The toolbar's _Library folders_ opens Settings.
  *
  * The wire is a stubbed `fetch` answering `GET /api/library-tree`.
  */
@@ -88,10 +89,6 @@ function renderPage() {
             <Routes>
               <Route path="/settings" element={<p>the settings hub</p>} />
               <Route path="/settings/library" element={<ManageLibrary />} />
-              <Route
-                path="/settings/folders"
-                element={<p>the library folders page</p>}
-              />
               <Route path="/add" element={<FormStub />} />
               <Route path="/movie/:id" element={<p>the movie page</p>} />
               <Route path="/series/:id" element={<p>the series page</p>} />
@@ -200,15 +197,18 @@ describe('ManageLibrary — Sync with TMDB', () => {
   });
 });
 
-describe('ManageLibrary — the toolbar’s Library folders', () => {
-  it('pushes the Library folders page', async () => {
+describe('ManageLibrary: the toolbar’s Library folders', () => {
+  it('opens Settings, where the folders are, by keyboard', async () => {
     renderPage();
     await loaded();
+    const link = screen.getByRole('button', { name: 'Library folders' });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Library folders' }));
+    link.focus();
+    expect(document.activeElement).toBe(link);
+    await userEvent.keyboard('{Enter}');
 
-    expect(pathname()).toBe('/settings/folders');
+    expect(pathname()).toBe('/settings');
     expect(navigationType()).toBe('PUSH');
-    expect(screen.getByText('the library folders page')).toBeDefined();
+    expect(screen.getByText('the settings hub')).toBeDefined();
   });
 });

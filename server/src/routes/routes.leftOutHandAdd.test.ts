@@ -30,6 +30,7 @@ import { createImporter } from '../import-export/createImporter/createImporter';
 import { createSqliteStorage, type LibraryStorage } from '../library';
 import { createMedia } from '../media/createMedia/createMedia';
 import { unfittedArt } from '../test-support/unfittedArt/unfittedArt';
+import { createSync } from '../sync/createSync/createSync';
 import { createPlayback } from '../playback/createPlayback/createPlayback';
 import { fixedSlot } from '../test-support/fixedSlot/fixedSlot';
 import { offlineTmdb } from '../test-support/offlineTmdb/offlineTmdb';
@@ -39,11 +40,10 @@ import { idleFrameFill } from '../test-support/idleFrameFill/idleFrameFill';
 import { idleClipSweep } from '../test-support/idleClipSweep/idleClipSweep';
 import { idleRelocate } from '../test-support/idleRelocate/idleRelocate';
 import { idleLibrarySheet } from '../test-support/idleLibrarySheet/idleLibrarySheet';
-import { idleSync } from '../test-support/idleSync/idleSync';
+import { copiedIn } from '../test-support/copiedIn/copiedIn';
+import { syncToEnd } from '../test-support/syncToEnd/syncToEnd';
 import type {
   Episode,
-  ImportMode,
-  ImportRun,
   LibraryMovieTitle,
   LibrarySeriesTitle,
   LibraryTree,
@@ -114,6 +114,26 @@ async function freshApi() {
     (id) => storage.libraryFolders().find((f) => f.id === id)?.path ?? null
   );
 
+  const importer = createImporter({
+    storage,
+    media: mediaDomain,
+    playback,
+    librarySheet: idleLibrarySheet(),
+    layoutFill: idleLayoutFill(),
+    frameFill: idleFrameFill(),
+  });
+  const enrichment = createEnrichment({
+    storage,
+    client: offlineTmdb(),
+    media: mediaDomain,
+    playback,
+    layoutFill: createLayoutFill({
+      storage,
+      media: mediaDomain,
+      librarySheet: idleLibrarySheet(),
+    }),
+  });
+
   const app = express();
   app.use(
     '/api',
@@ -122,25 +142,8 @@ async function freshApi() {
       media,
       playback,
       mediaDomain,
-      createImporter({
-        storage,
-        media: mediaDomain,
-        playback,
-        librarySheet: idleLibrarySheet(),
-        layoutFill: idleLayoutFill(),
-        frameFill: idleFrameFill(),
-      }),
-      createEnrichment({
-        storage,
-        client: offlineTmdb(),
-        media: mediaDomain,
-        playback,
-        layoutFill: createLayoutFill({
-          storage,
-          media: mediaDomain,
-          librarySheet: idleLibrarySheet(),
-        }),
-      }),
+      importer,
+      enrichment,
       createLayoutFill({
         storage,
         media: mediaDomain,
@@ -149,7 +152,7 @@ async function freshApi() {
       idleFrameFill(),
       idleRelocate(),
       idleClipSweep(),
-      idleSync()
+      createSync({ storage, importer, enrichment })
     )
   );
   const server = app.listen(0);
@@ -165,34 +168,10 @@ async function freshApi() {
   expect(listed.status).toBe(201);
   const folderId = storage.libraryFolders()[0].id;
 
-  return { baseUrl, storage, library, folderId };
+  return { baseUrl, storage, importer, library, folderId };
 }
 
 type Api = Awaited<ReturnType<typeof freshApi>>;
-
-/** A Folder scan in the given Import mode, waited out to its review. */
-async function scanToReview(api: Api, mode: ImportMode): Promise<ImportRun> {
-  const started = await fetch(`${api.baseUrl}/api/library-folders/scan`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ enrich: false, mode, scope: 'all' }),
-  });
-  expect(started.status).toBe(201);
-  const deadline = Date.now() + 10_000;
-  for (;;) {
-    const response = await fetch(`${api.baseUrl}/api/import/current`);
-    if (response.status === 200) {
-      const run = (await response.json()) as ImportRun;
-      if (run.phase === 'review') {
-        return run;
-      }
-    }
-    if (Date.now() > deadline) {
-      throw new Error('the run never reached review');
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-}
 
 /**
  * The **Library tree**'s titles split by kind, as the retired
@@ -235,10 +214,6 @@ async function remove(api: Api, path: string): Promise<void> {
 
 const leftOut = (api: Api): string[] =>
   [...api.storage.leftOut(api.folderId)].sort();
-
-const LEFT_OUT_LINE = /^· Left out \d+ videos? you deleted earlier$/;
-
-const logOf = (run: ImportRun): string[] => run.log.map((line) => line.text);
 
 type Part = [name: string, value: string | File];
 
@@ -322,7 +297,7 @@ describe('an episode removed in the Series edit job stays out', () => {
     const api = await freshApi();
     place(api.library, PILOT);
     place(api.library, SECOND);
-    await scanToReview(api, 'link');
+    await syncToEnd(api.baseUrl);
 
     await keepOnly(api, await seriesId(api, 'Tidewater'), [1]);
 
@@ -333,36 +308,36 @@ describe('an episode removed in the Series edit job stays out', () => {
     const api = await freshApi();
     place(api.library, PILOT);
     place(api.library, SECOND);
-    await scanToReview(api, 'copy');
+    await copiedIn(api);
 
     await keepOnly(api, await seriesId(api, 'Tidewater'), [1]);
 
     expect(leftOut(api)).toEqual([SECOND]);
   });
 
-  it('keeps a removed linked episode out of the next Folder scan', async () => {
+  it('keeps a removed linked episode out of the next sync', async () => {
     const api = await freshApi();
     place(api.library, PILOT);
     place(api.library, SECOND);
-    await scanToReview(api, 'link');
+    await syncToEnd(api.baseUrl);
     const id = await seriesId(api, 'Tidewater');
     await keepOnly(api, id, [1]);
 
-    const run = await scanToReview(api, 'link');
+    const run = await syncToEnd(api.baseUrl);
 
     expect(episodeNumbers(api, id)).toEqual([1]);
-    expect(logOf(run)).toContainEqual(expect.stringMatching(LEFT_OUT_LINE));
+    expect(run).toMatchObject({ added: 0, problems: [] });
   });
 
-  it('keeps a removed copied episode out of the next Folder scan', async () => {
+  it('keeps a removed copied episode out of the next sync', async () => {
     const api = await freshApi();
     place(api.library, PILOT);
     place(api.library, SECOND);
-    await scanToReview(api, 'copy');
+    await copiedIn(api);
     const id = await seriesId(api, 'Tidewater');
     await keepOnly(api, id, [1]);
 
-    await scanToReview(api, 'copy');
+    await syncToEnd(api.baseUrl);
 
     expect(episodeNumbers(api, id)).toEqual([1]);
   });
@@ -373,7 +348,7 @@ describe('a Movie form add brings a left-out video back', () => {
     const api = await freshApi();
     const coco = place(api.library, COCO);
     place(api.library, HEAT);
-    await scanToReview(api, 'link');
+    await syncToEnd(api.baseUrl);
     await remove(api, `movies/${await filmId(api, 'Coco')}`);
     expect(leftOut(api)).toEqual([COCO]);
 
@@ -394,7 +369,7 @@ describe('a Movie form add brings a left-out video back', () => {
   it('adds a left-out video copied, and clears its entry', async () => {
     const api = await freshApi();
     const coco = place(api.library, COCO);
-    await scanToReview(api, 'copy');
+    await copiedIn(api);
     await remove(api, `movies/${await filmId(api, 'Coco')}`);
     expect(leftOut(api)).toEqual([COCO]);
 
@@ -412,7 +387,7 @@ describe('a Movie form add brings a left-out video back', () => {
     const api = await freshApi();
     const coco = place(api.library, COCO);
     place(api.library, HEAT);
-    await scanToReview(api, 'link');
+    await syncToEnd(api.baseUrl);
     await remove(api, `movies/${await filmId(api, 'Coco')}`);
     await remove(api, `movies/${await filmId(api, 'Heat')}`);
 
@@ -432,7 +407,7 @@ describe('a Show folder pick brings its left-out videos back', () => {
     const api = await freshApi();
     const pilot = place(api.library, PILOT);
     const second = place(api.library, SECOND);
-    await scanToReview(api, 'link');
+    await syncToEnd(api.baseUrl);
     await remove(api, `series/${await seriesId(api, 'Tidewater')}`);
     expect(leftOut(api)).toEqual([PILOT, SECOND]);
 
@@ -453,7 +428,7 @@ describe('a Show folder pick brings its left-out videos back', () => {
     const api = await freshApi();
     const pilot = place(api.library, PILOT);
     place(api.library, SECOND);
-    await scanToReview(api, 'link');
+    await syncToEnd(api.baseUrl);
     await remove(api, `series/${await seriesId(api, 'Tidewater')}`);
 
     const response = await send(api, 'POST', 'series', [
@@ -467,12 +442,12 @@ describe('a Show folder pick brings its left-out videos back', () => {
   });
 });
 
-describe('a later scan does not skip what a hand add brought back', () => {
+describe('a later sync does not skip what a hand add brought back', () => {
   it('leaves nothing out after a Movie form add of the deleted film', async () => {
     const api = await freshApi();
     const coco = place(api.library, COCO);
     place(api.library, HEAT);
-    await scanToReview(api, 'link');
+    await syncToEnd(api.baseUrl);
     await remove(api, `movies/${await filmId(api, 'Coco')}`);
     const added = await send(api, 'POST', 'movies', [
       ['mode', 'link'],
@@ -481,20 +456,21 @@ describe('a later scan does not skip what a hand add brought back', () => {
     ]);
     expect(added.status).toBe(201);
 
-    const run = await scanToReview(api, 'link');
+    const run = await syncToEnd(api.baseUrl);
 
-    expect(logOf(run)).not.toContainEqual(expect.stringMatching(LEFT_OUT_LINE));
+    expect(leftOut(api)).toEqual([]);
+    expect(run.problems).toEqual([]);
     expect((await titles(api)).movies.map((m) => m.title).sort()).toEqual([
       'Coco',
       'Heat',
     ]);
   });
 
-  it('adds a brought-back show’s new episode on the next scan', async () => {
+  it('adds a brought-back show’s new episode on the next sync', async () => {
     const api = await freshApi();
     const pilot = place(api.library, PILOT);
     const second = place(api.library, SECOND);
-    await scanToReview(api, 'link');
+    await syncToEnd(api.baseUrl);
     await remove(api, `series/${await seriesId(api, 'Tidewater')}`);
     const added = await send(api, 'POST', 'series', [
       ['mode', 'link'],
@@ -505,9 +481,10 @@ describe('a later scan does not skip what a hand add brought back', () => {
     expect(added.status).toBe(201);
     place(api.library, THIRD);
 
-    const run = await scanToReview(api, 'link');
+    const run = await syncToEnd(api.baseUrl);
 
-    expect(logOf(run)).not.toContainEqual(expect.stringMatching(LEFT_OUT_LINE));
+    expect(leftOut(api)).toEqual([]);
+    expect(run.problems).toEqual([]);
     expect(episodeNumbers(api, await seriesId(api, 'Tidewater'))).toEqual([
       1, 2, 3,
     ]);

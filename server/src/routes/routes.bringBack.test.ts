@@ -27,6 +27,7 @@ import { createImporter } from '../import-export/createImporter/createImporter';
 import { createSqliteStorage, type LibraryStorage } from '../library';
 import { createMedia } from '../media/createMedia/createMedia';
 import { unfittedArt } from '../test-support/unfittedArt/unfittedArt';
+import { createSync } from '../sync/createSync/createSync';
 import { createPlayback } from '../playback/createPlayback/createPlayback';
 import { fixedSlot } from '../test-support/fixedSlot/fixedSlot';
 import { offlineTmdb } from '../test-support/offlineTmdb/offlineTmdb';
@@ -36,8 +37,8 @@ import { idleFrameFill } from '../test-support/idleFrameFill/idleFrameFill';
 import { idleClipSweep } from '../test-support/idleClipSweep/idleClipSweep';
 import { idleRelocate } from '../test-support/idleRelocate/idleRelocate';
 import { idleLibrarySheet } from '../test-support/idleLibrarySheet/idleLibrarySheet';
-import { idleSync } from '../test-support/idleSync/idleSync';
-import type { ImportRun, LibraryTree } from '@/types';
+import { syncToEnd } from '../test-support/syncToEnd/syncToEnd';
+import type { LibraryTree } from '@/types';
 import { createLayoutFill } from '../import-export/createLayoutFill/createLayoutFill';
 
 const storages: LibraryStorage[] = [];
@@ -86,6 +87,26 @@ async function freshApi() {
     (id) => storage.libraryFolders().find((f) => f.id === id)?.path ?? null
   );
 
+  const importer = createImporter({
+    storage,
+    media: mediaDomain,
+    playback,
+    librarySheet: idleLibrarySheet(),
+    layoutFill: idleLayoutFill(),
+    frameFill: idleFrameFill(),
+  });
+  const enrichment = createEnrichment({
+    storage,
+    client: offlineTmdb(),
+    media: mediaDomain,
+    playback,
+    layoutFill: createLayoutFill({
+      storage,
+      media: mediaDomain,
+      librarySheet: idleLibrarySheet(),
+    }),
+  });
+
   const app = express();
   app.use(
     '/api',
@@ -94,25 +115,8 @@ async function freshApi() {
       media,
       playback,
       mediaDomain,
-      createImporter({
-        storage,
-        media: mediaDomain,
-        playback,
-        librarySheet: idleLibrarySheet(),
-        layoutFill: idleLayoutFill(),
-        frameFill: idleFrameFill(),
-      }),
-      createEnrichment({
-        storage,
-        client: offlineTmdb(),
-        media: mediaDomain,
-        playback,
-        layoutFill: createLayoutFill({
-          storage,
-          media: mediaDomain,
-          librarySheet: idleLibrarySheet(),
-        }),
-      }),
+      importer,
+      enrichment,
       createLayoutFill({
         storage,
         media: mediaDomain,
@@ -121,7 +125,7 @@ async function freshApi() {
       idleFrameFill(),
       idleRelocate(),
       idleClipSweep(),
-      idleSync()
+      createSync({ storage, importer, enrichment })
     )
   );
   const server = app.listen(0);
@@ -156,30 +160,6 @@ async function bringBack(api: Api, folderId: string): Promise<Response> {
     `${api.baseUrl}/api/library-folders/${encodeURIComponent(folderId)}/left-out`,
     { method: 'DELETE' }
   );
-}
-
-/** A linking Folder scan, waited out to its review. */
-async function scanToReview(api: Api): Promise<ImportRun> {
-  const started = await fetch(`${api.baseUrl}/api/library-folders/scan`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ enrich: false, mode: 'link', scope: 'all' }),
-  });
-  expect(started.status).toBe(201);
-  const deadline = Date.now() + 10_000;
-  for (;;) {
-    const response = await fetch(`${api.baseUrl}/api/import/current`);
-    if (response.status === 200) {
-      const run = (await response.json()) as ImportRun;
-      if (run.phase === 'review') {
-        return run;
-      }
-    }
-    if (Date.now() > deadline) {
-      throw new Error('the run never reached review');
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
 }
 
 async function filmTitles(api: Api): Promise<string[]> {
@@ -236,12 +216,12 @@ describe('Bring back: DELETE /api/library-folders/:id/left-out', () => {
     expect([...api.storage.leftOut(kids)]).toEqual(['Up (2009)/Up.mkv']);
   });
 
-  it('lets the next Folder scan add a deleted film again', async () => {
+  it('lets the next sync add a deleted film again', async () => {
     const api = await freshApi();
     const movies = await listFolder(api, api.movies);
     place(api.movies, 'Coco (2017)/Coco.mkv');
     place(api.movies, 'Heat (1995)/Heat.mkv');
-    await scanToReview(api);
+    await syncToEnd(api.baseUrl);
     const tree = (await (
       await fetch(`${api.baseUrl}/api/library-tree`)
     ).json()) as LibraryTree;
@@ -253,18 +233,18 @@ describe('Bring back: DELETE /api/library-folders/:id/left-out', () => {
       method: 'DELETE',
     });
     expect(removed.status).toBe(204);
-    await scanToReview(api);
+    await syncToEnd(api.baseUrl);
     expect(await filmTitles(api)).toEqual(['Heat']);
 
     expect((await bringBack(api, movies)).status).toBe(204);
-    await scanToReview(api);
+    await syncToEnd(api.baseUrl);
 
     expect(await filmTitles(api)).toEqual(['Coco', 'Heat']);
   });
 });
 
 describe('removing a Library folder removes its left-out entries', () => {
-  it('lists the folder afresh with none left out, and a scan adds its videos', async () => {
+  it('lists the folder afresh with none left out, and a sync adds its videos', async () => {
     const api = await freshApi();
     const first = await listFolder(api, api.movies);
     place(api.movies, 'Coco (2017)/Coco.mkv');
@@ -281,7 +261,7 @@ describe('removing a Library folder removes its left-out entries', () => {
     const again = await listFolder(api, api.movies);
 
     expect((await folders(api)).find((f) => f.id === again)?.leftOut).toBe(0);
-    await scanToReview(api);
+    await syncToEnd(api.baseUrl);
     expect(await filmTitles(api)).toEqual(['Coco']);
   });
 });

@@ -213,6 +213,22 @@ describe('Linked folders: adding one', () => {
     expect(screen.getByText('D:\\Shows')).toBeDefined();
   });
 
+  it('links the other folders browsed to when one is refused, and says why', async () => {
+    const error = 'That folder is already in your library folders.';
+    open(
+      { addRefusal: { status: 409, error, path: 'D:\\Films' } },
+      { next: makeCurrentSync() }
+    );
+    bridge.setPick(['D:\\Films', 'D:\\Shows']);
+
+    await press('Browse…');
+
+    expect((await screen.findByRole('alert')).textContent).toBe(error);
+    expect(screen.getByText('D:\\Shows')).toBeDefined();
+    expect(screen.queryByText('D:\\Films')).toBeNull();
+    await waitFor(() => expect(sync.starts()).toHaveLength(1));
+  });
+
   it('starts nothing when Browse is cancelled', async () => {
     open({}, { next: makeCurrentSync() });
 
@@ -292,6 +308,28 @@ describe('Linked folders: removing one', () => {
 
     await waitFor(() => expect(screen.queryByText('D:\\Movies')).toBeNull());
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
+describe('Linked folders: a row at work', () => {
+  it.each([
+    ['Remove D:\\Movies', 'Removing…'],
+    ['Bring back', 'Bringing back…'],
+  ])('says so politely after %s, and is locked', async (name, words) => {
+    let release: () => void = () => undefined;
+    const rowHold = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    open({ folders: [folder({ leftOut: 2 })], rowHold });
+
+    await press(name);
+
+    const status = await screen.findByRole('status', { name: words });
+    expect(status.closest('[aria-busy="true"]')?.hasAttribute('inert')).toBe(
+      true
+    );
+    release();
+    await waitFor(() => expect(screen.queryByText(words)).toBeNull());
   });
 });
 

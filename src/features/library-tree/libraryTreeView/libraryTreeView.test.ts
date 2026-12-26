@@ -15,7 +15,7 @@ import { toolbarLabels, treeRows, type TreeRowView } from './libraryTreeView';
  * now_), each open root its Title folder rows at level 2 in the read's order (A
  * to Z): the first 25, then a _Show 50 more_ row with _N left_ while titles
  * remain. An open root with none is a note row, _Nothing in this folder._ or,
- * never scanned, _Nothing yet. Scan new folders on Library folders to read
+ * never scanned, _Nothing yet. Press Sync library in Settings to read
  * it._; a tree with no roots is the one note row _No Library folders yet._ A
  * row's `key` is what `view.open` and `view.shown` hold: all collapsed on an
  * empty `open`.
@@ -367,13 +367,13 @@ describe('treeRows — the note rows', () => {
     });
   });
 
-  it('draws the scan note under an open folder no run has read', () => {
+  it('names Sync library under an open folder no run has read', () => {
     const rows = opened({ folders: [folder({ scanned: false })], titles: [] });
 
     expect(rows[1]).toMatchObject({
       kind: 'note',
       level: 2,
-      text: 'Nothing yet. Scan new folders on Library folders to read it.',
+      text: 'Nothing yet. Press Sync library in Settings to read it.',
     });
   });
 

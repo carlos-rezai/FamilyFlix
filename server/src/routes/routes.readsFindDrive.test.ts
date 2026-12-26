@@ -32,7 +32,8 @@ import { idleClipSweep } from '../test-support/idleClipSweep/idleClipSweep';
 import { idleFrameFill } from '../test-support/idleFrameFill/idleFrameFill';
 import { idleLayoutFill } from '../test-support/idleLayoutFill/idleLayoutFill';
 import { idleLibrarySheet } from '../test-support/idleLibrarySheet/idleLibrarySheet';
-import { idleSync } from '../test-support/idleSync/idleSync';
+import { createSync } from '../sync/createSync/createSync';
+import { syncToEnd } from '../test-support/syncToEnd/syncToEnd';
 import { libraryFixture } from '../test-support/libraryFixture/libraryFixture';
 import { offlineTmdb } from '../test-support/offlineTmdb/offlineTmdb';
 import { sandboxRoot } from '../test-support/sandboxRoot/sandboxRoot';
@@ -107,6 +108,22 @@ function freshApi({
     },
   });
 
+  const importer = createImporter({
+    storage,
+    media: mediaSeam(media),
+    playback,
+    librarySheet: idleLibrarySheet(),
+    layoutFill: idleLayoutFill(),
+    frameFill: idleFrameFill(),
+  });
+  const enrichment = createEnrichment({
+    storage,
+    client: offlineTmdb(),
+    media,
+    playback,
+    layoutFill,
+  });
+
   const app = express();
   app.use(
     '/api',
@@ -115,26 +132,13 @@ function freshApi({
       mediaPath,
       playback,
       media,
-      createImporter({
-        storage,
-        media: mediaSeam(media),
-        playback,
-        librarySheet: idleLibrarySheet(),
-        layoutFill: idleLayoutFill(),
-        frameFill: idleFrameFill(),
-      }),
-      createEnrichment({
-        storage,
-        client: offlineTmdb(),
-        media,
-        playback,
-        layoutFill,
-      }),
+      importer,
+      enrichment,
       layoutFill,
       idleFrameFill(),
       relocate,
       idleClipSweep(),
-      idleSync()
+      createSync({ storage, importer, enrichment })
     )
   );
   const server = app.listen(0);
@@ -325,6 +329,29 @@ describe.each([
   });
 });
 
+describe('a Library sync', () => {
+  it('skips a drive not plugged in, after one look', async () => {
+    const api = freshApi();
+
+    const run = await syncToEnd(api.baseUrl);
+
+    expect(run).toMatchObject({ added: 0, unreachable: [api.library] });
+    expect(filmCount(api)).toBe(1);
+    expect(api.looks()).toBe(1);
+  });
+
+  it('makes no look with every folder reachable', async () => {
+    const api = freshApi();
+    plugIn(api, 'D');
+
+    const run = await syncToEnd(api.baseUrl);
+
+    expect(run).toMatchObject({ added: 1, unreachable: [] });
+    expect(filmCount(api)).toBe(2);
+    expect(api.looks()).toBe(0);
+  });
+});
+
 describe('a start refused with a folder out of reach', () => {
   it('is the scan’s 400 with no new folder, even one the look would find', async () => {
     const api = freshApi();
@@ -377,7 +404,7 @@ describe('a Library tree read while a run is copying', () => {
     }).id;
     api.storage.markScanned([moreId], '2026-12-24T12:00:00.000Z');
 
-    expect((await scanOf('all')(api, 'copy')).status).toBe(201);
+    expect((await sheetImport(api, 'copy')).status).toBe(201);
     await hold.reached;
     mkdirSync(join(api.disk, 'E'));
     renameSync(more, moreMoved);

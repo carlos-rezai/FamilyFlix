@@ -241,6 +241,19 @@ describe('POST /api/sync', () => {
   );
 });
 
+describe('the old Folder scan', () => {
+  it('is gone: its route answers 404 and starts nothing', async () => {
+    const api = freshApi();
+    api.storage.addLibraryFolder(api.films);
+
+    const response = await startScan(api);
+
+    expect(response.status).toBe(404);
+    expect((await fetch(`${api.baseUrl}/api/import/current`)).status).toBe(404);
+    expect(api.storage.listMovies({ sort: 'a-z' })).toEqual([]);
+  });
+});
+
 describe('POST /api/sync: a drive that came back under another letter', () => {
   it('is looked for first, so the run reads its folder where it is now', async () => {
     const films: string[] = [];

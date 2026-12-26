@@ -2238,3 +2238,13 @@ describe('App: the Other movies page at /genre-less', () => {
     ).toBe(true);
   });
 });
+
+describe('App: the old Library folders page', () => {
+  it('is gone from its address', () => {
+    renderApp('/settings/folders');
+
+    expect(
+      screen.queryByRole('heading', { name: 'Library folders' })
+    ).toBeNull();
+  });
+});

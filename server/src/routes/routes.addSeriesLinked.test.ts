@@ -40,6 +40,7 @@ import { createImporter } from '../import-export/createImporter/createImporter';
 import { createSqliteStorage, type LibraryStorage } from '../library';
 import { createMedia } from '../media/createMedia/createMedia';
 import { unfittedArt } from '../test-support/unfittedArt/unfittedArt';
+import { createSync } from '../sync/createSync/createSync';
 import { createPlayback } from '../playback/createPlayback/createPlayback';
 import { fixedSlot } from '../test-support/fixedSlot/fixedSlot';
 import { offlineTmdb } from '../test-support/offlineTmdb/offlineTmdb';
@@ -49,8 +50,8 @@ import { idleFrameFill } from '../test-support/idleFrameFill/idleFrameFill';
 import { idleClipSweep } from '../test-support/idleClipSweep/idleClipSweep';
 import { idleRelocate } from '../test-support/idleRelocate/idleRelocate';
 import { idleLibrarySheet } from '../test-support/idleLibrarySheet/idleLibrarySheet';
-import { idleSync } from '../test-support/idleSync/idleSync';
-import type { ImportRun, Series } from '@/types';
+import { syncToEnd } from '../test-support/syncToEnd/syncToEnd';
+import type { Series } from '@/types';
 import { createLayoutFill } from '../import-export/createLayoutFill/createLayoutFill';
 
 const storages: LibraryStorage[] = [];
@@ -153,6 +154,26 @@ function freshApi(): {
     (id) => storage.libraryFolders().find((f) => f.id === id)?.path ?? null
   );
 
+  const importer = createImporter({
+    storage,
+    media: mediaDomain,
+    playback,
+    librarySheet: idleLibrarySheet(),
+    layoutFill: idleLayoutFill(),
+    frameFill: idleFrameFill(),
+  });
+  const enrichment = createEnrichment({
+    storage,
+    client: offlineTmdb(),
+    media: mediaDomain,
+    playback,
+    layoutFill: createLayoutFill({
+      storage,
+      media: mediaDomain,
+      librarySheet: idleLibrarySheet(),
+    }),
+  });
+
   const app = express();
   app.use(
     '/api',
@@ -161,25 +182,8 @@ function freshApi(): {
       media,
       playback,
       mediaDomain,
-      createImporter({
-        storage,
-        media: mediaDomain,
-        playback,
-        librarySheet: idleLibrarySheet(),
-        layoutFill: idleLayoutFill(),
-        frameFill: idleFrameFill(),
-      }),
-      createEnrichment({
-        storage,
-        client: offlineTmdb(),
-        media: mediaDomain,
-        playback,
-        layoutFill: createLayoutFill({
-          storage,
-          media: mediaDomain,
-          librarySheet: idleLibrarySheet(),
-        }),
-      }),
+      importer,
+      enrichment,
       createLayoutFill({
         storage,
         media: mediaDomain,
@@ -188,7 +192,7 @@ function freshApi(): {
       idleFrameFill(),
       idleRelocate(),
       idleClipSweep(),
-      idleSync()
+      createSync({ storage, importer, enrichment })
     )
   );
   const server = app.listen(0);
@@ -521,7 +525,7 @@ describe('POST /api/series — the Show folder', () => {
     );
   });
 
-  it('is Already in library to a Folder scan after a linked add', async () => {
+  it('is not added again by a sync after a linked add', async () => {
     const { storage, baseUrl, show } = freshApi();
     const added = await postSeries(baseUrl, [
       ['mode', 'link'],
@@ -532,18 +536,9 @@ describe('POST /api/series — the Show folder', () => {
     const series = (await added.json()) as Series;
     const before = storage.listEpisodes(series.id);
 
-    const scan = await fetch(`${baseUrl}/api/library-folders/scan`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ enrich: false, mode: 'link', scope: 'all' }),
-    });
-    expect(scan.status).toBe(201);
-    const run = await untilReview(baseUrl);
+    const run = await syncToEnd(baseUrl);
 
-    expect(run).toMatchObject({ matched: 0, problems: [] });
-    expect(run.log.map((line) => line.text)).toContainEqual(
-      expect.stringMatching(/Already in library Harbor and Vine/)
-    );
+    expect(run).toMatchObject({ added: 0, problems: [] });
     expect(storage.getSeriesHome().series).toHaveLength(1);
     expect(storage.listEpisodes(series.id)).toEqual(before);
   });
@@ -633,21 +628,3 @@ describe('POST /api/series — a failed linked save', () => {
     ).toEqual([folderId, folderId, folderId]);
   });
 });
-
-/** The current run, once it has reached review. */
-async function untilReview(baseUrl: string): Promise<ImportRun> {
-  const deadline = Date.now() + 10_000;
-  for (;;) {
-    const response = await fetch(`${baseUrl}/api/import/current`);
-    if (response.status === 200) {
-      const run = (await response.json()) as ImportRun;
-      if (run.phase === 'review') {
-        return run;
-      }
-    }
-    if (Date.now() > deadline) {
-      throw new Error('the run never reached review');
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-}

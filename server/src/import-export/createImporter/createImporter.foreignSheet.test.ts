@@ -199,7 +199,7 @@ describe('createImporter.scan: a Foreign sheet', () => {
     const { root, here, heartHeat } = await toppedUpDrive();
     await heartHeat();
 
-    await scanned(here, foldersToScan(here.storage.libraryFolders(), 'all'));
+    await scanned(here, here.storage.libraryFolders());
     await finish(here);
 
     expect(heldFilm(here, 'Ronin').director).toBe(DIRECTOR);

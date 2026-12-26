@@ -43,6 +43,7 @@ import {
 import { readSheet } from '../import-export/readSheet/readSheet';
 import { createSqliteStorage, type LibraryStorage } from '../library';
 import { createMedia } from '../media/createMedia/createMedia';
+import { createSync } from '../sync/createSync/createSync';
 import { createPlayback } from '../playback/createPlayback/createPlayback';
 import {
   fakeTmdb,
@@ -59,17 +60,13 @@ import { closeTracked, track } from '../test-support/freshStorage/freshStorage';
 import { idleFrameFill } from '../test-support/idleFrameFill/idleFrameFill';
 import { idleClipSweep } from '../test-support/idleClipSweep/idleClipSweep';
 import { idleRelocate } from '../test-support/idleRelocate/idleRelocate';
-import { idleSync } from '../test-support/idleSync/idleSync';
+import { offlineTmdb } from '../test-support/offlineTmdb/offlineTmdb';
+import { syncToEnd } from '../test-support/syncToEnd/syncToEnd';
 import { LIBRARY_FIXTURE } from '../test-support/libraryFixture/libraryFixture';
 import { sandboxRoot } from '../test-support/sandboxRoot/sandboxRoot';
 import { SERIES_FIXTURE } from '../test-support/seriesFixture/seriesFixture';
 import { unfittedArt } from '../test-support/unfittedArt/unfittedArt';
-import {
-  ENRICH_FIELDS,
-  type EnrichmentRun,
-  type ImportRun,
-  type Subtitle,
-} from '@/types';
+import { ENRICH_FIELDS, type EnrichmentRun, type Subtitle } from '@/types';
 
 const servers: Server[] = [];
 
@@ -212,6 +209,15 @@ function freshApi(): Api {
     layoutFill,
   });
 
+  // The sync's own, with no answer: the suite's Fetch details brings them.
+  const offline = createEnrichment({
+    storage,
+    client: offlineTmdb(),
+    media: mediaDomain,
+    playback,
+    layoutFill,
+  });
+
   const app = express();
   app.use(
     '/api',
@@ -226,7 +232,7 @@ function freshApi(): Api {
       frameFill,
       idleRelocate(),
       idleClipSweep(),
-      idleSync()
+      createSync({ storage, importer, enrichment: offline })
     )
   );
   const server = app.listen(0);
@@ -256,20 +262,6 @@ const post = (url: string, body?: unknown) =>
     body: body === undefined ? undefined : JSON.stringify(body),
   });
 
-/** The Current import run once it reaches review. */
-async function importReview(api: Api): Promise<ImportRun> {
-  return vi.waitFor(
-    async () => {
-      const response = await fetch(`${api.baseUrl}/api/import/current`);
-      expect(response.status).toBe(200);
-      const run = (await response.json()) as ImportRun;
-      expect(run.phase).toBe('review');
-      return run;
-    },
-    { timeout: 10_000, interval: 20 }
-  );
-}
-
 /** The Current Sync once it reaches review. */
 async function syncReview(api: Api): Promise<EnrichmentRun> {
   return vi.waitFor(
@@ -290,19 +282,7 @@ async function linkAndScan(api: Api): Promise<void> {
     (await post(`${api.baseUrl}/api/library-folders`, { path: api.root }))
       .status
   ).toBe(201);
-  expect(
-    (
-      await post(`${api.baseUrl}/api/library-folders/scan`, {
-        enrich: false,
-        mode: 'link',
-        scope: 'all',
-      })
-    ).status
-  ).toBe(201);
-  await importReview(api);
-  expect((await post(`${api.baseUrl}/api/import/current/cancel`)).status).toBe(
-    204
-  );
+  await syncToEnd(api.baseUrl);
 }
 
 /** Settles nothing: what the Sync wrote stays pending. */
