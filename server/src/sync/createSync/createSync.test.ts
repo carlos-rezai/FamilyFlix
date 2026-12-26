@@ -49,6 +49,9 @@ import {
   TMDB_KEY,
   tmdbMovieDetail,
   tmdbMovieResult,
+  tmdbSeason,
+  tmdbTvDetail,
+  tmdbTvResult,
   type FakeTmdb,
   type TmdbScript,
 } from '../../test-support/fakeTmdb/fakeTmdb';
@@ -619,9 +622,9 @@ describe('createSync: details for what it added', () => {
     writeFileSync(
       join(folder.path, '_meta', 'familyflix-library.csv'),
       [
-        'Type,Folder,Title,Year,Director,Synopsis,TMDB id',
-        'Movie,Amelie (2001),Amelie,2001,,A shy waitress.,194',
-        'Movie,Die Hard (1988),Die Hard,1988,Our Director,Our synopsis.,',
+        'Type,Folder,Title,Year,Director,Synopsis,TMDB rating,TMDB id',
+        'Movie,Amelie (2001),Amelie,2001,,A shy waitress.,,194',
+        'Movie,Die Hard (1988),Die Hard,1988,Our Director,Our synopsis.,5.5,',
       ].join('\n')
     );
 
@@ -635,12 +638,58 @@ describe('createSync: details for what it added', () => {
     expect(box.tmdb.movie.mock.calls.map(([, id]) => id)).toEqual([562]);
     expect(filmNamed(box.storage, 'Die Hard')).toMatchObject({
       tmdbId: 562,
-      runtimeMinutes: 98,
+      cast: ['Lead of 562'],
+      // The importer read it off the video: 132, never TMDB's 98.
+      runtimeMinutes: 132,
       director: 'Our Director',
       synopsis: 'Our synopsis.',
+      tmdbScore: 5.5,
     });
     // TMDB's other director and synopsis raise no **Field conflict**.
     expect(run).toMatchObject({ raised: 0, problems: [] });
+  });
+
+  it('gives a new show its details, its seasons and episodes with them', async () => {
+    const box = keyedBox({
+      tvSearches: { Tidewater: [tmdbTvResult(900, 'Tidewater', 2018)] },
+      shows: [tmdbTvDetail(900, 'Tidewater', 2018)],
+      seasons: {
+        900: {
+          1: tmdbSeason(
+            1,
+            [
+              {
+                episode_number: 1,
+                name: 'Low Tide',
+                air_date: '2018-09-02',
+                still_path: '/still-1.jpg',
+                runtime: 45,
+              },
+            ],
+            { poster_path: '/season-1.jpg' }
+          ),
+        },
+      },
+    });
+    listShows(box);
+
+    const run = await syncOnce(box.sync);
+
+    expect(run).toMatchObject({ added: 1, done: 1, total: 1 });
+    const [show] = box.storage.getSeriesHome().series;
+    expect(box.storage.getSeries(show.id)).toMatchObject({
+      tmdbId: 900,
+      synopsis: 'The 2018 Tidewater.',
+    });
+    const [season] = box.storage.getSeriesDetail(show.id)?.seasons ?? [];
+    expect(season.posterPath).toMatch(/S01-poster/);
+    expect(season.episodes).toEqual([
+      expect.objectContaining({
+        title: 'Low Tide',
+        airDate: '2018-09-02',
+        stillPath: expect.stringMatching(/still/),
+      }),
+    ]);
   });
 
   it('counts the titles due afresh, naming the one being fetched', async () => {
@@ -675,10 +724,16 @@ describe('createSync: details for what it added', () => {
     await untilSecond(box.sync);
     await first.reached;
 
-    const stopped = box.sync.cancel();
+    let settled = false;
+    const stopped = box.sync.cancel().then(() => {
+      settled = true;
+    });
+    expect(box.sync.current()).toBeNull();
+    await nextLook();
+    // An **Ordered shutdown** closes the database next, so it is waited for.
+    expect(settled).toBe(false);
     first.release();
     await stopped;
-    await nextLook();
 
     expect(askedFor(box.tmdb)).toHaveLength(1);
     expect(titlesOf(box.storage)).toEqual(['Amelie', 'Die Hard']);
@@ -750,6 +805,26 @@ describe('createSync: details skipped', () => {
       added: 0,
       detailsSkipped: null,
     });
+  });
+});
+
+describe('createSync: nothing due', () => {
+  it('says nothing of details with no key, when its sheet filled what it added', async () => {
+    const box = sandbox();
+    const folder = listFilms(box);
+    rmSync(join(folder.path, 'Die Hard (1988)'), { recursive: true });
+    mkdirSync(join(folder.path, '_meta'));
+    writeFileSync(
+      join(folder.path, '_meta', 'familyflix-library.csv'),
+      [
+        'Type,Folder,Title,Year,Synopsis,TMDB id',
+        'Movie,Amelie (2001),Amelie,2001,A shy waitress.,194',
+      ].join('\n')
+    );
+
+    const run = await syncOnce(box.sync);
+
+    expect(run).toMatchObject({ added: 1, detailsSkipped: null });
   });
 });
 

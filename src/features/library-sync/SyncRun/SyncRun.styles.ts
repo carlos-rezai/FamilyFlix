@@ -1,4 +1,7 @@
-import styled from 'styled-components';
+import styled, { type DefaultTheme } from 'styled-components';
+
+import { controlStates } from '@/styles/interactionStates/interactionStates';
+import type { StepState } from '../syncView/syncView';
 
 const DONE_TINT = 'rgba(138, 154, 107, 0.16)';
 const DONE_LINE = 'rgba(138, 154, 107, 0.3)';
@@ -9,6 +12,66 @@ export const RunningCard = styled.div`
   background: ${({ theme }) => theme.colors.surface};
   border: 1px solid ${({ theme }) => theme.colors.borderSoft};
   border-radius: ${({ theme }) => theme.radius.md};
+`;
+
+/** The step line: the two stages, joined by a hairline. */
+export const Steps = styled.ol`
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 24px;
+  padding: 0;
+  list-style: none;
+`;
+
+export const Step = styled.li`
+  display: flex;
+  align-items: center;
+  gap: 10px;
+`;
+
+/** A stage's fill: green once done, the accent while active, else a surface. */
+const dotFill = (theme: DefaultTheme, state: StepState): string => {
+  if (state === 'done') return theme.colors.watched;
+  return state === 'active' ? theme.colors.accent : theme.colors.surface3;
+};
+
+const labelColor = (theme: DefaultTheme, state: StepState): string => {
+  if (state === 'active') return theme.colors.text;
+  return state === 'done' ? theme.colors.textDim : theme.colors.textFaint;
+};
+
+export const StepDot = styled.span<{ $state: StepState }>`
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  font-family: ${({ theme }) => theme.fonts.sans};
+  font-size: 12px;
+  font-weight: 700;
+  background: ${({ theme, $state }) => dotFill(theme, $state)};
+  color: ${({ theme, $state }) =>
+    $state === 'done' || $state === 'active'
+      ? theme.colors.bg
+      : theme.colors.textFaint};
+`;
+
+export const StepLabel = styled.span<{ $state: StepState }>`
+  font-family: ${({ theme }) => theme.fonts.sans};
+  font-size: 14px;
+  font-weight: 600;
+  color: ${({ theme, $state }) => labelColor(theme, $state)};
+  text-decoration: ${({ $state }) =>
+    $state === 'skipped' ? 'line-through' : 'none'};
+`;
+
+export const StepJoin = styled.span`
+  flex: 0 0 28px;
+  height: 1px;
+  margin-left: 2px;
+  background: ${({ theme }) => theme.colors.border};
 `;
 
 export const RunningHeadline = styled.div`
@@ -51,6 +114,14 @@ export const CurrentItem = styled.div`
 
 export const Elapsed = styled.div`
   flex: 0 0 auto;
+  font-family: ${({ theme }) => theme.fonts.sans};
+  font-size: 13px;
+  color: ${({ theme }) => theme.colors.textFaint};
+`;
+
+/** The quiet line in the running card, that details will be skipped. */
+export const RunningNote = styled.div`
+  margin-top: 16px;
   font-family: ${({ theme }) => theme.fonts.sans};
   font-size: 13px;
   color: ${({ theme }) => theme.colors.textFaint};
@@ -117,6 +188,25 @@ export const Note = styled.div`
   font-size: 13px;
   line-height: 1.5;
   color: ${({ theme }) => theme.colors.textFaint};
+`;
+
+/** _Add a key_, at the end of the quiet line. */
+export const NoteAction = styled.button`
+  padding: 0 2px;
+  background: transparent;
+  border: none;
+  border-radius: 4px;
+  font-family: ${({ theme }) => theme.fonts.sans};
+  font-size: 13px;
+  font-weight: 600;
+  color: ${({ theme }) => theme.colors.textDim};
+  cursor: pointer;
+
+  ${controlStates('none')}
+
+  &:hover {
+    color: ${({ theme }) => theme.colors.accent};
+  }
 `;
 
 export const Actions = styled.div`

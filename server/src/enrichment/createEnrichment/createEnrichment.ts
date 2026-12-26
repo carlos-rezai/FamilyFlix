@@ -5,6 +5,7 @@ import type { Readable } from 'node:stream';
 import type {
   ConflictChoices,
   Decision,
+  DetailsSkipped,
   EnrichField,
   EnrichmentRun,
   EnrichmentSummary,
@@ -17,6 +18,7 @@ import type {
   StartEnrichment,
   TitleReference,
 } from '@/types';
+import { ENRICH_FIELDS } from '@/types';
 import { imageUrl } from '@/utils/imageUrl/imageUrl';
 import type { LibraryStorage, StillSource } from '../../library';
 import type { Media } from '../../media/createMedia/createMedia';
@@ -134,6 +136,24 @@ export interface Enrichment {
    * series for.
    */
   start(options: StartEnrichment): Promise<StartEnrichmentOutcome>;
+  /**
+   * Whether TMDB would answer a run started now, asked of TMDB itself: `null`
+   * when it would, else why not.
+   */
+  probe(): Promise<DetailsSkipped | null>;
+  /** Those of `titles` with a **Sync gap**; one no longer held has none. */
+  withGaps(titles: readonly TitleReference[]): TitleReference[];
+  /**
+   * Fill only what is empty on `titles`, one at a time, overwriting nothing
+   * and raising no **Field conflict**: the **Library sync**'s own run.
+   * `fetching` is told of each title as it is asked for, and how many are
+   * through. Answers once the run is over and dropped: `null` when it went
+   * through or was cancelled, else why TMDB stopped it, what was written kept.
+   */
+  fillGaps(
+    titles: readonly TitleReference[],
+    fetching: (title: string, done: number) => void
+  ): Promise<DetailsSkipped | null>;
   /** The **Current enrichment run**'s snapshot, or `null` when none is held. */
   current(): EnrichmentRun | null;
   /**
@@ -255,6 +275,25 @@ const SEARCHES: { [K in keyof SearchResults]: Search<SearchResults[K]> } = {
 type Climbed<T> =
   | { kind: 'ok'; value: T[]; rung: SearchRung; later: boolean }
   | { kind: Stop };
+
+/** Each Stop as a **Library sync** gives it. */
+const SKIPPED_BY: Readonly<Record<Stop, DetailsSkipped>> = {
+  refused: 'refused-key',
+  unreachable: 'offline',
+};
+
+/**
+ * The chips that write nothing over a held value: a Sync refreshes the
+ * Original title and the TMDB score whatever its scope, so each is off for a
+ * title that holds one.
+ */
+function gapFields(title: Movie | Series): EnrichField[] {
+  return ENRICH_FIELDS.filter(
+    (field) =>
+      !(field === 'originalTitle' && title.originalTitle) &&
+      !(field === 'tmdbScore' && title.tmdbScore !== null)
+  );
+}
 
 const STOP_LINES: Readonly<Record<Stop, string>> = {
   refused: 'TMDB refused the key.',
@@ -1007,16 +1046,22 @@ export function createEnrichment({
     }
   }
 
-  /** The run behind `start`: one title at a time, then review. */
+  /**
+   * The run behind `start` and `fillGaps`: one title at a time, then review.
+   * Answers what stopped it short, or `null`.
+   */
   async function go(
     current: EnrichmentRun,
     apiKey: string,
     titles: readonly Title[],
-    fields: readonly EnrichField[],
-    signal: AbortSignal
-  ): Promise<void> {
-    let stopped = false;
+    fieldsOf: (title: Movie | Series) => readonly EnrichField[],
+    signal: AbortSignal,
+    fetching?: (title: string, done: number) => void
+  ): Promise<Stop | null> {
+    let stopped: Stop | null = null;
     for (const title of titles) {
+      const fields = fieldsOf(recordOf(title));
+      fetching?.(recordOf(title).title, current.done);
       if (title.kind === 'series') {
         const { series } = title;
         current.currentItem = series.title;
@@ -1026,12 +1071,12 @@ export function createEnrichment({
         } catch {
           outcome = null;
         }
-        if (signal.aborted) return;
+        if (signal.aborted) return null;
         if (outcome === null) {
           log(current, `⚠ ${series.title}: could not be saved`, 'warning');
         } else if (outcome.kind === 'stop') {
           log(current, STOP_LINES[outcome.stop], 'error');
-          stopped = true;
+          stopped = outcome.stop;
           break;
         } else if (outcome.kind === 'unsettled') {
           current.decisions.push(outcome.decision);
@@ -1050,7 +1095,7 @@ export function createEnrichment({
           log(current, `✓ Matched   ${named(series)}`, 'success');
         }
         await fillTitle(current, series.id);
-        if (signal.aborted) return;
+        if (signal.aborted) return null;
         current.done += 1;
         continue;
       }
@@ -1059,10 +1104,10 @@ export function createEnrichment({
       current.currentItem = movie.title;
       const found = await lookUp(current, apiKey, movie, signal);
       // A Stop dropped the run: nothing more is written or logged.
-      if (signal.aborted) return;
+      if (signal.aborted) return null;
       if (found.kind === 'stop') {
         log(current, STOP_LINES[found.stop], 'error');
-        stopped = true;
+        stopped = found.stop;
         break;
       }
       if (found.kind === 'unsettled') {
@@ -1078,7 +1123,7 @@ export function createEnrichment({
             fields,
             signal
           );
-          if (signal.aborted) return;
+          if (signal.aborted) return null;
           if (conflicts.length > 0) {
             raiseConflict(
               current,
@@ -1092,16 +1137,16 @@ export function createEnrichment({
             log(current, `✓ Matched   ${named(movie)}`, 'success');
           }
         } catch {
-          if (signal.aborted) return;
+          if (signal.aborted) return null;
           log(current, `⚠ ${movie.title}: could not be saved`, 'warning');
         }
       }
       await fillTitle(current, movie.id);
-      if (signal.aborted) return;
+      if (signal.aborted) return null;
       current.done += 1;
     }
 
-    if (!stopped) {
+    if (stopped === null) {
       log(
         current,
         `✓ Sync complete: ${current.enriched} enriched, ${current.decisions.length} need a decision.`,
@@ -1109,6 +1154,7 @@ export function createEnrichment({
       );
     }
     reachReview(current);
+    return stopped;
   }
 
   /**
@@ -1167,16 +1213,37 @@ export function createEnrichment({
       return { kind: 'no-title' };
     }
 
+    const { current } = begin(
+      apiKey,
+      titles,
+      {
+        scope: options.scope,
+        ...(options.scope === 'single' && options.movieId !== undefined
+          ? { movieId: options.movieId }
+          : {}),
+        ...(options.scope === 'single' && options.seriesId !== undefined
+          ? { seriesId: options.seriesId }
+          : {}),
+      },
+      options.fields,
+      () => options.fields
+    );
+    return { kind: 'started', run: structuredClone(current) };
+  }
+
+  /** Make a run over `titles` the Current one and set it going. */
+  function begin(
+    apiKey: string,
+    titles: readonly Title[],
+    about: Pick<EnrichmentRun, 'scope' | 'movieId' | 'seriesId'>,
+    fields: readonly EnrichField[],
+    fieldsOf: (title: Movie | Series) => readonly EnrichField[],
+    fetching?: (title: string, done: number) => void
+  ): { current: EnrichmentRun; over: Promise<Stop | null> } {
     const current: EnrichmentRun = {
       id: randomUUID(),
       phase: 'running',
-      scope: options.scope,
-      ...(options.scope === 'single' && options.movieId !== undefined
-        ? { movieId: options.movieId }
-        : {}),
-      ...(options.scope === 'single' && options.seriesId !== undefined
-        ? { seriesId: options.seriesId }
-        : {}),
+      ...about,
       startedAt: new Date().toISOString(),
       total: titles.length,
       done: 0,
@@ -1195,18 +1262,68 @@ export function createEnrichment({
     run = current;
     decided.clear();
     disputed.clear();
-    runFields = options.fields;
+    runFields = fields;
     const controller = new AbortController();
     abort = controller;
-    const snapshot = structuredClone(current);
 
-    void go(current, apiKey, titles, options.fields, controller.signal).catch(
-      () => {
-        if (!controller.signal.aborted) reachReview(current);
-      }
+    const over = go(
+      current,
+      apiKey,
+      titles,
+      fieldsOf,
+      controller.signal,
+      fetching
+    ).catch(() => {
+      if (!controller.signal.aborted) reachReview(current);
+      return null;
+    });
+    return { current, over };
+  }
+
+  async function probe(): Promise<DetailsSkipped | null> {
+    const apiKey = storage.tmdbKey();
+    if (apiKey === null) {
+      return 'no-key';
+    }
+    const answer = await client.authenticate(apiKey);
+    return answer === 'accepted' ? null : SKIPPED_BY[answer];
+  }
+
+  function withGaps(titles: readonly TitleReference[]): TitleReference[] {
+    if (titles.length === 0) {
+      return [];
+    }
+    const gaps = new Set(
+      [
+        ...storage.moviesInScope('missing'),
+        ...storage.seriesInScope('missing'),
+      ].map(({ id }) => id)
     );
+    return titles.filter(({ id }) => gaps.has(id));
+  }
 
-    return { kind: 'started', run: snapshot };
+  async function fillGaps(
+    titles: readonly TitleReference[],
+    fetching: (title: string, done: number) => void
+  ): Promise<DetailsSkipped | null> {
+    const apiKey = storage.tmdbKey();
+    if (apiKey === null) {
+      return 'no-key';
+    }
+    const held = titles.flatMap((reference) => titleOf(reference) ?? []);
+    const { current, over } = begin(
+      apiKey,
+      held,
+      // Its plan fills what is empty and disagrees with nothing.
+      { scope: 'missing' },
+      ENRICH_FIELDS,
+      gapFields,
+      fetching
+    );
+    const stop = await over;
+    // Nobody reviews it, so nothing of it is kept.
+    if (run === current) cancel();
+    return stop === null ? null : SKIPPED_BY[stop];
   }
 
   function current(): EnrichmentRun | null {
@@ -1435,6 +1552,9 @@ export function createEnrichment({
     key,
     saveKey,
     start,
+    probe,
+    withGaps,
+    fillGaps,
     current,
     cancel,
     summary,

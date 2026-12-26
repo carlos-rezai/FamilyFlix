@@ -1,4 +1,4 @@
-import type { CurrentSync } from '@/types';
+import type { CurrentSync, DetailsSkipped } from '@/types';
 import { formatElapsed, spellCount } from '@/utils';
 import { syncHeadline } from '@/utils/syncHeadline/syncHeadline';
 
@@ -7,9 +7,69 @@ const MS_PER_SECOND = 1000;
 /** A count as the prototype prints it: `1,234`. */
 const count = (n: number): string => n.toLocaleString('en-US');
 
+/** How a stage stands on the step line. */
+export type StepState = 'done' | 'active' | 'waiting' | 'skipped';
+
+/** One stage on the step line. */
+export interface StepView {
+  label: string;
+  /** What its dot holds: its number, a tick, or a dash. */
+  mark: string;
+  state: StepState;
+}
+
+/** The two stages, in order, as the step line draws them. */
+export function stepsView({
+  phase,
+  detailsSkipped,
+}: Pick<CurrentSync, 'phase' | 'detailsSkipped'>): StepView[] {
+  const fetching = phase === 'second';
+  const folders = { label: 'Checking folders' };
+  const details = { label: 'Fetching details' };
+  return [
+    fetching
+      ? { ...folders, mark: '✓', state: 'done' }
+      : { ...folders, mark: '1', state: 'active' },
+    detailsSkipped !== null
+      ? { label: `${details.label} (skipped)`, mark: '–', state: 'skipped' }
+      : { ...details, mark: '2', state: fetching ? 'active' : 'waiting' },
+  ];
+}
+
+/** Why details `will be` or `were` skipped, a whole sentence. */
+function skippedNote(why: DetailsSkipped, verb: 'will be' | 'were'): string {
+  switch (why) {
+    case 'no-key':
+      return `Details and posters ${verb} skipped because there is no TMDB key.`;
+    case 'refused-key':
+      return `TMDB refused the key. Details and posters ${verb} skipped.`;
+    case 'offline':
+      return `You’re offline, so details and posters ${verb} skipped.`;
+  }
+}
+
+/** The running face's quiet line: that details will be skipped, or `null`. */
+export function runningNote({
+  detailsSkipped,
+}: Pick<CurrentSync, 'detailsSkipped'>): string | null {
+  return detailsSkipped === null
+    ? null
+    : skippedNote(detailsSkipped, 'will be');
+}
+
+/** _Add a key_ is offered when a key is what kept details from a done run. */
+export function offersKey({
+  detailsSkipped,
+}: Pick<CurrentSync, 'detailsSkipped'>): boolean {
+  return detailsSkipped === 'no-key' || detailsSkipped === 'refused-key';
+}
+
 /** What the running face prints, from a snapshot and the clock. */
 export interface RunningView {
-  /** _Checked 1,204 of 4,816 videos_, or `null` until they are counted. */
+  /**
+   * _Checked 1,204 of 4,816 videos_, then _Details for 2 of 4 new titles_;
+   * `null` until the videos are counted.
+   */
   statLine: string | null;
   /** The bar's percent, `0` until there is a total. */
   percent: number;
@@ -19,13 +79,15 @@ export interface RunningView {
 
 /** The running face's words, worked out here because no snapshot carries them. */
 export function runningView(run: CurrentSync, now: Date): RunningView {
-  const { done, total } = run;
+  const { phase, done, total } = run;
   const seconds = (now.getTime() - Date.parse(run.startedAt)) / MS_PER_SECOND;
   return {
     statLine:
       total === null
         ? null
-        : `Checked ${count(done)} of ${count(total)} videos`,
+        : phase === 'second'
+          ? `Details for ${count(done)} of ${count(total)} new titles`
+          : `Checked ${count(done)} of ${count(total)} videos`,
     percent: total === null || total === 0 ? 0 : (done / total) * 100,
     elapsed: `Elapsed ${formatElapsed(seconds)}`,
   };
@@ -36,7 +98,10 @@ export interface DoneView {
   headline: string;
   /** How many folders were checked, and that nothing came of it when so. */
   line: string;
-  /** Which folders could not be reached, or `null` when all were. */
+  /**
+   * Why details were skipped, then which folders could not be reached; `null`
+   * with neither to say.
+   */
   note: string | null;
   /** _View library_ is offered only when there is something new to view. */
   offersLibrary: boolean;
@@ -44,13 +109,17 @@ export interface DoneView {
 
 /** The done face's words. */
 export function doneView(run: CurrentSync): DoneView {
-  const { added, raised, foldersChecked, unreachable } = run;
+  const { added, raised, foldersChecked, unreachable, detailsSkipped } = run;
+  const notes = [
+    detailsSkipped === null ? null : skippedNote(detailsSkipped, 'were'),
+    unreachedNote(unreachable),
+  ].filter((note) => note !== null);
   const checked = `Checked ${spellCount(foldersChecked, 'folder')}.`;
   const nothing = added === 0 && raised === 0 && foldersChecked > 0;
   return {
     headline: syncHeadline(run),
     line: nothing ? `${checked} Nothing new or missing.` : checked,
-    note: unreachedNote(unreachable),
+    note: notes.length === 0 ? null : notes.join(' '),
     offersLibrary: added > 0,
   };
 }

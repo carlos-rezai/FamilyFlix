@@ -121,19 +121,17 @@ async function start(): Promise<Started> {
   // The one domain that goes online, over the global `fetch`, at the **TMDB
   // origin** read once here: TMDB's own, or a loopback one. A refused value
   // throws, failing the server's start.
-  const enrichment = createEnrichment({
-    storage,
-    client: createTmdbClient(fetch, {
-      origin: tmdbOrigin(process.env.FAMILYFLIX_TMDB_ORIGIN),
-    }),
-    media,
-    playback,
-    layoutFill,
+  const tmdb = createTmdbClient(fetch, {
+    origin: tmdbOrigin(process.env.FAMILYFLIX_TMDB_ORIGIN),
   });
+  const enrichmentOf = () =>
+    createEnrichment({ storage, client: tmdb, media, playback, layoutFill });
+  const enrichment = enrichmentOf();
 
   // The **Library sync**, over the one importer: a sync, a Folder scan and an
-  // import are never two at once.
-  const sync = createSync({ storage, importer });
+  // import are never two at once. Its enrichment is its own, so a Fetch
+  // details can run beside it.
+  const sync = createSync({ storage, importer, enrichment: enrichmentOf() });
 
   // The look for a Library folder whose drive came back under another letter.
   const relocate = createRelocate({

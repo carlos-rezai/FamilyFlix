@@ -931,12 +931,13 @@ export function createApiRouter(
     );
 
   /**
-   * The look before a run starts. A start the **Current run** refuses is
+   * The look before a run starts. A start the **Current run** refuses, or a
+   * **Library sync** still fetching details once its walk is through, is
    * refused here first, with the importer's own {@link ImportBusyError}: a look
    * then could re-point a folder that run is walking.
    */
   async function lookBeforeRun(): Promise<void> {
-    if (isLiveRun(importer.current())) {
+    if (isLiveRun(importer.current()) || isLiveSync(sync.current())) {
       throw new ImportBusyError();
     }
     await relocate.lookForMoved();

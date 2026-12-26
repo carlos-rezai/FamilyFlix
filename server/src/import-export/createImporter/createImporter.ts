@@ -103,6 +103,7 @@ import type {
   SheetChoices,
   SheetDifference,
   StoredVideo,
+  TitleReference,
 } from '@/types';
 import { SHEET_FIELDS } from '@/types';
 import { isLiveRun } from '@/utils/isLiveRun/isLiveRun';
@@ -256,7 +257,7 @@ export type ReviewOutcome =
 /** What a **Folder scan** that ran to its end came to, for its watcher. */
 export interface ScanEnd {
   /** The titles it imported; a held show's new episodes are not one. */
-  added: number;
+  added: TitleReference[];
   /** The folders it read, neither skipped nor failed mid-read. */
   foldersRead: number;
   /** Every **Problem** it filed. */
@@ -2403,7 +2404,7 @@ export function createImporter({
     current.currentItem = '';
     log(
       current,
-      `✓ ${verb} complete: ${count(earlier + imported)} imported, ${count(current.problems.length)} need attention.`,
+      `✓ ${verb} complete: ${count(earlier + imported.length)} imported, ${count(current.problems.length)} need attention.`,
       'success'
     );
     storage.markScanned(
@@ -2417,7 +2418,7 @@ export function createImporter({
     const watch = watching;
     watching = null;
     watch?.ended({
-      added: earlier + imported,
+      added: imported,
       foldersRead: read.length,
       problems: [...current.problems],
     });
@@ -2618,8 +2619,8 @@ export function createImporter({
   /**
    * Each placed film, then each placed show, imported against the folder it
    * was found under, on the run's progress bar. A sheet's films are named by
-   * its rows (`Import`); a scan's by their folders (`Scan`). Answers how many
-   * titles were imported, or `null` once the run was cancelled.
+   * its rows (`Import`); a scan's by their folders (`Scan`). Answers the titles
+   * imported, or `null` once the run was cancelled.
    */
   const importTitles = async (
     current: ImportRun,
@@ -2627,7 +2628,7 @@ export function createImporter({
     verb: 'Import' | 'Scan',
     signal: AbortSignal,
     genres: GenreReader
-  ): Promise<number | null> => {
+  ): Promise<TitleReference[] | null> => {
     // Only new imports count: a held show taking episodes is not one, nor a
     // film found again.
     current.matched +=
@@ -2651,7 +2652,7 @@ export function createImporter({
       watching?.settled(1);
     }
 
-    let imported = 0;
+    const imported: TitleReference[] = [];
     for (const { match, libraryFolder } of films) {
       // A turn of the loop before each title. A Link run awaits nothing for a
       // title with no art or subtitles, and its runtime is a synchronous
@@ -2672,7 +2673,7 @@ export function createImporter({
         return null;
       }
       if (added !== null) {
-        imported += 1;
+        imported.push({ kind: 'movie', id: added.id });
         logPlaced(current, match.row.title);
         warnOfMissingFiles(current, match);
         if (verb === 'Scan') {
@@ -2696,7 +2697,7 @@ export function createImporter({
       }
       // A new series is one title imported; a held one gaining episodes none.
       if (seriesId !== null && match.held === null) {
-        imported += 1;
+        imported.push({ kind: 'series', id: seriesId });
       }
       if (seriesId !== null && verb === 'Scan') {
         await fillTitleFolder(current, seriesId);
@@ -3218,7 +3219,10 @@ export function createImporter({
     );
     return imported === null
       ? null
-      : { imported, read: new Set(ownSheetFirst.map(({ folder }) => folder)) };
+      : {
+          imported: imported.length,
+          read: new Set(ownSheetFirst.map(({ folder }) => folder)),
+        };
   };
 
   /**

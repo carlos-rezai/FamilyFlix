@@ -20,11 +20,13 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { createApiRouter } from '.';
 import { createEnrichment } from '../enrichment/createEnrichment/createEnrichment';
+import type { TmdbClient } from '../enrichment/tmdbClient/tmdbClient';
 import { createImporter } from '../import-export/createImporter/createImporter';
 import { createSqliteStorage, type LibraryStorage } from '../library';
 import { createMedia, type Media } from '../media/createMedia/createMedia';
 import { createPlayback } from '../playback/createPlayback/createPlayback';
 import { createSync } from '../sync/createSync/createSync';
+import { fakeTmdb, TMDB_KEY } from '../test-support/fakeTmdb/fakeTmdb';
 import { fixedSlot } from '../test-support/fixedSlot/fixedSlot';
 import { heldCopy } from '../test-support/heldCopy/heldCopy';
 import { idleClipSweep } from '../test-support/idleClipSweep/idleClipSweep';
@@ -61,7 +63,8 @@ interface Api {
 
 function freshApi(
   seam: (real: Media) => Media = (real) => real,
-  relocateOver: (storage: LibraryStorage) => Relocate = idleRelocate
+  relocateOver: (storage: LibraryStorage) => Relocate = idleRelocate,
+  syncClient: TmdbClient = offlineTmdb()
 ): Api {
   const storage = createSqliteStorage(':memory:');
   storages.push(storage);
@@ -85,10 +88,10 @@ function freshApi(
   });
 
   // Two of them: the routes' own, for a Fetch details, and the sync's.
-  const enrichmentOf = () =>
+  const enrichmentOf = (client: TmdbClient) =>
     createEnrichment({
       storage,
-      client: offlineTmdb(),
+      client,
       media,
       playback,
       layoutFill,
@@ -103,12 +106,12 @@ function freshApi(
       playback,
       media,
       importer,
-      enrichmentOf(),
+      enrichmentOf(offlineTmdb()),
       layoutFill,
       idleFrameFill(),
       relocateOver(storage),
       idleClipSweep(),
-      createSync({ storage, importer, enrichment: enrichmentOf() })
+      createSync({ storage, importer, enrichment: enrichmentOf(syncClient) })
     )
   );
   const server = app.listen(0);
@@ -364,5 +367,32 @@ describe('POST /api/reset during a sync', () => {
     // What the sync was about is erased, so it is forgotten.
     expect(await read(api, '/sync/current')).toBeNull();
     expect(await read(api, '/sync/last')).toBeNull();
+  });
+});
+
+describe('while a sync fetches details, its walk through', () => {
+  it('refuses every other start and a reset, as during the walk', async () => {
+    const tmdb = fakeTmdb();
+    const api = freshApi(undefined, undefined, tmdb);
+    api.storage.setTmdbKey(TMDB_KEY);
+    api.storage.addLibraryFolder(api.films);
+    const held = tmdb.hold('searchMovie');
+    await startSync(api);
+    await held.reached;
+    expect(await read(api, '/sync/current')).toMatchObject({ phase: 'second' });
+
+    for (const start of [startSync, startScan, startImport]) {
+      const refused = await start(api);
+      expect(refused.status).toBe(409);
+      expect(await refused.json()).toEqual({
+        error: 'A sync is already running.',
+      });
+    }
+    expect((await post(api, '/reset')).status).toBe(409);
+    expect(api.storage.listMovies({ sort: 'a-z' })).toHaveLength(2);
+
+    held.release();
+    await untilSynced(api);
+    expect((await post(api, '/reset')).status).toBe(204);
   });
 });
