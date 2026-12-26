@@ -28,7 +28,10 @@ export function SyncStatus() {
               <Attention
                 type="button"
                 onClick={() =>
-                  navigate('/sync', { state: { fromSettings: true } })
+                  navigate('/sync', {
+                    // The review itself, though a cancelled run stands.
+                    state: { fromSettings: true, review: true },
+                  })
                 }
               >
                 {attentionLabel(unsettled)}

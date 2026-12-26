@@ -287,6 +287,13 @@ export interface ScanEnd {
   problems: ImportProblem[];
   /** What settling them needs, for the presses once the run is let go. */
   filed: FiledProblems;
+  /**
+   * Stamp the folders whose own sheet raised a `differs` still unsettled, and
+   * record those sheets' hashes: called as the watcher's run finishes. Never
+   * called for one cancelled first, so its sheets stay Foreign and the next
+   * run raises the differences again.
+   */
+  recordDiffering(): void;
 }
 
 /**
@@ -1182,10 +1189,48 @@ export function createImporter({
   } | null = null;
   /**
    * The hash of each **Library sheet** the **Current run** read, by its Library
-   * folder's id: recorded only as the run reaches review, so a cancelled run
-   * leaves a **Foreign sheet** Foreign.
+   * folder's id: recorded only with the folder's stamp, so a cancelled run
+   * leaves the **Foreign sheet** of a folder it did not finish Foreign.
    */
   const readSheetHashes = new Map<string, string>();
+  /** The `differs` each folder's own sheet raised in the **Current run**. */
+  const raisedDiffers = new Map<string, string[]>();
+  /** The folders the **Current run** has stamped. */
+  const recorded = new Set<string>();
+  /** Stamp a folder and record its sheet's hash, never one without the other. */
+  const recordFolder = (
+    folderId: string,
+    hash = readSheetHashes.get(folderId)
+  ): void => {
+    recorded.add(folderId);
+    storage.markScanned([folderId], new Date().toISOString());
+    if (hash !== undefined) {
+      storage.setSheetHash(folderId, hash);
+    }
+  };
+  /**
+   * Note which `differs` a folder's own sheet raised while it was read: those
+   * filed since `earlier`, the ids that had been before it.
+   */
+  const noteDiffers = (
+    current: ImportRun,
+    folderId: string,
+    earlier: ReadonlySet<string>
+  ): void => {
+    const raised = differingIds(current).filter((id) => !earlier.has(id));
+    raisedDiffers.set(folderId, [
+      ...(raisedDiffers.get(folderId) ?? []),
+      ...raised,
+    ]);
+  };
+  /** Every `differs` a run has filed, settled or not. */
+  const differingIds = (current: ImportRun): string[] =>
+    Object.keys(filedOf(current).differing);
+  /** Whether a `differs` the folder's own sheet raised is still unsettled. */
+  const stillDiffers = (current: ImportRun, folderId: string): boolean =>
+    (raisedDiffers.get(folderId) ?? []).some((id) =>
+      current.problems.some((problem) => problem.id === id)
+    );
   /** Release every folder the run held: the run has closed. */
   const releaseSheets = (): void => {
     for (const folderId of heldSheets) {
@@ -2522,8 +2567,9 @@ export function createImporter({
    * stops it where it is, and the run never reaches review. Before the
    * completion line, the **Missing check** over the folders it `read`, so the
    * line's count of those needing attention includes each `missing` film and
-   * show. Reaching review marks every folder the walk `read` as scanned and
-   * records the hash of each sheet read, in the same step. A watched run then
+   * show. Reaching review records every folder the walk `read` that its last
+   * title did not, one whose sheet raised a `differs`; a watched run leaves
+   * that to its watcher ({@link ScanEnd.recordDiffering}). A watched run then
    * lets go of every sheet but those of a `differs`; any other holds them
    * until it closes.
    */
@@ -2537,7 +2583,14 @@ export function createImporter({
     genres: GenreReader,
     earlier: readonly TitleReference[] = []
   ): Promise<void> => {
-    const imported = await importTitles(current, placed, verb, signal, genres);
+    const imported = await importTitles(
+      current,
+      placed,
+      read,
+      verb,
+      signal,
+      genres
+    );
     if (imported === null) {
       return;
     }
@@ -2549,15 +2602,16 @@ export function createImporter({
       `✓ ${verb} complete: ${count(earlier.length + imported.length)} imported, ${count(current.problems.length)} need attention.`,
       'success'
     );
-    storage.markScanned(
-      read.map((folder) => folder.id),
-      new Date().toISOString()
-    );
-    for (const [folderId, hash] of readSheetHashes) {
-      storage.setSheetHash(folderId, hash);
+    const watch = watching;
+    const differing: { id: string; hash: string | undefined }[] = [];
+    for (const { id } of read.filter((folder) => !recorded.has(folder.id))) {
+      if (watch !== null && stillDiffers(current, id)) {
+        differing.push({ id, hash: readSheetHashes.get(id) });
+      } else {
+        recordFolder(id);
+      }
     }
     current.phase = 'review';
-    const watch = watching;
     watching = null;
     if (watch === null) {
       return;
@@ -2569,6 +2623,15 @@ export function createImporter({
       foldersRead: read.length,
       problems: [...current.problems],
       filed,
+      recordDiffering: () => {
+        for (const { id, hash } of differing) {
+          recordFolder(id, hash);
+          // One settled since was let go while still Foreign, and left unwritten.
+          if (!stillDiffers(current, id) && !heldSheets.has(id)) {
+            librarySheet.release(id);
+          }
+        }
+      },
     });
   };
 
@@ -2771,18 +2834,21 @@ export function createImporter({
   };
 
   /**
-   * Each placed film, then each placed show, imported against the folder it
-   * was found under, on the run's progress bar. A sheet's films are named by
-   * its rows (`Import`); a scan's by their folders (`Scan`). Answers the titles
+   * The placed titles of `folders`, imported folder by folder on the run's
+   * progress bar. Each folder is stamped, and its sheet's hash recorded, as
+   * its last title settles, unless its own sheet raised a `differs` still
+   * unsettled then: that one waits for the run's end. Answers the titles
    * imported, or `null` once the run was cancelled.
    */
   const importTitles = async (
     current: ImportRun,
-    { films, shows, foundAgain }: PlacedTitles,
+    placed: PlacedTitles,
+    folders: readonly StoredLibraryFolder[],
     verb: 'Import' | 'Scan',
     signal: AbortSignal,
     genres: GenreReader
   ): Promise<TitleReference[] | null> => {
+    const { films, shows, foundAgain } = placed;
     // Only new imports count: a held show taking episodes is not one, nor a
     // film found again.
     current.matched +=
@@ -2794,6 +2860,46 @@ export function createImporter({
       shows.reduce((sum, { match }) => sum + match.episodes.length, 0);
     current.phase = 'importing';
 
+    const imported: TitleReference[] = [];
+    for (const { id } of folders) {
+      const inFolder = ({ libraryFolder }: Placed<unknown>): boolean =>
+        libraryFolder.id === id;
+      const added = await importFolder(
+        current,
+        {
+          films: films.filter(inFolder),
+          shows: shows.filter(inFolder),
+          foundAgain: foundAgain.filter(inFolder),
+        },
+        verb,
+        signal,
+        genres
+      );
+      // Asked before the stamp: a cancel may land with the last title.
+      if (added === null || signal.aborted) {
+        return null;
+      }
+      imported.push(...added);
+      if (!recorded.has(id) && !stillDiffers(current, id)) {
+        recordFolder(id);
+      }
+    }
+    return imported;
+  };
+
+  /**
+   * One folder's placed titles imported: its films **Found again**, its films,
+   * then its shows. A sheet's films are named by its rows (`Import`); a scan's
+   * by their folders (`Scan`). Answers the titles imported, or `null` once the
+   * run was cancelled.
+   */
+  const importFolder = async (
+    current: ImportRun,
+    { films, shows, foundAgain }: PlacedTitles,
+    verb: 'Import' | 'Scan',
+    signal: AbortSignal,
+    genres: GenreReader
+  ): Promise<TitleReference[] | null> => {
     for (const { match, libraryFolder } of foundAgain) {
       await nextTurn();
       current.currentItem = match.movie.title;
@@ -3428,6 +3534,7 @@ export function createImporter({
     const imported = await importTitles(
       current,
       placed,
+      ownSheetFirst.map(({ folder }) => folder),
       'Scan',
       signal,
       genres
@@ -3549,6 +3656,7 @@ export function createImporter({
       return;
     }
 
+    const earlierDiffers = new Set(differingIds(current));
     // Read after the first pass, so the uploaded rows meet the titles it placed.
     const index = heldIndex();
     const { filmsByKey, missing, held, seriesByKey } = index;
@@ -3732,6 +3840,12 @@ export function createImporter({
         );
       }
     }
+    // The rows' differences are the sheet's own folder's, when it lies in one.
+    for (const { folder, sheet } of walked) {
+      if (sheet !== null && resolve(sheet) === resolve(sheetPath)) {
+        noteDiffers(current, folder.id, earlierDiffers);
+      }
+    }
     for (const { match, libraryFolder } of matchedShows) {
       if (!firstPass.read.has(libraryFolder)) {
         fileUnplaced(current, match);
@@ -3766,7 +3880,7 @@ export function createImporter({
    * reads until it closes. Each skip the reader reports is a **Warning line**
    * by `skipLine`, as an upload logs it; a sheet that cannot be read is one
    * too: the folder is scanned by its layout alone and the sheet left as it is.
-   * The hash of one that reads is kept for review.
+   * The hash of one that reads is kept for the folder's stamp.
    */
   const readMetaSheet = async (
     current: ImportRun,
@@ -3862,6 +3976,7 @@ export function createImporter({
   ): Promise<PlacedTitles | null> => {
     const placed: PlacedTitles = { films: [], shows: [], foundAgain: [] };
     for (const walkedFolder of walked) {
+      const earlier = new Set(differingIds(current));
       const titles = await placeFolder(
         current,
         walkedFolder,
@@ -3872,6 +3987,7 @@ export function createImporter({
       if (titles === null) {
         return null;
       }
+      noteDiffers(current, walkedFolder.folder.id, earlier);
       placed.films.push(...titles.films);
       placed.shows.push(...titles.shows);
       placed.foundAgain.push(...titles.foundAgain);
@@ -4101,6 +4217,8 @@ export function createImporter({
     const current = freshRun(source, enrich, mode);
     run = current;
     readSheetHashes.clear();
+    raisedDiffers.clear();
+    recorded.clear();
     stop = new AbortController();
     return current;
   };

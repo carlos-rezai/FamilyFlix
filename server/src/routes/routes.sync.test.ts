@@ -177,6 +177,13 @@ const untilSynced = (api: Api) =>
       (await read<CurrentSync | null>(api, '/sync/current'))?.phase ===
       'finished'
   );
+/** The cancel has reached the server: what it holds may be let go. */
+const untilCancelled = (api: Api) =>
+  until(
+    async () =>
+      (await read<CurrentSync | null>(api, '/sync/current'))?.phase ===
+      'cancelled'
+  );
 const untilReview = (api: Api) =>
   until(
     async () =>
@@ -355,6 +362,7 @@ describe('POST /api/sync/current/cancel', () => {
     await held.reached;
 
     const cancelled = post(api, '/sync/current/cancel');
+    await untilCancelled(api);
     held.release();
     expect((await cancelled).status).toBe(204);
 
@@ -384,6 +392,7 @@ describe('POST /api/import/current/cancel during a sync', () => {
     await hold.reached;
 
     const cancelled = post(api, '/import/current/cancel');
+    await untilCancelled(api);
     hold.release();
     expect((await cancelled).status).toBe(204);
 

@@ -903,6 +903,30 @@ describe('createSync: details for what it added', () => {
     expect(titlesOf(box.storage)).toEqual(['Amelie', 'Die Hard']);
     expect(box.sync.last()).toBeNull();
   });
+
+  it('starts again only once the title in flight has stopped', async () => {
+    const box = keyedBox();
+    listFilms(box);
+    const first = box.tmdb.hold('searchMovie', 1);
+    await started(box.sync);
+    await untilSecond(box.sync);
+    await first.reached;
+
+    const stopped = box.sync.cancel();
+    let begun = false;
+    const next = box.sync.start({ source: 'folders' }).then((outcome) => {
+      begun = true;
+      return outcome;
+    });
+    await nextLook();
+    expect(begun).toBe(false);
+    expect(box.sync.current()?.phase).toBe('cancelled');
+    first.release();
+    await stopped;
+
+    expect((await next).kind).toBe('started');
+    await untilFinished(box.sync);
+  });
 });
 
 describe('createSync: details skipped', () => {

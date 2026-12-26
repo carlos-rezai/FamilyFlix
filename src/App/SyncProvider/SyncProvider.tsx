@@ -10,6 +10,7 @@ import {
 import { useLocation, useNavigate } from 'react-router-dom';
 
 import {
+  cancelSync,
   fetchCurrentSync,
   fetchLastSync,
   startSync,
@@ -56,7 +57,7 @@ export function SyncProvider({ children }: SyncProviderProps) {
   const [current, setCurrent] = useState<CurrentSync | null>(null);
   const [last, setLast] = useState<CurrentSync | null>(null);
   const [loading, setLoading] = useState(true);
-  /** Bumped by every start, so a read from before it is stale. */
+  /** Bumped by every start and cancel, so a read from before it is stale. */
   const generation = useRef(0);
   /** Counts `readAgain`'s reads, and the newest of them drawn. */
   const reads = useRef(0);
@@ -152,6 +153,25 @@ export function SyncProvider({ children }: SyncProviderProps) {
     setCurrent(run);
   }, []);
 
+  const cancel = useCallback(async () => {
+    await cancelSync();
+    generation.current += 1;
+    const from = generation.current;
+    let run: CurrentSync | null;
+    try {
+      run = await fetchCurrentSync();
+    } catch {
+      // The run is still polled, and the next read finds it stopped.
+      return;
+    }
+    if (from !== generation.current) return;
+    setCurrent(run);
+    if (run?.phase === 'finished') {
+      generation.current += 1;
+      onFinish.current(run);
+    }
+  }, []);
+
   const readAgain = useCallback(async () => {
     const from = generation.current;
     reads.current += 1;
@@ -173,8 +193,8 @@ export function SyncProvider({ children }: SyncProviderProps) {
   }, []);
 
   const value = useMemo<SyncState>(
-    () => ({ current, last, loading, start, readAgain }),
-    [current, last, loading, start, readAgain]
+    () => ({ current, last, loading, start, cancel, readAgain }),
+    [current, last, loading, start, cancel, readAgain]
   );
 
   return <SyncContext.Provider value={value}>{children}</SyncContext.Provider>;

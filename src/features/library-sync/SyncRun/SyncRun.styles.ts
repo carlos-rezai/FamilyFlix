@@ -127,7 +127,7 @@ export const RunningNote = styled.div`
   color: ${({ theme }) => theme.colors.textFaint};
 `;
 
-/** The row under the running card: that the screen can be left. */
+/** The row under the running card: _Cancel_, and that it can be left. */
 export const LeaveRow = styled.div`
   display: flex;
   align-items: center;
@@ -136,6 +136,44 @@ export const LeaveRow = styled.div`
   font-family: ${({ theme }) => theme.fonts.sans};
   font-size: 13px;
   color: ${({ theme }) => theme.colors.textFaint};
+`;
+
+/** Why a _Cancel_ or a start was refused, under its button. */
+export const Refusal = styled.p`
+  margin: 8px 0 0;
+  font-family: ${({ theme }) => theme.fonts.sans};
+  font-size: 13px;
+  color: ${({ theme }) => theme.colors.danger};
+`;
+
+/** The cancelled card. */
+export const CancelledCard = styled.div`
+  padding: ${({ theme }) => theme.layout.cardPadResult};
+  background: ${({ theme }) => theme.colors.surface};
+  border: 1px solid ${({ theme }) => theme.colors.borderSoft};
+  border-radius: ${({ theme }) => theme.radius.md};
+`;
+
+export const CancelledHeadline = styled.div`
+  margin-bottom: 6px;
+  font-family: ${({ theme }) => theme.fonts.serif};
+  font-size: 26px;
+  font-weight: 600;
+  color: ${({ theme }) => theme.colors.text};
+`;
+
+export const CancelledLine = styled.div`
+  max-width: 520px;
+  font-family: ${({ theme }) => theme.fonts.sans};
+  font-size: 15px;
+  line-height: 1.5;
+  color: ${({ theme }) => theme.colors.textDim};
+`;
+
+export const CancelledActions = styled.div`
+  display: flex;
+  gap: 12px;
+  margin-top: 20px;
 `;
 
 /** The done card: the tick beside what the run came to. */

@@ -18,6 +18,22 @@ export const fetchCurrentSync = () => readRun(`${SYNC_ENDPOINT}/current`);
 export const fetchLastSync = () => readRun(`${SYNC_ENDPOINT}/last`);
 
 /**
+ * Cancel the live sync, resolving once it has stopped, and with none live as
+ * well. A refusal rejects with an `Error` whose message is the sentence to
+ * draw.
+ */
+export async function cancelSync(): Promise<void> {
+  const response = await fetch(`${SYNC_ENDPOINT}/current/cancel`, {
+    method: 'POST',
+  });
+  if (!response.ok) {
+    throw new Error(
+      (await refusalSentence(response)) ?? 'Could not cancel the sync.'
+    );
+  }
+}
+
+/**
  * Start a **Library sync** and resolve its first snapshot. A refusal rejects
  * with an `Error` whose message is the sentence to draw.
  */

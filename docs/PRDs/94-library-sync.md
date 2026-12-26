@@ -196,6 +196,7 @@ Cases the log doesn't rule on, or that the code makes awkward:
 - **A TMDB match is settled from what the Last sync stored**, not from an enrichment run in memory, so it works after a restart. One whose title has been deleted only drops its row.
 - **A found path is checked against the folders listed now**, not those of the run that filed it.
 - **A folder's sheet hash is recorded with its stamp.** Kept until the end as today, a cancelled run would leave a folder stamped and its sheet still Foreign.
+- **A folder whose own sheet raised a `differs` still unsettled as its last title settles is neither stamped nor has its hash recorded until the run finishes**, its details included, so a run cancelled after it leaves the sheet Foreign and untouched, and the next sync raises the difference again.
 - **`detailsSkipped` is set as a run starts**, for the line in the future tense, and is `null` on a finished run that had no details due.
 - **A title added from the review** (a Resolve, _Import as_) gets no details: its run is over. It stands under _No details_, for **Fetch details**.
 - **A spreadsheet import counts as the last sync** in the status line, since it reads every folder too, and it files `loose`, `off-layout` and `missing` Problems as a sync does, in its one section.

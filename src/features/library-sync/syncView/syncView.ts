@@ -115,6 +115,15 @@ export function statusLine(
     : `Last synced ${spellWhen(new Date(finishedAt), now)}`;
 }
 
+/** What the cancelled face says was kept, and what to press. */
+export function cancelledLine({
+  cancelledIn,
+}: Pick<CurrentSync, 'cancelledIn'>): string {
+  return cancelledIn === 'second'
+    ? 'The new titles are in your library, some without their details. Fetch them from Manage library.'
+    : 'The folders checked so far were kept. Press Sync library to start again.';
+}
+
 /** What the done face prints. */
 export interface DoneView {
   headline: string;

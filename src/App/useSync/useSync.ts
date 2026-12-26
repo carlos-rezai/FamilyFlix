@@ -16,6 +16,12 @@ export interface SyncState {
    */
   start: (from: StartSync) => Promise<void>;
   /**
+   * Cancel the live sync and hold the run as the server then has it: mostly
+   * `cancelled`, `finished` when it ended first. Rejects with an `Error` whose
+   * message is the sentence to draw.
+   */
+  cancel: () => Promise<void>;
+  /**
    * Read both runs again, after a press on a **Problem**, and answer what puts
    * them on screen, so a row's loader can run its time first. A read that
    * fails, or that a newer one has overtaken, puts nothing there. Never rejects.

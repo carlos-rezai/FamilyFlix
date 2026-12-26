@@ -74,7 +74,10 @@ export interface Sync {
    * the background. A run waiting in the old review is let go.
    */
   start(from: StartSync): Promise<StartSyncOutcome>;
-  /** The **Current sync**, live or finished, or `null` when there is none. */
+  /**
+   * The **Current sync**, live, finished or cancelled, or `null` when there is
+   * none. A cancelled one stays until the next start, and is never kept.
+   */
   current(): CurrentSync | null;
   /**
    * The **Last sync**: the last one that finished, whichever start of
@@ -84,8 +87,8 @@ export interface Sync {
   /** Whether a run is live, a Folder scan's or an import's included. */
   running(): boolean;
   /**
-   * Stop the live sync: it is gone at once, every title already added kept,
-   * and the promise resolves once the title in flight is rolled back. With
+   * Stop the live sync: it is `cancelled` at once, every title already added
+   * kept, and the promise resolves once the title in flight has stopped. With
    * none live, only a match being saved is stopped, its Problem kept.
    */
   cancel(): Promise<void>;
@@ -260,7 +263,10 @@ const freshSync = ({ source }: StartSync): CurrentSync => ({
 export function createSync({ storage, importer, enrichment }: SyncDeps): Sync {
   let current: CurrentSync | null = null;
   let last: KeptSync | null = keptIn(storage);
-  /** The second stage at work: a cancel waits for its title to stop. */
+  /**
+   * The second stage at work, which never rejects: a cancel waits for its
+   * title to stop, and so does a start after one.
+   */
   let fetching: Promise<unknown> | null = null;
 
   /** Write the **Last sync** as it stands; one replaced meanwhile is not. */
@@ -281,12 +287,28 @@ export function createSync({ storage, importer, enrichment }: SyncDeps): Sync {
     return last;
   }
 
+  /** Whether the run still goes on: neither over nor replaced. */
+  const going = (run: CurrentSync): boolean =>
+    current === run && isLiveSync(run);
+
+  /** The run stops where it is, until the next start; one over stays so. */
+  function stop(run: CurrentSync): void {
+    if (run.phase !== 'first' && run.phase !== 'second') {
+      return;
+    }
+    run.cancelledIn = run.phase;
+    run.phase = 'cancelled';
+    run.currentItem = '';
+    run.folderId = null;
+  }
+
   /** The run ends here, and becomes the **Last sync**. */
   function finish(
     run: CurrentSync,
-    filed: FiledProblems,
+    { filed, recordDiffering }: ScanEnd,
     why: DetailsSkipped | null
   ): void {
+    recordDiffering();
     run.phase = 'finished';
     run.finishedAt = new Date().toISOString();
     run.currentItem = '';
@@ -301,20 +323,20 @@ export function createSync({ storage, importer, enrichment }: SyncDeps): Sync {
    */
   async function fetchDetails(
     run: CurrentSync,
-    { added, filed }: ScanEnd,
+    end: ScanEnd,
     probed: Promise<DetailsSkipped | null>
   ): Promise<void> {
-    const due = enrichment.withGaps(added);
+    const due = enrichment.withGaps(end.added);
     if (due.length === 0) {
-      finish(run, filed, null);
+      finish(run, end, null);
       return;
     }
     const why = await probed;
-    if (current !== run) {
+    if (!going(run)) {
       return;
     }
     if (why !== null) {
-      finish(run, filed, why);
+      finish(run, end, why);
       return;
     }
     run.phase = 'second';
@@ -323,12 +345,13 @@ export function createSync({ storage, importer, enrichment }: SyncDeps): Sync {
     const filled = enrichment.fillGaps(
       due,
       (title, done) => {
+        if (!going(run)) return;
         run.currentItem = title;
         run.done = done;
       },
       (about, decision) => {
         // It disagrees with nothing, so it raises no `conflict`.
-        if (decision.kind === 'conflict') return;
+        if (decision.kind === 'conflict' || !going(run)) return;
         run.problems.push(
           matchProblem(
             problemIdOf('match', about.id),
@@ -340,13 +363,13 @@ export function createSync({ storage, importer, enrichment }: SyncDeps): Sync {
         run.raised += 1;
       }
     );
-    fetching = filled;
+    fetching = filled.catch(() => undefined);
     const stopped = await filled;
-    if (current === run) {
+    if (going(run)) {
       if (stopped === null) {
         run.done = due.length;
       }
-      finish(run, filed, stopped);
+      finish(run, end, stopped);
     }
   }
 
@@ -468,6 +491,12 @@ export function createSync({ storage, importer, enrichment }: SyncDeps): Sync {
       if (isLiveSync(current)) {
         return { kind: 'busy' };
       }
+      // One just cancelled may still be saving a title's details; the importer
+      // waits for its own rollback.
+      await fetching;
+      if (isLiveSync(current)) {
+        return { kind: 'busy' };
+      }
 
       const run = freshSync(from);
       const first = copyOf(run);
@@ -499,7 +528,7 @@ export function createSync({ storage, importer, enrichment }: SyncDeps): Sync {
           },
           ended: (end) => {
             if (end === null) {
-              current = null;
+              stop(run);
               return;
             }
             run.currentItem = '';
@@ -510,8 +539,8 @@ export function createSync({ storage, importer, enrichment }: SyncDeps): Sync {
             // Its own list: the second stage adds to it.
             run.problems = [...end.problems];
             fetchDetails(run, end, probed).catch(() => {
-              if (current === run && isLiveSync(run)) {
-                finish(run, end.filed, null);
+              if (going(run)) {
+                finish(run, end, null);
               }
             });
           },
@@ -539,11 +568,12 @@ export function createSync({ storage, importer, enrichment }: SyncDeps): Sync {
     cancel: async () => {
       // Live or not: a match of the review may be being saved.
       enrichment.cancel();
-      if (!isLiveSync(current)) {
-        return;
+      if (current !== null && isLiveSync(current)) {
+        stop(current);
+        await importer.cancel();
       }
-      current = null;
-      await importer.cancel();
+      // Waited for even when an earlier cancel stopped it: an **Ordered
+      // shutdown** closes the database next.
       await fetching;
     },
 

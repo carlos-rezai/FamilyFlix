@@ -6,9 +6,11 @@ import { Button, CheckIcon, ProgressBar } from '@/primitives';
 import { useGoBack } from '@/hooks/useGoBack/useGoBack';
 import type { CurrentSync } from '@/types';
 import { isLiveSync } from '@/utils/isLiveSync/isLiveSync';
+import { useRefusable } from '../useRefusable/useRefusable';
 import { useNow } from '../useNow/useNow';
 import { SyncReview } from '../SyncReview/SyncReview';
 import {
+  cancelledLine,
   doneView,
   offersKey,
   runningNote,
@@ -17,6 +19,10 @@ import {
 } from '../syncView/syncView';
 import {
   Actions,
+  CancelledActions,
+  CancelledCard,
+  CancelledHeadline,
+  CancelledLine,
   CurrentItem,
   DoneCard,
   DoneHeadline,
@@ -27,6 +33,7 @@ import {
   LeaveRow,
   Note,
   NoteAction,
+  Refusal,
   RunningCard,
   RunningHeadline,
   RunningNote,
@@ -42,11 +49,13 @@ import {
 const SETTINGS_PATH = '/settings';
 
 /**
- * The run's screen, from `feat.SyncRun.dc.html`, in its running, done and
- * review faces, the review for a run that raised **Problems**: the **Current sync**, else the **Last sync**, and with neither it
- * gives way to Settings. The run belongs to the app, so Back only leaves it.
+ * The run's screen, from `feat.SyncRun.dc.html`, in its running,
+ * cancelled, done and review faces, the review for a run that raised
+ * **Problems**: the **Current sync**, else the **Last sync**, and with neither
+ * it gives way to Settings. The run belongs to the app, so Back only leaves it.
  *
- * _Cancel_ is not drawn: nothing cancels a sync here yet.
+ * Settings' **Attention count** opens the Last sync's review over a cancelled
+ * run; any other way in draws the cancelled face until the next start.
  */
 export function SyncRun() {
   const { current, last, loading } = useSync();
@@ -54,16 +63,20 @@ export function SyncRun() {
   const { state } = useLocation();
   const stepBack = useGoBack(SETTINGS_PATH);
 
+  const opened = state as { fromSettings?: boolean; review?: boolean } | null;
+
   /** One step back when Settings opened this, so its own Back stays whole. */
   const goSettings = () => {
-    if ((state as { fromSettings?: boolean } | null)?.fromSettings === true) {
+    if (opened?.fromSettings === true) {
       stepBack();
       return;
     }
     navigate(SETTINGS_PATH, { replace: true });
   };
 
-  const run = current ?? last;
+  const overCancelled =
+    opened?.review === true && current?.phase === 'cancelled' && last !== null;
+  const run = overCancelled ? last : (current ?? last);
   if (run === null) {
     return loading ? null : <Navigate to={SETTINGS_PATH} replace />;
   }
@@ -79,6 +92,8 @@ export function SyncRun() {
       />
       {isLiveSync(run) ? (
         <Running run={run} />
+      ) : run.phase === 'cancelled' ? (
+        <Cancelled run={run} onBack={goSettings} />
       ) : (
         <Ended
           run={run}
@@ -91,10 +106,12 @@ export function SyncRun() {
   );
 }
 
-/** The running face: how far the run has got, and for how long. */
+/** The running face: how far the run has got, for how long, and _Cancel_. */
 function Running({ run }: { run: CurrentSync }) {
   const view = runningView(run, useNow());
   const note = runningNote(run);
+  const { cancel } = useSync();
+  const { phase, refusal, press } = useRefusable();
   return (
     <>
       <RunningCard>
@@ -125,7 +142,44 @@ function Running({ run }: { run: CurrentSync }) {
         </ItemRow>
         {note === null ? null : <RunningNote>{note}</RunningNote>}
       </RunningCard>
-      <LeaveRow>You can leave this screen. The sync keeps going.</LeaveRow>
+      <LeaveRow>
+        <Button
+          label="Cancel"
+          variant="secondary"
+          busy={phase}
+          onClick={() => press(cancel)}
+        />
+        <span>You can leave this screen. The sync keeps going.</span>
+      </LeaveRow>
+      {refusal === null ? null : <Refusal role="alert">{refusal}</Refusal>}
+    </>
+  );
+}
+
+interface CancelledProps {
+  run: CurrentSync;
+  onBack: () => void;
+}
+
+/** The cancelled face: what was kept, and starting again where it stands. */
+function Cancelled({ run, onBack }: CancelledProps) {
+  const { start } = useSync();
+  const { phase, refusal, press } = useRefusable();
+  return (
+    <>
+      <CancelledCard role="status">
+        <CancelledHeadline>Sync cancelled</CancelledHeadline>
+        <CancelledLine>{cancelledLine(run)}</CancelledLine>
+      </CancelledCard>
+      <CancelledActions>
+        <Button
+          label="Sync library"
+          busy={phase}
+          onClick={() => press(() => start({ source: 'folders' }))}
+        />
+        <Button label="Back to Settings" variant="secondary" onClick={onBack} />
+      </CancelledActions>
+      {refusal === null ? null : <Refusal role="alert">{refusal}</Refusal>}
     </>
   );
 }

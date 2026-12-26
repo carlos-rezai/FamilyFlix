@@ -3165,6 +3165,17 @@ export function createApiRouter(
     res.json(sync.current());
   });
 
+  // _Cancel_: `204` once the title in flight has stopped, and with no run to
+  // stop as well, since the state asked for is so.
+  router.post('/sync/current/cancel', async (_req: Request, res: Response) => {
+    try {
+      await sync.cancel();
+      res.status(204).end();
+    } catch {
+      res.status(500).json({ error: 'Could not cancel the sync. Try again.' });
+    }
+  });
+
   router.get('/sync/last', (_req: Request, res: Response) => {
     res.json(sync.last());
   });

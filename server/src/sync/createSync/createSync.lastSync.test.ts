@@ -39,6 +39,7 @@ import {
   type LibrarySheet,
 } from '../../import-export/createLibrarySheet/createLibrarySheet';
 import { createSqliteStorage, type LibraryStorage } from '../../library';
+import { sheetHashOf } from '../../import-export/sheetHashOf/sheetHashOf';
 import { createMedia, type Media } from '../../media/createMedia/createMedia';
 import { createPlayback } from '../../playback/createPlayback/createPlayback';
 import { orderedShutdown } from '../../shell/orderedShutdown/orderedShutdown';
@@ -515,6 +516,68 @@ describe('createSync: a run that never finished', () => {
     expect(stamps.get(through.id)).not.toBeNull();
     expect(stamps.get(cut.id)).toBeNull();
   });
+});
+
+describe('createSync: a run cancelled after a folder whose sheet differs', () => {
+  it.each([
+    ['in a later folder', 'first'],
+    ['fetching details, the folders through', 'second'],
+  ] as const)(
+    'leaves the sheet as another PC wrote it, and the next sync asks again: %s',
+    async (_where, stage) => {
+      const copy = heldCopy('poster.png');
+      const world = freshWorld(stage === 'first' ? copy.seam : undefined);
+      const folder = listFolder(world);
+      putFilm(folder.path, 'Heat (1995)');
+      await syncOnce(world.sync);
+      await directorsDiffer(world, folder, ['Heat']);
+      const theirs = readFileSync(sheetOf(folder));
+      // The folder's last title, which would stamp it but for the difference.
+      putFilm(folder.path, 'Ronin (1998)');
+      const later = listFolder(world, 'Later');
+      putPostered(later.path, 'Sundial (1977)');
+      const recordOf = ({ id }: { id: string }) => ({
+        scannedAt: world.storage.libraryFolders().find((at) => at.id === id)
+          ?.scannedAt,
+        hash: world.storage.sheetHash(id),
+      });
+      const before = recordOf(folder);
+      expect(before.hash).not.toBe(sheetHashOf(theirs));
+      world.storage.setTmdbKey(TMDB_KEY);
+      const hold = stage === 'first' ? copy : world.tmdb.hold('searchMovie');
+      await world.sync.start({ source: 'folders' });
+      await hold.reached;
+      expect(filmsOf(world)).toContain('Ronin');
+      expect(recordOf(folder)).toEqual(before);
+
+      const cancelled = world.sync.cancel();
+      hold.release();
+      await cancelled;
+      expect(world.sync.current()).toMatchObject({
+        phase: 'cancelled',
+        cancelledIn: stage,
+      });
+      // Touched again too, so the writer has every reason to write it.
+      world.storage.setFavorite(filmNamed(world, 'Heat').id, true);
+      await world.writer.flush();
+
+      expect(readFileSync(sheetOf(folder)).equals(theirs)).toBe(true);
+      expect(recordOf(folder)).toEqual(before);
+      // Only the folder that differs waits for the run's end.
+      expect(recordOf(later).scannedAt === null).toBe(stage === 'first');
+
+      const next = await syncOnce(world.sync);
+
+      expect(next.problems).toContainEqual(
+        expect.objectContaining({
+          kind: 'differs',
+          movieId: filmNamed(world, 'Heat').id,
+        })
+      );
+      expect(recordOf(folder).hash).toBe(sheetHashOf(theirs));
+      expect(recordOf(folder).scannedAt).not.toBe(before.scannedAt);
+    }
+  );
 });
 
 describe('createSync: the presses on a Last sync the importer never ran', () => {
