@@ -1,4 +1,5 @@
 import nx from '@nx/eslint-plugin';
+import { pageLayout } from './eslint-rules/pageLayout/pageLayout.ts';
 
 export default [
   ...nx.configs['flat/base'],
@@ -14,6 +15,8 @@ export default [
       // vendored `support.js` is the only thing in the repo `eslint .` has ever
       // failed on, and correcting it would edit the visual source of truth.
       'docs/handoff',
+      // The packaged app: built files, thousands of errors between them.
+      'release',
     ],
   },
   {
@@ -35,5 +38,10 @@ export default [
     files: ['**/*.ts', '**/*.tsx', '**/*.js', '**/*.jsx'],
     // Override or add rules here
     rules: {},
+  },
+  {
+    files: ['**/*.ts', '**/*.tsx'],
+    plugins: { familyflix: { rules: { 'page-layout': pageLayout } } },
+    rules: { 'familyflix/page-layout': 'error' },
   },
 ];

@@ -303,6 +303,9 @@ async function linkAndScan(api: Api): Promise<void> {
   );
 }
 
+/** Settles nothing: what the Sync wrote stays pending. */
+const leftPending = (): Promise<void> => Promise.resolve();
+
 /**
  * The original library: linked and scanned, Synced, Tidewater's Decision
  * picked, the Sync closed and everything pending written. Answers the Sync's
@@ -699,7 +702,7 @@ describe('POST /api/reset round trip: the reset writes what is pending first', (
 
   it('leaves the pick’s art in its Title folder when nothing was flushed', async () => {
     const api = freshApi();
-    await originalLibrary(api, async () => {});
+    await originalLibrary(api, leftPending);
 
     await resetAndRebuild(api);
 
@@ -713,7 +716,7 @@ describe('POST /api/reset round trip: the reset writes what is pending first', (
 
   it('leaves the pick’s TMDB cells in the Library sheet when nothing was flushed', async () => {
     const api = freshApi();
-    await originalLibrary(api, async () => {});
+    await originalLibrary(api, leftPending);
 
     await resetAndRebuild(api);
 
@@ -725,7 +728,7 @@ describe('POST /api/reset round trip: the reset writes what is pending first', (
 
   it('brings the pick’s poster and Season poster back when nothing was flushed', async () => {
     const api = freshApi();
-    await originalLibrary(api, async () => {});
+    await originalLibrary(api, leftPending);
 
     await resetAndRebuild(api);
 
@@ -739,7 +742,7 @@ describe('POST /api/reset round trip: the reset writes what is pending first', (
 
   it('writes nothing pending when it refuses over a running Sync', async () => {
     const api = freshApi();
-    await originalLibrary(api, async () => {});
+    await originalLibrary(api, leftPending);
     const dieHard = api.storage
       .listMovies({ sort: 'a-z' })
       .find((movie) => movie.title === 'Die Hard');

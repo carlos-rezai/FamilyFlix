@@ -22,6 +22,7 @@
     "build": "nx build",
     "test": "nx test",
     "typecheck": "tsc -b tsconfig.json",
+    "lint": "node node_modules/eslint/bin/eslint.js .",
     "db:seed-series": "tsx server/src/db/seriesSeed/seriesSeed.ts",
     "e2e": "node e2e/scripts/runE2e.mjs",
     "prepare": "husky"

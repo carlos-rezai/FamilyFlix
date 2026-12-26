@@ -59,6 +59,9 @@ jobs:
       - name: Typecheck
         run: node node_modules/typescript/bin/tsc -b tsconfig.json
 
+      - name: Lint
+        run: node node_modules/eslint/bin/eslint.js .
+
       # The end-to-end harness's own units run the bundled FFmpeg. Packaging
       # finds it already fetched.
       - name: Fetch FFmpeg

@@ -491,7 +491,7 @@ describe('EnrichmentReview — Skip all beside a chosen kind', () => {
 
     const { getByRole } = render(
       <ThemeProvider theme={theme}>
-        <Button label="Skip all" variant="ghost" size="md" onClick={() => {}} />
+        <Button label="Skip all" variant="ghost" size="md" onClick={vi.fn()} />
       </ThemeProvider>,
       { container: document.body.appendChild(document.createElement('div')) }
     );

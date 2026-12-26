@@ -1,3 +1,7 @@
 {
-  "*": "node node_modules/prettier/bin/prettier.cjs --ignore-unknown --write"
+  "*.{ts,tsx,cts,mts,js,jsx,cjs,mjs}": [
+    "node node_modules/eslint/bin/eslint.js",
+    "node node_modules/prettier/bin/prettier.cjs --ignore-unknown --write"
+  ],
+  "!(*.{ts,tsx,cts,mts,js,jsx,cjs,mjs})": "node node_modules/prettier/bin/prettier.cjs --ignore-unknown --write"
 }

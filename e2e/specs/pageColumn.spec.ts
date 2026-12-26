@@ -25,7 +25,9 @@ async function resize(
     shell.setContentSize(1400, to);
   }, height);
   await expect
-    .poll(() => window.evaluate(() => [innerWidth, innerHeight]))
+    .poll(() =>
+      window.evaluate(() => [globalThis.innerWidth, globalThis.innerHeight])
+    )
     .toEqual([1400, height]);
 }
 
