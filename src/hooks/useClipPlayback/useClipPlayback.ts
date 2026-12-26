@@ -14,8 +14,6 @@ const SEEN_RATIO = 0.15;
 
 export interface ClipPlayback {
   videoRef: RefObject<HTMLVideoElement | null>;
-  /** The page's first screenful, which scrolls away under a pinned backdrop. */
-  markerRef: RefObject<HTMLDivElement | null>;
   /** `waiting` until it plays, `settled` after its second end. */
   phase: 'waiting' | 'shown' | 'settled';
   onPlaying: () => void;
@@ -29,12 +27,14 @@ export interface ClipPlayback {
  * frame; a pause is no play. One that comes due unseen waits, and is shown
  * only once it plays in sight.
  *
- * Both elements are read once, as the caller mounts: a caller that draws
- * another clip mounts afresh for it.
+ * The video is read once, as the caller mounts: a caller that draws another
+ * clip mounts afresh for it.
+ *
+ * @param marker The page's first screenful, which scrolls away with the page
+ *   while a pinned backdrop stays.
  */
-export function useClipPlayback(): ClipPlayback {
+export function useClipPlayback(marker: Element): ClipPlayback {
   const videoRef = useRef<HTMLVideoElement>(null);
-  const markerRef = useRef<HTMLDivElement>(null);
   const ends = useRef(0);
   // Out of view until the observer answers, a frame after it is asked.
   const inView = useRef(false);
@@ -56,10 +56,6 @@ export function useClipPlayback(): ClipPlayback {
   }, []);
 
   useEffect(() => {
-    const marker = markerRef.current;
-    if (marker === null) {
-      return undefined;
-    }
     const observer = new IntersectionObserver(
       (entries) => {
         inView.current =
@@ -75,7 +71,7 @@ export function useClipPlayback(): ClipPlayback {
       observer.disconnect();
       document.removeEventListener('visibilitychange', follow);
     };
-  }, [follow]);
+  }, [marker, follow]);
 
   const onPlaying = useCallback(() => {
     // One already on its way when the clip was paused shows nothing.
@@ -93,5 +89,5 @@ export function useClipPlayback(): ClipPlayback {
     }
   }, [follow]);
 
-  return { videoRef, markerRef, phase, onPlaying, onEnded };
+  return { videoRef, phase, onPlaying, onEnded };
 }

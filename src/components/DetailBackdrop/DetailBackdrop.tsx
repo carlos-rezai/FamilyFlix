@@ -1,4 +1,4 @@
-import { useImperativeHandle, useState } from 'react';
+import { useState } from 'react';
 
 import { useClipPlayback } from '@/hooks/useClipPlayback/useClipPlayback';
 import { Artwork } from '@/primitives';
@@ -16,11 +16,10 @@ export interface DetailBackdropProps {
 
 /**
  * The clip, drawn as `useClipPlayback` answers. The hook watches the marker,
- * which lies outside the pinned layer this is in, so it is handed over.
+ * which lies outside the pinned layer this is in.
  */
 function ClipLayer({ url, marker }: { url: string; marker: HTMLDivElement }) {
-  const { videoRef, markerRef, phase, onPlaying, onEnded } = useClipPlayback();
-  useImperativeHandle(markerRef, () => marker, [marker]);
+  const { videoRef, phase, onPlaying, onEnded } = useClipPlayback(marker);
 
   return (
     <Clip

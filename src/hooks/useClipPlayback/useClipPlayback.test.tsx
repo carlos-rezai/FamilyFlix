@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { describe, it, expect } from 'vitest';
 import { act, fireEvent, render } from '@testing-library/react';
 
@@ -13,18 +14,26 @@ import { stubWindowHidden } from '@/test-support/stubWindowHidden/stubWindowHidd
  * the phase it answers and what it does to the video.
  */
 
-/** The smallest page there is: the marker, and the video under the hook. */
+/** The video under the hook. */
+function Clip({ marker }: { marker: Element }) {
+  const { videoRef, phase, onPlaying, onEnded } = useClipPlayback(marker);
+  return (
+    <video
+      ref={videoRef}
+      data-phase={phase}
+      onPlaying={onPlaying}
+      onEnded={onEnded}
+    />
+  );
+}
+
+/** The smallest page there is: the marker, and the clip once there is one. */
 function Page() {
-  const { videoRef, markerRef, phase, onPlaying, onEnded } = useClipPlayback();
+  const [marker, setMarker] = useState<Element | null>(null);
   return (
     <>
-      <div ref={markerRef} />
-      <video
-        ref={videoRef}
-        data-phase={phase}
-        onPlaying={onPlaying}
-        onEnded={onEnded}
-      />
+      <div ref={setMarker} />
+      {marker === null ? null : <Clip marker={marker} />}
     </>
   );
 }
