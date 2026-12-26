@@ -10,7 +10,7 @@ import {
 } from 'react';
 
 import { Snackbar } from '@/components';
-import { motion } from '@/tokens';
+import { EXIT_MS } from '@/hooks/useExit/useExit';
 import { prefersReducedMotion } from '@/utils';
 import {
   SnackbarContext,
@@ -22,9 +22,6 @@ import { Slot, Stack } from './SnackbarProvider.styles';
 
 /** How long a notice stays before the stack takes it off on its own. */
 const NOTICE_LIFETIME_MS = 5_000;
-
-/** How long an **Exit** is drawn: the exit animations' own time. */
-const HOLD = parseFloat(motion.durFast);
 
 /** A notice in the queue, under the id `notify` answered for it. */
 interface QueuedNotice {
@@ -103,7 +100,7 @@ export function SnackbarProvider({ children }: SnackbarProviderProps) {
         queued.id === id ? { ...queued, leaving: true } : queued
       )
     );
-    timers.current.set(id, setTimeout(drop, HOLD));
+    timers.current.set(id, setTimeout(drop, EXIT_MS));
     return true;
   }, []);
 

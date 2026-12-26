@@ -4,7 +4,7 @@ import { motion } from '@/tokens';
 import { prefersReducedMotion } from '@/utils';
 
 /** How long an **Exit** is drawn: the exit animations' own time. */
-const HOLD = parseFloat(motion.durFast);
+export const EXIT_MS = parseFloat(motion.durFast);
 
 export interface Exit<T> {
   /** What to draw: the value, or the last one while it leaves. */
@@ -45,7 +45,7 @@ export function useExit<T>(value: T | null): Exit<T> {
     const timer = setTimeout(() => {
       last.current = null;
       redraw();
-    }, HOLD);
+    }, EXIT_MS);
 
     return () => clearTimeout(timer);
   }, [present]);
