@@ -15,7 +15,7 @@ import {
 
 import { useExit } from '@/hooks/useExit/useExit';
 import { CheckIcon } from '@/primitives';
-import { swallowNextClick } from '@/utils';
+import { pictureProps, swallowNextClick } from '@/utils';
 import {
   Slot,
   Panel,
@@ -433,8 +433,7 @@ export function Menu({
             role="menu"
             $align={shown.align}
             $leaving={leaving}
-            inert={leaving || undefined}
-            aria-hidden={leaving ? 'true' : undefined}
+            {...pictureProps(leaving)}
             onKeyDown={onPanelKeyDown}
           >
             {/* Each row is told where it sits, which is all it needs in order

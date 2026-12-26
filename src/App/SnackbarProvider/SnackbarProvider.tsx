@@ -11,7 +11,7 @@ import {
 
 import { Snackbar } from '@/components';
 import { EXIT_MS } from '@/hooks/useExit/useExit';
-import { prefersReducedMotion } from '@/utils';
+import { pictureProps, prefersReducedMotion } from '@/utils';
 import {
   SnackbarContext,
   type SnackbarApi,
@@ -165,11 +165,7 @@ export function SnackbarProvider({ children }: SnackbarProviderProps) {
       <Stack ref={stackRef} $framed={framed}>
         {queue.map(
           ({ id, leaving, notice: { variant, title, message, action } }) => (
-            <Slot
-              key={id}
-              inert={leaving || undefined}
-              aria-hidden={leaving ? 'true' : undefined}
-            >
+            <Slot key={id} {...pictureProps(leaving)}>
               <Snackbar
                 variant={variant}
                 title={title}

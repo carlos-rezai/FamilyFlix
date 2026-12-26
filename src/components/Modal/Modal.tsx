@@ -10,6 +10,7 @@ import {
 import { createPortal } from 'react-dom';
 
 import { useExit } from '@/hooks/useExit/useExit';
+import { pictureProps } from '@/utils';
 import {
   Scrim,
   Card,
@@ -257,8 +258,7 @@ export function Modal(props: ModalProps) {
       key={opening}
       $size={size}
       $leaving={leaving}
-      inert={leaving || undefined}
-      aria-hidden={leaving ? 'true' : undefined}
+      {...pictureProps(leaving)}
       onClick={onScrimClick}
     >
       <Card

@@ -35,6 +35,7 @@ export {
   prefersReducedMotion,
   REDUCED_MOTION_QUERY,
 } from './prefersReducedMotion/prefersReducedMotion';
+export { pictureProps } from './pictureProps/pictureProps';
 export { openOnKey } from './openOnKey/openOnKey';
 export { stopActivationKey } from './stopActivationKey/stopActivationKey';
 export { stopHeldKey } from './stopHeldKey/stopHeldKey';
