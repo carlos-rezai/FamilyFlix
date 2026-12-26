@@ -11,6 +11,53 @@ Newest entry first.
 
 ---
 
+## 2026-12-26: Motion, the refactor (issue 909)
+
+Every commit of `docs/refactor-plans/93-motion-refactor.md`. This is the
+initiative's closing round: step 75 is ✅ and issue 898 is done. **16623 tests
+pass across 1239 files** (one skipped), against 16599 across 1231 at the build's
+end: the 24 are the eight new units' own and one claim on `rowCard`.
+`tsc -b --force` is clean and `npm run e2e` passes its fifteen tests. A
+household sees no change.
+
+### What each commit changed
+
+- **The Exit** (`1da40e1b` to `c4b08597`). The hold is `EXIT_MS`, exported by
+  `useExit`; the way out is `styles/exitAnimation`; `pictureProps` and
+  `releaseFocus` are utils; and `useStillDrawn` is what a row or the player's
+  controls ask to stay raised over a closing menu. The exit suites passed
+  unedited.
+- **The fragments** (`6eda94d3`, `fef5c355`). `cardStill` is the frame of a card in
+  an edit mode, and `rowCard` carries the keyboard outline itself.
+- **The clip** (`e37ec511`). `useClipPlayback(marker)` is given the element it
+  watches, and `DetailBackdrop` no longer fills a ref by hand.
+- **The suites** (`38229d42` to `a282580d`). `tickClock`, `stubReducedMotion`,
+  `animationOf` and `cardPicture` replace the copies. No claim was removed, and no
+  suite had to keep a copy of its own.
+- **The comments** (`96c9399b`) and **the documents** (`dac24df7`, and this entry).
+
+### What a later session should know
+
+- **How long an Exit is held is still open**, and is the maintainer's to judge by
+  eye: the walk saw its last frame or two lost. It is now one line, `EXIT_MS`, and
+  `useExit`'s suite, the only one that reads `durFast` for itself.
+- **The Season card's suite keeps its own reading of what zooms.** It claims that
+  nothing in the frame has any transform, which is more than `zoomedIn` asks.
+- **`tsc` does not report an unused import**, so neither does the commit gate; only
+  ESLint does, as a warning. One left by this round was found by reading the diff.
+- **Two of this round's full runs had one failure each**, in suites that passed
+  alone and in the next full run: `ffmpegComponent.spawn`, "below normal priority",
+  before anything was changed, and `SeasonEpisodes`, "brings a ring pressed by
+  mistake back", which gave up waiting for its notice.
+- **The parents' PC, a touch screen and a real film's clip are still unchecked**, and
+  are now a step of the release checklist.
+
+### Deliberately not changed
+
+Everything in the plan's _Considered and kept_ and _Out of Scope_.
+
+---
+
 ## 2026-12-26: Motion, the build and the walk (issues 899 to 908)
 
 Nine slices, `d9ee0c06` to `9632b8e6`, then this walk, which found one fault and

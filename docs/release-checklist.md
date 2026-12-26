@@ -338,8 +338,8 @@ electron/.ffmpeg/ffmpeg.exe -i release/smoke.mp4 -c:v libx265 -c:a copy release/
       PC**: scroll a long Genre page with the pointer over it, and it doesn't
       stutter; close dialogs, menus and messages, and none goes with a visible
       jump. In the player, the notices and the _Audio_ and _CC_ menus arrive
-      smoothly, and the menus leave as smoothly. So do the Busy overlay, the
-      Dialog loader and an error message, wherever one is met. Watch a real
+      smoothly, and the menus leave as smoothly. The Busy overlay, the Dialog
+      loader and an error message arrive smoothly, wherever met. Watch a real
       film's clip at the turn between its two plays: nothing jumps. On a touch
       screen, if there is one, a tapped card sinks and doesn't stay grown.
 
