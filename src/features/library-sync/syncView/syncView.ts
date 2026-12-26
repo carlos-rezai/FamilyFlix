@@ -107,15 +107,18 @@ export interface DoneView {
   offersLibrary: boolean;
 }
 
-/** The done face's words. */
+/**
+ * The done face's words, for a run that raised nothing; the review reads its
+ * `note` and `offersLibrary` too.
+ */
 export function doneView(run: CurrentSync): DoneView {
-  const { added, raised, foldersChecked, unreachable, detailsSkipped } = run;
+  const { added, foldersChecked, unreachable, detailsSkipped } = run;
   const notes = [
     detailsSkipped === null ? null : skippedNote(detailsSkipped, 'were'),
     unreachedNote(unreachable),
   ].filter((note) => note !== null);
   const checked = `Checked ${spellCount(foldersChecked, 'folder')}.`;
-  const nothing = added === 0 && raised === 0 && foldersChecked > 0;
+  const nothing = added === 0 && foldersChecked > 0;
   return {
     headline: syncHeadline(run),
     line: nothing ? `${checked} Nothing new or missing.` : checked,

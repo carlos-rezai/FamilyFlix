@@ -39,6 +39,7 @@ import {
 import {
   createImporter,
   type Importer,
+  type ReviewOutcome,
 } from '../../import-export/createImporter/createImporter';
 import type { LibraryStorage } from '../../library';
 import { createMedia, type Media } from '../../media/createMedia/createMedia';
@@ -1087,5 +1088,33 @@ describe('createSync: the presses on its Problems', () => {
     expect(titlesOf(box.storage)).toContain('Northwind');
     expect(askedFor(box.tmdb)).not.toContain('Northwind');
     expect(sync.current()).toMatchObject({ phase: 'finished', problems: [] });
+  });
+
+  it('keeps a Problem whose press is refused, and redraws one in its place', async () => {
+    const box = sandbox();
+    const { problem } = await missingAmelie(box);
+    const redrawn = { ...problem, id: 'p2', kind: 'no-video' as const };
+    const answers: ReviewOutcome[] = [
+      { kind: 'refused', error: 'That folder is no longer listed.' },
+      { kind: 'redrawn', problem: redrawn },
+    ];
+    const sync = createSync({
+      storage: box.storage,
+      importer: {
+        ...box.importer,
+        pick: async () => answers.shift() ?? { kind: 'not-found' },
+      },
+      enrichment: box.detailsOver(box.tmdb),
+    });
+    const [listed] = (await syncOnce(sync)).problems;
+
+    expect((await sync.pick(listed.id, 'E:\\Heat')).kind).toBe('refused');
+    expect(sync.current()?.problems).toEqual([listed]);
+
+    expect((await sync.pick(listed.id, 'E:\\Heat')).kind).toBe('redrawn');
+    expect(sync.current()?.problems).toEqual([redrawn]);
+    expect(await sync.pick(listed.id, 'E:\\Heat')).toEqual({
+      kind: 'not-found',
+    });
   });
 });

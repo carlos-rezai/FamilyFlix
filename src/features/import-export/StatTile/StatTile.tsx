@@ -9,6 +9,8 @@ export interface StatTileProps {
   label: ReactNode;
   /** Which ink the number takes, and which border the tile sits in. */
   tone: StatTone;
+  /** Whether the number is announced politely as it changes. */
+  live?: boolean;
 }
 
 /**
@@ -17,10 +19,12 @@ export interface StatTileProps {
  * surface. The tile knows nothing of the run — it draws a number, a label and
  * a tone.
  */
-export function StatTile({ value, label, tone }: StatTileProps) {
+export function StatTile({ value, label, tone, live = false }: StatTileProps) {
   return (
     <Tile $tone={tone}>
-      <Value $tone={tone}>{value.toLocaleString('en-US')}</Value>
+      <Value $tone={tone} aria-live={live ? 'polite' : undefined}>
+        {value.toLocaleString('en-US')}
+      </Value>
       <Label>{label}</Label>
     </Tile>
   );

@@ -25,13 +25,14 @@ export type WalkedTitle = FilmFolderScan | SeriesFolderScan;
 /**
  * What a walk of one **Library folder** answers: the **Title folders** read,
  * each **Layout warning**'s text, each **Off-layout folder** the walk turned
- * away, and the path of the sheet in the root's **Meta folder**, either name,
- * or `null`.
+ * away, each **Loose video**'s absolute path, and the path of the sheet in the
+ * root's **Meta folder**, either name, or `null`.
  */
 export interface LayoutWalk {
   titles: WalkedTitle[];
   warnings: string[];
   offLayout: OffLayoutFolder[];
+  loose: string[];
   sheet: string | null;
 }
 
@@ -143,7 +144,7 @@ async function sheetIn(root: string): Promise<string | null> {
  * name or its missing year. A folder left out of the layout (`empty`,
  * `mixed`) is one **Layout warning** and one `offLayout` entry, which the
  * importer files as an `off-layout` **Problem**; the root's loose videos one
- * line for the whole folder. Each **Doubled place** a Title folder's read
+ * line for the whole folder, and one `loose` entry each. Each **Doubled place** a Title folder's read
  * reports, a doubled season (`Death Note holds 2 Season 1 folders, Season 01
  * read`) among them, is one Layout warning too. `_meta/` and `Meta/`, an
  * **Export folder** (a folder holding either) and system folders pass in
@@ -194,16 +195,16 @@ export async function walkLibraryFolder(
     onFound(scan);
   }
 
-  const loose = entries.filter(
-    (entry) => entry.isFile() && isVideoFilename(entry.name)
-  ).length;
-  if (loose > 0) {
+  const loose = entries
+    .filter((entry) => entry.isFile() && isVideoFilename(entry.name))
+    .map((entry) => join(root, entry.name));
+  if (loose.length > 0) {
     warnings.push(
-      loose === 1
+      loose.length === 1
         ? `⚠ 1 video lies loose at the top of ${root}, left out`
-        : `⚠ ${loose} videos lie loose at the top of ${root}, left out`
+        : `⚠ ${loose.length} videos lie loose at the top of ${root}, left out`
     );
   }
 
-  return { titles, warnings, offLayout, sheet: await sheetIn(root) };
+  return { titles, warnings, offLayout, loose, sheet: await sheetIn(root) };
 }

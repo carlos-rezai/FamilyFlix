@@ -15,6 +15,12 @@ export interface SyncState {
    * message is the sentence to draw.
    */
   start: (from: StartSync) => Promise<void>;
+  /**
+   * Read both runs again, after a press on a **Problem**, and answer what puts
+   * them on screen, so a row's loader can run its time first. A read that
+   * fails, or that a newer one has overtaken, puts nothing there. Never rejects.
+   */
+  readAgain: () => Promise<() => void>;
 }
 
 /** Owned by the hook, so a consumer never pulls the provider in behind it. */

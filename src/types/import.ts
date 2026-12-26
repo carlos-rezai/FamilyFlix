@@ -109,6 +109,7 @@ export const PROBLEM_KINDS = [
   'failed',
   'unplaced',
   'off-layout',
+  'loose',
   'missing-meta',
   'differs',
   'missing',

@@ -6,6 +6,7 @@ import {
   dirname,
   extname,
   isAbsolute,
+  join,
   relative,
   resolve,
 } from 'node:path';
@@ -329,7 +330,9 @@ export interface Importer {
    */
   apply(id: string, choices: SheetChoices): boolean;
   /**
-   * _Take out of library_ on a `missing` **Problem**: the film's rows go,
+   * _Take out of library_ on a `missing` **Problem**: the disk is asked again,
+   * and a film whose video is back, or whose folder cannot be reached, is
+   * kept, only the Problem coming off. Otherwise the film's rows go,
    * then its **Media folder** best-effort, as the movie Delete does, but with
    * no **Left-out video** recorded, so a put-back file is imported by the next
    * scan; and the Problem comes off. `true` for having gone, also when the
@@ -348,8 +351,9 @@ export interface Importer {
    * to the folder instead, as {@link importGuessed}'s is, and takes the row's
    * **Sheet fills**; its **Sheet differences** redraw the row as `differs`.
    * It takes turns with the _Import as_ presses. `not-found` for an id that is not there, and
-   * when there is no run; `refused` for a folder that is not a candidate,
-   * before anything is copied.
+   * when there is no run; `refused`, before anything is copied, for a folder
+   * that is not a candidate or is under no Library folder listed now, and in
+   * Link for a video that is no longer there.
    */
   pick(id: string, folder: string): Promise<ReviewOutcome>;
   /**
@@ -361,7 +365,7 @@ export interface Importer {
    * and answers `imported` with nothing added. Presses at once take turns, so
    * the second of two folders finds what the first added. `not-found` for an
    * id that is not there, for a Problem that is not a `no-row`, and when there
-   * is no run.
+   * is no run; `refused` as {@link pick}'s are.
    */
   importGuessed(id: string): Promise<ReviewOutcome>;
   /**
@@ -446,6 +450,17 @@ const REASON = {
 const OFF_LAYOUT_REASON: Record<LeftOutReason, string> = {
   empty: 'Holds no video or Season folder.',
   mixed: 'Holds loose videos and Season folders.',
+};
+
+/** A `failed` **Problem**'s reason, for a **Title folder** the walk can't read. */
+const UNREADABLE_REASON =
+  'This folder could not be read, so nothing in it was checked.';
+
+/** A `loose` **Problem**'s reason, naming the folder to make for its video. */
+const looseReason = (root: string, video: string): string => {
+  // Windows takes no folder name that ends in a dot or a space.
+  const name = basename(video, extname(video)).replace(/[. ]+$/, '');
+  return `This video is loose in ${root}. It needs its own folder, such as ${join(root, name)}. Make one, put the video in it, then sync again. FamilyFlix never moves your files.`;
 };
 
 /**
@@ -648,6 +663,7 @@ const candidateFolders = (scans: FilmScan[]): CandidateFolder[] => [
 const REFUSAL = {
   notCandidate: 'That folder is not one of the candidates.',
   unlisted: 'That folder is no longer under a Library folder.',
+  gone: 'The video in that folder can’t be found any more.',
 } as const;
 
 /** A count as the prototype prints it: `1,234`. */
@@ -2476,11 +2492,14 @@ export function createImporter({
   };
 
   /**
-   * A `missing` film's _Take out_: the whole film by {@link takeOutTitle}; a
-   * film deleted elsewhere is passed over (**Gone is gone**).
+   * A `missing` film's _Take out_: its video asked of playback again, and the
+   * whole film gone by {@link takeOutTitle} only while it is still missing. One
+   * that is back, or out of reach, is kept with its history; a film deleted
+   * elsewhere is passed over (**Gone is gone**).
    */
   const takeOutFilm = (movieId: string): void => {
-    if (storage.getMovie(movieId) !== null) {
+    const movie = storage.getMovie(movieId);
+    if (movie !== null && playback.videoFile(movie).kind === 'missing') {
       takeOutTitle('movie', movieId);
     }
   };
@@ -2709,6 +2728,35 @@ export function createImporter({
   };
 
   /**
+   * File one `loose` Problem for each of `videos`, the ones at the top of a
+   * **Library folder**, but for a **Held video** and a **Left-out video**.
+   */
+  const fileLoose = (
+    current: ImportRun,
+    folder: StoredLibraryFolder,
+    videos: readonly string[]
+  ): void => {
+    if (videos.length === 0) {
+      return;
+    }
+    const out = storage.leftOut(folder.id);
+    for (const video of videos) {
+      const spelled = spellLinkedVideo(folder.path, video);
+      if (
+        out.has(spelled) ||
+        storage.titleHolding(folder.id, spelled) !== null
+      ) {
+        continue;
+      }
+      file(
+        current,
+        problemOf('loose', basename(video), looseReason(folder.path, video)),
+        { row: null, folder: null, candidates: [] }
+      );
+    }
+  };
+
+  /**
    * The walk both starts take: one `Scanning   <path>` line per listed
    * **Library folder**, in the order given, then each folder walked — one that
    * cannot be reached skipped with a **Warning line**, the run going on over
@@ -2755,6 +2803,11 @@ export function createImporter({
           },
           (dir) => {
             log(current, `⚠ Could not read ${dir}, skipped`, 'warning');
+            file(
+              current,
+              problemOf('failed', basename(dir), UNREADABLE_REASON),
+              { row: null, folder: null, candidates: [] }
+            );
           }
         );
         for (const warning of walk.warnings) {
@@ -2767,6 +2820,7 @@ export function createImporter({
             { row: null, folder: null, candidates: [], dir: off.dir }
           );
         }
+        fileLoose(current, folder, walk.loose);
         titles = walk.titles;
         if (walk.sheet !== null) {
           sheets.set(folder, walk.sheet);
@@ -3063,9 +3117,10 @@ export function createImporter({
    * One folder of a **Review step** press settled under its row: linked when
    * its film is held, else imported. Asked of the library as it is at the
    * press: a film added since the run read it, by hand or by another row, is
-   * held.
+   * held. The disk is asked again too: a **Linked video** no longer there is
+   * `refused`, where a copy would fail on its own.
    */
-  const settlePress = (
+  const settlePress = async (
     current: ImportRun,
     id: string,
     row: SheetRow,
@@ -3073,6 +3128,14 @@ export function createImporter({
     scan: FilmScan,
     libraryFolder: StoredLibraryFolder
   ): Promise<ReviewOutcome> => {
+    const [video] = scan.videos;
+    const linked =
+      video === undefined
+        ? null
+        : placeFoundVideo([libraryFolder], video, current.mode);
+    if (linked !== null && playback.videoFile(linked).kind !== 'file') {
+      return { kind: 'refused', error: REFUSAL.gone };
+    }
     const filmsByKey = heldFilmsByKey();
     const missing = missingFilms(filmsByKey);
     const heldId = heldFilm(filmsByKey, missing, libraryFolder, scan, row);

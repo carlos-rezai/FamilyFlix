@@ -4,10 +4,17 @@ import type { Enrichment } from '../../enrichment/createEnrichment/createEnrichm
 import {
   ImportBusyError,
   type Importer,
+  type ReviewOutcome,
   type ScanEnd,
 } from '../../import-export/createImporter/createImporter';
 import type { LibraryStorage } from '../../library';
-import type { CurrentSync, DetailsSkipped, StartSync } from '@/types';
+import type {
+  CurrentSync,
+  DetailsSkipped,
+  ImportProblem,
+  SheetChoices,
+  StartSync,
+} from '@/types';
 import { isLiveSync } from '@/utils/isLiveSync/isLiveSync';
 
 /** What a start came to. */
@@ -35,6 +42,22 @@ export interface Sync {
    * to do when none is live.
    */
   cancel(): Promise<void>;
+  /**
+   * _Skip_: take the **Problems** named off the **Last sync**, passing over an
+   * id not there, and answer the run; `null` when none has finished. The next
+   * sync files again what is still true.
+   */
+  dismiss(ids: readonly string[]): CurrentSync | null;
+  /**
+   * The importer's own presses, on the **Last sync**'s Problems, each asking
+   * the disk and the listed folders again and answering as the importer does.
+   * A Problem settled leaves the run, one redrawn takes its place. A title
+   * added here gets no details: its run is over.
+   */
+  takeOutMissing(id: string): boolean;
+  apply(id: string, choices: SheetChoices): boolean;
+  pick(id: string, folder: string): Promise<ReviewOutcome>;
+  importGuessed(id: string): Promise<ReviewOutcome>;
   /** Forget both runs, as a **Factory reset** forgets what they were about. */
   forget(): void;
 }
@@ -42,7 +65,17 @@ export interface Sync {
 export interface SyncDeps {
   storage: Pick<LibraryStorage, 'libraryFolders'>;
   /** The one importer, so a sync, a Folder scan and an import never overlap. */
-  importer: Pick<Importer, 'scan' | 'cancel'>;
+  importer: Pick<
+    Importer,
+    | 'scan'
+    | 'cancel'
+    | 'current'
+    | 'dismiss'
+    | 'takeOutMissing'
+    | 'apply'
+    | 'pick'
+    | 'importGuessed'
+  >;
   /** The sync's own, never the routes': a **Fetch details** runs beside it. */
   enrichment: Pick<Enrichment, 'probe' | 'withGaps' | 'fillGaps' | 'cancel'>;
 }
@@ -138,6 +171,54 @@ export function createSync({ storage, importer, enrichment }: SyncDeps): Sync {
     }
   }
 
+  /** Whether the **Last sync** still lists the Problem. */
+  const lists = (id: string): boolean =>
+    last?.problems.some((problem) => problem.id === id) ?? false;
+
+  /** Take one Problem off a run, or put what it became in its place. */
+  function settle(
+    run: CurrentSync,
+    id: string,
+    redrawn: ImportProblem | null = null
+  ): void {
+    run.problems = run.problems.flatMap((problem) =>
+      problem.id !== id ? [problem] : redrawn === null ? [] : [redrawn]
+    );
+  }
+
+  /** A press the importer answers at once: settled when it took it. */
+  function pressNow(id: string, press: () => boolean): boolean {
+    if (last === null || !lists(id) || !press()) {
+      return false;
+    }
+    settle(last, id);
+    return true;
+  }
+
+  /** A press on one folder, which may also find a `missing` film again. */
+  async function pressFolder(
+    id: string,
+    press: () => Promise<ReviewOutcome>
+  ): Promise<ReviewOutcome> {
+    const run = last;
+    if (run === null || !lists(id)) {
+      return { kind: 'not-found' };
+    }
+    const outcome = await press();
+    if (outcome.kind === 'not-found' || outcome.kind === 'refused') {
+      return outcome;
+    }
+    settle(run, id, outcome.kind === 'redrawn' ? outcome.problem : null);
+    const left = importer.current()?.problems;
+    if (left !== undefined) {
+      const listed = new Set(left.map((problem) => problem.id));
+      run.problems = run.problems.filter(
+        (problem) => problem.kind !== 'missing' || listed.has(problem.id)
+      );
+    }
+    return outcome;
+  }
+
   return {
     start: async (from) => {
       const folders = storage.libraryFolders();
@@ -223,6 +304,27 @@ export function createSync({ storage, importer, enrichment }: SyncDeps): Sync {
       await importer.cancel();
       await fetching;
     },
+
+    dismiss: (ids) => {
+      if (last === null) {
+        return null;
+      }
+      for (const id of ids) {
+        if (lists(id)) {
+          importer.dismiss(id);
+          settle(last, id);
+        }
+      }
+      return copyOf(last);
+    },
+
+    takeOutMissing: (id) => pressNow(id, () => importer.takeOutMissing(id)),
+
+    apply: (id, choices) => pressNow(id, () => importer.apply(id, choices)),
+
+    pick: (id, folder) => pressFolder(id, () => importer.pick(id, folder)),
+
+    importGuessed: (id) => pressFolder(id, () => importer.importGuessed(id)),
 
     forget: () => {
       current = null;

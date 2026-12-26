@@ -58,6 +58,9 @@ export function SyncProvider({ children }: SyncProviderProps) {
   const [loading, setLoading] = useState(true);
   /** Bumped by every start, so a read from before it is stale. */
   const generation = useRef(0);
+  /** Counts `readAgain`'s reads, and the newest of them drawn. */
+  const reads = useRef(0);
+  const drawn = useRef(0);
   /** The screen up now, for a poll that lands between two renders. */
   const at = useRef(pathname);
   /** The run last announced, and its notice while that may still be up. */
@@ -122,6 +125,7 @@ export function SyncProvider({ children }: SyncProviderProps) {
         setCurrent(next);
         if (next?.phase === 'finished') {
           stopped = true;
+          generation.current += 1;
           onFinish.current(next);
         }
       } catch {
@@ -148,9 +152,29 @@ export function SyncProvider({ children }: SyncProviderProps) {
     setCurrent(run);
   }, []);
 
+  const readAgain = useCallback(async () => {
+    const from = generation.current;
+    reads.current += 1;
+    const read = reads.current;
+    try {
+      const [held, finished] = await Promise.all([
+        fetchCurrentSync(),
+        fetchLastSync(),
+      ]);
+      return () => {
+        if (from !== generation.current || read < drawn.current) return;
+        drawn.current = read;
+        setCurrent(held);
+        setLast(finished);
+      };
+    } catch {
+      return () => undefined;
+    }
+  }, []);
+
   const value = useMemo<SyncState>(
-    () => ({ current, last, loading, start }),
-    [current, last, loading, start]
+    () => ({ current, last, loading, start, readAgain }),
+    [current, last, loading, start, readAgain]
   );
 
   return <SyncContext.Provider value={value}>{children}</SyncContext.Provider>;

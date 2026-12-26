@@ -740,6 +740,9 @@ const DECISION_REFUSALS: Record<
  */
 const noSuchProblem = (id: string): string => `No such problem: ${id}`;
 
+/** What a bulk press on the **Last sync** is answered when there is none. */
+const NO_SYNC_YET = 'No sync has finished yet.';
+
 /**
  * How a press on a review row is refused, by its outcome: a row that is not
  * there `404` — its sentence names the id — and a press the importer will not
@@ -896,7 +899,7 @@ const RESET_REFUSALS: Record<
  * reset**; injected so the router and the composition root hold the one.
  *
  * `sync` is the sixth domain, the **Library sync** over the importer: its
- * routes start it and answer what it holds.
+ * routes start it, answer what it holds and settle its **Problems**.
  *
  * All eleven are required, `media` included. It used to default to the domain
  * over `mediaPath` so that a test could compose the router with three
@@ -3132,6 +3135,48 @@ export function createApiRouter(
     res.json(sync.last());
   });
 
+  // The two bulk presses on the **Last sync**'s **Problems**: _Skip_, one or
+  // many, and _Import all as guessed_. Each answers the run, an id it does not
+  // hold passed over; `404` when no sync has finished. The presses on one
+  // Problem are beside the import's.
+  router.post('/sync/problems/dismiss', (req: Request, res: Response) => {
+    const read = problemIdsBody(req.body);
+    if (!read.ok) {
+      res.status(400).json({ error: read.error });
+      return;
+    }
+    const run = sync.dismiss(read.value);
+    if (run === null) {
+      res.status(404).json({ error: NO_SYNC_YET });
+      return;
+    }
+    res.json(run);
+  });
+
+  router.post(
+    '/sync/problems/import-guessed',
+    async (req: Request, res: Response) => {
+      const read = problemIdsBody(req.body);
+      if (!read.ok) {
+        res.status(400).json({ error: read.error });
+        return;
+      }
+      if (sync.last() === null) {
+        res.status(404).json({ error: NO_SYNC_YET });
+        return;
+      }
+      try {
+        for (const id of read.value) {
+          await sync.importGuessed(id);
+        }
+      } catch {
+        res.status(500).json({ error: 'Could not import those folders' });
+        return;
+      }
+      res.json(sync.last());
+    }
+  );
+
   // The TMDB key, the `enrichment/` domain's. `GET /api/settings` is not
   // widened: the key is the maintainer's, not a household preference, and the
   // player never reads it.
@@ -3855,48 +3900,6 @@ export function createApiRouter(
     }
   );
 
-  // _Apply choices_ on a `differs` row: the body read by `importBody` — a
-  // refusal is its sentence and the importer is never asked — then the
-  // importer writes the sheet's side of each field chosen so and takes the
-  // Problem off. Its `false` is the `404`, the Skip's own.
-  router.post(
-    '/import/current/problems/:id/apply',
-    (req: Request<{ id: string }>, res: Response) => {
-      const read = sheetChoicesBody(req.body);
-      if (!read.ok) {
-        res.status(400).json({ error: read.error });
-        return;
-      }
-      if (!importer.apply(req.params.id, read.value)) {
-        res.status(404).json({ error: noSuchProblem(req.params.id) });
-        return;
-      }
-      res.status(204).end();
-    }
-  );
-
-  // _Take out of library_ on a `missing` row: the importer takes the title
-  // out and the Problem off. Its `false`, a Problem not there or not
-  // `missing`, is the Skip's own `404`; a write that throws is a `500` with a
-  // sentence. The route never learns what a take-out deletes.
-  router.post(
-    '/import/current/problems/:id/take-out',
-    (req: Request<{ id: string }>, res: Response) => {
-      let taken: boolean;
-      try {
-        taken = importer.takeOutMissing(req.params.id);
-      } catch {
-        res.status(500).json({ error: 'Could not take that title out' });
-        return;
-      }
-      if (!taken) {
-        res.status(404).json({ error: noSuchProblem(req.params.id) });
-        return;
-      }
-      res.status(204).end();
-    }
-  );
-
   /**
    * A review press's {@link ReviewOutcome} answered: `204` once imported,
    * `200` with the row redrawn, and a refusal through `PROBLEM_REFUSALS`.
@@ -3924,50 +3927,100 @@ export function createApiRouter(
     }
   };
 
-  // A press on an `ambiguous` row's **Folder picker**: the body read by
-  // `importBody`, then the importer imports the row from that **Candidate
-  // folder** — `204` — or redraws it as the folder's `no-video` or `failed`
-  // Problem, or a held film's `differs` — `200` with it. Its refusal is the `400`, in its words; a row
-  // not there the `404`, the Skip's own.
-  router.post(
-    '/import/current/problems/:id/pick',
-    async (req: Request<{ id: string }>, res: Response) => {
-      const read = pickFolderBody(req.body);
-      if (!read.ok) {
-        res.status(400).json({ error: read.error });
-        return;
+  // The four presses on one Problem are the same over either run: an import's,
+  // and the **Last sync**'s, where the comments' importer is the sync.
+  const pressed = [
+    ['/import/current/problems', importer],
+    ['/sync/problems', sync],
+  ] as const;
+  for (const [problems, review] of pressed) {
+    // _Apply choices_ on a `differs` row: the body read by `importBody` — a
+    // refusal is its sentence and the importer is never asked — then the
+    // importer writes the sheet's side of each field chosen so and takes the
+    // Problem off. Its `false` is the `404`, the Skip's own.
+    router.post(
+      `${problems}/:id/apply`,
+      (req: Request<{ id: string }>, res: Response) => {
+        const read = sheetChoicesBody(req.body);
+        if (!read.ok) {
+          res.status(400).json({ error: read.error });
+          return;
+        }
+        if (!review.apply(req.params.id, read.value)) {
+          res.status(404).json({ error: noSuchProblem(req.params.id) });
+          return;
+        }
+        res.status(204).end();
       }
-      try {
-        answerReview(
-          res,
-          req.params.id,
-          await importer.pick(req.params.id, read.value)
-        );
-      } catch {
-        res.status(500).json({ error: 'Could not import from that folder' });
-      }
-    }
-  );
+    );
 
-  // _Import as_ on a `no-row` row: the importer imports the folder under the
-  // title and year a **Folder scan** would give it — `204` — or redraws the
-  // row as the folder's `no-video` or `failed` Problem — `200` with it, the
-  // pick's own answers. A row not there, one already gone among them, is the
-  // `404`, the Skip's own.
-  router.post(
-    '/import/current/problems/:id/import',
-    async (req: Request<{ id: string }>, res: Response) => {
-      try {
-        answerReview(
-          res,
-          req.params.id,
-          await importer.importGuessed(req.params.id)
-        );
-      } catch {
-        res.status(500).json({ error: 'Could not import that folder' });
+    // _Take out of library_ on a `missing` row: the importer takes the title
+    // out and the Problem off. Its `false`, a Problem not there or not
+    // `missing`, is the Skip's own `404`; a write that throws is a `500` with a
+    // sentence. The route never learns what a take-out deletes.
+    router.post(
+      `${problems}/:id/take-out`,
+      (req: Request<{ id: string }>, res: Response) => {
+        let taken: boolean;
+        try {
+          taken = review.takeOutMissing(req.params.id);
+        } catch {
+          res.status(500).json({ error: 'Could not take that title out' });
+          return;
+        }
+        if (!taken) {
+          res.status(404).json({ error: noSuchProblem(req.params.id) });
+          return;
+        }
+        res.status(204).end();
       }
-    }
-  );
+    );
+
+    // A press on an `ambiguous` row's **Folder picker**: the body read by
+    // `importBody`, then the importer imports the row from that **Candidate
+    // folder** — `204` — or redraws it as the folder's `no-video` or `failed`
+    // Problem, or a held film's `differs` — `200` with it. Its refusal is the `400`, in its words; a row
+    // not there the `404`, the Skip's own.
+    router.post(
+      `${problems}/:id/pick`,
+      async (req: Request<{ id: string }>, res: Response) => {
+        const read = pickFolderBody(req.body);
+        if (!read.ok) {
+          res.status(400).json({ error: read.error });
+          return;
+        }
+        try {
+          answerReview(
+            res,
+            req.params.id,
+            await review.pick(req.params.id, read.value)
+          );
+        } catch {
+          res.status(500).json({ error: 'Could not import from that folder' });
+        }
+      }
+    );
+
+    // _Import as_ on a `no-row` row: the importer imports the folder under the
+    // title and year a **Folder scan** would give it — `204` — or redraws the
+    // row as the folder's `no-video` or `failed` Problem — `200` with it, the
+    // pick's own answers. A row not there, one already gone among them, is the
+    // `404`, the Skip's own.
+    router.post(
+      `${problems}/:id/import`,
+      async (req: Request<{ id: string }>, res: Response) => {
+        try {
+          answerReview(
+            res,
+            req.params.id,
+            await review.importGuessed(req.params.id)
+          );
+        } catch {
+          res.status(500).json({ error: 'Could not import that folder' });
+        }
+      }
+    );
+  }
 
   // _Import all as guessed_ beside a chosen `no-row`: the ids read as the bulk
   // dismiss reads them, then each asked of the importer's `importGuessed` in

@@ -25,6 +25,7 @@ import {
   existsSync,
   mkdirSync,
   readdirSync,
+  rmSync,
 } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -217,6 +218,21 @@ describe('createImporter.pick — the Folder picker follows the run’s mode', (
     expect(plays(box.playback, movieTitled(box.storage, 'Die Hard'))).toBe(
       'file'
     );
+  });
+
+  it('a Link run refuses a film gone from the disk since, and keeps the row', async () => {
+    const box = await ambiguousDieHard('link');
+    rmSync(box.second, { recursive: true });
+
+    expect(await box.importer.pick(box.problem.id, box.second)).toEqual({
+      kind: 'refused',
+      error: 'The video in that folder can’t be found any more.',
+    });
+
+    expect(
+      box.storage.listMovies({ sort: 'a-z' }).map((movie) => movie.title)
+    ).not.toContain('Die Hard');
+    expect(box.importer.current()?.problems).toContainEqual(box.problem);
   });
 
   it('a Copy run copies the picked folder’s film in', async () => {

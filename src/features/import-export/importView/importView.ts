@@ -125,6 +125,7 @@ export const PROBLEM_KIND_LABELS: Readonly<Record<ProblemKind, string>> = {
   failed: 'Failed',
   unplaced: 'Unplaced',
   'off-layout': 'Off layout',
+  loose: 'Loose video',
   'missing-meta': 'Missing details',
   differs: 'Differs',
   missing: 'Missing',

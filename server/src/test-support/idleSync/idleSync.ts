@@ -12,6 +12,11 @@ export function idleSync(): Sync {
     current: () => null,
     last: () => null,
     cancel: () => Promise.resolve(),
+    dismiss: () => null,
+    takeOutMissing: () => false,
+    apply: () => false,
+    pick: () => Promise.resolve({ kind: 'not-found' }),
+    importGuessed: () => Promise.resolve({ kind: 'not-found' }),
     forget: () => undefined,
   };
 }

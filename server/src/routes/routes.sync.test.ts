@@ -479,7 +479,9 @@ describe('the presses under /api/sync/problems', () => {
       const api = freshApi();
 
       await expectRefused(await post(api, `/sync/problems/${press}`), 400);
-      const response = await post(api, `/sync/problems/${press}`, { ids: [] });
+      const response = await post(api, `/sync/problems/${press}`, {
+        ids: ['gone'],
+      });
       expect(response.status).toBe(404);
       expect(await response.json()).toMatchObject({
         error: expect.any(String),

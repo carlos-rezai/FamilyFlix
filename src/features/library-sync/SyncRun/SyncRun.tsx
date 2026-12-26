@@ -7,6 +7,7 @@ import { useGoBack } from '@/hooks/useGoBack/useGoBack';
 import type { CurrentSync } from '@/types';
 import { isLiveSync } from '@/utils/isLiveSync/isLiveSync';
 import { useNow } from '../useNow/useNow';
+import { SyncReview } from '../SyncReview/SyncReview';
 import {
   doneView,
   offersKey,
@@ -41,12 +42,11 @@ import {
 const SETTINGS_PATH = '/settings';
 
 /**
- * The run's screen, from `feat.SyncRun.dc.html`, in its running and done
- * faces: the **Current sync**, else the **Last sync**, and with neither it
+ * The run's screen, from `feat.SyncRun.dc.html`, in its running, done and
+ * review faces, the review for a run that raised **Problems**: the **Current sync**, else the **Last sync**, and with neither it
  * gives way to Settings. The run belongs to the app, so Back only leaves it.
  *
- * _Cancel_ and the review are not drawn: nothing cancels a sync or settles its
- * **Problems** here yet.
+ * _Cancel_ is not drawn: nothing cancels a sync here yet.
  */
 export function SyncRun() {
   const { current, last, loading } = useSync();
@@ -68,6 +68,7 @@ export function SyncRun() {
     return loading ? null : <Navigate to={SETTINGS_PATH} replace />;
   }
 
+  const Ended = run.raised > 0 ? SyncReview : Done;
   return (
     <>
       <PageHeader
@@ -79,7 +80,7 @@ export function SyncRun() {
       {isLiveSync(run) ? (
         <Running run={run} />
       ) : (
-        <Done
+        <Ended
           run={run}
           onDone={goSettings}
           onAddKey={goSettings}

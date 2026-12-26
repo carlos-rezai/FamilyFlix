@@ -17,6 +17,7 @@ import {
   Head,
   ImportAsSlot,
   Reason,
+  Refusal,
   Text,
   Title,
 } from './ProblemRow.styles';
@@ -29,6 +30,13 @@ export interface ProblemRowProps {
    * `waiting` it is locked, once `shown` it draws its **Busy overlay**.
    */
   busy: BusyPhase;
+  /**
+   * `false` where no form can open yet: the **Library sync**'s review draws no
+   * _Resolve_ on any kind.
+   */
+  canResolve?: boolean;
+  /** Why the row's last press was refused, when it was. */
+  refusal?: string | null;
   /** _Skip_ was pressed: the row reports it, and the **Run hook** removes it. */
   onSkip: () => void;
   /** _Apply choices_ on a `differs` row: the side kept for each field. */
@@ -60,13 +68,14 @@ const resolveRoute = (problem: ImportProblem): string =>
 
 /**
  * The kinds that draw no _Resolve_: a `differs` row is settled on the row by
- * the diff, a `missing` row on the row by _Take out_, and an `off-layout`
- * row is fixed only on disk.
+ * the diff, a `missing` row on the row by _Take out_, and an `off-layout` or a
+ * `loose` row is fixed only on disk.
  */
 const NO_RESOLVE: ReadonlySet<ProblemKind> = new Set<ProblemKind>([
   'differs',
   'missing',
   'off-layout',
+  'loose',
 ]);
 
 /** The presses a row is timed across, and what its loader reads for each. */
@@ -104,8 +113,8 @@ const sheetChoices = (
  * _Yours | Spreadsheet_ diff, whose _Keep all mine_ is the row's _Skip_. A
  * `missing` row, a film or a show's gone episodes, has no _Resolve_: it
  * draws its `takeOut` words (_Take out of library_, _Take out 1 episode_) as
- * a button beside _Skip_, pressed with no confirm. An `off-layout` row is
- * fixed only on disk, so it draws _Skip_ alone. None knows what happens
+ * a button beside _Skip_, pressed with no confirm. An `off-layout` or
+ * `loose` row is fixed only on disk, so it draws _Skip_ alone. None knows what happens
  * next: the row draws a problem and reports a press.
  *
  * A **Busy row**: from `waiting` its root is `inert` and `aria-busy`, every
@@ -116,6 +125,8 @@ const sheetChoices = (
 export function ProblemRow({
   problem,
   busy,
+  canResolve = true,
+  refusal = null,
   onSkip,
   onApply,
   onPick,
@@ -125,7 +136,7 @@ export function ProblemRow({
   const { pressed, label: pressLabel } = useBusyRow(busy, PRESS_LABELS);
   const skip = pressed('skip', onSkip);
   const differs = problem.kind === 'differs';
-  const resolvable = !NO_RESOLVE.has(problem.kind);
+  const resolvable = canResolve && !NO_RESOLVE.has(problem.kind);
   return (
     <Card $busy={busy}>
       <Head>
@@ -152,6 +163,7 @@ export function ProblemRow({
         ) : null}
         <Button label="Skip" variant="secondary" size="sm" onClick={skip} />
       </Head>
+      {refusal !== null ? <Refusal role="alert">{refusal}</Refusal> : null}
       {differs ? (
         <FieldDiff<SheetField>
           rows={(problem.differences ?? []).map(

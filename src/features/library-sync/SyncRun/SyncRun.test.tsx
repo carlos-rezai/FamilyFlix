@@ -25,6 +25,7 @@ import {
 } from '@/test-support/makeCurrentSync/makeCurrentSync';
 import type { ImportProblem } from '@/types';
 import { resolvedStyle } from '@/test-support/resolvedStyle/resolvedStyle';
+import { visibleLabel } from '@/test-support/visibleLabel/visibleLabel';
 
 /**
  * 94, Library sync, Phase 4 (issue #914).
@@ -712,7 +713,7 @@ describe('SyncRun: the review', () => {
     while (reached[reached.length - 1] !== 'Done' && reached.length < 12) {
       await keyboard.tab();
       const focused = document.activeElement as HTMLElement;
-      reached.push(focused.getAttribute('aria-label') ?? focused.textContent);
+      reached.push(focused.getAttribute('aria-label') ?? visibleLabel(focused));
       expect(
         resolvedStyle(focused, { focusVisible: true })['box-shadow']
       ).toContain('0 0 0 3px');

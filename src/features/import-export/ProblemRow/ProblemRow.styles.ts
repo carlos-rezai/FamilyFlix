@@ -18,7 +18,8 @@ const GOLD = '#c9a86a';
  * that is `unplaced`, and the held film gone `missing`; `accent` for
  * `ambiguous`, a choice to make; `text-faint` for `no-row` and the soft
  * `missing-meta`, which the library can live with; and the Sync's gold for
- * `differs`, a comparison to settle on the row.
+ * `differs`, a comparison to settle on the row, and `loose`, a video to put in
+ * a folder of its own.
  */
 export const DOT_TONE: Record<ProblemKind, DotTone> = {
   'no-folder': 'danger',
@@ -28,6 +29,7 @@ export const DOT_TONE: Record<ProblemKind, DotTone> = {
   ambiguous: 'accent',
   'no-row': 'textFaint',
   'off-layout': 'textFaint',
+  loose: 'gold',
   'missing-meta': 'textFaint',
   differs: 'gold',
   missing: 'danger',
@@ -82,6 +84,14 @@ export const Reason = styled.div`
   font-family: ${({ theme }) => theme.fonts.sans};
   font-size: 13px;
   color: ${({ theme }) => theme.colors.textFaint};
+`;
+
+/** Why the row's last press was refused, under the head past the dot. */
+export const Refusal = styled.p`
+  margin: 10px 0 0 24px;
+  font-family: ${({ theme }) => theme.fonts.sans};
+  font-size: 13px;
+  color: ${({ theme }) => theme.colors.danger};
 `;
 
 /** A `no-row` row's face: _Import as_, under the head past the dot. */

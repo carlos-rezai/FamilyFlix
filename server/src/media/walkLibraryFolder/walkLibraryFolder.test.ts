@@ -92,6 +92,7 @@ describe('walkLibraryFolder: root entries only', () => {
       titles: [],
       warnings: [],
       offLayout: [],
+      loose: [],
       sheet: null,
     });
   });

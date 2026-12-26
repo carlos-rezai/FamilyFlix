@@ -311,6 +311,24 @@ describe('createImporter.importGuessed — the row redrawn', () => {
   });
 });
 
+describe('createImporter.importGuessed — a folder unlisted since the run', () => {
+  it('refuses it in a sentence, keeps the row and imports nothing', async () => {
+    const { storage, importer, problem } = await inReview();
+    const before = storage.listMovies({ sort: 'a-z' });
+    for (const folder of storage.libraryFolders()) {
+      storage.removeLibraryFolder(folder.id);
+    }
+
+    expect(await importer.importGuessed(problem.id)).toEqual({
+      kind: 'refused',
+      error: 'That folder is no longer under a Library folder.',
+    });
+
+    expect(storage.listMovies({ sort: 'a-z' })).toEqual(before);
+    expect(importer.current()?.problems).toContainEqual(problem);
+  });
+});
+
 describe('createImporter.importGuessed — a row not there', () => {
   it('answers not-found for an id that is not there, and imports nothing', async () => {
     const { importer, storage } = await inReview();

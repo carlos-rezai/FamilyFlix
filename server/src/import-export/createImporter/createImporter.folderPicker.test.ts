@@ -271,6 +271,21 @@ describe('createImporter.pick — what it refuses', () => {
     );
   });
 
+  it('refuses a candidate whose Library folder was unlisted since the run', async () => {
+    const { storage, importer, second, problem } = await twoAnswers();
+    for (const folder of storage.libraryFolders()) {
+      storage.removeLibraryFolder(folder.id);
+    }
+
+    expect(await importer.pick(problem.id, second)).toEqual({
+      kind: 'refused',
+      error: 'That folder is no longer under a Library folder.',
+    });
+
+    expect(dieHard(storage)).toBeUndefined();
+    expect(importer.current()?.problems).toContainEqual(problem);
+  });
+
   it('refuses a path climbing out of a candidate', async () => {
     const { importer, storage, problem, fixtureFolder } = await twoAnswers();
 
