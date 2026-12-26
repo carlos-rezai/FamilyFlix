@@ -48,13 +48,27 @@ export function controlStates(pressTransform: string) {
 }
 
 /**
+ * The Card vocabulary's keyboard outline, on the focusable root: a 2px `focusRing`
+ * outline 4px clear of the artwork, under `:focus-visible` only. The radius is
+ * the caller's — the outline follows whatever the root rounds to.
+ */
+export const cardFocus = css`
+  &:focus-visible {
+    outline: 2px solid ${({ theme }) => theme.colors.focusRing};
+    outline-offset: 4px;
+  }
+`;
+
+/**
  * The **Row card** vocabulary: a Card as wide as its page, the **Episode row**
  * and the **Playlist item row**. It answers with its shadow and its edge, never
  * its fill, and never moves, so it declares no `transform`. The press returns
  * it to the resting shadow, and is written last because a press is also a
- * hover. Its keyboard outline is `cardFocus`.
+ * hover. It carries the keyboard outline, as `cardRoot` does.
  */
 export const rowCard = css`
+  ${cardFocus}
+
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
   transition:
     box-shadow ${({ theme }) => theme.motion.durHover}
@@ -70,18 +84,6 @@ export const rowCard = css`
   &:active {
     box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
     transition-duration: ${({ theme }) => theme.motion.durInstant};
-  }
-`;
-
-/**
- * The Card vocabulary's keyboard outline, on the focusable root: a 2px `focusRing`
- * outline 4px clear of the artwork, under `:focus-visible` only. The radius is
- * the caller's — the outline follows whatever the root rounds to.
- */
-export const cardFocus = css`
-  &:focus-visible {
-    outline: 2px solid ${({ theme }) => theme.colors.focusRing};
-    outline-offset: 4px;
   }
 `;
 

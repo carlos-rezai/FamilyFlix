@@ -1,9 +1,6 @@
 import styled from 'styled-components';
 
-import {
-  cardFocus,
-  rowCard,
-} from '@/styles/interactionStates/interactionStates';
+import { rowCard } from '@/styles/interactionStates/interactionStates';
 import { hungMenu } from '../hungMenu.styles';
 import { Menu } from '../Menu/Menu';
 
@@ -28,7 +25,6 @@ export const Root = styled.div<{ $current: boolean; $raised: boolean }>`
   cursor: pointer;
 
   ${rowCard}
-  ${cardFocus}
 `;
 
 export const Position = styled.span<{ $current: boolean }>`

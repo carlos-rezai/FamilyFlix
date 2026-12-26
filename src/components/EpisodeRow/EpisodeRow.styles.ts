@@ -1,19 +1,15 @@
 import styled from 'styled-components';
 
-import {
-  cardFocus,
-  rowCard,
-} from '@/styles/interactionStates/interactionStates';
+import { rowCard } from '@/styles/interactionStates/interactionStates';
 import { hungMenu } from '../hungMenu.styles';
 import { Menu } from '../Menu/Menu';
 
 export { MoreButton } from '../hungMenu.styles';
 
 /**
- * The row, a **Row card**: `rowCard` under the pointer and `cardFocus` under the
- * keyboard, never moving or recolouring its fill. It stands above its
- * neighbours until its menu's panel has gone, since that hangs over the rows
- * below.
+ * The row, a **Row card**: it never moves or recolours its fill. It stands
+ * above its neighbours until its menu's panel has gone, since that hangs over
+ * the rows below.
  */
 export const Root = styled.div<{ $raised: boolean }>`
   position: relative;
@@ -28,7 +24,6 @@ export const Root = styled.div<{ $raised: boolean }>`
   cursor: pointer;
 
   ${rowCard}
-  ${cardFocus}
 `;
 
 /** The 168px 16:9 thumbnail in the series' gradient. */

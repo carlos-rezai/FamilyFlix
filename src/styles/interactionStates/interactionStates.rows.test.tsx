@@ -65,6 +65,14 @@ describe('rowCard', () => {
     expect(press.transform).toBeUndefined();
   });
 
+  it('draws the 2px focusRing outline 4px out under keyboard focus alone', () => {
+    const focus = read({ focusVisible: true });
+
+    expect(focus.outline).toBe(normCss(`2px solid ${theme.colors.focusRing}`));
+    expect(focus['outline-offset']).toBe('4px');
+    expect(read({ focus: true }).outline).toBeUndefined();
+  });
+
   it('leaves nothing of the lift it replaces in the shipping tree', () => {
     expect(shippingSourcesMatching('src', /cardLift|heldDown/)).toEqual([]);
   });
