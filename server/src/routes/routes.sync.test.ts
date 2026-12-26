@@ -812,3 +812,61 @@ describe('the TMDB matches under /api/sync/problems', () => {
     }
   );
 });
+
+// Phase 8 (issue #919): the Last sync stands while the next run goes, but its
+// Problems are that run's to raise again, so no press is taken until it ends.
+describe('a press on the Last sync’s Problems while a run is live', () => {
+  it('is refused with its own sentence, settling nothing', async () => {
+    const hold = heldCopy('poster.png');
+    const api = freshApi(hold.seam);
+    const lone = join(api.films, '..', 'Lone');
+    mkdirSync(lone);
+    cpSync(FIXTURE_VIDEO, join(lone, 'Heat.mp4'));
+    api.storage.addLibraryFolder(lone);
+    await startSync(api);
+    await untilSynced(api);
+    const last = await read<CurrentSync>(api, '/sync/last');
+    const [{ id }] = last.problems;
+    api.storage.addLibraryFolder(api.films);
+    await startSync(api);
+    await hold.reached;
+
+    const form = new FormData();
+    form.append('title', 'Heat');
+    form.append('videoPath', join(lone, 'Heat.mp4'));
+    const press = (name: string, body: unknown) => () =>
+      post(api, `/sync/problems/${name}`, body);
+    const presses: Record<string, () => Promise<Response>> = {
+      dismiss: press('dismiss', { ids: [id] }),
+      'import-guessed': press('import-guessed', { ids: [id] }),
+      'take-out': press(`${id}/take-out`, {}),
+      apply: press(`${id}/apply`, { choices: { director: 'sheet' } }),
+      pick: press(`${id}/pick`, { folder: lone }),
+      import: press(`${id}/import`, {}),
+      match: press(`${id}/match`, { tmdbId: 1 }),
+      search: press(`${id}/search`, { query: 'Heat' }),
+      resolve: () =>
+        fetch(`${api.baseUrl}/api/sync/problems/${id}/resolve`, {
+          method: 'POST',
+          body: form,
+        }),
+    };
+    const answers: Record<string, unknown> = {};
+    for (const [name, send] of Object.entries(presses)) {
+      const response = await send();
+      answers[name] = [response.status, await response.json().catch(() => '')];
+    }
+    const during = await read(api, '/sync/last');
+    hold.release();
+    await untilSynced(api);
+
+    const refusal = [
+      409,
+      { error: 'A sync is running. Try again when it finishes.' },
+    ];
+    expect(answers).toEqual(
+      Object.fromEntries(Object.keys(presses).map((name) => [name, refusal]))
+    );
+    expect(during).toEqual(last);
+  });
+});

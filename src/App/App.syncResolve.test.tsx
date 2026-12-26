@@ -240,3 +240,54 @@ describe('App: a Resolve from the sync’s review', () => {
     expect(api.presses()).toHaveLength(1);
   });
 });
+
+/** Phase 8 (issue #919): the review is the Last sync's, and may move on. */
+describe('App: the Last sync’s review', () => {
+  it('returns to the review when the Problem being resolved is gone', async () => {
+    await openReview(FILM);
+    const save = await openForm();
+    // A sync run meanwhile no longer raised it.
+    api.state.current = makeFinishedSync({ problems: [] });
+    api.state.pressRefusal = {
+      status: 404,
+      error: `No such problem: ${FILM.id}`,
+    };
+
+    await userEvent.click(save);
+
+    await expectSettled(FILM);
+  });
+
+  it('is counted in Settings, one fewer for each skipped or settled', async () => {
+    await openReview(FILM, {
+      current: null,
+      last: makeFinishedSync({ raised: 3, problems: [FILM, SHOW, NO_GENRE] }),
+      details: { [FILM.id]: FILM, [SHOW.id]: SHOW, [NO_GENRE.id]: NO_GENRE },
+    });
+    const back = () =>
+      userEvent.click(screen.getByRole('button', { name: 'Back to Settings' }));
+
+    await back();
+    await userEvent.click(
+      await screen.findByRole('button', { name: '3 need attention' })
+    );
+    const [skip] = await screen.findAllByRole('button', { name: 'Skip' });
+    await userEvent.click(skip);
+    await waitFor(() => expect(api.state.last?.problems).toHaveLength(2));
+    await back();
+    await userEvent.click(
+      await screen.findByRole('button', { name: '2 need attention' })
+    );
+    await userEvent.click(
+      (await screen.findAllByRole('link', { name: 'Resolve' }))[0]
+    );
+    await userEvent.click(await saveButton());
+    await waitFor(() => expect(pathname()).toBe('/sync'));
+    await waitFor(() => expect(api.state.last?.problems).toHaveLength(1));
+    await back();
+
+    expect(
+      await screen.findByRole('button', { name: '1 needs attention' })
+    ).toBeDefined();
+  });
+});

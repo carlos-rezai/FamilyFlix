@@ -44,10 +44,10 @@ const EXPECTED_GENRES = [
   'Crime',
 ];
 
-// The version a fresh database migrates to: migration 22, the Backdrop clips
-// (issue #891). Every "at the latest version" assertion reads it, so the next
+// The version a fresh database migrates to: migration 23, the Last sync
+// (issue #919). Every "at the latest version" assertion reads it, so the next
 // migration moves one number rather than ten.
-const LATEST_VERSION = 22;
+const LATEST_VERSION = 23;
 
 // What migration #5 adds, by table: the three columns a Sync writes on a movie
 // and a series, and the episode's still. Additive, nullable, nothing seeded.
