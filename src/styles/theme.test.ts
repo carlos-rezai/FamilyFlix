@@ -1,7 +1,7 @@
 import { describe, it, expect, expectTypeOf } from 'vitest';
 import type { DefaultTheme } from 'styled-components';
 
-import { colors, motion } from '@/tokens';
+import { colors, layout, motion } from '@/tokens';
 import { accentScale } from '@/utils/accentScale/accentScale';
 
 import { createTheme, theme } from './theme';
@@ -37,6 +37,30 @@ const MOTION = {
 describe('the Motion tokens', () => {
   it('ship the prototype scale whole, through the tokens barrel', () => {
     expect(motion).toEqual(MOTION);
+  });
+});
+
+/**
+ * 94, Library sync, Phase 2 (issue #912): every measure a page or a dialog is
+ * drawn to, spelled here and nowhere else.
+ */
+describe('the layout tokens', () => {
+  it('hold every measure, and the theme mounts them', () => {
+    const LAYOUT = {
+      contentMeasure: '1920px',
+      pageMeasure: '960px',
+      modalMeasure: '640px',
+      backSize: '44px',
+      heroTop: '130px',
+      ledeGap: '28px',
+      sectionGap: '32px',
+      cardPad: '20px',
+      cardPadLarge: '26px',
+      cardPadResult: '30px 28px',
+    };
+
+    expect(layout).toEqual(LAYOUT);
+    expect(createTheme().layout).toEqual(LAYOUT);
   });
 });
 

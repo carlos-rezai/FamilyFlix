@@ -10,6 +10,7 @@ import {
   LocationProbe,
   pathname,
 } from '@/test-support/LocationProbe/LocationProbe';
+import { gutterAround } from '@/test-support/scrollerAround/scrollerAround';
 import { stubScrollMetrics } from '@/test-support/stubScrollMetrics/stubScrollMetrics';
 import { stubScrollTo } from '@/test-support/stubScrollTo/stubScrollTo';
 
@@ -36,6 +37,14 @@ const wordmark = () =>
 const gear = () => screen.getByRole('button', { name: 'Settings' });
 
 describe('MainLayout', () => {
+  it('keeps its body’s gutter on both edges, so a long home moves nothing', () => {
+    renderLayout(<p>the library goes here</p>);
+
+    expect(gutterAround(screen.getByText('the library goes here'))).toBe(
+      'stable both-edges'
+    );
+  });
+
   it('renders the body it is handed, under the header', () => {
     renderLayout(<p>the library goes here</p>);
 

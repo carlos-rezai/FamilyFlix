@@ -18,6 +18,7 @@ import { makeSeries } from '@/test-support/makeSeriesDetail/makeSeriesDetail';
 import { resolvedStyle } from '@/test-support/resolvedStyle/resolvedStyle';
 import { stubImage } from '@/test-support/stubImage/stubImage';
 import type { Movie, PlaylistItemRef, Series } from '@/types';
+import { gutterAround } from '@/test-support/scrollerAround/scrollerAround';
 
 /**
  * 89, Playlists, Phase 10 (issue #850): the **Add titles dialog** over the
@@ -675,7 +676,7 @@ describe('PlaylistPage: the Add titles dialog’s size', () => {
     const { width, height } = resolvedStyle(dialog());
     return { width, height, maxHeight: resolvedStyle(dialog())['max-height'] };
   };
-  const PICKER = { width: '680px', height: '620px', maxHeight: '100%' };
+  const PICKER = { width: '640px', height: '620px', maxHeight: '100%' };
 
   it('is the picker’s between tabs and searches', async () => {
     await openFriday([]);
@@ -709,6 +710,13 @@ describe('PlaylistPage: the Add titles dialog’s size', () => {
     expect(scrollers(toggle('Heat'))).toHaveLength(1);
     expect(scrollers(searchField())).toEqual([]);
     expect(scrollers(done())).toEqual([]);
+  });
+
+  it('keeps the list’s gutter, so a search moves no row sideways', async () => {
+    await openFriday([]);
+    await openDialog();
+
+    expect(gutterAround(toggle('Heat'))).toBe('stable');
   });
 });
 

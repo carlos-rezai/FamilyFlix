@@ -83,7 +83,7 @@ describe('CodecsPage', () => {
   it('draws the column at the one Page measure', () => {
     renderPage();
 
-    expect(measuresAroundHeading()).toContain('880px');
+    expect(measuresAroundHeading()).toContain('960px');
   });
 
   it('returns to Settings from Back', () => {

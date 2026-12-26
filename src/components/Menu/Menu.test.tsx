@@ -9,6 +9,7 @@ import {
   normCss,
   resolvedStyle,
 } from '@/test-support/resolvedStyle/resolvedStyle';
+import { gutterAround } from '@/test-support/scrollerAround/scrollerAround';
 
 /**
  * A menu with one item, opened by a plain button. The trigger is deliberately
@@ -336,6 +337,13 @@ describe('Menu — how tall the panel gets', () => {
 
     expect(getComputedStyle(panel).maxHeight).toBe('340px');
     expect(getComputedStyle(panel).overflowY).toBe('auto');
+  });
+
+  it('keeps the panel’s gutter, so a list long enough to scroll moves no row', () => {
+    renderFilterMenu();
+    openFilterMenu();
+
+    expect(gutterAround(row('Drama'))).toBe('stable');
   });
 
   it('is inert for a short menu, which shows no scrollbar', () => {

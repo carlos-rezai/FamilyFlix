@@ -7,6 +7,7 @@ import { GenreLayout, type GenreLayoutProps } from './GenreLayout';
 import { BackButton } from '@/components';
 import { theme } from '@/styles/theme';
 import { comesBefore } from '@/test-support/comesBefore/comesBefore';
+import { gutterAround } from '@/test-support/scrollerAround/scrollerAround';
 import { stubScrollMetrics } from '@/test-support/stubScrollMetrics/stubScrollMetrics';
 
 stubScrollMetrics(9400);
@@ -254,6 +255,12 @@ describe('GenreLayout — the body is what scrolls', () => {
     );
     expect(body.contains(screen.getByRole('banner'))).toBe(false);
     expect(['auto', 'scroll']).toContain(getComputedStyle(body).overflowY);
+  });
+
+  it('keeps its gutter on both edges, so a long shelf moves nothing', () => {
+    renderLayout(<p>the genre grid goes here</p>);
+
+    expect(gutterAround(scrollingBody())).toBe('stable both-edges');
   });
 });
 

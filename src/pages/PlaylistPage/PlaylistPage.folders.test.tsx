@@ -21,6 +21,7 @@ import { makeSeries } from '@/test-support/makeSeriesDetail/makeSeriesDetail';
 import { resolvedStyle } from '@/test-support/resolvedStyle/resolvedStyle';
 import { withLibraryTree } from '@/test-support/withLibraryTree/withLibraryTree';
 import type { LibraryTree, PlaylistItemRef } from '@/types';
+import { gutterAround } from '@/test-support/scrollerAround/scrollerAround';
 
 /**
  * 89, Playlists, Phase 11 (issue #851): the **Add titles dialog**'s _Folders_:
@@ -447,7 +448,7 @@ describe('PlaylistPage: Folders in the dialog’s one size', () => {
     await pick('Jaws');
 
     const { width, height } = resolvedStyle(dialog());
-    expect({ width, height }).toEqual({ width: '680px', height: '620px' });
+    expect({ width, height }).toEqual({ width: '640px', height: '620px' });
 
     /** How many boxes around `element` scroll, inside the dialog. */
     const scrollers = (element: HTMLElement) => {
@@ -465,6 +466,14 @@ describe('PlaylistPage: Folders in the dialog’s one size', () => {
     expect(scrollers(treeRow('Jaws'))).toBe(1);
     expect(scrollers(addButton()!)).toBe(0);
     expect(scrollers(done())).toBe(0);
+  });
+
+  it('keeps the tree’s gutter, so opening a folder moves no row sideways', async () => {
+    await openFriday([]);
+    await openFolders();
+    await expandAll();
+
+    expect(gutterAround(treeRow('Jaws'))).toBe('stable');
   });
 });
 

@@ -4,6 +4,7 @@ import { ThemeProvider } from 'styled-components';
 
 import { LogConsole, type LogConsoleProps } from '@/components';
 import { theme } from '@/styles/theme';
+import { gutterAround } from '@/test-support/scrollerAround/scrollerAround';
 import { stubScrollMetrics } from '@/test-support/stubScrollMetrics/stubScrollMetrics';
 import type { LogKind, LogLine } from '@/types';
 
@@ -43,6 +44,14 @@ const INK: Record<LogKind, string> = {
   path: 'rgb(133, 122, 104)', // `text-faint`
   info: 'rgb(133, 122, 104)', // `text-faint`
 };
+
+describe('LogConsole — the box', () => {
+  it('keeps its gutter, so the first line to overflow rewraps nothing', () => {
+    renderConsole();
+
+    expect(gutterAround(consoleBox())).toBe('stable');
+  });
+});
 
 describe('LogConsole — the lines', () => {
   it('shows every line it is handed, in order', () => {

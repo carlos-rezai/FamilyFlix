@@ -35,7 +35,7 @@ import {
  * export_ between _Folder name_ and _Include_: _The whole library_ / _Choose
  * titles…_ as two `ChoiceCard`s, the whole library chosen on open. _Choose
  * titles…_ opens `<LibraryTree mode="pick">` under the cards, scrolling within
- * 300px, its toolbar wrapping as drawn. The dialog is 600px wide and scrolls.
+ * 300px, its toolbar wrapping as drawn. The dialog is 640px wide and scrolls.
  * While picking, the label row reads _N titles_ of the **Pick** and the button
  * _Export N titles_, and the export posts the Pick as `StartExport.pick`; the
  * whole library posts none.
@@ -236,11 +236,11 @@ describe('ExportModal — Choose titles…', () => {
   });
 });
 
-describe('ExportModal — the 600px dialog', () => {
-  it('is 600px wide and scrolls', () => {
+describe('ExportModal — the 640px dialog', () => {
+  it('is 640px wide and scrolls', () => {
     renderDialog();
 
-    expect(resolvedStyle(dialog()).width).toBe('600px');
+    expect(resolvedStyle(dialog()).width).toBe('640px');
     expect(resolvedStyle(dialog())['overflow-y']).toBe('auto');
   });
 });

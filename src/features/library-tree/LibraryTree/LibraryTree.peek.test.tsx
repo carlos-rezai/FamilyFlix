@@ -15,6 +15,7 @@ import {
   makeLibrarySeries,
 } from '@/test-support/makeLibraryTitle/makeLibraryTitle';
 import { resolvedStyle } from '@/test-support/resolvedStyle/resolvedStyle';
+import { gutterAround } from '@/test-support/scrollerAround/scrollerAround';
 
 /**
  * 85, Library tree, Phase 7 (issue #800): `<LibraryTree mode="peek">` is
@@ -254,6 +255,13 @@ describe('LibraryTree — peek', () => {
     expect(box).not.toBeNull();
     expect(resolvedStyle(box as HTMLElement)['max-height']).toBe('460px');
     expect(resolvedStyle(box as HTMLElement)['overflow-y']).toBe('auto');
+  });
+
+  it('keeps its gutter, so opening a folder moves no row sideways', async () => {
+    renderPeek(460);
+    await loaded();
+
+    expect(gutterAround(scroller() as HTMLElement)).toBe('stable');
   });
 });
 

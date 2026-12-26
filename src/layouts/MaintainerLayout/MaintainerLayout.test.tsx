@@ -5,6 +5,10 @@ import { MemoryRouter } from 'react-router-dom';
 
 import { MaintainerLayout } from './MaintainerLayout';
 import { theme } from '@/styles/theme';
+import {
+  gutterAround,
+  scrollerAround,
+} from '@/test-support/scrollerAround/scrollerAround';
 import { stubScrollMetrics } from '@/test-support/stubScrollMetrics/stubScrollMetrics';
 import { stubScrollTo } from '@/test-support/stubScrollTo/stubScrollTo';
 
@@ -39,7 +43,7 @@ describe('MaintainerLayout', () => {
 
     // One width for every column screen, so moving between them never moves
     // the content sideways — the reason the per-screen `width` prop is gone.
-    expect(getComputedStyle(column()).maxWidth).toBe('880px');
+    expect(getComputedStyle(column()).maxWidth).toBe('960px');
   });
 
   it('opens the column on the Back button’s line', () => {
@@ -51,18 +55,15 @@ describe('MaintainerLayout', () => {
   it('leaves the pinned Back button room beside the column', () => {
     renderLayout(<p>the form goes here</p>);
 
-    const sheet = getComputedStyle(column().parentElement as HTMLElement);
-    expect(sheet.paddingLeft).toBe('calc(60px)');
-    expect(sheet.paddingRight).toBe('calc(60px)');
+    const room = getComputedStyle(column().parentElement as HTMLElement);
+    expect(room.paddingLeft).toBe('calc(60px)');
+    expect(room.paddingRight).toBe('calc(60px)');
   });
 
   it('holds the scrollbar’s gutter, so a long screen centres as a short one', () => {
     renderLayout(<p>the form goes here</p>);
 
-    const sheet = getComputedStyle(column().parentElement as HTMLElement);
-    expect(sheet.getPropertyValue('scrollbar-gutter')).toBe(
-      'stable both-edges'
-    );
+    expect(gutterAround(column())).toBe('stable both-edges');
   });
 });
 
@@ -96,7 +97,7 @@ describe('MaintainerLayout — backToTop', () => {
     );
   }
 
-  const sheet = () => column().parentElement as HTMLElement;
+  const sheet = () => scrollerAround(column());
   const fab = () => screen.queryByRole('button', { name: 'Back to top' });
 
   function scrollSheetTo(top: number) {
