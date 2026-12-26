@@ -44,8 +44,12 @@ export const Header = styled.header`
   z-index: 40;
 `;
 
-/** The one thing that scrolls: everything the header is not. */
+/**
+ * The one thing that scrolls: everything the header is not. Its gutter is held
+ * on both edges, so a screen long enough to scroll moves nothing.
+ */
 export const Body = styled.div`
   flex: 1 1 auto;
   overflow-y: auto;
+  scrollbar-gutter: stable both-edges;
 `;

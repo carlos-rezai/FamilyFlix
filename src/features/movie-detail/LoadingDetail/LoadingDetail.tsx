@@ -1,9 +1,10 @@
+import { PageColumn } from '@/primitives';
 import { range } from '@/utils';
 
-// The frame is the real page's own, imported rather than copied: a skeleton
-// that traced its own columns would be free to drift out of alignment with the
+// The columns are the real page's own, imported rather than copied: a skeleton
+// that traced its own would be free to drift out of alignment with the
 // screen it is standing in for, which is the one thing it must never do.
-import { Content, PosterColumn, Main } from '../MovieDetail/MovieDetail.styles';
+import { PosterColumn, Main } from '../MovieDetail/MovieDetail.styles';
 import {
   SkeletonPoster,
   SkeletonTitle,
@@ -27,7 +28,7 @@ const SKELETON_LINES = 3;
  */
 export function LoadingDetail() {
   return (
-    <Content role="status" aria-label="Loading movie">
+    <PageColumn hero layer row role="status" aria-label="Loading movie">
       <PosterColumn aria-hidden="true">
         <SkeletonPoster />
       </PosterColumn>
@@ -43,6 +44,6 @@ export function LoadingDetail() {
           <SkeletonLine key={line} />
         ))}
       </Main>
-    </Content>
+    </PageColumn>
   );
 }

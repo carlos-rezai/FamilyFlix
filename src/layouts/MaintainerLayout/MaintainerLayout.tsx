@@ -2,8 +2,9 @@ import type { ReactNode } from 'react';
 
 import { BackToTop } from '@/components';
 import { useRestoredScroll } from '@/hooks/useRestoredScroll/useRestoredScroll';
+import { PageColumn } from '@/primitives';
 
-import { Sheet, Column } from './MaintainerLayout.styles';
+import { Sheet } from './MaintainerLayout.styles';
 
 export interface MaintainerLayoutProps {
   /** The screen — its `PageHeader` and whatever it is for — in the column. */
@@ -18,9 +19,8 @@ export interface MaintainerLayoutProps {
 /**
  * The **Maintainer surface** — the sheet every column screen is drawn on:
  * Settings and its sub-pages, Import, the **Movie form** and the Enrichment
- * flow. A scroll container on the deeper background, and one
- * centred column at the **Page measure** — one width, not one per screen, so
- * moving between them never moves the content.
+ * flow. A scroll container on the deeper background, around the one
+ * **Page column**.
  *
  * Structure only, on `GenreLayout`'s pattern: it takes children, owns the
  * scroll container (and so remembers where it was left), and learns nothing
@@ -37,7 +37,7 @@ export function MaintainerLayout({
   return (
     <>
       <Sheet ref={sheet}>
-        <Column>{children}</Column>
+        <PageColumn>{children}</PageColumn>
       </Sheet>
       {backToTop && <BackToTop container={sheet} />}
     </>

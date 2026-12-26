@@ -1,14 +1,10 @@
+import { PageColumn } from '@/primitives';
 import { range } from '@/utils';
 
 // The frame is the real page's own, imported rather than copied — the reason
 // `LoadingDetail` gives: a skeleton that traced its own columns would be free
 // to drift out of alignment with the screen it is standing in for.
-import {
-  Content,
-  Hero,
-  PosterColumn,
-  Main,
-} from '../SeriesDetail/SeriesDetail.styles';
+import { Hero, PosterColumn, Main } from '../SeriesDetail/SeriesDetail.styles';
 import {
   SkeletonPoster,
   SkeletonTitle,
@@ -26,7 +22,7 @@ const SKELETON_LINES = 3;
  */
 export function LoadingSeries() {
   return (
-    <Content role="status" aria-label="Loading series">
+    <PageColumn hero layer role="status" aria-label="Loading series">
       <Hero aria-hidden="true">
         <PosterColumn>
           <SkeletonPoster />
@@ -38,6 +34,6 @@ export function LoadingSeries() {
           ))}
         </Main>
       </Hero>
-    </Content>
+    </PageColumn>
   );
 }

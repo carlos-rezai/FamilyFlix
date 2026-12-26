@@ -15,6 +15,7 @@ import {
   Chip,
   HeartIcon,
   HeartOutlineIcon,
+  PageColumn,
 } from '@/primitives';
 import { AddToPlaylist } from '@/features/playlists/AddToPlaylist/AddToPlaylist';
 import { useBackdropClip } from '@/hooks/useBackdropClip/useBackdropClip';
@@ -26,7 +27,6 @@ import { SeriesEditMenu } from '../SeriesEditMenu/SeriesEditMenu';
 import { SeriesMetaLine } from '../SeriesMetaLine/SeriesMetaLine';
 import { useSeriesDetail } from '../useSeriesDetail/useSeriesDetail';
 import {
-  Content,
   Hero,
   PosterColumn,
   PosterFrame,
@@ -136,7 +136,7 @@ export function SeriesDetail() {
         deleteFacts={series.deleteFacts}
       />
 
-      <Content>
+      <PageColumn hero layer>
         <Hero>
           <PosterColumn>
             <PosterFrame>
@@ -258,7 +258,7 @@ export function SeriesDetail() {
             ))}
           </SeasonsGrid>
         </SeasonsSection>
-      </Content>
+      </PageColumn>
     </>
   );
 }

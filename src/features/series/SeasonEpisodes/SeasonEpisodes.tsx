@@ -8,14 +8,13 @@ import {
   PageHeader,
   SeasonCard,
 } from '@/components';
-import { Button } from '@/primitives';
+import { Button, PageColumn } from '@/primitives';
 import { AddToPlaylist } from '@/features/playlists/AddToPlaylist/AddToPlaylist';
 import { useDecodedArt } from '@/hooks/useDecodedArt/useDecodedArt';
 import { useGoBack } from '@/hooks/useGoBack/useGoBack';
 import { episodePlayPath, range, seasonPath, seriesPath } from '@/utils';
 import { useSeasonEpisodes } from '../useSeasonEpisodes/useSeasonEpisodes';
 import {
-  Column,
   CountRow,
   CountText,
   Spacer,
@@ -79,16 +78,16 @@ function SeasonBody() {
 
   if (view.status === 'loading') {
     return (
-      <Column role="status" aria-label="Loading season">
+      <PageColumn layer role="status" aria-label="Loading season">
         {range(SKELETON_ROWS).map((row) => (
           <SkeletonRow key={row} />
         ))}
-      </Column>
+      </PageColumn>
     );
   }
   if (view.status === 'not-found') {
     return (
-      <Column>
+      <PageColumn layer>
         {view.seriesFound ? (
           <Message
             title="That season isn’t here"
@@ -110,12 +109,12 @@ function SeasonBody() {
             }
           />
         )}
-      </Column>
+      </PageColumn>
     );
   }
   if (view.status === 'error') {
     return (
-      <Column>
+      <PageColumn layer>
         <Message
           title="Couldn’t load this season"
           body="Something went wrong reading it."
@@ -123,7 +122,7 @@ function SeasonBody() {
             <Button label="Retry" variant="secondary" onClick={view.retry} />
           }
         />
-      </Column>
+      </PageColumn>
     );
   }
 
@@ -133,7 +132,7 @@ function SeasonBody() {
   return (
     <>
       <DetailBackdrop url={backdropUrl} g1={season.g1} g2={season.g2} />
-      <Column>
+      <PageColumn layer>
         <PageHeader
           eyebrow={season.seriesTitle}
           heading={season.seasonLabel}
@@ -216,7 +215,7 @@ function SeasonBody() {
             </OtherSeasonsGrid>
           </OtherSeasons>
         )}
-      </Column>
+      </PageColumn>
     </>
   );
 }

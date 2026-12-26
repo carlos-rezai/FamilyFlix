@@ -13,6 +13,7 @@ export const Scroll = styled.div<{ $height: number }>`
       ? css`
           max-height: ${$height}px;
           overflow-y: auto;
+          scrollbar-gutter: stable;
           padding-bottom: 2px;
         `
       : ''}

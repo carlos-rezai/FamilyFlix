@@ -32,6 +32,7 @@ export const Panel = styled.div<{
      four-row edit menu that fits inside it shows nothing new. */
   max-height: 340px;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5);
   animation: ffMenu ${({ theme }) => theme.motion.durFast}
     ${({ theme }) => theme.motion.easeOut};

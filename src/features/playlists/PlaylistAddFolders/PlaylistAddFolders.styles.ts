@@ -6,5 +6,6 @@ export const Scroller = styled.div`
   min-height: 0;
   padding: 0 28px 12px;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   outline: none;
 `;

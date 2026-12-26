@@ -2,17 +2,6 @@ import styled from 'styled-components';
 
 import { LoadMessage } from '@/components';
 
-export const Content = styled.div`
-  position: relative;
-  z-index: 10;
-  max-width: 1000px;
-  margin: 0 auto;
-  padding: ${({ theme }) => `130px ${theme.space.s6} ${theme.space.s8}`};
-  display: flex;
-  gap: ${({ theme }) => theme.space.s7};
-  align-items: flex-start;
-`;
-
 export const PosterColumn = styled.div`
   flex: 0 0 300px;
 `;

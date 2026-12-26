@@ -6,23 +6,8 @@ import { controlStates } from '@/styles/interactionStates/interactionStates';
 
 export { MoreButton } from '@/components/hungMenu.styles';
 
-/**
- * One centred column at the **Page measure**, the Season page's: it holds
- * itself off the sides by the room the pinned Back button needs.
- */
-export const Column = styled.div`
-  position: relative;
-  z-index: 10;
-  max-width: min(
-    ${({ theme }) => theme.layout.pageMeasure},
-    calc(
-      100% - 2 *
-        (${({ theme }) => `${theme.layout.backSize} + ${theme.space.s4}`})
-    )
-  );
-  margin: 0 auto;
-  padding: ${({ theme }) =>
-    `${theme.space.s4} ${theme.space.s6} ${theme.space.s8}`};
+/** Around the **Page column**: a name with no space in it breaks to fit. */
+export const Words = styled.div`
   overflow-wrap: anywhere;
 `;
 

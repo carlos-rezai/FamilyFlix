@@ -92,7 +92,7 @@ const folderNameOf = (path: string): string =>
  * **Bare modal** so the pop-in runs once: the tick, the heading, the folder
  * written and where, and _Done_.
  *
- * The dialog is the 600px wide Modal, which scrolls. The dialog owns
+ * The dialog is the 640px wide Modal, which scrolls. The dialog owns
  * `useExport`, the **Pick** with it. Choosing titles, the count is the Pick's;
  * otherwise it is `null` until the summary lands and absent on screen while
  * so: it never blocks the export, and a done face reached without one leaves

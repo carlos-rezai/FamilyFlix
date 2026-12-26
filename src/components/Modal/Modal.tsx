@@ -68,8 +68,8 @@ export interface ModalProps {
    */
   loader?: string;
   /**
-   * The card's width: `narrow` 440px, `default` 520px, `wide` the 600px one
-   * that scrolls within the viewport (the **Export dialog**), or `picker`, 680
+   * The card's width: `narrow` 440px, `default` 520px, `wide` the 640px one
+   * that scrolls within the viewport (the **Export dialog**), or `picker`, 640
    * by 620px.
    */
   size?: ModalSize;

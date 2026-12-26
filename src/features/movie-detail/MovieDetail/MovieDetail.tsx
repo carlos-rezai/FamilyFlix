@@ -13,6 +13,7 @@ import {
   Chip,
   HeartIcon,
   HeartOutlineIcon,
+  PageColumn,
 } from '@/primitives';
 import { AddToPlaylist } from '@/features/playlists/AddToPlaylist/AddToPlaylist';
 import { useBackdropClip } from '@/hooks/useBackdropClip/useBackdropClip';
@@ -24,7 +25,6 @@ import { LoadingDetail } from '../LoadingDetail/LoadingDetail';
 import { MetaLine } from '../MetaLine/MetaLine';
 import { useMovieDetail } from '../useMovieDetail/useMovieDetail';
 import {
-  Content,
   PosterColumn,
   PosterFrame,
   TopTag,
@@ -143,7 +143,7 @@ export function MovieDetail() {
         deleteFacts={movie.deleteFacts}
       />
 
-      <Content>
+      <PageColumn hero layer row>
         <PosterColumn>
           <PosterFrame>
             <Artwork
@@ -241,7 +241,7 @@ export function MovieDetail() {
             hasCredits={movie.hasCredits}
           />
         </Main>
-      </Content>
+      </PageColumn>
     </>
   );
 }

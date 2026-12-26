@@ -6,6 +6,7 @@ import type { LogKind } from '@/types';
 export const Box = styled.div<{ $height: number }>`
   height: ${({ $height }) => $height}px;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   padding: ${({ theme }) => `${theme.space.s3} 14px`};
   background: ${({ theme }) => theme.colors.bg};
   border: 1px solid ${({ theme }) => theme.colors.borderSoft};

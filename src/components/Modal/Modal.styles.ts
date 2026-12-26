@@ -40,13 +40,14 @@ const SIZES = {
     width: 520px;
   `,
   wide: css`
-    width: 600px;
+    width: ${({ theme }) => theme.layout.modalMeasure};
     max-height: 100%;
     overflow-y: auto;
+    scrollbar-gutter: stable;
     overflow-x: hidden;
   `,
   picker: css`
-    width: 680px;
+    width: ${({ theme }) => theme.layout.modalMeasure};
     height: 620px;
     max-height: 100%;
   `,

@@ -12,7 +12,7 @@ import {
 } from '@/components';
 import { useDecodedArt } from '@/hooks/useDecodedArt/useDecodedArt';
 import { useGoBack } from '@/hooks/useGoBack/useGoBack';
-import { Button, MoreIcon, RepeatIcon } from '@/primitives';
+import { Button, MoreIcon, PageColumn, RepeatIcon } from '@/primitives';
 import {
   gradientFromId,
   imageUrl,
@@ -29,7 +29,6 @@ import { useDeletePlaylist } from '../useDeletePlaylist/useDeletePlaylist';
 import { usePlaylistDetail } from '../usePlaylistDetail/usePlaylistDetail';
 import { useRenamePlaylist } from '../useRenamePlaylist/useRenamePlaylist';
 import {
-  Column,
   Controls,
   Empty,
   EmptyBody,
@@ -41,6 +40,7 @@ import {
   MetaRow,
   MoreButton,
   PageMenu,
+  Words,
 } from './PlaylistDetail.styles';
 
 /** The **Loop** pill's `title`, and the sentence under the items. */
@@ -126,25 +126,31 @@ function PlaylistBody({ id }: { id: string }) {
   }
   if (status === 'error') {
     return (
-      <Column>
-        <LoadMessage
-          title="Couldn’t load this playlist"
-          body="Something went wrong reading it."
-          action={<Button label="Retry" variant="secondary" onClick={retry} />}
-        />
-      </Column>
+      <Words>
+        <PageColumn layer>
+          <LoadMessage
+            title="Couldn’t load this playlist"
+            body="Something went wrong reading it."
+            action={
+              <Button label="Retry" variant="secondary" onClick={retry} />
+            }
+          />
+        </PageColumn>
+      </Words>
     );
   }
   if (data === null) {
     return (
-      <Column>
-        <LoadMessage
-          title="That playlist isn’t here"
-          action={
-            <Button label={BACK_LABEL} to={LANDING} variant="secondary" />
-          }
-        />
-      </Column>
+      <Words>
+        <PageColumn layer>
+          <LoadMessage
+            title="That playlist isn’t here"
+            action={
+              <Button label={BACK_LABEL} to={LANDING} variant="secondary" />
+            }
+          />
+        </PageColumn>
+      </Words>
     );
   }
 
@@ -160,99 +166,105 @@ function PlaylistBody({ id }: { id: string }) {
           {...gradientFromId(first.art.titleId)}
         />
       )}
-      <Column>
-        <PageHeader
-          eyebrow="Playlist"
-          heading={data.playlist.name}
-          end={
-            <>
-              {current === null ? null : (
-                <Button
-                  label={current.playLabel}
-                  icon="play"
-                  onClick={() =>
-                    navigate(playlistPlayPath(data.playlist.id, current.entry))
-                  }
-                />
-              )}
-              <PageMenu
-                shieldsPage
-                trigger={(props) => (
-                  <MoreButton
-                    {...props}
-                    label={MORE_LABEL}
-                    title={MORE_LABEL}
-                    size={42}
-                    variant="outline"
-                  >
-                    <MoreIcon size={20} />
-                  </MoreButton>
+      <Words>
+        <PageColumn layer>
+          <PageHeader
+            eyebrow="Playlist"
+            heading={data.playlist.name}
+            end={
+              <>
+                {current === null ? null : (
+                  <Button
+                    label={current.playLabel}
+                    icon="play"
+                    onClick={() =>
+                      navigate(
+                        playlistPlayPath(data.playlist.id, current.entry)
+                      )
+                    }
+                  />
                 )}
+                <PageMenu
+                  shieldsPage
+                  trigger={(props) => (
+                    <MoreButton
+                      {...props}
+                      label={MORE_LABEL}
+                      title={MORE_LABEL}
+                      size={42}
+                      variant="outline"
+                    >
+                      <MoreIcon size={20} />
+                    </MoreButton>
+                  )}
+                >
+                  <MenuItem onSelect={() => startRename(data.playlist.name)}>
+                    Rename
+                  </MenuItem>
+                  <MenuItem danger onSelect={() => startDelete(data.playlist)}>
+                    Delete playlist
+                  </MenuItem>
+                </PageMenu>
+              </>
+            }
+          />
+          <MetaRow>
+            <Meta>{playlistMeta(data)}</Meta>
+            <Controls>
+              <LoopPill
+                type="button"
+                $on={loop}
+                aria-pressed={loop}
+                title={loopWords.tip}
+                onClick={toggleLoop}
               >
-                <MenuItem onSelect={() => startRename(data.playlist.name)}>
-                  Rename
-                </MenuItem>
-                <MenuItem danger onSelect={() => startDelete(data.playlist)}>
-                  Delete playlist
-                </MenuItem>
-              </PageMenu>
+                <RepeatIcon size={16} />
+                <span>Loop</span>
+              </LoopPill>
+              <Button
+                ref={addButton}
+                label="Add titles"
+                variant="secondary"
+                onClick={startAdd}
+              />
+            </Controls>
+          </MetaRow>
+          {data.items.length === 0 ? (
+            <Empty>
+              <EmptyTitle>Nothing in this playlist yet</EmptyTitle>
+              <EmptyBody>
+                Add movies, whole series or single seasons. They play in the
+                order you list them.
+              </EmptyBody>
+              <Button label="Add titles" onClick={startAdd} />
+            </Empty>
+          ) : (
+            <>
+              <Items>
+                {data.items.map((item, index) => {
+                  const { row, path } = playlistItemRow(
+                    item,
+                    index,
+                    item.key === current?.entry.itemKey
+                      ? current.rowLabel
+                      : null
+                  );
+                  return (
+                    <li key={item.key}>
+                      <PlaylistItemRow
+                        item={row}
+                        menuItems={menuItemsFor(item)}
+                        onOpen={() => navigate(path)}
+                      />
+                    </li>
+                  );
+                })}
+              </Items>
+              <Footnote>{loopWords.footnote}</Footnote>
             </>
-          }
-        />
-        <MetaRow>
-          <Meta>{playlistMeta(data)}</Meta>
-          <Controls>
-            <LoopPill
-              type="button"
-              $on={loop}
-              aria-pressed={loop}
-              title={loopWords.tip}
-              onClick={toggleLoop}
-            >
-              <RepeatIcon size={16} />
-              <span>Loop</span>
-            </LoopPill>
-            <Button
-              ref={addButton}
-              label="Add titles"
-              variant="secondary"
-              onClick={startAdd}
-            />
-          </Controls>
-        </MetaRow>
-        {data.items.length === 0 ? (
-          <Empty>
-            <EmptyTitle>Nothing in this playlist yet</EmptyTitle>
-            <EmptyBody>
-              Add movies, whole series or single seasons. They play in the order
-              you list them.
-            </EmptyBody>
-            <Button label="Add titles" onClick={startAdd} />
-          </Empty>
-        ) : (
-          <>
-            <Items>
-              {data.items.map((item, index) => {
-                const { row, path } = playlistItemRow(
-                  item,
-                  index,
-                  item.key === current?.entry.itemKey ? current.rowLabel : null
-                );
-                return (
-                  <li key={item.key}>
-                    <PlaylistItemRow
-                      item={row}
-                      menuItems={menuItemsFor(item)}
-                      onOpen={() => navigate(path)}
-                    />
-                  </li>
-                );
-              })}
-            </Items>
-            <Footnote>{loopWords.footnote}</Footnote>
-          </>
-        )}
-      </Column>
+          )}
+        </PageColumn>
+      </Words>
       <PlaylistAddModal
         open={adding}
         playlist={data}
