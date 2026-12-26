@@ -14,30 +14,22 @@
         data-screen-label="Settings"
         style="height: 100%; overflow-y: auto; background: var(--color-bg-2)"
       >
-        <div
-          style="
-            max-width: 780px;
-            margin: 0 auto;
-            padding: var(--space-6) var(--space-6) var(--space-8);
-          "
-        >
+        <dc-import name="prim.PageColumn" hint-size="100%,600px">
+          <dc-import
+            name="mol.BackButton"
+            label="Back"
+            on-click="{{ settings.onBack }}"
+            hint-size="0px,0px"
+          ></dc-import>
           <div
             style="
               display: flex;
               align-items: center;
               gap: 16px;
-              margin-bottom: 6px;
+              min-height: var(--back-size);
+              margin-bottom: var(--page-head-gap);
             "
           >
-            <dc-import
-              name="prim.IconButton"
-              icon="back"
-              variant="outline"
-              size="42"
-              title="Back"
-              on-click="{{ settings.onBack }}"
-              hint-size="42px,42px"
-            ></dc-import>
             <h1
               style="
                 font-family: var(--font-serif);
@@ -56,7 +48,7 @@
               font-family: var(--font-sans);
               font-size: 15px;
               color: var(--color-text-faint);
-              margin: 0 0 30px 58px;
+              margin: 0 0 var(--page-lede-gap);
             "
           >
             Manage your library, playback, and storage.
@@ -76,89 +68,15 @@
           >
             Library
           </div>
-          <div
-            style="
-              display: flex;
-              flex-direction: column;
-              gap: 8px;
-              margin-bottom: 32px;
-            "
-          >
-            <!-- Five rows: Add a title, Library folders (📁 — "The folders your
-                 movies and series are kept in.", onto /settings/folders),
-                 Manage library (☰ — "Edit, clear or delete any title in your
-                 library.", onto /settings/library, design log 47 Q4),
-                 Import from spreadsheet, Export to CSV -->
-            <sc-for
-              list="{{ settings.libraryActions }}"
-              as="a"
-              hint-placeholder-count="5"
-            >
-              <button
-                onClick="{{ a.onClick }}"
-                style="
-                  display: flex;
-                  align-items: center;
-                  gap: 14px;
-                  width: 100%;
-                  text-align: left;
-                  padding: 15px 16px;
-                  background: var(--color-surface);
-                  border: 1px solid var(--color-border-soft);
-                  border-radius: var(--radius-md);
-                  cursor: pointer;
-                "
-                style-hover="border-color:var(--color-accent-line);background:var(--color-surface-2)"
-              >
-                <span
-                  style="
-                    flex: 0 0 auto;
-                    display: grid;
-                    place-items: center;
-                    width: 38px;
-                    height: 38px;
-                    border-radius: 9px;
-                    background: var(--color-accent-soft);
-                    color: var(--color-accent);
-                    font-size: 18px;
-                    font-weight: 700;
-                  "
-                  >{{ a.glyph }}</span
-                >
-                <span style="flex: 1; min-width: 0">
-                  <span
-                    style="
-                      display: block;
-                      font-family: var(--font-sans);
-                      font-size: 16px;
-                      font-weight: 600;
-                      color: var(--color-text);
-                    "
-                    >{{ a.label }}</span
-                  >
-                  <span
-                    style="
-                      display: block;
-                      font-family: var(--font-sans);
-                      font-size: 13px;
-                      color: var(--color-text-faint);
-                      margin-top: 2px;
-                    "
-                    >{{ a.desc }}</span
-                  >
-                </span>
-                <span style="flex: 0 0 auto; color: var(--color-text-faint)"
-                  ><svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-                    <path
-                      d="M9 5l7 7-7 7"
-                      stroke="currentColor"
-                      stroke-width="2"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                    /></svg
-                ></span>
-              </button>
-            </sc-for>
+          <!-- Step 76: the five action rows and the Library folders page are gone. Linked
+               folders, Add folder, Sync library, then Manage library, Import from spreadsheet
+               and Back up library, all in feat.LibrarySettings. -->
+          <div style="margin-bottom: var(--section-gap)">
+            <dc-import
+              name="feat.LibrarySettings"
+              ls="{{ settings.library }}"
+              hint-size="100%,900px"
+            ></dc-import>
           </div>
 
           <!-- PLAYBACK -->
@@ -181,7 +99,7 @@
               border: 1px solid var(--color-border-soft);
               border-radius: var(--radius-md);
               padding: 20px;
-              margin-bottom: 32px;
+              margin-bottom: var(--section-gap);
             "
           >
             <button
@@ -381,7 +299,7 @@
               border: 1px solid var(--color-border-soft);
               border-radius: var(--radius-md);
               padding: 20px;
-              margin-bottom: 32px;
+              margin-bottom: var(--section-gap);
             "
           >
             <div
@@ -717,7 +635,7 @@
               border: 1px solid var(--color-border-soft);
               border-radius: var(--radius-md);
               padding: 20px;
-              margin-bottom: 32px;
+              margin-bottom: var(--section-gap);
             "
           >
             <div style="margin-bottom: 14px">
@@ -800,82 +718,6 @@
             >
               {{ settings.net.keyHint }}
             </div>
-
-            <div
-              style="
-                height: 1px;
-                background: var(--color-border-soft);
-                margin: 20px 0 4px;
-              "
-            ></div>
-
-            <button
-              onClick="{{ settings.net.onSync }}"
-              style="
-                display: flex;
-                align-items: center;
-                gap: 14px;
-                width: 100%;
-                text-align: left;
-                padding: 15px 4px 4px;
-                background: transparent;
-                border: none;
-                cursor: pointer;
-              "
-            >
-              <span
-                style="
-                  flex: 0 0 auto;
-                  display: grid;
-                  place-items: center;
-                  width: 38px;
-                  height: 38px;
-                  border-radius: 9px;
-                  background: var(--color-accent-soft);
-                  color: var(--color-accent);
-                "
-                ><svg width="19" height="19" viewBox="0 0 24 24" fill="none">
-                  <path
-                    d="M20 11a8 8 0 10-2.3 5.7M20 5v6h-6"
-                    stroke="currentColor"
-                    stroke-width="1.9"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  /></svg
-              ></span>
-              <span style="flex: 1; min-width: 0">
-                <span
-                  style="
-                    display: block;
-                    font-family: var(--font-sans);
-                    font-size: 16px;
-                    font-weight: 600;
-                    color: var(--color-text);
-                  "
-                  >Sync metadata &amp; posters</span
-                >
-                <span
-                  style="
-                    display: block;
-                    font-family: var(--font-sans);
-                    font-size: 13px;
-                    color: var(--color-text-faint);
-                    margin-top: 2px;
-                  "
-                  >{{ settings.net.syncDesc }}</span
-                >
-              </span>
-              <span style="flex: 0 0 auto; color: var(--color-text-faint)"
-                ><svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-                  <path
-                    d="M9 5l7 7-7 7"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  /></svg
-              ></span>
-            </button>
           </div>
 
           <!-- STORAGE -->
@@ -898,7 +740,7 @@
               border: 1px solid var(--color-border-soft);
               border-radius: var(--radius-md);
               padding: 20px;
-              margin-bottom: 32px;
+              margin-bottom: var(--section-gap);
               display: flex;
               flex-direction: column;
               gap: 18px;
@@ -1265,7 +1107,7 @@
               >
             </div>
           </div>
-        </div>
+        </dc-import>
       </div>
 
       <!-- ============================= RESET DIALOG (ResetDialog) =============================

@@ -14,19 +14,13 @@
         data-screen-label="Codecs"
         style="height: 100%; overflow-y: auto; background: var(--color-bg-2)"
       >
-        <div
-          style="
-            max-width: 780px;
-            margin: 0 auto;
-            padding: var(--space-6) var(--space-6) var(--space-8);
-          "
-        >
+        <dc-import name="prim.PageColumn" hint-size="100%,600px">
           <dc-import
             name="feat.CodecManager"
             cdc="{{ cdc }}"
             hint-size="100%,900px"
           ></dc-import>
-        </div>
+        </dc-import>
       </div>
     </x-dc>
     <script

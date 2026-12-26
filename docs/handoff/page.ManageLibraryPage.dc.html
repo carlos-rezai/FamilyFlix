@@ -22,7 +22,7 @@
       <!-- Manage library (step 67): the Library tree replaces the Movies / Series tabs and the
            flat list of Title rows. The header is unchanged; the tree owns the toolbar, the
            rows, the row menus, Select with its bulk bar, and the Delete / Clear dialogs.
-           Amended per design log 85: the one Page measure (880px), and the app's Back to top
+           Amended per design log 85: the one page column (960px, log 94), and the app's Back to top
            (`mol.Fab`, past the 420px Scroll threshold) in place of a new `mol.BackToTop`. -->
       <div
         data-screen-label="Manage library"
@@ -31,32 +31,25 @@
         <div
           ref="{{ scrollRef }}"
           onScroll="{{ onScroll }}"
+          data-page-scroll
           style="height: 100%; overflow-y: auto"
         >
-          <div
-            style="
-              max-width: 880px;
-              margin: 0 auto;
-              padding: var(--space-6) var(--space-6) var(--space-8);
-            "
-          >
+          <dc-import name="prim.PageColumn" hint-size="100%,600px">
+            <dc-import
+              name="mol.BackButton"
+              label="Back"
+              on-click="{{ onBack }}"
+              hint-size="0px,0px"
+            ></dc-import>
             <div
               style="
                 display: flex;
                 align-items: center;
                 gap: 16px;
-                margin-bottom: 6px;
+                min-height: var(--back-size);
+                margin-bottom: var(--page-head-gap);
               "
             >
-              <dc-import
-                name="prim.IconButton"
-                icon="back"
-                variant="outline"
-                size="42"
-                title="Back"
-                on-click="{{ onBack }}"
-                hint-size="42px,42px"
-              ></dc-import>
               <h1
                 style="
                   font-family: var(--font-serif);
@@ -75,7 +68,7 @@
                 font-family: var(--font-sans);
                 font-size: 15px;
                 color: var(--color-text-faint);
-                margin: 0 0 24px 58px;
+                margin: 0 0 var(--page-lede-gap);
                 text-wrap: pretty;
               "
             >
@@ -93,7 +86,7 @@
               on-open-folders="{{ onOpenFolders }}"
               hint-size="100%,720px"
             ></dc-import>
-          </div>
+          </dc-import>
         </div>
         <sc-if value="{{ showTop }}" hint-placeholder-val="{{ false }}">
           <dc-import

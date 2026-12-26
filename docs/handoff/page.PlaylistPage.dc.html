@@ -51,15 +51,17 @@
             "
           ></div>
         </div>
-        <div
-          style="
-            position: relative;
-            z-index: 10;
-            max-width: 980px;
-            margin: 0 auto;
-            padding: var(--space-6) var(--space-6) var(--space-8);
-          "
+        <dc-import
+          name="prim.PageColumn"
+          layer="{{ true }}"
+          hint-size="100%,600px"
         >
+          <dc-import
+            name="mol.BackButton"
+            label="Back to playlists"
+            on-click="{{ pl.onBack }}"
+            hint-size="0px,0px"
+          ></dc-import>
           <!-- A playlist that isn't there: the Season page's message shape (log 89 Q32). -->
           <sc-if value="{{ pl.missing }}" hint-placeholder-val="{{ false }}">
             <div
@@ -98,18 +100,10 @@
                 display: flex;
                 align-items: center;
                 gap: 16px;
-                margin-bottom: 8px;
+                min-height: var(--back-size);
+                margin-bottom: var(--page-head-gap);
               "
             >
-              <dc-import
-                name="prim.IconButton"
-                icon="back"
-                variant="outline"
-                size="42"
-                title="Back to playlists"
-                on-click="{{ pl.onBack }}"
-                hint-size="42px,42px"
-              ></dc-import>
               <div style="flex: 1; min-width: 0">
                 <div
                   style="
@@ -290,7 +284,7 @@
               ></dc-import>
             </div>
           </sc-if>
-        </div>
+        </dc-import>
       </div>
     </x-dc>
     <script

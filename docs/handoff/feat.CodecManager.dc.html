@@ -11,23 +11,21 @@
         <link rel="stylesheet" href="tokens.css" />
       </helmet>
       <div>
+        <dc-import
+          name="mol.BackButton"
+          label="Back"
+          on-click="{{ cdc.onBack }}"
+          hint-size="0px,0px"
+        ></dc-import>
         <div
           style="
             display: flex;
             align-items: center;
             gap: 16px;
-            margin-bottom: 8px;
+            min-height: var(--back-size);
+            margin-bottom: var(--page-head-gap);
           "
         >
-          <dc-import
-            name="prim.IconButton"
-            icon="back"
-            variant="outline"
-            size="42"
-            title="Back"
-            on-click="{{ cdc.onBack }}"
-            hint-size="42px,42px"
-          ></dc-import>
           <h1
             style="
               font-family: var(--font-serif);
@@ -45,7 +43,7 @@
             font-family: var(--font-sans);
             font-size: 15px;
             color: var(--color-text-faint);
-            margin: 0 0 28px 58px;
+            margin: 0 0 var(--page-lede-gap);
           "
         >
           These decide which video files FamilyFlix can play. Common formats

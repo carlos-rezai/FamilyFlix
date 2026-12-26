@@ -179,14 +179,84 @@
           </div>
         </header>
 
+        <!-- Empty home (step 76): no title yet. It stands where the shelves would, under the same
+             header, and its one button leads to adding a folder in Settings. -->
+        <sc-if
+          value="{{ lib.libraryEmpty }}"
+          hint-placeholder-val="{{ false }}"
+        >
+          <div
+            data-screen-label="Empty library"
+            style="
+              flex: 1 1 auto;
+              display: grid;
+              place-items: center;
+              padding: var(--space-8) var(--space-6);
+            "
+          >
+            <div style="text-align: center; max-width: 440px">
+              <div
+                aria-hidden="true"
+                style="
+                  display: grid;
+                  place-items: center;
+                  width: 72px;
+                  height: 72px;
+                  margin: 0 auto 22px;
+                  border-radius: 18px;
+                  background: var(--color-accent-soft);
+                  border: 1px solid var(--color-accent-line);
+                  color: var(--color-accent);
+                "
+              >
+                <svg width="34" height="34" viewBox="0 0 24 24" fill="none">
+                  <path
+                    d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                  />
+                </svg>
+              </div>
+              <h1
+                style="
+                  font-family: var(--font-serif);
+                  font-weight: 600;
+                  font-size: 30px;
+                  color: var(--color-text);
+                  margin: 0 0 8px;
+                "
+              >
+                Your shelves are empty
+              </h1>
+              <p
+                style="
+                  font-family: var(--font-sans);
+                  font-size: 16px;
+                  line-height: 1.5;
+                  color: var(--color-text-dim);
+                  margin: 0 0 26px;
+                  text-wrap: pretty;
+                "
+              >
+                Add a folder to start filling your shelves.
+              </p>
+              <dc-import
+                name="prim.Button"
+                label="Add a folder"
+                variant="primary"
+                size="lg"
+                icon="none"
+                on-click="{{ lib.onAddFolder }}"
+                hint-size="170px,56px"
+              ></dc-import>
+            </div>
+          </div>
+        </sc-if>
+
         <div
           ref="{{ setBody }}"
           onScroll="{{ onBodyScroll }}"
-          style="
-            flex: 1 1 auto;
-            overflow-y: auto;
-            padding: var(--space-6) 0 var(--space-8);
-          "
+          style="{{ bodyStyle }}"
         >
           <sc-if
             value="{{ lib.isPlaylistsTab }}"
@@ -624,8 +694,10 @@
         };
         scrollToTop(){ const el = this.body; if(el) el.scrollTo({ top:0, behavior:'smooth' }); }
         renderVals(){
+          const empty = !!(this.props.lib && this.props.lib.libraryEmpty);
           return {
-            showFab: this.state.showFab,
+            bodyStyle: empty ? { display:'none' } : { flex:'1 1 auto', overflowY:'auto', padding:'var(--space-6) 0 var(--space-8)' },
+            showFab: this.state.showFab && !empty,
             setBody: this.setBody,
             onBodyScroll: this.onBodyScroll,
             scrollToTop: () => this.scrollToTop(),

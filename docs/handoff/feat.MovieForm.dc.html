@@ -11,16 +11,16 @@
         <link rel="stylesheet" href="tokens.css" />
       </helmet>
       <div
-        data-screen-label="Add Movie"
+        data-screen-label="Edit details"
         style="height: 100%; overflow-y: auto; background: var(--color-bg-2)"
       >
-        <div
-          style="
-            max-width: 760px;
-            margin: 0 auto;
-            padding: var(--space-6) var(--space-6) var(--space-8);
-          "
-        >
+        <dc-import name="prim.PageColumn" hint-size="100%,600px">
+          <dc-import
+            name="mol.BackButton"
+            label="Back"
+            on-click="{{ form.onBack }}"
+            hint-size="0px,0px"
+          ></dc-import>
           <sc-if
             value="{{ form.inImportContext }}"
             hint-placeholder-val="{{ false }}"
@@ -53,18 +53,10 @@
               display: flex;
               align-items: center;
               gap: 16px;
-              margin-bottom: 8px;
+              min-height: var(--back-size);
+              margin-bottom: var(--page-head-gap);
             "
           >
-            <dc-import
-              name="prim.IconButton"
-              icon="back"
-              variant="outline"
-              size="42"
-              title="Back"
-              on-click="{{ form.onBack }}"
-              hint-size="42px,42px"
-            ></dc-import>
             <h1
               style="
                 font-family: var(--font-serif);
@@ -97,13 +89,10 @@
               font-family: var(--font-sans);
               font-size: 15px;
               color: var(--color-text-faint);
-              margin: 0 0 28px 58px;
+              margin: 0 0 var(--page-lede-gap);
             "
           >
-            {{ form.lede }} To add many at once, use
-            <span style="color: var(--color-text-dim); font-weight: 500"
-              >Library folders</span
-            >.
+            {{ form.lede }}
           </p>
 
           <div style="display: flex; flex-direction: column; gap: 22px">
@@ -254,6 +243,20 @@
                     on-pick="{{ form.pickVideo }}"
                     on-remove="{{ form.removeVideo }}"
                     hint-size="100%,42px"
+                  ></dc-import>
+                </sc-if>
+
+                <!-- Video refusal (step 76): a picked video that lies outside every linked folder is
+                     not taken. The Video field stays as it was and this notice stands under it:
+                     one sentence of reason, then the way out. Cleared by the next pick, or Remove. -->
+                <sc-if
+                  value="{{ form.hasVideoRefusal }}"
+                  hint-placeholder-val="{{ false }}"
+                >
+                  <dc-import
+                    name="mol.VideoRefusal"
+                    on-open-settings="{{ form.onOpenSettings }}"
+                    hint-size="100%,86px"
                   ></dc-import>
                 </sc-if>
 
@@ -714,78 +717,28 @@
                     >
                       ＋ Add episode files
                     </button>
+                    <!-- The same refusal, for a pick with a video outside every linked folder. The
+                         episodes picked from inside one are still taken. Cleared by the next pick,
+                         or an episode's Remove. -->
+                    <sc-if
+                      value="{{ form.hasEpisodeRefusal }}"
+                      hint-placeholder-val="{{ false }}"
+                    >
+                      <dc-import
+                        name="mol.VideoRefusal"
+                        on-open-settings="{{ form.onOpenSettings }}"
+                        hint-size="100%,86px"
+                      ></dc-import>
+                    </sc-if>
                   </div>
                 </div>
               </div>
             </sc-if>
           </div>
 
-          <!-- The Import mode (log 48), ImportModeChoice: the shell's plain add alone, movie
-               and series — never an edit, a Resolve or a browser — under the Files card, before
-               the TMDB check. Link chosen on every visit, never remembered; posted first as
-               `mode`. A show, or a movie's picked video (read through the Path bridge and
-               checked with the containing read the moment it is picked), under no Library
-               folder disables the Link card, reading its line, and Copy stands chosen until a
-               later pick under one. In Link the movie's video travels as its path; in Copy as
-               its bytes. -->
-          <sc-if
-            value="{{ form.showImportMode }}"
-            hint-placeholder-val="{{ true }}"
-          >
-            <div style="margin-top: 24px">
-              <span style="{{ form.groupHeadingStyle }}" id="form-mode-caption"
-                >Link or copy</span
-              >
-              <div
-                role="radiogroup"
-                aria-labelledby="form-mode-caption"
-                style="display: flex; gap: 10px"
-              >
-                <sc-for
-                  list="{{ form.modes }}"
-                  as="m"
-                  hint-placeholder-count="2"
-                >
-                  <button
-                    role="radio"
-                    aria-checked="{{ m.checked }}"
-                    disabled="{{ m.disabled }}"
-                    onClick="{{ m.onSelect }}"
-                    style="{{ m.cardStyle }}"
-                  >
-                    <div
-                      style="
-                        display: flex;
-                        align-items: center;
-                        justify-content: space-between;
-                      "
-                    >
-                      <span
-                        style="
-                          font-family: var(--font-sans);
-                          font-size: 16px;
-                          font-weight: 600;
-                          color: var(--color-text);
-                        "
-                        >{{ m.label }}</span
-                      ><span style="{{ m.dotStyle }}"></span>
-                    </div>
-                    <div
-                      style="
-                        font-family: var(--font-sans);
-                        font-size: 12.5px;
-                        color: var(--color-text-faint);
-                        margin-top: 4px;
-                        text-align: left;
-                      "
-                    >
-                      {{ m.line }}
-                    </div>
-                  </button>
-                </sc-for>
-              </div>
-            </div>
-          </sc-if>
+          <!-- Step 76: the Import mode (Link or Copy) is gone. A video is always linked, so it must
+               come from a linked folder; the Files card says so when a pick is not (see the Video
+               refusal under the Video field). -->
 
           <!-- Add and sync: on a plain add alone, both kinds, between the Files card and the
                actions — never on an edit or a Resolve. Off on every mount; Add to library keeps
@@ -854,7 +807,7 @@
               {{ form.showFolderRefusal }}
             </p>
           </sc-if>
-        </div>
+        </dc-import>
       </div>
     </x-dc>
     <script

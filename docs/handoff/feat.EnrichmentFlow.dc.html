@@ -11,33 +11,25 @@
         <link rel="stylesheet" href="tokens.css" />
       </helmet>
       <div
-        data-screen-label="TMDB Sync"
+        data-screen-label="Fetch details"
         style="height: 100%; overflow-y: auto; background: var(--color-bg-2)"
       >
-        <div
-          style="
-            max-width: 880px;
-            margin: 0 auto;
-            padding: var(--space-6) var(--space-6) var(--space-8);
-          "
-        >
+        <dc-import name="prim.PageColumn" hint-size="100%,600px">
+          <dc-import
+            name="mol.BackButton"
+            label="Back"
+            on-click="{{ en.onBack }}"
+            hint-size="0px,0px"
+          ></dc-import>
           <div
             style="
               display: flex;
               align-items: center;
               gap: 16px;
-              margin-bottom: 6px;
+              min-height: var(--back-size);
+              margin-bottom: var(--page-head-gap);
             "
           >
-            <dc-import
-              name="prim.IconButton"
-              icon="back"
-              variant="outline"
-              size="42"
-              title="Back"
-              on-click="{{ en.onBack }}"
-              hint-size="42px,42px"
-            ></dc-import>
             <h1
               style="
                 font-family: var(--font-serif);
@@ -48,7 +40,7 @@
                 flex: 1;
               "
             >
-              Sync with TMDB
+              Fetch details
             </h1>
             <span style="{{ en.keyBadgeStyle }}">{{ en.keyBadgeLabel }}</span>
           </div>
@@ -57,7 +49,7 @@
               font-family: var(--font-sans);
               font-size: 15px;
               color: var(--color-text-faint);
-              margin: 0 0 28px 58px;
+              margin: 0 0 var(--page-lede-gap);
             "
           >
             Fetch synopses, artwork, and credits for movies already in your
@@ -201,7 +193,7 @@
                     margin: 0 0 12px 2px;
                   "
                 >
-                  What to sync
+                  What to fetch
                 </div>
                 <div style="display: flex; gap: 12px; flex-wrap: wrap">
                   <sc-for
@@ -581,7 +573,7 @@
                 background: var(--color-surface);
                 border: 1px solid var(--color-border-soft);
                 border-radius: var(--radius-md);
-                padding: 24px;
+                padding: var(--card-pad-lg);
               "
             >
               <div
@@ -704,7 +696,7 @@
                     background: var(--color-surface);
                     border: 1px solid var(--color-border-soft);
                     border-radius: var(--radius-md);
-                    padding: 18px;
+                    padding: var(--card-pad);
                   "
                 >
                   <div
@@ -735,7 +727,7 @@
                     background: var(--color-surface);
                     border: 1px solid var(--color-border-soft);
                     border-radius: var(--radius-md);
-                    padding: 18px;
+                    padding: var(--card-pad);
                   "
                 >
                   <div
@@ -788,7 +780,7 @@
                           background: var(--color-surface);
                           border: 1px solid var(--color-border-soft);
                           border-radius: var(--radius-md);
-                          padding: 18px;
+                          padding: var(--card-pad);
                         "
                       >
                         <div
@@ -909,7 +901,7 @@
                     background: var(--color-surface);
                     border: 1px solid var(--color-border-soft);
                     border-radius: var(--radius-md);
-                    padding: 26px;
+                    padding: var(--card-pad-lg);
                     text-align: center;
                   "
                 >
@@ -1001,7 +993,7 @@
                         background: var(--color-surface);
                         border: 1px solid var(--color-border-soft);
                         border-radius: var(--radius-md);
-                        padding: 18px;
+                        padding: var(--card-pad);
                       "
                     >
                       <div
@@ -1241,7 +1233,7 @@
                 ></dc-import>
                 <dc-import
                   name="prim.Button"
-                  label="Sync again"
+                  label="Fetch again"
                   variant="ghost"
                   size="md"
                   icon="none"
@@ -1251,7 +1243,7 @@
               </div>
             </div>
           </sc-if>
-        </div>
+        </dc-import>
       </div>
     </x-dc>
     <script

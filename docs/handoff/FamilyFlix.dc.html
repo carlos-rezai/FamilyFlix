@@ -163,11 +163,13 @@
           ></dc-import>
         </sc-if>
 
-        <!-- ============================= LIBRARY FOLDERS ============================= -->
-        <sc-if value="{{ isFolders }}" hint-placeholder-val="{{ false }}">
+        <!-- ============================= SYNC RUN (step 76) ============================= -->
+        <!-- One screen for Sync library and the spreadsheet import: progress, cancelled, done,
+             review. Replaces the Library folders page (retired) and the Import flow's run faces. -->
+        <sc-if value="{{ isSync }}" hint-placeholder-val="{{ false }}">
           <dc-import
-            name="page.LibraryFoldersPage"
-            lf="{{ foldersModel }}"
+            name="feat.SyncRun"
+            run="{{ syncModel }}"
             style="
               position: absolute;
               inset: 0;
@@ -260,6 +262,16 @@
           ></dc-import>
         </sc-if>
 
+        <!-- ============================= HOW TO ARRANGE YOUR FOLDERS ============================= -->
+        <sc-if value="{{ arrangeOpen }}" hint-placeholder-val="{{ false }}">
+          <dc-import
+            name="feat.ArrangeFoldersDialog"
+            on-close="{{ onArrangeClose }}"
+            style="position: absolute; inset: 0; z-index: 90"
+            hint-size="100%,100%"
+          ></dc-import>
+        </sc-if>
+
         <!-- ============================= SNACKBAR HOST ============================= -->
         <sc-if value="{{ hasSnackbars }}" hint-placeholder-val="{{ false }}">
           <div
@@ -297,7 +309,7 @@
     <script
       type="text/x-dc"
       data-dc-script
-      data-props='{"$preview":{"width":1280,"height":820},"accentColor":{"editor":"color","default":"#d97a4e","tsType":"string","options":["#d97a4e","#e0a755","#cf8a52","#c98a6a"]},"posterSize":{"editor":"enum","default":"Large","options":["Large","Medium"],"tsType":"string"},"cornerStyle":{"editor":"enum","default":"Rounded","options":["Rounded","Sharp"],"tsType":"string"}}'
+      data-props='{"$preview":{"width":1280,"height":820},"accentColor":{"editor":"color","default":"#d97a4e","tsType":"string","options":["#d97a4e","#e0a755","#cf8a52","#c98a6a"]},"posterSize":{"editor":"enum","default":"Large","options":["Large","Medium"],"tsType":"string"},"cornerStyle":{"editor":"enum","default":"Rounded","options":["Rounded","Sharp"],"tsType":"string"},"scenario":{"editor":"enum","default":"Default","section":"Library states","options":["Default","No folders","One folder, not synced","Several folders","One unreachable","None reachable","Counting videos","Syncing folders","Fetching details","Cancelled","Import cancelled","Up to date","Titles added","Needs attention","No TMDB key","Refused key","Offline","Spreadsheet refused"],"tsType":"string"}}'
     >
       class Component extends DCLogic {
         rawMovies = [
@@ -428,8 +440,10 @@
           addMode:'folder', folderPath:'', scanned:false,
           fTitle:'', fYear:'', fDirector:'', fCast:'', fDescription:'', fGenres:[], fVideo:'', fPoster:'', fSubs:[], fKind:'movie', fEpisodes:[], fSeasonPosters:{}, fShowFolder:'', fShowFolderRefusal:'', fShowFolderPicks:0, fStray:0, fMode:'link', fLinkOff:false, fVideoLinkOff:false, fVideoPicks:0, subLangOpen:null,
           addContext:null, resolveId:null,
-          libraryFolders:[{id:'f1',path:'E:\\Movies',titleCount:214,reachable:true,linkedCount:12,leftOut:3,scannedAt:'2026-09-14T19:02:11.000Z'},{id:'f2',path:'F:\\Kids',titleCount:38,reachable:false,linkedCount:0,scannedAt:'2026-09-14T19:02:11.000Z'},{id:'f3',path:'G:\\New films',titleCount:0,reachable:true,linkedCount:0,scannedAt:null}], impScope:'all', impWalked:[], impStartedAt:null, enAdded:false, folderTyped:'', folderRefusal:null, folderRemoveRefusal:null, folderBridge:true, impSource:'sheet', impMode:'link',
-          impStep:'setup', impSheet:'', impFoldersRefusal:null, impProgress:0, impMatched:0, impProblems:[], impKind:'all', impOpen:{},
+          libraryFolders:[{id:'f1',path:'E:\\Movies',titleCount:214,reachable:true,linkedCount:12,leftOut:3,scannedAt:'2026-09-14T19:02:11.000Z'},{id:'f2',path:'F:\\Kids',titleCount:38,reachable:false,linkedCount:0,scannedAt:'2026-09-14T19:02:11.000Z'},{id:'f3',path:'G:\\New films',titleCount:0,reachable:true,linkedCount:0,scannedAt:null}],
+          libEmpty:false, arrangeOpen:false, impSheet:'', impRefusal:null, impProblems:this.seedSyncProblems(),
+          syStep:'idle', syStage:1, syF:0, syFTotal:0, syD:0, syDTotal:0, syCurrent:'', syBusyId:null, syWalked:[], syUnreached:[], syPlan:{added:0,problems:[]}, syDetails:'ok', sySource:'folders', syAdded:0, syLast:'yesterday', syRuns:0, syStart:null, syFreeze:false, syCancelStage:1, syCounting:0, tmdbRefused:false, fVideoRefusal:false, fEpisodeRefusal:false, fEpisodePicks:0, impScope:'all', impWalked:[], impStartedAt:null, enAdded:false, folderTyped:'', folderRefusal:null, folderRemoveRefusal:null, folderBridge:true, impSource:'sheet', impMode:'link',
+          impStep:'setup', impFoldersRefusal:null, impProgress:0, impMatched:0, impKind:'all', impOpen:{},
           impPhase:'scan', impFound:0, impTotal:0, impDone:0, impCurrent:'', impLog:[], impStartTime:null,
           exportOpen:false, exportFormat:'csv', exportDone:false, resetOpen:false, resetting:false, resetRefusal:null,
           seriesMenuOpen:false, seriesDeleteOpen:false, seriesDeleting:false, enSingleKind:'movie', fFound:[], fFoundPick:0,
@@ -447,8 +461,8 @@
           epState:{'s1-1-1':{watched:true},'s1-1-2':{watched:true},'s1-1-3':{watched:true},'s1-1-4':{watched:true},'s1-1-5':{watched:true},'s1-1-6':{watched:true},'s1-1-7':{watched:true},'s1-1-8':{watched:true},
             's1-2-1':{watched:true},'s1-2-2':{watched:true},'s1-2-3':{watched:true},'s1-2-4':{watched:false,progress:45},
             's2-1-1':{watched:true},'s2-1-2':{watched:true},'s3-1-1':{watched:false,progress:22}},
-          tmdbKey:'', tmdbConnected:false, tmdbTesting:false, online:true, lastSync:null, enrichedCount:8,
-          enStep:'setup', enScope:'missing', enFieldsOff:[],
+          tmdbKey:'demo-api-key-0000', tmdbConnected:true, tmdbTesting:false, online:true, lastSync:null, enrichedCount:8,
+          enStep:'setup', enScope:'picked', enFieldsOff:[],
           enDone:0, enTotal:0, enCurrent:'', enLog:[], enStartTime:null, enMatched:0, enPending:[], enReturn:'settings', enSingleTitle:null, enPickedN:0, enPickedIds:'', exWhat:'all', exPickedN:0, exPickedIds:'', exDest:'E:\\Backups', exName:'familyflix-collection-2026-12-15', exImages:true, exSubs:true, mgrKeep:false, fldKeep:false, foldersVia:null, enKind:'all', enSeriesId:null, enSeasonPicks:{}, enSeasonRefused:null, enSeasonTried:{},
           impEnrich:false,
           snackbars:[], updateAvailable:true, updateVersion:'1.1.0', currentVersion:'1.0.0', updating:false, checking:false, lastChecked:null,
@@ -458,10 +472,12 @@
 
         componentDidMount(){
           this._continueAt=this.continuePlace();
+          this._scn=this.props.scenario; if(this._scn&&this._scn!=='Default') this.applyScenario(this._scn);
           this._onKey=(e)=>{ if(e.key==='Escape' && (this.state.subtitleMenuOpen || this.state.playerListOpen)) this.setState({subtitleMenuOpen:false,playerListOpen:false}); };
           window.addEventListener('keydown', this._onKey);
           this._updateTimer = setTimeout(()=>this.offerUpdate(), 1600);
           this.timer = setInterval(()=>{
+            this.tickSync();
             const s=this.state;
             if(s.screen==='player'){
               const dur=this.durationOf(); const patch={};
@@ -487,42 +503,6 @@
                   enLog:this.appendLog(log, {text:'✓ Sync complete: '+(s.enTotal-pend.length)+' enriched, '+pend.length+' need a decision.', kind:'success'})});
               } else {
                 this.setState({enDone:done, enCurrent:item, enLog:log});
-              }
-            } else if(s.screen==='import' && s.impStep==='running'){
-              if(s.impPhase==='scan'){
-                const target=1240;
-                const found=Math.min(target, s.impFound + (40+Math.floor(Math.random()*95)));
-                const path=this.fakePath(this.firstReachable(), found);
-                const log=this.appendLog(s.impLog, {text:'Scanning   '+path, kind:'scan'});
-                if(found>=target){
-                  this.setState({impFound:target, impTotal:target, impPhase:'import', impCurrent:'',
-                    impLog:this.appendLog(log, {text:'✓ Found '+target.toLocaleString()+' titles across '+s.impFound.toLocaleString()+' folders. Starting import…', kind:'success'})});
-                } else {
-                  this.setState({impFound:found, impCurrent:path, impLog:log});
-                }
-              } else {
-                const done=Math.min(s.impTotal, s.impDone + (28+Math.floor(Math.random()*42)));
-                const item=this.fakeTitle(done);
-                let kind='success', text='✓ Imported   '+item;
-                const r=Math.random();
-                if(r<0.07){ kind='warning'; text='⚠ '+item+': no subtitle track found'; }
-                else if(r<0.10){ kind='warning'; text='⚠ '+item+': multiple folder matches'; }
-                // A held title's Sheet fills, written during the run and named in the log.
-                else if(r<0.18){ text='✓ Updated    '+item+' — genres, director'; }
-                else if(r<0.24){ kind='info'; text='· Already in library   '+item; }
-                const log=this.appendLog(s.impLog, {text, kind});
-                if(done>=s.impTotal){
-                  const probs=this.seedProblems();
-                  // Reaching review marks every folder the run read; an unreachable one stays new.
-                  // A New folder takes three titles.
-                  const at=new Date().toISOString();
-                  const read=f=>s.impWalked.includes(f.id)&&f.reachable;
-                  this.setState({impDone:s.impTotal, impStep:'review', impMatched:s.impTotal-probs.length, impProblems:probs,
-                    libraryFolders:s.libraryFolders.map(f=>!read(f)?f:{...f,scannedAt:at,titleCount:f.scannedAt===null?f.titleCount+3:f.titleCount}),
-                    impLog:this.appendLog(log, {text:'✓ Import complete: '+(s.impTotal-probs.length).toLocaleString()+' imported, '+probs.length+' need attention.', kind:'success'})});
-                } else {
-                  this.setState({impDone:done, impCurrent:item, impLog:log});
-                }
               }
             }
           },220);
@@ -560,9 +540,12 @@
         openDetail(id){ this.setState(s=>({screen:'detail',selectedId:id,openDrop:null,gearOpen:false,editMenuOpen:false,detailReturn:s.screen==='genre'?'genre':'browse'})); }
         backFromDetail(){ this.setState(s=>({...(s.detailReturn==='browse'?{tab:'movies'}:{}),screen:s.detailReturn==='playlist'?'playlist':s.detailReturn==='genre'?'genre':s.detailReturn==='settings'?'settings':s.detailReturn==='folders'?'folders':'browse',detailReturn:(s.detailReturn==='settings'||s.detailReturn==='folders')?'browse':s.detailReturn,playing:false,editMenuOpen:false})); }
         goBrowse(){ this.setState({screen:'browse',mgrKeep:false,fldKeep:false,foldersVia:null,playing:false,gearOpen:false,openDrop:null,editMenuOpen:false,impStep:'setup',impProgress:0,addContext:null}); }
-        goAdd(){ this.resetForm(); this.setState({screen:'add',gearOpen:false,addContext:'settings',resolveId:null}); }
+        // Step 76: there is no Add a title any more; the way to add is a linked folder, so the old entry lands on Settings.
+        goAdd(){ this.goSettings(); }
         // Link is chosen on every visit to either start, never remembered (log 41 Q11).
-        goImport(){ this.setState({screen:'import',gearOpen:false,impStep:'setup',impProgress:0,impSource:'sheet',impMode:'link'}); }
+        goImport(){ this.setState({screen:'import',gearOpen:false,impSheet:'',impRefusal:null}); }
+        // The empty home's one button: Settings, with the path field focused.
+        goAddFolder(){ this.setState({screen:'settings',mgrKeep:false,fldKeep:false,foldersVia:null,gearOpen:false,openDrop:null},()=>setTimeout(()=>{ if(this._addEl) this._addEl.focus(); },80)); }
         goSettings(){ this.setState({screen:'settings',mgrKeep:false,fldKeep:false,foldersVia:null,gearOpen:false,openDrop:null}); }
         goCodecs(){ this.setState({screen:'codecs',gearOpen:false,openDrop:null}); }
         // Manage library → Edit details (step 67): fills the shared form from the tree's title and opens it; Back
@@ -570,19 +553,16 @@
         manageEdit(t){ const series=t.kind==='series'; const stem=t.title.replace(/[^A-Za-z0-9]+/g,'.'); const eps=[];
           if(series) t.seasons.forEach(se=>{ for(let e=1;e<=Math.min(se.episodes,12);e++) eps.push({id:'m'+t.id+'-'+se.n+'-'+e,held:true,filename:'Season '+se.n+'/'+stem+'.'+se.n+'x'+String(e).padStart(2,'0')+'.mkv',season:String(se.n),number:String(e),title:'',subs:[]}); });
           this.setState({fTitle:t.title,fYear:series?(t.year+'\u2013'+(t.endYear||'')):String(t.year||''),fDirector:'',fCast:'',fDescription:t.details==='none'?'':'A synopsis, as held for this title.',fGenres:[...(t.genres||[])],
-            fPoster:t.details==='none'?'':'poster.jpg',fVideo:series?'':t.title.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'.mkv',fSubs:[],fKind:series?'series':'movie',fEpisodes:eps,fSeasonPosters:{},fRating:0,fRatingHover:null,
+            fPoster:t.details==='none'?'':'poster.jpg',fVideo:series?'':t.title.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'.mkv',fSubs:[],fKind:series?'series':'movie',fEpisodes:eps,fSeasonPosters:{},fRating:0,fRatingHover:null,fVideoRefusal:false,fEpisodeRefusal:false,
             addMode:'manual',scanned:true,screen:'add',addContext:'manageEdit',resolveId:null,editMenuOpen:false,seriesMenuOpen:false}); }
         // Manage library → one-title Sync (log 85 Q18): started on arrival, its Finish reads Back to Manage library
         // and returns to the tree; no title page is pushed under the flow (log 45's push is not used here).
         manageSync(t){ const series=t.kind==='series'; const sx=series?this.rawSeries[0]:null;
           this.setState({screen:'enrich',mgrKeep:true,enReturn:'manage',enStep:'setup',enSingleTitle:t.title,enSingleKind:series?'series':'movie',enSeriesId:sx?sx.id:null,enSeasonPicks:{},enSeasonRefused:null,enSeasonTried:{},enScope:'single',enAdded:false},()=>this.startEnrich()); }
         manageSyncMany(ids){ this.setState({screen:'enrich',mgrKeep:true,enReturn:'manage',enStep:'setup',enSingleTitle:null,enSingleKind:'movie',enAdded:false,enScope:'picked',enPickedIds:ids.join(','),enPickedN:ids.length,gearOpen:false,openDrop:null}); }
-        manageFolders(){ this.setState({screen:'folders',mgrKeep:true,foldersVia:'manage',gearOpen:false,openDrop:null,folderTyped:'',folderRefusal:null,folderRemoveRefusal:null,impMode:'link'}); }
-        // Library folders' peek tree: a press opens the title's page, Back lands on the folders page as left.
-        openFoldersTitle(t){ if(t.kind==='series'){ const x=this.rawSeries.find(y=>y.title===t.title)||this.rawSeries[0]; this.setState({screen:'series',seriesId:x.id,seriesReturn:'folders',fldKeep:true,gearOpen:false,openDrop:null}); }
-          else { const m=this.rawMovies.find(y=>y.title===t.title)||this.rawMovies[0]; this.setState({screen:'detail',selectedId:m.id,detailReturn:'folders',fldKeep:true,openDrop:null,gearOpen:false,editMenuOpen:false}); } }
+        manageFolders(){ this.goSettings(); }
         goManage(){ this.setState({screen:'manage',gearOpen:false,openDrop:null}); }
-        goFolders(){ this.setState({screen:'folders',foldersVia:null,mgrKeep:false,fldKeep:false,gearOpen:false,openDrop:null,folderTyped:'',folderRefusal:null,folderRemoveRefusal:null,impMode:'link'}); }
+        goFolders(){ this.goSettings(); }
         // Library folders: the route's refusals, simulated — case-blind, by whole path segments.
         folderClash(path){
           const norm=(p)=>p.replace(/[\\/]+$/,'').toLowerCase();
@@ -597,34 +577,35 @@
           // The sample's Managed media directory is C:\FamilyFlix\Media; being it, lying
           // inside it or holding it are each refused.
           const media=norm('C:\\FamilyFlix\\Media');
-          if(want===media||want.startsWith(media+'\\')||media.startsWith(want+'\\')) return 'That folder overlaps where FamilyFlix keeps its own copies. Choose another one.';
+          if(want===media||want.startsWith(media+'\\')||media.startsWith(want+'\\')) return 'That folder is where FamilyFlix keeps its own files. Choose another one.';
           return null;
         }
+        // Add folder (step 76): the route's refusals first, each one sentence under the field; a folder that
+        // is taken starts a sync at once (a Relocate, which re-points an unreachable folder, too).
         addFolder(path){
           const typed=(path||'').trim();
-          if(!typed) return;
+          if(!typed){ this.setState({folderRefusal:'Type a folder path, or press Browse.'}); return; }
           if(!/^[A-Za-z]:\\/.test(typed)){ this.setState({folderRefusal:'Type the folder’s full path, starting with its drive.'}); return; }
+          if(this.state.syStep==='running'){ this.setState({folderRefusal:'A sync is running. Add the folder when it finishes.'}); return; }
           const clash=this.folderClash(typed);
           if(clash){ this.setState({folderRefusal:clash}); return; }
           // A Relocate: an Unreachable folder's path under another drive letter re-points its row in
           // place, its id and count kept. The real proof is its videos; the sample's is the path.
           const offDrive=p=>p.slice(1).replace(/[\\/]+$/,'').toLowerCase();
           const moved=this.state.libraryFolders.find(f=>!f.reachable&&offDrive(f.path)===offDrive(typed));
-          if(moved){ this.setState(s=>({libraryFolders:s.libraryFolders.map(f=>f.id===moved.id?{...f,path:typed,reachable:true}:f),folderTyped:'',folderRefusal:null})); return; }
-          this.setState(s=>({libraryFolders:[...s.libraryFolders,{id:'f'+Date.now(),path:typed,titleCount:0,reachable:true,scannedAt:null}],folderTyped:'',folderRefusal:null}));
+          if(moved){ this.setState(s=>({libraryFolders:s.libraryFolders.map(f=>f.id===moved.id?{...f,path:typed,reachable:true}:f),folderTyped:'',folderRefusal:null}),()=>this.startSync('folders',{added:0,problems:this.state.impProblems},true)); return; }
+          this.setState(s=>({libraryFolders:[...s.libraryFolders,{id:'f'+Date.now(),path:typed,titleCount:0,reachable:true,scannedAt:null}],folderTyped:'',folderRefusal:null}),()=>this.startSync('folders',{added:3,problems:this.state.impProblems},true));
         }
-        browseFolders(){ this.addFolder('D:\\Films'); }
+        browseFolders(){ this.addFolder(this.state.libraryFolders.some(f=>f.path==='D:\\Films')?'D:\\Videos':'D:\\Films'); }
         // The route's 409: a folder linked videos play from is not removed, and the sentence is drawn
         // under its row. A folder whose titles were all copied goes as before, its titles kept.
         bringBack(id){ this.setState(s=>({libraryFolders:s.libraryFolders.map(f=>f.id===id?{...f,leftOut:0}:f)})); }
+        // Remove (step 76): refused in one sentence while a sync runs, or while titles play from the folder.
         removeFolder(id){ const f=this.state.libraryFolders.find(x=>x.id===id); if(!f) return;
-          if(f.linkedCount>0){ const n=f.linkedCount; this.setState({folderRemoveRefusal:{id,text:n===1?'1 title plays from this folder. Delete it before removing it.':n+' titles play from this folder. Delete them before removing it.'}}); return; }
+          if(this.state.syStep==='running'){ this.setState({folderRemoveRefusal:{id,text:'A sync is running. Remove the folder when it finishes.'}}); return; }
+          if(f.linkedCount>0){ const n=f.linkedCount; this.setState({folderRemoveRefusal:{id,text:n===1?'1 title plays from this folder. Delete it first, then remove the folder.':n+' titles play from this folder. Delete them first, then remove the folder.'}}); return; }
           this.setState(s=>({libraryFolders:s.libraryFolders.filter(x=>x.id!==id),folderRemoveRefusal:null})); }
         setImpMode(m){ this.setState({impMode:m}); }
-        // The group Scan's two presses (log 54): the Folder scan, the same run as Start import with
-        // no sheet, over the New folders alone ('new') or every listed folder ('all').
-        scanFolders(scope){ const walked=this.state.libraryFolders.filter(f=>scope==='all'||f.scannedAt===null);
-          if(walked.length===0) return; this.setState({screen:'import',impSource:'folders',impScope:scope},()=>this.startImport()); }
         // A New folder: a listed Library folder no run has walked to review. Unreachable wins, whatever the mark.
         folderLine(f){ return !f.reachable?'Can\u2019t be reached right now':f.scannedAt!==null?f.titleCount+' titles':f.titleCount===0?'Not scanned yet':f.titleCount+' titles \u00b7 not scanned yet'; }
         uploadCodec(){ this.setState(s=>{ const id=Math.max(0,...s.codecs.map(c=>c.id))+1; const packs=[{name:'DTS Audio',exts:['.mkv','.dts'],size:'2.3 MB'},{name:'ProRes',exts:['.mov'],size:'9.4 MB'},{name:'FLAC Audio',exts:['.mkv','.flac'],size:'0.8 MB'},{name:'Theora',exts:['.ogv'],size:'1.6 MB'}]; const p=packs[s.codecs.filter(c=>c.kind==='installed').length % packs.length]; return {codecs:[...s.codecs,{id,name:p.name,exts:p.exts,kind:'installed',size:p.size}],codecJustAdded:id}; }); }
@@ -782,7 +763,7 @@
         toggleFavById(id){ this.setState(s=>({favorites:s.favorites.includes(id)?s.favorites.filter(x=>x!==id):[...s.favorites,id]})); }
         toggleFavorite(){ const m=this.cur(); if(m) this.toggleFavById(m.id); }
         toggleEditMenu(){ this.setState(s=>({editMenuOpen:!s.editMenuOpen})); }
-        editMovie(){ const m=this.cur(); if(!m)return; const cr=this.credits[m.id]||{dir:'',cast:[]}; this.setState({fTitle:m.title,fYear:String(m.year),fDirector:cr.dir,fCast:cr.cast.join(', '),fDescription:m.syn,fGenres:[...m.genres],fVideo:m.title.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'.mp4',fPoster:'poster.jpg',fSubs:[{filename:'subtitles.en.srt',lang:'English'}],fRating:this.ratingOf(m),fRatingHover:null,addMode:'manual',scanned:true,screen:'add',editMenuOpen:false,addContext:'edit',resolveId:null}); }
+        editMovie(){ const m=this.cur(); if(!m)return; const cr=this.credits[m.id]||{dir:'',cast:[]}; this.setState({fTitle:m.title,fYear:String(m.year),fDirector:cr.dir,fCast:cr.cast.join(', '),fDescription:m.syn,fGenres:[...m.genres],fVideo:m.title.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'.mp4',fPoster:'poster.jpg',fSubs:[{filename:'subtitles.en.srt',lang:'English'}],fRating:this.ratingOf(m),fRatingHover:null,fVideoRefusal:false,fEpisodeRefusal:false,addMode:'manual',scanned:true,screen:'add',editMenuOpen:false,addContext:'edit',resolveId:null}); }
         // ---- the series ⋯ menu (SeriesEditMenu) and its Delete dialog ----
         toggleSeriesMenu(){ this.setState(s=>({seriesMenuOpen:!s.seriesMenuOpen})); }
         openSeriesDelete(){ this.setState({seriesMenuOpen:false,seriesDeleteOpen:true,seriesDeleting:false}); }
@@ -798,7 +779,7 @@
             filename: i%3===2 ? stem+'.S'+String(e.season).padStart(2,'0')+'E'+String(e.number).padStart(2,'0')+'.mkv' : 'Season '+e.season+'/'+stem+'.'+e.season+'x'+String(e.number).padStart(2,'0')+'.mkv',
             season:String(e.season),number:String(e.number),title:e.title,subs:i%2===0?[{filename:'English.srt',lang:'English'}]:[]}));
           this.setState({fTitle:x.title,fYear:x.ye?(x.ys===x.ye?String(x.ys):x.ys+'\u2013'+x.ye):(x.ys+'\u2013'),fDirector:x.creator,fCast:x.cast.join(', '),fDescription:x.syn,fGenres:[...x.genres],
-            fPoster:'poster.jpg',fVideo:'',fSubs:[],fKind:'series',fEpisodes:eps,fSeasonPosters:Object.fromEntries(Object.keys(x.seasonPosters||{}).map(n=>[n,'S'+String(n).padStart(2,'0')+'-poster.jpg'])),fRating:x.rating,fRatingHover:null,screen:'add',seriesMenuOpen:false,addContext:'seriesEdit',resolveId:null}); }
+            fPoster:'poster.jpg',fVideo:'',fSubs:[],fKind:'series',fEpisodes:eps,fSeasonPosters:Object.fromEntries(Object.keys(x.seasonPosters||{}).map(n=>[n,'S'+String(n).padStart(2,'0')+'-poster.jpg'])),fRating:x.rating,fRatingHover:null,fVideoRefusal:false,fEpisodeRefusal:false,screen:'add',seriesMenuOpen:false,addContext:'seriesEdit',resolveId:null}); }
         enrichSeries(){ const x=this.seriesById(this.state.seriesId); if(!x) return; this.setState({screen:'enrich',enReturn:'series',enStep:'setup',enSingleTitle:x.title,enSingleKind:'series',enSeriesId:x.id,enSeasonPicks:{},enSeasonRefused:null,enSeasonTried:{},enScope:'single',seriesMenuOpen:false}); }
         playMovie(){ const m=this.cur(); if(!m)return; this.unhideContinue('m:'+m.id); const resume=this.eff(m)==='progress'? m.runtime*60*m.prog/100 : 0; this.lastMove=Date.now(); const broken=this.playability[m.id]||null; clearTimeout(this._bufferTimer); const opensBuffering = !broken || broken==='could-not-start'; const tracks=m.audio||[]; const pref=tracks.findIndex(t=>t.language&&t.language.toLowerCase()===this.state.settingsAudioLang.toLowerCase()); this.setState({screen:'player',playingEp:null,currentTime:resume,playing:false,controlsVisible:true,subsOn:false,subTrack:this.pickSubtitle(this.subtitlesOf(m,null),undefined),subtitleMenuOpen:false,subtitleChoice:undefined,audioTrack:pref>=0?pref:0,audioMenuOpen:false,playerListOpen:false,playNotice:opensBuffering?'buffering':broken}); if(opensBuffering) this._bufferTimer=setTimeout(()=>this.setState(broken?{playNotice:broken}:{playNotice:null,playing:true}), 1100); }
 
@@ -853,7 +834,7 @@
         onVolClick(e){ const r=e.currentTarget.getBoundingClientRect(); const p=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)); this.setState({volume:p,muted:p===0}); }
 
         // ---- add form ----
-        resetForm(){ this.setState({addMode:'folder',folderPath:'',scanned:false,fTitle:'',fYear:'',fDirector:'',fCast:'',fDescription:'',fGenres:[],fVideo:'',fPoster:'',fSubs:[],fKind:'movie',fEpisodes:[],fSeasonPosters:{},fShowFolder:'',fShowFolderRefusal:'',fShowFolderPicks:0,fStray:0,fMode:'link',fLinkOff:false,fVideoLinkOff:false,fVideoPicks:0,fFound:[],fFoundPick:0,fRating:0,fRatingHover:null,fEnrich:false}); }
+        resetForm(){ this.setState({addMode:'folder',folderPath:'',scanned:false,fTitle:'',fYear:'',fDirector:'',fCast:'',fDescription:'',fGenres:[],fVideo:'',fPoster:'',fSubs:[],fKind:'movie',fEpisodes:[],fSeasonPosters:{},fShowFolder:'',fShowFolderRefusal:'',fShowFolderPicks:0,fStray:0,fMode:'link',fLinkOff:false,fVideoLinkOff:false,fVideoRefusal:false,fEpisodeRefusal:false,fEpisodePicks:0,fVideoPicks:0,fFound:[],fFoundPick:0,fRating:0,fRatingHover:null,fEnrich:false}); }
         setFRating(pct){ this.setState({fRating:pct}); }
         hoverFRating(pct){ this.setState({fRatingHover:pct}); }
         clearFRatingHover(){ this.setState({fRatingHover:null}); }
@@ -866,7 +847,8 @@
         onFYear(e){ const v=e.target.value; this.setState(s=>({fYear:s.fKind==='series'?v.replace(/[^\d–-]/g,'').slice(0,9):v.replace(/\D/g,'').slice(0,4)})); }
         // ---- the Kind tabs (plain add only): one record, each kind's files held side by side ----
         setFKind(k){ this.setState({fKind:k}); }
-        addEpisodeFiles(){ this.setState(s=>{ const n=s.fEpisodes.length; const picked=[1,2,3].map(i=>({filename:'Harbor.Lights.S01E0'+(n+i)+'.mkv',season:'1',number:String(n+i),title:'',subs:[]})); return {fEpisodes:[...s.fEpisodes,...picked], fTitle:s.fTitle||'Harbor Lights'}; }); }
+        // The sample's every second pick has one video outside every linked folder: refused, the other two taken.
+        addEpisodeFiles(){ this.setState(s=>{ const n=s.fEpisodes.length; const outside=s.fEpisodePicks%2===1; const picked=(outside?[1,2]:[1,2,3]).map(i=>({filename:'Harbor.Lights.S01E0'+(n+i)+'.mkv',season:'1',number:String(n+i),title:'',subs:[]})); return {fEpisodes:[...s.fEpisodes,...picked], fEpisodePicks:s.fEpisodePicks+1, fEpisodeRefusal:outside, fTitle:s.fTitle||'Harbor Lights'}; }); }
         // ＋ Add show folder (log 48), the shell's series add: the one-folder dialog, then the server's read.
         // The simulation cycles a read, the unreadable refusal and the empty one. A read fills the Show
         // folder row and one found row per episode, season then episode order; an empty title takes the
@@ -891,7 +873,7 @@
         // A season's poster from a file: picked as bytes, or taken away with ✕.
         pickSeasonPoster(n){ this.setState(s=>({fSeasonPosters:{...s.fSeasonPosters,[n]:'season-'+n+'.jpg'}})); }
         removeSeasonPoster(n){ this.setState(s=>{ const next={...s.fSeasonPosters}; delete next[n]; return {fSeasonPosters:next}; }); }
-        removeEpisode(i){ this.setState(s=>({fEpisodes:s.fEpisodes.filter((_,j)=>j!==i)})); }
+        removeEpisode(i){ this.setState(s=>({fEpisodeRefusal:false,fEpisodes:s.fEpisodes.filter((_,j)=>j!==i)})); }
         setEpisode(i,patch){ this.setState(s=>({fEpisodes:s.fEpisodes.map((x,j)=>j===i?{...x,...patch}:x)})); }
         addEpisodeSub(i){ this.setState(s=>({fEpisodes:s.fEpisodes.map((x,j)=>j===i?{...x,subs:[...x.subs,{filename:x.filename.replace(/\.mkv$/,'.en.srt'),lang:'English'}]}:x)})); }
         removeEpisodeSub(i,k){ this.setState(s=>({fEpisodes:s.fEpisodes.map((x,j)=>j===i?{...x,subs:x.subs.filter((_,m)=>m!==k)}:x)})); }
@@ -903,18 +885,19 @@
         // On the shell's movie add a picked video's path is read through the Path bridge and checked
         // with the containing read the moment it is picked (log 48): the picks alternate between a
         // film under a Library folder and one under none, which disables Link and stands Copy chosen.
-        pickVideo(){ const f='selected-video.mp4'; this.setState(s=>{ const picks=s.fVideoPicks+1; const linkOff=s.fVideoPicks%2===1; if(s.fFound.length<2) return {fVideo:f,fVideoPicks:picks,fVideoLinkOff:linkOff}; const found=s.fFound.includes(f)?s.fFound:[...s.fFound,f]; return {fFound:found,fFoundPick:found.indexOf(f),fVideo:f}; }); }
+        // Step 76: a video from outside every linked folder is refused (the sample's every second pick), the field unchanged.
+        pickVideo(){ const f='selected-video.mp4'; this.setState(s=>{ const picks=s.fVideoPicks+1; const outside=s.fVideoPicks%2===1; if(s.fFound.length<2) return outside?{fVideoPicks:picks,fVideoRefusal:true}:{fVideo:f,fVideoPicks:picks,fVideoRefusal:false}; const found=s.fFound.includes(f)?s.fFound:[...s.fFound,f]; return {fFound:found,fFoundPick:found.indexOf(f),fVideo:f}; }); }
         chooseFound(i){ this.setState(s=>({fFoundPick:i,fVideo:s.fFound[i]})); }
         pickPoster(){ this.setState({fPoster:'selected-poster.jpg'}); }
-        removeVideo(){ this.setState({fVideo:'',fVideoLinkOff:false}); }
+        removeVideo(){ this.setState({fVideo:'',fVideoLinkOff:false,fVideoRefusal:false}); }
         removePoster(){ this.setState({fPoster:''}); }
         addSub(){ this.setState(s=>({fSubs:[...s.fSubs,{filename:'subtitle-'+(s.fSubs.length+1)+'.srt',lang:'English'}]})); }
         removeSub(i){ this.setState(s=>({fSubs:s.fSubs.filter((_,j)=>j!==i)})); }
         setSubLang(i,v){ this.setState(s=>({fSubs:s.fSubs.map((x,j)=>j===i?{...x,lang:v}:x)})); }
         chooseLang(i,l){ this.setState(st=>({subLangOpen:null, fSubs:st.fSubs.map((x,j)=>j===i?{...x,lang:l}:x)})); }
         toggleChip(g){ this.setState(s=>({fGenres:s.fGenres.includes(g)?s.fGenres.filter(x=>x!==g):[...s.fGenres,g]})); }
-        backFromAdd(){ if(this.state.addContext==='seriesImport') this.setState({screen:'import',impStep:'review',addContext:null,resolveId:null}); else if(this.state.addContext==='seriesEdit') this.setState({screen:'series',addContext:null}); else if(this.state.addContext==='import') this.setState({screen:'import',impStep:'review',addContext:null,resolveId:null}); else if(this.state.addContext==='edit') this.setState({screen:'detail',addContext:null}); else if(this.state.addContext==='manageEdit') this.setState({screen:'manage',addContext:null}); else if(this.state.addContext==='settings') this.setState({screen:'settings',addContext:null,gearOpen:false,openDrop:null}); else this.goBrowse(); }
-        saveMovie(){ if(this.state.addContext==='seriesEdit'){ this.setState({screen:'series',addContext:null}); return; } if(this.state.addContext==='import'||this.state.addContext==='seriesImport'){ const id=this.state.resolveId; this.setState(s=>({screen:'import',impStep:'review',impProblems:s.impProblems.filter(p=>p.id!==id),impMatched:s.impMatched+1,addContext:null,resolveId:null})); } else if(this.state.addContext==='edit'){ this.setState({screen:'detail',addContext:null}); } else if(this.state.addContext==='manageEdit'){ this.setState({screen:'manage',addContext:null}); } else if(this.state.fEnrich){ this.addAndSync(); } else { this.goBrowse(); } }
+        backFromAdd(){ if(this.state.addContext==='seriesImport') this.setState({screen:'sync',syStep:'review',addContext:null,resolveId:null}); else if(this.state.addContext==='seriesEdit') this.setState({screen:'series',addContext:null}); else if(this.state.addContext==='import') this.setState({screen:'sync',syStep:'review',addContext:null,resolveId:null}); else if(this.state.addContext==='edit') this.setState({screen:'detail',addContext:null}); else if(this.state.addContext==='manageEdit') this.setState({screen:'manage',addContext:null}); else if(this.state.addContext==='settings') this.setState({screen:'settings',addContext:null,gearOpen:false,openDrop:null}); else this.goBrowse(); }
+        saveMovie(){ if(this.state.addContext==='seriesEdit'){ this.setState({screen:'series',addContext:null}); return; } if(this.state.addContext==='import'||this.state.addContext==='seriesImport'){ const id=this.state.resolveId; this.setState(s=>({screen:'sync',syStep:'review',impProblems:s.impProblems.filter(p=>p.id!==id),syAdded:s.syAdded+1,addContext:null,resolveId:null})); } else if(this.state.addContext==='edit'){ this.setState({screen:'detail',addContext:null}); } else if(this.state.addContext==='manageEdit'){ this.setState({screen:'manage',addContext:null}); } else if(this.state.fEnrich){ this.addAndSync(); } else { this.goBrowse(); } }
         // Add and sync: the title is added, the form replaced by its page, the flow pushed over it and Started on
         // arrival — Start pressed once with setup's defaults, under Start's own rules (no key → Settings and the
         // notice; offline → the banner). History is Settings → the title's page → the flow; both ways out of the
@@ -1084,7 +1067,7 @@
           this.pushSnack({variant:'info',message:'Removed \u201c'+name+'\u201d from Continue Watching.',actionLabel:'Undo',action:()=>this.unhideContinue(key),dismissible:true,duration:7000,continueRemoval:true}); }
         // Another tab, another Row view or another screen ends the edit and takes its snackbars off (log 87 Q17, Q34).
         continuePlace(){ const s=this.state; return [s.screen,s.tab,s.rowViews.movies,s.rowViews.series].join('|'); }
-        componentDidUpdate(){ if(this._scr!==this.state.screen){ this._scr=this.state.screen; if(this.state.plMenu||this.state.plEditing) this.setState({plMenu:null,plEditing:false}); } const on=this.watchPlace(); if(on!==this._watchAt){ this._watchAt=on; if(this.state.snackbars.some(n=>n.watchUndo)) this.retractWatchUndo(); }
+        componentDidUpdate(){ if(this.props.scenario!==this._scn){ this._scn=this.props.scenario; this.applyScenario(this._scn); return; } if(this._scr!==this.state.screen){ this._scr=this.state.screen; if(this.state.plMenu||this.state.plEditing) this.setState({plMenu:null,plEditing:false}); } const on=this.watchPlace(); if(on!==this._watchAt){ this._watchAt=on; if(this.state.snackbars.some(n=>n.watchUndo)) this.retractWatchUndo(); }
           const at=this.continuePlace(); if(at===this._continueAt) return; this._continueAt=at;
           this.setState(s=>({continueEditing:false,snackbars:s.snackbars.filter(n=>!n.continueRemoval)})); }
         unhideContinue(key){ this.setState(s=>{ if(!s.continueHidden[key]) return null; const h={...s.continueHidden}; delete h[key]; return {continueHidden:h}; }); }
@@ -1190,17 +1173,100 @@
         searchEnrich(rowId){ this.pushSnack({variant:'info',message:'Searching TMDB…',duration:2500,dismissible:true}); }
 
         // ---- import ----
-        onImpSheet(e){ this.setState({impSheet:e.target.value}); }
-        // The sheet run reads every listed Library folder: a Scanning line per reachable folder, an
-        // unreachable one skipped with the scan's warning line. With none listed Start is inert; the
-        // route's refusal (a stale screen) is drawn under the group.
-        // A sheet run walks every folder; a Folder scan its scope's. The run's start bounds Just what was added.
-        startImport(){ const all=this.state.libraryFolders; const folders=this.state.impSource==='folders'&&this.state.impScope==='new'?all.filter(f=>f.scannedAt===null):all;
-          if(folders.length===0){ this.setState({impFoldersRefusal:'Add a library folder first.'}); return; }
-          const lines=folders.map(f=>f.reachable?{text:'Scanning   '+f.path,kind:'scan'}:{text:'\u26a0 Can\u2019t reach '+f.path+', skipped',kind:'warning'});
-          this.setState({impStep:'running',impPhase:'scan',impFound:0,impTotal:0,impDone:0,impCurrent:'',impFoldersRefusal:null,impWalked:folders.map(f=>f.id),impStartedAt:new Date().toISOString(),impLog:[...(this.state.impSource==='folders'?[]:[{text:'Reading '+(this.state.impSheet||'library.xlsx')+' …',kind:'info'}]),...lines],impStartTime:Date.now()}); }
+        onImpSheet(e){ this.setState({impSheet:e.target.value,impRefusal:null}); }
+        browseSheet(){ this.setState({impSheet:'C:\\Movies\\library.xlsx',impRefusal:null}); }
+        // Start import (step 76): the refusals are sentences under the field; a good file starts the same run
+        // as Sync library, on its spreadsheet face.
+        startImportRun(){ const s=this.state; const f=(s.impSheet||'').trim();
+          if(s.libraryFolders.length===0){ this.setState({impRefusal:'Link a folder first.'}); return; }
+          if(!f){ this.setState({impRefusal:'Choose a spreadsheet first.'}); return; }
+          if(!/\.(xlsx|csv)$/i.test(f)){ this.setState({impRefusal:'That file isn’t a spreadsheet FamilyFlix can read. Choose an .xlsx or .csv file.'}); return; }
+          if(s.syStep==='running'){ this.setState({impRefusal:'A sync is running. Start the import when it finishes.'}); return; }
+          this.startSync('sheet'); }
         firstReachable(){ const f=this.state.libraryFolders.find(x=>x.reachable); return f?f.path:'E:\\Movies'; }
-        cancelImport(){ this.setState({impStep:'setup',impPhase:'scan',impFound:0,impTotal:0,impDone:0,impCurrent:'',impLog:[]}); }
+        // ---- Sync library (step 76) ----
+        // One run for Sync library and the spreadsheet import. It belongs to the app: the screen can be left
+        // and found again. Folders source: stage 1 checks the linked folders, stage 2 fetches details for the
+        // titles that run added (skipped without a key, or offline). Sheet source: stage 1 reads the rows,
+        // stage 2 adds the titles. The prototype's three Sync outcomes follow each other: titles added,
+        // needs attention, up to date. The Scenario tweak jumps to any state.
+        seedSyncProblems(){ return [
+          {id:'q1',title:'Heat.mkv',kind:'loose',reason:'This video is loose in E:\\Movies. It needs its own folder, such as E:\\Movies\\Heat. Make one, put the video in it, then sync again. FamilyFlix never moves your files.'},
+          {id:'q2',title:'Salt and Cedar',kind:'missing',reason:'Its video is gone from E:\\Movies\\Salt and Cedar (2021).'},
+          {id:'q3',title:'Harbor Lights',kind:'several',reason:'Several titles on TMDB match. Pick the right one.',matches:[{title:'Harbor Lights',meta:'Movie · 1963 · Drama'},{title:'Harbor Lights',meta:'Movie · 2011 · Thriller'},{title:'The Harbor Lights',meta:'Series · 2018 · Drama'}]},
+          {id:'q4',title:'Sundial',kind:'none',reason:'Nothing on TMDB matches this title.'},
+        ]; }
+        startSync(source,plan,stay){ const s=this.state;
+          if(s.syStep==='running'){ this.setState({screen:'sync'}); return; }
+          if(s.libraryFolders.length===0||(source!=='sheet'&&!s.libraryFolders.some(f=>f.reachable))) return;
+          const src=source||'folders';
+          const reach=s.libraryFolders.filter(f=>f.reachable);
+          const kind=['added','attention','uptodate'][s.syRuns%3];
+          const p=plan||(src==='sheet'?{added:1229,problems:this.seedProblems()}:kind==='added'?{added:4,problems:[]}:kind==='attention'?{added:2,problems:this.seedSyncProblems()}:{added:0,problems:[]});
+          const total=src==='sheet'?1240:Math.max(60,reach.reduce((a,f)=>a+f.titleCount,0));
+          this.setState({screen:stay?s.screen:'sync',syStep:'running',syStage:1,sySource:src,syF:0,syFTotal:null,syCounting:total,syD:0,syDTotal:p.added,syCurrent:'',syBusyId:reach[0]?reach[0].id:null,
+            syWalked:reach.map(f=>f.id),syUnreached:s.libraryFolders.filter(f=>!f.reachable).map(f=>f.path),syPlan:p,syDetails:!s.tmdbConnected?'nokey':!s.online?'offline':s.tmdbRefused?'refused':'ok',
+            syStart:Date.now(),syFreeze:false,syCancelStage:1,syAdded:0,syRuns:(plan||src==='sheet')?s.syRuns:s.syRuns+1,impKind:'all',impOpen:{},folderRemoveRefusal:null}); }
+        cancelSync(){ this.setState(s=>({syStep:'cancelled',syCancelStage:s.syStage,syBusyId:null,syFreeze:false})); }
+        tickSync(){ const s=this.state; if(s.syStep!=='running'||s.syFreeze) return;
+          // The walk comes first: no total, so no stat line and an empty bar, while the current folder moves.
+          if(s.syFTotal===null){ this._count=(this._count||0)+1; const w=s.libraryFolders.filter(x=>s.syWalked.includes(x.id)); const at=w[this._count%Math.max(1,w.length)];
+            if(this._count>=8){ this._count=0; this.setState({syFTotal:s.syCounting}); } else this.setState({syBusyId:s.sySource==='sheet'||!at?null:at.id,syCurrent:s.sySource==='sheet'||!at?'':this.fakePath(at.path,this._count)});
+            return; }
+          if(s.syStage===1){
+            const step=s.sySource==='sheet'?45+Math.floor(Math.random()*70):Math.max(8,Math.round(s.syFTotal/26));
+            const f=Math.min(s.syFTotal,s.syF+step);
+            const walked=s.libraryFolders.filter(x=>s.syWalked.includes(x.id));
+            const cur=walked[Math.min(walked.length-1,Math.floor(f/s.syFTotal*walked.length))];
+            if(f>=s.syFTotal){ const more=s.sySource==='sheet'||(s.syPlan.added>0&&s.syDetails==='ok');
+              if(more) this.setState({syF:f,syStage:2,syD:0,syBusyId:null,syCurrent:''}); else { this.setState({syF:f}); this.finishSync(); } }
+            else this.setState({syF:f,syBusyId:cur?cur.id:null,syCurrent:cur?this.fakePath(cur.path,f):''});
+          } else {
+            const step=Math.max(0.25,s.syDTotal/30); const d=Math.min(s.syDTotal,s.syD+step);
+            if(d>=s.syDTotal){ this.setState({syD:d}); this.finishSync(); } else this.setState({syD:d,syCurrent:this.fakeTitle(Math.floor(d)+5)});
+          } }
+        finishSync(){ const s=this.state; const plan=s.syPlan; const at=new Date().toISOString(); const added=plan.added; const fresh=s.libraryFolders.find(f=>f.scannedAt===null&&s.syWalked.includes(f.id)); const first=fresh?fresh.id:s.syWalked[0];
+          const folders=s.libraryFolders.map(f=>!s.syWalked.includes(f.id)?f:{...f,scannedAt:at,titleCount:f.titleCount+(f.id===first?added:0)});
+          const probs=plan.problems; const there=s.screen==='sync';
+          this.setState({syStep:probs.length>0?'review':'done',syBusyId:null,syAdded:added,syLast:'just now',libraryFolders:folders,impProblems:probs,impKind:'all',impOpen:{},libEmpty:added>0?false:s.libEmpty,enrichedCount:s.enrichedCount+(s.syDetails==='ok'?added:0)});
+          if(!there) this.pushSnack({variant:probs.length?'info':'success',message:(added>0?added+(added===1?' title':' titles')+' added.':'Everything is up to date.')+(probs.length?' '+probs.length+(probs.length===1?' needs':' need')+' attention.':''),actionLabel:'View',action:()=>this.setState({screen:'sync'}),duration:7000,dismissible:true}); }
+        // Settings' attention count: the review of the last run's Problems.
+        openReview(){ this.setState({screen:'sync',syStep:'review',impKind:'all'}); }
+        takeOutProblem(id){ this.skipProblem(id); this.pushSnack({variant:'success',message:'Taken out of your library.',duration:3000,dismissible:true}); }
+        patchProblem(id,patch){ this.setState(s=>({impProblems:s.impProblems.map(p=>p.id===id?{...p,...patch}:p)})); }
+        // Search by title: what it finds redraws the row as Several matches. The sample finds nothing for a query under three letters.
+        searchProblem(id){ const p=this.state.impProblems.find(x=>x.id===id); const q=((p&&p.query)||'').trim(); if(!q) return;
+          if(q.length<3){ this.patchProblem(id,{searched:true}); return; }
+          this.patchProblem(id,{kind:'several',reason:'Several titles on TMDB match. Pick the right one.',matches:[{title:q,meta:'Movie · 1998 · Drama'},{title:'The '+q,meta:'Movie · 2014 · Mystery'}]}); }
+        pickTmdbMatch(id){ this.setState(s=>({impProblems:s.impProblems.filter(p=>p.id!==id)})); this.pushSnack({variant:'success',message:'Match saved.',duration:3000,dismissible:true}); }
+        // The Scenario tweak: every state the Library section and the run can be in, set directly.
+        applyScenario(name){
+          const D='2026-09-14T19:02:11.000Z';
+          const three=[{id:'f1',path:'E:\\Movies',titleCount:214,reachable:true,linkedCount:12,leftOut:3,scannedAt:D},{id:'f2',path:'F:\\Kids',titleCount:38,reachable:true,linkedCount:0,scannedAt:D},{id:'f3',path:'G:\\Series',titleCount:52,reachable:true,linkedCount:0,scannedAt:D}];
+          const base={syStep:'idle',syFreeze:false,libEmpty:false,tmdbConnected:true,tmdbRefused:false,arrangeOpen:false,tmdbKey:'demo-api-key-0000',online:true,gearOpen:false,openDrop:null,folderTyped:'',folderRefusal:null,folderRemoveRefusal:null,syLast:'yesterday',syBusyId:null,syAdded:0,syUnreached:[],syDetails:'ok',sySource:'folders',impProblems:this.seedSyncProblems(),impKind:'all',impOpen:{},impSheet:'',impRefusal:null,mgrKeep:false,libraryFolders:three,screen:'settings'};
+          const run=(o)=>({...base,screen:'sync',syWalked:['f1','f2','f3'],syFTotal:304,syDTotal:4,syPlan:{added:4,problems:[]},syStart:Date.now()-14000,...o});
+          const done=(o)=>run({syStep:'done',syAdded:4,syF:304,syD:4,syPlan:{added:4,problems:[]},impProblems:[],...o});
+          const sc={
+            'No folders':{libraryFolders:[],libEmpty:true,impProblems:[],syLast:null},
+            'One folder, not synced':{libraryFolders:[{id:'f1',path:'D:\\Movies',titleCount:0,reachable:true,scannedAt:null}],libEmpty:true,impProblems:[],syLast:null},
+            'Several folders':{},
+            'One unreachable':{libraryFolders:[three[0],{...three[1],reachable:false}],impProblems:[]},
+            'None reachable':{libraryFolders:three.map(f=>({...f,reachable:false})),impProblems:[]},
+            'Counting videos':run({syStep:'running',syStage:1,syF:0,syFTotal:null,syBusyId:'f1',syFreeze:true,syCurrent:'E:\\Movies\\The.Quiet.Tide.(2016)\\'}),
+            'Syncing folders':run({syStep:'running',syStage:1,syF:121,syBusyId:'f1',syFreeze:true,syCurrent:'E:\\Movies\\The.Quiet.Tide.(2016)\\'}),
+            'Fetching details':run({syStep:'running',syStage:2,syF:304,syD:2.4,syFreeze:true,syCurrent:'Northwind (2018)'}),
+            'Cancelled':run({syStep:'cancelled',syCancelStage:1,syF:121}),
+            'Import cancelled':run({sySource:'sheet',impSheet:'C:\\Movies\\library.xlsx',syStep:'cancelled',syCancelStage:2,syF:1240,syFTotal:1240,syD:300,syDTotal:1229}),
+            'Up to date':done({syAdded:0,syDTotal:0,syPlan:{added:0,problems:[]},syLast:'just now'}),
+            'Titles added':done({syLast:'just now'}),
+            'Needs attention':done({syAdded:2,syPlan:{added:2,problems:this.seedSyncProblems()},impProblems:this.seedSyncProblems(),syStep:'review',syLast:'just now'}),
+            'No TMDB key':done({syDetails:'nokey',tmdbConnected:false,tmdbKey:'',syLast:'just now'}),
+            'Refused key':done({syDetails:'refused',tmdbRefused:true,syLast:'just now'}),
+            'Offline':done({syDetails:'offline',online:false,syLast:'just now'}),
+            'Spreadsheet refused':{screen:'import',impSheet:'C:\\Movies\\notes.txt',impRefusal:'That file isn’t a spreadsheet FamilyFlix can read. Choose an .xlsx or .csv file.'},
+          };
+          const initial=[{id:'f1',path:'E:\\Movies',titleCount:214,reachable:true,linkedCount:12,leftOut:3,scannedAt:D},{id:'f2',path:'F:\\Kids',titleCount:38,reachable:false,linkedCount:0,scannedAt:D},{id:'f3',path:'G:\\New films',titleCount:0,reachable:true,linkedCount:0,scannedAt:null}];
+          this.setState({...base,...(name==='Default'?{libraryFolders:initial}:{}),...(sc[name]||{})}); }
         _logPool = ['The Lantern Keeper','Salt and Cedar','Northwind','Paper Moons','The Glasshouse','Orbit of Small Things','Marigold Avenue','The Quiet Tide','Hollow Creek','Comet Season','Grandfather\u2019s Clock','The Paper Aviator','Dust and Diamonds','Tin Can Symphony','The Far Meridian','Almond Blossom','Riverkeep','Nightjar','The Cartographer','Saturday\u2019s Children','Velvet Hour','Harbor Lights','Ironwood','Sundial','Blue Hour','The Tin Forest','Winter Apples','Lighthouse Road','Cedar and Ash','The Long Field'];
         fakeTitle(n){ const p=this._logPool; return p[n % p.length]+' ('+(1994+(n*7)%31)+')'; }
         fakePath(root, n){ return (root||'E:\\Movies')+'\\'+this.fakeTitle(n).replace(/[\u2019()]/g,'').replace(/\s+/g,'.')+'\\'; }
@@ -1245,15 +1311,15 @@
         applySheetChoices(id){ this.skipProblem(id); }
         // ambiguous: a pick imports the row from that folder. A folder without exactly one video
         // becomes its no-video Problem, redrawn in place, whose Resolve is the Found-file choice.
-        pickCandidateFolder(id,c){ if(c.videos===1){ this.setState(s=>({impProblems:s.impProblems.filter(p=>p.id!==id),impMatched:s.impMatched+1})); return; }
-          this.setState(s=>({impProblems:s.impProblems.map(p=>p.id!==id?p:{id:p.id,title:p.title,kind:'no-video',reason:'Two videos — pick the film.',
+        pickCandidateFolder(id,c){ if(c.videos===1){ this.setState(s=>({impProblems:s.impProblems.filter(p=>p.id!==id),syAdded:s.syAdded+1})); return; }
+          this.setState(s=>({impProblems:s.impProblems.map(p=>p.id!==id?p:{id:p.id,title:p.title,kind:'no-video',reason:'Two videos matched. Pick the film.',
             videos:[c.path+'\\harbor.lights.1080p.mkv',c.path+'\\harbor.lights.1080p.sample.mkv']})})); }
         // no-row: imported under its guessed name, exactly as a Folder scan would.
-        importGuessed(id){ this.setState(s=>({impProblems:s.impProblems.filter(p=>p.id!==id),impMatched:s.impMatched+1})); }
+        importGuessed(id){ this.setState(s=>({impProblems:s.impProblems.filter(p=>p.id!==id),syAdded:s.syAdded+1})); }
         // Bulk actions: one press over every id a Review group or the Kind filter covers, no confirm. An id
         // settled meanwhile is passed over. The real screen redraws from the run the route echoes.
         skipProblems(ids){ this.setState(s=>({impProblems:s.impProblems.filter(p=>!ids.includes(p.id))})); }
-        importAllGuessed(ids){ this.setState(s=>({impProblems:s.impProblems.filter(p=>!ids.includes(p.id)),impMatched:s.impMatched+ids.length})); }
+        importAllGuessed(ids){ this.setState(s=>({impProblems:s.impProblems.filter(p=>!ids.includes(p.id)),syAdded:s.syAdded+ids.length})); }
         setImpKind(k){ this.setState({impKind:k}); }
         toggleImpGroup(title){ this.setState(s=>({impOpen:{...s.impOpen,[title]:!s.impOpen[title]}})); }
 
@@ -1442,48 +1508,62 @@
             onLangChange:(l)=>this.setSubLang(i,l),
           }));
 
-          // import
-          // The dot by kind: danger for the hard misses, accent for ambiguous, the Sync's conflict gold
-          // for differs (the two reviews read alike), faint for the soft no-row and missing-meta.
-          const problems=s.impProblems.map(p=>{ const col=(p.kind==='no-folder'||p.kind==='no-video'||p.kind==='unplaced'||p.kind==='failed')?'#c97a6a':p.kind==='ambiguous'?accent:p.kind==='differs'?'#c9a86a':'#9a8a6b';
-            return {id:p.id,title:p.title,reason:p.reason,dotStyle:{flex:'0 0 auto',width:'10px',height:'10px',borderRadius:'99px',background:col},
-              hasResolve:p.kind!=='differs', resolve:()=>this.resolveProblem(p), skip:()=>this.skipProblem(p.id),
-              isDiffers:p.kind==='differs', isAmbiguous:p.kind==='ambiguous'&&!!p.candidates, isNoRow:p.kind==='no-row'&&!!p.guess,
-              diffRows:(p.differences||[]).map(d=>({key:d.field,label:d.label,mine:d.mine,theirs:d.sheet})),
-              onApply:()=>this.applySheetChoices(p.id), onKeepAll:()=>this.skipProblem(p.id),
-              pickerLabel:'Folders for '+p.title,
-              candidates:(p.candidates||[]).map(c=>({name:c.name,path:c.path,videosLabel:c.videos===1?'1 video':c.videos+' videos',onPick:()=>this.pickCandidateFolder(p.id,c)})),
-              importAsLabel:'Import as “'+(p.guess||p.title)+'”', onImportAs:()=>this.importGuessed(p.id),
-            }; });
+          // Sync run (step 76): the run's Problems as mol.ProblemRow models, the Kind filter, two sections and the
+          // Review groups. The dot by kind: danger for the hard misses, accent for the ones to pick from, the
+          // Sync's conflict gold for what is fixed on disk or differs, faint for the soft rest.
+          const dotOfKind=k=>({'no-folder':'#c97a6a','no-video':'#c97a6a','unplaced':'#c97a6a','failed':'#c97a6a','missing':'#c97a6a','ambiguous':accent,'several':accent,'differs':'#c9a86a','loose':'#c9a86a'}[k]||'#9a8a6b');
+          const problems=s.impProblems.map(p=>({id:p.id,title:p.title,reason:p.reason,dotStyle:{flex:'0 0 auto',width:'10px',height:'10px',borderRadius:'99px',background:dotOfKind(p.kind)},
+            hasResolve:!['differs','missing','loose','several','none'].includes(p.kind), resolve:()=>this.resolveProblem(p), skip:()=>this.skipProblem(p.id),
+            isDiffers:p.kind==='differs', isAmbiguous:p.kind==='ambiguous'&&!!p.candidates, isNoRow:p.kind==='no-row'&&!!p.guess,
+            diffRows:(p.differences||[]).map(d=>({key:d.field,label:d.label,mine:d.mine,theirs:d.sheet})),
+            onApply:()=>this.applySheetChoices(p.id), onKeepAll:()=>this.skipProblem(p.id),
+            pickerLabel:'Folders for '+p.title,
+            candidates:(p.candidates||[]).map(c=>({name:c.name,path:c.path,videosLabel:c.videos===1?'1 video':c.videos+' videos',onPick:()=>this.pickCandidateFolder(p.id,c)})),
+            importAsLabel:'Import as “'+(p.guess||p.title)+'”', onImportAs:()=>this.importGuessed(p.id),
+            isMissing:p.kind==='missing', takeOutLabel:'Take out of library', onTakeOut:()=>this.takeOutProblem(p.id),
+            isMatch:p.kind==='several'&&!!p.matches, matchLabel:'Matches for '+p.title, matches:(p.matches||[]).map(m=>({title:m.title,meta:m.meta,onPick:()=>this.pickTmdbMatch(p.id)})),
+            isNoMatch:p.kind==='none'&&p.query===undefined, onOpenSearch:()=>this.patchProblem(p.id,{query:p.title}),
+            isSearching:p.kind==='none'&&p.query!==undefined, query:p.query||'', onQuery:(e)=>this.patchProblem(p.id,{query:e.target.value,searched:false}),
+            onQueryKey:(e)=>{ if(e.key==='Enter') this.searchProblem(p.id); }, onSearch:()=>this.searchProblem(p.id),
+            queryRef:(el)=>{ if(el&&this._query!==el){ this._query=el; el.focus(); } },
+            searchNote:p.searched?'Nothing on TMDB matches that title. Try another.':'Try another title. The one you pick becomes its title.',
+          }));
           // The Kind filter, in the glossary's order; a kind no row holds draws no pill, and a chosen kind
           // that empties falls back to All.
-          const kindOrder=['no-folder','ambiguous','no-video','no-row','failed','unplaced','missing-meta','differs'];
-          const kindLabel={'no-folder':'No folder','ambiguous':'Ambiguous','no-video':'No video','no-row':'Not in sheet','failed':'Failed','unplaced':'Unplaced','missing-meta':'Missing details','differs':'Differs'};
+          const kindOrder=['no-folder','ambiguous','no-video','missing','loose','no-row','failed','unplaced','several','none','missing-meta','differs'];
+          const kindLabel={'no-folder':'No folder','ambiguous':'Ambiguous','no-video':'No video','missing':'Missing','loose':'Loose video','no-row':'Not in sheet','failed':'Failed','unplaced':'Unplaced','several':'Several matches','none':'No match','missing-meta':'Missing details','differs':'Differs'};
           const kindsHeld=kindOrder.filter(k=>s.impProblems.some(p=>p.kind===k));
           const impKind=kindsHeld.includes(s.impKind)?s.impKind:'all';
           const shown=s.impProblems.filter(p=>impKind==='all'||p.kind===impKind);
           const shownIds=shown.map(p=>p.id);
           const kindOptions=[{value:'all',label:'All '+s.impProblems.length},...kindsHeld.map(k=>({value:k,label:kindLabel[k]+' '+s.impProblems.filter(p=>p.kind===k).length}))];
-          // Review groups (reviewGroups): by title in the run's order, hard kinds' groups first, soft-only after.
-          const soft=k=>k==='missing-meta'||k==='differs';
-          const byTitle=[]; shown.forEach(p=>{ let g=byTitle.find(x=>x.title===p.title); if(!g){ g={title:p.title,items:[]}; byTitle.push(g); } g.items.push(p); });
-          const ordered=[...byTitle.filter(g=>g.items.some(p=>!soft(p.kind))),...byTitle.filter(g=>g.items.every(p=>soft(p.kind)))];
+          // Review groups: by title in the run's order, hard kinds' groups first, soft-only after.
+          const soft=k=>k==='missing-meta'||k==='differs'||k==='none';
           const rowOf=p=>problems.find(r=>r.id===p.id);
           const dotOf=p=>React.createElement('span',{key:p.kind,'aria-hidden':'true',style:{width:'8px',height:'8px',borderRadius:'99px',background:rowOf(p).dotStyle.background}});
-          const groups=ordered.map(g=>{
-            const ids=g.items.map(p=>p.id);
-            const kinds=kindOrder.filter(k=>g.items.some(p=>p.kind===k));
-            return {title:g.title, count:g.items.length, single:g.items.length===1, grouped:g.items.length>1,
-              problem:rowOf(g.items[0]), problems:g.items.map(rowOf),
-              expanded:!!s.impOpen[g.title], onToggle:()=>this.toggleImpGroup(g.title),
-              marks:kinds.map(k=>dotOf(g.items.find(p=>p.kind===k))),
-              // Skip all on the header: the row's Skip, worded for the group.
-              actions:React.createElement('button',{onClick:()=>this.skipProblems(ids),'aria-label':'Skip all for '+g.title,
-                style:{height:'40px',padding:'0 14px',background:'transparent',border:'none',color:'var(--color-text-faint)',fontFamily:'var(--font-sans)',fontSize:'14px',cursor:'pointer'}},'Skip all'),
-            }; });
+          const groupsOf=(items)=>{
+            const byTitle=[]; items.forEach(p=>{ let g=byTitle.find(x=>x.title===p.title); if(!g){ g={title:p.title,items:[]}; byTitle.push(g); } g.items.push(p); });
+            const ordered=[...byTitle.filter(g=>g.items.some(p=>!soft(p.kind))),...byTitle.filter(g=>g.items.every(p=>soft(p.kind)))];
+            return ordered.map(g=>{
+              const ids=g.items.map(p=>p.id);
+              const kinds=kindOrder.filter(k=>g.items.some(p=>p.kind===k));
+              return {title:g.title, count:g.items.length, single:g.items.length===1, grouped:g.items.length>1,
+                problem:rowOf(g.items[0]), problems:g.items.map(rowOf),
+                expanded:!!s.impOpen[g.title], onToggle:()=>this.toggleImpGroup(g.title),
+                marks:kinds.map(k=>dotOf(g.items.find(p=>p.kind===k))),
+                actions:React.createElement('button',{onClick:()=>this.skipProblems(ids),'aria-label':'Skip all for '+g.title,
+                  style:{height:'40px',padding:'0 14px',background:'transparent',border:'none',color:'var(--color-text-faint)',fontFamily:'var(--font-sans)',fontSize:'14px',cursor:'pointer'}},'Skip all'),
+              }; });
+          };
+          // Two sections: what to fix in the folders (or the sheet), and the TMDB matches to pick.
+          const tmdbKind=k=>k==='several'||k==='none';
+          const sections=[
+            {title:s.sySource==='sheet'?'In your spreadsheet and folders':'In your folders',hint:s.sySource==='sheet'?'Rows and folders FamilyFlix could not place on its own.':'Fix these in your folders, then sync again. Or skip them for now.',items:shown.filter(p=>!tmdbKind(p.kind))},
+            {title:'Matches on TMDB',hint:'Pick the right match. A title you skip stays in your library without details.',items:shown.filter(p=>tmdbKind(p.kind))},
+          ].filter(x=>x.items.length>0).map(x=>({title:x.title,hint:x.hint,count:x.items.length+(x.items.length===1?' item':' items'),groups:groupsOf(x.items),hasSkipAll:x.items.length>1,onSkipAll:()=>this.skipProblems(x.items.map(p=>p.id)),skipAllLabel:'Skip all in '+x.title}));
 
           return {
-            rootStyle, isBrowse:s.screen==='browse', isPlaylist:s.screen==='playlist', isDetail:s.screen==='detail', isPlayer:s.screen==='player', isAdd:s.screen==='add', isImport:s.screen==='import', isGenre:s.screen==='genre', isSettings:s.screen==='settings', isCodecs:s.screen==='codecs', isFolders:s.screen==='folders', isManage:s.screen==='manage', manageMounted:s.screen==='manage'||s.mgrKeep, manageHidden:s.screen!=='manage', manageWrap:{position:'absolute',inset:0,visibility:s.screen==='manage'?'visible':'hidden',pointerEvents:s.screen==='manage'?'auto':'none'}, onManageBack:()=>this.goSettings(), onManageEdit:(t)=>this.manageEdit(t), onManageSync:(t)=>this.manageSync(t), onManageSyncMany:(ids)=>this.manageSyncMany(ids), onManageFolders:()=>this.manageFolders(), isEnrich:s.screen==='enrich', isSeries:s.screen==='series', isSeason:s.screen==='season',
+            rootStyle, arrangeOpen:s.arrangeOpen, onArrangeClose:()=>this.setState({arrangeOpen:false}), isBrowse:s.screen==='browse', isPlaylist:s.screen==='playlist', isDetail:s.screen==='detail', isPlayer:s.screen==='player', isAdd:s.screen==='add', isImport:s.screen==='import', isGenre:s.screen==='genre', isSettings:s.screen==='settings', isCodecs:s.screen==='codecs', isSync:s.screen==='sync', isManage:s.screen==='manage', manageMounted:s.screen==='manage'||s.mgrKeep, manageHidden:s.screen!=='manage', manageWrap:{position:'absolute',inset:0,visibility:s.screen==='manage'?'visible':'hidden',pointerEvents:s.screen==='manage'?'auto':'none'}, onManageBack:()=>this.goSettings(), onManageEdit:(t)=>this.manageEdit(t), onManageSync:(t)=>this.manageSync(t), onManageSyncMany:(ids)=>this.manageSyncMany(ids), onManageFolders:()=>this.manageFolders(), isEnrich:s.screen==='enrich', isSeries:s.screen==='series', isSeason:s.screen==='season',
             snackbars: s.snackbars.map(n=>({ ...n, onDismiss:()=>this.dismissSnack(n.id) })), hasSnackbars: s.snackbars.length>0,
             goBrowse:()=>this.goBrowse(), backFromDetail:()=>this.backFromDetail(),
             genreView:s.genreView, genrePageList:this.genrePageViews(), genreNoResults:this.genrePageMovies().length===0,
@@ -1516,6 +1596,7 @@
             // body
             showContinue:continueList.length>0, continueList, showFavorites:favoritesList.length>0, favoritesList, genreRows:rows, noResults:moviesNoResults,
             libModel:{
+              libraryEmpty:s.libEmpty, onAddFolder:()=>this.goAddFolder(),
               search:s.search, onSearch:(e)=>this.onSearch(e),
               isMoviesTab:s.tab==='movies', isSeriesTab:s.tab==='series', isPlaylistsTab:s.tab==='playlists', showFilters:s.tab!=='playlists', playlistGrid,
               tabOptions:[{value:'movies',label:'Movies'},{value:'series',label:'Series'},{value:'playlists',label:'Playlists'}], tab:s.tab, onTab:(t)=>this.setTab(t),
@@ -1537,25 +1618,6 @@
               continueEditing:s.continueEditing&&(s.tab==='series'?episodeContinueList.length>0:continueList.length>0), onToggleContinueEdit:()=>this.toggleContinueEdit(),
               genreRows:rows, showOtherRow:!!otherRow, otherRow, noResults:moviesNoResults,
             },
-            foldersModel:{
-              onBack:()=>{ if(s.foldersVia==='manage') this.setState({screen:'manage',foldersVia:null,fldKeep:false}); else this.goSettings(); }, onOpenTitle:(t)=>this.openFoldersTitle(t),
-              landed:true,
-              empty:s.libraryFolders.length===0,
-              folders:s.libraryFolders.map(f=>{ const r=s.folderRemoveRefusal&&s.folderRemoveRefusal.id===f.id; return {key:f.id,path:f.path,titleCount:f.titleCount,reachable:f.reachable,scanned:f.scannedAt!==null,leftOut:f.leftOut||0,onBringBack:()=>this.bringBack(f.id),onRemove:()=>this.removeFolder(f.id),removeRefused:!!r,removeRefusal:r?s.folderRemoveRefusal.text:''}; }),
-              typed:s.folderTyped, onTyped:(e)=>this.setState({folderTyped:e.target.value}),
-              onAdd:()=>this.addFolder(s.folderTyped),
-              browse:s.folderBridge, onBrowse:()=>this.browseFolders(),
-              refusal:s.folderRefusal, refused:s.folderRefusal!==null,
-              // The group Scan: the shapes, the Import mode, the TMDB box, then Scan new folders and Scan all folders.
-              modes:modeChoices(),
-              // The graduated mol.EnrichCheckCard: the keyed hint is ours, the key-less one the card's.
-              enrich:s.impEnrich, onToggleEnrich:()=>this.toggleImpEnrich(), keySet:s.tmdbConnected,
-              keyedHint:'Runs straight after the scan, over everything it brings in. Needs the internet.',
-              noNew:!s.libraryFolders.some(f=>f.scannedAt===null),
-              onScanNew:()=>this.scanFolders('new'), onScanAll:()=>this.scanFolders('all'),
-              // The page's mono note stands in for the push to /import; here the push is real, so it's never drawn.
-              scanned:false, scanNote:'',
-            },
             codecModel:{
               landed:true, hasComponent:false, component:null, onBack:()=>this.goSettings(),
               summaryLabel:s.codecs.length+' formats enabled · '+s.codecs.filter(c=>c.kind==='installed').length+' added by you',
@@ -1568,23 +1630,46 @@
               }; }),
             },
             settingsModel:{
-              onBack:()=>this.goBrowse(), onAddMovie:()=>this.goAdd(),
+              onBack:()=>this.goBrowse(),
               net:{
                 key:s.tmdbKey, onKey:(e)=>this.onTmdbKey(e), onTest:()=>this.testTmdbKey(),
                 testLabel:s.tmdbTesting?'Testing…':s.tmdbConnected?'Test again':'Test connection',
                 statusLabel:s.tmdbConnected?'Connected':'Not set up',
                 statusStyle:{fontFamily:'var(--font-sans)',fontSize:'11px',fontWeight:'600',letterSpacing:'.4px',textTransform:'uppercase',padding:'2px 9px',borderRadius:'var(--radius-pill)',color:s.tmdbConnected?'var(--color-watched)':'var(--color-text-faint)',background:s.tmdbConnected?'rgba(138,154,107,.16)':'var(--color-surface-3)',border:'1px solid '+(s.tmdbConnected?'rgba(138,154,107,.3)':'var(--color-border)')},
                 keyHint:s.tmdbConnected?'Key saved on this machine. It is never shared or uploaded anywhere else.':'Get a free key at themoviedb.org → Settings → API.',
-                onSync:()=>this.goEnrich('settings'),
-                syncDesc:s.lastSync?('Last synced '+s.lastSync+' · '+s.enrichedCount+' of '+this.rawMovies.length+' titles have full details.'):(s.enrichedCount+' of '+this.rawMovies.length+' titles have full details.'),
               },
-              libraryActions:[
-                {key:'add',glyph:'＋',label:'Add a title',desc:'A movie or a series, with its files.',onClick:()=>this.goAdd()},
-                {key:'folders',glyph:'📁',label:'Library folders',desc:'The folders your movies and series are kept in.',onClick:()=>this.goFolders()},
-                {key:'manage',glyph:'☰',label:'Manage library',desc:'Edit, clear or delete any title in your library.',onClick:()=>this.goManage()},
-                {key:'import',glyph:'⇪',label:'Import from spreadsheet',desc:'Bulk-migrate a spreadsheet + movie folders in one pass.',onClick:()=>this.goImport()},
-                {key:'export',glyph:'⬇',label:'Export to CSV',desc:'Save your whole library out as a spreadsheet backup.',onClick:()=>this.openExport()},
-              ],
+              // Settings > Library (step 76): feat.LibrarySettings' model.
+              library:(()=>{
+                const running=s.syStep==='running'; const noFolders=s.libraryFolders.length===0; const noneReached=!noFolders&&!s.libraryFolders.some(f=>f.reachable);
+                const n=x=>Math.round(x).toLocaleString(); const sheet=s.sySource==='sheet'; const probs=s.impProblems.length;
+                const statusText=noFolders?'Add a folder to start.':running?(s.syStage===1?(sheet?'Reading the spreadsheet…':'Checking folders…'):(sheet?'Adding titles…':'Fetching details…')):!s.syLast?'Not synced yet':'Last synced '+s.syLast;
+                const hasAttention=!noFolders&&!running&&probs>0;
+                const refused=s.folderRefusal!==null;
+                return {
+                  noFolders, hasFolders:!noFolders,
+                  folders:s.libraryFolders.map(f=>{ const r=s.folderRemoveRefusal&&s.folderRemoveRefusal.id===f.id; return {key:f.id,path:f.path,titleCount:f.titleCount,reachable:f.reachable,scanned:f.scannedAt!==null,busy:running&&s.syBusyId===f.id,leftOut:f.leftOut||0,refusal:r?s.folderRemoveRefusal.text:'',onBringBack:()=>this.bringBack(f.id),onRemove:()=>this.removeFolder(f.id)}; }),
+                  typed:s.folderTyped, onTyped:(e)=>this.setState({folderTyped:e.target.value,folderRefusal:null}), onTypedKey:(e)=>{ if(e.key==='Enter') this.addFolder(s.folderTyped); },
+                  addRef:(el)=>{ this._addEl=el; },
+                  inputStyle:{flex:1,minWidth:0,height:'50px',padding:'0 14px',background:'var(--color-bg-2)',border:'1px solid '+(refused?'var(--color-danger)':'var(--color-border)'),borderRadius:'10px',color:'var(--color-text)',fontFamily:'var(--font-mono)',fontSize:'14px',outline:'none'},
+                  addVariant:s.folderTyped.trim()?'primary':'secondary', onAdd:()=>this.addFolder(s.folderTyped), onBrowse:()=>this.browseFolders(),
+                  refused, addRole:refused?'alert':undefined, addNote:refused?s.folderRefusal:'Adding a folder starts a sync.',
+                  addNoteStyle:{marginTop:'8px',fontFamily:'var(--font-sans)',fontSize:'13px',color:refused?'var(--color-danger)':'var(--color-text-faint)',minHeight:'18px'},
+                  syncCardStyle:{padding:'20px',background:'var(--color-surface)',border:'1px solid '+(noFolders?'var(--color-border-soft)':'var(--color-accent-line)'),borderRadius:'var(--radius-md)'},
+                  statusText, hasAttention, attentionLabel:probs+(probs===1?' needs attention':' need attention'), onAttention:()=>this.openReview(),
+                  // None reachable (log 94 Q10): the button is disabled, and this line says why.
+                  hasHint:!noFolders&&!running&&(noneReached||!s.tmdbConnected||!s.online), hint:noneReached?(s.libraryFolders.length===1?'Your folder can’t be reached right now.':'None of your folders can be reached right now.'):!s.tmdbConnected?'No TMDB key, so new titles are added without details.':'You’re offline, so new titles are added without details.',
+                  syncLabel:running?'View progress':'Sync library', syncVariant:noFolders||noneReached||running?'secondary':'primary', syncDisabled:noFolders||(noneReached&&!running), onArrange:()=>this.setState({arrangeOpen:true}),
+                  onSync:()=>running?this.setState({screen:'sync'}):this.startSync('folders'),
+                  running, percent:running?(s.syStage===1?s.syF/Math.max(1,s.syFTotal):s.syD/Math.max(1,s.syDTotal))*100:0,
+                  progressLine:running?(s.syStage===1?(s.syFTotal===null?'':sheet?'Read '+n(s.syF)+' of '+n(s.syFTotal)+' rows':'Checked '+n(s.syF)+' of '+n(s.syFTotal)+' videos'):('Details for '+Math.floor(s.syD)+' of '+n(s.syDTotal)+' titles')):'',
+                  onCancel:()=>this.cancelSync(),
+                  actions:[
+                    {key:'manage',glyph:'☰',label:'Manage library',desc:'Edit, clear or delete any title in your library.',onClick:()=>this.goManage()},
+                    {key:'import',glyph:'⇪',label:'Import from spreadsheet',desc:'Add the titles in a spreadsheet to your library.',onClick:()=>this.goImport()},
+                    {key:'backup',glyph:'⬇',label:'Back up library',desc:'Save your whole library out as a spreadsheet.',onClick:()=>this.openExport()},
+                  ],
+                };
+              })(),
               codecRow:{ summary:s.codecs.length+' formats enabled · '+s.codecs.filter(c=>c.kind==='installed').length+' added by you', onOpen:()=>this.goCodecs() },
               ultrawideMargins:s.settingsUltrawide, onToggleUltrawide:()=>this.toggleUltrawide(),
               showVideoQuality:s.settingsShowQuality, onToggleShowQuality:()=>this.toggleShowQuality(),
@@ -1723,7 +1808,7 @@
               hasShowFolder:!!s.fShowFolder, showFolderAddLabel:s.fShowFolder?'':'Show folder', showFolder:s.fShowFolder, strayLine:s.fStray>0?s.fStray+' subtitle file'+(s.fStray===1?'':'s')+' matched no episode.':'', removeShowFolder:()=>this.removeShowFolder(),
               showFolderRefusal:isSeriesForm?s.fShowFolderRefusal:'',
               // The Import mode: the shell's plain add alone, both kinds — never an edit, a Resolve or a browser.
-              showImportMode:s.addContext==='settings'&&s.folderBridge, modes:formModeChoices(), groupHeadingStyle,
+              showImportMode:false, modes:[], groupHeadingStyle, hasVideoRefusal:s.fVideoRefusal, hasEpisodeRefusal:s.fEpisodeRefusal, onOpenSettings:()=>this.goAddFolder(),
               canSave,
               // Add and sync: the box on a plain add alone, both kinds — never on an edit or a Resolve. Off on every mount.
               showEnrich:s.addContext==='settings', enrich:!!s.fEnrich, onToggleEnrich:()=>this.setState(x=>({fEnrich:!x.fEnrich})), keySet:s.tmdbConnected,
@@ -1743,49 +1828,66 @@
               saveLabel:(s.addContext==='import'||s.addContext==='seriesImport')?'Save & continue':(s.addContext==='edit'||s.addContext==='seriesEdit'||s.addContext==='manageEdit')?'Save changes':'Add to library',
               cancelLabel:(s.addContext==='import'||s.addContext==='seriesImport')?'Skip this one':'Cancel',
             }; })(),
-            // import
+            // import (step 76): setup only; the run is the Sync run's.
             importModel:(()=>{
-              const elapsed = s.impStartTime ? (Date.now()-s.impStartTime)/1000 : 0;
-              const fmt = (sec)=>{ sec=Math.max(0,Math.round(sec)); return Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0'); };
-              const pct = s.impTotal ? Math.round(s.impDone/s.impTotal*100) : 0;
-              const etaSec = (s.impPhase==='import' && s.impDone>20) ? elapsed*(s.impTotal-s.impDone)/s.impDone : 0;
+              const noFolders=s.libraryFolders.length===0; const refused=!!s.impRefusal;
               return {
-              labelStyle, groupHeadingStyle, setup:s.impStep==='setup', running:s.impStep==='running', review:s.impStep==='review',
-              sheet:s.impSheet, onSheet:(e)=>this.onImpSheet(e), onStart:()=>this.startImport(),
-              // The Import mode, above the TMDB box: Link chosen, posted as `mode`.
-              modes:modeChoices(),
-              // The group Library folders: the list as the folders page holds it, no ✕; Manage folders and
-              // Add library folders both push /settings/folders. Start is inert with none listed.
-              foldersLanded:true, hasFolders:s.libraryFolders.length>0, noFolders:s.libraryFolders.length===0,
-              folders:s.libraryFolders.map((f,i)=>({path:f.path, line:this.folderLine(f),
-                rowStyle:{display:'flex',alignItems:'center',gap:'12px',padding:'13px 14px',borderTop:i===0?'none':'1px solid var(--color-border-soft)'},
-                lineStyle:{flex:'0 0 auto',fontFamily:'var(--font-sans)',fontSize:'13px',color:f.reachable?'var(--color-text-faint)':'var(--color-danger)'}})),
-              onManageFolders:()=>this.goFolders(),
-              foldersRefused:!!s.impFoldersRefusal, foldersRefusal:s.impFoldersRefusal||'',
-              startVariant:s.libraryFolders.length>0?'primary':'secondary',
-              startWrapStyle:{marginTop:'8px',opacity:s.libraryFolders.length>0?1:0.55,pointerEvents:s.libraryFolders.length>0?'auto':'none'},
-              onBack:()=>this.goSettings(), finishLabel: s.impEnrich ? 'Continue to TMDB sync' : 'Finish and go to library',
-              onFinish:()=>{ if(s.impEnrich){ this.setState({enScope:'added'}); this.goEnrich('browse',true); } else { this.goBrowse(); } }, onCancel:()=>this.cancelImport(),
-              scanning:s.impPhase==='scan', importing:s.impPhase==='import', indeterminate:s.impPhase==='scan', percent:pct,
-              stepScanActive:s.impPhase==='scan', stepScanDone:s.impPhase==='import', stepImportActive:s.impPhase==='import',
-              importStepDotStyle:{display:'grid',placeItems:'center',width:'24px',height:'24px',borderRadius:'50%',fontFamily:'var(--font-sans)',fontSize:'12px',fontWeight:'700',background:s.impPhase==='import'?'var(--color-accent)':'var(--color-surface-3)',color:s.impPhase==='import'?'#14110d':'var(--color-text-faint)'},
-              importStepLabelStyle:{fontFamily:'var(--font-sans)',fontSize:'14px',fontWeight:'600',color:s.impPhase==='import'?'var(--color-text)':'var(--color-text-faint)'},
-              heading: s.impSource==='folders' ? 'Scan library folders' : 'Import library',
-              lede: s.impSource==='folders' ? 'Finding new movies and series in your library folders.' : 'Bulk-migrate your spreadsheet and movie folders in one pass.',
-              headline: s.impPhase==='scan' ? 'Scanning your library…' : 'Importing movies…',
-              statLine: s.impPhase==='scan' ? ('Found '+s.impFound.toLocaleString()+' folders so far') : (s.impDone.toLocaleString()+' of '+s.impTotal.toLocaleString()+' imported'),
-              currentItem:s.impCurrent, hasCurrent:!!s.impCurrent,
-              elapsedLabel:'Elapsed '+fmt(elapsed), etaLabel: etaSec>0 ? ('About '+fmt(etaSec)+' left') : '', hasEta: etaSec>0,
-              log:s.impLog,
-              matched:s.impMatched, problemCount:s.impProblems.length, problems,
-              // The graduated mol.EnrichCheckCard: the keyed hint is ours, the key-less one the card's.
-              enrich:s.impEnrich, onToggleEnrich:()=>this.toggleImpEnrich(), keySet:s.tmdbConnected,
-              keyedHint:'Runs straight after the import, over everything it brings in. Needs the internet.',
-              hasProblems:s.impProblems.length>0, allResolved:s.impProblems.length===0,
-              groups, hasKindFilter:kindsHeld.length>1, kindOptions, kind:impKind, onKind:(k)=>this.setImpKind(k),
-              hasSkipKind:impKind!=='all'&&impKind!=='differs', onSkipKind:()=>this.skipProblems(shownIds),
-              hasImportAllGuessed:impKind==='no-row', onImportAllGuessed:()=>this.importAllGuessed(shownIds),
-              hasKeepAllMine:impKind==='differs', onKeepAllMine:()=>this.skipProblems(shownIds),
+                onBack:()=>this.goSettings(), onOpenSettings:()=>this.goAddFolder(),
+                noFolders, sheet:s.impSheet, onSheet:(e)=>this.onImpSheet(e), onBrowse:()=>this.browseSheet(), onStart:()=>this.startImportRun(),
+                fieldStyle:{flex:1,minWidth:0,display:'flex',alignItems:'center',gap:'10px',height:'50px',padding:'0 14px',background:'var(--color-surface)',border:'1px solid '+(refused?'var(--color-danger)':'var(--color-border)'),borderRadius:'10px'},
+                refused, noteRole:refused?'alert':undefined, note:refused?s.impRefusal:'An .xlsx or .csv file with one row for each title.',
+                noteStyle:{marginTop:'8px',fontFamily:'var(--font-sans)',fontSize:'13px',color:refused?'var(--color-danger)':'var(--color-text-faint)',minHeight:'18px'},
+                startVariant:noFolders?'secondary':'primary', startWrapStyle:{marginTop:'22px',opacity:noFolders?0.55:1,pointerEvents:noFolders?'none':'auto'},
+              };
+            })(),
+            // sync run (step 76): feat.SyncRun's model, for Sync library and the spreadsheet import alike.
+            syncModel:(()=>{
+              const sheet=s.sySource==='sheet'; const stage=s.syStage;
+              const n=x=>Math.round(x).toLocaleString();
+              const elapsed=s.syStart?(Date.now()-s.syStart)/1000:0;
+              const fmt=sec=>{ sec=Math.max(0,Math.round(sec)); return Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0'); };
+              const detailsOff=!sheet&&s.syDetails!=='ok';
+              const stageLabels=sheet?['Reading the spreadsheet','Adding titles']:['Checking folders','Fetching details'];
+              const dot=st=>({display:'grid',placeItems:'center',width:'24px',height:'24px',flex:'0 0 auto',borderRadius:'50%',fontFamily:'var(--font-sans)',fontSize:'12px',fontWeight:'700',background:st==='done'?'var(--color-watched)':st==='active'?'var(--color-accent)':'var(--color-surface-3)',color:st==='done'||st==='active'?'#14110d':'var(--color-text-faint)'});
+              const stages=[1,2].map(i=>{ const st=detailsOff&&i===2?'skipped':stage>i?'done':stage===i?'active':'todo';
+                return {label:stageLabels[i-1]+(st==='skipped'?' (skipped)':''),mark:st==='done'?'✓':st==='skipped'?'–':String(i),current:st==='active'?'step':undefined,dotStyle:dot(st),
+                  labelStyle:{fontFamily:'var(--font-sans)',fontSize:'14px',fontWeight:'600',color:st==='active'?'var(--color-text)':st==='done'?'var(--color-text-dim)':'var(--color-text-faint)',textDecoration:st==='skipped'?'line-through':'none'},hasJoin:i===1}; });
+              const reachedN=s.syWalked.length;
+              const unreached=s.syUnreached;
+              const notes=[]; let noteAction=null;
+              if(!sheet&&s.syAdded>0&&s.syDetails==='nokey'){ notes.push('Details and posters were skipped because there is no TMDB key.'); noteAction='Add a key'; }
+              if(!sheet&&s.syAdded>0&&s.syDetails==='refused'){ notes.push('TMDB refused the key. Details and posters were skipped.'); noteAction='Add a key'; }
+              if(!sheet&&s.syAdded>0&&s.syDetails==='offline') notes.push('You’re offline, so details and posters were skipped.');
+              if(unreached.length>0) notes.push(unreached.length===1?unreached[0]+' couldn’t be reached, so it was skipped.':unreached.length+' folders couldn’t be reached, so they were skipped.');
+              const runNote=detailsOff?(s.syDetails==='nokey'?'Details and posters will be skipped because there is no TMDB key.':s.syDetails==='refused'?'TMDB refused the key. Details and posters will be skipped.':'You’re offline, so details and posters will be skipped.'):'';
+              const running=s.syStep==='running';
+              const added=s.syAdded;
+              return {
+                onBack:()=>this.goSettings(),
+                heading:sheet?'Import from spreadsheet':'Sync library',
+                lede:sheet?'Adding the titles in your spreadsheet to your library.':'Checking your linked folders for new, changed and missing titles.',
+                isRunning:running, isCancelled:s.syStep==='cancelled', isDone:s.syStep==='done', isReview:s.syStep==='review',
+                stages,
+                headline:stage===1?(sheet?'Reading your spreadsheet…':'Checking your folders…'):(sheet?'Adding titles…':'Fetching details…'),
+                hasStat:stage===2||s.syFTotal!==null, statLine:stage===1?(sheet?'Read '+n(s.syF)+' of '+n(s.syFTotal)+' rows':'Checked '+n(s.syF)+' of '+n(s.syFTotal)+' videos'):(sheet?'Added '+n(s.syD)+' of '+n(s.syDTotal)+' titles':'Details for '+Math.floor(s.syD)+' of '+n(s.syDTotal)+' new titles'),
+                percent:running?(stage===1?s.syF/Math.max(1,s.syFTotal):s.syD/Math.max(1,s.syDTotal))*100:0,
+                currentItem:s.syCurrent, elapsedLabel:'Elapsed '+fmt(elapsed), onCancel:()=>this.cancelSync(),
+                onAgain:()=>sheet?this.startImportRun():this.startSync('folders'), againLabel:sheet?'Start import':'Sync library',
+                // A cancelled import has its own words: the sync's speak of folders and details.
+                cancelledHeadline:sheet?'Import cancelled':'Sync cancelled',
+                cancelledBody:sheet?'The titles added so far were kept. Start the import again to add the rest.':s.syCancelStage===1?'The folders checked so far were kept. Press Sync library to start again.':'The new titles are in your library, some without their details. Fetch them from Manage library.',
+                doneHeadline:added>0?(added===1?'1 title added':n(added)+' titles added'):'Everything is up to date',
+                doneLine:sheet?'Read '+n(s.syFTotal)+' rows from '+(s.impSheet||'library.xlsx')+'.':'Checked '+reachedN+(reachedN===1?' folder.':' folders.')+(added===0?' Nothing new or missing.':''),
+                hasQuietNote:running?!!runNote:notes.length>0, quietNote:running?runNote:notes.join(' '),
+                hasNoteAction:!running&&!!noteAction, noteActionLabel:noteAction||'', onNoteAction:()=>this.goSettings(),
+                hasViewLibrary:added>0, onViewLibrary:()=>this.goBrowse(),
+                addedCount:n(added), addedLabel:added===1?'title added':'titles added',
+                problemCount:String(s.impProblems.length), problemLabel:s.impProblems.length===1?'needs your attention':'need your attention',
+                hasProblems:s.impProblems.length>0, allResolved:s.impProblems.length===0,
+                sections, groups:[], hasKindFilter:kindsHeld.length>1, kindOptions, kind:impKind, onKind:(k)=>this.setImpKind(k),
+                hasSkipKind:impKind!=='all'&&impKind!=='differs', onSkipKind:()=>this.skipProblems(shownIds),
+                hasImportAllGuessed:impKind==='no-row', onImportAllGuessed:()=>this.importAllGuessed(shownIds),
+                hasKeepAllMine:impKind==='differs', onKeepAllMine:()=>this.skipProblems(shownIds),
               };
             })(),
             // series
@@ -1861,10 +1963,9 @@
               const missing = 12;
               const scopeDefs = s.enSingleTitle
                 ? [['single',s.enSingleKind==='series'?'Just this series':'Just this movie',s.enSingleTitle]]
-                : [['missing','Only what\u2019s missing',missing+' titles have no synopsis or artwork'],['all','Everything',this.rawMovies.length+' titles \u2014 re-checks ones already filled in'],
-                 // Log 54: Finish on a run carrying enrich arrives with ?added=<run.startedAt>, this card chosen.
-                 ...(s.enAdded?[['added','Just what was added','3 titles this run brought in']]:[]),
-                 ['picked','Pick titles',s.enPickedN>0?s.enPickedN+' titles picked from your Library folders':'Choose them folder by folder']];
+                // Step 76: Fetch details runs on one title, or on titles picked on the Library tree. The whole-library
+                // cards (Only what's missing, Everything, Just what was added) went with Sync metadata & posters.
+                : [['picked','Pick titles',s.enPickedN>0?s.enPickedN+' titles picked from your library':'Choose them folder by folder']];
               const scopeCard=sel=>({flex:'1 1 260px',textAlign:'left',padding:'16px 18px',background:sel?'var(--color-accent-soft)':'var(--color-surface)',border:'1px solid '+(sel?'var(--color-accent-line)':'var(--color-border-soft)'),borderRadius:'var(--radius-md)',cursor:'pointer'});
               const scopeDot=sel=>({display:'block',width:'18px',height:'18px',flex:'0 0 auto',borderRadius:'99px',border:'2px solid '+(sel?accent:'var(--color-text-faint)'),background:sel?accent:'transparent',boxShadow:sel?'inset 0 0 0 3px var(--color-surface-2)':'none'});
               const ready = s.tmdbConnected && s.online && !(s.enScope==='picked' && s.enPickedN===0);
@@ -1932,11 +2033,11 @@
                 // One library folder: its title folders' Images. Several: one line for all.
                 layoutPath:s.libraryFolders.length>1?'<title folder>\\Images in each library folder':((s.libraryFolders[0]&&s.libraryFolders[0].path)||'E:\\Movies')+'\\<title folder>\\Images',
                 pickScope:s.enScope==='picked'&&!s.enSingleTitle, pickSeed:s.enPickedIds, onPicked:(n,ids)=>{ if(n!==this.state.enPickedN) this.setState({enPickedN:n,enPickedIds:ids.join(',')}); },
-                startLabel:s.enSingleTitle?'Fetch details':s.enScope==='picked'?'Sync '+s.enPickedN+' title'+(s.enPickedN===1?'':'s'):'Start sync',
+                startLabel:s.enSingleTitle?'Fetch details':s.enScope==='picked'?'Fetch details for '+s.enPickedN+' title'+(s.enPickedN===1?'':'s'):'Fetch details',
                 startVariant:ready?'primary':'secondary',
                 startDisabled:!ready,
                 estimateLabel: !s.online ? 'Waiting for a connection' : !s.tmdbConnected ? 'A key is needed before this can run' : 'About '+Math.max(1,Math.round(this.enrichTarget()*0.4))+'s for '+this.enrichTarget()+' title'+(this.enrichTarget()===1?'':'s'),
-                headline:'Fetching from TMDB\u2026', indeterminate:false, percent:pct,
+                headline:'Fetching details\u2026', indeterminate:false, percent:pct,
                 statLine:s.enDone.toLocaleString()+' of '+s.enTotal.toLocaleString()+' looked up',
                 currentItem:s.enCurrent, elapsedLabel:'Elapsed '+fmt(elapsed),
                 etaLabel: etaSec>0 ? ('About '+fmt(etaSec)+' left') : '',
@@ -1963,7 +2064,7 @@
               name:s.exName, onName:(v)=>this.setState({exName:v}), nameRefused:false, refusal:'',
               images:s.exImages, onImages:()=>this.setState(x=>({exImages:!x.exImages})), subtitles:s.exSubs, onSubtitles:()=>this.setState(x=>({exSubs:!x.exSubs})),
               counted:true, folderWritten:s.exName,
-              exportLabel:s.exWhat==='pick'?'Export '+s.exPickedN+' title'+(s.exPickedN===1?'':'s'):'Export library',
+              exportLabel:s.exWhat==='pick'?'Back up '+s.exPickedN+' title'+(s.exPickedN===1?'':'s'):'Back up library',
               picking:s.exWhat==='pick', pickSeed:s.exPickedIds, onPicked:(n,ids)=>{ if(n!==this.state.exPickedN) this.setState({exPickedN:n,exPickedIds:ids.join(',')}); },
               onAll:()=>this.setState({exWhat:'all'}), onPick:()=>this.setState({exWhat:'pick'}),
               allCardStyle:exCard(s.exWhat==='all'), allDotStyle:exDot(s.exWhat==='all'), pickCardStyle:exCard(s.exWhat==='pick'), pickDotStyle:exDot(s.exWhat==='pick'),

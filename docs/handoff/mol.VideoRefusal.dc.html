@@ -1,0 +1,67 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script src="./support.js"></script>
+  </head>
+  <body>
+    <x-dc>
+      <helmet>
+        <link rel="stylesheet" href="tokens.css" />
+      </helmet>
+      <!-- The Video refusal (step 76): a picked video that lies in no linked folder is not taken, and
+           this notice stands under its field: one sentence of reason, then the way out. The Movie
+           form draws it under Video and under Add episode files alike (log 94 Q12). -->
+      <div
+        role="alert"
+        style="
+          margin-top: 10px;
+          padding: 12px 14px;
+          background: rgba(201, 122, 106, 0.08);
+          border: 1px solid var(--color-danger);
+          border-radius: 10px;
+          font-family: var(--font-sans);
+          font-size: 13px;
+          line-height: 1.5;
+          color: var(--color-text-dim);
+        "
+      >
+        <div style="color: var(--color-danger); font-weight: 600">
+          That video isn’t in a linked folder.
+        </div>
+        <div style="margin-top: 2px">
+          FamilyFlix plays videos from where they are, so a new video has to be
+          inside a folder you have linked.
+          <button
+            onClick="{{ onOpenSettings }}"
+            style="
+              background: transparent;
+              border: none;
+              padding: 0 2px;
+              font-family: var(--font-sans);
+              font-size: 13px;
+              font-weight: 600;
+              color: var(--color-accent);
+              cursor: pointer;
+              border-radius: 4px;
+            "
+            style-hover="text-decoration:underline"
+            style-focus-visible="outline:none;box-shadow:0 0 0 3px var(--color-focus-ring)"
+          >
+            Link a folder in Settings
+          </button>
+        </div>
+      </div>
+    </x-dc>
+    <script
+      type="text/x-dc"
+      data-dc-script
+      data-props='{"$preview":{"width":560,"height":110},"onOpenSettings":{"editor":null,"tsType":"() =&gt; void"}}'
+    >
+      class Component extends DCLogic {
+        renderVals(){ return { onOpenSettings:this.props.onOpenSettings }; }
+      }
+    </script>
+  </body>
+</html>

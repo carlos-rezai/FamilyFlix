@@ -28,6 +28,12 @@
           );
         "
       >
+        <!-- Outside the strip: its backdrop-filter would hold a pinned child to itself. -->
+        <dc-import
+          name="mol.BackButton"
+          on-click="{{ genre.onBack }}"
+          hint-size="0px,0px"
+        ></dc-import>
         <header
           style="
             flex: 0 0 auto;
@@ -36,7 +42,9 @@
             flex-wrap: wrap;
             gap: 18px;
             row-gap: var(--space-3);
-            padding: var(--space-4) var(--space-6);
+            min-height: calc(var(--back-size) + 2 * var(--space-4));
+            padding: var(--space-4) var(--space-6) var(--space-4)
+              calc(var(--space-6) + var(--back-size) + 18px);
             border-bottom: 1px solid var(--color-border-soft);
             background: rgba(20, 17, 13, 0.85);
             backdrop-filter: blur(12px);
@@ -44,36 +52,6 @@
             z-index: 40;
           "
         >
-          <button
-            onClick="{{ genre.onBack }}"
-            style="
-              display: flex;
-              align-items: center;
-              gap: 8px;
-              height: 44px;
-              padding: 0 18px 0 14px;
-              background: var(--color-surface);
-              border: 1px solid var(--color-border);
-              border-radius: var(--radius-pill);
-              color: var(--color-text);
-              font-family: var(--font-sans);
-              font-size: 15px;
-              font-weight: 500;
-              cursor: pointer;
-              flex: 0 0 auto;
-            "
-            style-hover="background:var(--color-surface-2)"
-          >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-              <path
-                d="M15 5l-7 7 7 7"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              /></svg
-            >Back
-          </button>
           <div style="flex: 0 1 auto; min-width: 0">
             <div
               style="

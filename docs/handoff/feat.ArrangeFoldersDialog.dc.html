@@ -1,0 +1,238 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script src="./support.js"></script>
+  </head>
+  <body>
+    <x-dc>
+      <helmet>
+        <link rel="stylesheet" href="tokens.css" />
+      </helmet>
+      <!-- How to arrange your folders (log 94 Q5): the folder layout, taught in one dialog opened from
+           Settings' Linked folders card. The app's Modal at --modal-w: the scrim, the card, the title
+           and its close. In it the two examples side by side in mono, then the rules. The old
+           heading "What the scanner accepts" went, since the dialog's title says it; "a scan" reads
+           "a sync"; and a loose video has its rule. Escape, the scrim and the close all shut it. -->
+      <div
+        onClick="{{ onClose }}"
+        style="
+          position: absolute;
+          inset: 0;
+          display: grid;
+          place-items: center;
+          background: var(--color-scrim);
+          backdrop-filter: blur(4px);
+          animation: ffFade var(--dur-base) var(--ease-out) both;
+          padding: 24px;
+        "
+      >
+        <div
+          ref="{{ focusCard }}"
+          role="dialog"
+          aria-modal="true"
+          aria-label="How to arrange your folders"
+          tabindex="-1"
+          onClick="{{ stop }}"
+          onKeyDown="{{ onKey }}"
+          data-screen-label="How to arrange your folders"
+          style="
+            width: var(--modal-w);
+            max-width: 100%;
+            max-height: 100%;
+            overflow-y: auto;
+            background: var(--color-surface-2);
+            border: 1px solid var(--color-border);
+            border-radius: var(--radius-lg);
+            box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
+            animation: ffPop var(--dur-slow) var(--ease-out) both;
+            padding: 28px;
+            outline: none;
+          "
+        >
+          <div style="display: flex; align-items: flex-start; gap: 14px">
+            <h2
+              style="
+                flex: 1;
+                font-family: var(--font-serif);
+                font-weight: 600;
+                font-size: 24px;
+                color: var(--color-text);
+                margin: 0;
+              "
+            >
+              How to arrange your folders
+            </h2>
+            <button
+              onClick="{{ onClose }}"
+              aria-label="Close"
+              style="
+                flex: 0 0 auto;
+                display: grid;
+                place-items: center;
+                width: 34px;
+                height: 34px;
+                background: transparent;
+                border: none;
+                border-radius: 8px;
+                color: var(--color-text-faint);
+                cursor: pointer;
+                font-size: 16px;
+              "
+              style-hover="background:var(--color-surface-3);color:var(--color-text-dim)"
+              style-focus-visible="outline:none;box-shadow:0 0 0 3px var(--color-focus-ring)"
+            >
+              ✕
+            </button>
+          </div>
+          <div
+            style="
+              display: flex;
+              gap: 14px;
+              margin-top: 18px;
+              padding: 14px 16px;
+              background: var(--color-bg-2);
+              border: 1px solid var(--color-border-soft);
+              border-radius: 10px;
+            "
+          >
+            <span
+              aria-hidden="true"
+              style="
+                flex: 0 0 auto;
+                color: var(--color-text-faint);
+                margin-top: 1px;
+              "
+              ><svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                <path
+                  d="M12 3a9 9 0 100 18 9 9 0 000-18zM12 11v6M12 7.5v.5"
+                  stroke="currentColor"
+                  stroke-width="1.7"
+                  stroke-linecap="round"
+                /></svg
+            ></span>
+            <div style="flex: 1; min-width: 0">
+              <div style="display: flex; gap: 32px; flex-wrap: wrap">
+                <span
+                  style="
+                    display: block;
+                    font-family: var(--font-mono);
+                    font-size: 12px;
+                    color: var(--color-text-faint);
+                    line-height: 1.8;
+                  "
+                  >Heat (1995)\<br />&nbsp;&nbsp;Heat.mkv<br />&nbsp;&nbsp;Images\poster.jpg<br />&nbsp;&nbsp;Images\backdrop.jpg<br />&nbsp;&nbsp;Subtitles\English.srt</span
+                >
+                <span
+                  style="
+                    display: block;
+                    font-family: var(--font-mono);
+                    font-size: 12px;
+                    color: var(--color-text-faint);
+                    line-height: 1.8;
+                  "
+                  >The Show (2019)\<br />&nbsp;&nbsp;Images\poster.jpg<br />&nbsp;&nbsp;Season&nbsp;01\<br />&nbsp;&nbsp;&nbsp;&nbsp;The
+                  Show S01E01.mkv<br />&nbsp;&nbsp;&nbsp;&nbsp;Images\poster.jpg<br />&nbsp;&nbsp;&nbsp;&nbsp;Images\Stills\S01E01.jpg<br />&nbsp;&nbsp;&nbsp;&nbsp;Subtitles\S01E01\English.srt</span
+                >
+              </div>
+              <p
+                style="
+                  font-family: var(--font-sans);
+                  font-size: 13px;
+                  color: var(--color-text-faint);
+                  margin: 8px 0 0;
+                  line-height: 1.5;
+                  text-wrap: pretty;
+                "
+              >
+                A folder with one video is a film; one with Season folders
+                (<span style="font-family: var(--font-mono)">Season 01</span>)
+                is a series.
+              </p>
+              <p
+                style="
+                  font-family: var(--font-sans);
+                  font-size: 13px;
+                  color: var(--color-text-faint);
+                  margin: 8px 0 0;
+                  line-height: 1.5;
+                  text-wrap: pretty;
+                "
+              >
+                A video on its own, outside any title’s folder, is left where it
+                is. It needs its own folder.
+              </p>
+              <p
+                style="
+                  font-family: var(--font-sans);
+                  font-size: 13px;
+                  color: var(--color-text-faint);
+                  margin: 8px 0 0;
+                  line-height: 1.5;
+                  text-wrap: pretty;
+                "
+              >
+                Each episode’s number comes from its filename (<span
+                  style="font-family: var(--font-mono)"
+                  >S01E03</span
+                >, <span style="font-family: var(--font-mono)">1x03</span>), its
+                season from its Season folder.
+              </p>
+              <p
+                style="
+                  font-family: var(--font-sans);
+                  font-size: 13px;
+                  color: var(--color-text-faint);
+                  margin: 8px 0 0;
+                  line-height: 1.5;
+                  text-wrap: pretty;
+                "
+              >
+                Art goes in
+                <span style="font-family: var(--font-mono)">Images\</span>,
+                named ending in
+                <span style="font-family: var(--font-mono)">poster</span> or
+                <span style="font-family: var(--font-mono)">backdrop</span>;
+                subtitles go in
+                <span style="font-family: var(--font-mono)">Subtitles\</span>.
+                Anything it can’t place lands in the review list.
+              </p>
+              <p
+                style="
+                  font-family: var(--font-sans);
+                  font-size: 13px;
+                  color: var(--color-text-faint);
+                  margin: 8px 0 0;
+                  line-height: 1.5;
+                  text-wrap: pretty;
+                "
+              >
+                FamilyFlix keeps a sheet of each folder’s titles in
+                <span style="font-family: var(--font-mono)"
+                  >_meta\familyflix-library.csv</span
+                >
+                and reads it first, so a sync after a reset or on another
+                computer brings every title back as it was, ratings, hearts and
+                what’s been watched included.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </x-dc>
+    <script
+      type="text/x-dc"
+      data-dc-script
+      data-props='{"$preview":{"width":900,"height":640},"onClose":{"editor":null,"tsType":"() =&gt; void"}}'
+    >
+      class Component extends DCLogic {
+        renderVals(){
+          const close=()=>{ if(this.props.onClose) this.props.onClose(); };
+          return { onClose:close, stop:(e)=>e.stopPropagation(), onKey:(e)=>{ if(e.key==='Escape'){ e.stopPropagation(); close(); } },
+            focusCard:(el)=>{ if(el&&this._card!==el){ this._card=el; el.focus(); } } };
+        }
+      }
+    </script>
+  </body>
+</html>

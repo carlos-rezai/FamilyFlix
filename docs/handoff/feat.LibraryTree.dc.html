@@ -529,7 +529,7 @@
                 style-active="transform:scale(.97);transition-duration:60ms"
                 style-focus-visible="outline:none;box-shadow:0 0 0 3px var(--color-focus-ring)"
               >
-                Sync with TMDB
+                Fetch details
               </button>
               <button
                 type="button"
@@ -926,7 +926,7 @@
           const by = {}; s.titles.forEach(t=>{ if (this.match(t, q)) (by[t.f] = by[t.f] || []).push(t); });
           const all = {}; s.titles.forEach(t=>{ all[t.f] = (all[t.f] || 0) + 1; });
           const rows = []; let matches = 0;
-          const dots = { synced:['Synced with TMDB','var(--color-success)'], own:['Your own details','var(--color-info)'], none:['No details','var(--color-warning)'] };
+          const dots = { synced:['Details from TMDB','var(--color-success)'], own:['Your own details','var(--color-info)'], none:['No details','var(--color-warning)'] };
           this.folders().forEach((f, fi)=>{
             const list = by[f.id] || [];
             matches += list.length;
@@ -970,7 +970,7 @@
                   onCheck: ()=>this.toggleMany(ids),
                   menu: mode === 'manage' ? [
                     { label:'Edit details', hint:'Change the title, year and poster by hand', onSelect:()=>{ this.setState({ openMenu:null }); if (this.props.onEdit) this.props.onEdit(this.payload(t)); else this.toast('Opens the ' + (t.kind === 'movie' ? 'movie' : 'series') + ' form for “' + t.title + '”.'); } },
-                    { label:'Sync with TMDB', hint:'Fetch details and artwork again', onSelect:()=>{ this.setState({ openMenu:null }); if (this.props.onSync) this.props.onSync(this.payload(t)); else this.toast('Opens the Sync for “' + t.title + '”, started on arrival.'); } },
+                    { label:'Fetch details', hint:'Get details and artwork from TMDB again', onSelect:()=>{ this.setState({ openMenu:null }); if (this.props.onSync) this.props.onSync(this.payload(t)); else this.toast('Opens Fetch details for “' + t.title + '”, started on arrival.'); } },
                     { label:'Clear details', hint:'Back to its title, files and watch history', disabled:t.details === 'none', onSelect:()=>this.setState({ openMenu:null, modal:{ kind:'clear', ids:[t.id], busy:false } }) },
                     { divider:true },
                     { label:'Delete…', hint:'Take it out of FamilyFlix', danger:true, onSelect:()=>this.setState({ openMenu:null, modal:{ kind:'delete', ids:[t.id], busy:false } }) }
@@ -998,7 +998,7 @@
                 const left = list.length - lim;
                 group.push({ id:'m:' + f.id, kind:'more', level:2, name:'Show ' + Math.min(50, left) + ' more', meta:left.toLocaleString('en-US') + ' left', onMain:()=>this.setState(st=>({ limit:{ ...st.limit, [f.id]:lim + 50 } })), focusable:true });
               }
-              if (list.length === 0 && !filtering) group.push({ id:'n:' + f.id, kind:'note', level:2, name: f.fresh ? 'Nothing yet. Scan new folders on Library folders to read it.' : 'Nothing in this folder.' });
+              if (list.length === 0 && !filtering) group.push({ id:'n:' + f.id, kind:'note', level:2, name: f.fresh ? 'Nothing yet. Press Sync library in Settings to read it.' : 'Nothing in this folder.' });
             }
             group[group.length - 1].last = true; group[0].first = true; group[0].gap = rows.length > 0;
             group.forEach(g=>rows.push(g));
@@ -1074,7 +1074,7 @@
           return {
             title: del ? (one ? 'Delete “' + one.title + '”?' : 'Delete ' + this.plural(list.length, 'title') + '?') : (one ? 'Clear details?' : 'Clear details of ' + this.plural(list.length, 'title') + '?'),
             subtitle: del ? (one ? 'This takes the ' + noun + ' out of FamilyFlix. It can’t be undone from here.' : 'This takes them out of FamilyFlix. It can’t be undone from here.')
-                          : (one ? 'The ' + noun + ' stays in your library under its title, with no details, until you edit it or sync it with TMDB.' : 'They stay in your library under their titles, with no details, until you edit them or sync them with TMDB.'),
+                          : (one ? 'The ' + noun + ' stays in your library under its title, with no details, until you edit it or fetch its details.' : 'They stay in your library under their titles, with no details, until you edit them or fetch their details.'),
             removed: removed.map(text=>({ text })), kept: kept.map(text=>({ text })),
             confirm: m.busy ? (del ? (one ? 'Deleting “' + one.title + '”' : 'Deleting ' + this.plural(list.length, 'title')) : 'Clearing…') : (del ? (one ? 'Delete ' + noun : 'Delete ' + list.length + ' titles') : 'Clear details'),
             busy: !!m.busy,
@@ -1177,8 +1177,8 @@
             barCount: picked + (picked === 1 ? ' title picked' : ' titles picked'),
             barDetail: [fa.movies ? this.plural(fa.movies, 'movie') : '', fa.series ? fa.series + ' series' : ''].filter(Boolean).join(' · '),
             onClearSel:()=>this.setState({ sel:{} }, ()=>this.emitSel()),
-            onBulkSync:()=>{ if (this.props.onSyncMany) this.props.onSyncMany(Object.keys(s.sel)); else this.toast('Opens the Sync for ' + this.plural(picked, 'picked title') + '.'); },
-            onOpenFolders:()=>{ if (this.props.onOpenFolders) this.props.onOpenFolders(); else this.toast('Opens Settings → Library folders.'); },
+            onBulkSync:()=>{ if (this.props.onSyncMany) this.props.onSyncMany(Object.keys(s.sel)); else this.toast('Opens Fetch details for ' + this.plural(picked, 'picked title') + '.'); },
+            onOpenFolders:()=>{ if (this.props.onOpenFolders) this.props.onOpenFolders(); else this.toast('Opens Settings.'); },
             onBulkClear:()=>{ if (!noneAll) this.setState({ modal:{ kind:'clear', ids:selList.map(t=>t.id), busy:false } }); },
             onBulkDelete:()=>this.setState({ modal:{ kind:'delete', ids:selList.map(t=>t.id), busy:false } }),
             anyOpen: !!(s.openMenu || s.openDrop), closeAll:this.closeAll,

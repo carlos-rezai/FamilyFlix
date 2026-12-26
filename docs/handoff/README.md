@@ -8,14 +8,14 @@ component-by-component contract and the repo folder mapping.
 ## How to open it
 
 Open `FamilyFlix.dc.html` in any modern browser (no build step, no server). It's a fully
-interactive prototype — browse, search, sort, filter, open a movie, play it, add/import/export,
-browse series by season and episode, walk through Settings, and run a TMDB sync (key → run → match/conflict review). Everything works.
+interactive prototype — browse, search, sort, filter, open a movie, play it, link folders and sync,
+browse series by season and episode, walk through Settings, and fetch details from TMDB (key → run → match/conflict review). Everything works.
 
 ## What's here
 
 - **`FamilyFlix.dc.html`** — the entry point / router. Composes every screen and holds the
   app state (all the sample data and the per-screen model objects live in its one logic class).
-- **`prim.*` / `mol.*` / `feat.*` / `page.*`** — the 38 components, one file each. The prefix
+- **`prim.*` / `mol.*` / `feat.*` / `page.*`** — the components, one file each. The prefix
   is the atomic layer and maps to a repo folder:
   | Prefix | Layer | Repo folder |
   | --- | --- | --- |

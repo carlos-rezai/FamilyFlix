@@ -10,8 +10,9 @@
       <helmet>
         <link rel="stylesheet" href="tokens.css" />
       </helmet>
-      <!-- One Problem: the head (dot, title, reason, Resolve on every kind but differs,
-                       missing and off-layout, Skip), then the face slot under it, the Sync's
+      <!-- One Problem (step 76 adds the kinds loose, several and none; the faces match and no-match):
+                       the head (dot, title, reason, Resolve on every kind but differs,
+                       missing, off-layout and loose, Skip), then the face slot under it, the Sync's
                        Decision row layout. A face is drawn for differs, ambiguous, no-row and
                        missing; every other kind has none. -->
       <div
@@ -193,6 +194,162 @@
                 </span>
               </button>
             </sc-for>
+          </div>
+        </sc-if>
+
+        <!-- match (step 76): a TMDB match Sync library could not settle. "Several matches" draws
+             one card per candidate, its title, its year and kind, and its first genres; a press
+             saves that match. "No match" draws one dashed Search by title button; pressed, the
+             search box (TitleSearch) stands in its place, the title filled in, and what it finds
+             redraws the row as Several matches. A search that finds nothing says so under the
+             box and keeps the row (log 94 Q12). Only titles
+             a sync just added come here; no card shows a poster before a pick. -->
+        <sc-if value="{{ p.isMatch }}" hint-placeholder-val="{{ false }}">
+          <div
+            role="group"
+            aria-label="{{ p.matchLabel }}"
+            style="
+              display: flex;
+              gap: 12px;
+              overflow-x: auto;
+              padding: 16px 2px 4px 24px;
+            "
+          >
+            <sc-for list="{{ p.matches }}" as="m" hint-placeholder-count="3">
+              <button
+                onClick="{{ m.onPick }}"
+                style="
+                  flex: 0 0 auto;
+                  width: 200px;
+                  text-align: left;
+                  padding: 12px 14px;
+                  background: var(--color-surface-2);
+                  border: 1px solid var(--color-border-soft);
+                  border-radius: var(--radius-md);
+                  cursor: pointer;
+                "
+                style-hover="border-color:var(--color-accent-line);background:var(--color-surface-3)"
+                style-focus-visible="outline:none;box-shadow:0 0 0 3px var(--color-focus-ring)"
+              >
+                <span
+                  style="
+                    display: block;
+                    font-family: var(--font-sans);
+                    font-size: 14px;
+                    font-weight: 600;
+                    color: var(--color-text);
+                    line-height: 1.3;
+                  "
+                  >{{ m.title }}</span
+                >
+                <span
+                  style="
+                    display: block;
+                    font-family: var(--font-sans);
+                    font-size: 12.5px;
+                    color: var(--color-text-faint);
+                    margin-top: 3px;
+                  "
+                  >{{ m.meta }}</span
+                >
+              </button>
+            </sc-for>
+          </div>
+        </sc-if>
+        <sc-if value="{{ p.isNoMatch }}" hint-placeholder-val="{{ false }}">
+          <div style="padding: 14px 0 0 24px">
+            <button
+              onClick="{{ p.onOpenSearch }}"
+              style="
+                display: inline-flex;
+                align-items: center;
+                gap: 8px;
+                height: 36px;
+                padding: 0 14px;
+                background: transparent;
+                border: 1px dashed var(--color-border);
+                border-radius: 8px;
+                color: var(--color-text-dim);
+                font-family: var(--font-sans);
+                font-size: 14px;
+                font-weight: 600;
+                cursor: pointer;
+              "
+              style-hover="border-color:var(--color-accent-line);color:var(--color-text)"
+              style-focus-visible="outline:none;box-shadow:0 0 0 3px var(--color-focus-ring)"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                <circle
+                  cx="11"
+                  cy="11"
+                  r="6.5"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                />
+                <path
+                  d="M16 16l4 4"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                />
+              </svg>
+              Search by title
+            </button>
+          </div>
+        </sc-if>
+        <sc-if value="{{ p.isSearching }}" hint-placeholder-val="{{ false }}">
+          <div style="padding: 0 0 0 24px">
+            <div
+              style="
+                display: flex;
+                gap: 10px;
+                align-items: center;
+                margin-top: 14px;
+              "
+            >
+              <input
+                ref="{{ p.queryRef }}"
+                value="{{ p.query }}"
+                onInput="{{ p.onQuery }}"
+                onKeyDown="{{ p.onQueryKey }}"
+                aria-label="Search TMDB by title and year"
+                placeholder="Search TMDB by title and year"
+                style="
+                  flex: 1;
+                  min-width: 0;
+                  height: 44px;
+                  padding: 0 14px;
+                  background: var(--color-bg-2);
+                  border: 1px solid var(--color-border);
+                  border-radius: 9px;
+                  color: var(--color-text);
+                  font-family: var(--font-sans);
+                  font-size: 15px;
+                  outline: none;
+                "
+                style-focus="border-color:var(--color-accent-line)"
+              />
+              <dc-import
+                name="prim.Button"
+                label="Search"
+                variant="secondary"
+                size="md"
+                icon="none"
+                on-click="{{ p.onSearch }}"
+                hint-size="110px,50px"
+              ></dc-import>
+            </div>
+            <div
+              aria-live="polite"
+              style="
+                font-family: var(--font-sans);
+                font-size: 13px;
+                color: var(--color-text-faint);
+                margin-top: 8px;
+              "
+            >
+              {{ p.searchNote }}
+            </div>
           </div>
         </sc-if>
 

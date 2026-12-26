@@ -129,39 +129,22 @@
           ></div>
         </sc-if>
 
-        <div style="position: fixed; top: 24px; left: 24px; z-index: 30">
-          <button
-            onClick="{{ sr.onBack }}"
-            title="Back"
-            style="
-              display: grid;
-              place-items: center;
-              width: 44px;
-              height: 44px;
-              background: rgba(20, 17, 13, 0.6);
-              backdrop-filter: blur(10px);
-              border: 1px solid rgba(255, 255, 255, 0.14);
-              border-radius: var(--radius-pill);
-              color: #fff;
-              cursor: pointer;
-            "
-            style-hover="background:rgba(40,34,27,.85)"
-          >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-              <path
-                d="M15 5l-7 7 7 7"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              ></path>
-            </svg>
-          </button>
-        </div>
+        <dc-import
+          name="mol.BackButton"
+          on-click="{{ sr.onBack }}"
+          hint-size="0px,0px"
+        ></dc-import>
 
         <!-- SeriesEditMenu: the movie page's ⋯ menu, in the same corner, worded for a series.
              The series page alone draws it — the season page is a part of the title, not one. -->
-        <div style="position: fixed; top: 24px; right: 24px; z-index: 30">
+        <div
+          style="
+            position: fixed;
+            top: var(--space-4);
+            right: var(--space-6);
+            z-index: 30;
+          "
+        >
           <button
             onClick="{{ sr.onToggleEditMenu }}"
             title="Edit / delete"
@@ -236,7 +219,7 @@
                 "
                 style-hover="background:var(--color-surface-3)"
               >
-                ⟳ Fetch from TMDB
+                ⟳ Fetch details
               </div>
               <div
                 style="
@@ -266,14 +249,11 @@
           </sc-if>
         </div>
 
-        <div
-          style="
-            position: relative;
-            z-index: 10;
-            max-width: 1100px;
-            margin: 0 auto;
-            padding: 130px var(--space-6) var(--space-8);
-          "
+        <dc-import
+          name="prim.PageColumn"
+          hero="{{ true }}"
+          layer="{{ true }}"
+          hint-size="100%,600px"
         >
           <div
             style="display: flex; gap: var(--space-7); align-items: flex-start"
@@ -631,7 +611,7 @@
               </sc-for>
             </div>
           </div>
-        </div>
+        </dc-import>
       </div>
 
       <!-- ========================= DELETE DIALOG (DeleteSeriesDialog) =========================

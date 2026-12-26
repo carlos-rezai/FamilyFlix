@@ -1,0 +1,853 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script src="./support.js"></script>
+  </head>
+  <body>
+    <x-dc>
+      <helmet>
+        <link rel="stylesheet" href="tokens.css" />
+      </helmet>
+      <!-- Sync run (step 76): the one screen a Sync library and a spreadsheet import share, in
+           four faces: running, cancelled, done and review. It replaces the Import flow's running
+           and review faces, the Enrichment flow's running and review faces for a whole-library run,
+           and the Library folders page's scan. A run belongs to the app, not to this screen: Back
+           leaves it running, and Settings' Sync card brings you here again. -->
+      <div
+        data-screen-label="Sync library"
+        style="height: 100%; overflow-y: auto; background: var(--color-bg-2)"
+      >
+        <dc-import name="prim.PageColumn" hint-size="100%,600px">
+          <dc-import
+            name="mol.BackButton"
+            label="Back to Settings"
+            on-click="{{ run.onBack }}"
+            hint-size="0px,0px"
+          ></dc-import>
+          <div
+            style="
+              display: flex;
+              align-items: center;
+              gap: 16px;
+              min-height: var(--back-size);
+              margin-bottom: var(--page-head-gap);
+            "
+          >
+            <h1
+              style="
+                font-family: var(--font-serif);
+                font-weight: 600;
+                font-size: 30px;
+                color: var(--color-text);
+                margin: 0;
+              "
+            >
+              {{ run.heading }}
+            </h1>
+          </div>
+          <p
+            style="
+              font-family: var(--font-sans);
+              font-size: 15px;
+              color: var(--color-text-faint);
+              margin: 0 0 var(--page-lede-gap);
+            "
+          >
+            {{ run.lede }}
+          </p>
+
+          <!-- ============ RUNNING ============ -->
+          <sc-if value="{{ run.isRunning }}" hint-placeholder-val="{{ true }}">
+            <div
+              style="
+                padding: var(--card-pad-lg);
+                background: var(--color-surface);
+                border: 1px solid var(--color-border-soft);
+                border-radius: var(--radius-md);
+              "
+            >
+              <!-- The two stages. A stage is done (a green tick), active (the accent), waiting
+                   (faint) or skipped (faint, struck through, with its reason under the bar). -->
+              <ol
+                aria-label="Steps"
+                style="
+                  list-style: none;
+                  margin: 0 0 24px;
+                  padding: 0;
+                  display: flex;
+                  align-items: center;
+                  gap: 12px;
+                "
+              >
+                <sc-for
+                  list="{{ run.stages }}"
+                  as="st"
+                  hint-placeholder-count="2"
+                >
+                  <li
+                    aria-current="{{ st.current }}"
+                    style="display: flex; align-items: center; gap: 10px"
+                  >
+                    <span style="{{ st.dotStyle }}">{{ st.mark }}</span>
+                    <span style="{{ st.labelStyle }}">{{ st.label }}</span>
+                    <sc-if
+                      value="{{ st.hasJoin }}"
+                      hint-placeholder-val="{{ true }}"
+                    >
+                      <span
+                        aria-hidden="true"
+                        style="
+                          flex: 0 0 28px;
+                          height: 1px;
+                          background: var(--color-border);
+                          margin-left: 2px;
+                        "
+                      ></span>
+                    </sc-if>
+                  </li>
+                </sc-for>
+              </ol>
+
+              <div
+                style="
+                  font-family: var(--font-serif);
+                  font-size: 24px;
+                  font-weight: 600;
+                  color: var(--color-text);
+                  margin-bottom: 4px;
+                "
+              >
+                {{ run.headline }}
+              </div>
+              <!-- Until the videos (or the rows) are counted there is no total, so no stat line is
+                   drawn, the bar is empty, and the current folder alone moves (log 94 Q12). The
+                   line keeps its height, so nothing jumps as it lands. -->
+              <div
+                aria-live="polite"
+                style="
+                  font-family: var(--font-sans);
+                  font-size: 15px;
+                  color: var(--color-text-dim);
+                  margin-bottom: 16px;
+                  min-height: 23px;
+                "
+              >
+                <sc-if
+                  value="{{ run.hasStat }}"
+                  hint-placeholder-val="{{ true }}"
+                >
+                  <span>{{ run.statLine }}</span>
+                </sc-if>
+              </div>
+
+              <dc-import
+                name="prim.ProgressBar"
+                percent="{{ run.percent }}"
+                height="10"
+                hint-size="100%,10px"
+              ></dc-import>
+
+              <div
+                style="
+                  display: flex;
+                  align-items: center;
+                  justify-content: space-between;
+                  gap: 16px;
+                  margin: 12px 0 0;
+                  min-height: 20px;
+                "
+              >
+                <div
+                  style="
+                    flex: 1;
+                    min-width: 0;
+                    font-family: var(--font-mono);
+                    font-size: 12.5px;
+                    color: var(--color-text-faint);
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                    white-space: nowrap;
+                  "
+                >
+                  {{ run.currentItem }}
+                </div>
+                <div
+                  style="
+                    flex: 0 0 auto;
+                    font-family: var(--font-sans);
+                    font-size: 13px;
+                    color: var(--color-text-faint);
+                  "
+                >
+                  {{ run.elapsedLabel }}
+                </div>
+              </div>
+
+              <sc-if
+                value="{{ run.hasQuietNote }}"
+                hint-placeholder-val="{{ false }}"
+              >
+                <div
+                  style="
+                    margin-top: 16px;
+                    font-family: var(--font-sans);
+                    font-size: 13px;
+                    color: var(--color-text-faint);
+                  "
+                >
+                  {{ run.quietNote }}
+                </div>
+              </sc-if>
+            </div>
+
+            <div
+              style="
+                display: flex;
+                align-items: center;
+                gap: 16px;
+                margin-top: 20px;
+              "
+            >
+              <dc-import
+                name="prim.Button"
+                label="Cancel"
+                variant="secondary"
+                size="md"
+                icon="none"
+                on-click="{{ run.onCancel }}"
+                hint-size="110px,50px"
+              ></dc-import>
+              <span
+                style="
+                  font-family: var(--font-sans);
+                  font-size: 13px;
+                  color: var(--color-text-faint);
+                "
+                >You can leave this screen. The sync keeps going.</span
+              >
+            </div>
+          </sc-if>
+
+          <!-- ============ CANCELLED ============ -->
+          <sc-if
+            value="{{ run.isCancelled }}"
+            hint-placeholder-val="{{ false }}"
+          >
+            <div
+              style="
+                padding: var(--card-pad-result);
+                background: var(--color-surface);
+                border: 1px solid var(--color-border-soft);
+                border-radius: var(--radius-md);
+              "
+            >
+              <div
+                style="
+                  font-family: var(--font-serif);
+                  font-size: 26px;
+                  font-weight: 600;
+                  color: var(--color-text);
+                  margin-bottom: 6px;
+                "
+              >
+                {{ run.cancelledHeadline }}
+              </div>
+              <div
+                style="
+                  font-family: var(--font-sans);
+                  font-size: 15px;
+                  color: var(--color-text-dim);
+                  line-height: 1.5;
+                  max-width: 520px;
+                "
+              >
+                {{ run.cancelledBody }}
+              </div>
+            </div>
+            <div style="display: flex; gap: 12px; margin-top: 20px">
+              <dc-import
+                name="prim.Button"
+                label="{{ run.againLabel }}"
+                variant="primary"
+                size="md"
+                icon="none"
+                on-click="{{ run.onAgain }}"
+                hint-size="150px,50px"
+              ></dc-import>
+              <dc-import
+                name="prim.Button"
+                label="Back to Settings"
+                variant="secondary"
+                size="md"
+                icon="none"
+                on-click="{{ run.onBack }}"
+                hint-size="170px,50px"
+              ></dc-import>
+            </div>
+          </sc-if>
+
+          <!-- ============ DONE (nothing to settle) ============ -->
+          <sc-if value="{{ run.isDone }}" hint-placeholder-val="{{ false }}">
+            <div
+              style="
+                display: flex;
+                align-items: center;
+                gap: 22px;
+                padding: var(--card-pad-result);
+                background: var(--color-surface);
+                border: 1px solid var(--color-border-soft);
+                border-radius: var(--radius-md);
+              "
+            >
+              <div
+                aria-hidden="true"
+                style="
+                  flex: 0 0 auto;
+                  display: grid;
+                  place-items: center;
+                  width: 56px;
+                  height: 56px;
+                  border-radius: 50%;
+                  background: rgba(138, 154, 107, 0.16);
+                  border: 1px solid rgba(138, 154, 107, 0.3);
+                  color: var(--color-watched);
+                "
+              >
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
+                  <path
+                    d="M5 12.5l4.5 4.5L19 7.5"
+                    stroke="currentColor"
+                    stroke-width="2.2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </div>
+              <div style="flex: 1; min-width: 0">
+                <div
+                  role="status"
+                  style="
+                    font-family: var(--font-serif);
+                    font-size: 28px;
+                    font-weight: 600;
+                    color: var(--color-text);
+                  "
+                >
+                  {{ run.doneHeadline }}
+                </div>
+                <div
+                  style="
+                    font-family: var(--font-sans);
+                    font-size: 14px;
+                    color: var(--color-text-faint);
+                    margin-top: 4px;
+                  "
+                >
+                  {{ run.doneLine }}
+                </div>
+              </div>
+            </div>
+            <sc-if
+              value="{{ run.hasQuietNote }}"
+              hint-placeholder-val="{{ false }}"
+            >
+              <div
+                style="
+                  margin-top: 14px;
+                  padding: 0 4px;
+                  font-family: var(--font-sans);
+                  font-size: 13px;
+                  color: var(--color-text-faint);
+                  line-height: 1.5;
+                "
+              >
+                {{ run.quietNote }}
+                <sc-if
+                  value="{{ run.hasNoteAction }}"
+                  hint-placeholder-val="{{ false }}"
+                >
+                  <button
+                    onClick="{{ run.onNoteAction }}"
+                    style="
+                      background: transparent;
+                      border: none;
+                      padding: 0 2px;
+                      font-family: var(--font-sans);
+                      font-size: 13px;
+                      font-weight: 600;
+                      color: var(--color-text-dim);
+                      cursor: pointer;
+                      border-radius: 4px;
+                    "
+                    style-hover="color:var(--color-accent)"
+                    style-focus-visible="outline:none;box-shadow:0 0 0 3px var(--color-focus-ring)"
+                  >
+                    {{ run.noteActionLabel }}
+                  </button>
+                </sc-if>
+              </div>
+            </sc-if>
+            <div style="display: flex; gap: 12px; margin-top: 24px">
+              <dc-import
+                name="prim.Button"
+                label="Done"
+                variant="primary"
+                size="md"
+                icon="none"
+                on-click="{{ run.onBack }}"
+                hint-size="110px,50px"
+              ></dc-import>
+              <sc-if
+                value="{{ run.hasViewLibrary }}"
+                hint-placeholder-val="{{ false }}"
+              >
+                <dc-import
+                  name="prim.Button"
+                  label="View library"
+                  variant="secondary"
+                  size="md"
+                  icon="none"
+                  on-click="{{ run.onViewLibrary }}"
+                  hint-size="150px,50px"
+                ></dc-import>
+              </sc-if>
+            </div>
+          </sc-if>
+
+          <!-- ============ REVIEW (something to settle) ============ -->
+          <sc-if value="{{ run.isReview }}" hint-placeholder-val="{{ false }}">
+            <div style="display: flex; gap: 16px; margin-bottom: 14px">
+              <div
+                style="
+                  flex: 1 1 0;
+                  min-width: 0;
+                  padding: var(--card-pad);
+                  background: var(--color-surface);
+                  border: 1px solid var(--color-border-soft);
+                  border-radius: var(--radius-md);
+                "
+              >
+                <div
+                  style="
+                    font-family: var(--font-serif);
+                    font-weight: 700;
+                    font-size: 40px;
+                    color: var(--color-watched);
+                    line-height: 1;
+                  "
+                >
+                  {{ run.addedCount }}
+                </div>
+                <div
+                  style="
+                    font-family: var(--font-sans);
+                    font-size: 15px;
+                    color: var(--color-text-dim);
+                    margin-top: 6px;
+                  "
+                >
+                  {{ run.addedLabel }}
+                </div>
+              </div>
+              <div
+                style="
+                  flex: 1 1 0;
+                  min-width: 0;
+                  padding: var(--card-pad);
+                  background: var(--color-surface);
+                  border: 1px solid var(--color-accent-line);
+                  border-radius: var(--radius-md);
+                "
+              >
+                <div
+                  aria-live="polite"
+                  style="
+                    font-family: var(--font-serif);
+                    font-weight: 700;
+                    font-size: 40px;
+                    color: var(--color-accent);
+                    line-height: 1;
+                  "
+                >
+                  {{ run.problemCount }}
+                </div>
+                <div
+                  style="
+                    font-family: var(--font-sans);
+                    font-size: 15px;
+                    color: var(--color-text-dim);
+                    margin-top: 6px;
+                  "
+                >
+                  {{ run.problemLabel }}
+                </div>
+              </div>
+            </div>
+            <sc-if
+              value="{{ run.hasQuietNote }}"
+              hint-placeholder-val="{{ false }}"
+            >
+              <div
+                style="
+                  margin: 0 4px 22px;
+                  font-family: var(--font-sans);
+                  font-size: 13px;
+                  color: var(--color-text-faint);
+                  line-height: 1.5;
+                "
+              >
+                {{ run.quietNote }}
+                <sc-if
+                  value="{{ run.hasNoteAction }}"
+                  hint-placeholder-val="{{ false }}"
+                >
+                  <button
+                    onClick="{{ run.onNoteAction }}"
+                    style="
+                      background: transparent;
+                      border: none;
+                      padding: 0 2px;
+                      font-family: var(--font-sans);
+                      font-size: 13px;
+                      font-weight: 600;
+                      color: var(--color-text-dim);
+                      cursor: pointer;
+                      border-radius: 4px;
+                    "
+                    style-hover="color:var(--color-accent)"
+                    style-focus-visible="outline:none;box-shadow:0 0 0 3px var(--color-focus-ring)"
+                  >
+                    {{ run.noteActionLabel }}
+                  </button>
+                </sc-if>
+              </div>
+            </sc-if>
+
+            <sc-if
+              value="{{ run.hasProblems }}"
+              hint-placeholder-val="{{ true }}"
+            >
+              <div
+                style="
+                  font-family: var(--font-sans);
+                  font-size: 13px;
+                  font-weight: 600;
+                  letter-spacing: 0.6px;
+                  text-transform: uppercase;
+                  color: var(--color-text-faint);
+                  margin: 10px 0 12px;
+                "
+              >
+                Needs attention
+              </div>
+              <!-- The Kind filter and its Bulk actions, as the Import review drew them (log 54):
+                   All N, then each kind present with its count; drawn with two kinds or more.
+                   A chosen kind draws its bulk actions at the row's end: Skip all for every kind,
+                   Import all as guessed before it for Not in sheet, Keep all mine in its place for
+                   Differs. No confirm. -->
+              <sc-if
+                value="{{ run.hasKindFilter }}"
+                hint-placeholder-val="{{ true }}"
+              >
+                <div
+                  style="
+                    display: flex;
+                    align-items: center;
+                    gap: 12px;
+                    flex-wrap: wrap;
+                    margin-bottom: 18px;
+                  "
+                >
+                  <div style="min-width: 0; max-width: 100%; overflow-x: auto">
+                    <dc-import
+                      name="mol.PillTabs"
+                      label="Problem kinds"
+                      options="{{ run.kindOptions }}"
+                      value="{{ run.kind }}"
+                      on-change="{{ run.onKind }}"
+                      hint-size="520px,48px"
+                    ></dc-import>
+                  </div>
+                  <div
+                    style="
+                      flex: 1;
+                      display: flex;
+                      justify-content: flex-end;
+                      align-items: center;
+                      gap: 4px;
+                    "
+                  >
+                    <sc-if
+                      value="{{ run.hasImportAllGuessed }}"
+                      hint-placeholder-val="{{ false }}"
+                    >
+                      <button
+                        onClick="{{ run.onImportAllGuessed }}"
+                        style="
+                          height: 34px;
+                          padding: 0 14px;
+                          background: var(--color-surface-3);
+                          border: 1px solid var(--color-border);
+                          border-radius: 8px;
+                          color: var(--color-text);
+                          font-family: var(--font-sans);
+                          font-size: 14px;
+                          font-weight: 600;
+                          cursor: pointer;
+                        "
+                        style-hover="background:var(--color-border)"
+                        style-focus-visible="outline:none;box-shadow:0 0 0 3px var(--color-focus-ring)"
+                      >
+                        Import all as guessed
+                      </button>
+                    </sc-if>
+                    <sc-if
+                      value="{{ run.hasKeepAllMine }}"
+                      hint-placeholder-val="{{ false }}"
+                    >
+                      <button
+                        onClick="{{ run.onKeepAllMine }}"
+                        style="
+                          height: 34px;
+                          padding: 0 14px;
+                          background: var(--color-surface-3);
+                          border: 1px solid var(--color-border);
+                          border-radius: 8px;
+                          color: var(--color-text);
+                          font-family: var(--font-sans);
+                          font-size: 14px;
+                          font-weight: 600;
+                          cursor: pointer;
+                        "
+                        style-hover="background:var(--color-border)"
+                        style-focus-visible="outline:none;box-shadow:0 0 0 3px var(--color-focus-ring)"
+                      >
+                        Keep all mine
+                      </button>
+                    </sc-if>
+                    <sc-if
+                      value="{{ run.hasSkipKind }}"
+                      hint-placeholder-val="{{ false }}"
+                    >
+                      <button
+                        onClick="{{ run.onSkipKind }}"
+                        style="
+                          height: 34px;
+                          padding: 0 14px;
+                          background: transparent;
+                          border: none;
+                          color: var(--color-text-faint);
+                          font-family: var(--font-sans);
+                          font-size: 14px;
+                          cursor: pointer;
+                          border-radius: 8px;
+                        "
+                        style-hover="color:var(--color-text-dim)"
+                        style-focus-visible="outline:none;box-shadow:0 0 0 3px var(--color-focus-ring)"
+                      >
+                        Skip all
+                      </button>
+                    </sc-if>
+                  </div>
+                </div>
+              </sc-if>
+
+              <!-- Two sections, so the list reads as what to fix on disk and what to pick from
+                   TMDB: "In your folders" and "Matches on TMDB". A section with nothing in it
+                   draws nothing. Inside a section, Problems that share a title are one
+                   mol.Accordion (a group of one is its bare row), hard kinds first. -->
+              <div style="display: flex; flex-direction: column; gap: 26px">
+                <sc-for
+                  list="{{ run.sections }}"
+                  as="sec"
+                  hint-placeholder-count="2"
+                >
+                  <section aria-label="{{ sec.title }}">
+                    <div
+                      style="
+                        display: flex;
+                        align-items: baseline;
+                        gap: 10px;
+                        margin-bottom: 4px;
+                      "
+                    >
+                      <h2
+                        style="
+                          margin: 0;
+                          font-family: var(--font-serif);
+                          font-size: 20px;
+                          font-weight: 600;
+                          color: var(--color-text);
+                        "
+                      >
+                        {{ sec.title }}
+                      </h2>
+                      <span
+                        style="
+                          font-family: var(--font-sans);
+                          font-size: 13px;
+                          color: var(--color-text-faint);
+                        "
+                        >{{ sec.count }}</span
+                      >
+                      <span style="flex: 1"></span>
+                      <sc-if
+                        value="{{ sec.hasSkipAll }}"
+                        hint-placeholder-val="{{ true }}"
+                      >
+                        <button
+                          onClick="{{ sec.onSkipAll }}"
+                          aria-label="{{ sec.skipAllLabel }}"
+                          style="
+                            height: 32px;
+                            padding: 0 10px;
+                            background: transparent;
+                            border: none;
+                            color: var(--color-text-faint);
+                            font-family: var(--font-sans);
+                            font-size: 14px;
+                            cursor: pointer;
+                            border-radius: 8px;
+                          "
+                          style-hover="color:var(--color-text-dim)"
+                          style-focus-visible="outline:none;box-shadow:0 0 0 3px var(--color-focus-ring)"
+                        >
+                          Skip all
+                        </button>
+                      </sc-if>
+                    </div>
+                    <div
+                      style="
+                        font-family: var(--font-sans);
+                        font-size: 13px;
+                        color: var(--color-text-faint);
+                        margin-bottom: 12px;
+                      "
+                    >
+                      {{ sec.hint }}
+                    </div>
+                    <div
+                      style="display: flex; flex-direction: column; gap: 10px"
+                    >
+                      <sc-for
+                        list="{{ sec.groups }}"
+                        as="g"
+                        hint-placeholder-count="3"
+                      >
+                        <sc-if
+                          value="{{ g.single }}"
+                          hint-placeholder-val="{{ true }}"
+                        >
+                          <dc-import
+                            name="mol.ProblemRow"
+                            problem="{{ g.problem }}"
+                            hint-size="100%,76px"
+                          ></dc-import>
+                        </sc-if>
+                        <sc-if
+                          value="{{ g.grouped }}"
+                          hint-placeholder-val="{{ false }}"
+                        >
+                          <dc-import
+                            name="mol.Accordion"
+                            label="{{ g.title }}"
+                            count="{{ g.count }}"
+                            expanded="{{ g.expanded }}"
+                            on-toggle="{{ g.onToggle }}"
+                            marks="{{ g.marks }}"
+                            actions="{{ g.actions }}"
+                            hint-size="100%,58px"
+                          >
+                            <sc-for
+                              list="{{ g.problems }}"
+                              as="gp"
+                              hint-placeholder-count="2"
+                            >
+                              <dc-import
+                                name="mol.ProblemRow"
+                                problem="{{ gp }}"
+                                hint-size="100%,76px"
+                              ></dc-import>
+                            </sc-for>
+                          </dc-import>
+                        </sc-if>
+                      </sc-for>
+                    </div>
+                  </section>
+                </sc-for>
+              </div>
+            </sc-if>
+            <sc-if
+              value="{{ run.allResolved }}"
+              hint-placeholder-val="{{ false }}"
+            >
+              <div
+                style="
+                  text-align: center;
+                  padding: 40px 20px;
+                  background: var(--color-surface);
+                  border: 1px solid var(--color-border-soft);
+                  border-radius: var(--radius-md);
+                "
+              >
+                <div
+                  role="status"
+                  style="
+                    font-family: var(--font-serif);
+                    font-size: 24px;
+                    color: var(--color-watched);
+                    margin-bottom: 6px;
+                  "
+                >
+                  ✓ All done
+                </div>
+                <div
+                  style="
+                    font-family: var(--font-sans);
+                    font-size: 15px;
+                    color: var(--color-text-dim);
+                  "
+                >
+                  Everything has been settled.
+                </div>
+              </div>
+            </sc-if>
+
+            <div style="margin-top: 28px; display: flex; gap: 12px">
+              <dc-import
+                name="prim.Button"
+                label="Done"
+                variant="primary"
+                size="md"
+                icon="none"
+                on-click="{{ run.onBack }}"
+                hint-size="110px,50px"
+              ></dc-import>
+              <sc-if
+                value="{{ run.hasViewLibrary }}"
+                hint-placeholder-val="{{ false }}"
+              >
+                <dc-import
+                  name="prim.Button"
+                  label="View library"
+                  variant="secondary"
+                  size="md"
+                  icon="none"
+                  on-click="{{ run.onViewLibrary }}"
+                  hint-size="150px,50px"
+                ></dc-import>
+              </sc-if>
+            </div>
+          </sc-if>
+        </dc-import>
+      </div>
+    </x-dc>
+    <script
+      type="text/x-dc"
+      data-dc-script
+      data-props='{"$preview":{"width":900,"height":760},"run":{"editor":null,"tsType":"SyncRunModel"}}'
+    ></script>
+  </body>
+</html>

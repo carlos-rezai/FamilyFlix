@@ -1,0 +1,68 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script src="./support.js"></script>
+  </head>
+  <body>
+    <x-dc>
+      <helmet>
+        <link rel="stylesheet" href="tokens.css" />
+      </helmet>
+      <!-- The Back button (log 94 Q12): one 44px glass circle, pinned top-left of the window on every
+           screen but the player: --space-4 down, --space-6 in. It scrolls with nothing and takes no
+           room in the row it is written beside, so a heading stands at its column's edge, on Back's
+           line. Glass, because on the detail pages it floats over artwork. -->
+      <button
+        onClick="{{ onClick }}"
+        title="{{ label }}"
+        aria-label="{{ label }}"
+        style="
+          position: fixed;
+          top: var(--space-4);
+          left: var(--space-6);
+          z-index: 45;
+          display: grid;
+          place-items: center;
+          width: var(--back-size);
+          height: var(--back-size);
+          padding: 0;
+          background: rgba(20, 17, 13, 0.6);
+          backdrop-filter: blur(10px);
+          border: 1px solid rgba(255, 255, 255, 0.14);
+          border-radius: var(--radius-pill);
+          color: #fff;
+          cursor: pointer;
+        "
+        style-hover="background:rgba(40,34,27,.85)"
+        style-focus-visible="outline:none;box-shadow:0 0 0 3px var(--color-focus-ring)"
+      >
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          aria-hidden="true"
+        >
+          <path
+            d="M15 5l-7 7 7 7"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+      </button>
+    </x-dc>
+    <script
+      type="text/x-dc"
+      data-dc-script
+      data-props='{"$preview":{"width":120,"height":80},"label":{"editor":"text","default":"Back","tsType":"string"},"onClick":{"editor":null,"tsType":"() =&gt; void"}}'
+    >
+      class Component extends DCLogic {
+        renderVals(){ return { label:this.props.label||'Back', onClick:this.props.onClick }; }
+      }
+    </script>
+  </body>
+</html>

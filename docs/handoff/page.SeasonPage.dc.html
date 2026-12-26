@@ -45,32 +45,26 @@
             "
           ></div>
         </div>
-        <div
-          style="
-            position: relative;
-            z-index: 10;
-            max-width: 980px;
-            margin: 0 auto;
-            padding: var(--space-6) var(--space-6) var(--space-8);
-          "
+        <dc-import
+          name="prim.PageColumn"
+          layer="{{ true }}"
+          hint-size="100%,600px"
         >
+          <dc-import
+            name="mol.BackButton"
+            label="Back to series"
+            on-click="{{ sn.onBack }}"
+            hint-size="0px,0px"
+          ></dc-import>
           <div
             style="
               display: flex;
               align-items: center;
               gap: 16px;
-              margin-bottom: 8px;
+              min-height: var(--back-size);
+              margin-bottom: var(--page-head-gap);
             "
           >
-            <dc-import
-              name="prim.IconButton"
-              icon="back"
-              variant="outline"
-              size="42"
-              title="Back to series"
-              on-click="{{ sn.onBack }}"
-              hint-size="42px,42px"
-            ></dc-import>
             <div style="flex: 1; min-width: 0">
               <div
                 style="
@@ -249,7 +243,7 @@
               </div>
             </div>
           </sc-if>
-        </div>
+        </dc-import>
       </div>
     </x-dc>
     <script

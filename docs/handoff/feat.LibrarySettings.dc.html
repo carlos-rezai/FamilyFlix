@@ -1,0 +1,376 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script src="./support.js"></script>
+  </head>
+  <body>
+    <x-dc>
+      <helmet>
+        <link rel="stylesheet" href="tokens.css" />
+      </helmet>
+      <!-- Settings > Library (step 76), under the "Library" heading Settings draws. It replaces the
+           five action rows and the Library folders page. Top to bottom:
+             1. Linked folders: the rows, then Add folder (Browse, or a typed path).
+             2. Sync library: the one primary button, its status line, and a mini progress while a
+                run is going.
+             3. Three rows: Manage library, Import from spreadsheet, Back up library. -->
+      <div style="display: flex; flex-direction: column; gap: 18px">
+        <!-- 1. LINKED FOLDERS -->
+        <section
+          aria-labelledby="ls-folders-h"
+          style="
+            padding: 20px;
+            background: var(--color-surface);
+            border: 1px solid var(--color-border-soft);
+            border-radius: var(--radius-md);
+          "
+        >
+          <div
+            id="ls-folders-h"
+            style="
+              font-family: var(--font-sans);
+              font-size: 16px;
+              font-weight: 600;
+              color: var(--color-text);
+            "
+          >
+            Linked folders
+          </div>
+          <div
+            style="
+              font-family: var(--font-sans);
+              font-size: 13px;
+              color: var(--color-text-faint);
+              margin: 3px 0 6px;
+              line-height: 1.5;
+              max-width: 540px;
+              text-wrap: pretty;
+            "
+          >
+            FamilyFlix plays your videos from these folders. It never copies,
+            moves or deletes them.
+          </div>
+          <!-- The folder layout, one press away (log 94 Q5): feat.ArrangeFoldersDialog. -->
+          <button
+            onClick="{{ ls.onArrange }}"
+            aria-haspopup="dialog"
+            style="
+              display: block;
+              background: transparent;
+              border: none;
+              padding: 2px;
+              margin: 0 0 14px -2px;
+              font-family: var(--font-sans);
+              font-size: 13px;
+              font-weight: 600;
+              color: var(--color-text-dim);
+              cursor: pointer;
+              border-radius: 4px;
+            "
+            style-hover="color:var(--color-accent)"
+            style-focus-visible="outline:none;box-shadow:0 0 0 3px var(--color-focus-ring)"
+          >
+            How to arrange your folders
+          </button>
+
+          <!-- No folder yet: one calm line in place of the list. -->
+          <sc-if value="{{ ls.noFolders }}" hint-placeholder-val="{{ false }}">
+            <div
+              style="
+                padding: 22px 18px;
+                text-align: center;
+                background: var(--color-bg-2);
+                border: 1px dashed var(--color-border);
+                border-radius: var(--radius-md);
+                font-family: var(--font-sans);
+                font-size: 14px;
+                color: var(--color-text-faint);
+              "
+            >
+              No folders yet. Add the folder that holds your movies and series.
+            </div>
+          </sc-if>
+          <sc-if value="{{ ls.hasFolders }}" hint-placeholder-val="{{ true }}">
+            <div style="display: flex; flex-direction: column; gap: 8px">
+              <sc-for list="{{ ls.folders }}" as="f" hint-placeholder-count="3">
+                <dc-import
+                  name="mol.FolderRow"
+                  path="{{ f.path }}"
+                  title-count="{{ f.titleCount }}"
+                  reachable="{{ f.reachable }}"
+                  scanned="{{ f.scanned }}"
+                  busy="{{ f.busy }}"
+                  left-out="{{ f.leftOut }}"
+                  refusal="{{ f.refusal }}"
+                  on-bring-back="{{ f.onBringBack }}"
+                  on-remove="{{ f.onRemove }}"
+                  hint-size="100%,76px"
+                ></dc-import>
+              </sc-for>
+            </div>
+          </sc-if>
+
+          <!-- 2. ADD FOLDER: a path to type, Browse beside it. -->
+          <label
+            for="ls-add"
+            style="
+              display: block;
+              font-family: var(--font-sans);
+              font-size: 13px;
+              font-weight: 600;
+              color: var(--color-text-dim);
+              margin: 20px 0 8px;
+            "
+            >Add a folder</label
+          >
+          <div style="display: flex; align-items: center; gap: 10px">
+            <input
+              id="ls-add"
+              ref="{{ ls.addRef }}"
+              value="{{ ls.typed }}"
+              onInput="{{ ls.onTyped }}"
+              onKeyDown="{{ ls.onTypedKey }}"
+              aria-invalid="{{ ls.refused }}"
+              aria-describedby="ls-add-note"
+              placeholder="D:\Movies"
+              spellcheck="false"
+              style="{{ ls.inputStyle }}"
+            />
+            <dc-import
+              name="prim.Button"
+              label="Browse…"
+              variant="secondary"
+              size="md"
+              icon="none"
+              on-click="{{ ls.onBrowse }}"
+              hint-size="120px,50px"
+            ></dc-import>
+            <dc-import
+              name="prim.Button"
+              label="Add folder"
+              variant="{{ ls.addVariant }}"
+              size="md"
+              icon="none"
+              on-click="{{ ls.onAdd }}"
+              hint-size="130px,50px"
+            ></dc-import>
+          </div>
+          <div
+            id="ls-add-note"
+            role="{{ ls.addRole }}"
+            style="{{ ls.addNoteStyle }}"
+          >
+            {{ ls.addNote }}
+          </div>
+        </section>
+
+        <!-- 3. SYNC LIBRARY -->
+        <section aria-labelledby="ls-sync-h" style="{{ ls.syncCardStyle }}">
+          <div style="display: flex; align-items: center; gap: 18px">
+            <div style="flex: 1; min-width: 0">
+              <div
+                id="ls-sync-h"
+                style="
+                  font-family: var(--font-sans);
+                  font-size: 16px;
+                  font-weight: 600;
+                  color: var(--color-text);
+                "
+              >
+                Sync library
+              </div>
+              <div
+                aria-live="polite"
+                style="
+                  display: flex;
+                  align-items: center;
+                  flex-wrap: wrap;
+                  gap: 0 6px;
+                  font-family: var(--font-sans);
+                  font-size: 13px;
+                  color: var(--color-text-faint);
+                  margin-top: 3px;
+                "
+              >
+                <span>{{ ls.statusText }}</span>
+                <sc-if
+                  value="{{ ls.hasAttention }}"
+                  hint-placeholder-val="{{ true }}"
+                >
+                  <span aria-hidden="true">·</span>
+                  <button
+                    onClick="{{ ls.onAttention }}"
+                    style="
+                      background: transparent;
+                      border: none;
+                      padding: 2px 2px;
+                      font-family: var(--font-sans);
+                      font-size: 13px;
+                      font-weight: 600;
+                      color: var(--color-accent);
+                      cursor: pointer;
+                      border-radius: 4px;
+                    "
+                    style-hover="text-decoration:underline"
+                    style-focus-visible="outline:none;box-shadow:0 0 0 3px var(--color-focus-ring)"
+                  >
+                    {{ ls.attentionLabel }}
+                  </button>
+                </sc-if>
+              </div>
+              <sc-if
+                value="{{ ls.hasHint }}"
+                hint-placeholder-val="{{ false }}"
+              >
+                <div
+                  style="
+                    font-family: var(--font-sans);
+                    font-size: 13px;
+                    color: var(--color-text-faint);
+                    margin-top: 2px;
+                  "
+                >
+                  {{ ls.hint }}
+                </div>
+              </sc-if>
+            </div>
+            <div style="flex: 0 0 auto">
+              <dc-import
+                name="prim.Button"
+                label="{{ ls.syncLabel }}"
+                variant="{{ ls.syncVariant }}"
+                size="md"
+                icon="none"
+                disabled="{{ ls.syncDisabled }}"
+                on-click="{{ ls.onSync }}"
+                hint-size="170px,50px"
+              ></dc-import>
+            </div>
+          </div>
+          <!-- While a run is going: where it is, and a way back to it. -->
+          <sc-if value="{{ ls.running }}" hint-placeholder-val="{{ false }}">
+            <div style="margin-top: 16px">
+              <dc-import
+                name="prim.ProgressBar"
+                percent="{{ ls.percent }}"
+                height="6"
+                hint-size="100%,6px"
+              ></dc-import>
+              <div
+                style="
+                  display: flex;
+                  align-items: center;
+                  justify-content: space-between;
+                  gap: 12px;
+                  margin-top: 8px;
+                  font-family: var(--font-sans);
+                  font-size: 13px;
+                  color: var(--color-text-dim);
+                "
+              >
+                <!-- Empty until the videos are counted, as the run's own stat line. -->
+                <span>{{ ls.progressLine }}</span>
+                <button
+                  onClick="{{ ls.onCancel }}"
+                  style="
+                    background: transparent;
+                    border: none;
+                    padding: 2px 4px;
+                    font-family: var(--font-sans);
+                    font-size: 13px;
+                    color: var(--color-text-faint);
+                    cursor: pointer;
+                    border-radius: 4px;
+                  "
+                  style-hover="color:var(--color-text-dim)"
+                  style-focus-visible="outline:none;box-shadow:0 0 0 3px var(--color-focus-ring)"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          </sc-if>
+        </section>
+
+        <!-- 4. THE THREE ROWS -->
+        <div style="display: flex; flex-direction: column; gap: 8px">
+          <sc-for list="{{ ls.actions }}" as="a" hint-placeholder-count="3">
+            <button
+              onClick="{{ a.onClick }}"
+              style="
+                display: flex;
+                align-items: center;
+                gap: 14px;
+                width: 100%;
+                text-align: left;
+                padding: 15px 16px;
+                background: var(--color-surface);
+                border: 1px solid var(--color-border-soft);
+                border-radius: var(--radius-md);
+                cursor: pointer;
+              "
+              style-hover="border-color:var(--color-accent-line);background:var(--color-surface-2)"
+              style-focus-visible="outline:none;box-shadow:0 0 0 3px var(--color-focus-ring)"
+            >
+              <span
+                aria-hidden="true"
+                style="
+                  flex: 0 0 auto;
+                  display: grid;
+                  place-items: center;
+                  width: 38px;
+                  height: 38px;
+                  border-radius: 9px;
+                  background: var(--color-accent-soft);
+                  color: var(--color-accent);
+                  font-size: 18px;
+                  font-weight: 700;
+                "
+                >{{ a.glyph }}</span
+              >
+              <span style="flex: 1; min-width: 0">
+                <span
+                  style="
+                    display: block;
+                    font-family: var(--font-sans);
+                    font-size: 16px;
+                    font-weight: 600;
+                    color: var(--color-text);
+                  "
+                  >{{ a.label }}</span
+                >
+                <span
+                  style="
+                    display: block;
+                    font-family: var(--font-sans);
+                    font-size: 13px;
+                    color: var(--color-text-faint);
+                    margin-top: 2px;
+                  "
+                  >{{ a.desc }}</span
+                >
+              </span>
+              <span style="flex: 0 0 auto; color: var(--color-text-faint)"
+                ><svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                  <path
+                    d="M9 5l7 7-7 7"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  /></svg
+              ></span>
+            </button>
+          </sc-for>
+        </div>
+      </div>
+    </x-dc>
+    <script
+      type="text/x-dc"
+      data-dc-script
+      data-props='{"$preview":{"width":780,"height":900},"ls":{"editor":null,"tsType":"LibrarySettingsModel"}}'
+    ></script>
+  </body>
+</html>
