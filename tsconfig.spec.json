@@ -37,6 +37,7 @@
     "src/**/*.spec.jsx",
     "src/**/*.d.ts",
     ".husky/**/*.ts",
+    "eslint-rules/**/*.ts",
     "electron/**/*.test.ts",
     "electron/**/*.spec.ts"
   ]
