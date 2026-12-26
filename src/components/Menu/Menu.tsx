@@ -15,7 +15,7 @@ import {
 
 import { useExit } from '@/hooks/useExit/useExit';
 import { CheckIcon } from '@/primitives';
-import { pictureProps, swallowNextClick } from '@/utils';
+import { pictureProps, releaseFocus, swallowNextClick } from '@/utils';
 import {
   Slot,
   Panel,
@@ -337,10 +337,7 @@ export function Menu({
     triggerRef.current?.focus();
     // The trigger can be gone, and the leaving panel is still drawn: focus then
     // falls to the page rather than staying in it.
-    const active = document.activeElement;
-    if (active instanceof HTMLElement && panelRef.current?.contains(active)) {
-      active.blur();
-    }
+    releaseFocus(panelRef.current);
     onOpenChangeRef.current?.(false);
   }, []);
 

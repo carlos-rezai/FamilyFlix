@@ -37,6 +37,7 @@ export {
 } from './prefersReducedMotion/prefersReducedMotion';
 export { pictureProps } from './pictureProps/pictureProps';
 export { openOnKey } from './openOnKey/openOnKey';
+export { releaseFocus } from './releaseFocus/releaseFocus';
 export { stopActivationKey } from './stopActivationKey/stopActivationKey';
 export { stopHeldKey } from './stopHeldKey/stopHeldKey';
 export { swallowNextClick } from './swallowNextClick/swallowNextClick';

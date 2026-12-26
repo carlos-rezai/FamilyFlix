@@ -11,7 +11,7 @@ import {
 
 import { Snackbar } from '@/components';
 import { EXIT_MS } from '@/hooks/useExit/useExit';
-import { pictureProps, prefersReducedMotion } from '@/utils';
+import { pictureProps, prefersReducedMotion, releaseFocus } from '@/utils';
 import {
   SnackbarContext,
   type SnackbarApi,
@@ -136,14 +136,7 @@ export function SnackbarProvider({ children }: SnackbarProviderProps) {
   // A leaving card is still drawn, so the focus one of its buttons had would
   // stay in it: it falls to the page instead, as when the card was removed.
   useLayoutEffect(() => {
-    const active = document.activeElement;
-    if (
-      active instanceof HTMLElement &&
-      stackRef.current?.contains(active) &&
-      active.closest('[inert]') !== null
-    ) {
-      active.blur();
-    }
+    stackRef.current?.querySelectorAll('[inert]').forEach(releaseFocus);
   }, [queue]);
 
   const api = useMemo<SnackbarApi>(

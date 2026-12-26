@@ -10,7 +10,7 @@ import {
 import { createPortal } from 'react-dom';
 
 import { useExit } from '@/hooks/useExit/useExit';
-import { pictureProps } from '@/utils';
+import { pictureProps, releaseFocus } from '@/utils';
 import {
   Scrim,
   Card,
@@ -164,10 +164,7 @@ export function Modal(props: ModalProps) {
       }
       // The element can be gone, and the leaving card is still drawn: focus
       // then falls to the page rather than staying in it.
-      const active = document.activeElement;
-      if (active instanceof HTMLElement && card?.contains(active)) {
-        active.blur();
-      }
+      releaseFocus(card);
     };
   }, [open, initialFocus]);
 
