@@ -43,7 +43,8 @@ async function clipsIn(mediaPath: string): Promise<string[]> {
  * **Moving backdrop**: the switch in Settings, the **Clip sweep** cutting a
  * linked film's clip with the real FFmpeg, a film added later given its own
  * with nothing else pressed, and the film's page playing its clip twice over
- * its still, then settling back to it. Amelie stays the fixture's stub, which gives no clip.
+ * its still, then settling back to it. Amelie stays the fixture's stub, which
+ * gives no clip.
  */
 test('a film’s page plays its clip twice over the still, until switched off', async ({
   app,

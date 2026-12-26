@@ -279,8 +279,9 @@ describe('SeasonCard — opening it', () => {
 });
 
 /**
- * The **Card** vocabulary (issue #901), without the art's zoom, read through the cascade `resolvedStyle` runs, since jsdom computes no
- * `:hover`, `:active` or `:focus-visible`.
+ * The **Card** vocabulary (issue #901), without the art's zoom, read through the
+ * cascade `resolvedStyle` runs, since jsdom computes no `:hover`, `:active` or
+ * `:focus-visible`.
  */
 describe('SeasonCard — hover, press and keyboard focus', () => {
   const c = theme.colors;

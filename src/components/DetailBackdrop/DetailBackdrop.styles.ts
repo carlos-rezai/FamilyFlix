@@ -7,8 +7,9 @@ import type { ClipPlayback } from '@/hooks/useClipPlayback/useClipPlayback';
  * tall; the negative margin gives its height back, so the content scrolls up
  * over it from the top of the page.
  *
- * Coupled: the `100vh` here is the height of both pages' scrollers
- * (`MoviePage`'s and `SeriesPage`'s `Scroller`). Change one, change the other.
+ * Coupled: the `100vh` here is the height of the scroller of each of the four
+ * pages that draw it, the movie, series, season and playlist pages (`Scroller`
+ * in each one's styles). Change one, change them all.
  */
 export const ArtArea = styled.div`
   position: sticky;

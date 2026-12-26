@@ -5,7 +5,7 @@
 export const motion = {
   /** A **Card**'s press; a Control's stays its own 60ms. */
   durInstant: '80ms',
-  /** A colour, a small control, a menu. */
+  /** A colour, a small control, a menu; every **Exit**. */
   durFast: '140ms',
   /** A scrim, a fade. */
   durBase: '200ms',
