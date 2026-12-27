@@ -131,11 +131,7 @@ async function untilReview(importer: Importer): Promise<ImportRun> {
 
 /** A Link run of a sheet naming Heat alone, left open in review. */
 async function openReview(box: Sandbox): Promise<ImportRun> {
-  await box.importer.start(
-    writeRows(join(box.dir, 'sheet.csv'), [HEAT]),
-    false,
-    'link'
-  );
+  await box.importer.start(writeRows(join(box.dir, 'sheet.csv'), [HEAT]));
   return untilReview(box.importer);
 }
 
@@ -297,33 +293,26 @@ describe('createImporter.importGuessed: a held film whose video is missing', () 
 });
 
 describe('createImporter.importGuessed: two presses at once', () => {
-  it.each(['link'] as const)(
-    'adds one film for its two folders, in %s mode',
-    async (mode) => {
-      const box = sandbox();
-      layFolder(box, 'Movies', [
-        'Heat (1995)/heat.mp4',
-        'Ronin (1998)/ronin.mp4',
-      ]);
-      layFolder(box, 'More Movies', ['Ronin (1998)/ronin.mp4']);
-      await box.importer.start(
-        writeRows(join(box.dir, 'sheet.csv'), [HEAT]),
-        false,
-        mode
-      );
-      const { problems } = await untilReview(box.importer);
-      expect(problems.map((problem) => problem.kind)).toEqual([
-        'no-row',
-        'no-row',
-      ]);
+  it('adds one film for its two folders', async () => {
+    const box = sandbox();
+    layFolder(box, 'Movies', [
+      'Heat (1995)/heat.mp4',
+      'Ronin (1998)/ronin.mp4',
+    ]);
+    layFolder(box, 'More Movies', ['Ronin (1998)/ronin.mp4']);
+    await box.importer.start(writeRows(join(box.dir, 'sheet.csv'), [HEAT]));
+    const { problems } = await untilReview(box.importer);
+    expect(problems.map((problem) => problem.kind)).toEqual([
+      'no-row',
+      'no-row',
+    ]);
 
-      const outcomes = await Promise.all(
-        problems.map((problem) => box.importer.importGuessed(problem.id))
-      );
+    const outcomes = await Promise.all(
+      problems.map((problem) => box.importer.importGuessed(problem.id))
+    );
 
-      expect(outcomes).toEqual([{ kind: 'imported' }, { kind: 'imported' }]);
-      expect(titlesOf(box.storage)).toEqual(['Heat', 'Ronin']);
-      expect(problemsOf(runOf(box))).toEqual([]);
-    }
-  );
+    expect(outcomes).toEqual([{ kind: 'imported' }, { kind: 'imported' }]);
+    expect(titlesOf(box.storage)).toEqual(['Heat', 'Ronin']);
+    expect(problemsOf(runOf(box))).toEqual([]);
+  });
 });

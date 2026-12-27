@@ -132,7 +132,7 @@ async function untilReview(importer: Importer): Promise<ImportRun> {
 }
 
 async function scanOnce(box: Sandbox): Promise<ImportRun> {
-  await box.importer.scan([box.shows], false, 'link');
+  await box.importer.scan([box.shows]);
   return untilReview(box.importer);
 }
 

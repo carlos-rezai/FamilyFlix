@@ -132,7 +132,7 @@ async function untilReview(importer: Importer): Promise<ImportRun> {
 
 /** One whole Link scan of the films folder, then the run let go. */
 async function scanOnce(box: Sandbox): Promise<ImportRun> {
-  await box.importer.scan([box.films], false, 'link');
+  await box.importer.scan([box.films]);
   const run = await untilReview(box.importer);
   await box.importer.cancel();
   return run;
@@ -140,7 +140,7 @@ async function scanOnce(box: Sandbox): Promise<ImportRun> {
 
 /** One whole sheet run, then the run let go. */
 async function runSheet(box: Sandbox): Promise<ImportRun> {
-  await box.importer.start(box.sheet, false, 'link');
+  await box.importer.start(box.sheet);
   const run = await untilReview(box.importer);
   await box.importer.cancel();
   return run;

@@ -35,7 +35,6 @@ import type {
   SyncProblem,
   TitleReference,
 } from '@/types';
-import { isLiveRun } from '@/utils/isLiveRun/isLiveRun';
 import { isLiveSync } from '@/utils/isLiveSync/isLiveSync';
 
 /** What a live run is to the reader: a **Library sync** or a sheet's import. */
@@ -83,7 +82,7 @@ export interface Sync {
    * Start a **Library sync** over every listed Library folder, linking each
    * video where it lies, or an **Import from spreadsheet**, the same run over
    * a sheet's rows, which asks TMDB nothing. Answers its first snapshot; the
-   * run goes on in the background. A run waiting in the old review is let go.
+   * run goes on in the background.
    */
   start(from: StartSync): Promise<StartSyncOutcome>;
   /**
@@ -98,7 +97,7 @@ export interface Sync {
   last(): CurrentSync | null;
   /** Whether a run is live, an import's included. */
   running(): boolean;
-  /** Which run is live, whoever started it, or `null` when none is. */
+  /** Which run is live, or `null` when none is. */
   live(): LiveRun | null;
   /**
    * Stop the live sync: it is `cancelled` at once, every title already added
@@ -271,9 +270,6 @@ const freshSync = ({ source }: StartSync): CurrentSync => ({
  * adds what they hold, then the enrichment fills the **Sync gaps** of what was
  * added; the sync keeps how both go as one **Current sync** snapshot, and the
  * last one to finish as the **Last sync**.
- *
- * The importer's own cancel ends the sync as well: the old import screen has
- * one, and draws whatever run the importer holds.
  */
 export function createSync({ storage, importer, enrichment }: SyncDeps): Sync {
   let current: CurrentSync | null = null;
@@ -295,7 +291,8 @@ export function createSync({ storage, importer, enrichment }: SyncDeps): Sync {
     if (current !== null && isLiveSync(current)) {
       return current.source === 'sheet' ? 'import' : 'sync';
     }
-    return isLiveRun(importer.current()) ? 'import' : null;
+    const walking = importer.current()?.phase;
+    return walking === 'scanning' || walking === 'importing' ? 'import' : null;
   };
 
   /** The **Last sync** for a press, which no live run takes. */
@@ -436,7 +433,7 @@ export function createSync({ storage, importer, enrichment }: SyncDeps): Sync {
         }
         return why;
       });
-    await importer.scan(folders, false, 'link', {
+    await importer.scan(folders, {
       ...walkWatch(run),
       counted: (videos) => {
         run.total = videos;
@@ -466,7 +463,7 @@ export function createSync({ storage, importer, enrichment }: SyncDeps): Sync {
   async function readSheet(run: CurrentSync, sheetPath: string): Promise<void> {
     let rows = 0;
     let added = 0;
-    await importer.start(sheetPath, false, 'link', {
+    await importer.start(sheetPath, {
       ...walkWatch(run),
       opened: (count) => {
         rows = count;

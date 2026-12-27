@@ -104,7 +104,7 @@ async function scanned(
   box: Sandbox,
   folders: StoredLibraryFolder[]
 ): Promise<ImportRun> {
-  await box.importer.scan(folders, false, 'link');
+  await box.importer.scan(folders);
   const run = await untilReview(box.importer);
   await box.importer.cancel();
   return run;
@@ -133,21 +133,5 @@ describe('createImporter.scan: a Season 1 folder', () => {
       [1, 2],
     ]);
     expect(run.problems).toEqual([]);
-  });
-
-  it('logs no Layout warning that leaves the show out', async () => {
-    const box = sandbox();
-    const shows = libraryFolder(box, 'Shows', [
-      'Death Note/Season 1/Death.Note.S01E01.Rebirth.mkv',
-    ]);
-
-    const run = await scanned(box, [shows]);
-
-    expect(
-      run.log
-        .filter((line) => line.kind === 'warning')
-        .map((line) => line.text)
-        .filter((text) => text.includes('left out'))
-    ).toEqual([]);
   });
 });

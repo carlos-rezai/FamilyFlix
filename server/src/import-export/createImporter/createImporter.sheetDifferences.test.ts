@@ -109,7 +109,7 @@ async function untilReview(importer: Importer): Promise<ImportRun> {
 
 /** A run started and left in review, for `apply` and `dismiss` to settle. */
 async function runToReview(importer: Importer, sheet: string) {
-  await importer.start(sheet, false, 'link');
+  await importer.start(sheet);
   return untilReview(importer);
 }
 

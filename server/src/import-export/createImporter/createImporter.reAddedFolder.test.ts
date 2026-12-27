@@ -78,7 +78,7 @@ async function untilReview(importer: Importer): Promise<ImportRun> {
 
 /** One whole scan of every listed folder, then the run let go. */
 async function scanListed(box: Sandbox): Promise<ImportRun> {
-  await box.importer.scan(box.storage.libraryFolders(), false, 'link');
+  await box.importer.scan(box.storage.libraryFolders());
   const run = await untilReview(box.importer);
   await box.importer.cancel();
   return run;

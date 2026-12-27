@@ -10,7 +10,7 @@ import { GroupCard, GroupHeading, Rows, Summary } from './CodecManager.styles';
  * The **Codecs page**'s screen, `feat.CodecManager.dc.html` → `CodecManager`:
  * the organism that owns `useCapabilities` and draws its own maintainer
  * header — the Back pill, the heading **Codecs** and the lede — the way
- * `ImportFlow` and `EnrichmentFlow` do. Back is the one **Back rule** with
+ * `EnrichmentFlow` does. Back is the one **Back rule** with
  * Settings as the **Landing**.
  *
  * Under the header, two Settings groups on Settings' own furniture:

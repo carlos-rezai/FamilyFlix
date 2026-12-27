@@ -118,7 +118,7 @@ async function scanned(box: Sandbox): Promise<ImportRun> {
   if (folder === undefined) {
     throw new Error('the Library folder is no longer listed');
   }
-  await box.importer.scan([folder], false, 'link');
+  await box.importer.scan([folder]);
   return untilReview(box.importer);
 }
 

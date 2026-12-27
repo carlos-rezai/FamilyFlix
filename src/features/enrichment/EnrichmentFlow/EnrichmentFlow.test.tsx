@@ -24,7 +24,7 @@ import {
  *
  * The **Enrichment flow** organism opened from a movie's ⋯ menu —
  * `/enrich?movie=<id>`, the `single` **Enrichment scope**. The seam is `fetch`
- * and the router, `ImportFlow`'s precedent: what the maintainer sees, presses
+ * and the router: what the maintainer sees, presses
  * and where the screen lands.
  *
  * - **Setup** shows the _Just this movie_ card, naming the film, **in place

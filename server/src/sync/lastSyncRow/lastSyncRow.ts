@@ -61,9 +61,9 @@ const isSource = (value: unknown): value is ProblemSource =>
   Array.isArray(value.candidates) &&
   value.candidates.every(isScan);
 
+/** An older version's row also names an **Import mode**, which nothing reads. */
 const isFiled = (value: unknown): value is Omit<FiledProblems, 'problems'> =>
   isFields(value) &&
-  (value.mode === 'link' || value.mode === 'copy') &&
   (value.sheetRoot === null || isText(value.sheetRoot)) &&
   isFields(value.sources) &&
   Object.values(value.sources).every(isSource) &&
@@ -85,12 +85,11 @@ const listedIn = <Held>(
 
 /** The **Last sync** as its row's text, with nothing of a settled Problem. */
 export function writeLastSync({ run, filed }: KeptSync): string {
-  const { mode, sheetRoot, sources, differing } = filed;
+  const { sheetRoot, sources, differing } = filed;
   return JSON.stringify({
     shape: SHAPE,
     run,
     filed: {
-      mode,
       sheetRoot,
       sources: listedIn(sources, run),
       differing: listedIn(differing, run),
@@ -114,11 +113,14 @@ export function readLastSync(text: string): KeptSync | null {
   ) {
     return null;
   }
-  const { run, filed } = kept;
+  const { run } = kept;
+  const { sheetRoot, sources, differing } = kept.filed;
   return {
     run,
     filed: {
-      ...filed,
+      sheetRoot,
+      sources,
+      differing,
       // TMDB's are the sync's own: the importer never filed them.
       problems: run.problems.filter(
         ({ kind }) => kind !== 'several' && kind !== 'none'

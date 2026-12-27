@@ -214,7 +214,7 @@ describe('MovieForm — the box, where it is drawn', () => {
   });
 
   it('is absent on a Resolve', async () => {
-    await renderAt(`/add?problem=${PROBLEM.id}&review=sync`);
+    await renderAt(`/add?problem=${PROBLEM.id}`);
 
     await waitFor(() => expect(titleField().value).toBe('Die Hard'));
     expect(queryEnrichBox()).toBeNull();

@@ -6,8 +6,8 @@
 // A **Bulk import**'s **Episodes** store their rung of the **Quality ladder**
 // from the one probe that reads their runtime:
 //
-// - each episode with a video stores `video_quality`, in either **Import
-//   mode** and from a sheet run;
+// - each episode with a video stores `video_quality`, from a scan and
+//   from a sheet run;
 // - one probe per episode file still;
 // - an episode nothing could probe imports with a `NULL` quality.
 //
@@ -47,7 +47,7 @@ import { idleLayoutFill } from '../../test-support/idleLayoutFill/idleLayoutFill
 import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrarySheet';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
 import { seriesFixture } from '../../test-support/seriesFixture/seriesFixture';
-import type { Episode, ImportMode, ImportRun } from '@/types';
+import type { Episode, ImportRun } from '@/types';
 
 // Registered after the helpers' own hooks, so it runs first: Windows will not
 // remove a sandbox holding an open database file.
@@ -163,9 +163,9 @@ async function untilReview(importer: Importer): Promise<ImportRun> {
   }
 }
 
-/** One whole scan of the Library folder in this mode, then the run let go. */
-async function scanOnce(box: Sandbox, mode: ImportMode): Promise<ImportRun> {
-  await box.importer.scan([box.folder], false, mode);
+/** One whole scan of the Library folder, then the run let go. */
+async function scanOnce(box: Sandbox): Promise<ImportRun> {
+  await box.importer.scan([box.folder]);
   const run = await untilReview(box.importer);
   await box.importer.cancel();
   return run;
@@ -198,31 +198,28 @@ const storedQuality = (db: SqliteDatabase, id: string): string | null =>
   ).video_quality;
 
 describe('createImporter — a Bulk import stores each episode’s quality', () => {
-  it.each(['link'] as const)(
-    'a %s scan stores each Tidewater and Harbor & Vine episode’s rung',
-    async (mode) => {
-      const box = sandbox('frames');
+  it('a scan stores each Tidewater and Harbor & Vine episode’s rung', async () => {
+    const box = sandbox('frames');
 
-      await scanOnce(box, mode);
+    await scanOnce(box);
 
-      const expected: Record<string, string> = {
-        [LOW_WATER]: '1080p',
-        [THE_CROSSING]: '720p',
-        [PILOT]: '480p',
-        [NIGHT_MARKET]: 'SD',
-      };
-      for (const [file, quality] of Object.entries(expected)) {
-        const episode = episodeOf(box.storage, file);
-        expect(episode.videoQuality).toBe(quality);
-        expect(storedQuality(box.db, episode.id)).toBe(quality);
-      }
+    const expected: Record<string, string> = {
+      [LOW_WATER]: '1080p',
+      [THE_CROSSING]: '720p',
+      [PILOT]: '480p',
+      [NIGHT_MARKET]: 'SD',
+    };
+    for (const [file, quality] of Object.entries(expected)) {
+      const episode = episodeOf(box.storage, file);
+      expect(episode.videoQuality).toBe(quality);
+      expect(storedQuality(box.db, episode.id)).toBe(quality);
     }
-  );
+  });
 
   it('a sheet run stores each Tidewater episode’s rung', async () => {
     const box = sandbox('frames');
 
-    await box.importer.start(box.sheet, false, 'link');
+    await box.importer.start(box.sheet);
     await untilReview(box.importer);
     await box.importer.cancel();
 
@@ -233,7 +230,7 @@ describe('createImporter — a Bulk import stores each episode’s quality', () 
   it('measures each episode from the one probe that reads its runtime', async () => {
     const box = sandbox('frames');
 
-    await scanOnce(box, 'link');
+    await scanOnce(box);
 
     expect(episodeOf(box.storage, LOW_WATER).videoQuality).toBe('1080p');
     expect(Object.fromEntries(box.component?.probes ?? [])).toEqual({
@@ -253,7 +250,7 @@ describe('createImporter — an episode nothing could probe', () => {
   ] as const)('imports with a NULL quality under %s', async (_name, prober) => {
     const box = sandbox(prober);
 
-    await scanOnce(box, 'link');
+    await scanOnce(box);
 
     const episodes = [...episodesByFile(box.storage).values()];
     expect(episodes).toHaveLength(4);

@@ -79,7 +79,7 @@ import {
  * 26 — Codecs page, Phase 1: "the page, end to end" (issue #244). The
  * organism becomes the **Codecs page**'s screen. It draws its own maintainer
  * header — the Back pill, the heading **Codecs** and the lede — the way
- * `ImportFlow` and `EnrichmentFlow` do, and under it two Settings groups:
+ * `EnrichmentFlow` does, and under it two Settings groups:
  * **Playback component** (the **Component row**, then the drop zone) and
  * **Formats** (the **Codec summary**, then the codec rows). The order on the
  * screen is Component row → drop zone → summary → codec rows, so the Component

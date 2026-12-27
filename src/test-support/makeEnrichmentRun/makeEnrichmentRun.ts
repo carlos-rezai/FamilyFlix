@@ -2,7 +2,7 @@ import type { EnrichmentRun } from '@/types';
 
 /**
  * Build a complete `EnrichmentRun` snapshot for a test, overriding only what
- * that test cares about — `makeImportRun`'s rule.
+ * that test cares about.
  *
  * The default is the **Current enrichment run** as `POST /api/enrichment`
  * first answers it: a library-wide run over _Only what's missing_ that has

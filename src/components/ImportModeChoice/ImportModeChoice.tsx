@@ -1,11 +1,14 @@
 import { useId } from 'react';
 
-import { IMPORT_MODES, type ImportMode } from '@/types';
 import { ChoiceCard } from '../ChoiceCard/ChoiceCard';
 import { Cards, GroupHeading } from './ImportModeChoice.styles';
 
+/** The two modes, in the order they are drawn. */
+const MODES = ['link', 'copy'] as const;
+type Mode = (typeof MODES)[number];
+
 /** Each mode's card: its name and the line under it. */
-const MODE_COPY: Record<ImportMode, { label: string; line: string }> = {
+const MODE_COPY: Record<Mode, { label: string; line: string }> = {
   link: {
     label: 'Link',
     line: 'Play videos where they are. Nothing is copied.',
@@ -18,8 +21,8 @@ const MODE_COPY: Record<ImportMode, { label: string; line: string }> = {
 
 export interface ImportModeChoiceProps {
   /** The **Import mode** chosen — the caller holds it, Link on every visit. */
-  mode: ImportMode;
-  onChange: (mode: ImportMode) => void;
+  mode: Mode;
+  onChange: (mode: Mode) => void;
   /**
    * Link can't be chosen — a file under no **Library folder** — its card
    * disabled, reading {@link LINK_DISABLED_LINE} in place of its line.
@@ -31,7 +34,7 @@ export interface ImportModeChoiceProps {
 const LINK_DISABLED_LINE = 'Only for files inside one of your library folders.';
 
 /**
- * The **Import mode**, from `feat.ImportFlow.dc.html`, `EnrichCheckCard`'s precedent: the
+ * The **Movie form**'s Link or Copy, from `feat.ImportFlow.dc.html`, `EnrichCheckCard`'s precedent: the
  * caption _Link or copy_, the **Group heading**, over two `ChoiceCard`s in a `radiogroup` labelled by it,
  * Link then Copy. Presentational: a press hands back the mode pressed, and
  * Link can be disabled with its line.
@@ -47,7 +50,7 @@ export function ImportModeChoice({
     <div>
       <GroupHeading id={captionId}>Link or copy</GroupHeading>
       <Cards role="radiogroup" aria-labelledby={captionId}>
-        {IMPORT_MODES.map((key) => {
+        {MODES.map((key) => {
           const disabled = linkDisabled && key === 'link';
           return (
             <ChoiceCard

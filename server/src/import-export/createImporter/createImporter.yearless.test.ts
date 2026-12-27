@@ -105,7 +105,7 @@ async function scanned(
   box: Sandbox,
   folders: StoredLibraryFolder[]
 ): Promise<ImportRun> {
-  await box.importer.scan(folders, false, 'link');
+  await box.importer.scan(folders);
   const run = await untilReview(box.importer);
   await box.importer.cancel();
   return run;

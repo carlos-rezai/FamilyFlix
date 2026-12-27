@@ -132,7 +132,7 @@ async function importSheet(
     frameFill: idleFrameFill(),
   });
 
-  await importer.start(sheetPath, false, 'link');
+  await importer.start(sheetPath);
   return { storage, run: await untilReview(importer) };
 }
 
@@ -157,14 +157,6 @@ describe('createImporter: Import from spreadsheet reads Season and Episode rows'
 
     expect(run.problems).toEqual([]);
     expect(storage.countMovies()).toBe(0);
-  });
-
-  it('reads no Season row as a row with no title', async () => {
-    const { run } = await importSheet(SERIES_FIXTURE, HARBOR_SHEET);
-
-    expect(run.log.filter((entry) => /has no title/.test(entry.text))).toEqual(
-      []
-    );
   });
 
   it('gives each episode its Episode row’s title and air date', async () => {

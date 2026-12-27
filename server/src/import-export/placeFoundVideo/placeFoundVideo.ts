@@ -1,29 +1,30 @@
 import type { StoredLibraryFolder } from '../../library';
 import { listedFolderOf } from '../listedFolderOf/listedFolderOf';
 import { spellLinkedVideo } from '../../playback/linkedVideoPath/linkedVideoPath';
-import type { ImportMode, StoredVideo } from '@/types';
+import type { StoredVideo } from '@/types';
 
 /**
- * The **Placed video** rule: a found video in **Link** under a listed
- * **Library folder** → the **Linked video** it records, relative to that
- * folder with forward slashes. `null` in **Copy**, or for a path under no
- * listed folder — the caller copies.
+ * A video lying in `folder` → the **Linked video** it records, relative to
+ * that folder with forward slashes.
+ */
+export const linkedIn = (
+  folder: StoredLibraryFolder,
+  path: string
+): StoredVideo => ({
+  videoPath: spellLinkedVideo(folder.path, path),
+  videoFolderId: folder.id,
+});
+
+/**
+ * The **Placed video** rule: a found video under a listed **Library folder** →
+ * the **Linked video** it records there; `null` for a path under none.
  */
 export function placeFoundVideo(
   folders: StoredLibraryFolder[],
-  path: string,
-  mode: ImportMode
+  path: string
 ): StoredVideo | null {
-  if (mode !== 'link') {
-    return null;
-  }
   const listed = listedFolderOf(folders, path);
-  return listed === null
-    ? null
-    : {
-        videoPath: spellLinkedVideo(listed.path, path),
-        videoFolderId: listed.id,
-      };
+  return listed === null ? null : linkedIn(listed, path);
 }
 
 /** Why a Link add is refused: a found video lies under no listed folder. */
@@ -38,21 +39,20 @@ export type PlacedVideos =
 /**
  * The **Placed video** rule over a list, as an add places its videos: each
  * found path placed by {@link placeFoundVideo}, an `undefined` one — a picked
- * row's bytes — as `null`. In **Link**, a found path under no listed folder
- * refuses the whole list with {@link LINK_REFUSAL}.
+ * row's bytes — as `null`. A found path under no listed folder refuses the
+ * whole list with {@link LINK_REFUSAL}.
  */
 export function placeFoundVideos(
   folders: StoredLibraryFolder[],
-  paths: readonly (string | undefined)[],
-  mode: ImportMode
+  paths: readonly (string | undefined)[]
 ): PlacedVideos {
   const placed = paths.map((path) =>
-    path === undefined ? null : placeFoundVideo(folders, path, mode)
+    path === undefined ? null : placeFoundVideo(folders, path)
   );
   const unlisted = paths.some(
     (path, index) => path !== undefined && placed[index] === null
   );
-  return mode === 'link' && unlisted
+  return unlisted
     ? { kind: 'refused', error: LINK_REFUSAL }
     : { kind: 'placed', placed };
 }

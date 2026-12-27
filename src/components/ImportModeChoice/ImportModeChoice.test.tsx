@@ -2,9 +2,13 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import { ThemeProvider } from 'styled-components';
 
-import { ImportModeChoice } from './ImportModeChoice';
+import {
+  ImportModeChoice,
+  type ImportModeChoiceProps,
+} from './ImportModeChoice';
 import { theme } from '@/styles/theme';
-import type { ImportMode } from '@/types';
+
+type Mode = ImportModeChoiceProps['mode'];
 
 /**
  * 41 — Link or copy, Slice 3: "a linked film plays" (issue #343).
@@ -24,8 +28,8 @@ const COPY_LINE =
   'Keep FamilyFlix’s own copy, playable with the drive unplugged.';
 
 function renderChoice(
-  mode: ImportMode = 'link',
-  onChange: (mode: ImportMode) => void = () => undefined
+  mode: Mode = 'link',
+  onChange: (mode: Mode) => void = () => undefined
 ) {
   return render(
     <ThemeProvider theme={theme}>
@@ -126,9 +130,7 @@ describe('ImportModeChoice — Link disabled', () => {
     element.hasAttribute('disabled') ||
     element.getAttribute('aria-disabled') === 'true';
 
-  function renderDisabled(
-    onChange: (mode: ImportMode) => void = () => undefined
-  ) {
+  function renderDisabled(onChange: (mode: Mode) => void = () => undefined) {
     return render(
       <ThemeProvider theme={theme}>
         <ImportModeChoice mode="copy" onChange={onChange} linkDisabled />

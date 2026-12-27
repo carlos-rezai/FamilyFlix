@@ -5,7 +5,7 @@
 // The QA ticket's repro: a **Folder scan** of `Tidewater (2018)` read its
 // series poster, its Season 01 **Season poster** and its S01E01 **Still** off
 // the disk and dropped all three. Now a series reaches the importer whole and
-// every piece is copied in with `media.copyIn`, whatever the **Import mode**:
+// every piece is copied in with `media.copyIn`:
 // the **Poster** and **Backdrop** on the new series, each Season poster once
 // its season holds an episode, each Still on its episode as a picked Still. A
 // copy that fails is the show's one `failed` **Problem**.
@@ -40,7 +40,7 @@ import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrar
 import { LIBRARY_FIXTURE } from '../../test-support/libraryFixture/libraryFixture';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
 import { seriesFixture } from '../../test-support/seriesFixture/seriesFixture';
-import type { ImportMode, ImportRun, SeriesDetail } from '@/types';
+import type { ImportRun, SeriesDetail } from '@/types';
 
 const SHOW = 'Tidewater (2018)';
 
@@ -134,9 +134,9 @@ async function untilReview(importer: Importer): Promise<ImportRun> {
   }
 }
 
-/** One whole Folder scan in a mode. */
-async function scanOnce(box: Sandbox, mode: ImportMode): Promise<ImportRun> {
-  await box.importer.scan([box.folder], false, mode);
+/** One whole Folder scan. */
+async function scanOnce(box: Sandbox): Promise<ImportRun> {
+  await box.importer.scan([box.folder]);
   return untilReview(box.importer);
 }
 
@@ -174,79 +174,76 @@ function mediaFiles(box: Sandbox): string[] {
     .map((entry) => join(entry.parentPath, entry.name));
 }
 
-describe.each(['link'] as const)(
-  'createImporter.scan: a scanned series brings its art (%s)',
-  (mode) => {
-    it('copies the series’ poster in', async () => {
-      const box = sandbox();
+describe('createImporter.scan: a scanned series brings its art', () => {
+  it('copies the series’ poster in', async () => {
+    const box = sandbox();
 
-      await scanOnce(box, mode);
+    await scanOnce(box);
 
-      const { series } = tidewater(box.storage);
-      expect(stored(box, series.posterPath)).toEqual(box.bytes.poster);
-    });
+    const { series } = tidewater(box.storage);
+    expect(stored(box, series.posterPath)).toEqual(box.bytes.poster);
+  });
 
-    it('copies the series’ backdrop in', async () => {
-      const box = sandbox();
+  it('copies the series’ backdrop in', async () => {
+    const box = sandbox();
 
-      await scanOnce(box, mode);
+    await scanOnce(box);
 
-      const { series } = tidewater(box.storage);
-      expect(stored(box, series.backdropPath)).toEqual(box.bytes.backdrop);
-    });
+    const { series } = tidewater(box.storage);
+    expect(stored(box, series.backdropPath)).toEqual(box.bytes.backdrop);
+  });
 
-    it('copies Season 01’s poster in as its Season poster', async () => {
-      const box = sandbox();
+  it('copies Season 01’s poster in as its Season poster', async () => {
+    const box = sandbox();
 
-      await scanOnce(box, mode);
+    await scanOnce(box);
 
-      const first = tidewater(box.storage).seasons.find(
-        (season) => season.number === 1
-      );
-      expect(first).toBeDefined();
-      expect(stored(box, first?.posterPath ?? null)).toEqual(
-        box.bytes.seasonPoster
-      );
-    });
+    const first = tidewater(box.storage).seasons.find(
+      (season) => season.number === 1
+    );
+    expect(first).toBeDefined();
+    expect(stored(box, first?.posterPath ?? null)).toEqual(
+      box.bytes.seasonPoster
+    );
+  });
 
-    it('copies S01E01’s Still in on its episode, and gives S01E02 none', async () => {
-      const box = sandbox();
+  it('copies S01E01’s Still in on its episode, and gives S01E02 none', async () => {
+    const box = sandbox();
 
-      await scanOnce(box, mode);
+    await scanOnce(box);
 
-      const [first] = tidewater(box.storage).seasons;
-      const [e01, e02] = first.episodes;
-      expect(stored(box, e01.stillPath)).toEqual(box.bytes.still);
-      expect(e02.stillPath).toBeNull();
-    });
+    const [first] = tidewater(box.storage).seasons;
+    const [e01, e02] = first.episodes;
+    expect(stored(box, e01.stillPath)).toEqual(box.bytes.still);
+    expect(e02.stillPath).toBeNull();
+  });
 
-    it('records the scanned Still as picked', async () => {
-      const box = sandbox();
+  it('records the scanned Still as picked', async () => {
+    const box = sandbox();
 
-      await scanOnce(box, mode);
+    await scanOnce(box);
 
-      const detail = tidewater(box.storage);
-      const e01 = detail.seasons[0].episodes[0];
-      expect(box.storage.stillSourcesOf(detail.series.id).get(e01.id)).toBe(
-        'picked'
-      );
-    });
+    const detail = tidewater(box.storage);
+    const e01 = detail.seasons[0].episodes[0];
+    expect(box.storage.stillSourcesOf(detail.series.id).get(e01.id)).toBe(
+      'picked'
+    );
+  });
 
-    it('copies the poster of a season holding an episode, never one holding none', async () => {
-      const box = sandbox();
+  it('copies the poster of a season holding an episode, never one holding none', async () => {
+    const box = sandbox();
 
-      await scanOnce(box, mode);
+    await scanOnce(box);
 
-      const copiesOf = (bytes: Buffer): string[] =>
-        mediaFiles(box).filter((file) => readFileSync(file).equals(bytes));
-      expect(copiesOf(box.bytes.seasonPoster)).toHaveLength(1);
-      expect(copiesOf(box.bytes.hollowSeasonPoster)).toEqual([]);
-      expect(
-        tidewater(box.storage).seasons.map((season) => season.number)
-      ).toEqual([1]);
-    });
-  }
-);
+    const copiesOf = (bytes: Buffer): string[] =>
+      mediaFiles(box).filter((file) => readFileSync(file).equals(bytes));
+    expect(copiesOf(box.bytes.seasonPoster)).toHaveLength(1);
+    expect(copiesOf(box.bytes.hollowSeasonPoster)).toEqual([]);
+    expect(
+      tidewater(box.storage).seasons.map((season) => season.number)
+    ).toEqual([1]);
+  });
+});
 
 /** A Media whose copy of Tidewater's `piece` throws, every other copy real. */
 const failingOn =
@@ -267,7 +264,7 @@ describe('createImporter.scan: a series art copy that fails', () => {
     async (piece) => {
       const box = sandbox(failingOn(piece));
 
-      const run = await scanOnce(box, 'copy');
+      const run = await scanOnce(box);
 
       const failed = run.problems.filter(
         (problem) => problem.kind === 'failed'

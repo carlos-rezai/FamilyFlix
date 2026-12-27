@@ -95,7 +95,7 @@ export interface ExportSummary {
 
 /**
  * The fields an Export refusal can name — the dialog draws its sentence under
- * the one it names. `IMPORT_FIELDS`' precedent: an `as const` list its union
+ * the one it names: an `as const` list its union
  * is derived from.
  */
 export const EXPORT_FIELDS = ['destination', 'name'] as const;

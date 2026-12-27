@@ -43,7 +43,7 @@ import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrar
 import { LIBRARY_FIXTURE } from '../../test-support/libraryFixture/libraryFixture';
 import { newMovie } from '../../test-support/newMovie/newMovie';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
-import type { ImportMode, ImportRun, NewMovie } from '@/types';
+import type { ImportRun, NewMovie } from '@/types';
 
 // Registered after the helpers' own hooks, so it runs first: Windows will not
 // remove a sandbox holding an open database file.
@@ -129,16 +129,8 @@ async function untilReview(importer: Importer): Promise<ImportRun> {
 }
 
 /** A run of these rows over what is listed, left open in review. */
-async function openReview(
-  box: Sandbox,
-  rows: string[],
-  mode: ImportMode = 'link'
-): Promise<ImportRun> {
-  await box.importer.start(
-    writeRows(join(box.dir, 'sheet.csv'), rows),
-    false,
-    mode
-  );
+async function openReview(box: Sandbox, rows: string[]): Promise<ImportRun> {
+  await box.importer.start(writeRows(join(box.dir, 'sheet.csv'), rows));
   return untilReview(box.importer);
 }
 
@@ -334,26 +326,23 @@ describe('createImporter.pick: a held film whose video is missing', () => {
 });
 
 describe('createImporter.pick: a press beside an Import as', () => {
-  it.each(['link'] as const)(
-    'adds one film for the two, in %s mode',
-    async (mode) => {
-      const box = sandbox();
-      const cut = 'Ronin Cut (1998)';
-      layFolder(box, 'Movies', [`${cut}/cut.mp4`, 'Ronin (1998)/ronin.mp4']);
-      const second = layFolder(box, 'More Movies', [`${cut}/cut.mp4`]);
-      const run = await openReview(box, [roninRow(cut)], mode);
+  it('adds one film for the two', async () => {
+    const box = sandbox();
+    const cut = 'Ronin Cut (1998)';
+    layFolder(box, 'Movies', [`${cut}/cut.mp4`, 'Ronin (1998)/ronin.mp4']);
+    const second = layFolder(box, 'More Movies', [`${cut}/cut.mp4`]);
+    const run = await openReview(box, [roninRow(cut)]);
 
-      const outcomes = await Promise.all([
-        box.importer.importGuessed(problemId(run, 'no-row', 'Ronin (1998)')),
-        box.importer.pick(
-          problemId(run, 'ambiguous', 'Ronin'),
-          join(second.path, cut)
-        ),
-      ]);
+    const outcomes = await Promise.all([
+      box.importer.importGuessed(problemId(run, 'no-row', 'Ronin (1998)')),
+      box.importer.pick(
+        problemId(run, 'ambiguous', 'Ronin'),
+        join(second.path, cut)
+      ),
+    ]);
 
-      expect(outcomes).toEqual([{ kind: 'imported' }, { kind: 'imported' }]);
-      expect(titlesOf(box.storage)).toEqual(['Ronin']);
-      expect(problemsOf(runOf(box))).toEqual([]);
-    }
-  );
+    expect(outcomes).toEqual([{ kind: 'imported' }, { kind: 'imported' }]);
+    expect(titlesOf(box.storage)).toEqual(['Ronin']);
+    expect(problemsOf(runOf(box))).toEqual([]);
+  });
 });

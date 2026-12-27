@@ -194,7 +194,7 @@ describe('createImporter: a new Export’s folders copied over a re-linked inner
     copyTitleFoldersOver(box);
     const folder = box.storage.addLibraryFolder(box.movies);
 
-    await box.importer.scan([folder], false, 'link');
+    await box.importer.scan([folder]);
     await untilReview(box.importer);
 
     expect(filmsWithArt(box.storage)).toEqual(EVERY_FILM_WITH_ART);
@@ -218,8 +218,7 @@ describe('createImporter: a new Export’s sheet uploaded over the re-linked fol
     box.storage.addLibraryFolder(box.movies);
 
     await box.importer.start(
-      join(box.exported, '_meta', 'familyflix-library.csv'),
-      false
+      join(box.exported, '_meta', 'familyflix-library.csv')
     );
     await untilReview(box.importer);
 

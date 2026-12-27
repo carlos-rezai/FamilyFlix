@@ -108,7 +108,7 @@ describe('createImporter: every title it adds records its Media folder', () => {
       box.storage.addLibraryFolder(box.films),
     ];
 
-    await box.importer.scan(folders, false, 'link');
+    await box.importer.scan(folders);
     await untilReview(box.importer);
 
     const films = filmFolders(box.storage);
@@ -124,7 +124,7 @@ describe('createImporter: every title it adds records its Media folder', () => {
       box.storage.addLibraryFolder(box.shows),
     ];
 
-    await box.importer.scan(folders, false, 'link');
+    await box.importer.scan(folders);
     await untilReview(box.importer);
 
     const shows = showFolders(box.storage);
@@ -138,7 +138,7 @@ describe('createImporter: every title it adds records its Media folder', () => {
     const box = sandbox();
     box.storage.addLibraryFolder(box.films);
 
-    await box.importer.start(box.sheet, false, 'link');
+    await box.importer.start(box.sheet);
     await untilReview(box.importer);
 
     const films = filmFolders(box.storage);

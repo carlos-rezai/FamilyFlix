@@ -20,18 +20,6 @@ describe('movieFormPath', () => {
     expect(movieFormPath({ problem: 'p7' })).toBe('/add?problem=p7');
   });
 
-  it('says when the problem is the Last sync’s, whatever the job', () => {
-    for (const query of [
-      { problem: 'p7' },
-      { movie: 'm42', problem: 'p7' },
-      { kind: 'series', problem: 'p7', series: 's1' },
-    ] as const) {
-      expect(movieFormPath({ ...query, review: 'sync' })).toBe(
-        `${movieFormPath(query)}&review=sync`
-      );
-    }
-  });
-
   it('names the import context over the edit job, the movie first', () => {
     expect(movieFormPath({ movie: 'm42', problem: 'p7' })).toBe(
       '/add?movie=m42&problem=p7'

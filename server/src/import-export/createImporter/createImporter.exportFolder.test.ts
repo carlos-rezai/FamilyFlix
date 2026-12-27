@@ -106,7 +106,7 @@ async function scanOnce(
   importer: Importer,
   folders: StoredLibraryFolder[]
 ): Promise<ImportRun> {
-  await importer.scan(folders, false, 'link');
+  await importer.scan(folders);
   const run = await untilReview(importer);
   await importer.cancel();
   return run;

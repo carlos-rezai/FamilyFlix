@@ -133,17 +133,6 @@ describe('formLanding', () => {
       '/sync'
     );
   });
-
-  it('lands a Resolve from a sync’s review on that review', () => {
-    for (const query of [
-      '?problem=p1',
-      '?movie=m1&problem=p1',
-      '?kind=series&problem=p5&series=s1',
-    ]) {
-      expect(formLanding(jobAt(`${query}&review=sync`))).toBe('/sync');
-    }
-    expect(formLanding(jobAt('?movie=m1&review=sync'))).toBe('/movie/m1');
-  });
 });
 
 describe('addLeaving', () => {

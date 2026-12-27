@@ -8,8 +8,7 @@
 // `Seizoen 1`, a `Season 1 (2008)` with its year, a release-named
 // `Release.Show.S01.1080p.WEB-DL` and a `Specials` folder are none. Each sits
 // alone under its own **Title folder** in one **Library folder**, which holds
-// no video or Season folder and is one **Layout warning**: no series, no
-// film, one off-layout Problem each (issue #638).
+// no video or Season folder: no series, no film, one off-layout Problem each (issue #638).
 //
 // Composed as the series suite is: a real `freshStorage`, a real `Media` over
 // a sandbox managed directory and the absent **Playback component**. The
@@ -109,7 +108,7 @@ describe('createImporter.scan: the four shapes the layout does not read', () => 
   it('makes no series and no film, each show one Off-layout folder', async () => {
     const { storage, importer, folder } = sandbox();
 
-    await importer.scan([folder], false, 'link');
+    await importer.scan([folder]);
     const run = await untilReview(importer);
 
     expect(storage.listMovies({ sort: 'a-z' })).toEqual([]);
@@ -118,23 +117,5 @@ describe('createImporter.scan: the four shapes the layout does not read', () => 
     expect(
       run.problems.map((problem) => [problem.kind, problem.title]).sort()
     ).toEqual(SHOWS.map(([show]) => ['off-layout', show]).sort());
-  });
-
-  it('logs one Layout warning for each Title folder', async () => {
-    const { importer, folder } = sandbox();
-
-    await importer.scan([folder], false, 'link');
-    const run = await untilReview(importer);
-
-    expect(
-      run.log
-        .filter((line) => line.kind === 'warning')
-        .map((line) => line.text)
-        .sort()
-    ).toEqual(
-      SHOWS.map(
-        ([show]) => `⚠ ${show} holds no video or Season folder, left out`
-      ).sort()
-    );
   });
 });

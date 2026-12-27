@@ -1,5 +1,4 @@
 import type {
-  ImportMode,
   EpisodeFormRow,
   FilmFolderRead,
   FolderArt,
@@ -22,6 +21,12 @@ import {
 import { castNames, castText } from '../castNames/castNames';
 import { readEpisodeTag } from '../readEpisodeTag/readEpisodeTag';
 import { readSeasonFolder } from '../readSeasonFolder/readSeasonFolder';
+
+/**
+ * What a hand add does with a picked video: `link` plays it where it lies,
+ * `copy` keeps FamilyFlix's own. The form's alone: an import only links.
+ */
+export type AddMode = 'link' | 'copy';
 
 /**
  * A typed number as the number it is, or `null` for a blank or anything but
@@ -441,7 +446,7 @@ export function withFoundVideo(
  */
 export function movieAddValues(
   values: MovieFormValues,
-  mode: ImportMode,
+  mode: AddMode,
   videoPath: string
 ): MovieFormValues {
   return mode === 'link' ? withFoundVideo(values, videoPath) : values;
@@ -571,7 +576,7 @@ function appendFile(
  */
 export function movieFormData(
   values: MovieFormValues,
-  mode?: ImportMode
+  mode?: AddMode
 ): FormData {
   const body = new FormData();
 
@@ -630,7 +635,7 @@ export function seriesFormData(
   values: MovieFormValues,
   episodes: readonly EpisodeFormRow[],
   seasonPosters: readonly SeasonPosterSlot[],
-  mode?: ImportMode
+  mode?: AddMode
 ): FormData {
   const body = new FormData();
 

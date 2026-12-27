@@ -425,29 +425,6 @@ describe('POST /api/sync/current/cancel', () => {
   });
 });
 
-describe('POST /api/import/current/cancel during a sync', () => {
-  it('ends the sync too, so another can start', async () => {
-    const hold = heldCopy('poster.png');
-    const api = freshApi(hold.seam);
-    api.storage.addLibraryFolder(api.films);
-    await startSync(api);
-    await hold.reached;
-
-    const cancelled = post(api, '/import/current/cancel');
-    await untilCancelled(api);
-    hold.release();
-    expect((await cancelled).status).toBe(204);
-
-    expect(await read(api, '/sync/current')).toMatchObject({
-      phase: 'cancelled',
-      cancelledIn: 'first',
-    });
-    expect(await read(api, '/sync/last')).toBeNull();
-    expect((await startSync(api)).status).toBe(201);
-    await untilSynced(api);
-  });
-});
-
 describe('POST /api/reset during a sync', () => {
   it('answers 409 and erases nothing, and is taken once the sync ends', async () => {
     const hold = heldCopy('poster.png');
@@ -939,6 +916,49 @@ describe('a row only a spreadsheet raises, settled under /api/sync/problems', ()
       expect(await kinds()).toContain('no-row');
     }
   );
+
+  it.each([
+    ['no title', (video: string) => ({ videoPath: video })],
+    ['no video', () => ({ title: 'Ironwood' })],
+  ])('a Resolve with %s is refused with 400', async (_name, fields) => {
+    const { api, video, idOf, titles, kinds } = await apiAfterImport();
+
+    const refusals = [
+      await resolve(api, idOf('no-row'), Object.entries(fields(video))),
+      // Not the form's encoding at all.
+      await post(api, `/sync/problems/${idOf('no-row')}/resolve`, {}),
+    ];
+
+    expect(refusals.map(({ status }) => status)).toEqual([400, 400]);
+
+    expect(titles()).not.toContain('Ironwood');
+    expect(await kinds()).toContain('no-row');
+  });
+
+  it('apply answers 204, the side chosen written and the Problem settled', async () => {
+    const { api, kinds } = await apiAfterImport();
+    const amelie = api.storage
+      .listMovies({ sort: 'a-z' })
+      .find((movie) => movie.director === 'Jean-Pierre Jeunet');
+    const id = amelie?.id ?? '';
+    api.storage.enrichMovie(id, { director: 'Someone Else' });
+    expect((await startImport(api)).status).toBe(201);
+    await untilSynced(api);
+    const differs = (
+      await read<CurrentSync>(api, '/sync/current')
+    ).problems.find(({ kind }) => kind === 'differs');
+    const press = `/sync/problems/${encodeURIComponent(differs?.id ?? '')}/apply`;
+
+    await expectRefused(await post(api, press, { choices: 'sheet' }), 400);
+    expect(await kinds()).toContain('differs');
+    const response = await post(api, press, {
+      choices: { director: 'sheet' },
+    });
+
+    expect(response.status).toBe(204);
+    expect(api.storage.getMovie(id)?.director).toBe('Jean-Pierre Jeunet');
+    expect(await kinds()).not.toContain('differs');
+  });
 
   it('a Resolve links the found video and stores a picked backdrop', async () => {
     const { api, video, idOf } = await apiAfterImport();

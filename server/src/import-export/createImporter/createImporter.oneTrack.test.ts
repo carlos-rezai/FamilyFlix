@@ -106,7 +106,7 @@ async function untilReview(importer: Importer): Promise<ImportRun> {
 
 /** One whole offline scan of the Library folder, left in review. */
 async function scanned(box: Sandbox): Promise<ImportRun> {
-  await box.importer.scan([box.folder], false, 'link');
+  await box.importer.scan([box.folder]);
   return untilReview(box.importer);
 }
 

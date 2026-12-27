@@ -19,13 +19,6 @@ export const MOVIE_PARAM = 'movie';
 export const PROBLEM_PARAM = 'problem';
 
 /**
- * The query parameter that says which review the **Problem** is on:
- * `?review=sync` is the **Last sync**'s, whose routes the form then reads and
- * saves over, and any other value the import's. Read beside `?problem=` alone.
- */
-export const REVIEW_PARAM = 'review';
-
-/**
  * The query parameter that says which series this screen is amending — the
  * **Series edit job**, `/add?series=<id>`, the series ⋯ menu's _Edit
  * details_. `?problem=` and `?movie=` win over it; beside a `?problem=` with
@@ -68,10 +61,7 @@ const SERIES_FRESH_HOME = seriesTabPath();
  * because _Resolve_ is a link from that review and nothing else opens this
  * URL. Only the deep link, which has no such entry behind it, arrives here.
  */
-const REVIEW_LANDING = '/import';
-
-/** The same for a Resolve opened from the **Last sync**'s review. */
-const SYNC_REVIEW_LANDING = '/sync';
+const REVIEW_LANDING = '/sync';
 
 /**
  * Which of its five jobs the **Movie form** is doing, read off the URL alone:
@@ -99,8 +89,6 @@ export type FormJob =
       asksSeries: boolean;
       /** The held series the show would join, or `null`. */
       joining: string | null;
-      /** Set when the problem is on the **Last sync**'s review. */
-      review?: 'sync';
     }
   | { kind: 'seriesEdit'; series: string };
 
@@ -123,7 +111,6 @@ export function formJob(params: URLSearchParams): FormJob {
       movie,
       asksSeries: seriesResolve,
       joining: seriesResolve ? series : null,
-      ...(params.get(REVIEW_PARAM) === 'sync' ? { review: 'sync' } : {}),
     };
   }
   if (movie !== null) {
@@ -136,7 +123,7 @@ export function formJob(params: URLSearchParams): FormJob {
 }
 
 /**
- * The **Landing** of each job: the review it is on for a Resolve, the movie's
+ * The **Landing** of each job: the review for a Resolve, the movie's
  * page for an edit, the series page for a series edit, Settings for an add.
  *
  * **It is the URL's and nothing else.** Reading it off a record would be
@@ -153,7 +140,7 @@ export function formJob(params: URLSearchParams): FormJob {
 export function formLanding(job: FormJob): string {
   switch (job.kind) {
     case 'resolve':
-      return job.review === 'sync' ? SYNC_REVIEW_LANDING : REVIEW_LANDING;
+      return REVIEW_LANDING;
     case 'edit':
       // The page a correction is visible on — the **Edit context**'s Landing.
       return moviePath(job.movie);

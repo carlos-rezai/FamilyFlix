@@ -142,7 +142,7 @@ export interface EnrichmentRunState {
 }
 
 /**
- * The run hook — `useImportRun`'s shape: the **Current enrichment run** read
+ * The run hook: the **Current enrichment run** read
  * once on mount, so a screen opened again re-attaches to a run already
  * going; then `GET /api/enrichment/current` every 500 ms while the run is
  * running, and not once more once it is in review.

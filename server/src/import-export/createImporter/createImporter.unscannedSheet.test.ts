@@ -161,11 +161,7 @@ function heat(storage: LibraryStorage): Movie {
  * Library sheet caught up. Answers the Export's sheet.
  */
 async function heatExported(box: Sandbox): Promise<string> {
-  await box.importer.scan(
-    [box.storage.addLibraryFolder(box.root)],
-    false,
-    'link'
-  );
+  await box.importer.scan([box.storage.addLibraryFolder(box.root)]);
   await untilReview(box.importer);
   await finish(box);
   const id = heat(box.storage).id;
@@ -201,7 +197,7 @@ async function heatExported(box: Sandbox): Promise<string> {
 
 /** The Export's sheet uploaded over the library as it stands, run to review. */
 async function upload(box: Sandbox, sheet: string): Promise<ImportRun> {
-  await box.importer.start(sheet, false, 'link');
+  await box.importer.start(sheet);
   return untilReview(box.importer);
 }
 

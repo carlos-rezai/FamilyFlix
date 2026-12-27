@@ -272,11 +272,7 @@ const JOBS: Job[] = [
   {
     name: 'a resolve',
     open: async () => {
-      await renderAt([
-        '/settings',
-        '/sync',
-        '/add?movie=a1&problem=p9&review=sync',
-      ]);
+      await renderAt(['/settings', '/sync', '/add?movie=a1&problem=p9']);
     },
     idleLabel: 'Save & continue',
     busyLabel: 'Saving…',

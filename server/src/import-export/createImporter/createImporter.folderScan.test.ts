@@ -2,22 +2,20 @@
 //
 // 30 — Library folders, Phase 2: "the Folder scan" (issue #269).
 //
-// `createImporter.scan(folders, enrich?)` — the importer's second start, on the
+// `createImporter.scan(folders)` — the importer's second start, on the
 // same state machine, **Current run** and **Review step** as a sheet import,
 // with no spreadsheet at all:
 //
 // - each reachable **Library folder** is walked in the order added; one that
-//   cannot be reached is skipped with `⚠ Can't reach <path> — skipped`, and a
-//   run with none reachable still reaches review;
-// - the log opens with one `Scanning   <path>` line per folder;
+//   cannot be reached is skipped, and a run with none reachable still reaches
+//   review;
 // - a film is named by its folder's **Folder key** (log 64), a show off
 //   its Show folder — so no `no-row` and no `missing-meta` is ever raised;
 // - **Already in library** is two rules in order: the same Library folder and
 //   Source folder (whatever the title now says), then the title key and year,
 //   which links the held title to this folder;
 // - each new title records `library_folder_id` and a `source_folder` relative
-//   to its Library folder;
-// - `ImportRun.source` is `'folders'`, a sheet run's `'sheet'`.
+//   to its Library folder.
 //
 // The runs are real: the film and series fixtures copied into two sandboxed
 // Library folders, a real `Media` over a sandbox managed directory, the absent
@@ -128,7 +126,7 @@ async function scanOnce(
   importer: Importer,
   folders: StoredLibraryFolder[]
 ): Promise<ImportRun> {
-  await importer.scan(folders, false, 'link');
+  await importer.scan(folders);
   const run = await untilReview(importer);
   await importer.cancel();
   return run;
@@ -251,18 +249,6 @@ describe('createImporter.scan — a first scan', () => {
     });
   });
 
-  it('opens the log with one Scanning line per folder, in the order added', async () => {
-    const box = sandbox();
-    const folders = listBoth(box);
-
-    const run = await scanOnce(box.importer, [folders.films, folders.shows]);
-
-    expect(run.log.slice(0, 2)).toEqual([
-      { text: `Scanning   ${box.films}`, kind: expect.any(String) },
-      { text: `Scanning   ${box.shows}`, kind: expect.any(String) },
-    ]);
-  });
-
   it('raises no no-row and no missing-meta', async () => {
     const box = sandbox();
     const folders = listBoth(box);
@@ -350,11 +336,11 @@ describe('createImporter.scan — a scan over a run in review', () => {
   it('lets the run go and scans a folder added since', async () => {
     const box = sandbox();
     const films = box.storage.addLibraryFolder(box.films);
-    const first = await box.importer.scan([films], false, 'link');
+    const first = await box.importer.scan([films]);
     await untilReview(box.importer);
     const shows = box.storage.addLibraryFolder(box.shows);
 
-    const second = await box.importer.scan([films, shows], false, 'link');
+    const second = await box.importer.scan([films, shows]);
 
     expect(second.id).not.toBe(first.id);
     await untilReview(box.importer);
@@ -364,12 +350,11 @@ describe('createImporter.scan — a scan over a run in review', () => {
   it('lets a sheet run in review go too', async () => {
     const box = sandbox();
     const films = box.storage.addLibraryFolder(box.films);
-    await box.importer.start(box.sheet, false, 'link');
+    await box.importer.start(box.sheet);
     await untilReview(box.importer);
 
-    const scanned = await box.importer.scan([films], false, 'link');
+    const scanned = await box.importer.scan([films]);
 
-    expect(scanned.source).toBe('folders');
     expect(box.importer.current()?.id).toBe(scanned.id);
     await untilReview(box.importer);
   });
@@ -427,47 +412,6 @@ describe('createImporter.scan — an unreachable folder', () => {
 
     expect(run.phase).toBe('review');
     expect(counts(box.storage)).toEqual({ movies: 0, series: 0, episodes: 0 });
-  });
-});
-
-describe('createImporter — the run’s source', () => {
-  it('is folders for a scan', async () => {
-    const box = sandbox();
-    const folders = listBoth(box);
-
-    const started = await box.importer.scan(
-      [folders.films, folders.shows],
-      false,
-      'link'
-    );
-    const run = await untilReview(box.importer);
-    await box.importer.cancel();
-
-    expect(started.source).toBe('folders');
-    expect(run.source).toBe('folders');
-  });
-
-  it('is sheet for a sheet import', async () => {
-    const box = sandbox();
-    box.storage.addLibraryFolder(box.films);
-
-    const started = await box.importer.start(box.sheet, false, 'link');
-    const run = await untilReview(box.importer);
-    await box.importer.cancel();
-
-    expect(started.source).toBe('sheet');
-    expect(run.source).toBe('sheet');
-  });
-
-  it('carries enrich on a scan as a sheet import does', async () => {
-    const box = sandbox();
-    const folders = listBoth(box);
-
-    const started = await box.importer.scan([folders.films], true);
-    await untilReview(box.importer);
-    await box.importer.cancel();
-
-    expect(started.enrich).toBe(true);
   });
 });
 

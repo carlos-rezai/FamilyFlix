@@ -4,9 +4,7 @@
 //
 // `createImporter` takes the **Layout fill** as a dependency, as
 // `createEnrichment` does, and runs it after each title a scan imports or
-// fills, film or series. Each file it writes is the Sync's own `↓` line in
-// the run's log; a folder it can't write is one Warning line and the run goes
-// on; a Title folder already in the **Folder layout** gets nothing written.
+// fills, film or series. The run goes on over a folder it can't write; a Title folder already in the **Folder layout** gets nothing written.
 //
 // Composed as `createImporter.pathCells.test.ts` is: the importer's film or
 // series fixture copied into a sandboxed **Library folder** (its sheet, when
@@ -198,7 +196,7 @@ async function untilReview(importer: Importer): Promise<ImportRun> {
 
 /** One whole Folder scan of the sandbox's Library folder, copying. */
 async function scanOnce(box: Sandbox): Promise<ImportRun> {
-  await box.importer.scan([box.folder], false, 'link');
+  await box.importer.scan([box.folder]);
   return untilReview(box.importer);
 }
 

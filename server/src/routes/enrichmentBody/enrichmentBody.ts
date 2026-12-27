@@ -16,18 +16,17 @@ export type BodyRead<T> = { ok: true; value: T } | { ok: false; error: string };
 /**
  * `POST /api/enrichment`'s body → the **Sync**'s options: a known scope, a
  * movie or series id (exactly one) for `single` and only for `single`, a
- * `since` for `added` and only for `added`, a Pick's `movieIds` and
- * `seriesIds` (one title at least) for `picked` and only for `picked`, and
- * known fields; the retired **Write target** switches an old client still
- * sends are dropped. The refusals are checked in that order, so a body wrong
- * in two ways earns the first sentence. Whether the library holds the movie
- * is the domain's to say.
+ * Pick's `movieIds` and `seriesIds` (one title at least) for `picked` and only
+ * for `picked`, and known fields; the retired **Write target** switches an old
+ * client still sends are dropped. The refusals are checked in that order, so a
+ * body wrong in two ways earns the first sentence. Whether the library holds
+ * the movie is the domain's to say.
  */
 export function startEnrichmentBody(body: unknown): BodyRead<StartEnrichment> {
   if (typeof body !== 'object' || body === null) {
     return { ok: false, error: 'Body must be an object' };
   }
-  const { scope, movieId, seriesId, since, movieIds, seriesIds, fields } =
+  const { scope, movieId, seriesId, movieIds, seriesIds, fields } =
     body as Record<string, unknown>;
   if (!ENRICH_SCOPES.includes(scope as EnrichScope)) {
     return { ok: false, error: 'Unknown scope' };
@@ -48,12 +47,6 @@ export function startEnrichmentBody(body: unknown): BodyRead<StartEnrichment> {
   }
   if (scope !== 'single' && seriesId !== undefined) {
     return { ok: false, error: 'Only a single-title Sync names a series' };
-  }
-  if (scope === 'added' && !names(since)) {
-    return { ok: false, error: 'An added Sync names its since' };
-  }
-  if (scope !== 'added' && since !== undefined) {
-    return { ok: false, error: 'Only an added Sync names a since' };
   }
   const pick = parseTitlePick(body);
   if (scope === 'picked' && pick === null) {
@@ -80,7 +73,6 @@ export function startEnrichmentBody(body: unknown): BodyRead<StartEnrichment> {
       scope: scope as EnrichScope,
       ...(typeof movieId === 'string' ? { movieId } : {}),
       ...(typeof seriesId === 'string' ? { seriesId } : {}),
-      ...(typeof since === 'string' ? { since } : {}),
       ...(pick ?? {}),
       fields: fields as EnrichField[],
     },

@@ -2,20 +2,19 @@
 //
 // 40 — Import review, Phase 1: "the sheet over the folders" (issue #331).
 //
-// `createImporter.start(sheetPath, enrich?)` — a sheet run with no root. It
+// `createImporter.start(sheetPath)` — a sheet run with no root. It
 // reads every listed **Library folder** through the same walk a **Folder
 // scan** takes:
 //
-// - the log opens with one `Scanning   <path>` line per listed folder, in the
-//   order added; one that cannot be reached is skipped with
-//   `⚠ Can't reach <path>, skipped`, and the run goes on over the others;
+// - a folder that cannot be reached is skipped, and the run goes on over the
+//   others;
 // - a **Sheet row** names its folder through `matchRows`, in whichever listed
 //   folder it lies, and each title records the Library folder it was found in;
 // - **Already in library** is the Folder scan's two rules in order: the
 //   Source folder on record first, whatever the title now says, then the
 //   title key and year;
-// - with no folder listed the start is refused as an `ImportStartError` on
-//   `folders`, before any run exists.
+// - with no folder listed the start is refused as an `ImportStartError`,
+//   before any run exists.
 //
 // The runs are real: the film and series fixtures copied into two sandboxed
 // Library folders, one sheet naming all four titles, a real `Media` over a
@@ -152,7 +151,7 @@ async function untilReview(importer: Importer): Promise<ImportRun> {
 
 /** One whole sheet run, then the run let go, so another may start. */
 async function runOnce(importer: Importer, sheet: string): Promise<ImportRun> {
-  await importer.start(sheet, false, 'link');
+  await importer.start(sheet);
   const run = await untilReview(importer);
   await importer.cancel();
   return run;
@@ -184,8 +183,6 @@ const seriesTitles = (storage: LibraryStorage): string[] =>
     .series.map((show) => show.title)
     .sort((a, b) => a.localeCompare(b));
 
-const texts = (run: ImportRun) => run.log.map((line) => line.text);
-
 describe('createImporter.start — a sheet over two listed folders', () => {
   it('imports the films in one folder and the shows in the other', async () => {
     const box = sandbox();
@@ -195,18 +192,6 @@ describe('createImporter.start — a sheet over two listed folders', () => {
 
     expect(movieTitles(box.storage)).toEqual(['Amélie', 'Die Hard']);
     expect(seriesTitles(box.storage)).toEqual(['Harbor & Vine', 'Tidewater']);
-  });
-
-  it('opens the log with one Scanning line per folder, in the order added', async () => {
-    const box = sandbox();
-    listBoth(box);
-
-    const run = await runOnce(box.importer, box.sheet);
-
-    expect(run.log.slice(0, 2)).toEqual([
-      { text: `Scanning   ${box.films}`, kind: 'scan' },
-      { text: `Scanning   ${box.shows}`, kind: 'scan' },
-    ]);
   });
 
   it('records each title against the Library folder it was found in', async () => {
@@ -238,21 +223,10 @@ describe('createImporter.start — a sheet over two listed folders', () => {
       box.shows,
     ]);
   });
-
-  it('carries enrich on the run, and only carries it', async () => {
-    const box = sandbox();
-    listBoth(box);
-
-    const started = await box.importer.start(box.sheet, true);
-    await untilReview(box.importer);
-    await box.importer.cancel();
-
-    expect(started).toMatchObject({ source: 'sheet', enrich: true });
-  });
 });
 
 describe('createImporter.start — an unreachable folder', () => {
-  it('is skipped with its warning, and the run goes on over the others', async () => {
+  it('is skipped, and the run goes on over the others', async () => {
     const box = sandbox();
     box.storage.addLibraryFolder(box.gone);
     box.storage.addLibraryFolder(box.films);
@@ -273,26 +247,25 @@ describe('createImporter.start — an unreachable folder', () => {
 });
 
 describe('createImporter.start — no folder listed', () => {
-  it('is refused on folders, in one sentence, before any run exists', async () => {
+  it('is refused in one sentence, before any run exists', async () => {
     const box = sandbox();
 
-    const refusal = box.importer.start(box.sheet, false, 'link');
+    const refusal = box.importer.start(box.sheet);
 
     await expect(refusal).rejects.toBeInstanceOf(ImportStartError);
     await expect(refusal).rejects.toMatchObject({
-      field: 'folders',
       message: 'Add a library folder first.',
     });
     expect(box.importer.current()).toBeNull();
   });
 
-  it('still refuses a sheet that does not exist on the sheet field', async () => {
+  it('still refuses a sheet that does not exist ', async () => {
     const box = sandbox();
     listBoth(box);
 
     await expect(
-      box.importer.start(join(box.films, '..', 'missing.csv'), false, 'link')
-    ).rejects.toMatchObject({ field: 'sheet' });
+      box.importer.start(join(box.films, '..', 'missing.csv'))
+    ).rejects.toBeInstanceOf(ImportStartError);
   });
 });
 
@@ -355,29 +328,15 @@ describe('createImporter.start — Already in library', () => {
     });
   });
 
-  it('logs one Already in library line per title on a re-run with nothing to fill or add', async () => {
+  it('adds nothing on a re-run with nothing to fill or add', async () => {
     const box = sandbox();
     listBoth(box);
     await runOnce(box.importer, box.sheet);
 
     const run = await runOnce(box.importer, box.sheet);
 
-    const held = texts(run).filter((text) =>
-      text.startsWith('· Already in library ')
-    );
-    expect(held.sort()).toEqual(
-      [
-        ...box.storage
-          .listMovies({ sort: 'a-z' })
-          .map(
-            (movie) => `· Already in library ${movie.title} (${movie.year})`
-          ),
-        ...box.storage
-          .getSeriesHome()
-          .series.map(
-            (show) => `· Already in library ${show.title} (${show.year})`
-          ),
-      ].sort()
-    );
+    expect(run).toMatchObject({ total: 0, done: 0, problems: [] });
+    expect(movieTitles(box.storage)).toEqual(['Amélie', 'Die Hard']);
+    expect(seriesTitles(box.storage)).toEqual(['Harbor & Vine', 'Tidewater']);
   });
 });

@@ -11,8 +11,7 @@ export function leftOutEntries(
   paths: readonly (string | undefined)[]
 ): LeftOutVideo[] {
   return paths.flatMap((path) => {
-    const placed =
-      path === undefined ? null : placeFoundVideo(folders, path, 'link');
+    const placed = path === undefined ? null : placeFoundVideo(folders, path);
     return placed === null || placed.videoFolderId === null
       ? []
       : [{ folderId: placed.videoFolderId, videoPath: placed.videoPath }];

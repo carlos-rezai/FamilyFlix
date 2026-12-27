@@ -48,12 +48,6 @@ const LIBRARY_SCOPES: ReadonlyArray<{
   { scope: 'all', label: 'Everything' },
 ];
 
-/** The card drawn only when the summary was read with `since`. */
-const ADDED_SCOPE = {
-  scope: 'added',
-  label: 'Just what was added',
-} as const;
-
 export interface EnrichmentSetupProps {
   /** The scope chosen — `single` draws _Just this movie_ alone. */
   scope: EnrichScope;
@@ -95,9 +89,8 @@ export interface EnrichmentSetupProps {
  * The **Setup step**, from `feat.EnrichmentFlow.dc.html`: the offline banner
  * and the key banner when either applies; the scope cards (_Only what's
  * missing_ and _Everything_ for the library, or _Just this movie_ or _Just
- * this series_ in their place for one title; _Just what was added_ beside the
- * two when the summary counts what a run brought in; then _Pick titles_,
- * which draws the **Library tree** in `pick` mode under the cards, scrolling
+ * this series_ in their place for one title; then _Pick titles_, which draws
+ * the **Library tree** in `pick` mode under the cards, scrolling
  * within 440px over the host's **Pick**); the field chips with the rating
  * note; _Where it is saved_ with _Your library_ as Required and _Your library
  * folders_ as Always, the note under them; and Start: _Start sync_, _Fetch
@@ -124,10 +117,6 @@ export function EnrichmentSetup({
   const picking = scope === 'picked';
   const picked = pickSize(pick);
   const ready = summary.keySet && summary.online;
-  const libraryScopes =
-    summary.added === undefined
-      ? LIBRARY_SCOPES
-      : [...LIBRARY_SCOPES, ADDED_SCOPE];
   return (
     <Stack>
       {summary.online ? null : (
@@ -160,7 +149,7 @@ export function EnrichmentSetup({
             />
           ) : (
             <>
-              {libraryScopes.map((each) => (
+              {LIBRARY_SCOPES.map((each) => (
                 <ScopeCard
                   key={each.scope}
                   label={each.label}

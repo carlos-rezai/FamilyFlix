@@ -5,8 +5,7 @@
 //
 // Two rows with the same **Row type**, **Folder key**, season and episode:
 // the **Sheet reader** reads the first and reports a `duplicate` skip for
-// each repeated row, which `skipLine` spells `⚠ Heat (1995) is in the sheet
-// twice, the first row read`. Rows differing only in season or episode are
+// each repeated row. Rows differing only in season or episode are
 // both read.
 
 import { describe, expect, it } from 'vitest';

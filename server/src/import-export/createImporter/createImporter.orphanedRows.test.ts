@@ -1,11 +1,9 @@
 // @vitest-environment node
 //
-// 59, Rebuild whole, Phase 11 (issue #558): the Orphaned-row line.
+// 59, Rebuild whole, Phase 11 (issue #558): an Orphaned row.
 //
-// A **Folder scan** logs one **Warning line** per **Folder key** its **Library
-// sheet** holds that no **Title folder** does, a series' Season and Episode
-// rows with it: `⚠ Die Hard (1988) is in the sheet but has no folder, left
-// out`. An **Orphaned row** is never a **Problem** in review, and the sheet the
+// A row whose **Folder key** no **Title folder** has, a series' Season and
+// Episode rows with it, is an **Orphaned row**. It is never a **Problem** in review, and the sheet the
 // run's close writes no longer holds it.
 //
 // The run is real: Die Hard and Tidewater copied into a sandboxed Library
@@ -102,7 +100,7 @@ async function untilReview(importer: Importer): Promise<ImportRun> {
 /** One offline Folder scan of the Library folder, answered at review. */
 async function scanToReview(box: Sandbox): Promise<ImportRun> {
   const folder = box.storage.addLibraryFolder(box.root);
-  await box.importer.scan([folder], false, 'link');
+  await box.importer.scan([folder]);
   return untilReview(box.importer);
 }
 
@@ -140,30 +138,7 @@ async function orphanBoth(box: Sandbox): Promise<void> {
   rmSync(join(box.root, 'Tidewater (2018)'), { recursive: true, force: true });
 }
 
-const orphanLines = (run: ImportRun) =>
-  run.log.filter((line) =>
-    line.text.includes('is in the sheet but has no folder')
-  );
-
-describe('createImporter.scan: the Orphaned-row line', () => {
-  it('logs one Warning line per orphaned Folder key, a series one line', async () => {
-    const box = sandbox();
-    await orphanBoth(box);
-
-    const run = await scanToReview(box);
-
-    expect(orphanLines(run)).toEqual([
-      {
-        text: '⚠ Die Hard (1988) is in the sheet but has no folder, left out',
-        kind: 'warning',
-      },
-      {
-        text: '⚠ Tidewater (2018) is in the sheet but has no folder, left out',
-        kind: 'warning',
-      },
-    ]);
-  });
-
+describe('createImporter.scan: an Orphaned row', () => {
   it('puts no Problem in review for an Orphaned row', async () => {
     const box = sandbox();
     await orphanBoth(box);

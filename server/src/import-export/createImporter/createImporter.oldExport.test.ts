@@ -152,7 +152,7 @@ async function untilReview(importer: Importer): Promise<ImportRun> {
 
 /** The Export's sheet uploaded over the re-linked library, run to review. */
 async function uploaded(box: Sandbox): Promise<ImportRun> {
-  await box.importer.start(box.sheet, false, 'link');
+  await box.importer.start(box.sheet);
   return untilReview(box.importer);
 }
 

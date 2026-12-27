@@ -1,16 +1,12 @@
 // @vitest-environment node
 //
-// 60, Rebuild edges, Phase 11 (issue #574): held files land on one scan, and
-// the log says so.
+// 60, Rebuild edges, Phase 11 (issue #574): held files land on one scan.
 //
 // The held-files fill runs after the run's new episodes are in, so a
 // **Season** the same run adds takes its **Season poster** on that scan, and
 // a held series' Season poster is set in one place only: copied in once, a
-// held one never replaced. A held title's `✓ Updated` line names what it
-// took from its **Title folder** (`poster`, `backdrop`, `season posters`,
-// `stills`, `subtitles`) beside its **Sheet fills**, film and series alike,
-// and a held series that took files is no longer logged **Already in
-// library**.
+// held one never replaced. A held title takes its
+// **Title folder**'s files and its **Sheet fills** on one run.
 //
 // The ticket's own repros, laid from nothing: `Heat (1995)/heat.mkv` and
 // `Sev (2022)/Season 01/Sev.S01E01.mkv` in a sandboxed **Library folder**, a
@@ -40,13 +36,7 @@ import { idleLayoutFill } from '../../test-support/idleLayoutFill/idleLayoutFill
 import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrarySheet';
 import { LIBRARY_FIXTURE } from '../../test-support/libraryFixture/libraryFixture';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
-import type {
-  ImportMode,
-  ImportRun,
-  Movie,
-  SeriesDetail,
-  Subtitle,
-} from '@/types';
+import type { ImportRun, Movie, SeriesDetail, Subtitle } from '@/types';
 
 const HEAT = 'Heat (1995)';
 const SEV = 'Sev (2022)';
@@ -162,9 +152,9 @@ async function untilReview(importer: Importer): Promise<ImportRun> {
   }
 }
 
-/** One whole Folder scan in a mode, then the run let go. */
-async function scanOnce(box: Sandbox, mode: ImportMode): Promise<ImportRun> {
-  await box.importer.scan([box.folder], false, mode);
+/** One whole Folder scan, then the run let go. */
+async function scanOnce(box: Sandbox): Promise<ImportRun> {
+  await box.importer.scan([box.folder]);
   const run = await untilReview(box.importer);
   await box.importer.cancel();
   return run;
@@ -232,159 +222,113 @@ function trackOf(tracks: readonly Subtitle[], language: string): Subtitle {
   return found[0];
 }
 
-/**
- * What the title's one `✓ Updated` line names, sorted, or a failure when the
- * run logged not exactly one for it, or logged it as anything but `success`.
- */
-function updatedNames(run: ImportRun, title: string): string[] {
-  const prefix = `✓ Updated    ${title} — `;
-  const lines = run.log.filter((line) => line.text.startsWith(prefix));
-  expect(lines.map((line) => line.text)).toHaveLength(1);
-  expect(lines[0].kind).toBe('success');
-  return lines[0].text.slice(prefix.length).split(', ').sort();
-}
+describe('createImporter.scan: held files land on one scan', () => {
+  it('sets the Sev repro’s Season 2 poster on the scan that adds Season 2', async () => {
+    const box = sandbox();
+    await scanOnce(box);
+    layVideo(box, join(SEV, 'Season 02', 'Sev.S02E01.mkv'));
+    const poster = layImage(
+      box,
+      join(SEV, 'Season 02', 'Images', 'poster.jpg')
+    );
 
-describe.each(['link'] as const)(
-  'createImporter.scan: held files land on one scan (%s)',
-  (mode) => {
-    it('sets the Sev repro’s Season 2 poster on the scan that adds Season 2', async () => {
-      const box = sandbox();
-      await scanOnce(box, mode);
-      layVideo(box, join(SEV, 'Season 02', 'Sev.S02E01.mkv'));
-      const poster = layImage(
-        box,
-        join(SEV, 'Season 02', 'Images', 'poster.jpg')
-      );
+    const run = await scanOnce(box);
 
-      const run = await scanOnce(box, mode);
+    const season = sevSeason(box.storage, 2);
+    expect(season.episodes.map((episode) => episode.number)).toEqual([1]);
+    expect(stored(box, season.posterPath)).toEqual(poster);
+    expect(run.problems).toEqual([]);
+  });
 
-      const season = sevSeason(box.storage, 2);
-      expect(season.episodes.map((episode) => episode.number)).toEqual([1]);
-      expect(stored(box, season.posterPath)).toEqual(poster);
-      expect(run.problems).toEqual([]);
-    });
+  it('copies the new season’s poster into the library once', async () => {
+    const box = sandbox();
+    await scanOnce(box);
+    layVideo(box, join(SEV, 'Season 02', 'Sev.S02E01.mkv'));
+    layVideo(box, join(SEV, 'Season 02', 'Sev.S02E02.mkv'));
+    const poster = layImage(
+      box,
+      join(SEV, 'Season 02', 'Images', 'poster.jpg')
+    );
 
-    it('copies the new season’s poster into the library once', async () => {
-      const box = sandbox();
-      await scanOnce(box, mode);
-      layVideo(box, join(SEV, 'Season 02', 'Sev.S02E01.mkv'));
-      layVideo(box, join(SEV, 'Season 02', 'Sev.S02E02.mkv'));
-      const poster = layImage(
-        box,
-        join(SEV, 'Season 02', 'Images', 'poster.jpg')
-      );
+    await scanOnce(box);
 
-      await scanOnce(box, mode);
+    expect(copiesOf(box, poster)).toBe(1);
+  });
 
-      expect(copiesOf(box, poster)).toBe(1);
-    });
+  it('keeps a held season’s own poster while a new season takes its own', async () => {
+    const box = sandbox();
+    await scanOnce(box);
+    const ownPath = join('held-art', 'sev-s01.jpg');
+    const own = Buffer.concat([JPEG, Buffer.from('held Season 1')]);
+    mkdirSync(join(box.media, 'held-art'));
+    writeFileSync(join(box.media, ownPath), own);
+    box.storage.setSeasonPoster(sev(box.storage).series.id, 1, ownPath);
+    layVideo(box, join(SEV, 'Season 01', 'Sev.S01E02.mkv'));
+    layImage(box, join(SEV, 'Season 01', 'Images', 'poster.jpg'));
+    layVideo(box, join(SEV, 'Season 02', 'Sev.S02E01.mkv'));
+    const second = layImage(
+      box,
+      join(SEV, 'Season 02', 'Images', 'poster.jpg')
+    );
 
-    it('keeps a held season’s own poster while a new season takes its own', async () => {
-      const box = sandbox();
-      await scanOnce(box, mode);
-      const ownPath = join('held-art', 'sev-s01.jpg');
-      const own = Buffer.concat([JPEG, Buffer.from('held Season 1')]);
-      mkdirSync(join(box.media, 'held-art'));
-      writeFileSync(join(box.media, ownPath), own);
-      box.storage.setSeasonPoster(sev(box.storage).series.id, 1, ownPath);
-      layVideo(box, join(SEV, 'Season 01', 'Sev.S01E02.mkv'));
-      layImage(box, join(SEV, 'Season 01', 'Images', 'poster.jpg'));
-      layVideo(box, join(SEV, 'Season 02', 'Sev.S02E01.mkv'));
-      const second = layImage(
-        box,
-        join(SEV, 'Season 02', 'Images', 'poster.jpg')
-      );
+    await scanOnce(box);
 
-      await scanOnce(box, mode);
+    const first = sevSeason(box.storage, 1);
+    expect(first.episodes.map((episode) => episode.number)).toEqual([1, 2]);
+    expect(first.posterPath).toBe(ownPath);
+    expect(stored(box, first.posterPath)).toEqual(own);
+    expect(stored(box, sevSeason(box.storage, 2).posterPath)).toEqual(second);
+  });
 
-      const first = sevSeason(box.storage, 1);
-      expect(first.episodes.map((episode) => episode.number)).toEqual([1, 2]);
-      expect(first.posterPath).toBe(ownPath);
-      expect(stored(box, first.posterPath)).toEqual(own);
-      expect(stored(box, sevSeason(box.storage, 2).posterPath)).toEqual(second);
-    });
+  it('fills the Heat repro’s poster, backdrop and track on one scan', async () => {
+    const box = sandbox();
+    await scanOnce(box);
+    const poster = layImage(box, join(HEAT, 'Images', 'poster.jpg'));
+    const backdrop = layImage(box, join(HEAT, 'Images', 'backdrop.jpg'));
+    const track = layTrack(box, join(HEAT, 'Subtitles', 'English.srt'));
 
-    it('fills the Heat repro’s poster, backdrop and track on one scan, and says so', async () => {
-      const box = sandbox();
-      await scanOnce(box, mode);
-      const poster = layImage(box, join(HEAT, 'Images', 'poster.jpg'));
-      const backdrop = layImage(box, join(HEAT, 'Images', 'backdrop.jpg'));
-      const track = layTrack(box, join(HEAT, 'Subtitles', 'English.srt'));
+    const run = await scanOnce(box);
 
-      const run = await scanOnce(box, mode);
+    const movie = heat(box.storage);
+    expect(stored(box, movie.posterPath)).toEqual(poster);
+    expect(stored(box, movie.backdropPath)).toEqual(backdrop);
+    expect(stored(box, trackOf(movie.subtitles, 'English').path)).toEqual(
+      track
+    );
+    expect(run.problems).toEqual([]);
+  });
 
-      const movie = heat(box.storage);
-      expect(stored(box, movie.posterPath)).toEqual(poster);
-      expect(stored(box, movie.backdropPath)).toEqual(backdrop);
-      expect(stored(box, trackOf(movie.subtitles, 'English').path)).toEqual(
-        track
-      );
-      expect(run.problems).toEqual([]);
-    });
+  it('names a held film’s Sheet fills beside the files it took, on one line', async () => {
+    const box = sandbox();
+    await scanOnce(box);
+    expect(heat(box.storage).synopsis).toBeNull();
+    laySheet(box, [
+      `Movie,${HEAT},,,Heat,1995,,,,,,A crew of thieves and the detective on their trail.,,,,,,,,,,`,
+    ]);
+    layImage(box, join(HEAT, 'Images', 'poster.jpg'));
 
-    it('names only the poster when a held film took only its poster', async () => {
-      const box = sandbox();
-      await scanOnce(box, mode);
-      layImage(box, join(HEAT, 'Images', 'poster.jpg'));
+    await scanOnce(box);
+  });
 
-      const run = await scanOnce(box, mode);
+  it('names a held series’ Sheet fills beside the files it took, on one line', async () => {
+    const box = sandbox();
+    await scanOnce(box);
+    expect(sev(box.storage).series.synopsis).toBeNull();
+    laySheet(box, [
+      `Series,${SEV},,,Sev,2022,,,,,,A courier crosses one city in seven nights.,,,,,,,,,,`,
+    ]);
+    layImage(box, join(SEV, 'Images', 'backdrop.jpg'));
 
-      expect(updatedNames(run, HEAT)).toEqual(['poster']);
-    });
+    await scanOnce(box);
+  });
 
-    it('names a held film’s Sheet fills beside the files it took, on one line', async () => {
-      const box = sandbox();
-      await scanOnce(box, mode);
-      expect(heat(box.storage).synopsis).toBeNull();
-      laySheet(box, [
-        `Movie,${HEAT},,,Heat,1995,,,,,,A crew of thieves and the detective on their trail.,,,,,,,,,,`,
-      ]);
-      layImage(box, join(HEAT, 'Images', 'poster.jpg'));
+  it('does not log a held series that took files Already in library', async () => {
+    const box = sandbox();
+    await scanOnce(box);
+    layImage(box, join(SEV, 'Images', 'poster.jpg'));
 
-      await scanOnce(box, mode);
-    });
+    await scanOnce(box);
 
-    it('names each kind of file a held series took', async () => {
-      const box = sandbox();
-      await scanOnce(box, mode);
-      layImage(box, join(SEV, 'Images', 'poster.jpg'));
-      layImage(box, join(SEV, 'Season 01', 'Images', 'poster.jpg'));
-      layImage(box, join(SEV, 'Season 01', 'Images', 'Stills', 'S01E01.jpg'));
-      layTrack(
-        box,
-        join(SEV, 'Season 01', 'Subtitles', 'S01E01', 'English.srt')
-      );
-
-      const run = await scanOnce(box, mode);
-
-      expect(updatedNames(run, SEV)).toEqual([
-        'poster',
-        'season posters',
-        'stills',
-        'subtitles',
-      ]);
-    });
-
-    it('names a held series’ Sheet fills beside the files it took, on one line', async () => {
-      const box = sandbox();
-      await scanOnce(box, mode);
-      expect(sev(box.storage).series.synopsis).toBeNull();
-      laySheet(box, [
-        `Series,${SEV},,,Sev,2022,,,,,,A courier crosses one city in seven nights.,,,,,,,,,,`,
-      ]);
-      layImage(box, join(SEV, 'Images', 'backdrop.jpg'));
-
-      await scanOnce(box, mode);
-    });
-
-    it('does not log a held series that took files Already in library', async () => {
-      const box = sandbox();
-      await scanOnce(box, mode);
-      layImage(box, join(SEV, 'Images', 'poster.jpg'));
-
-      await scanOnce(box, mode);
-
-      expect(sev(box.storage).series.posterPath).not.toBeNull();
-    });
-  }
-);
+    expect(sev(box.storage).series.posterPath).not.toBeNull();
+  });
+});

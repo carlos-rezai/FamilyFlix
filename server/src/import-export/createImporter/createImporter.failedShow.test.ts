@@ -170,7 +170,7 @@ describe('createImporter — a show’s failed copies are one failed row', () =>
       [E03]: NO_SPACE,
     });
 
-    await importer.start(sheet, false, 'link');
+    await importer.start(sheet);
     const run = await untilReview(importer);
 
     expect(run.problems).toEqual([
@@ -189,7 +189,7 @@ describe('createImporter — a show’s failed copies are one failed row', () =>
       [E02]: 'EBUSY: resource busy or locked',
     });
 
-    await importer.start(sheet, false, 'link');
+    await importer.start(sheet);
     const run = await untilReview(importer);
 
     expect(failedOf(run)).toHaveLength(1);
@@ -205,7 +205,7 @@ describe('createImporter — a show’s failed copies are one failed row', () =>
       [E04]: NO_SPACE,
     });
 
-    await importer.start(sheet, false, 'link');
+    await importer.start(sheet);
     const [problem] = failedOf(await untilReview(importer));
     const detail = importer.problem(problem.id);
 
@@ -223,7 +223,7 @@ describe('createImporter — a show’s failed copies are one failed row', () =>
       [E04]: NO_SPACE,
     });
 
-    await importer.start(sheet, false, 'link');
+    await importer.start(sheet);
     const [problem] = failedOf(await untilReview(importer));
 
     const [series] = allSeries(storage);
@@ -241,7 +241,7 @@ describe('createImporter — a show’s failed copies are one failed row', () =>
       [E03]: NO_SPACE,
     });
 
-    await importer.start(sheet, false, 'link');
+    await importer.start(sheet);
     const failed = failedOf(await untilReview(importer));
 
     expect(failed).toHaveLength(1);
@@ -258,7 +258,7 @@ describe('createImporter — a show’s failed copies are one failed row', () =>
       [E03]: NO_SPACE,
     });
 
-    await importer.start(sheet, false, 'link');
+    await importer.start(sheet);
     const [problem] = failedOf(await untilReview(importer));
 
     expect(importer.dismiss(problem.id)).toBe(true);
@@ -272,7 +272,7 @@ describe('createImporter — a show’s failed copies are one failed row', () =>
       [E02]: NO_SPACE,
     });
 
-    await importer.start(sheet, false, 'link');
+    await importer.start(sheet);
     const run = await untilReview(importer);
 
     expect(failedOf(run)).toHaveLength(2);
@@ -354,7 +354,7 @@ describe('createImporter — at most one Problem per kind per source', () => {
   it('holds over a Folder scan of the generated tree', async () => {
     const { importer, folder } = generatedTree();
 
-    await importer.scan([folder], false, 'link');
+    await importer.scan([folder]);
     const run = await untilReview(importer, 60_000);
 
     expect(filedTwice(importer, run)).toEqual([]);
@@ -368,7 +368,7 @@ describe('createImporter — at most one Problem per kind per source', () => {
   it('holds over a sheet naming every show of the generated tree', async () => {
     const { importer, sheet } = generatedTree();
 
-    await importer.start(sheet, false, 'link');
+    await importer.start(sheet);
     const run = await untilReview(importer, 60_000);
 
     expect(filedTwice(importer, run)).toEqual([]);

@@ -188,28 +188,20 @@ export interface LibraryStorage {
   stillSourcesOf(seriesId: string): ReadonlyMap<string, StillSource>;
   /**
    * {@link moviesInScope} over the series: those without a synopsis or a
-   * poster, all of them, or those created or given a new episode since.
+   * poster, or all of them.
    */
-  seriesInScope(
-    scope: Exclude<EnrichScope, 'single' | 'picked'>,
-    since?: string
-  ): Series[];
+  seriesInScope(scope: Exclude<EnrichScope, 'single' | 'picked'>): Series[];
   /**
    * The titles a library-wide **Sync** snapshots, with their current values:
-   * `missing` — every film without a synopsis or without a poster — `all`, or
-   * `added`, every film created at or after `since`.
+   * `missing` — every film without a synopsis or without a poster — or `all`.
    */
-  moviesInScope(
-    scope: Exclude<EnrichScope, 'single' | 'picked'>,
-    since?: string
-  ): Movie[];
+  moviesInScope(scope: Exclude<EnrichScope, 'single' | 'picked'>): Movie[];
   /**
    * Every **Movie** and **Series** in the library, and those of them with
    * **Full details** — a synopsis and a poster both — and those with a
    * **Sync gap**, what _Only what's missing_ will sync. Zeros when empty.
-   * Given a `since`, also those created at or after it.
    */
-  enrichmentCounts(since?: string): EnrichmentCounts;
+  enrichmentCounts(): EnrichmentCounts;
   /**
    * Delete a movie, cascading to its `movie_genres` and `subtitles` rows so no
    * orphans remain. A silent, idempotent no-op for an unknown id.

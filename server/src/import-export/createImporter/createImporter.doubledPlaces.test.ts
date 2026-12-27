@@ -1,32 +1,17 @@
 // @vitest-environment node
 //
-// 61, Export round trip, Phase 3 (issue #584): the walk words each Doubled
-// place.
+// 61, Export round trip, Phase 3 (issue #584): a Doubled place is read once.
 //
-// A **Folder scan** words each **Doubled place** its **Layout read** reports
-// as one **Layout warning**, beside the folder's other Layout warnings, as
-// the handoff's _Copy_ table spells it, never a **Problem**:
-//
-// - `⚠ Heat (1995) holds 2 posters, heat-1995-POSTER.png read` (`backdrops`
-//   alike);
-// - `⚠ Tidewater (2018) Season 1 holds 2 posters, poster.png read`;
-// - `⚠ Tidewater (2018) S01E02 holds 2 Stills, S01E02.png read`.
-//
-// One file per role logs nothing, so deleting the extra quiets the next scan,
-// and the **Library sheet**'s path cell names the file read.
+// A **Folder scan** over a **Doubled place** (two posters for one title, two
+// Stills for one episode) reads one of them, files no **Problem**, and the
+// **Library sheet**'s path cell names the file read.
 //
 // The runs are real: a Library folder built under `sandboxRoot` (the one real
 // video copied in, art as plain bytes), a real `Media` over a sandbox managed
 // directory, the absent **Playback component**, and a real **Library sheet
 // writer** wired to the library's changes.
 
-import {
-  copyFileSync,
-  mkdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -128,12 +113,9 @@ async function untilReview(importer: Importer): Promise<ImportRun> {
 
 /** One whole offline scan of the Library folder, left in review. */
 async function scanned(box: Sandbox): Promise<ImportRun> {
-  await box.importer.scan([box.folder], false, 'link');
+  await box.importer.scan([box.folder]);
   return untilReview(box.importer);
 }
-
-const warnings = (run: ImportRun): string[] =>
-  run.log.filter((line) => line.kind === 'warning').map((line) => line.text);
 
 const HEAT = [
   'Heat (1995)/Heat.mp4',
@@ -153,41 +135,13 @@ const TIDEWATER = [
   'Tidewater (2018)/Season 01/Images/Stills/S01E02.png',
 ];
 
-const DOUBLED_LINES = [
-  '⚠ Heat (1995) holds 2 posters, heat-1995-POSTER.png read',
-  '⚠ Heat (1995) holds 2 backdrops, backdrop.jpg read',
-  '⚠ Tidewater (2018) Season 1 holds 2 posters, poster.png read',
-  '⚠ Tidewater (2018) S01E02 holds 2 Stills, S01E02.png read',
-];
-
-describe('createImporter.scan: the Doubled place lines', () => {
-  it('logs each Doubled place as one Warning line, as the Copy table spells it', async () => {
+describe('createImporter.scan: a Doubled place', () => {
+  it('files no Problem for a Doubled place', async () => {
     const box = sandbox([...HEAT, ...TIDEWATER, 'Drama/Amelie (2001)/a.mp4']);
 
     const run = await scanned(box);
     // Drama/ is an Off-layout folder (issue #638); no Doubled place is a Problem.
     expect(run.problems.map((problem) => problem.kind)).toEqual(['off-layout']);
-  });
-
-  it('logs no such line once the extra files are deleted', async () => {
-    const box = sandbox([...HEAT, ...TIDEWATER]);
-    const first = await scanned(box);
-    expect(warnings(first)).toEqual(expect.arrayContaining(DOUBLED_LINES));
-    await box.importer.cancel();
-
-    for (const extra of [
-      'Heat (1995)/Images/poster.png',
-      'Heat (1995)/Images/heat-backdrop.png',
-      'Tidewater (2018)/Season 01/Images/season-poster.jpg',
-      'Tidewater (2018)/Season 01/Images/Stills/tidewater-s01e02.jpg',
-    ]) {
-      rmSync(join(box.root, ...extra.split('/')));
-    }
-    const second = await scanned(box);
-
-    expect(warnings(second).filter((text) => text.includes(' holds '))).toEqual(
-      []
-    );
   });
 
   it('names the file read in the Library sheet’s path cell', async () => {

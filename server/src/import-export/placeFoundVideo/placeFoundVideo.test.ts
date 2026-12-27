@@ -2,15 +2,13 @@
 //
 // 48 — Add a show folder, Phase 2 (issue #418): the **Placed video** rule.
 //
-// `placeFoundVideo(folders, path, mode)` was lifted out of the importer's
-// `linkedVideo`, reading the one `listedFolderOf`, so a run, the Resolve and
-// the two add routes share one rule; `placeFoundVideos` is the same rule over
-// an add's list, owning the Link refusal. In **Link**, a found video under a
+// `placeFoundVideo(folders, path)` reads the one `listedFolderOf`, so a run,
+// the Resolve and the two add routes share one rule; `placeFoundVideos` is the
+// same rule over an add's list, owning the Link refusal. A found video under a
 // listed **Library folder** answers a **Linked video** — its `videoPath`
 // relative to that folder with forward slashes, its `videoFolderId` the
 // folder's id — and of nested listed folders the deepest is the one. A path
-// under no listed folder, and any path in **Copy**, answers `null`: the caller
-// copies.
+// under no listed folder answers `null`.
 //
 // Against real files under `sandboxRoot`, so a path the rule resolves agrees
 // with the one the test built.
@@ -46,7 +44,7 @@ function listed(
   return { id, path, titleCount: 0, scannedAt: null };
 }
 
-describe('placeFoundVideo — Link', () => {
+describe('placeFoundVideo', () => {
   it('answers a Linked video relative to the listed folder it lies under', () => {
     const root = sandboxRoot('familyflix-place-found-');
     const shows = listed(root, 'shows', 'Shows');
@@ -56,7 +54,7 @@ describe('placeFoundVideo — Link', () => {
       join('Shows', 'Harbor and Vine', 'Season 1', 'S01E01.mp4')
     );
 
-    expect(placeFoundVideo([movies, shows], pilot, 'link')).toEqual({
+    expect(placeFoundVideo([movies, shows], pilot)).toEqual({
       videoPath: 'Harbor and Vine/Season 1/S01E01.mp4',
       videoFolderId: 'shows',
     });
@@ -71,11 +69,11 @@ describe('placeFoundVideo — Link', () => {
       join('Family', 'Shows', 'Harbor and Vine', 'S01E01.mp4')
     );
 
-    expect(placeFoundVideo([outer, inner], pilot, 'link')).toEqual({
+    expect(placeFoundVideo([outer, inner], pilot)).toEqual({
       videoPath: 'Harbor and Vine/S01E01.mp4',
       videoFolderId: 'inner',
     });
-    expect(placeFoundVideo([inner, outer], pilot, 'link')).toEqual({
+    expect(placeFoundVideo([inner, outer], pilot)).toEqual({
       videoPath: 'Harbor and Vine/S01E01.mp4',
       videoFolderId: 'inner',
     });
@@ -86,7 +84,7 @@ describe('placeFoundVideo — Link', () => {
     const shows = listed(root, 'shows', 'Shows');
     const elsewhere = videoAt(root, join('Downloads', 'S01E01.mp4'));
 
-    expect(placeFoundVideo([shows], elsewhere, 'link')).toBeNull();
+    expect(placeFoundVideo([shows], elsewhere)).toBeNull();
   });
 
   it('answers null for a path in a sibling whose name only starts like a listed folder', () => {
@@ -94,35 +92,25 @@ describe('placeFoundVideo — Link', () => {
     const shows = listed(root, 'shows', 'Shows');
     const sibling = videoAt(root, join('Shows Old', 'S01E01.mp4'));
 
-    expect(placeFoundVideo([shows], sibling, 'link')).toBeNull();
+    expect(placeFoundVideo([shows], sibling)).toBeNull();
   });
 
   it('answers null when no folder is listed', () => {
     const root = sandboxRoot('familyflix-place-found-');
     const pilot = videoAt(root, join('Shows', 'S01E01.mp4'));
 
-    expect(placeFoundVideo([], pilot, 'link')).toBeNull();
-  });
-});
-
-describe('placeFoundVideo — Copy', () => {
-  it('answers null even for a path under a listed folder', () => {
-    const root = sandboxRoot('familyflix-place-found-');
-    const shows = listed(root, 'shows', 'Shows');
-    const pilot = videoAt(root, join('Shows', 'Harbor and Vine', 'S01E01.mp4'));
-
-    expect(placeFoundVideo([shows], pilot, 'copy')).toBeNull();
+    expect(placeFoundVideo([], pilot)).toBeNull();
   });
 });
 
 describe('placeFoundVideos — the rule over a list', () => {
-  it('places every found path under a listed folder in Link', () => {
+  it('places every found path under a listed folder', () => {
     const root = sandboxRoot('familyflix-place-found-');
     const shows = listed(root, 'shows', 'Shows');
     const one = videoAt(root, join('Shows', 'Harbor and Vine', 'S01E01.mp4'));
     const two = videoAt(root, join('Shows', 'Harbor and Vine', 'S01E02.mp4'));
 
-    expect(placeFoundVideos([shows], [one, two], 'link')).toEqual({
+    expect(placeFoundVideos([shows], [one, two])).toEqual({
       kind: 'placed',
       placed: [
         { videoPath: 'Harbor and Vine/S01E01.mp4', videoFolderId: 'shows' },
@@ -136,7 +124,7 @@ describe('placeFoundVideos — the rule over a list', () => {
     const shows = listed(root, 'shows', 'Shows');
     const one = videoAt(root, join('Shows', 'Harbor and Vine', 'S01E01.mp4'));
 
-    expect(placeFoundVideos([shows], [undefined, one], 'link')).toEqual({
+    expect(placeFoundVideos([shows], [undefined, one])).toEqual({
       kind: 'placed',
       placed: [
         null,
@@ -145,7 +133,7 @@ describe('placeFoundVideos — the rule over a list', () => {
     });
   });
 
-  it('refuses the whole list in Link when one found path lies outside', () => {
+  it('refuses the whole list when one found path lies outside', () => {
     const root = sandboxRoot('familyflix-place-found-');
     const shows = listed(root, 'shows', 'Shows');
     const inside = videoAt(
@@ -154,23 +142,9 @@ describe('placeFoundVideos — the rule over a list', () => {
     );
     const outside = videoAt(root, join('Downloads', 'S01E02.mp4'));
 
-    expect(placeFoundVideos([shows], [inside, outside], 'link')).toEqual({
+    expect(placeFoundVideos([shows], [inside, outside])).toEqual({
       kind: 'refused',
       error: LINK_REFUSAL,
     });
-  });
-
-  it('answers every null in Copy, inside or out', () => {
-    const root = sandboxRoot('familyflix-place-found-');
-    const shows = listed(root, 'shows', 'Shows');
-    const inside = videoAt(
-      root,
-      join('Shows', 'Harbor and Vine', 'S01E01.mp4')
-    );
-    const outside = videoAt(root, join('Downloads', 'S01E02.mp4'));
-
-    expect(
-      placeFoundVideos([shows], [inside, outside, undefined], 'copy')
-    ).toEqual({ kind: 'placed', placed: [null, null, null] });
   });
 });

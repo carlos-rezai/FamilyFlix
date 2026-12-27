@@ -1,27 +1,14 @@
 /**
- * The **Bulk import** contracts both build targets read: the **Current run**'s
- * snapshot as `GET /api/import/current` answers it, and the **Problems** the
- * **Review step** lists. See `docs/PRDs/13-bulk-import.md` and
+ * The **Bulk import** contracts: the **Current run**'s snapshot, the
+ * **Problems** the **Review step** lists, and the lines of a Fetch details'
+ * **Activity log**. See `docs/PRDs/13-bulk-import.md` and
  * `docs/design-logs/13-bulk-import.md`.
  */
 
 /**
- * The two things the **Setup step** draws a refusal under — the sheet field
- * and the **Library folders** group: a start the route refuses before any run
- * exists answers `400 { error, field }`, and the screen draws the reason under
- * that one. An `as const` list its union is derived from, on
- * `EXPORT_FORMATS`' precedent, so a refusal's field can be checked against
- * the declaration that names it.
- */
-export const IMPORT_FIELDS = ['sheet', 'folders'] as const;
-
-/** One of the fields in {@link IMPORT_FIELDS}. */
-export type ImportField = (typeof IMPORT_FIELDS)[number];
-
-/**
  * The fields a **Sheet row** may fill on a title the library already holds,
  * or raise as a **Sheet difference** — an `as const` list on `ENRICH_FIELDS`'
- * precedent, in the order a log line and a review row name them. Title is
+ * precedent, in the order a review row names them. Title is
  * never in play; Watched only ever marks, so it is not a field here.
  */
 export const SHEET_FIELDS = [
@@ -53,17 +40,6 @@ export interface SheetDifference {
  * `sheet` writes the spreadsheet's value, `mine` keeps the library's.
  */
 export type SheetChoices = Partial<Record<SheetField, 'mine' | 'sheet'>>;
-
-/** A run over a spreadsheet, or a **Folder scan** over the Library folders. */
-export type ImportSource = 'sheet' | 'folders';
-
-/**
- * The **Import mode**: **Link** plays a found video where it lies, **Copy**
- * keeps FamilyFlix's own copy. Link first, the default.
- */
-export const IMPORT_MODES = ['link', 'copy'] as const;
-
-export type ImportMode = (typeof IMPORT_MODES)[number];
 
 /**
  * Where a run is: walking the Library folders, copying matches in, or waiting
@@ -156,10 +132,9 @@ export interface ImportProblem {
 }
 
 /**
- * The **Current run**'s snapshot. Elapsed, percent and the ETA are not on it —
- * they are derived client-side from `startedAt`, `done` and `total`, because a
- * snapshot carrying them would be a clock on the wire. `log` and `problems`
- * are always present, empty until their phases.
+ * The **Current run**'s snapshot, which only the server reads: a **Library
+ * sync** keeps its own of what the run tells it. `problems` is always present,
+ * empty until its phase.
  */
 export interface ImportRun {
   id: string;
@@ -176,25 +151,7 @@ export interface ImportRun {
   matched: number;
   /** The folder or file being worked on, for the running step's own line. */
   currentItem: string;
-  log: LogLine[];
   problems: ImportProblem[];
-  /**
-   * Whether _Finish_ hands off to an **Enrichment run** — the Setup step's
-   * _Also fetch metadata and posters from TMDB_, carried on the run so a
-   * re-attached screen still knows it. The import itself asks TMDB nothing.
-   */
-  enrich: boolean;
-  /**
-   * What the run reads: a spreadsheet over the listed **Library folders**, or
-   * the folders alone — a **Folder scan**. The screen reads it for its heading
-   * alone.
-   */
-  source: ImportSource;
-  /**
-   * The run's **Import mode**, `enrich`'s precedent: every found video the run
-   * imports follows it.
-   */
-  mode: ImportMode;
 }
 
 /**

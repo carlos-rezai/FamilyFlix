@@ -39,7 +39,7 @@ import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrar
 import { LIBRARY_FIXTURE } from '../../test-support/libraryFixture/libraryFixture';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
 import { seriesFixture } from '../../test-support/seriesFixture/seriesFixture';
-import type { ImportMode, ImportRun, SeriesDetail } from '@/types';
+import type { ImportRun, SeriesDetail } from '@/types';
 
 const SHOW = 'Tidewater (2018)';
 
@@ -134,9 +134,9 @@ async function untilReview(importer: Importer): Promise<ImportRun> {
   }
 }
 
-/** One whole Folder scan in a mode, then the run let go. */
-async function scanOnce(box: Sandbox, mode: ImportMode): Promise<ImportRun> {
-  await box.importer.scan([box.folder], false, mode);
+/** One whole Folder scan, then the run let go. */
+async function scanOnce(box: Sandbox): Promise<ImportRun> {
+  await box.importer.scan([box.folder]);
   const run = await untilReview(box.importer);
   await box.importer.cancel();
   return run;
@@ -200,73 +200,70 @@ function holdArt(box: Sandbox, piece: Piece): string {
   return path;
 }
 
-describe.each(['link'] as const)(
-  'createImporter.scan: a rescan fills a held series’ empty art (%s)',
-  (mode) => {
-    it('fills a held series’ poster, backdrop, Season poster and Still', async () => {
+describe('createImporter.scan: a rescan fills a held series’ empty art', () => {
+  it('fills a held series’ poster, backdrop, Season poster and Still', async () => {
+    const box = sandbox();
+    await scanOnce(box);
+    expect(heldPaths(box)).toEqual({
+      poster: null,
+      backdrop: null,
+      seasonPoster: null,
+      still: null,
+    });
+    const bytes = layArt(box);
+
+    await scanOnce(box);
+
+    const paths = heldPaths(box);
+    expect(stored(box, paths.poster)).toEqual(bytes.poster);
+    expect(stored(box, paths.backdrop)).toEqual(bytes.backdrop);
+    expect(stored(box, paths.seasonPoster)).toEqual(bytes.seasonPoster);
+    expect(stored(box, paths.still)).toEqual(bytes.still);
+  });
+
+  it('gives the filled Still the Still source picked, and S01E02 none', async () => {
+    const box = sandbox();
+    await scanOnce(box);
+    layArt(box);
+
+    await scanOnce(box);
+
+    const detail = tidewater(box.storage);
+    const [e01, e02] = detail.seasons[0].episodes;
+    expect(box.storage.stillSourcesOf(detail.series.id).get(e01.id)).toBe(
+      'picked'
+    );
+    expect(e02.stillPath).toBeNull();
+  });
+
+  it.each([['poster'], ['backdrop'], ['seasonPoster'], ['still']] as const)(
+    'keeps the %s the series already has, filling only the rest',
+    async (piece) => {
       const box = sandbox();
-      await scanOnce(box, mode);
-      expect(heldPaths(box)).toEqual({
-        poster: null,
-        backdrop: null,
-        seasonPoster: null,
-        still: null,
-      });
+      await scanOnce(box);
+      const held = holdArt(box, piece);
       const bytes = layArt(box);
 
-      await scanOnce(box, mode);
+      await scanOnce(box);
 
       const paths = heldPaths(box);
-      expect(stored(box, paths.poster)).toEqual(bytes.poster);
-      expect(stored(box, paths.backdrop)).toEqual(bytes.backdrop);
-      expect(stored(box, paths.seasonPoster)).toEqual(bytes.seasonPoster);
-      expect(stored(box, paths.still)).toEqual(bytes.still);
-    });
-
-    it('gives the filled Still the Still source picked, and S01E02 none', async () => {
-      const box = sandbox();
-      await scanOnce(box, mode);
-      layArt(box);
-
-      await scanOnce(box, mode);
-
-      const detail = tidewater(box.storage);
-      const [e01, e02] = detail.seasons[0].episodes;
-      expect(box.storage.stillSourcesOf(detail.series.id).get(e01.id)).toBe(
-        'picked'
-      );
-      expect(e02.stillPath).toBeNull();
-    });
-
-    it.each([['poster'], ['backdrop'], ['seasonPoster'], ['still']] as const)(
-      'keeps the %s the series already has, filling only the rest',
-      async (piece) => {
-        const box = sandbox();
-        await scanOnce(box, mode);
-        const held = holdArt(box, piece);
-        const bytes = layArt(box);
-
-        await scanOnce(box, mode);
-
-        const paths = heldPaths(box);
-        expect(paths[piece]).toBe(held);
-        for (const other of Object.keys(PIECES) as Piece[]) {
-          if (other !== piece) {
-            expect(stored(box, paths[other])).toEqual(bytes[other]);
-          }
+      expect(paths[piece]).toBe(held);
+      for (const other of Object.keys(PIECES) as Piece[]) {
+        if (other !== piece) {
+          expect(stored(box, paths[other])).toEqual(bytes[other]);
         }
       }
-    );
+    }
+  );
 
-    it('fills the art without adding a review row', async () => {
-      const box = sandbox();
-      await scanOnce(box, mode);
-      layArt(box);
+  it('fills the art without adding a review row', async () => {
+    const box = sandbox();
+    await scanOnce(box);
+    layArt(box);
 
-      const run = await scanOnce(box, mode);
+    const run = await scanOnce(box);
 
-      expect(heldPaths(box).poster).not.toBeNull();
-      expect(run.problems).toEqual([]);
-    });
-  }
-);
+    expect(heldPaths(box).poster).not.toBeNull();
+    expect(run.problems).toEqual([]);
+  });
+});

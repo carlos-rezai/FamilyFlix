@@ -1,14 +1,11 @@
 // @vitest-environment node
 //
-// 60, Rebuild edges, Phase 2 (issue #565): both runs log every skip.
+// 60, Rebuild edges, Phase 2 (issue #565): a path cell that climbs out.
 //
-// _Import from spreadsheet_ and the **Folder scan**'s Meta sheet read both
-// log every skip the **Sheet reader** reports, each by `skipLine`, so a Meta
-// sheet's titleless row is no longer silent. The ticket's Ronin repro: a
-// Meta sheet row whose `Poster` climbs out of the Library folder and whose
+// The ticket's Ronin repro, by _Import from spreadsheet_ and by the **Folder
+// scan**'s Meta sheet read: a row whose `Poster` climbs out of the Library folder and whose
 // `Subtitles` climbs out of the Title folder copies nothing into the
-// **Managed media directory**, writes nothing into the **Title folder**, and
-// its log names both refused cells.
+// **Managed media directory** and writes nothing into the **Title folder**.
 //
 // Composed as the fixture suites are: a sandboxed Library folder holding
 // `Ronin (1998)/ronin.mkv` with the sheet in its `Meta/`, the two files the
@@ -129,39 +126,26 @@ async function untilReview(importer: Importer): Promise<ImportRun> {
 
 /** One whole Folder scan of the sandbox's Library folder, linking. */
 async function scanOnce(box: Sandbox): Promise<ImportRun> {
-  await box.importer.scan([box.folder], false, 'link');
+  await box.importer.scan([box.folder]);
   return untilReview(box.importer);
 }
 
 /** One whole _Import from spreadsheet_ of the folder's own sheet, linking. */
 async function importSheet(box: Sandbox): Promise<ImportRun> {
-  await box.importer.start(box.sheet, false, 'link');
+  await box.importer.start(box.sheet);
   return untilReview(box.importer);
 }
-
-/** The text of each of the run's Log lines. */
-const logOf = (run: ImportRun): string[] => run.log.map((entry) => entry.text);
 
 describe.each([
   ['a Folder scan', scanOnce],
   ['an upload', importSheet],
 ])('the Ronin repro, by %s', (_run, runOnce) => {
-  it('copies nothing, writes nothing into the Title folder, and logs both refused cells', async () => {
+  it('copies nothing and writes nothing into the Title folder', async () => {
     const box = sandbox([HEADER, RONIN_ROW]);
 
     await runOnce(box);
 
     expect(filesUnder(box.media)).toEqual([]);
     expect(filesUnder(join(box.root, RONIN))).toEqual(['ronin.mkv']);
-  });
-});
-
-describe('createImporter.scan: a Meta sheet’s titleless row', () => {
-  it('is logged as the upload logs it', async () => {
-    const box = sandbox([HEADER, RONIN_ROW, 'Movie,,,1998,,']);
-
-    const run = await scanOnce(box);
-
-    expect(logOf(run)).toContain('⚠ Row 3 has no title, skipped');
   });
 });

@@ -148,7 +148,7 @@ async function untilReview(importer: Importer): Promise<ImportRun> {
  */
 async function scanAndClose(box: Sandbox): Promise<void> {
   const folder: StoredLibraryFolder = box.storage.addLibraryFolder(box.root);
-  await box.importer.scan([folder], false, 'link');
+  await box.importer.scan([folder]);
   await untilReview(box.importer);
   await box.importer.cancel();
   await box.writer.flush();

@@ -19,7 +19,7 @@ import { makeEnrichmentRun } from '@/test-support/makeEnrichmentRun/makeEnrichme
 /**
  * 23 — Enrichment, Phase 3: "the whole library" (issue #205).
  *
- * The **Running step**'s pure view, `importView`'s precedent: a snapshot and
+ * The **Running step**'s pure view: a snapshot and
  * the time now, in; what the running card prints, out. The snapshot carries
  * `startedAt`, `done` and `total` and nothing derived, so this is the one
  * place elapsed, percent and the ETA are worked out — the way the prototype's

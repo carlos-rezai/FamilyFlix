@@ -1,5 +1,4 @@
 import type {
-  ImportMode,
   EpisodeFormRow,
   FilmFolderRead,
   Genre,
@@ -13,7 +12,11 @@ import type {
 } from '@/types';
 
 import { refusalSentence } from '@/api/refusalSentence/refusalSentence';
-import { movieFormData, seriesFormData } from '../formValues/formValues';
+import {
+  movieFormData,
+  seriesFormData,
+  type AddMode,
+} from '../formValues/formValues';
 
 /** Where a new series is written, with its episodes. */
 const SERIES_ENDPOINT = '/api/series';
@@ -31,8 +34,8 @@ const GENRE_POOL_ENDPOINT = '/api/genres/pool';
 /**
  * A resolve the route refused because the **Problem** is gone — the `404`:
  * dismissed meanwhile, or the run itself gone. The one refusal the form does
- * not stay standing for, because there is nothing left to resolve: it falls
- * back to the plain **Add context**, as the stale link does. Told apart from
+ * not stay standing for, because there is nothing left to resolve: it leaves
+ * for the review. Told apart from
  * a `500` and a broken request, which stay plain errors.
  */
 export class ProblemGoneError extends Error {
@@ -72,7 +75,7 @@ async function sendMovie(
   method: SaveMethod,
   endpoint: string,
   values: MovieFormValues,
-  mode?: ImportMode
+  mode?: AddMode
 ): Promise<Movie> {
   const response = await fetch(endpoint, {
     method,
@@ -111,7 +114,7 @@ async function sendMovie(
  */
 export function createMovie(
   values: MovieFormValues,
-  mode: ImportMode
+  mode: AddMode
 ): Promise<Movie> {
   return sendMovie('POST', MOVIES_ENDPOINT, values, mode);
 }
@@ -126,7 +129,7 @@ export async function createSeries(
   values: MovieFormValues,
   episodes: readonly EpisodeFormRow[],
   seasonPosters: readonly SeasonPosterSlot[],
-  mode: ImportMode
+  mode: AddMode
 ): Promise<Series> {
   const response = await fetch(SERIES_ENDPOINT, {
     method: 'POST',
@@ -215,12 +218,9 @@ export async function fetchGenrePool(): Promise<Genre[]> {
   return ((await response.json()) as GenrePoolPayload).genres;
 }
 
-/**
- * The route of one **Problem**, its id encoded into the path: the **Last
- * sync**'s when `review` says so, else the import's.
- */
-const problemEndpoint = (id: string, review?: 'sync'): string =>
-  `/api/${review === 'sync' ? 'sync' : 'import/current'}/problems/${encodeURIComponent(id)}`;
+/** The route of one **Problem** of the **Last sync**, its id encoded. */
+const problemEndpoint = (id: string): string =>
+  `/api/sync/problems/${encodeURIComponent(id)}`;
 
 /**
  * Throws what a refused resolve comes to: {@link ProblemGoneError} on the
@@ -250,10 +250,9 @@ async function refuseResolve(
  * failure; a `500` and a request that could not be made reject.
  */
 export async function fetchProblem(
-  id: string,
-  review?: 'sync'
+  id: string
 ): Promise<ImportProblemDetail | null> {
-  const endpoint = problemEndpoint(id, review);
+  const endpoint = problemEndpoint(id);
   const response = await fetch(endpoint);
 
   if (response.status === 404) {
@@ -277,7 +276,7 @@ export async function fetchProblem(
  * set, for `sendMovie`'s reason — the boundary is the platform's.
  *
  * Rejects on anything but the `201`. A problem that is gone — the `404` —
- * rejects with {@link ProblemGoneError}, the signal to fall back to adding;
+ * rejects with {@link ProblemGoneError}, the signal to leave for the review;
  * a refusal with a sentence of the server's (a video already held, a path
  * under no Library folder) with {@link SaveRefusedError}, which the form
  * draws; a request that could not be made with a plain `Error`. The form still
@@ -285,10 +284,9 @@ export async function fetchProblem(
  */
 export async function resolveProblem(
   id: string,
-  values: MovieFormValues,
-  review?: 'sync'
+  values: MovieFormValues
 ): Promise<Movie> {
-  const endpoint = `${problemEndpoint(id, review)}/resolve`;
+  const endpoint = `${problemEndpoint(id)}/resolve`;
   const response = await fetch(endpoint, {
     method: 'POST',
     body: movieFormData(values),
@@ -310,10 +308,9 @@ export async function resolveProblem(
 export async function resolveSeriesProblem(
   id: string,
   values: MovieFormValues,
-  episodes: readonly EpisodeFormRow[],
-  review?: 'sync'
+  episodes: readonly EpisodeFormRow[]
 ): Promise<Series> {
-  const endpoint = `${problemEndpoint(id, review)}/resolve`;
+  const endpoint = `${problemEndpoint(id)}/resolve`;
   const response = await fetch(endpoint, {
     method: 'POST',
     // A Series Resolve draws no Season posters, so it sends none.

@@ -4,9 +4,8 @@
 // alone.
 //
 // A **Folder scan** whose **Library folder**'s `Meta/` sheet the **Sheet
-// reader** refuses scans the folder by its layout alone and says the sheet is
-// kept: one Warning line, `⚠ Could not read <path>, scanned without it and
-// left as it is`, and never a **Problem** (log 60, Q7).
+// reader** refuses scans the folder by its layout alone, leaves the
+// sheet as it is and files no **Problem** (log 60, Q7).
 //
 // The run is real: the importer's fixture library copied into a sandboxed
 // Library folder, a real `Media`, the absent Playback component, and a real
@@ -90,7 +89,7 @@ describe('createImporter.scan: a Meta sheet that does not read', () => {
   it('logs the `left as it is` line and raises no Problem', async () => {
     const { importer, folder } = sandbox();
 
-    await importer.scan([folder], false, 'link');
+    await importer.scan([folder]);
     const run = await untilReview(() => importer.current());
     expect(run.problems).toEqual([]);
   });

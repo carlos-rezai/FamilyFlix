@@ -3,9 +3,8 @@
 // 48 — Add a show folder, Phase 2 (issue #418): `POST /api/series` links by
 // default.
 //
-// The body's first field is a required `mode` — `link` or `copy`, one of
-// **IMPORT_MODES** — refused in one sentence when missing or unknown,
-// `importBody`'s precedent. Each found video goes through `placeFoundVideo`:
+// The body's first field is a required `mode` — `link` or `copy`,
+// refused in one sentence when missing or unknown (`addModeOf`). Each found video goes through `placeFoundVideo`:
 // in **Link**, one under a listed **Library folder** is recorded as a
 // **Linked video** where it lies, nothing copied; a `null` is copied as in
 // #417. Found subtitles are always copied in, and a picked row is always its

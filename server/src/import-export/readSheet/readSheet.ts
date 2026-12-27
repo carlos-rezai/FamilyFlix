@@ -90,9 +90,8 @@ export interface SheetRow {
 }
 
 /**
- * What the reader passes over and tells its caller about, so each can be a
- * **Log line** (by {@link skipLine}) rather than silence: a Movie or Series
- * row with no title; an **Unread cell**, a filled cell read as blank (a
+ * What the reader passes over and tells its caller about, rather than
+ * pass in silence: a Movie or Series row with no title; an **Unread cell**, a filled cell read as blank (a
  * number, date or Type that doesn't parse, a Status or Favorite on neither
  * list, an Episode row's Synopsis, a path cell that isn't contained under
  * **Path cells**' rule); or a row repeating an earlier one, the first read.
@@ -102,7 +101,7 @@ export type SheetSkip =
   | {
       kind: 'unread-cell';
       /**
-       * The row as its line names it: a Movie or Series row by its **Folder
+       * The row named: a Movie or Series row by its **Folder
        * key**, a Season row by its season (`Tidewater (2018) Season 1`), an
        * Episode row by its tag (`Tidewater (2018) S01E02`).
        */
@@ -119,18 +118,6 @@ export type SheetSkip =
       /** The repeated row, named as an `unread-cell`'s label names it. */
       label: string;
     };
-
-/** A skip's **Log line** text, as the handoff's _Copy_ table spells it. */
-export function skipLine(skip: SheetSkip): string {
-  switch (skip.kind) {
-    case 'blank-title':
-      return `⚠ Row ${skip.rowNumber} has no title, skipped`;
-    case 'unread-cell':
-      return `⚠ ${skip.label}: ${skip.column} "${skip.text}" not read`;
-    case 'duplicate':
-      return `⚠ ${skip.label} is in the sheet twice, the first row read`;
-  }
-}
 
 /** The columns the reader knows, each under every header the maintainer may spell it by. */
 type Column =

@@ -35,7 +35,6 @@ const KEPT: KeptSync = {
     problems: [LOOSE, NONE],
   },
   filed: {
-    mode: 'link',
     sheetRoot: null,
     problems: [LOOSE],
     sources: { a: source },

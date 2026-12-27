@@ -23,7 +23,7 @@ import {
  * 23 — Enrichment, Phase 3: "the whole library" (issue #205).
  *
  * The **Enrichment flow** opened at `/enrich` with no movie — a library-wide
- * **Sync**. The seam is `fetch` and the router, `ImportFlow`'s precedent.
+ * **Sync**. The seam is `fetch` and the router.
  *
  * - **Setup** offers the two scope cards, _Only what's missing_ (the default)
  *   and _Everything_, in place of _Just this movie_; the ten field chips, a

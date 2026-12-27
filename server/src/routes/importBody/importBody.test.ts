@@ -2,7 +2,7 @@
 //
 // 40 — Import review, Phase 3: "Sheet differences" (issue #333).
 //
-// `POST /api/import/current/problems/:id/apply { choices }` reads its own body
+// `POST /api/sync/problems/:id/apply { choices }` reads its own body
 // before the domain is called, `enrichmentBody`'s precedent: a pure function
 // answers the refusal rather than sending it, so each `400`'s sentence is
 // asserted here as a value. `choices` is a **SheetChoices** — a partial
@@ -11,13 +11,8 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { IMPORT_MODES, SHEET_FIELDS } from '@/types';
-import {
-  importStartBody,
-  pickFolderBody,
-  problemIdsBody,
-  sheetChoicesBody,
-} from './importBody';
+import { SHEET_FIELDS } from '@/types';
+import { pickFolderBody, problemIdsBody, sheetChoicesBody } from './importBody';
 
 describe('sheetChoicesBody: what it reads', () => {
   it('reads a map of field to side', () => {
@@ -112,7 +107,7 @@ describe('sheetChoicesBody: what it refuses, each in a sentence', () => {
 
 // 40 — Import review, Phase 4: "the Folder picker" (issue #334).
 //
-// `POST /api/import/current/problems/:id/pick { folder }` reads its body the
+// `POST /api/sync/problems/:id/pick { folder }` reads its body the
 // same way: `folder` is the **Candidate folder** pressed, a non-empty string.
 // Whether it is one of the Problem's candidates is the domain's to say.
 
@@ -144,58 +139,6 @@ describe('pickFolderBody: what it refuses, each in a sentence', () => {
     ['a list of folders', { folder: ['/films/Heat'] }],
   ])('refuses %s', (_name, body) => {
     const read = pickFolderBody(body);
-
-    expect(read.ok).toBe(false);
-    expect(!read.ok && read.error).toMatch(SENTENCE);
-  });
-});
-
-// 41 — Link or copy, Slice 3: "a linked film plays" (issue #343).
-//
-// `POST /api/library-folders/scan { enrich, mode }` and `POST /api/import
-// { sheetPath, enrich, mode }` read those two fields here, one read for both
-// starts: `enrich` true only when it is `true`,
-// as before, and `mode` one of **IMPORT_MODES** — a missing or unknown mode
-// refused in a sentence.
-describe('importStartBody: the Import mode', () => {
-  it('names the two modes, Link first', () => {
-    expect(IMPORT_MODES).toEqual(['link', 'copy']);
-  });
-
-  it.each(['link', 'copy'] as const)('reads mode %s', (mode) => {
-    expect(importStartBody({ enrich: false, mode })).toEqual({
-      ok: true,
-      value: { enrich: false, mode },
-    });
-  });
-
-  it('reads enrich true', () => {
-    expect(importStartBody({ enrich: true, mode: 'link' })).toEqual({
-      ok: true,
-      value: { enrich: true, mode: 'link' },
-    });
-  });
-
-  it.each([
-    ['missing', { mode: 'copy' }],
-    ['a string', { enrich: 'true', mode: 'copy' }],
-    ['a number', { enrich: 1, mode: 'copy' }],
-  ])('reads enrich false when it is %s', (_name, body) => {
-    expect(importStartBody(body)).toEqual({
-      ok: true,
-      value: { enrich: false, mode: 'copy' },
-    });
-  });
-
-  it.each([
-    ['no body', undefined],
-    ['no mode', { enrich: false }],
-    ['a null mode', { enrich: false, mode: null }],
-    ['an unknown mode', { enrich: false, mode: 'move' }],
-    ['a mode in capitals', { enrich: false, mode: 'Link' }],
-    ['a mode that is not a string', { enrich: false, mode: 1 }],
-  ])('refuses %s in a sentence', (_name, body) => {
-    const read = importStartBody(body);
 
     expect(read.ok).toBe(false);
     expect(!read.ok && read.error).toMatch(SENTENCE);

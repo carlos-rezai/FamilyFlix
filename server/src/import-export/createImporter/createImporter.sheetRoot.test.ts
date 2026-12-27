@@ -100,7 +100,7 @@ async function posterAfter(
   box: Sandbox,
   sheet: string
 ): Promise<string | null> {
-  await box.importer.start(sheet, false, 'link');
+  await box.importer.start(sheet);
   await untilReview(box.importer);
   const [heat] = box.storage.listMovies({ sort: 'a-z' });
   return heat?.posterPath ?? null;

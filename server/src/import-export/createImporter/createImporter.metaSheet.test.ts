@@ -154,7 +154,7 @@ async function scanned(
   importer: Importer,
   folder: StoredLibraryFolder
 ): Promise<ImportRun> {
-  await importer.scan([folder], false, 'link');
+  await importer.scan([folder]);
   return untilReview(importer);
 }
 
@@ -343,11 +343,7 @@ describe('createImporter.start: Import from spreadsheet of a Library sheet', () 
 
     box.storage.reset();
     box.storage.addLibraryFolder(box.root);
-    await box.importer.start(
-      join(box.root, '_meta', 'familyflix-library.csv'),
-      false,
-      'link'
-    );
+    await box.importer.start(join(box.root, '_meta', 'familyflix-library.csv'));
     await untilReview(box.importer);
 
     expect(titles(box.storage)).toEqual(['Amelie', 'Die Hard']);

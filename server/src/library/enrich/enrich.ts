@@ -86,11 +86,6 @@ export interface EnrichmentCounts {
   total: number;
   complete: number;
   gaps: number;
-  /**
-   * The titles _Just what was added_ would sync: present only when a `since`
-   * was asked.
-   */
-  added?: number;
 }
 
 export interface Enrich {
@@ -104,19 +99,15 @@ export interface Enrich {
   /**
    * The titles a library-wide Sync snapshots, with their current values:
    * `missing` is every film with a **Sync gap** (`syncGap`), `all` every
-   * film, `added` every film created at or after `since`.
+   * film.
    */
-  moviesInScope(
-    scope: Exclude<EnrichScope, 'single' | 'picked'>,
-    since?: string
-  ): Movie[];
+  moviesInScope(scope: Exclude<EnrichScope, 'single' | 'picked'>): Movie[];
   /**
    * Every **Movie** and **Series** in the library, and those of them with
    * **Full details** — a synopsis and a poster both — and those with a
    * **Sync gap**, what _Only what's missing_ will sync. Zeros when empty.
-   * Given a `since`, also those created at or after it (`addedSince`).
    */
-  enrichmentCounts(since?: string): EnrichmentCounts;
+  enrichmentCounts(): EnrichmentCounts;
   /**
    * Record where a **Movie** or **Series** came from, both columns in one
    * call: the **Library folder** it was found under and its Source folder
@@ -210,24 +201,6 @@ export function syncGap(
               AND gap_p.season_number = gap_e.season_number)))`;
 }
 
-/**
- * The window _Just what was added_ syncs, as SQL over a `movies` or `series`
- * row, under `alias` when the query names one: a row created at or after
- * `@since`. For a `series` row, also an **Episode** created at or after it.
- */
-export function addedSince(
-  alias = '',
-  kind: 'movies' | 'series' = 'movies'
-): string {
-  const at = alias === '' ? '' : `${alias}.`;
-  const own = `${at}created_at >= @since`;
-  if (kind === 'movies') return own;
-  const seriesId = alias === '' ? 'series.id' : `${alias}.id`;
-  return `${own}
-    OR EXISTS (SELECT 1 FROM episodes added_e
-      WHERE added_e.series_id = ${seriesId} AND added_e.created_at >= @since)`;
-}
-
 /** A pool genre's id by name; a name the pool does not hold is refused. */
 export function poolGenreIds(db: SqliteDatabase): (name: string) => string {
   const selectGenreIdByName = db.prepare(
@@ -270,23 +243,15 @@ export function createEnrich(db: SqliteDatabase, reader: MovieReader): Enrich {
   });
 
   function moviesInScope(
-    scope: Exclude<EnrichScope, 'single' | 'picked'>,
-    since?: string
+    scope: Exclude<EnrichScope, 'single' | 'picked'>
   ): Movie[] {
-    const added = scope === 'added';
-    const where =
-      scope === 'missing'
-        ? `WHERE ${syncGap('m')}`
-        : added
-          ? `WHERE ${addedSince('m')}`
-          : '';
-    const params = added ? [{ since: since ?? '' }] : [];
+    const where = scope === 'missing' ? `WHERE ${syncGap('m')}` : '';
     const rows = db
       .prepare(
         `SELECT m.* FROM movies m ${where} ORDER BY m.title COLLATE NOCASE, m.id`
       )
-      .all(...params) as MovieRow[];
-    return reader.assembleMany(rows, where, params);
+      .all() as MovieRow[];
+    return reader.assembleMany(rows, where, []);
   }
 
   const countTitles = db.prepare(
@@ -298,17 +263,8 @@ export function createEnrich(db: SqliteDatabase, reader: MovieReader): Enrich {
          + (SELECT COUNT(*) FROM series WHERE ${syncGap('', 'series')}) AS gaps`
   );
 
-  const countAdded = db.prepare(
-    `SELECT
-       (SELECT COUNT(*) FROM movies WHERE ${addedSince()})
-         + (SELECT COUNT(*) FROM series WHERE ${addedSince('', 'series')}) AS added`
-  );
-
-  function enrichmentCounts(since?: string): EnrichmentCounts {
-    const { total, complete, gaps } = countTitles.get() as EnrichmentCounts;
-    if (since === undefined) return { total, complete, gaps };
-    const { added } = countAdded.get({ since }) as { added: number };
-    return { total, complete, gaps, added };
+  function enrichmentCounts(): EnrichmentCounts {
+    return countTitles.get() as EnrichmentCounts;
   }
 
   const updateMovieSource = db.prepare(

@@ -2373,7 +2373,7 @@ describe('MovieForm — the Import context', () => {
           initialEntries={[
             '/settings',
             '/sync',
-            `/add?problem=${encodeURIComponent(id)}&review=sync`,
+            `/add?problem=${encodeURIComponent(id)}`,
           ]}
           initialIndex={2}
         >
@@ -2799,9 +2799,8 @@ describe('MovieForm — the Import context', () => {
     // The destination above never moved; how the screen reaches it does. A
     // push left a second `/import` entry on the stack, and Import's own Back
     // then stepped into the form the maintainer had just finished in. The
-    // review survives a step because it is the **Current run**'s state rather
-    // than the entry's — `useImportRun` re-attaches on mount — so the row that
-    // was fixed is gone either way, and only `navigationType` can tell the two
+    // review survives a step because it is the **Last sync**'s state rather
+    // than the entry's, so the row that was fixed is gone either way, and only `navigationType` can tell the two
     // apart.
     it('steps onto the Review step rather than pushing a second copy of it', async () => {
       await renderResolve();
@@ -3458,7 +3457,7 @@ describe('MovieForm — the Import context', () => {
             initialEntries={[
               '/settings',
               '/sync',
-              `/add?movie=${encodeURIComponent(movieId)}&problem=${encodeURIComponent(problemId)}&review=sync`,
+              `/add?movie=${encodeURIComponent(movieId)}&problem=${encodeURIComponent(problemId)}`,
             ]}
             initialIndex={2}
           >
@@ -4005,7 +4004,7 @@ describe('MovieForm — the landing, and leaving an edit', () => {
     // URL is all there is to read.
     answerMovie = () =>
       Promise.resolve(notFoundResponse('No such problem: p1'));
-    await renderAt(['/add?problem=p1&review=sync']);
+    await renderAt(['/add?problem=p1']);
 
     fireEvent.click(backPill());
 
@@ -4373,7 +4372,7 @@ describe('MovieForm — the Kind tabs', () => {
         return url.includes('/api/genres/pool') ? answerPool() : answerMovie();
       });
 
-      await renderAt(`/add?problem=${DIE_HARD.id}&kind=series&review=sync`);
+      await renderAt(`/add?problem=${DIE_HARD.id}&kind=series`);
 
       expect(kindGroup()).toBeNull();
       expect(heading('Add a movie')).not.toBeNull();

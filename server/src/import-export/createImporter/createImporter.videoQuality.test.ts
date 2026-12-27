@@ -47,7 +47,7 @@ import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
 import { idleFrameFill } from '../../test-support/idleFrameFill/idleFrameFill';
 import { idleLayoutFill } from '../../test-support/idleLayoutFill/idleLayoutFill';
 import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrarySheet';
-import type { ImportMode, ImportProblem, ImportRun, Movie } from '@/types';
+import type { ImportProblem, ImportRun, Movie } from '@/types';
 
 // Registered after the helpers' own hooks, so it runs first: Windows will not
 // remove a sandbox holding an open database file.
@@ -161,9 +161,9 @@ async function untilReview(importer: Importer): Promise<ImportRun> {
   }
 }
 
-/** One whole scan of the Library folder in this mode, then the run let go. */
-async function scanOnce(box: Sandbox, mode: ImportMode): Promise<ImportRun> {
-  await box.importer.scan([box.folder], false, mode);
+/** One whole scan of the Library folder, then the run let go. */
+async function scanOnce(box: Sandbox): Promise<ImportRun> {
+  await box.importer.scan([box.folder]);
   const run = await untilReview(box.importer);
   await box.importer.cancel();
   return run;
@@ -187,26 +187,23 @@ const storedQuality = (db: SqliteDatabase, id: string): string | null =>
   ).video_quality;
 
 describe('createImporter.scan — a Bulk import stores each film’s quality', () => {
-  it.each(['link'] as const)(
-    'a %s scan stores Amelie’s and Die Hard’s rungs',
-    async (mode) => {
-      const box = sandbox('frames');
+  it('a scan stores Amelie’s and Die Hard’s rungs', async () => {
+    const box = sandbox('frames');
 
-      await scanOnce(box, mode);
+    await scanOnce(box);
 
-      const amelie = movieTitled(box.storage, 'Amelie');
-      const dieHard = movieTitled(box.storage, 'Die Hard');
-      expect(amelie.videoQuality).toBe('720p');
-      expect(dieHard.videoQuality).toBe('1080p');
-      expect(storedQuality(box.db, amelie.id)).toBe('720p');
-      expect(storedQuality(box.db, dieHard.id)).toBe('1080p');
-    }
-  );
+    const amelie = movieTitled(box.storage, 'Amelie');
+    const dieHard = movieTitled(box.storage, 'Die Hard');
+    expect(amelie.videoQuality).toBe('720p');
+    expect(dieHard.videoQuality).toBe('1080p');
+    expect(storedQuality(box.db, amelie.id)).toBe('720p');
+    expect(storedQuality(box.db, dieHard.id)).toBe('1080p');
+  });
 
   it('a sheet run stores each film’s quality', async () => {
     const box = sandbox('frames');
 
-    await box.importer.start(box.sheet, false, 'link');
+    await box.importer.start(box.sheet);
     await untilReview(box.importer);
     await box.importer.cancel();
 
@@ -217,7 +214,7 @@ describe('createImporter.scan — a Bulk import stores each film’s quality', (
   it('probes each linked video once: the quality costs no second spawn', async () => {
     const box = sandbox('frames');
 
-    await scanOnce(box, 'link');
+    await scanOnce(box);
 
     expect(Object.fromEntries(box.component?.probes ?? [])).toEqual({
       'Amelie.mp4': 1,
@@ -234,7 +231,7 @@ describe('createImporter.scan — a file nothing could probe', () => {
   ] as const)('imports with a NULL quality under %s', async (_name, prober) => {
     const box = sandbox(prober);
 
-    await scanOnce(box, 'link');
+    await scanOnce(box);
 
     const amelie = movieTitled(box.storage, 'Amelie');
     const dieHard = movieTitled(box.storage, 'Die Hard');
@@ -265,22 +262,19 @@ describe('createImporter.scan — a Found again video stores its quality', () =>
     return { ...box, id: dead.id };
   }
 
-  it.each(['link'] as const)(
-    'a %s run stores the found video’s rung',
-    async (mode) => {
-      const box = foundAgain();
+  it('a run stores the found video’s rung', async () => {
+    const box = foundAgain();
 
-      await scanOnce(box, mode);
+    await scanOnce(box);
 
-      expect(storedQuality(box.db, box.id)).toBe('4K');
-      expect(movieTitled(box.storage, 'Star Wars').videoQuality).toBe('4K');
-    }
-  );
+    expect(storedQuality(box.db, box.id)).toBe('4K');
+    expect(movieTitled(box.storage, 'Star Wars').videoQuality).toBe('4K');
+  });
 
   it('probes the found video once', async () => {
     const box = foundAgain();
 
-    await scanOnce(box, 'link');
+    await scanOnce(box);
 
     expect(box.component?.probes.get(FOUND_NAME)).toBe(1);
   });
@@ -288,16 +282,13 @@ describe('createImporter.scan — a Found again video stores its quality', () =>
 
 describe('createImporter.resolve — a Resolve stores its film’s quality', () => {
   /** Die Hard's folder holding a second video: `no-video`, for the form. */
-  async function twoVideoDieHard(
-    mode: ImportMode,
-    prober: Prober | 'none' = 'frames'
-  ) {
+  async function twoVideoDieHard(prober: Prober | 'none' = 'frames') {
     const box = sandbox(prober);
     copyFileSync(
       join(box.folder.path, DIE_HARD),
       join(box.folder.path, 'Die Hard (1988)', 'Die.Hard.1988.1080p.mkv')
     );
-    await box.importer.start(box.sheet, false, mode);
+    await box.importer.start(box.sheet);
     const run = await untilReview(box.importer);
     const problem = run.problems.find(
       (each): each is ImportProblem => each.kind === 'no-video'
@@ -322,20 +313,17 @@ describe('createImporter.resolve — a Resolve stores its film’s quality', () 
     return { ...box, problem, form };
   }
 
-  it.each(['link'] as const)(
-    'a %s run’s Resolve stores the found video’s rung',
-    async (mode) => {
-      const box = await twoVideoDieHard(mode);
+  it('a Resolve stores the found video’s rung', async () => {
+    const box = await twoVideoDieHard();
 
-      const movie = await box.importer.resolve(box.problem.id, box.form);
+    const movie = await box.importer.resolve(box.problem.id, box.form);
 
-      expect(movie.videoQuality).toBe('1080p');
-      expect(storedQuality(box.db, movie.id)).toBe('1080p');
-    }
-  );
+    expect(movie.videoQuality).toBe('1080p');
+    expect(storedQuality(box.db, movie.id)).toBe('1080p');
+  });
 
   it('probes the resolved video once', async () => {
-    const box = await twoVideoDieHard('link');
+    const box = await twoVideoDieHard();
     box.component?.probes.clear();
 
     await box.importer.resolve(box.problem.id, box.form);
@@ -344,7 +332,7 @@ describe('createImporter.resolve — a Resolve stores its film’s quality', () 
   });
 
   it('a Resolve nothing could probe adds the film with a NULL quality', async () => {
-    const box = await twoVideoDieHard('link', 'throws');
+    const box = await twoVideoDieHard('throws');
 
     const movie = await box.importer.resolve(box.problem.id, box.form);
 

@@ -42,7 +42,7 @@ import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrar
 import { LIBRARY_FIXTURE } from '../../test-support/libraryFixture/libraryFixture';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
 import { seriesFixture } from '../../test-support/seriesFixture/seriesFixture';
-import type { Episode, ImportMode, ImportRun, Movie, Subtitle } from '@/types';
+import type { Episode, ImportRun, Movie, Subtitle } from '@/types';
 
 const DIE_HARD = 'Die Hard (1988)';
 const SHOW = 'Tidewater (2018)';
@@ -133,9 +133,9 @@ async function untilReview(importer: Importer): Promise<ImportRun> {
   }
 }
 
-/** One whole Folder scan in a mode, then the run let go. */
-async function scanOnce(box: Sandbox, mode: ImportMode): Promise<ImportRun> {
-  await box.importer.scan([box.folder], false, mode);
+/** One whole Folder scan, then the run let go. */
+async function scanOnce(box: Sandbox): Promise<ImportRun> {
+  await box.importer.scan([box.folder]);
   const run = await untilReview(box.importer);
   await box.importer.cancel();
   return run;
@@ -202,120 +202,117 @@ function trackFacts(tracks: readonly Subtitle[]) {
     .sort((a, b) => a.id.localeCompare(b.id));
 }
 
-describe.each(['link'] as const)(
-  'createImporter.scan: a held title takes the tracks it lacks (%s)',
-  (mode) => {
-    it('takes Subtitles/English.srt into a held film with no English track', async () => {
-      const box = filmSandbox();
-      rmSync(join(box.title, DIE_HARD_ENGLISH));
-      await scanOnce(box, mode);
-      expect(languages(dieHard(box.storage).subtitles)).toEqual(['Portuguese']);
-      const bytes = layTrack(box, join('Subtitles', 'English.srt'));
+describe('createImporter.scan: a held title takes the tracks it lacks', () => {
+  it('takes Subtitles/English.srt into a held film with no English track', async () => {
+    const box = filmSandbox();
+    rmSync(join(box.title, DIE_HARD_ENGLISH));
+    await scanOnce(box);
+    expect(languages(dieHard(box.storage).subtitles)).toEqual(['Portuguese']);
+    const bytes = layTrack(box, join('Subtitles', 'English.srt'));
 
-      const run = await scanOnce(box, mode);
+    const run = await scanOnce(box);
 
-      const tracks = dieHard(box.storage).subtitles;
-      expect(languages(tracks)).toEqual(['English', 'Portuguese']);
-      expect(stored(box, trackOf(tracks, 'English').path)).toEqual(bytes);
-      expect(run.problems).toEqual([]);
+    const tracks = dieHard(box.storage).subtitles;
+    expect(languages(tracks)).toEqual(['English', 'Portuguese']);
+    expect(stored(box, trackOf(tracks, 'English').path)).toEqual(bytes);
+    expect(run.problems).toEqual([]);
+  });
+
+  it('gives a held episode a track of a language it lacks', async () => {
+    const box = seriesSandbox();
+    await scanOnce(box);
+    expect(languages(episode(box.storage, 1).subtitles)).toEqual(['English']);
+    const bytes = layTrack(box, join(E01_TRACKS, 'Tidewater.fr.srt'));
+
+    const run = await scanOnce(box);
+
+    const tracks = episode(box.storage, 1).subtitles;
+    expect(languages(tracks)).toEqual(['English', 'French']);
+    expect(stored(box, trackOf(tracks, 'French').path)).toEqual(bytes);
+    expect(run.problems).toEqual([]);
+  });
+
+  it('does not add a held film a track of a language it holds', async () => {
+    const box = filmSandbox();
+    await scanOnce(box);
+    const before = dieHard(box.storage).subtitles;
+    expect(languages(before)).toEqual(['English', 'Portuguese']);
+    layTrack(box, join('Subtitles', 'English.srt'));
+    layTrack(box, join('Subtitles', 'Portuguese.srt'));
+    layTrack(box, join('Subtitles', 'French.srt'));
+
+    await scanOnce(box);
+
+    const tracks = dieHard(box.storage).subtitles;
+    expect(languages(tracks)).toEqual(['English', 'French', 'Portuguese']);
+    expect(trackOf(tracks, 'English')).toEqual(trackOf(before, 'English'));
+    expect(trackOf(tracks, 'Portuguese')).toEqual(
+      trackOf(before, 'Portuguese')
+    );
+  });
+
+  it('does not add a held episode a track of a language it holds', async () => {
+    const box = seriesSandbox();
+    await scanOnce(box);
+    const before = episode(box.storage, 1).subtitles;
+    expect(languages(before)).toEqual(['English']);
+    layTrack(box, join(E01_TRACKS, 'English.srt'));
+    layTrack(box, join(E01_TRACKS, 'German.srt'));
+
+    await scanOnce(box);
+
+    const tracks = episode(box.storage, 1).subtitles;
+    expect(languages(tracks)).toEqual(['English', 'German']);
+    expect(trackOf(tracks, 'English')).toEqual(trackOf(before, 'English'));
+  });
+
+  it('adds a held film no second track after the Layout fill', async () => {
+    const box = filmSandbox();
+    await scanOnce(box);
+    const film = dieHard(box.storage);
+    rmSync(join(box.title, DIE_HARD_ENGLISH));
+    const fill = createLayoutFill({
+      storage: box.storage,
+      media: box.media,
+      librarySheet: idleLibrarySheet(),
     });
+    const outcome = await fill.fill(film.id);
+    expect(outcome.written).toContain(
+      join(box.title, 'Subtitles', 'English.srt')
+    );
+    layTrack(box, join('Subtitles', 'French.srt'));
 
-    it('gives a held episode a track of a language it lacks', async () => {
-      const box = seriesSandbox();
-      await scanOnce(box, mode);
-      expect(languages(episode(box.storage, 1).subtitles)).toEqual(['English']);
-      const bytes = layTrack(box, join(E01_TRACKS, 'Tidewater.fr.srt'));
+    await scanOnce(box);
 
-      const run = await scanOnce(box, mode);
+    const tracks = dieHard(box.storage).subtitles;
+    expect(languages(tracks)).toEqual(['English', 'French', 'Portuguese']);
+    expect(
+      trackFacts(tracks.filter((track) => track.language !== 'French'))
+    ).toEqual(trackFacts(film.subtitles));
+  });
 
-      const tracks = episode(box.storage, 1).subtitles;
-      expect(languages(tracks)).toEqual(['English', 'French']);
-      expect(stored(box, trackOf(tracks, 'French').path)).toEqual(bytes);
-      expect(run.problems).toEqual([]);
+  it('adds a held episode no second track after the Layout fill', async () => {
+    const box = seriesSandbox();
+    await scanOnce(box);
+    const before = episode(box.storage, 1).subtitles;
+    rmSync(join(box.title, E01_ENGLISH));
+    const fill = createLayoutFill({
+      storage: box.storage,
+      media: box.media,
+      librarySheet: idleLibrarySheet(),
     });
+    const outcome = await fill.fill(tidewaterId(box.storage));
+    expect(outcome.written).toContain(
+      join(box.title, E01_TRACKS, 'English.srt')
+    );
+    layTrack(box, join(E01_TRACKS, 'Tidewater.fr.srt'));
 
-    it('does not add a held film a track of a language it holds', async () => {
-      const box = filmSandbox();
-      await scanOnce(box, mode);
-      const before = dieHard(box.storage).subtitles;
-      expect(languages(before)).toEqual(['English', 'Portuguese']);
-      layTrack(box, join('Subtitles', 'English.srt'));
-      layTrack(box, join('Subtitles', 'Portuguese.srt'));
-      layTrack(box, join('Subtitles', 'French.srt'));
+    await scanOnce(box);
 
-      await scanOnce(box, mode);
-
-      const tracks = dieHard(box.storage).subtitles;
-      expect(languages(tracks)).toEqual(['English', 'French', 'Portuguese']);
-      expect(trackOf(tracks, 'English')).toEqual(trackOf(before, 'English'));
-      expect(trackOf(tracks, 'Portuguese')).toEqual(
-        trackOf(before, 'Portuguese')
-      );
-    });
-
-    it('does not add a held episode a track of a language it holds', async () => {
-      const box = seriesSandbox();
-      await scanOnce(box, mode);
-      const before = episode(box.storage, 1).subtitles;
-      expect(languages(before)).toEqual(['English']);
-      layTrack(box, join(E01_TRACKS, 'English.srt'));
-      layTrack(box, join(E01_TRACKS, 'German.srt'));
-
-      await scanOnce(box, mode);
-
-      const tracks = episode(box.storage, 1).subtitles;
-      expect(languages(tracks)).toEqual(['English', 'German']);
-      expect(trackOf(tracks, 'English')).toEqual(trackOf(before, 'English'));
-    });
-
-    it('adds a held film no second track after the Layout fill', async () => {
-      const box = filmSandbox();
-      await scanOnce(box, mode);
-      const film = dieHard(box.storage);
-      rmSync(join(box.title, DIE_HARD_ENGLISH));
-      const fill = createLayoutFill({
-        storage: box.storage,
-        media: box.media,
-        librarySheet: idleLibrarySheet(),
-      });
-      const outcome = await fill.fill(film.id);
-      expect(outcome.written).toContain(
-        join(box.title, 'Subtitles', 'English.srt')
-      );
-      layTrack(box, join('Subtitles', 'French.srt'));
-
-      await scanOnce(box, mode);
-
-      const tracks = dieHard(box.storage).subtitles;
-      expect(languages(tracks)).toEqual(['English', 'French', 'Portuguese']);
-      expect(
-        trackFacts(tracks.filter((track) => track.language !== 'French'))
-      ).toEqual(trackFacts(film.subtitles));
-    });
-
-    it('adds a held episode no second track after the Layout fill', async () => {
-      const box = seriesSandbox();
-      await scanOnce(box, mode);
-      const before = episode(box.storage, 1).subtitles;
-      rmSync(join(box.title, E01_ENGLISH));
-      const fill = createLayoutFill({
-        storage: box.storage,
-        media: box.media,
-        librarySheet: idleLibrarySheet(),
-      });
-      const outcome = await fill.fill(tidewaterId(box.storage));
-      expect(outcome.written).toContain(
-        join(box.title, E01_TRACKS, 'English.srt')
-      );
-      layTrack(box, join(E01_TRACKS, 'Tidewater.fr.srt'));
-
-      await scanOnce(box, mode);
-
-      const tracks = episode(box.storage, 1).subtitles;
-      expect(languages(tracks)).toEqual(['English', 'French']);
-      expect(
-        trackFacts(tracks.filter((track) => track.language !== 'French'))
-      ).toEqual(trackFacts(before));
-    });
-  }
-);
+    const tracks = episode(box.storage, 1).subtitles;
+    expect(languages(tracks)).toEqual(['English', 'French']);
+    expect(
+      trackFacts(tracks.filter((track) => track.language !== 'French'))
+    ).toEqual(trackFacts(before));
+  });
+});

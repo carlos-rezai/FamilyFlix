@@ -8,13 +8,6 @@ describe('enrichPath', () => {
     expect(enrichPath({})).toBe('/enrich');
   });
 
-  // 54, Scan new folders, Phase 6 (issue #497): _Just what was added_.
-  it('names the run’s start for Import’s hand-off', () => {
-    expect(enrichPath({ added: '2026-10-28T09:00:00.000Z' })).toBe(
-      '/enrich?added=2026-10-28T09%3A00%3A00.000Z'
-    );
-  });
-
   it('no longer writes a scope', () => {
     const asked = { scope: 'all' } as unknown as EnrichQuery;
 
@@ -81,7 +74,6 @@ const readBack = (path: string): EnrichQuery =>
 describe('parseEnrichQuery', () => {
   it.each<EnrichQuery>([
     {},
-    { added: '2026-10-28T09:00:00.000Z' },
     { movie: 'm1' },
     { series: 's1' },
     { movie: 'a&b #c' },
@@ -99,12 +91,6 @@ describe('parseEnrichQuery', () => {
   it('no longer reads a scope', () => {
     expect(readBack('/enrich?scope=all')).toEqual({});
     expect(readBack('/enrich?scope=missing')).toEqual({});
-  });
-
-  it('reads an added stamp back whole', () => {
-    expect(readBack('/enrich?added=2026-10-28T09%3A00%3A00.000Z')).toEqual({
-      added: '2026-10-28T09:00:00.000Z',
-    });
   });
 
   it('ignores a start other than 1', () => {

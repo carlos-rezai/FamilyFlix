@@ -17,7 +17,6 @@ import {
  * and the run held is the route's `200` echo — the whole snapshot, not the
  * old one with rows filtered out. Any other answer rejects and keeps the run
  * as it was. The run is in review, so it is not polled for any of it.
- * `useImportRun.skipMany.test.ts`' precedent.
  */
 
 type FetchArgs = [RequestInfo | URL, RequestInit?];

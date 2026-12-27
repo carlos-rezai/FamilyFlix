@@ -40,7 +40,7 @@ import { idleLayoutFill } from '../../test-support/idleLayoutFill/idleLayoutFill
 import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrarySheet';
 import { LIBRARY_FIXTURE } from '../../test-support/libraryFixture/libraryFixture';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
-import type { ImportMode, ImportRun, Movie } from '@/types';
+import type { ImportRun, Movie } from '@/types';
 
 const DIE_HARD = 'Die Hard (1988)';
 
@@ -178,9 +178,9 @@ async function untilReview(importer: Importer): Promise<ImportRun> {
   }
 }
 
-/** One whole Folder scan in a mode, then the run let go. */
-async function scanOnce(box: Sandbox, mode: ImportMode): Promise<ImportRun> {
-  await box.importer.scan([box.folder], false, mode);
+/** One whole Folder scan, then the run let go. */
+async function scanOnce(box: Sandbox): Promise<ImportRun> {
+  await box.importer.scan([box.folder]);
   const run = await untilReview(box.importer);
   await box.importer.cancel();
   return run;
@@ -227,73 +227,70 @@ function holdArt(box: Sandbox, piece: Piece): string {
   return path;
 }
 
-describe.each(['link'] as const)(
-  'createImporter.scan: a rescan fills a held film’s empty art (%s)',
-  (mode) => {
-    it('fills a held film’s poster and backdrop from its folder', async () => {
+describe('createImporter.scan: a rescan fills a held film’s empty art', () => {
+  it('fills a held film’s poster and backdrop from its folder', async () => {
+    const box = sandbox();
+    await scanOnce(box);
+    expect(heldPaths(box)).toEqual({ poster: null, backdrop: null });
+    const bytes = layArt(box);
+
+    await scanOnce(box);
+
+    const paths = heldPaths(box);
+    expect(stored(box, paths.poster)).toEqual(bytes.poster);
+    expect(stored(box, paths.backdrop)).toEqual(bytes.backdrop);
+  });
+
+  it('fills an empty place from a contained path cell first', async () => {
+    const box = sandbox();
+    await scanOnce(box);
+    const poster = `${DIE_HARD}/heat.jpg`;
+    const backdrop = `${DIE_HARD}/Images/wide.jpg`;
+    const posterBytes = writeImage(join(box.film, 'heat.jpg'), poster);
+    const backdropBytes = writeImage(
+      join(box.film, 'Images', 'wide.jpg'),
+      backdrop
+    );
+    laySheet(box, { poster, backdrop });
+
+    await scanOnce(box);
+
+    const paths = heldPaths(box);
+    expect(stored(box, paths.poster)).toEqual(posterBytes);
+    expect(stored(box, paths.backdrop)).toEqual(backdropBytes);
+  });
+
+  it.each(PIECE_NAMES.map((piece) => [piece]))(
+    'keeps the %s the film already has, filling only the other',
+    async (piece) => {
       const box = sandbox();
-      await scanOnce(box, mode);
-      expect(heldPaths(box)).toEqual({ poster: null, backdrop: null });
+      await scanOnce(box);
+      const held = holdArt(box, piece);
       const bytes = layArt(box);
 
-      await scanOnce(box, mode);
+      await scanOnce(box);
 
       const paths = heldPaths(box);
-      expect(stored(box, paths.poster)).toEqual(bytes.poster);
-      expect(stored(box, paths.backdrop)).toEqual(bytes.backdrop);
-    });
-
-    it('fills an empty place from a contained path cell first', async () => {
-      const box = sandbox();
-      await scanOnce(box, mode);
-      const poster = `${DIE_HARD}/heat.jpg`;
-      const backdrop = `${DIE_HARD}/Images/wide.jpg`;
-      const posterBytes = writeImage(join(box.film, 'heat.jpg'), poster);
-      const backdropBytes = writeImage(
-        join(box.film, 'Images', 'wide.jpg'),
-        backdrop
+      expect(paths[piece]).toBe(held);
+      expect(stored(box, held)).toEqual(
+        Buffer.concat([JPEG, Buffer.from(`held ${piece}`)])
       );
-      laySheet(box, { poster, backdrop });
-
-      await scanOnce(box, mode);
-
-      const paths = heldPaths(box);
-      expect(stored(box, paths.poster)).toEqual(posterBytes);
-      expect(stored(box, paths.backdrop)).toEqual(backdropBytes);
-    });
-
-    it.each(PIECE_NAMES.map((piece) => [piece]))(
-      'keeps the %s the film already has, filling only the other',
-      async (piece) => {
-        const box = sandbox();
-        await scanOnce(box, mode);
-        const held = holdArt(box, piece);
-        const bytes = layArt(box);
-
-        await scanOnce(box, mode);
-
-        const paths = heldPaths(box);
-        expect(paths[piece]).toBe(held);
-        expect(stored(box, held)).toEqual(
-          Buffer.concat([JPEG, Buffer.from(`held ${piece}`)])
-        );
-        for (const other of PIECE_NAMES) {
-          if (other !== piece) {
-            expect(stored(box, paths[other])).toEqual(bytes[other]);
-          }
+      for (const other of PIECE_NAMES) {
+        if (other !== piece) {
+          expect(stored(box, paths[other])).toEqual(bytes[other]);
         }
       }
-    );
+    }
+  );
 
-    it('fills the art without adding a review row', async () => {
-      const box = sandbox();
-      await scanOnce(box, mode);
-      layArt(box);
+  it('fills the art without adding a review row', async () => {
+    const box = sandbox();
+    await scanOnce(box);
+    layArt(box);
 
-      const run = await scanOnce(box, mode);
+    const run = await scanOnce(box);
 
-      expect(heldPaths(box).poster).not.toBeNull();
-      expect(run.problems).toEqual([]);
-    });
-  }
-);
+    expect(heldPaths(box).poster).not.toBeNull();
+    expect(run.problems).toEqual([]);
+  });
+});

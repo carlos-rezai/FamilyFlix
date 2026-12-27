@@ -52,8 +52,6 @@ export interface ProblemRowProps {
    * `waiting` it is locked, once `shown` it draws its **Busy overlay**.
    */
   busy: BusyPhase;
-  /** `sync` on the **Last sync**'s review, for its _Resolve_ to come back to. */
-  review?: 'sync';
   /** Why the row's last press was refused, when it was. */
   refusal?: string | null;
   /** _Skip_ was pressed: the row reports it, and the **Run hook** removes it. */
@@ -78,15 +76,14 @@ export interface ProblemRowProps {
  * form's series kind, naming the held series beside it when there is one;
  * so does a show's `failed` row once its series is held.
  */
-const resolveRoute = (problem: ImportProblem, review?: 'sync'): string =>
+const resolveRoute = (problem: ImportProblem): string =>
   opensSeriesResolve(problem)
     ? movieFormPath({
         kind: 'series',
         problem: problem.id,
         series: problem.seriesId,
-        review,
       })
-    : movieFormPath({ movie: problem.movieId, problem: problem.id, review });
+    : movieFormPath({ movie: problem.movieId, problem: problem.id });
 
 /**
  * The kinds that draw no _Resolve_: a `differs` row is settled on the row by
@@ -152,7 +149,6 @@ const sheetChoices = (
 export function ProblemRow({
   problem,
   busy,
-  review,
   refusal = null,
   onSkip,
   onApply,
@@ -179,7 +175,7 @@ export function ProblemRow({
             label="Resolve"
             variant="secondary"
             size="sm"
-            to={resolveRoute(problem, review)}
+            to={resolveRoute(problem)}
           />
         ) : null}
         {problem.kind === 'missing' && problem.takeOut !== undefined ? (

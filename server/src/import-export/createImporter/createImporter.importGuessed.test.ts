@@ -113,7 +113,7 @@ async function inReview(
 ) {
   const box = sandbox(name, seam);
   before?.(box);
-  await box.importer.start(box.sheet, false, 'link');
+  await box.importer.start(box.sheet);
   const run = await untilReview(box.importer);
   return { ...box, run, problem: noRowOf(run) };
 }
@@ -121,7 +121,7 @@ async function inReview(
 /** What a Folder scan names the same folder, in a sandbox of its own. */
 async function scannedAs(name: string): Promise<Movie> {
   const box = sandbox(name);
-  await box.importer.scan(box.storage.libraryFolders(), false, 'link');
+  await box.importer.scan(box.storage.libraryFolders());
   await untilReview(box.importer);
   const [movie] = unnamedMovies(box.storage);
   if (movie === undefined) {
@@ -159,7 +159,7 @@ describe('createImporter — a no-row Problem’s guess', () => {
       'Title,Year,Genre\nDie Hard,1988,Action\nThe Lantern Keeper,2011,Drama\n',
       'utf8'
     );
-    await box.importer.start(box.sheet, false, 'link');
+    await box.importer.start(box.sheet);
     const run = await untilReview(box.importer);
 
     expect(run.problems.map((each) => each.kind)).toContain('no-folder');

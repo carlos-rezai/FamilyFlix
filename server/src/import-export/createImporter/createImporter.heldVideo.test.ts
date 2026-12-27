@@ -127,7 +127,7 @@ async function untilReview(importer: Importer): Promise<ImportRun> {
 
 /** One whole Link scan of both folders, then the run let go. */
 async function scanOnce(box: Sandbox): Promise<ImportRun> {
-  await box.importer.scan([box.films, box.shows], false, 'link');
+  await box.importer.scan([box.films, box.shows]);
   const run = await untilReview(box.importer);
   await box.importer.cancel();
   return run;

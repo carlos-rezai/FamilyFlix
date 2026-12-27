@@ -260,7 +260,7 @@ const fileParts = (body: FormData) =>
   [...body.values()].filter((value) => value instanceof File);
 
 describe('MovieForm — the Series Resolve, a show not yet held', () => {
-  const AT = '/add?kind=series&problem=p5&review=sync';
+  const AT = '/add?kind=series&problem=p5';
 
   it('reads the problem the URL names, and is the series kind', async () => {
     await renderResolve(AT);
@@ -425,7 +425,7 @@ describe('MovieForm — the Series Resolve, a show not yet held', () => {
 });
 
 describe('MovieForm — the Series Resolve, joining a held series', () => {
-  const AT = '/add?kind=series&problem=p6&series=night-ferry&review=sync';
+  const AT = '/add?kind=series&problem=p6&series=night-ferry';
 
   beforeEach(() => {
     answerProblem = () => Promise.resolve(okResponse(JOINING));
@@ -493,7 +493,7 @@ describe('MovieForm — the Series Resolve, joining a held series', () => {
 });
 
 describe('MovieForm — the film Resolve’s Found-file choice', () => {
-  const AT = '/add?problem=p7&review=sync';
+  const AT = '/add?problem=p7';
 
   beforeEach(() => {
     answerProblem = () => Promise.resolve(okResponse(PAPER_MOONS));

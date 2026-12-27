@@ -196,9 +196,9 @@ async function untilReview(importer: Importer): Promise<ImportRun> {
   }
 }
 
-/** One sheet run in link mode, then the run let go. */
+/** One sheet run, then the run let go. */
 async function sheetRun(box: Sandbox): Promise<void> {
-  await box.importer.start(box.sheet, false, 'link');
+  await box.importer.start(box.sheet);
   await untilReview(box.importer);
   await box.importer.cancel();
 }

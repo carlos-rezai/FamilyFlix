@@ -7,7 +7,7 @@
 // `defaultName` is `routes.export.test.ts`'s, renamed by the refactor):
 //
 // - `POST /api/export { …, name }` names the **Export folder** after `name`.
-// - Every refusal is `400 { error, field }`, `POST /api/import`'s shape: the
+// - Every refusal is `400 { error, field }`: the
 //   three destination kinds name `destination`, the five name kinds `name`,
 //   each in the PRD's sentence, and a destination refusal wins over a name
 //   refusal. A body whose `name` is not a string is malformed — `400` with a

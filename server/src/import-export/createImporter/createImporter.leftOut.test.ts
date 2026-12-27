@@ -8,9 +8,7 @@
 // - a left-out film is neither imported nor a **Problem**;
 // - a **Show folder** whose every video is left out is skipped whole, no
 //   empty series made for it;
-// - a Show folder with new videos beside left-out ones takes only the new;
-// - each run logs one `info` **Log line**, _· Left out N videos you deleted
-//   earlier_, counting the whole run, and none when nothing was left out.
+// - a Show folder with new videos beside left-out ones takes only the new.
 //
 // The runs are real: the fixtures copied into sandboxed Library folders, an
 // on-disk library, a real `Media` over a sandbox managed directory, and the
@@ -120,7 +118,7 @@ async function untilReview(importer: Importer): Promise<ImportRun> {
 
 /** One whole Link scan of both folders, then the run let go. */
 async function scanOnce(box: Sandbox): Promise<ImportRun> {
-  await box.importer.scan([box.films, box.shows], false, 'link');
+  await box.importer.scan([box.films, box.shows]);
   const run = await untilReview(box.importer);
   await box.importer.cancel();
   return run;
@@ -128,7 +126,7 @@ async function scanOnce(box: Sandbox): Promise<ImportRun> {
 
 /** One whole Link sheet run over both folders, then the run let go. */
 async function sheetOnce(box: Sandbox): Promise<ImportRun> {
-  await box.importer.start(box.sheet, false, 'link');
+  await box.importer.start(box.sheet);
   const run = await untilReview(box.importer);
   await box.importer.cancel();
   return run;
@@ -159,9 +157,6 @@ const episodeVideos = (storage: LibraryStorage, title: string): string[] => {
     .sort();
 };
 
-const leftOutLines = (run: ImportRun) =>
-  run.log.filter((line) => line.text.startsWith('· Left out'));
-
 describe('createImporter.scan: left-out videos', () => {
   it('skips a left-out film: not imported and not a Problem', async () => {
     const box = sandbox();
@@ -171,42 +166,6 @@ describe('createImporter.scan: left-out videos', () => {
 
     expect(filmTitles(box.storage)).toEqual(['Amelie']);
     expect(JSON.stringify(run.problems)).not.toContain('Die');
-  });
-
-  it('logs one info line for the whole run, counting every folder’s', async () => {
-    const box = sandbox();
-    box.storage.leaveOut([
-      { folderId: box.films.id, videoPath: DIE_HARD },
-      { folderId: box.shows.id, videoPath: TIDEWATER_FIRST },
-    ]);
-
-    const run = await scanOnce(box);
-
-    expect(leftOutLines(run)).toEqual([
-      expect.objectContaining({
-        text: '· Left out 2 videos you deleted earlier',
-        kind: 'info',
-      }),
-    ]);
-  });
-
-  it('logs no left-out line on a run with nothing left out, only on one with some', async () => {
-    const box = sandbox();
-    // The shows alone first, so the films are never held when left out.
-    await box.importer.scan([box.shows], false, 'link');
-    const quiet = await untilReview(box.importer);
-    await box.importer.cancel();
-    box.storage.leaveOut([
-      { folderId: box.films.id, videoPath: DIE_HARD },
-      { folderId: box.films.id, videoPath: AMELIE },
-    ]);
-
-    const run = await scanOnce(box);
-
-    expect(leftOutLines(quiet)).toEqual([]);
-    expect(leftOutLines(run).map((line) => line.text)).toEqual([
-      '· Left out 2 videos you deleted earlier',
-    ]);
   });
 
   it('skips a Show folder whose every video is left out, whole', async () => {
@@ -236,7 +195,7 @@ describe('createImporter.scan: left-out videos', () => {
 });
 
 describe('createImporter.start: a sheet run skips left-out videos', () => {
-  it('imports neither left-out film, and logs one line for the run', async () => {
+  it('imports neither left-out film', async () => {
     const box = sandbox();
     box.storage.leaveOut([
       { folderId: box.films.id, videoPath: DIE_HARD },

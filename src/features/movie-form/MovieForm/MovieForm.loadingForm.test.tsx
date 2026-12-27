@@ -138,7 +138,7 @@ describe('MovieForm: the Form skeleton', () => {
     });
 
     it('a Resolve draws Loading movie and no save until the problem lands', async () => {
-      await renderAt('/add?problem=p3&review=sync');
+      await renderAt('/add?problem=p3');
 
       expect(skeleton('Loading movie')).toBeTruthy();
       expect(saveButton()).toBeNull();
@@ -151,15 +151,14 @@ describe('MovieForm: the Form skeleton', () => {
   });
 
   describe('nothing can be typed into before the record lands', () => {
-    it.each([
-      '/add?movie=m1',
-      '/add?series=harbor',
-      '/add?problem=p3&review=sync',
-    ])('%s draws no field while its read is held', async (entry) => {
-      await renderAt(entry);
+    it.each(['/add?movie=m1', '/add?series=harbor', '/add?problem=p3'])(
+      '%s draws no field while its read is held',
+      async (entry) => {
+        await renderAt(entry);
 
-      expect(textboxes()).toHaveLength(0);
-    });
+        expect(textboxes()).toHaveLength(0);
+      }
+    );
   });
 
   describe('a plain add never draws it, and a gone record falls back to the add', () => {

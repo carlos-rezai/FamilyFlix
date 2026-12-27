@@ -53,7 +53,7 @@ import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
 import { idleFrameFill } from '../../test-support/idleFrameFill/idleFrameFill';
 import { idleLayoutFill } from '../../test-support/idleLayoutFill/idleLayoutFill';
 import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrarySheet';
-import type { ImportMode, ImportProblem, ImportRun } from '@/types';
+import type { ImportProblem, ImportRun } from '@/types';
 
 // Registered after the helpers' own hooks, so it runs first: Windows will not
 // remove a sandbox holding an open database file.
@@ -139,13 +139,12 @@ async function untilReview(importer: Importer): Promise<ImportRun> {
   }
 }
 
-/** One scan of `folders` in this mode, to review; the run is left there. */
+/** One scan of `folders`, to review; the run is left there. */
 async function scanOnce(
   box: Sandbox,
-  folders: StoredLibraryFolder[] = [box.films],
-  mode: ImportMode = 'link'
+  folders: StoredLibraryFolder[] = [box.films]
 ): Promise<ImportRun> {
-  await box.importer.scan(folders, false, mode);
+  await box.importer.scan(folders);
   return untilReview(box.importer);
 }
 
@@ -266,11 +265,11 @@ describe('createImporter: the Missing check reads only the folders the run read'
 
   it('lists in a sheet run over the folders too', async () => {
     const box = sandbox();
-    await box.importer.start(box.sheet, false, 'link');
+    await box.importer.start(box.sheet);
     await untilReview(box.importer);
     deleteVideo(box.films, DIE_HARD, DIE_HARD_FILE);
 
-    await box.importer.start(box.sheet, false, 'link');
+    await box.importer.start(box.sheet);
     const run = await untilReview(box.importer);
 
     expect(missingOf(run)).toEqual([
@@ -308,7 +307,7 @@ describe('createImporter: the Missing check across runs', () => {
     await scanOnce(box);
     deleteVideo(box.films, DIE_HARD, DIE_HARD_FILE);
 
-    await box.importer.scan([box.films], false, 'link');
+    await box.importer.scan([box.films]);
     await box.importer.cancel();
     expect(box.importer.current()).toBeNull();
 

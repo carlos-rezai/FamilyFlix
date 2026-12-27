@@ -126,7 +126,7 @@ async function untilReview(importer: Importer): Promise<ImportRun> {
 /** One whole offline scan of the Library folder at `path`, closed at review. */
 async function scanAndClose(box: Sandbox, path: string): Promise<ImportRun> {
   const folder: StoredLibraryFolder = box.storage.addLibraryFolder(path);
-  await box.importer.scan([folder], false, 'link');
+  await box.importer.scan([folder]);
   const run = await untilReview(box.importer);
   await box.importer.cancel();
   await box.writer.flush();
@@ -231,9 +231,6 @@ async function exportLibrary(box: Sandbox): Promise<string> {
   return outcome.folder;
 }
 
-/** Every log line's text of a run. */
-const logOf = (run: ImportRun): string[] => run.log.map((line) => line.text);
-
 describe('createImporter: the Export round trip, uploaded after a Factory reset', () => {
   /** The repro exported, reset, the folder listed again and the sheet run to review. */
   async function uploaded(box: Sandbox): Promise<ImportRun> {
@@ -241,10 +238,7 @@ describe('createImporter: the Export round trip, uploaded after a Factory reset'
     box.storage.reset();
     box.storage.addLibraryFolder(box.root);
 
-    await box.importer.start(
-      join(folder, '_meta', 'familyflix-library.csv'),
-      false
-    );
+    await box.importer.start(join(folder, '_meta', 'familyflix-library.csv'));
     return untilReview(box.importer);
   }
 
@@ -300,19 +294,6 @@ describe('createImporter: the Export round trip, copied over a Library folder of
     const run = await copiedOver(box);
 
     expect(run.problems).toEqual([]);
-  });
-
-  it('leaves no stray folder and no Orphaned row', async () => {
-    const box = sandbox();
-    await originalLibrary(box);
-
-    const run = await copiedOver(box);
-
-    const lines = logOf(run);
-    expect(lines.filter((line) => line.includes('holds no video'))).toEqual([]);
-    expect(
-      lines.filter((line) => line.includes('is in the sheet but has no folder'))
-    ).toEqual([]);
   });
 
   it('gives back the renamed title whole: every field, its art and its tracks', async () => {

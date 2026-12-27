@@ -123,7 +123,7 @@ async function untilReview(importer: Importer): Promise<ImportRun> {
 
 /** One Link scan of the films folder, to review; the run is left there. */
 async function scanOnce(box: Sandbox): Promise<ImportRun> {
-  await box.importer.scan([box.films], false, 'link');
+  await box.importer.scan([box.films]);
   return untilReview(box.importer);
 }
 

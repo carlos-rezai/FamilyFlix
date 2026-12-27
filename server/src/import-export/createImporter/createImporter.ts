@@ -28,7 +28,6 @@ import type {
 import {
   folderKeyOf,
   sameFolderKey,
-  spellFolderKey,
 } from '../../media/folderKeyOf/folderKeyOf';
 import {
   walkLibraryFolder,
@@ -57,7 +56,7 @@ import { problemIdOf } from '../problemIdOf/problemIdOf';
 import { isForeignSheet, sheetHashOf } from '../sheetHashOf/sheetHashOf';
 import { sheetRootOf } from '../sheetRootOf/sheetRootOf';
 import { sourceFolderOf } from '../sourceFolderOf/sourceFolderOf';
-import { placeFoundVideo } from '../placeFoundVideo/placeFoundVideo';
+import { linkedIn, placeFoundVideo } from '../placeFoundVideo/placeFoundVideo';
 import { heldSeriesValues, heldValues } from '../heldValues/heldValues';
 import {
   chosenSheetFill,
@@ -65,7 +64,6 @@ import {
   seriesSheetPatch,
 } from '../plannedSheetFill/plannedSheetFill';
 import {
-  FILL_ONLY_FIELDS,
   marksResumePoint,
   marksWatched,
   SHEET_RESUME_POINT_SECONDS,
@@ -73,13 +71,7 @@ import {
   type SheetFill,
 } from '../planSheetFields/planSheetFields';
 import type { LibrarySheet } from '../createLibrarySheet/createLibrarySheet';
-import {
-  isTitleRow,
-  readSheet,
-  skipLine,
-  type SheetRow,
-  type SheetSkip,
-} from '../readSheet/readSheet';
+import { isTitleRow, readSheet, type SheetRow } from '../readSheet/readSheet';
 import type { LayoutFill } from '../createLayoutFill/createLayoutFill';
 import {
   readShowFolder,
@@ -89,13 +81,10 @@ import { readFilmFolder } from '../readFilmFolder/readFilmFolder';
 import { titleKey } from '../titleKey/titleKey';
 import type {
   CandidateFolder,
-  ImportField,
-  ImportMode,
   FilmFolderRead,
   ImportProblem,
   ImportProblemDetail,
   ImportRun,
-  LogKind,
   Movie,
   NewMovie,
   NewSeries,
@@ -107,20 +96,13 @@ import type {
   StoredVideo,
   TitleReference,
 } from '@/types';
-import { SHEET_FIELDS } from '@/types';
-import { isLiveRun } from '@/utils/isLiveRun/isLiveRun';
 
 /**
- * A start refused before any run exists, naming what it refuses on — the
- * sheet field, or the **Library folders** group when none is listed — and the
- * screen draws the reason under that one. The route answers it as
- * `400 { error, field }`.
+ * A start refused before any run exists, over the sheet or over no **Library
+ * folder** listed, in one sentence.
  */
 export class ImportStartError extends Error {
-  constructor(
-    readonly field: ImportField,
-    message: string
-  ) {
+  constructor(message: string) {
     super(message);
     this.name = 'ImportStartError';
   }
@@ -263,8 +245,6 @@ export type ReviewOutcome =
  * plain JSON, and a press changes it in place.
  */
 export interface FiledProblems {
-  /** The **Import mode** a press places a video by. */
-  mode: ImportMode;
   /**
    * A sheet run's **Sheet root**, where a Resolve's found art may also be
    * (log 68); `null` for a Folder scan, whose sheets lie in its folders.
@@ -343,17 +323,10 @@ export interface Importer {
    * {@link ImportStartError} for a sheet that does not exist, cannot be read,
    * is neither `.xlsx` nor `.csv` or has no title column, and on `folders`
    * when none is listed — before any run exists; with {@link ImportBusyError}
-   * while a run is scanning or importing — a run in review is let go. `enrich`
-   * is only carried on the run, for _Finish_ to read; `mode`, the **Import
-   * mode**, is carried as `ImportRun.mode` to every import the run makes. A
+   * while a run is scanning or importing — a run in review is let go. A
    * `watch` is told how it goes, as {@link scan}'s is.
    */
-  start(
-    sheetPath: string,
-    enrich?: boolean,
-    mode?: ImportMode,
-    watch?: SheetWatch
-  ): Promise<ImportRun>;
+  start(sheetPath: string, watch?: SheetWatch): Promise<ImportRun>;
   /** The **Current run**'s snapshot, or `null` when there is none. */
   current(): ImportRun | null;
   /**
@@ -406,8 +379,8 @@ export interface Importer {
    * **Sheet fills**; its **Sheet differences** redraw the row as `differs`.
    * It takes turns with the _Import as_ presses. `not-found` for an id that is not there, and
    * when there is no run; `refused`, before anything is copied, for a folder
-   * that is not a candidate or is under no Library folder listed now, and in
-   * Link for a video that is no longer there.
+   * that is not a candidate or is under no Library folder listed now, and for
+   * a video that is no longer there.
    */
   pick(
     id: string,
@@ -434,9 +407,10 @@ export interface Importer {
    */
   problem(id: string, filed?: FiledProblems): ImportProblemDetail | null;
   /**
-   * _Save & continue_: copy every **Found file** the form names in from under
-   * the Library folders listed now, take a file the route already stored as
-   * it is, add the movie by the form's own sequence and dismiss the problem. Rejects
+   * _Save & continue_: link the found video where it lies under the Library
+   * folders listed now, copy every other **Found file** the form names in,
+   * take a file the route already stored as it is, add the movie by the
+   * form's own sequence and dismiss the problem. Rejects
    * with {@link ImportPathError} for a found path outside them — before
    * anything is copied — and with {@link ProblemNotFoundError} for a problem
    * that is not there; a copy that fails leaves no folder behind and keeps the
@@ -445,9 +419,9 @@ export interface Importer {
   resolve(id: string, form: ResolveForm, filed?: FiledProblems): Promise<Movie>;
   /**
    * The **Series Resolve**'s _Save & continue_ on an `unplaced` Problem:
-   * create the series, or join the one the Problem names, copying every
-   * found video in from under the Library folders and recording each as its
-   * **Source file**, then dismiss the problem. Rejects with
+   * create the series, or join the one the Problem names, linking every
+   * found video where it lies under the Library folders and recording each as
+   * its **Source file**, then dismiss the problem. Rejects with
    * {@link ImportPathError}, {@link ResolveRefusedError} for a number the
    * held series has, and {@link ProblemNotFoundError}, each before anything
    * is copied.
@@ -461,19 +435,11 @@ export interface Importer {
    * Start the **Current run** as a **Folder scan** over the listed **Library
    * folders**, in the order given, and answer its first snapshot. No sheet:
    * each film is named off its folder, each show off its Show folder. A folder
-   * that cannot be reached is skipped with a **Warning line**. Rejects with
-   * {@link ImportBusyError} while a run is scanning or importing — a run in
-   * review is let go — and `enrich` is only carried. Under the **Import
-   * mode** `link` a found film's video is recorded where it lies, a **Linked
-   * video**, rather than copied in; `copy` when none is given. A `watch` is
-   * told how it goes, until its one `ended`.
+   * that cannot be reached is skipped. Rejects with {@link ImportBusyError}
+   * while a run is scanning or importing — a run in review is let go. A
+   * `watch` is told how it goes, until its one `ended`.
    */
-  scan(
-    folders: StoredLibraryFolder[],
-    enrich?: boolean,
-    mode?: ImportMode,
-    watch?: ScanWatch
-  ): Promise<ImportRun>;
+  scan(folders: StoredLibraryFolder[], watch?: ScanWatch): Promise<ImportRun>;
 
   /**
    * The **Show folder read** of one absolute folder picked on the series add
@@ -491,13 +457,6 @@ export interface Importer {
 
 /** The sheet formats the reader opens, by extension. */
 const SHEET_EXTENSIONS = ['.xlsx', '.csv'];
-
-/**
- * How many **Log lines** a snapshot carries, newest kept. Enough that a large
- * library's first warnings are still there when the **Review step** draws the
- * log; bounded, because every poll carries the whole of it.
- */
-export const LOG_CAP = 2000;
 
 /** The reason strings the run fixes for the kinds the matcher does not give. */
 const REASON = {
@@ -739,21 +698,17 @@ const count = (n: number): string => n.toLocaleString('en-US');
  */
 interface SheetRead {
   rows: SheetRow[];
-  /** Each a **Log line** once the run exists, by `skipLine`. */
-  skips: SheetSkip[];
   hash: string;
 }
 
 /**
  * Check the sheet before any run exists: it has to be there, be a file, be
  * one of the two formats, and have a title column. Answers the rows, which
- * the run will need anyway, so the file is read once — and the rows skipped
- * for a blank title, which the run logs once it exists.
+ * the run will need anyway, so the file is read once.
  */
 async function checkSheet(sheetPath: string): Promise<SheetRead> {
   if (!SHEET_EXTENSIONS.includes(extname(sheetPath).toLowerCase())) {
     throw new ImportStartError(
-      'sheet',
       'That file isn’t a spreadsheet FamilyFlix can read. Choose an .xlsx or .csv file.'
     );
   }
@@ -764,22 +719,17 @@ async function checkSheet(sheetPath: string): Promise<SheetRead> {
   } catch (error) {
     const code = (error as { code?: string }).code;
     throw new ImportStartError(
-      'sheet',
       code === 'ENOENT'
         ? 'That spreadsheet could not be found.'
         : 'That spreadsheet could not be read.'
     );
   }
 
-  const skips: SheetSkip[] = [];
   try {
-    const rows = await readSheet(bytes, sheetPath, (skip) => {
-      skips.push(skip);
-    });
-    return { rows, skips, hash: sheetHashOf(bytes) };
+    const rows = await readSheet(bytes, sheetPath);
+    return { rows, hash: sheetHashOf(bytes) };
   } catch (error) {
     throw new ImportStartError(
-      'sheet',
       error instanceof Error && error.message !== ''
         ? error.message
         : 'That spreadsheet could not be read.'
@@ -804,11 +754,11 @@ const KEY_SEPARATOR = '\0';
 const filmKey = (title: string, year: number | null): string =>
   [titleKey(title), String(year ?? '')].join(KEY_SEPARATOR);
 
-/** A title as the log names it: with its year when the row has one. */
+/** A title as a Problem names it: with its year when the row has one. */
 const titleWithYear = (title: string, year: number | null): string =>
   year === null ? title : `${title} (${year})`;
 
-/** An episode as the console names it: `Harbor & Vine · S01E03`. */
+/** An episode as the run names it: `Harbor & Vine · S01E03`. */
 const episodeLabel = (title: string, { season, episode }: ShowEpisode) =>
   `${title} · ${spellEpisodeTag(season, episode)}`;
 
@@ -891,21 +841,10 @@ interface ShowMatch {
    * series on it when it creates one, so _Resolve_ joins it.
    */
   unplaced: ImportProblem | null;
-  /**
-   * What the held series' **Sheet fills** took this run, as its `✓ Updated`
-   * line names them once its files are taken too.
-   */
-  filled: string[];
 }
 
-/**
- * The **Genre pool** by lower-cased name, and the unknown names already
- * warned of — one per run, shared by the fills and the imports.
- */
-interface GenreReader {
-  pool: Map<string, string>;
-  warned: Set<string>;
-}
+/** The **Genre pool** by lower-cased name, read once per run. */
+type GenrePool = ReadonlyMap<string, string>;
 
 /**
  * A `differs` **Problem**'s held title and the sheet's side of each of its
@@ -916,29 +855,9 @@ export interface Differing extends HeldTitle {
   proposed: SheetFill;
 }
 
-/**
- * The files a held title takes, as its `✓ Updated` line names them, in
- * order.
- */
-const TAKEN_ORDER = [
-  'poster',
-  'backdrop',
-  'season posters',
-  'stills',
-  'subtitles',
-] as const;
-
-/** One of the files a held title takes, as its `✓ Updated` line names it. */
-type TakenFile = (typeof TAKEN_ORDER)[number];
-
-/** The fields a fill names on its `✓ Updated` line, in the sheet's order. */
-const filledNames = (fill: SheetFill): string[] => [
-  ...SHEET_FIELDS.filter((field) => fill[field] !== undefined),
-  ...FILL_ONLY_FIELDS.filter((field) => fill[field] !== undefined),
-  ...(fill.watched === true ? ['watched'] : []),
-  ...(fill.inProgress === true ? ['in progress'] : []),
-  ...(fill.favorite === true ? ['favorite'] : []),
-];
+/** Whether a fill writes anything. */
+const fillsAny = (fill: SheetFill): boolean =>
+  Object.values(fill).some((value) => value !== undefined && value !== false);
 
 /**
  * A film or show a run will import, and the **Library folder** it was found
@@ -1093,7 +1012,7 @@ function addFoldersUnder(
 export interface ImporterDeps {
   /** The library a run reads what it holds from and adds to. */
   storage: LibraryStorage;
-  /** The media domain a copy-mode import copies and reserves folders through. */
+  /** The media domain an import copies art and reserves folders through. */
   media: Media;
   /** Playback: a found video's runtime, and whether a held video is there. */
   playback: Playback;
@@ -1105,13 +1024,13 @@ export interface ImporterDeps {
   librarySheet: Pick<LibrarySheet, 'hold' | 'release' | 'flush'>;
   /**
    * The **Layout fill** a **Folder scan** runs after each title it imports
-   * or fills, its lines the run's own.
+   * or fills.
    */
   layoutFill: LayoutFill;
   /**
    * The **Frame fill** a **Folder scan** starts for each show it imports or
-   * joins, right after its Layout fill, without waiting: no run line is
-   * written for it, and a sheet **Import** starts none.
+   * joins, right after its Layout fill, without waiting; a sheet **Import**
+   * starts none.
    */
   frameFill: FrameFill;
 }
@@ -1133,24 +1052,20 @@ export interface ImporterDeps {
  * makes cancel-then-restart harmless — but it takes its row's **Sheet
  * fills** during the run and files its **Sheet differences** as one `differs`
  * **Problem**. On a **Folder scan** it also takes the files its folder holds
- * that it lacks (`fillHeldFiles`), and its one `✓ Updated` line names those
- * and its Sheet fills; a held series that took any is not logged _Already in
- * library_.
+ * that it lacks (`fillHeldFiles`).
  *
- * Both runs log every skip the **Sheet reader** reports (a titleless row, an
- * **Unread cell**, a duplicate row) as one Warning line by `skipLine`. A
- * Folder scan's Meta sheet that doesn't read is scanned without, and left as
- * it is.
+ * A Folder scan's Meta sheet that doesn't read is scanned without, and left
+ * as it is.
  *
  * The **Export round trip** (log 61): an upload into a Library folder never
  * scanned places that folder by its own **Library sheet** first, through the
  * Folder scan's one per-folder step (`placeFolder`), so the uploaded rows
  * meet its titles as held ones and an older Export never erases the newer
- * sheet; still one run, one complete line, one review. A row meets its
+ * sheet; still one run, one review. A row meets its
  * folder by **Folder key** folded (`sameFolderKey`), so a folder a Mac named
  * in NFD matches a row typed in NFC, and its path cells reach that folder's
- * files under the name on disk. Each **Doubled place** the walk finds is one
- * **Layout warning** line, and the scan imports the file read. A row's
+ * files under the name on disk. Of each **Doubled place** the walk finds, the
+ * scan imports the file read. A row's
  * **Path cells** fill what its folder's own read left empty
  * (`pathCellFills`), each file looked for first in the matched Title folder,
  * then under the run's **Sheet root** (`sheetRootOf`), so an Export's sheet
@@ -1158,22 +1073,21 @@ export interface ImporterDeps {
  * Export folder, which is only read.
  *
  * Each match is imported by the **Movie form**'s own sequence: reserve the
- * **Movie folder**, copy in the video, the poster, the backdrop and each
- * subtitle, derive the runtime, `addMovie` with `tmdbId` null. A match whose
+ * **Movie folder**, link the video where it lies, copy in the poster, the
+ * backdrop and each subtitle, derive the runtime, `addMovie` with `tmdbId`
+ * null. A match whose
  * import throws has its folder taken back and is filed as `failed`; one whose
  * row leaves it in no genre imports and is filed as the soft `missing-meta`.
  * The originals under the Library folders are never written to.
  *
  * **Problems are data.** The rows the matcher could not settle and the
  * folders no row claimed are on the snapshot before the first copy starts,
- * `failed` and `missing-meta` as the loop reaches them, and the complete line
- * counts them all. `dismiss` takes one off — the **Review step**'s _Skip_.
+ * `failed` and `missing-meta` as the loop reaches them. `dismiss` takes one
+ * off — the **Review step**'s _Skip_.
  * What the run knew when it filed each one — the row, the folders — is kept
  * beside the snapshot for `problem`, the **Problem detail** _Resolve_ opens
  * the form on; `resolve` is that form's _Save & continue_. A **Found file**
- * video under a listed Library folder is placed by the run's **Import mode**
- * (linked where it lies in a Link run, copied in a Copy run); a picked file
- * is copied.
+ * video is linked where it lies; a picked file is copied.
  *
  * `cancel` aborts the copy in flight through the signal every copy is handed,
  * which makes the match it was in a match that failed: the folder goes the
@@ -1304,7 +1218,6 @@ export function createImporter({
   const filedBy = new WeakMap<ImportRun, FiledProblems>();
   const filedOf = (current: ImportRun): FiledProblems => {
     const filed = filedBy.get(current) ?? {
-      mode: current.mode,
       sheetRoot: null,
       problems: current.problems,
       sources: {},
@@ -1322,7 +1235,7 @@ export function createImporter({
       return run;
     }
     const current: ImportRun = {
-      ...freshRun('folders', false, filed.mode),
+      ...freshRun(),
       phase: 'review',
       problems: filed.problems,
     };
@@ -1341,9 +1254,7 @@ export function createImporter({
 
   /** A copy of the run, so a caller can never reach into the live one. */
   const snapshot = (): ImportRun | null =>
-    run === null
-      ? null
-      : { ...run, log: [...run.log], problems: [...run.problems] };
+    run === null ? null : { ...run, problems: [...run.problems] };
 
   /**
    * Refuse with {@link ImportPathError} a Resolve's found file lying where
@@ -1415,87 +1326,28 @@ export function createImporter({
     return true;
   };
 
-  /** Write one **Log line** onto a run, dropping the oldest past the cap. */
-  const log = (current: ImportRun, text: string, kind: LogKind): void => {
-    current.log.push({ text, kind });
-    if (current.log.length > LOG_CAP) {
-      current.log.splice(0, current.log.length - LOG_CAP);
-    }
-  };
-
-  /**
-   * The **Layout fill** run over one title a scan imported or filled: each
-   * file it writes one `↓` line, a folder it can't write one Warning line.
-   */
-  const fillTitleFolder = async (
-    current: ImportRun,
-    titleId: string
-  ): Promise<void> => {
-    const { lines } = await layoutFill.fill(titleId);
-    for (const line of lines) {
-      log(current, line.text, line.kind);
-    }
-  };
-
-  /**
-   * A placed title's `success` line, worded by the run's **Import mode** —
-   * `✓ Linked` under `link`, `✓ Imported` under `copy` — the name in the
-   * same column either way.
-   */
-  const logPlaced = (current: ImportRun, label: string): void => {
-    log(
-      current,
-      current.mode === 'link'
-        ? `✓ Linked     ${label}`
-        : `✓ Imported   ${label}`,
-      'success'
-    );
-  };
-
   /**
    * The genres a row names that the **Genre pool** knows, in the pool's own
-   * spelling; a genre it does not know is dropped and the row still imports,
-   * with one **Warning line** per unknown name across the run — the same
-   * misspelling on every row is one thing to fix, not a thousand lines.
+   * spelling; a genre it does not know is dropped and the row still imports.
    */
-  const knownGenres = (
-    names: string[],
-    { pool, warned }: GenreReader,
-    current: ImportRun
-  ): string[] =>
-    names.flatMap((name) => {
-      const known = pool.get(name.toLowerCase());
-      if (known !== undefined) {
-        return [known];
-      }
-      if (!warned.has(name.toLowerCase())) {
-        warned.add(name.toLowerCase());
-        log(current, `⚠ Unknown genre "${name}", dropped`, 'warning');
-      }
-      return [];
-    });
+  const knownGenres = (names: string[], pool: GenrePool): string[] =>
+    names.flatMap((name) => pool.get(name.toLowerCase()) ?? []);
 
-  /** The **Genre pool** read for one run, nothing warned of yet. */
-  const genreReader = (): GenreReader => ({
-    pool: new Map(
+  /** The **Genre pool** read for one run. */
+  const genrePool = (): GenrePool =>
+    new Map(
       storage
         .listGenrePool()
         .map((genre) => [genre.name.toLowerCase(), genre.name])
-    ),
-    warned: new Set<string>(),
-  });
+    );
 
   /**
    * The row as a held title is planned against: its genres read onto the
-   * **Genre pool**, an unknown one dropped and warned of once.
+   * **Genre pool**, an unknown one dropped.
    */
-  const pooledRow = (
-    row: SheetRow,
-    genres: GenreReader,
-    current: ImportRun
-  ): SheetRow => ({
+  const pooledRow = (row: SheetRow, genres: GenrePool): SheetRow => ({
     ...row,
-    genres: knownGenres(row.genres, genres, current),
+    genres: knownGenres(row.genres, genres),
   });
 
   /**
@@ -1573,14 +1425,13 @@ export function createImporter({
    * A held series' Episode rows' **Sheet fills**: each row's Watched marking
    * the held episode it names by season and number, when that one is
    * unwatched, and its In progress giving that one the **Sheet resume
-   * point** on the same terms. Answers the `SxxEyy` of each episode marked.
+   * point** on the same terms.
    */
-  const fillHeldEpisodes = (seriesId: string, rows: SheetRow[]): string[] => {
+  const fillHeldEpisodes = (seriesId: string, rows: SheetRow[]): void => {
     const detail = storage.getSeriesDetail(seriesId);
     if (detail === null) {
-      return [];
+      return;
     }
-    const marked: string[] = [];
     for (const row of rows) {
       const episode = detail.seasons
         .flatMap((season) => season.episodes)
@@ -1592,63 +1443,26 @@ export function createImporter({
       }
       if (marksWatched(episode.status, row)) {
         storage.setEpisodeWatched(episode.id, true);
-        marked.push(
-          `${spellEpisodeTag(episode.season, episode.number)} watched`
-        );
       }
       if (marksResumePoint(episode.status, row)) {
         storage.setEpisodeResumePoint(episode.id, SHEET_RESUME_POINT_SECONDS);
-        marked.push(
-          `${spellEpisodeTag(episode.season, episode.number)} in progress`
-        );
       }
     }
-    return marked;
-  };
-
-  /** The **Already in library** line: a held title the run added nothing to. */
-  const logAlreadyHeld = (current: ImportRun, row: SheetRow): void => {
-    log(
-      current,
-      `· Already in library ${titleWithYear(row.title, row.year)}`,
-      'info'
-    );
-  };
-
-  /**
-   * A held title's `✓ Updated` line, naming what a write took (its **Sheet
-   * fills**, or the `video` a **Found again** film took); nothing written
-   * when it took nothing. Answers whether it took any.
-   */
-  const logUpdated = (
-    current: ImportRun,
-    { title, year }: Pick<SheetRow, 'title' | 'year'>,
-    names: readonly string[]
-  ): boolean => {
-    if (names.length === 0) {
-      return false;
-    }
-    log(
-      current,
-      `✓ Updated    ${titleWithYear(title, year)} — ${names.join(', ')}`,
-      'success'
-    );
-    return true;
   };
 
   /**
    * A held title's **Sheet fills** written during the run, through
    * {@link writeSheetFill} — never a field raised as a difference, which is
-   * filed instead, and never its title. Answers the names its `✓ Updated`
-   * line gives what it took.
+   * filed instead, and never its title. Answers whether the title itself took
+   * any.
    */
-  const writeHeldFill = (
+  const fillHeld = (
     current: ImportRun,
     held: HeldTitle,
     row: SheetRow,
-    genres: GenreReader,
+    genres: GenrePool,
     episodeRows: SheetRow[] = []
-  ): string[] => {
+  ): boolean => {
     const movie = held.kind === 'movie' ? storage.getMovie(held.id) : null;
     const series = held.kind === 'series' ? storage.getSeries(held.id) : null;
     const values =
@@ -1658,9 +1472,9 @@ export function createImporter({
           ? heldSeriesValues(series)
           : null;
     if (values === null) {
-      return [];
+      return false;
     }
-    const pooled = pooledRow(row, genres, current);
+    const pooled = pooledRow(row, genres);
     const { fill, differences, proposed } = planSheetFields(
       values,
       pooled,
@@ -1668,47 +1482,11 @@ export function createImporter({
     );
     fileDiffers(current, pooled, { ...held, proposed }, differences);
     writeSheetFill(held, fill);
-    const episodes =
-      held.kind === 'series' ? fillHeldEpisodes(held.id, episodeRows) : [];
-    return [...filledNames(fill), ...episodes];
+    if (held.kind === 'series') {
+      fillHeldEpisodes(held.id, episodeRows);
+    }
+    return fillsAny(fill);
   };
-
-  /**
-   * {@link writeHeldFill}, and its `✓ Updated` line: what took nothing is
-   * **Already in library** once the caller knows nothing else was added
-   * either. Answers whether it took any.
-   */
-  const fillHeld = (
-    current: ImportRun,
-    held: HeldTitle,
-    row: SheetRow,
-    genres: GenreReader,
-    episodeRows: SheetRow[] = []
-  ): boolean =>
-    logUpdated(
-      current,
-      row,
-      writeHeldFill(current, held, row, genres, episodeRows)
-    );
-
-  /**
-   * The importer's one decision between link and copy, by the **Placed
-   * video** rule: under the **Import mode** `link`, the **Linked video** where
-   * it lies in its **Library folder**; under `copy`, the file copied `into`
-   * managed storage. Everything a run imports beside the video is copied
-   * either way.
-   */
-  const placeVideo = async (
-    current: ImportRun,
-    libraryFolder: StoredLibraryFolder,
-    file: string,
-    into: string,
-    signal: AbortSignal
-  ): Promise<StoredVideo> =>
-    placeFoundVideo([libraryFolder], file, current.mode) ?? {
-      videoPath: await media.copyIn(into, file, signal),
-      videoFolderId: null,
-    };
 
   /**
    * Import one match by the form's own sequence. Answers the movie added, or
@@ -1721,20 +1499,14 @@ export function createImporter({
   const importMatch = async (
     { row, folder: scan }: Match,
     named: boolean,
-    genreNames: GenreReader,
+    genreNames: GenrePool,
     current: ImportRun,
     signal: AbortSignal,
     libraryFolder: StoredLibraryFolder
   ): Promise<Movie | null> => {
     const folder = media.reserveFolder(row.title, row.year);
     try {
-      const video = await placeVideo(
-        current,
-        libraryFolder,
-        scan.videos[0],
-        folder,
-        signal
-      );
+      const video = linkedIn(libraryFolder, scan.videos[0]);
       const posterPath =
         scan.poster === null
           ? undefined
@@ -1757,7 +1529,7 @@ export function createImporter({
       const facts = derivedVideoFacts(playback, video);
       const runtime = facts.runtimeMinutes ?? row.runtime;
       const videoQuality = facts.videoQuality ?? row.videoQuality;
-      const genres = knownGenres(row.genres, genreNames, current);
+      const genres = knownGenres(row.genres, genreNames);
 
       const movie: NewMovie = {
         title: row.title,
@@ -1826,26 +1598,18 @@ export function createImporter({
   };
 
   /**
-   * A held film's art copy: a copy that fails is one **Warning line**, never
-   * a Problem, and the run goes on; a cancel copies nothing more.
+   * A held film's art copy: a copy that fails is passed over, never a
+   * Problem, and the run goes on; a cancel copies nothing more.
    */
   const heldArtCopy =
-    (current: ImportRun, title: string, signal: AbortSignal): ArtCopy =>
+    (signal: AbortSignal): ArtCopy =>
     async (into, file) => {
       if (file === null || signal.aborted) {
         return undefined;
       }
       try {
         return await media.copyIn(into, file, signal);
-      } catch (error) {
-        if (!signal.aborted) {
-          const reason = error instanceof Error ? error.message : String(error);
-          log(
-            current,
-            `⚠ ${title}: couldn't copy ${basename(file)}: ${reason}`,
-            'warning'
-          );
-        }
+      } catch {
         return undefined;
       }
     };
@@ -1868,8 +1632,7 @@ export function createImporter({
 
   /**
    * One empty place filled: when the title `has` nothing there, `file` copied
-   * `into` by `copy` and, when it copied, its path written. Answers whether
-   * it took anything.
+   * `into` by `copy` and, when it copied, its path written.
    */
   const fillEmpty = async (
     has: string | null,
@@ -1877,21 +1640,19 @@ export function createImporter({
     file: string | null,
     copy: ArtCopy,
     write: (path: string) => void
-  ): Promise<boolean> => {
+  ): Promise<void> => {
     if (has !== null) {
-      return false;
+      return;
     }
     const path = await copy(into, file);
-    if (path === undefined) {
-      return false;
+    if (path !== undefined) {
+      write(path);
     }
-    write(path);
-    return true;
   };
 
   /**
    * The tracks of `found` that `held` lacks (`lackingTracks`), copied `into`
-   * by `copy` and, when any copied, written. Answers whether it took any.
+   * by `copy` and, when any copied, written.
    */
   const takeTracks = async (
     held: readonly { language: string }[],
@@ -1899,13 +1660,11 @@ export function createImporter({
     into: string,
     copy: ArtCopy,
     write: (tracks: NewSubtitle[]) => void
-  ): Promise<boolean> => {
+  ): Promise<void> => {
     const tracks = await copyTracks(into, lackingTracks(held, found), copy);
-    if (tracks.length === 0) {
-      return false;
+    if (tracks.length > 0) {
+      write(tracks);
     }
-    write(tracks);
-    return true;
   };
 
   /**
@@ -1918,176 +1677,114 @@ export function createImporter({
    * that scan. A film, and each held episode, takes each track of a language
    * it holds none of, so a track the **Layout fill** wrote out is never read
    * back as a second copy.
-   *
-   * Answers what the title took, as its `✓ Updated` line names it: `poster`,
-   * `backdrop`, `season posters`, `stills`, `subtitles`.
    */
   const fillHeldFiles = async (
     held: HeldFiles,
     into: string,
     copyArt: ArtCopy
-  ): Promise<TakenFile[]> => {
-    const taken = new Set<TakenFile>();
+  ): Promise<void> => {
     if (held.kind === 'movie') {
       const movie = storage.getMovie(held.id);
       if (movie === null) {
-        return [];
+        return;
       }
       const { scan } = held;
-      if (
-        await fillEmpty(movie.posterPath, into, scan.poster, copyArt, (path) =>
-          storage.enrichMovie(held.id, { posterPath: path })
-        )
-      ) {
-        taken.add('poster');
-      }
-      if (
-        await fillEmpty(
-          movie.backdropPath,
-          into,
-          scan.backdrop,
-          copyArt,
-          (path) => storage.enrichMovie(held.id, { backdropPath: path })
-        )
-      ) {
-        taken.add('backdrop');
-      }
-      if (
-        await takeTracks(
-          movie.subtitles,
-          scan.subtitles,
-          into,
-          copyArt,
-          (tracks) => storage.addMovieSubtitles(held.id, tracks)
-        )
-      ) {
-        taken.add('subtitles');
-      }
-      return TAKEN_ORDER.filter((name) => taken.has(name));
+      await fillEmpty(movie.posterPath, into, scan.poster, copyArt, (path) =>
+        storage.enrichMovie(held.id, { posterPath: path })
+      );
+      await fillEmpty(
+        movie.backdropPath,
+        into,
+        scan.backdrop,
+        copyArt,
+        (path) => storage.enrichMovie(held.id, { backdropPath: path })
+      );
+      await takeTracks(
+        movie.subtitles,
+        scan.subtitles,
+        into,
+        copyArt,
+        (tracks) => storage.addMovieSubtitles(held.id, tracks)
+      );
+      return;
     }
     const { show } = held;
     const detail = storage.getSeriesDetail(held.id);
     if (detail === null) {
-      return [];
+      return;
     }
     const { series, seasons } = detail;
-    if (
-      await fillEmpty(series.posterPath, into, show.poster, copyArt, (path) =>
-        storage.enrichSeries(series.id, { posterPath: path })
-      )
-    ) {
-      taken.add('poster');
-    }
-    if (
-      await fillEmpty(
-        series.backdropPath,
-        into,
-        show.backdrop,
-        copyArt,
-        (path) => storage.enrichSeries(series.id, { backdropPath: path })
-      )
-    ) {
-      taken.add('backdrop');
-    }
+    await fillEmpty(series.posterPath, into, show.poster, copyArt, (path) =>
+      storage.enrichSeries(series.id, { posterPath: path })
+    );
+    await fillEmpty(series.backdropPath, into, show.backdrop, copyArt, (path) =>
+      storage.enrichSeries(series.id, { backdropPath: path })
+    );
     for (const season of seasons) {
       const seasonFolder = media.seasonFolder(into, season.number);
-      if (
-        await fillEmpty(
-          season.posterPath,
-          seasonFolder,
-          scannedSeasonPoster(show, season.number),
-          copyArt,
-          (path) => storage.setSeasonPoster(series.id, season.number, path)
-        )
-      ) {
-        taken.add('season posters');
-      }
+      await fillEmpty(
+        season.posterPath,
+        seasonFolder,
+        scannedSeasonPoster(show, season.number),
+        copyArt,
+        (path) => storage.setSeasonPoster(series.id, season.number, path)
+      );
       for (const episode of season.episodes) {
-        if (
-          await fillEmpty(
-            episode.stillPath,
-            seasonFolder,
-            scannedStill(show, episode.season, episode.number),
-            copyArt,
-            (path) =>
-              storage.enrichEpisode(episode.id, {
-                stillPath: path,
-                stillSource: 'picked',
-              })
-          )
-        ) {
-          taken.add('stills');
-        }
-        if (
-          await takeTracks(
-            episode.subtitles,
-            scannedTracks(show, episode.season, episode.number),
-            seasonFolder,
-            copyArt,
-            (tracks) => storage.addEpisodeSubtitles(episode.id, tracks)
-          )
-        ) {
-          taken.add('subtitles');
-        }
+        await fillEmpty(
+          episode.stillPath,
+          seasonFolder,
+          scannedStill(show, episode.season, episode.number),
+          copyArt,
+          (path) =>
+            storage.enrichEpisode(episode.id, {
+              stillPath: path,
+              stillSource: 'picked',
+            })
+        );
+        await takeTracks(
+          episode.subtitles,
+          scannedTracks(show, episode.season, episode.number),
+          seasonFolder,
+          copyArt,
+          (tracks) => storage.addEpisodeSubtitles(episode.id, tracks)
+        );
       }
-    }
-    return TAKEN_ORDER.filter((name) => taken.has(name));
-  };
-
-  /**
-   * A held show's `✓ Updated` line, naming its **Sheet fills** and the files
-   * it `took`; **Already in library** when it took nothing and the run copies
-   * none of its episodes.
-   */
-  const logHeldShow = (
-    current: ImportRun,
-    match: ShowMatch,
-    took: readonly string[]
-  ): void => {
-    if (
-      !logUpdated(current, match.row, [...match.filled, ...took]) &&
-      match.episodes.length === 0
-    ) {
-      logAlreadyHeld(current, match.row);
     }
   };
 
   /**
    * Import one matched show as a **Series**: one **Series folder** reserved
-   * from the row's title and year, every episode copied under its
-   * `season-NN/`, its runtime derived after the copy. Each episode is one item
-   * on the bar — the current item and its `success` line read `Show · SnnEnn`
-   * — and is written as it lands, so a cancel keeps the episodes already
-   * copied, as it keeps the films. The series is written with its first
+   * from the row's title and year, every episode linked where it lies and its
+   * runtime derived. Each episode is one item on the bar — the current item
+   * reads `Show · SnnEnn` — and is written as it lands, so a cancel keeps the
+   * episodes already in, as it keeps the films. The series is written with its first
    * episode, from the row: title, year, genres, synopsis, rating, cast, TMDB
    * id, TMDB rating and heart, its _Director_ the creator. Each episode takes
    * its Episode row's Watched (an `In progress` one starts unwatched). An
-   * episode whose copy fails is remembered and the show goes on, and the
+   * episode that fails is remembered and the show goes on, and the
    * show's failures are one `failed` Problem titled with it — the count and
    * the first error, its detail the failed episodes, naming the series when
    * one is held; a show that ends with no episode leaves no folder behind,
    * and one with none to import reserves none. Each episode's subtitles are
-   * copied in beside its video; a subtitle that begins with no episode's stem
-   * is a **Warning line**. The show's art is copied in whatever the **Import
-   * mode**: a new series' **Poster** and **Backdrop** with it, each **Season
+   * copied in under its `season-NN/`; one that begins with no episode's stem
+   * is passed over. The show's art is copied in: a new series' **Poster** and
+   * **Backdrop** with it, each **Season
    * poster** once its season holds an episode, each **Still** on its episode
    * as a picked one. An art copy that fails is filed on the show's one
    * `failed` Problem. A show already listed as `failed` is not listed again.
    *
    * A show **Already in library** joins the series it matched: only its
-   * `episodes` — those with no held `(season, episode)` — are copied, into
-   * the Series folder the held episodes already live in. Once the run's new
+   * `episodes` — those with no held `(season, episode)` — are added, their
+   * tracks and Stills into the Series folder it already has. Once the run's new
    * episodes are in, its empty art is filled from the scan and each held
    * episode takes the tracks of languages it lacks (`fillHeldFiles`), so a
    * season this run adds takes its **Season poster**; nothing is replaced.
-   * What it took is named on its `✓ Updated` line; it is _Already in
-   * library_ only when it took nothing and copies nothing.
    *
    * Answers the series' id, or `null` when nothing was made or held.
    */
   const importShow = async (
     match: ShowMatch,
-    genreNames: GenreReader,
+    genreNames: GenrePool,
     current: ImportRun,
     signal: AbortSignal,
     libraryFolder: StoredLibraryFolder
@@ -2100,14 +1797,7 @@ export function createImporter({
     if (held !== null) {
       storage.setSourceFolder(held.series.id, libraryFolder.id, sourceFolder);
     }
-    for (const stray of show.straySubtitles) {
-      log(
-        current,
-        `⚠ ${row.title}: ${basename(stray)} matches no episode, skipped`,
-        'warning'
-      );
-    }
-    // Every episode whose copy threw, filed as the show's one `failed` row.
+    // Every episode that threw, filed as the show's one `failed` row.
     const failures: { video: string; reason: string }[] = [];
     // Every piece of art whose copy threw, filed on that same row.
     const artFailures: { file: string; reason: string }[] = [];
@@ -2136,11 +1826,8 @@ export function createImporter({
     };
 
     // A held series with no Series folder takes no files, so with nothing new
-    // to copy it takes only what its Sheet fills gave it.
+    // to add it takes only what its Sheet fills gave it.
     if (episodes.length === 0 && (held === null || held.folder === null)) {
-      if (held !== null) {
-        logHeldShow(current, match, []);
-      }
       return held?.series.id ?? null;
     }
     const folder = held?.folder ?? media.reserveFolder(row.title, row.year);
@@ -2154,13 +1841,7 @@ export function createImporter({
       watching?.reading(libraryFolder, dirname(episode.video));
       try {
         const into = media.seasonFolder(folder, episode.season);
-        const video = await placeVideo(
-          current,
-          libraryFolder,
-          episode.video,
-          into,
-          signal
-        );
+        const video = linkedIn(libraryFolder, episode.video);
         const subtitles: NewSubtitle[] = [];
         for (const track of episode.subtitles) {
           subtitles.push({
@@ -2186,7 +1867,7 @@ export function createImporter({
         const airDate = sheetEpisode?.airDate ?? null;
 
         if (series === null) {
-          const genres = knownGenres(row.genres, genreNames, current);
+          const genres = knownGenres(row.genres, genreNames);
           const posterPath = await copyArt(folder, show.poster);
           const backdropPath = await copyArt(folder, show.backdrop);
           const input: NewSeries = {
@@ -2238,7 +1919,6 @@ export function createImporter({
             storage.setSeasonPoster(series.id, episode.season, seasonPoster);
           }
         }
-        logPlaced(current, label);
       } catch (error) {
         if (signal.aborted) {
           break;
@@ -2258,9 +1938,8 @@ export function createImporter({
     // A held series' files are taken once the run's new episodes are in, so
     // a season this run adds takes its Season poster on this scan.
     if (held !== null && held.folder !== null && !signal.aborted) {
-      let taken: TakenFile[] = [];
       try {
-        taken = await fillHeldFiles(
+        await fillHeldFiles(
           { kind: 'series', id: held.series.id, show },
           held.folder,
           copyArt
@@ -2269,9 +1948,6 @@ export function createImporter({
         if (!signal.aborted) {
           throw error;
         }
-      }
-      if (!signal.aborted) {
-        logHeldShow(current, match, taken);
       }
     }
 
@@ -2342,20 +2018,6 @@ export function createImporter({
   };
 
   /**
-   * The two **Warning lines** that never block: subtitles and posters are
-   * optional on the form this run shares its save with, so their absence is
-   * noted under the imported line rather than held against the match.
-   */
-  const warnOfMissingFiles = (current: ImportRun, { row, folder }: Match) => {
-    if (folder.subtitles.length === 0) {
-      log(current, `⚠ ${row.title}: no subtitle track found`, 'warning');
-    }
-    if (folder.poster === null) {
-      log(current, `⚠ ${row.title}: no poster found`, 'warning');
-    }
-  };
-
-  /**
    * The folder a held title's files live in (its recorded **Media folder**,
    * opened; a series' **Series folder**), or `null` when none is recorded or
    * it is not there.
@@ -2391,7 +2053,6 @@ export function createImporter({
                 !held.tags.has(spellEpisodeTag(episode.season, episode.episode))
             ),
       unplaced: null,
-      filled: [],
     };
   };
 
@@ -2564,7 +2225,7 @@ export function createImporter({
     const added = await importMatch(
       { row, folder: scan },
       named,
-      genreReader(),
+      genrePool(),
       current,
       stopPresses.signal,
       libraryFolder
@@ -2584,13 +2245,10 @@ export function createImporter({
 
   /**
    * The **Import phase** both runs end in: the placed titles imported by
-   * {@link importTitles}, and the completion line — `✓ Import complete` for
-   * a sheet, `✓ Scan complete` for a **Folder scan**. `earlier` are the
-   * titles a sheet run already imported from its folders' own sheets. A cancel
-   * stops it where it is, and the run never reaches review. Before the
-   * completion line, the **Missing check** over the folders it `read`, so the
-   * line's count of those needing attention includes each `missing` film and
-   * show. Reaching review records every folder the walk `read` that its last
+   * {@link importTitles}, then the **Missing check** over the folders it
+   * `read`. `earlier` are the titles a sheet run already imported from its
+   * folders' own sheets. A cancel stops it where it is, and the run never
+   * reaches review. Reaching review records every folder the walk `read` that its last
    * title did not, one whose sheet raised a `differs`; a watched run leaves
    * that to its watcher ({@link ScanEnd.recordDiffering}). A watched run then
    * lets go of every sheet but those of a `differs`; any other holds them
@@ -2603,7 +2261,7 @@ export function createImporter({
     read: StoredLibraryFolder[],
     verb: 'Import' | 'Scan',
     signal: AbortSignal,
-    genres: GenreReader,
+    genres: GenrePool,
     earlier: readonly TitleReference[] = []
   ): Promise<void> => {
     const imported = await importTitles(
@@ -2620,11 +2278,6 @@ export function createImporter({
 
     checkMissing(current, missing, read);
     current.currentItem = '';
-    log(
-      current,
-      `✓ ${verb} complete: ${count(earlier.length + imported.length)} imported, ${count(current.problems.length)} need attention.`,
-      'success'
-    );
     const watch = watching;
     const differing: { id: string; hash: string | undefined }[] = [];
     for (const { id } of read.filter((folder) => !recorded.has(folder.id))) {
@@ -2727,9 +2380,9 @@ export function createImporter({
    * The **Missing check**: each film still in the run's `missing` map (a
    * film **Found again** has come off it) whose recorded **Library folder**
    * the run `read`, its video asked of playback again after the imports. A
-   * `missing` answer files one `missing` Problem and one **Warning line**.
+   * `missing` answer files one `missing` Problem.
    * Then each held show of a folder the run `read`: its episodes whose videos
-   * answer `missing` fold into one Problem and one Warning line per show.
+   * answer `missing` fold into one Problem per show.
    * A listed title's own Title folder, turned away by the walk because only
    * its art is left, is not listed again under `off-layout`: a gone title
    * appears once.
@@ -2765,7 +2418,7 @@ export function createImporter({
   /**
    * The **Missing check**'s films: each still in `missing` whose recorded
    * **Library folder** is in `readPaths` and whose video playback answers
-   * `missing` files one `missing` Problem and one **Warning line**, in place
+   * `missing` files one `missing` Problem, in place
    * of its own folder's `off-layout` one.
    */
   const checkMissingFilms = (
@@ -2797,18 +2450,13 @@ export function createImporter({
         },
         { row: null, folder: null, candidates: [] }
       );
-      log(
-        current,
-        `⚠ ${spellFolderKey(movie.title, movie.year)} is missing its video`,
-        'warning'
-      );
     }
   };
 
   /**
    * The **Missing check**'s shows: each held show of a folder in
    * `readPaths` with episodes whose videos answer `missing` files one
-   * `missing` Problem and one **Warning line**, however many are gone.
+   * `missing` Problem, however many are gone.
    */
   const checkMissingShows = (
     current: ImportRun,
@@ -2849,11 +2497,6 @@ export function createImporter({
           gone: goneEpisodes.map((episode) => episode.id),
         }
       );
-      log(
-        current,
-        `⚠ ${spellFolderKey(series.title, series.year)} is missing ${gone.length} episode videos`,
-        'warning'
-      );
     }
   };
 
@@ -2870,7 +2513,7 @@ export function createImporter({
     folders: readonly StoredLibraryFolder[],
     verb: 'Import' | 'Scan',
     signal: AbortSignal,
-    genres: GenreReader
+    genres: GenrePool
   ): Promise<TitleReference[] | null> => {
     const { films, shows, foundAgain } = placed;
     // Only new imports count: a held show taking episodes is not one, nor a
@@ -2922,14 +2565,14 @@ export function createImporter({
     { films, shows, foundAgain }: PlacedTitles,
     verb: 'Import' | 'Scan',
     signal: AbortSignal,
-    genres: GenreReader
+    genres: GenrePool
   ): Promise<TitleReference[] | null> => {
     for (const { match, libraryFolder } of foundAgain) {
       await nextTurn();
       current.currentItem = match.movie.title;
       watching?.reading(libraryFolder, dirname(match.video));
       watchingSheet?.title(match.movie.title);
-      await placeFoundAgain(current, match, libraryFolder, signal);
+      placeFoundAgain(match, libraryFolder, signal);
       if (signal.aborted) {
         return null;
       }
@@ -2939,10 +2582,9 @@ export function createImporter({
 
     const imported: TitleReference[] = [];
     for (const { match, libraryFolder } of films) {
-      // A turn of the loop before each title. A Link run awaits nothing for a
+      // A turn of the loop before each title. A run awaits nothing for a
       // title with no art or subtitles, and its runtime is a synchronous
-      // probe, so without it no poll is answered until the run is in review:
-      // the Running step would sit frozen on an empty Activity log.
+      // probe, so without it no poll is answered until the run is in review.
       await nextTurn();
       current.currentItem = match.row.title;
       watching?.reading(libraryFolder, match.folder.dir);
@@ -2961,10 +2603,8 @@ export function createImporter({
       if (added !== null) {
         imported.push({ kind: 'movie', id: added.id });
         watchingSheet?.titleAdded();
-        logPlaced(current, match.row.title);
-        warnOfMissingFiles(current, match);
         if (verb === 'Scan') {
-          await fillTitleFolder(current, added.id);
+          await layoutFill.fill(added.id);
         }
       }
       current.done += 1;
@@ -2989,7 +2629,7 @@ export function createImporter({
         watchingSheet?.titleAdded();
       }
       if (seriesId !== null && verb === 'Scan') {
-        await fillTitleFolder(current, seriesId);
+        await layoutFill.fill(seriesId);
         void frameFill.fill(seriesId);
       }
     }
@@ -3032,11 +2672,10 @@ export function createImporter({
   };
 
   /**
-   * The walk both starts take: one `Scanning   <path>` line per listed
-   * **Library folder**, in the order given, then each folder walked — one that
-   * cannot be reached skipped with a **Warning line**, the run going on over
-   * the others — and the found line. Each folder answers its films and its
-   * shows, so every title is placed against the folder
+   * The walk both starts take: each listed **Library folder** walked in the
+   * order given, one that cannot be reached skipped, the run going on over
+   * the others. Each folder answers its films and its shows, so every title is
+   * placed against the folder
    * it was found under. Beside them, the folders it `read`. `null` once the
    * run was cancelled mid-walk.
    */
@@ -3045,21 +2684,16 @@ export function createImporter({
     folders: StoredLibraryFolder[],
     signal: AbortSignal
   ): Promise<ListedWalk | null> => {
-    for (const folder of folders) {
-      log(current, `Scanning   ${folder.path}`, 'scan');
-    }
     const walked: WalkedFolder[] = [];
     const read: StoredLibraryFolder[] = [];
-    let found = 0;
     let leftOut = 0;
     let videos = 0;
     const sheets = new Map<StoredLibraryFolder, string>();
-    // Every folder the walk went through, by the found line's rule, before
-    // left-out videos come off: `run.found` follows it as the walk goes.
+    // Every folder the walk went through, before left-out videos come off:
+    // `run.found` follows it as the walk goes.
     const walkedFolders = new Set<string>();
     for (const folder of folders) {
       if ((await readableFolder(folder.path)) !== 'readable') {
-        log(current, `⚠ Can't reach ${folder.path}, skipped`, 'warning');
         watching?.skipped(folder);
         continue;
       }
@@ -3077,7 +2711,6 @@ export function createImporter({
             watching?.reading(folder, title.dir);
           },
           (dir) => {
-            log(current, `⚠ Could not read ${dir}, skipped`, 'warning');
             file(
               current,
               problemOf('failed', dir, basename(dir), UNREADABLE_REASON),
@@ -3085,9 +2718,6 @@ export function createImporter({
             );
           }
         );
-        for (const warning of walk.warnings) {
-          log(current, warning, 'warning');
-        }
         for (const off of walk.offLayout) {
           file(
             current,
@@ -3136,8 +2766,6 @@ export function createImporter({
           shows.push(numberShow({ ...title, seasons: kept.scans }));
         }
       }
-      // Titles, not folders: every film and every show, held or new.
-      found += films.length + shows.length;
       walked.push({
         folder,
         films,
@@ -3146,18 +2774,6 @@ export function createImporter({
       });
     }
 
-    log(
-      current,
-      `✓ Found ${count(found)} titles across ${count(walkedFolders.size)} folders. Starting import…`,
-      'success'
-    );
-    if (leftOut > 0) {
-      log(
-        current,
-        `· Left out ${leftOut} ${leftOut === 1 ? 'video' : 'videos'} you deleted earlier`,
-        'info'
-      );
-    }
     watching?.counted(videos);
     watching?.settled(leftOut);
     return { walked, read };
@@ -3221,31 +2837,20 @@ export function createImporter({
   };
 
   /**
-   * Place one film **Found again** by the run's **Import mode** (in Copy,
-   * into its **Media folder**, one reserved and recorded when that is gone),
-   * derive its runtime again, and write only its video columns, then the
-   * `✓ Updated` line naming `video`. A copy that throws leaves no reserved
-   * folder behind and is a **Warning line**; a cancel, nothing.
+   * Link one film **Found again** where it lies, derive its runtime again, and
+   * write only its video columns; once cancelled, nothing. One that can't be
+   * written stays as it was, for the **Missing check** to list.
    */
-  const placeFoundAgain = async (
-    current: ImportRun,
+  const placeFoundAgain = (
     { movie, video: found }: FoundAgain,
     libraryFolder: StoredLibraryFolder,
     signal: AbortSignal
-  ): Promise<void> => {
-    let reserved: string | null = null;
+  ): void => {
+    if (signal.aborted) {
+      return;
+    }
     try {
-      let video = placeFoundVideo([libraryFolder], found, current.mode);
-      if (video === null) {
-        const into =
-          heldFolder('movie', movie.id) ??
-          (reserved = media.reserveFolder(movie.title, movie.year));
-        video = {
-          videoPath: await media.copyIn(into, found, signal),
-          videoFolderId: null,
-        };
-      }
-      signal.throwIfAborted();
+      const video = linkedIn(libraryFolder, found);
       const { runtimeMinutes, videoQuality } = derivedVideoFacts(
         playback,
         video
@@ -3254,21 +2859,9 @@ export function createImporter({
         ...video,
         ...(runtimeMinutes === null ? {} : { runtimeMinutes }),
         ...(videoQuality === null ? {} : { videoQuality }),
-        ...(reserved === null ? {} : { mediaFolder: basename(reserved) }),
       });
-      logUpdated(current, movie, ['video']);
-    } catch (error) {
-      if (reserved !== null) {
-        media.removeFolder(reserved);
-      }
-      if (!signal.aborted) {
-        const reason = error instanceof Error ? error.message : String(error);
-        log(
-          current,
-          `⚠ ${titleWithYear(movie.title, movie.year)}: couldn't copy the video file: ${reason}`,
-          'warning'
-        );
-      }
+    } catch {
+      // The run goes on to the next film.
     }
   };
 
@@ -3304,18 +2897,19 @@ export function createImporter({
   };
 
   /**
-   * A Resolve's Found video in a Link run → the **Linked video** it records,
-   * relative to its listed **Library folder** with forward slashes; `null` in
-   * a Copy run, for a picked file, or for a path under no listed folder.
+   * A Resolve's video as it is recorded: a Found one the **Linked video** it
+   * is in its listed **Library folder**, a picked one the file already stored.
+   * Rejects a Found one under no listed folder, as `refuseUnreadable` does.
    */
-  const linkedVideo = (
-    current: ImportRun,
-    slot: ResolveFile
-  ): StoredVideo | null => {
-    if (!('found' in slot)) {
-      return null;
+  const resolvedVideo = (slot: ResolveFile): StoredVideo => {
+    if ('stored' in slot) {
+      return { videoPath: slot.stored, videoFolderId: null };
     }
-    return placeFoundVideo(storage.libraryFolders(), slot.found, current.mode);
+    const linked = placeFoundVideo(storage.libraryFolders(), slot.found);
+    if (linked === null) {
+      throw new ImportPathError(slot.found);
+    }
+    return linked;
   };
 
   /**
@@ -3340,14 +2934,14 @@ export function createImporter({
 
   /**
    * A **Review step** press on a film the library already holds: its Problem
-   * comes off before any copy, and the film is linked to the folder. One whose
-   * video is missing is **Found again**, and its `missing` Problem comes off
-   * once the video is there; a copy that fails leaves that one listed. A film
+   * comes off, and the film is linked to the folder. One whose video is
+   * missing is **Found again**, and its `missing` Problem comes off once the
+   * video is there. A film
    * a **Sheet row** names (`named`) takes its **Sheet fills**, and its **Sheet
    * differences** are the `differs` Problem the row is `redrawn` as, in its
    * place; otherwise `imported`.
    */
-  const settleHeld = async (
+  const settleHeld = (
     current: ImportRun,
     id: string,
     heldId: string,
@@ -3356,14 +2950,14 @@ export function createImporter({
     named: boolean,
     scan: FilmScan,
     libraryFolder: StoredLibraryFolder
-  ): Promise<ReviewOutcome> => {
+  ): ReviewOutcome => {
     const at = current.problems.findIndex((problem) => problem.id === id);
     takeOff(current, id);
     const again = linkHeld(missing, heldId, libraryFolder, scan);
     const before = current.problems.length;
-    const filled =
-      named &&
-      fillHeld(current, { kind: 'movie', id: heldId }, row, genreReader());
+    if (named) {
+      fillHeld(current, { kind: 'movie', id: heldId }, row, genrePool());
+    }
     const [differs] = current.problems.splice(before, 1);
     if (differs !== undefined) {
       current.problems.splice(at, 0, differs);
@@ -3373,12 +2967,9 @@ export function createImporter({
         ? { kind: 'imported' }
         : { kind: 'redrawn', problem: differs };
     if (again === null) {
-      if (!filled) {
-        logAlreadyHeld(current, row);
-      }
       return outcome;
     }
-    await placeFoundAgain(current, again, libraryFolder, stopPresses.signal);
+    placeFoundAgain(again, libraryFolder, stopPresses.signal);
     const film = storage.getMovie(heldId);
     const listed = current.problems.find(
       (problem) => problem.kind === 'missing' && problem.movieId === heldId
@@ -3397,8 +2988,7 @@ export function createImporter({
    * One folder of a **Review step** press settled under its row: linked when
    * its film is held, else imported. Asked of the library as it is at the
    * press: a film added since the run read it, by hand or by another row, is
-   * held. The disk is asked again too: a **Linked video** no longer there is
-   * `refused`, where a copy would fail on its own.
+   * held. The disk is asked again too: a video no longer there is `refused`.
    */
   const settlePress = async (
     current: ImportRun,
@@ -3409,11 +2999,10 @@ export function createImporter({
     libraryFolder: StoredLibraryFolder
   ): Promise<ReviewOutcome> => {
     const [video] = scan.videos;
-    const linked =
-      video === undefined
-        ? null
-        : placeFoundVideo([libraryFolder], video, current.mode);
-    if (linked !== null && playback.videoFile(linked).kind !== 'file') {
+    if (
+      video !== undefined &&
+      playback.videoFile(linkedIn(libraryFolder, video)).kind !== 'file'
+    ) {
       return { kind: 'refused', error: REFUSAL.gone };
     }
     const filmsByKey = heldFilmsByKey();
@@ -3533,7 +3122,7 @@ export function createImporter({
     current: ImportRun,
     walked: readonly WalkedFolder[],
     sheetPath: string,
-    genres: GenreReader,
+    genres: GenrePool,
     signal: AbortSignal
   ): Promise<OwnSheetPass | null> => {
     const ownSheetFirst: WalkedFolder[] = [];
@@ -3579,8 +3168,8 @@ export function createImporter({
   /**
    * The scans of a sheet run no row names. A show imports anyway, under the
    * title its folder suggests: a `no-row` **Problem** would open a form that
-   * cannot take a series. A held one is only read for new episodes, so nothing
-   * is imported under its folder's name to warn of. A film the library holds
+   * cannot take a series. A held one is only read for new episodes. A film the
+   * library holds
    * is linked to where it was found, and **Found again** when its video is
    * missing, as a film a row names is; any other is a `no-row` Problem.
    * Answers the shows and the films Found again, for the Import phase.
@@ -3602,13 +3191,6 @@ export function createImporter({
       if (show !== undefined) {
         const row = guessedRow(show.name);
         const holder = heldShow(held, seriesByKey, libraryFolder, show, row);
-        if (holder === null) {
-          log(
-            current,
-            `⚠ ${titleWithYear(row.title, row.year)}: not in the spreadsheet, imported under its folder’s name`,
-            'warning'
-          );
-        }
         const unnamed = showMatch(row, show, holder);
         fileUnplaced(current, unnamed);
         shows.push({ match: unnamed, libraryFolder });
@@ -3620,8 +3202,6 @@ export function createImporter({
         const again = linkHeld(missing, heldId, libraryFolder, scan);
         if (again !== null) {
           foundAgain.push({ match: again, libraryFolder });
-        } else {
-          logAlreadyHeld(current, guess);
         }
         continue;
       }
@@ -3651,21 +3231,18 @@ export function createImporter({
    */
   const execute = async (
     current: ImportRun,
-    { rows, skips, hash }: SheetRead,
+    { rows, hash }: SheetRead,
     sheetPath: string,
     folders: StoredLibraryFolder[],
     signal: AbortSignal
   ): Promise<void> => {
-    const genres = genreReader();
+    const genres = genrePool();
 
     const walk = await walkListed(current, folders, signal);
     if (walk === null) {
       return;
     }
     const { walked, read } = walk;
-    for (const skip of skips) {
-      log(current, skipLine(skip), 'warning');
-    }
 
     // An upload that is a folder's own sheet counts as reading it.
     for (const { folder, sheet } of walked) {
@@ -3770,7 +3347,7 @@ export function createImporter({
           joined.episodes = [];
         }
         if (joined.held !== null) {
-          joined.filled = writeHeldFill(
+          fillHeld(
             current,
             { kind: 'series', id: joined.held.series.id },
             match.row,
@@ -3797,17 +3374,7 @@ export function createImporter({
         if (again !== null) {
           foundAgain.push({ match: again, libraryFolder });
         }
-        if (
-          !fillHeld(
-            current,
-            { kind: 'movie', id: heldId },
-            match.row,
-            genres
-          ) &&
-          again === null
-        ) {
-          logAlreadyHeld(current, match.row);
-        }
+        fillHeld(current, { kind: 'movie', id: heldId }, match.row, genres);
         continue;
       }
       // It failed under its folder's own sheet, which filed its one Problem.
@@ -3838,18 +3405,13 @@ export function createImporter({
             ? { kind: 'series', id: heldSeries.series.id }
             : null;
       if (heldTitle !== null) {
-        // No folder found, so nothing else is added to say it took nothing.
-        if (
-          !fillHeld(
-            current,
-            heldTitle,
-            row,
-            genres,
-            episodeRowsOf(rows, row.folder)
-          )
-        ) {
-          logAlreadyHeld(current, row);
-        }
+        fillHeld(
+          current,
+          heldTitle,
+          row,
+          genres,
+          episodeRowsOf(rows, row.folder)
+        );
       } else if (kind !== 'no-video' || !candidates.some(settledFirst)) {
         // A folder with no single video that its own sheet settled has its
         // Problem already.
@@ -3928,29 +3490,20 @@ export function createImporter({
   /**
    * A Library folder's **Library sheet**, read for a **Folder scan**. The walk
    * already held the folder, so the **Library sheet** keeps the values the run
-   * reads until it closes. Each skip the reader reports is a **Warning line**
-   * by `skipLine`, as an upload logs it; a sheet that cannot be read is one
-   * too: the folder is scanned by its layout alone and the sheet left as it is.
-   * The hash of one that reads is kept for the folder's stamp.
+   * reads until it closes. One that cannot be read has no rows: the folder is
+   * scanned by its layout alone and the sheet left as it is. The hash of one
+   * that reads is kept for the folder's stamp.
    */
   const readMetaSheet = async (
-    current: ImportRun,
     folderId: string,
     sheetPath: string
   ): Promise<SheetRow[]> => {
     try {
       const bytes = await readFile(sheetPath);
-      const rows = await readSheet(bytes, sheetPath, (skip) => {
-        log(current, skipLine(skip), 'warning');
-      });
+      const rows = await readSheet(bytes, sheetPath);
       readSheetHashes.set(folderId, sheetHashOf(bytes));
       return rows;
     } catch {
-      log(
-        current,
-        `⚠ Could not read ${sheetPath}, scanned without it and left as it is`,
-        'warning'
-      );
       return [];
     }
   };
@@ -3967,8 +3520,8 @@ export function createImporter({
    * cells** resolved inside its Title folder, so a library written to its
    * sheet, Factory reset and scanned back is the same library, and the sheet
    * rewritten on close the same sheet: the **Round trip**. A row whose Folder
-   * key no Title folder holds is an **Orphaned row**: one Warning line, never
-   * a Problem, and the sheet written on close drops it.
+   * key no Title folder holds is an **Orphaned row**: never a Problem, its
+   * Season and Episode rows with it, and the sheet written on close drops it.
    */
   const executeScan = async (
     current: ImportRun,
@@ -3976,7 +3529,7 @@ export function createImporter({
     signal: AbortSignal
   ): Promise<void> => {
     const index = heldIndex();
-    const genres = genreReader();
+    const genres = genrePool();
 
     const walk = await walkListed(current, folders, signal);
     if (walk === null) {
@@ -4022,7 +3575,7 @@ export function createImporter({
     current: ImportRun,
     walked: readonly WalkedFolder[],
     index: HeldIndex,
-    genres: GenreReader,
+    genres: GenrePool,
     signal: AbortSignal
   ): Promise<PlacedTitles | null> => {
     const placed: PlacedTitles = { films: [], shows: [], foundAgain: [] };
@@ -4057,14 +3610,13 @@ export function createImporter({
     current: ImportRun,
     { folder, films: foundFilms, shows: foundShows, sheet }: WalkedFolder,
     { filmsByKey, missing, held, seriesByKey }: HeldIndex,
-    genres: GenreReader,
+    genres: GenrePool,
     signal: AbortSignal
   ): Promise<PlacedTitles | null> => {
     const films: Placed<Match>[] = [];
     const shows: Placed<ShowMatch>[] = [];
     const foundAgain: Placed<FoundAgain>[] = [];
-    const rows =
-      sheet === null ? [] : await readMetaSheet(current, folder.id, sheet);
+    const rows = sheet === null ? [] : await readMetaSheet(folder.id, sheet);
     if (signal.aborted) {
       return null;
     }
@@ -4082,18 +3634,6 @@ export function createImporter({
       const verdicts = matchRows(titleRows, [...foundFilms, ...showOf.keys()]);
       for (const match of verdicts.matched) {
         named.set(match.folder, match.row);
-      }
-      // An **Orphaned row**: a Folder key no Title folder holds is one
-      // **Warning line**, never a Problem, its Season and Episode rows with
-      // it; the sheet written on close no longer holds it.
-      for (const { kind, row } of verdicts.problems) {
-        if (kind === 'no-folder') {
-          log(
-            current,
-            `⚠ ${row.folder} is in the sheet but has no folder, left out`,
-            'warning'
-          );
-        }
       }
     }
 
@@ -4117,38 +3657,27 @@ export function createImporter({
           foundAgain.push({ match: again, libraryFolder: folder });
         }
         const into = heldFolder('movie', heldId);
-        let taken: TakenFile[] = [];
         if (into !== null) {
-          taken = await fillHeldFiles(
+          await fillHeldFiles(
             {
               kind: 'movie',
               id: heldId,
               scan: await filmWithCells(scan, row, sheetRoot),
             },
             into,
-            heldArtCopy(current, row.title, signal)
+            heldArtCopy(signal)
           );
           if (signal.aborted) {
             return null;
           }
         }
         const filled =
-          sheetRow === undefined
-            ? []
-            : writeHeldFill(
-                current,
-                { kind: 'movie', id: heldId },
-                sheetRow,
-                genres
-              );
-        const updated = logUpdated(current, row, [...filled, ...taken]);
-        if (!updated && again === null) {
-          logAlreadyHeld(current, row);
-        }
+          sheetRow !== undefined &&
+          fillHeld(current, { kind: 'movie', id: heldId }, sheetRow, genres);
         // The Layout fill runs after Sheet fills only: every file
         // `fillHeldFiles` took was read out of this Title folder already.
-        if (filled.length > 0) {
-          await fillTitleFolder(current, heldId);
+        if (filled) {
+          await layoutFill.fill(heldId);
         }
         // The video of one Found again is settled once it is placed.
         watching?.settled(scan.videos.length - (again === null ? 0 : 1));
@@ -4192,7 +3721,7 @@ export function createImporter({
         sheetRow === undefined ? [] : episodeRowsOf(rows, sheetRow.folder)
       );
       if (sheetRow !== undefined && match.held !== null) {
-        match.filled = writeHeldFill(
+        fillHeld(
           current,
           { kind: 'series', id: match.held.series.id },
           sheetRow,
@@ -4210,12 +3739,8 @@ export function createImporter({
     return { films, shows, foundAgain };
   };
 
-  /** A run's first state, from its source and the flag it carries. */
-  const freshRun = (
-    source: ImportRun['source'],
-    enrich: boolean,
-    mode: ImportMode
-  ): ImportRun => ({
+  /** A run's first state. */
+  const freshRun = (): ImportRun => ({
     id: randomUUID(),
     phase: 'scanning',
     startedAt: new Date().toISOString(),
@@ -4224,33 +3749,23 @@ export function createImporter({
     done: 0,
     matched: 0,
     currentItem: '',
-    log: [],
     problems: [],
-    enrich,
-    source,
-    mode,
   });
 
   /**
    * Whether a start must be refused: a run is still scanning or importing. A
-   * run in review is not — it has nothing left to copy or roll back, and only
-   * _Finish_ lets it go from the screen, so a run left there by Back would
-   * otherwise refuse every start onto its stale review until the app restarts.
+   * run in review is not: it has nothing left to copy or roll back.
    */
-  const busy = (): boolean => isLiveRun(run);
+  const busy = (): boolean => run !== null && run.phase !== 'review';
 
   /**
    * Make a new run the **Current run**, for either start: refused with
-   * {@link ImportBusyError} while one is {@link busy}, a run in review let go
-   * as _Finish_ would have, and only once a run just cancelled has finished
+   * {@link ImportBusyError} while one is {@link busy}, a run in review let go,
+   * and only once a run just cancelled has finished
    * rolling its folder back. Answers the run, with an empty problem
    * record and a fresh cancel.
    */
-  const claimRun = async (
-    source: ImportRun['source'],
-    enrich: boolean,
-    mode: ImportMode
-  ): Promise<ImportRun> => {
+  const claimRun = async (): Promise<ImportRun> => {
     if (busy()) {
       throw new ImportBusyError();
     }
@@ -4265,7 +3780,7 @@ export function createImporter({
 
     // A run in review let go is closed: its sheets are written again.
     releaseSheets();
-    const current = freshRun(source, enrich, mode);
+    const current = freshRun();
     run = current;
     readSheetHashes.clear();
     raisedDiffers.clear();
@@ -4275,7 +3790,7 @@ export function createImporter({
   };
 
   return {
-    start: async (sheetPath, enrich = false, mode = 'copy', watch) => {
+    start: async (sheetPath, watch) => {
       // Busy before the sheet is read; `claimRun` asks again after it.
       if (busy()) {
         throw new ImportBusyError();
@@ -4284,9 +3799,9 @@ export function createImporter({
       const sheet = await checkSheet(sheetPath);
       const folders = storage.libraryFolders();
       if (folders.length === 0) {
-        throw new ImportStartError('folders', 'Add a library folder first.');
+        throw new ImportStartError('Add a library folder first.');
       }
-      const current = await claimRun('sheet', enrich, mode);
+      const current = await claimRun();
       filedOf(current).sheetRoot = sheetRootOf(sheetPath);
       watching = watch ?? null;
       watchingSheet = watch ?? null;
@@ -4299,8 +3814,8 @@ export function createImporter({
       return snapshot() as ImportRun;
     },
 
-    scan: async (folders, enrich = false, mode = 'copy', watch) => {
-      const current = await claimRun('folders', enrich, mode);
+    scan: async (folders, watch) => {
+      const current = await claimRun();
 
       watching = watch ?? null;
       watchingSheet = null;
@@ -4438,12 +3953,7 @@ export function createImporter({
           : media.copyIn(folder, slot.found);
 
       try {
-        // A Found video in a Link run is linked where it lies; a picked one,
-        // already stored, and everything else are placed as before.
-        const video: StoredVideo = linkedVideo(current, form.video) ?? {
-          videoPath: await place(form.video),
-          videoFolderId: null,
-        };
+        const video = resolvedVideo(form.video);
         const posterPath =
           form.poster === null ? undefined : await place(form.poster);
         const backdropPath =
@@ -4585,10 +4095,7 @@ export function createImporter({
       try {
         const episodes = [];
         for (const episode of form.episodes) {
-          const video: StoredVideo = linkedVideo(current, episode.video) ?? {
-            videoPath: await place(episode.video, episode.season),
-            videoFolderId: null,
-          };
+          const video = resolvedVideo(episode.video);
           const subtitles: NewSubtitle[] = [];
           for (const track of episode.subtitles) {
             subtitles.push({

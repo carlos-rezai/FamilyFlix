@@ -104,7 +104,7 @@ async function scanned(
   importer: Importer,
   folder: StoredLibraryFolder
 ): Promise<ImportRun> {
-  await importer.scan([folder], false, 'link');
+  await importer.scan([folder]);
   return untilReview(importer);
 }
 

@@ -208,7 +208,7 @@ describe('MovieForm — the box on a series, where it is drawn', () => {
   });
 
   it('is absent on a Series Resolve', async () => {
-    await renderAt(`/add?kind=series&problem=${UNPLACED.id}&review=sync`);
+    await renderAt(`/add?kind=series&problem=${UNPLACED.id}`);
 
     await waitFor(() => expect(titleField().value).toBe('The Night Ferry'));
     expect(queryEnrichBox()).toBeNull();

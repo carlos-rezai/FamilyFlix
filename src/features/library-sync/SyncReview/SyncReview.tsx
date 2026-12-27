@@ -2,18 +2,6 @@ import { useState } from 'react';
 
 import { Accordion, PillTabs } from '@/components';
 import {
-  AllDone,
-  AllDoneHeading,
-  AllDoneLine,
-  BulkActions,
-  BulkButton,
-  BulkSkipAllButton,
-  FilterScroll,
-  KindMark,
-  List,
-  SkipAllButton,
-} from '@/features/import-export/ImportReview/ImportReview.styles';
-import {
   PROBLEM_KIND_LABELS,
   reviewGroups,
 } from '@/features/import-export/importView/importView';
@@ -32,6 +20,18 @@ import { kindFilter, spellCount } from '@/utils';
 import { NoteAction } from '../SyncRun/SyncRun.styles';
 import { doneView, offersKey } from '../syncView/syncView';
 import { useSyncReview } from '../useSyncReview/useSyncReview';
+import {
+  AllDone,
+  AllDoneHeading,
+  AllDoneLine,
+  BulkActions,
+  BulkButton,
+  BulkSkipAllButton,
+  FilterScroll,
+  KindMark,
+  List,
+  SkipAllButton,
+} from './reviewList.styles';
 import {
   Actions,
   FilterRow,
@@ -138,7 +138,6 @@ export function SyncReview({
       key={problem.id}
       problem={problem}
       busy={review.rowPhase(problem.id)}
-      review="sync"
       refusal={review.rowRefusal(problem.id)}
       onSkip={() => review.skip(problem.id)}
       onApply={(choices) => review.apply(problem.id, choices)}

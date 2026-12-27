@@ -24,8 +24,7 @@ import { snackbarStack } from '@/test-support/snackbarStack/snackbarStack';
  * 23 — Enrichment, Phase 4: "ambiguous and missing Decisions" (issue #207).
  *
  * The **Review step** holding **Decisions**, opened on a run already in
- * review (re-attached on mount). The seam is `fetch`, `ImportFlow`'s
- * precedent; the notices go through the real `SnackbarProvider`.
+ * review (re-attached on mount). The seam is `fetch`; the notices go through the real `SnackbarProvider`.
  *
  * - The two tiles sit over the list, one **Decision row** per Decision.
  * - _Skip_ sends `DELETE /api/enrichment/current/decisions/:id`; the row

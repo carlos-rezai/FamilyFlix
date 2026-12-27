@@ -197,9 +197,9 @@ async function untilReview(importer: Importer): Promise<ImportRun> {
   }
 }
 
-/** _Scan all folders_ in the shell's default Import mode, closed at review. */
+/** _Scan all folders_ closed at review. */
 async function scanAll(box: Sandbox): Promise<ImportRun> {
-  await box.importer.scan(box.storage.libraryFolders(), false, 'link');
+  await box.importer.scan(box.storage.libraryFolders());
   const run = await untilReview(box.importer);
   await box.importer.cancel();
   await box.writer.flush();

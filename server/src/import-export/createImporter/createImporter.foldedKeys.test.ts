@@ -112,7 +112,7 @@ describe('createImporter.scan: an NFD folder and an NFC row', () => {
   it('writes one Library sheet row, its Folder cell the disk’s own bytes', async () => {
     const box = sandbox();
 
-    await box.importer.scan([box.folder], false, 'link');
+    await box.importer.scan([box.folder]);
     await untilReview(box.importer);
     await box.importer.cancel();
     await box.writer.flush();

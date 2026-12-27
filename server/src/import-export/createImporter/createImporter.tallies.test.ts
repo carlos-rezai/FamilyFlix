@@ -2,22 +2,9 @@
 //
 // 51, Library audit, Phase 18: "copy and tallies" (issue #461).
 //
-// A **Folder scan**'s found-count and imported-count count titles, not
-// folders and not films alone:
-//
-// - a new series is one title, whatever its Season folders and episodes;
-// - a held series that only gained episodes is no title imported;
-// - the log reads _Found N titles across M folders_ and _Scan complete: N
-//   imported_.
-//
-// Phase 20, "every title found" (issue #467, log 51 Q19 and Q20):
-//
-// - the found line counts every title the walk grouped, held or new: a rescan
-//   with one held film, one held show that gained an episode and three new
-//   titles logs _Found 5 titles_ and _Scan complete: 3 imported_;
-// - `run.found` counts folders by the found line's rule (every Source folder
-//   and every shelf above it, the Library folder not, before left-out videos
-//   come off), so at the end of the walk it equals the found line's M.
+// Phase 20, "every title found" (issue #467): `run.found` counts every Source
+// folder, the Library folder not, before left-out videos come off; and a held
+// show takes the episode it gained on a rescan.
 //
 // The runs are real: a Library folder built here (ten film folders beside five
 // Show folders of two Season folders each), an on-disk library, a real `Media`
@@ -164,55 +151,13 @@ async function scanOnce(
   importer: Importer,
   folders: StoredLibraryFolder[]
 ): Promise<ImportRun> {
-  await importer.scan(folders, false, 'link');
+  await importer.scan(folders);
   const run = await untilReview(importer);
   await importer.cancel();
   return run;
 }
 
-/** The one log line matching `pattern`, or a failure naming the log. */
-function theLine(run: ImportRun, pattern: RegExp): string {
-  const lines = run.log
-    .map((line) => line.text)
-    .filter((text) => pattern.test(text));
-  if (lines.length !== 1) {
-    throw new Error(
-      `expected one line matching ${pattern}, the log read ${JSON.stringify(
-        run.log.map((line) => line.text)
-      )}`
-    );
-  }
-  return lines[0];
-}
-
-const FOUND = /Found /;
-const COMPLETE = /Scan complete/;
-
-describe('createImporter.scan: the tallies count titles', () => {
-  it('logs Found 15 titles for 10 films and 5 new series', async () => {
-    const box = sandbox();
-    FILMS.forEach((film) => addFilm(box.root, film));
-    SHOWS.forEach((show) => addShow(box.root, show));
-
-    const run = await scanOnce(box.importer, [box.folder]);
-
-    expect(theLine(run, FOUND)).toMatch(
-      /^✓ Found 15 titles across \d+ folders\. Starting import…$/
-    );
-  });
-
-  it('logs Scan complete: 15 imported for 10 films and 5 new series', async () => {
-    const box = sandbox();
-    FILMS.forEach((film) => addFilm(box.root, film));
-    SHOWS.forEach((show) => addShow(box.root, show));
-
-    const run = await scanOnce(box.importer, [box.folder]);
-
-    expect(theLine(run, COMPLETE)).toMatch(/^✓ Scan complete: 15 imported\b/);
-  });
-});
-
-describe('createImporter.scan: a rescan counts every title found', () => {
+describe('createImporter.scan: a rescan over a held show', () => {
   /**
    * A first scan holds one film and one show; then the show gains an
    * episode, and two new films and a new show land beside them, and the
@@ -232,15 +177,7 @@ describe('createImporter.scan: a rescan counts every title found', () => {
     return { box, run };
   }
 
-  it('logs Found 5 titles, the held film and the held show among them', async () => {
-    const { run } = await rescanned();
-
-    expect(theLine(run, FOUND)).toMatch(
-      /^✓ Found 5 titles across \d+ folders\. Starting import…$/
-    );
-  });
-
-  it('logs Scan complete: 3 imported, the held titles not among them', async () => {
+  it('gives the held show the episode it gained', async () => {
     const { box } = await rescanned();
     // The episode still came in: only the tally leaves the show out.
     const show = box.storage
@@ -252,20 +189,10 @@ describe('createImporter.scan: a rescan counts every title found', () => {
 });
 
 describe('createImporter.scan: run.found counts the folders walked', () => {
-  /** The M in the found line: how many folders it says it went through. */
-  function foldersInFoundLine(run: ImportRun): number {
-    const match = /across ([\d,]+) folders/.exec(theLine(run, FOUND));
-    if (match === null) {
-      throw new Error('the found line names no folder count');
-    }
-    return Number(match[1].replace(/,/g, ''));
-  }
-
   /**
    * A film at the root, a film on a `Drama/` shelf (left out of the layout,
    * so not walked), a show of two Season folders and a film whose one video
-   * was deleted earlier and left out: five folders by the found line's rule
-   * (the film folders, the Show folder and its Season folders), the left-out
+   * was deleted earlier and left out: five folders (the film folders, the Show folder and its Season folders), the left-out
    * film's among them.
    */
   function shelvedLibrary(): Sandbox {
@@ -283,20 +210,11 @@ describe('createImporter.scan: run.found counts the folders walked', () => {
     return box;
   }
 
-  it("ends the walk equal to the found line's M", async () => {
-    const box = shelvedLibrary();
-
-    const run = await scanOnce(box.importer, [box.folder]);
-
-    expect(run.found).toBe(foldersInFoundLine(run));
-  });
-
   it('counts every Title and Season folder, left-out videos still in', async () => {
     const box = shelvedLibrary();
 
     const run = await scanOnce(box.importer, [box.folder]);
 
-    expect(foldersInFoundLine(run)).toBe(5);
     expect(run.found).toBe(5);
   });
 });

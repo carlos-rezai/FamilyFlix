@@ -89,7 +89,7 @@ function sandbox(): Sandbox {
 }
 
 async function scanOnce(box: Sandbox): Promise<ImportRun> {
-  await box.importer.scan([box.library], false, 'link');
+  await box.importer.scan([box.library]);
   const deadline = Date.now() + 10_000;
   for (;;) {
     const run = box.importer.current();

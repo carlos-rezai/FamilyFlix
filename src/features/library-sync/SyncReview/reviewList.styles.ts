@@ -2,17 +2,12 @@ import styled, { css } from 'styled-components';
 
 import { Button } from '@/primitives';
 import { controlStates } from '@/styles/interactionStates/interactionStates';
-import { Dot } from '../ProblemRow/ProblemRow.styles';
+import { Dot } from '@/features/import-export/ProblemRow/ProblemRow.styles';
 
 /** The two tiles side by side, set the prototype's 28px over the list. */
 export const Tiles = styled.div`
   display: flex;
   gap: 16px;
-  margin-bottom: 28px;
-`;
-
-/** The Activity log's Accordion, set the tiles' 28px over the list. */
-export const ActivityLog = styled.div`
   margin-bottom: 28px;
 `;
 
@@ -56,11 +51,6 @@ export const AllDoneLine = styled.div`
   font-family: ${({ theme }) => theme.fonts.sans};
   font-size: 15px;
   color: ${({ theme }) => theme.colors.textDim};
-`;
-
-/** Finish's own row, set the prototype's 28px under the card. */
-export const Actions = styled.div`
-  margin-top: 28px;
 `;
 
 /**

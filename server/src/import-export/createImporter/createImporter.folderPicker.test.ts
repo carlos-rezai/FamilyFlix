@@ -117,7 +117,7 @@ async function twoAnswers(secondVideos: string[] = ['Die Hard.mp4']) {
   mkdirSync(more);
   const second = folderUnder(more, 'Die Hard (1988)', secondVideos);
   box.storage.addLibraryFolder(more);
-  await box.importer.start(box.sheet, false, 'link');
+  await box.importer.start(box.sheet);
   const run = await untilReview(box.importer);
   return { ...box, second, run, problem: ambiguousOf(run) };
 }

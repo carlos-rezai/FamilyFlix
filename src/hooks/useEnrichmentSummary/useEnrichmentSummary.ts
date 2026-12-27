@@ -20,10 +20,9 @@ export interface EnrichmentSummaryState {
  * draw from it, so it sits on the global rung. A refused read is a summary
  * that never arrived; one that lands after the screen has gone redraws
  * nothing. A key stored meanwhile reads it again, so no card goes on saying
- * there is none. A retry keeps what is drawn until the fresh read lands. With
- * `since`, the read asks for the titles added at or after it too.
+ * there is none. A retry keeps what is drawn until the fresh read lands.
  */
-export function useEnrichmentSummary(since?: string): EnrichmentSummaryState {
+export function useEnrichmentSummary(): EnrichmentSummaryState {
   const [summary, setSummary] = useState<EnrichmentSummary | null>(null);
   const mounted = useRef(true);
   // The reads sent, and the one drawn: an older one landing late is dropped.
@@ -33,7 +32,7 @@ export function useEnrichmentSummary(since?: string): EnrichmentSummaryState {
   const read = useCallback(() => {
     sent.current += 1;
     const mine = sent.current;
-    fetchEnrichmentSummary(since).then(
+    fetchEnrichmentSummary().then(
       (landed) => {
         if (mounted.current && mine > drawn.current) {
           drawn.current = mine;
@@ -42,7 +41,7 @@ export function useEnrichmentSummary(since?: string): EnrichmentSummaryState {
       },
       () => undefined
     );
-  }, [since]);
+  }, []);
 
   useEffect(() => {
     mounted.current = true;

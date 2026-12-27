@@ -439,7 +439,7 @@ describe('MovieForm: where no folder is read', () => {
     });
 
     it('reads no folder on a Resolve', async () => {
-      await renderAt('/add?problem=p3&review=sync');
+      await renderAt('/add?problem=p3');
 
       await pickVideo(HEAT);
 

@@ -5,8 +5,8 @@
 //
 // A show whose season lies in `Season 1/` has its season-scoped files filled
 // into `Season 1/`, never a new `Season 01/` beside it, so a scan, its
-// **Layout fill**, then a second scan raise no **Doubled place** warning for
-// the season.
+// **Layout fill**, then a second scan keep the show held and raise no
+// **Problem**.
 //
 // Composed as `createImporter.layoutFill.test.ts` is: the series fixture
 // copied into a sandboxed **Library folder**, Tidewater's `Season 01/`
@@ -28,7 +28,7 @@ import { describe, expect, it } from 'vitest';
 
 import { createImporter, type Importer } from './createImporter';
 import { createLayoutFill } from '../createLayoutFill/createLayoutFill';
-import type { StoredLibraryFolder } from '../../library';
+import type { LibraryStorage, StoredLibraryFolder } from '../../library';
 import { createMedia } from '../../media/createMedia/createMedia';
 import { unfittedArt } from '../../test-support/unfittedArt/unfittedArt';
 import { createPlayback } from '../../playback/createPlayback/createPlayback';
@@ -63,6 +63,7 @@ const SHEET = [
 ].join('\n');
 
 interface Sandbox {
+  storage: LibraryStorage;
   importer: Importer;
   folder: StoredLibraryFolder;
   /** Tidewater's Title folder on disk. */
@@ -100,7 +101,7 @@ function sandbox(): Sandbox {
     frameFill: idleFrameFill(),
   });
   const folder = storage.addLibraryFolder(root);
-  return { importer, folder, show };
+  return { storage, importer, folder, show };
 }
 
 /** The snapshot once the run has reached review, or a failure if it never does. */
@@ -118,9 +119,9 @@ async function untilReview(importer: Importer): Promise<ImportRun> {
   }
 }
 
-/** One whole Folder scan of the sandbox's Library folder, copying. */
+/** One whole Folder scan of the sandbox's Library folder. */
 async function scanOnce(box: Sandbox): Promise<ImportRun> {
-  await box.importer.scan([box.folder], false, 'link');
+  await box.importer.scan([box.folder]);
   return untilReview(box.importer);
 }
 
@@ -138,21 +139,15 @@ describe('createImporter.scan: a Season 1 show filled and scanned again', () => 
 
   // A `Season 01/` beside `Season 1/` is a doubled season: read once, and
   // the one read first by name holds no video, so the show is left out.
-  it('raises no doubled-season warning, nor any about the show, on the second scan', async () => {
+  it('keeps the show held, with no Problem, on the second scan', async () => {
     const box = sandbox();
     await scanOnce(box);
 
     const second = await scanOnce(box);
 
+    expect(second.problems).toEqual([]);
     expect(
-      second.log
-        .filter((line) => line.kind === 'warning')
-        .map((line) => line.text)
-        .filter(
-          (text) =>
-            /holds \d+ Season \d+ folders/.test(text) ||
-            text.includes(TIDEWATER)
-        )
-    ).toEqual([]);
+      box.storage.getSeriesHome().series.map((series) => series.title)
+    ).toContain('Tidewater');
   });
 });

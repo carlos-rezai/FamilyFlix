@@ -1,8 +1,9 @@
 import { useCallback, useRef, useState } from 'react';
 
 import { folderBridge } from '@/api/folderBridge/folderBridge';
-import type { FormKind, ImportMode } from '@/types';
+import type { FormKind } from '@/types';
 import { containingFolder } from '../api/api';
+import type { AddMode } from '../formValues/formValues';
 
 export interface UseImportModeResult {
   /**
@@ -14,9 +15,9 @@ export interface UseImportModeResult {
    * The mode a save sends: the one chosen — Link on every visit — or Copy
    * while Link can't be, and always Copy where the choice is not drawn.
    */
-  importMode: ImportMode;
+  importMode: AddMode;
   /** Choose a mode; a press on the disabled Link changes nothing. */
-  setImportMode: (mode: ImportMode) => void;
+  setImportMode: (mode: AddMode) => void;
   /**
    * Whether Link can't be chosen for the kind on screen: the picked **Show
    * folder**, or the movie's picked video, lies under no **Library folder**.
@@ -27,7 +28,7 @@ export interface UseImportModeResult {
   /**
    * Whether the containing read answered that the movie's picked video lies
    * under a **Library folder**: on a **Resolve**, the pick then travels as its
-   * path, a **Found file**, which the run's own Import mode places.
+   * path, a **Found file**, and is linked.
    */
   videoUnderFolder: boolean;
   /**
@@ -50,8 +51,8 @@ export interface UseImportModeResult {
  * while the kind on screen can't link, Copy stands chosen until a later answer
  * says Link can be again. A browser has no path to link, so it sends Copy.
  * On a **Resolve** in the shell the movie's pick is read the same way but no
- * mode is drawn: under a Library folder it travels as a **Found file**, which
- * the run's own Import mode places; under none it is uploaded and copied.
+ * mode is drawn: under a Library folder it travels as a **Found file** and is
+ * linked; under none it is uploaded and copied.
  */
 export function useImportMode({
   kind,
@@ -64,7 +65,7 @@ export function useImportMode({
   resolve: boolean;
 }): UseImportModeResult {
   const showImportMode = folderBridge() !== null && plainAdd;
-  const [chosen, setChosen] = useState<ImportMode>('link');
+  const [chosen, setChosen] = useState<AddMode>('link');
   const [showLinkDisabled, setShowLinkDisabled] = useState(false);
   const [videoLinkDisabled, setVideoLinkDisabled] = useState(false);
   const [videoPath, setVideoPath] = useState('');
@@ -74,11 +75,10 @@ export function useImportMode({
   const videoPick = useRef(0);
 
   const linkDisabled = kind === 'series' ? showLinkDisabled : videoLinkDisabled;
-  const importMode: ImportMode =
-    !showImportMode || linkDisabled ? 'copy' : chosen;
+  const importMode: AddMode = !showImportMode || linkDisabled ? 'copy' : chosen;
 
   const setImportMode = useCallback(
-    (mode: ImportMode) => {
+    (mode: AddMode) => {
       if (mode === 'link' && linkDisabled) {
         return;
       }

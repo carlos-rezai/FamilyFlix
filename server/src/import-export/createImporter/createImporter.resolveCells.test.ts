@@ -109,7 +109,7 @@ async function untilReview(importer: Importer): Promise<ImportRun> {
 async function noFolder(box: Sandbox): Promise<ImportProblem> {
   const sheet = join(box.sheets, 'my-library.csv');
   put(sheet, SHEET);
-  await box.importer.start(sheet, false, 'link');
+  await box.importer.start(sheet);
   const run = await untilReview(box.importer);
   const problem = run.problems.find((each) => each.kind === 'no-folder');
   if (problem === undefined) {

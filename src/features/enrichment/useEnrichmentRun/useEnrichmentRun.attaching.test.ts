@@ -11,9 +11,9 @@ import {
 
 /**
  * 45 — Add and sync (issue #393): **Started on arrival** waits on the arrival
- * read, so the hook says when it is still `attaching` — `useImportRun`'s
- * name. `true` from mount until the read of the **Current enrichment run**
- * answers, whether with a held run, a `404` or a failure; `false` after.
+ * read, so the hook says when it is still `attaching`: `true` from mount until
+ * the read of the **Current enrichment run** answers, whether with a held run,
+ * a `404` or a failure; `false` after.
  */
 
 let fetchMock: ReturnType<

@@ -30,7 +30,7 @@ const MS_PER_SECOND = 1000;
 const count = (n: number): string => n.toLocaleString('en-US');
 
 /**
- * The enrichment **Running step**'s pure view, `importView`'s precedent: the
+ * The enrichment **Running step**'s pure view: the
  * snapshot carries `startedAt`, `done` and `total` and nothing derived, so
  * this is the one place elapsed, percent and the ETA are worked out — the way
  * the prototype's container works them out (`FamilyFlix.dc.html`,
@@ -67,7 +67,6 @@ function titlesIn(
 ): number {
   if (scope === 'single') return 1;
   if (scope === 'picked') return picked;
-  if (scope === 'added') return summary.added ?? 0;
   return scope === 'all' ? summary.total : summary.gaps;
 }
 
@@ -91,15 +90,12 @@ export function enrichmentEstimate(
 /**
  * A library scope card's line — the prototype's `scopeDefs`: the titles
  * with a **Sync gap** for _Only what's missing_, every title for
- * _Everything_, and the run's own for _Just what was added_.
+ * _Everything_.
  */
 export function scopeDescription(
   summary: EnrichmentSummary,
   scope: Exclude<EnrichScope, 'single' | 'picked'>
 ): string {
-  if (scope === 'added') {
-    return `${summary.added ?? 0} titles this run brought in`;
-  }
   return scope === 'missing'
     ? `${summary.gaps} titles have no synopsis or artwork`
     : `${summary.total} titles, re-checking ones already filled in`;

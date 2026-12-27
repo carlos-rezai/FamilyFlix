@@ -38,7 +38,7 @@ import { idleLayoutFill } from '../../test-support/idleLayoutFill/idleLayoutFill
 import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrarySheet';
 import { LIBRARY_FIXTURE } from '../../test-support/libraryFixture/libraryFixture';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
-import type { ImportMode, ImportRun } from '@/types';
+import type { ImportRun } from '@/types';
 
 // Registered after the helpers' own hooks, so it runs first: Windows will not
 // remove a sandbox holding an open database file.
@@ -136,12 +136,8 @@ async function untilReview(importer: Importer): Promise<ImportRun> {
 }
 
 /** One whole sheet run, then the run let go, so another may start. */
-async function upload(
-  box: Sandbox,
-  sheet: string,
-  mode: ImportMode = 'link'
-): Promise<ImportRun> {
-  await box.importer.start(sheet, false, mode);
+async function upload(box: Sandbox, sheet: string): Promise<ImportRun> {
+  await box.importer.start(sheet);
   const run = await untilReview(box.importer);
   await box.importer.cancel();
   return run;

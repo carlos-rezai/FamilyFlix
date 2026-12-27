@@ -126,7 +126,7 @@ async function scanned(
   { importer }: Pc,
   folders: StoredLibraryFolder[]
 ): Promise<void> {
-  await importer.scan(folders, false, 'link');
+  await importer.scan(folders);
   await untilReview(importer);
 }
 
@@ -196,7 +196,7 @@ async function toppedUpDrive({ ronin = MINE } = {}) {
 
   /** _Import from spreadsheet_ of the Series folder's sheet, left in review. */
   async function importSeries(): Promise<ImportRun> {
-    await here.importer.start(sheetOf(series), false, 'link');
+    await here.importer.start(sheetOf(series));
     return untilReview(here.importer);
   }
 

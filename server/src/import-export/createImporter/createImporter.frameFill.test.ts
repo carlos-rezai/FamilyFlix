@@ -136,7 +136,7 @@ async function untilReview(importer: Importer): Promise<ImportRun> {
 
 /** One whole Folder scan of the sandbox's Library folder, linking. */
 async function scanOnce(box: Sandbox): Promise<ImportRun> {
-  await box.importer.scan([box.folder], false, 'link');
+  await box.importer.scan([box.folder]);
   return untilReview(box.importer);
 }
 
@@ -261,7 +261,7 @@ describe('createImporter.scan: starts the Frame fill for each show', () => {
 describe('createImporter.start: a sheet Import starts no Frame fill', () => {
   it('asks it for nothing over the sheet, though a Folder scan of the same shows does', async () => {
     const sheeted = sandbox();
-    await sheeted.importer.start(sheeted.sheet, false, 'link');
+    await sheeted.importer.start(sheeted.sheet);
     await untilReview(sheeted.importer);
     expect(allSeries(sheeted.storage)).toHaveLength(2);
 

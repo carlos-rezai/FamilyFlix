@@ -2,18 +2,16 @@
 //
 // 41 — Link or copy, Slice 4: "shows and the sheet link" (issue #344).
 //
-// The **Import mode** reaches a show's episodes and the sheet start:
+// A show's episodes and the sheet start link:
 //
-// - `importShow` follows `ImportRun.mode`: under Link each episode records a
-//   **Linked video** — `{ videoFolderId, videoPath }`, the path relative to
-//   its **Library folder** with forward slashes — and no episode video is
-//   copied into the managed media directory; under Copy each is copied in, as
-//   today. Either way every episode plays.
-// - `start(sheetPath, enrich, mode)` carries the mode as `ImportRun.mode`, and
-//   a sheet run links (or copies) its films and its shows as a scan does.
-// - **Already in library** never changes a held title's mode: a held show that
-//   gains a new episode on a re-run adds it in the re-run's mode, and its held
-//   episodes keep theirs.
+// - each episode records a **Linked video**, `{ videoFolderId, videoPath }`,
+//   the path relative to its **Library folder** with forward slashes, and no
+//   episode video is copied into the managed media directory. Every episode
+//   plays.
+// - a sheet run links its films and its shows as a scan does.
+// - **Already in library** never changes how a held title is stored: a held
+//   show an older version copied in links the episode it gains on a re-run,
+//   and its held episodes stay copies.
 //
 // The runs are real: the fixtures copied into sandboxed Library folders, a
 // real `Media` over a sandbox managed directory, and a `Playback` reading each
@@ -47,7 +45,7 @@ import { seriesFixture } from '../../test-support/seriesFixture/seriesFixture';
 import { idleFrameFill } from '../../test-support/idleFrameFill/idleFrameFill';
 import { idleLayoutFill } from '../../test-support/idleLayoutFill/idleLayoutFill';
 import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrarySheet';
-import type { Episode, ImportMode, ImportRun, Movie, Series } from '@/types';
+import type { Episode, ImportRun, Movie, Series } from '@/types';
 
 afterEach(closeTracked);
 
@@ -117,21 +115,17 @@ async function untilReview(importer: Importer): Promise<ImportRun> {
   }
 }
 
-/** One whole Folder scan in a mode, then the run let go. */
-async function scanOnce(box: Sandbox, mode: ImportMode): Promise<ImportRun> {
-  await box.importer.scan([box.shows, box.films], false, mode);
+/** One whole Folder scan, then the run let go. */
+async function scanOnce(box: Sandbox): Promise<ImportRun> {
+  await box.importer.scan([box.shows, box.films]);
   const run = await untilReview(box.importer);
   await box.importer.cancel();
   return run;
 }
 
-/** One whole sheet run in a mode, then the run let go. */
-async function sheetOnce(
-  box: Sandbox,
-  sheet: string,
-  mode: ImportMode
-): Promise<ImportRun> {
-  await box.importer.start(sheet, false, mode);
+/** One whole sheet run, then the run let go. */
+async function sheetOnce(box: Sandbox, sheet: string): Promise<ImportRun> {
+  await box.importer.start(sheet);
   const run = await untilReview(box.importer);
   await box.importer.cancel();
   return run;
@@ -210,11 +204,11 @@ function expectEveryEpisodePlays(box: Sandbox): void {
   }
 }
 
-describe('createImporter.scan — a Link scan over a show', () => {
+describe('createImporter.scan — a scan over a show', () => {
   it('records each episode’s video as linked, relative to its Library folder', async () => {
     const box = sandbox();
 
-    await scanOnce(box, 'link');
+    await scanOnce(box);
 
     for (const [title, paths] of Object.entries(LINKED_EPISODES)) {
       expect(
@@ -231,7 +225,7 @@ describe('createImporter.scan — a Link scan over a show', () => {
   it('copies no episode video into the managed media directory', async () => {
     const box = sandbox();
 
-    await scanOnce(box, 'link');
+    await scanOnce(box);
 
     expect(allEpisodes(box.storage)).toHaveLength(4);
     expect(filesUnder(box.media).filter(isVideo)).toEqual([]);
@@ -240,7 +234,7 @@ describe('createImporter.scan — a Link scan over a show', () => {
   it('still numbers the episodes off their folders and tags', async () => {
     const box = sandbox();
 
-    await scanOnce(box, 'link');
+    await scanOnce(box);
 
     expect(
       episodesOf(box.storage, 'Harbor & Vine').map((episode) => [
@@ -258,31 +252,17 @@ describe('createImporter.scan — a Link scan over a show', () => {
   it('plays every episode where it lies', async () => {
     const box = sandbox();
 
-    await scanOnce(box, 'link');
+    await scanOnce(box);
 
     expectEveryEpisodePlays(box);
   });
 });
 
-describe('createImporter.start — the sheet start under an Import mode', () => {
-  it.each(['link'] as const)(
-    'carries mode %s on every snapshot',
-    async (mode) => {
-      const box = sandbox();
-
-      const first = await box.importer.start(box.filmSheet, false, mode);
-      const last = await untilReview(box.importer);
-      await box.importer.cancel();
-
-      expect(first.mode).toBe(mode);
-      expect(last.mode).toBe(mode);
-    }
-  );
-
-  it('a Link sheet run links its films', async () => {
+describe('createImporter.start — the sheet start', () => {
+  it('a sheet run links its films', async () => {
     const box = sandbox();
 
-    await sheetOnce(box, box.filmSheet, 'link');
+    await sheetOnce(box, box.filmSheet);
 
     const films = filmsByTitle(box.storage);
     expect(films['Amélie']).toMatchObject({
@@ -296,10 +276,10 @@ describe('createImporter.start — the sheet start under an Import mode', () => 
     expect(filesUnder(box.media).filter(isVideo)).toEqual([]);
   });
 
-  it('a Link sheet run links its shows, and every episode plays', async () => {
+  it('a sheet run links its shows, and every episode plays', async () => {
     const box = sandbox();
 
-    await sheetOnce(box, box.showSheet, 'link');
+    await sheetOnce(box, box.showSheet);
 
     for (const [title, paths] of Object.entries(LINKED_EPISODES)) {
       expect(
@@ -312,40 +292,6 @@ describe('createImporter.start — the sheet start under an Import mode', () => 
       );
     }
     expect(filesUnder(box.media).filter(isVideo)).toEqual([]);
-    expectEveryEpisodePlays(box);
-  });
-
-  it('a Copy sheet run copies its films', async () => {
-    const box = sandbox();
-
-    const run = await sheetOnce(box, box.filmSheet, 'copy');
-
-    expect(run.mode).toBe('copy');
-    const films = filmsByTitle(box.storage);
-    expect(films['Amélie']).toMatchObject({
-      videoFolderId: null,
-      videoPath: 'amelie-2001/Amelie.mp4',
-    });
-    expect(filesUnder(box.media).filter(isVideo)).toEqual(
-      expect.arrayContaining([
-        'amelie-2001/Amelie.mp4',
-        'die-hard-1988/Die.Hard.1988.1080p.mp4',
-      ])
-    );
-  });
-
-  it('a Copy sheet run copies its shows, and every episode plays', async () => {
-    const box = sandbox();
-
-    const run = await sheetOnce(box, box.showSheet, 'copy');
-
-    expect(run.mode).toBe('copy');
-    const episodes = allEpisodes(box.storage);
-    expect(episodes).toHaveLength(4);
-    for (const episode of episodes) {
-      expect(episode.videoFolderId).toBeNull();
-    }
-    expect(filesUnder(box.media).filter(isVideo)).toHaveLength(4);
     expectEveryEpisodePlays(box);
   });
 });
@@ -366,8 +312,8 @@ describe('createImporter — a held show gains an episode on a re-run', () => {
   ];
 
   it.each([
-    ['a sheet run', (box: Sandbox) => sheetOnce(box, box.showSheet, 'link')],
-    ['a scan', (box: Sandbox) => scanOnce(box, 'link')],
+    ['a sheet run', (box: Sandbox) => sheetOnce(box, box.showSheet)],
+    ['a scan', (box: Sandbox) => scanOnce(box)],
   ] as const)(
     '%s links a new episode beside those an older version copied in, which stay copies',
     async (_name, run) => {
@@ -393,14 +339,4 @@ describe('createImporter — a held show gains an episode on a re-run', () => {
       expect(box.playback.videoFile(episodes[2]).kind).toBe('file');
     }
   );
-});
-
-describe('createImporter.scan — the Activity log names the mode over a show', () => {
-  it('a Link scan logs each episode as linked', async () => {
-    const run = await scanOnce(sandbox(), 'link');
-
-    const texts = run.log.map((line) => line.text);
-    expect(texts).toContain('✓ Linked     Harbor & Vine · S01E01');
-    expect(texts).toContain('✓ Linked     Harbor & Vine · S01E02');
-  });
 });

@@ -1,10 +1,4 @@
-import {
-  IMPORT_MODES,
-  SHEET_FIELDS,
-  type ImportMode,
-  type SheetChoices,
-  type SheetField,
-} from '@/types';
+import { SHEET_FIELDS, type SheetChoices, type SheetField } from '@/types';
 import type { BodyRead } from '../enrichmentBody/enrichmentBody';
 import { idListBody } from '../idListBody/idListBody';
 
@@ -60,35 +54,6 @@ export function pickFolderBody(body: unknown): BodyRead<string> {
     return { ok: false, error: 'Folder must be the path of a candidate.' };
   }
   return { ok: true, value: folder };
-}
-
-/**
- * The sheet import's body → `{ enrich, mode }`: `enrich` true only when it is
- * `true`, and `mode` one of **IMPORT_MODES**, a missing or unknown one refused
- * in a sentence. The sheet's own path is read beside it, by its route.
- */
-export function importStartBody(
-  body: unknown
-): BodyRead<{ enrich: boolean; mode: ImportMode }> {
-  const { enrich, mode } = (
-    typeof body === 'object' && body !== null ? body : {}
-  ) as { enrich?: unknown; mode?: unknown };
-  const read = importModeOf(mode);
-  if (!read.ok) {
-    return read;
-  }
-  return { ok: true, value: { enrich: enrich === true, mode: read.value } };
-}
-
-/**
- * A body's **Import mode** → one of **IMPORT_MODES**, a missing or unknown
- * one refused in a sentence. The import's start and the add routes read it.
- */
-export function importModeOf(mode: unknown): BodyRead<ImportMode> {
-  if (!IMPORT_MODES.includes(mode as ImportMode)) {
-    return { ok: false, error: 'Mode must be link or copy.' };
-  }
-  return { ok: true, value: mode as ImportMode };
 }
 
 /**

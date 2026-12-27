@@ -121,7 +121,7 @@ async function scanned(
   { importer }: Pc,
   folders: StoredLibraryFolder[]
 ): Promise<void> {
-  await importer.scan(folders, false, 'link');
+  await importer.scan(folders);
   await untilReview(importer);
 }
 
@@ -227,7 +227,7 @@ describe('createImporter.scan: a Foreign sheet', () => {
       }
     });
 
-    await here.importer.scan([folder], false, 'link');
+    await here.importer.scan([folder]);
     await expect
       .poll(() => cancelled !== undefined, { timeout: 10_000 })
       .toBe(true);
@@ -278,7 +278,7 @@ describe('createImporter.start: the hash of a sheet an upload read', () => {
   it("is recorded at review for an upload that is a folder's own", async () => {
     const { root, here, folder, foreign } = await toppedUpDrive();
 
-    await here.importer.start(sheetOf(root), false, 'link');
+    await here.importer.start(sheetOf(root));
     await untilReview(here.importer);
 
     expect(here.storage.sheetHash(folder.id)).toBe(hashOf(foreign));
@@ -292,7 +292,7 @@ describe('createImporter.start: the hash of a sheet an upload read', () => {
     const upload = join(dir, 'library.csv');
     writeFileSync(upload, 'Title,Year\nHeat,1995\n');
 
-    await third.importer.start(upload, false, 'link');
+    await third.importer.start(upload);
     await untilReview(third.importer);
 
     expect(third.storage.sheetHash(folder.id)).toBe(hashOf(foreign));

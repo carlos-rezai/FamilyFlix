@@ -108,7 +108,7 @@ describe('loadFormRecord — one leaf per job', () => {
   it('opens a film Resolve on the detail, its found videos and its banner', async () => {
     routes['/api/sync/problems/p1'] = () => okResponse(NO_VIDEO);
 
-    const record = await load('?problem=p1&review=sync');
+    const record = await load('?problem=p1');
 
     expect(record?.values?.title).toBe('Paper Moons');
     expect(record?.foundVideos.map((video) => video.filename)).toEqual([
@@ -124,7 +124,7 @@ describe('loadFormRecord — one leaf per job', () => {
     routes['/api/sync/problems/p1'] = () =>
       okResponse({ ...NO_VIDEO, kind: 'missing-meta' });
 
-    const record = await load('?movie=m1&problem=p1&review=sync');
+    const record = await load('?movie=m1&problem=p1');
 
     expect(record?.editing).toBe('m1');
     expect(record?.values?.year).toBe('2014');
@@ -135,7 +135,7 @@ describe('loadFormRecord — one leaf per job', () => {
   it('opens a Series Resolve on its rows, unplaced', async () => {
     routes['/api/sync/problems/p5'] = () => okResponse(UNPLACED);
 
-    const record = await load('?kind=series&problem=p5&review=sync');
+    const record = await load('?kind=series&problem=p5');
 
     expect(record?.unplaced).toBe(true);
     expect(record?.values?.title).toBe('The Night Ferry');
@@ -147,7 +147,7 @@ describe('loadFormRecord — one leaf per job', () => {
     routes['/api/sync/problems/p5'] = () => okResponse(UNPLACED);
     routes['/api/series/s1'] = () => okResponse(HELD);
 
-    const record = await load('?kind=series&problem=p5&series=s1&review=sync');
+    const record = await load('?kind=series&problem=p5&series=s1');
 
     expect(record?.values?.year).toBe('2019–');
     expect(record?.episodes?.taken).toEqual(['1x1', '1x2']);
@@ -160,7 +160,7 @@ describe('loadFormRecord — nothing to open on', () => {
   });
 
   it('answers null for a problem that is gone', async () => {
-    expect(await load('?problem=p9&review=sync')).toBeNull();
+    expect(await load('?problem=p9')).toBeNull();
   });
 
   it('answers null, never rejecting, for a read that was refused', async () => {
@@ -172,7 +172,7 @@ describe('loadFormRecord — nothing to open on', () => {
   it('keeps the edit standing when the problem beside it is gone', async () => {
     routes['/api/movies/m1'] = () => okResponse(PAPER_MOONS);
 
-    const record = await load('?movie=m1&problem=p9&review=sync');
+    const record = await load('?movie=m1&problem=p9');
 
     expect(record?.editing).toBe('m1');
     expect(record?.resolving).toBeNull();
@@ -208,7 +208,7 @@ describe('loadFormRecord — a show’s failed row', () => {
     routes['/api/sync/problems/p6'] = () => okResponse(FAILED_SHOW);
     routes['/api/series/s1'] = () => okResponse(HELD);
 
-    const record = await load('?kind=series&problem=p6&series=s1&review=sync');
+    const record = await load('?kind=series&problem=p6&series=s1');
 
     expect(record?.episodes?.rows).toHaveLength(3);
     expect(record?.episodes?.taken).toEqual(['1x1', '1x2']);

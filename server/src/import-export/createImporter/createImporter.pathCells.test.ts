@@ -206,13 +206,13 @@ async function untilReview(importer: Importer): Promise<ImportRun> {
 
 /** One whole Folder scan of the sandbox's Library folder, copying. */
 async function scanOnce(box: Sandbox): Promise<ImportRun> {
-  await box.importer.scan([box.folder], false, 'link');
+  await box.importer.scan([box.folder]);
   return untilReview(box.importer);
 }
 
 /** One whole _Import from spreadsheet_ of the folder's own sheet, copying. */
 async function importSheet(box: Sandbox): Promise<ImportRun> {
-  await box.importer.start(box.sheet, false, 'link');
+  await box.importer.start(box.sheet);
   return untilReview(box.importer);
 }
 

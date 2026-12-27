@@ -226,7 +226,7 @@ async function untilReview(importer: Importer): Promise<ImportRun> {
 async function importSheet(box: Sandbox, text: string): Promise<ImportRun> {
   const path = join(box.dir, `library-${Date.now()}-${Math.random()}.csv`);
   writeFileSync(path, text);
-  await box.importer.start(path, false, 'link');
+  await box.importer.start(path);
   const run = await untilReview(box.importer);
   await box.importer.cancel();
   return run;

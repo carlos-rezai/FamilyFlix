@@ -36,19 +36,11 @@ const ALL_FIELDS: EnrichField[] = [...ENRICH_FIELDS];
 
 /**
  * The **Enrichment flow** organism, from `feat.EnrichmentFlow.dc.html`: the
- * header row — Back, _Sync with TMDB_, the lede — over one of three steps,
- * `ImportFlow`'s shape.
+ * header row — Back, _Sync with TMDB_, the lede — over one of three steps.
  *
  * Opened with no movie it is a library-wide Sync: setup offers _Only what's
  * missing_ (the default) and _Everything_, Start reads _Start sync_, and Back
  * lands on Settings. _Stop_ and _Sync again_ both drop the run and show setup.
- *
- * Opened with `?added=<startedAt>` — the Import flow's _Finish_ on a run
- * carrying `enrich` — setup reads the summary with `since`, draws _Just what
- * was added_ beside the two, chosen, and still waits for _Start sync_, which
- * posts `scope: 'added'` and `since`; and review's _Done_ pushes `/`, the
- * **Fresh home** the import's own Finish would have been. Back still steps to
- * Settings.
  *
  * Opened with `?movie=<id>` it is the `single` **Enrichment scope**: setup
  * names the film under _Just this movie_, Start reads _Fetch details_, and
@@ -129,20 +121,14 @@ export function EnrichmentFlow() {
     seasonPhase,
     seasonRefused,
   } = useEnrichmentRun(single);
-  // `?added=` is set by the Import flow's Finish alone, and only a library
-  // Sync reads it.
-  const since = single === null ? query.added : undefined;
-  const fromImport = since !== undefined;
-  const { summary, retry } = useEnrichmentSummary(since);
+  const { summary, retry } = useEnrichmentSummary();
   const navigate = useNavigate();
   const { notify } = useSnackbar();
 
   const [title, setTitle] = useState<string | null>(null);
   const [fields, setFields] = useState<EnrichField[]>(ALL_FIELDS);
-  // `?added=` is where the Import flow's _Finish_ lands: _Just what was
-  // added_ chosen, nothing started.
   const [libraryScope, setLibraryScope] = useState<EnrichScope>(() =>
-    query.picked === true ? 'picked' : fromImport ? 'added' : 'missing'
+    query.picked === true ? 'picked' : 'missing'
   );
   // The **Pick** of _Pick titles_, seeded once from the Bulk bar's state.
   const { state } = useLocation();
@@ -272,7 +258,6 @@ export function EnrichmentFlow() {
         : single.kind === 'movie'
           ? { movieId: single.id }
           : { seriesId: single.id }),
-      ...(scope === 'added' && since !== undefined ? { since } : {}),
       ...(scope === 'picked' ? titlePick : {}),
       fields,
     }).catch((error: unknown) => {
@@ -282,17 +267,7 @@ export function EnrichmentFlow() {
         notify({ variant: 'warning', message: 'A sync is already running.' });
       }
     });
-  }, [
-    summary,
-    openSettings,
-    notify,
-    start,
-    scope,
-    single,
-    since,
-    titlePick,
-    fields,
-  ]);
+  }, [summary, openSettings, notify, start, scope, single, titlePick, fields]);
 
   const startOnArrival = single !== null && query.start === true;
   const decided = useRef(false);
@@ -354,7 +329,7 @@ export function EnrichmentFlow() {
         <EnrichmentReview
           run={run}
           finishLabel={finishLabel(single, query.from)}
-          onFinish={fromImport ? () => navigate('/') : goBack}
+          onFinish={goBack}
           onAgain={cancel}
           onSkip={onSkip}
           onSkipMany={onSkipMany}

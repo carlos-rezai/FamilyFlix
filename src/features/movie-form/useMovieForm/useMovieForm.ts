@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
 import { useReadSyncAgain } from '@/App/useSync/useSync';
-import { dismissProblem } from '@/api/dismissProblem/dismissProblem';
 import { dismissSyncProblems } from '@/api/dismissSyncProblems/dismissSyncProblems';
 import { useQueryParamWriter } from '@/hooks/useQueryParamWriter/useQueryParamWriter';
 import { useGoBack } from '@/hooks/useGoBack/useGoBack';
@@ -13,7 +12,6 @@ import type {
   FilmFolderRead,
   FolderArt,
   FormKind,
-  ImportMode,
   MovieFormFile,
   MovieFormValues,
   SeasonPosterSlot,
@@ -56,6 +54,7 @@ import {
   pickedSubtitle,
   type PickedKey,
   withFoundVideo,
+  type AddMode,
 } from '../formValues/formValues';
 
 /** The most digits a year can have. */
@@ -132,9 +131,9 @@ export interface UseMovieFormResult {
    */
   showImportMode: boolean;
   /** The Import mode chosen: Link on every visit, Copy while Link can't be. */
-  importMode: ImportMode;
+  importMode: AddMode;
   /** Choose a mode; a press on the disabled Link changes nothing. */
-  setImportMode: (mode: ImportMode) => void;
+  setImportMode: (mode: AddMode) => void;
   /**
    * Whether Link can't be chosen: the picked **Show folder**, or the movie's
    * picked video, lies under no **Library folder**.
@@ -511,20 +510,16 @@ export function useMovieForm(): UseMovieFormResult {
   // either read above has answered — see {@link formLanding}.
   const goBack = useGoBack(formLanding(job));
 
-  // A Resolve from the **Last sync**'s review goes over the sync's routes, and
-  // leaves with both runs read again, so its row is gone as the review draws.
-  const review = job.kind === 'resolve' ? job.review : undefined;
+  // A Resolve leaves with the **Last sync** read again, so its row is gone as
+  // the review draws.
   const readSyncAgain = useReadSyncAgain();
   const leaveToReview = useCallback(async (): Promise<() => void> => {
-    if (review === undefined) {
-      return goBack;
-    }
     const draw = await readSyncAgain();
     return () => {
       draw();
       goBack();
     };
-  }, [review, readSyncAgain, goBack]);
+  }, [readSyncAgain, goBack]);
 
   /**
    * A **Problem** a later sync no longer raises is not on the review to settle:
@@ -532,20 +527,17 @@ export function useMovieForm(): UseMovieFormResult {
    */
   const leaveIfGone = useCallback(
     (error: unknown): Promise<() => void> =>
-      error instanceof ProblemGoneError && review !== undefined
+      error instanceof ProblemGoneError
         ? leaveToReview()
         : Promise.reject(error),
-    [review, leaveToReview]
+    [leaveToReview]
   );
 
-  /** **Dismiss** on the review it is on; one that failed leaves the row listed. */
+  /** **Dismiss**; one that failed leaves the row listed. */
   const dismissResolved = useCallback(
     (id: string): Promise<void> =>
-      (review === undefined
-        ? dismissProblem(id)
-        : dismissSyncProblems([id])
-      ).catch(() => undefined),
-    [review]
+      dismissSyncProblems([id]).catch(() => undefined),
+    []
   );
 
   // Read once per job, the way `useGenrePool` reads once per mount: the
@@ -824,12 +816,10 @@ export function useMovieForm(): UseMovieFormResult {
           if (kind === 'series') {
             // The **Series Resolve**: the problem's own resolve route, every
             // row as its found path, then the step back onto the review.
-            return resolveSeriesProblem(
-              problemId,
-              values,
-              episodes,
-              review
-            ).then(leaveToReview, leaveIfGone);
+            return resolveSeriesProblem(problemId, values, episodes).then(
+              leaveToReview,
+              leaveIfGone
+            );
           }
           if (editing === null) {
             // _Save & continue_ is the resolve route's, and the route
@@ -837,15 +827,14 @@ export function useMovieForm(): UseMovieFormResult {
             // review is where the save lands, one row shorter, and it lands
             // there by *stepping*: the review is the entry the form was
             // opened from, and the row it fixed is gone from the list anyway,
-            // because the list is the **Current run**'s state rather than the
+            // because the list is the **Last sync**'s state rather than the
             // entry's.
             // A shell pick under a **Library folder** travels as its path, a
-            // **Found file**, which the run's own Import mode places; any
-            // other pick travels as bytes, to be copied.
+            // **Found file**, to be linked; any other pick travels as bytes,
+            // to be copied.
             return resolveProblem(
               problemId,
-              videoUnderFolder ? withFoundVideo(values, videoPath) : values,
-              review
+              videoUnderFolder ? withFoundVideo(values, videoPath) : values
             ).then(leaveToReview, leaveIfGone);
           }
           // Over the **Edit job** it is the edit's own `PATCH` instead — the
@@ -901,19 +890,12 @@ export function useMovieForm(): UseMovieFormResult {
 
     // The form is still on screen with everything typed still in it, and Save
     // is offered again. Nothing else is said, but for a save the route refused
-    // in a sentence of its own, which is drawn. The one exception is a
-    // problem gone from the import's review: nothing is left to resolve, so the form
-    // falls back to the plain add — and empty, because a found file is a path
-    // under the run's root, which the plain add can never send.
+    // in a sentence of its own, which is drawn.
     run(write)
       .then((leave) => leave())
       .catch((error: unknown) => {
         if (error instanceof SaveRefusedError) {
           setSaveRefusal(error.sentence);
-        }
-        if (error instanceof ProblemGoneError) {
-          setResolving(null);
-          setValues(EMPTY);
         }
       });
   }, [
@@ -930,7 +912,6 @@ export function useMovieForm(): UseMovieFormResult {
     videoUnderFolder,
     navigate,
     goBack,
-    review,
     leaveToReview,
     leaveIfGone,
     dismissResolved,

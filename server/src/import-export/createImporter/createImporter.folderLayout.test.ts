@@ -12,8 +12,6 @@
 //   Title guess;
 // - a second loose video is the `no-video` **Problem**, _more than one video_;
 // - its **Source folder** is the Folder key and its **Source file** is unset;
-// - each root entry left out is one **Layout warning** in the log, the root's
-//   loose videos one line for the folder; never a Problem;
 // - a title held from an old shape still plays from its stored path.
 //
 // The runs are real: a Library folder built under `sandboxRoot` (the one real
@@ -48,7 +46,7 @@ import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
 import { idleFrameFill } from '../../test-support/idleFrameFill/idleFrameFill';
 import { idleLayoutFill } from '../../test-support/idleLayoutFill/idleLayoutFill';
 import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrarySheet';
-import type { ImportMode, ImportRun, Movie } from '@/types';
+import type { ImportRun, Movie } from '@/types';
 
 // Registered after the helpers' own hooks, so it runs first: Windows will not
 // remove a sandbox holding an open database file.
@@ -126,11 +124,8 @@ async function untilReview(importer: Importer): Promise<ImportRun> {
 }
 
 /** One whole scan of the Library folder, left in review. */
-async function scanned(
-  box: Sandbox,
-  mode: ImportMode = 'copy'
-): Promise<ImportRun> {
-  await box.importer.scan([box.folder], false, mode);
+async function scanned(box: Sandbox): Promise<ImportRun> {
+  await box.importer.scan([box.folder]);
   return untilReview(box.importer);
 }
 
@@ -302,7 +297,7 @@ describe('createImporter.scan: a title held from an old shape', () => {
       join('Drama', 'Amelie (2001)')
     );
 
-    await scanned(box, 'link');
+    await scanned(box);
     const movie = box.storage.getMovie(held.id);
     expect(movie).toMatchObject({
       videoPath: 'Drama/Amelie (2001)/Amelie.mp4',

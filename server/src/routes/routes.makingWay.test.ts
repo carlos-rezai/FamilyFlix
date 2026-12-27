@@ -61,7 +61,7 @@ import { offlineTmdb } from '../test-support/offlineTmdb/offlineTmdb';
 import { sandboxRoot } from '../test-support/sandboxRoot/sandboxRoot';
 import { scriptedProcess } from '../test-support/scriptedProcess/scriptedProcess';
 import { unfittedArt } from '../test-support/unfittedArt/unfittedArt';
-import type { EnrichmentRun, ImportRun, Movie } from '@/types';
+import type { EnrichmentRun, Movie } from '@/types';
 
 const IN_USE =
   "The playback component is in use. Stop the film that's playing and try again.";
@@ -217,7 +217,7 @@ interface Api {
   clipSweep: ClipSweep;
   media: string;
   baseUrl: string;
-  /** Have the import running, or not, as `GET /import/current` would say. */
+  /** Have an Import from spreadsheet running, or not. */
   importing(is: boolean): void;
   /** The same for a Sync, as `GET /enrichment/current` would say. */
   syncing(is: boolean): void;
@@ -268,6 +268,7 @@ function listeningApi(
     playback,
     layoutFill,
   });
+  const sync = idleSync();
   const letGo = vi.spyOn(enrichment, 'cancel');
   const erase = storage.reset.bind(storage);
   vi.spyOn(storage, 'reset').mockImplementation(() => {
@@ -297,7 +298,7 @@ function listeningApi(
       idleFrameFill(),
       idleRelocate(),
       sweep,
-      idleSync()
+      sync
     )
   );
   const server = app.listen(0);
@@ -310,10 +311,7 @@ function listeningApi(
     media,
     baseUrl: `http://127.0.0.1:${port}`,
     importing: (is) => {
-      const run: Pick<ImportRun, 'phase'> = { phase: 'importing' };
-      vi.spyOn(importer, 'current').mockReturnValue(
-        is ? (run as ImportRun) : null
-      );
+      vi.spyOn(sync, 'live').mockReturnValue(is ? 'import' : null);
     },
     syncing: (is) => {
       const run: Pick<EnrichmentRun, 'phase'> = { phase: 'running' };

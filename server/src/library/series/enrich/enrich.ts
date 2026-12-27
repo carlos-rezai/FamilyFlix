@@ -1,7 +1,6 @@
 import type { SqliteDatabase } from '../../../db';
 import type { EnrichScope, Series } from '@/types';
 import {
-  addedSince,
   asJson,
   assignmentsOf,
   poolGenreIds,
@@ -86,13 +85,9 @@ export interface SeriesEnrich {
   /**
    * The series a library-wide Sync snapshots, with their current values:
    * `missing` is every series with a **Sync gap** (`syncGap`), `all` every
-   * series, `added` every series created at or after `since` or holding an
-   * **Episode** created at or after it.
+   * series.
    */
-  seriesInScope(
-    scope: Exclude<EnrichScope, 'single' | 'picked'>,
-    since?: string
-  ): Series[];
+  seriesInScope(scope: Exclude<EnrichScope, 'single' | 'picked'>): Series[];
   /**
    * Store one season's **Season poster**, a Stored path: an upsert over
    * `(seriesId, season)`. Refuses a series the library does not hold.
@@ -149,22 +144,14 @@ export function createSeriesEnrich(
   }
 
   function seriesInScope(
-    scope: Exclude<EnrichScope, 'single' | 'picked'>,
-    since?: string
+    scope: Exclude<EnrichScope, 'single' | 'picked'>
   ): Series[] {
-    const added = scope === 'added';
-    const where =
-      scope === 'missing'
-        ? `WHERE ${syncGap('', 'series')}`
-        : added
-          ? `WHERE ${addedSince('', 'series')}`
-          : '';
-    const params = added ? [{ since: since ?? '' }] : [];
+    const where = scope === 'missing' ? `WHERE ${syncGap('', 'series')}` : '';
     const rows = db
       .prepare(
         `SELECT * FROM series ${where} ORDER BY title COLLATE NOCASE, id`
       )
-      .all(...params) as SeriesRow[];
+      .all() as SeriesRow[];
     return seriesReader.assembleMany(rows);
   }
 

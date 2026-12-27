@@ -1,58 +1,15 @@
 import {
   EXPORT_FIELDS,
-  IMPORT_FIELDS,
   type ExportField,
   type ExportResult,
   type ExportSummary,
-  type ImportField,
-  type ImportMode,
-  type ImportProblem,
-  type ImportRun,
-  type SheetChoices,
   type StartExport,
 } from '@/types';
-import { refusalSentence } from '@/api/refusalSentence/refusalSentence';
-
-/**
- * A start the route refused before any run existed — `400 { error, field }`
- * — carrying the field it refuses on. The screen has two fields and draws the
- * reason under one of them; a bare rejection would leave it guessing which.
- */
-export class ImportRefusedError extends Error {
-  constructor(
-    readonly field: ImportField,
-    message: string
-  ) {
-    super(message);
-    this.name = 'ImportRefusedError';
-  }
-}
-
-/**
- * A start the route refused because a **Current run** already exists — the
- * `409`. The one failure the **Run hook** answers by reading `current` rather
- * than reporting: a run exists, and the screen should be showing it. Told
- * apart from a `500` and a broken request, which stay plain errors.
- */
-export class ImportBusyError extends Error {
-  constructor() {
-    super('An import is already running.');
-    this.name = 'ImportBusyError';
-  }
-}
-
-const IMPORT_ENDPOINT = '/api/import';
-const CURRENT_ENDPOINT = '/api/import/current';
-const CANCEL_ENDPOINT = '/api/import/current/cancel';
-
-/** One **Problem**'s route on the **Current run**, the id encoded. */
-const problemEndpoint = (id: string): string =>
-  `${CURRENT_ENDPOINT}/problems/${encodeURIComponent(id)}`;
 
 /**
  * Whether a refusing start's body is `{ error, field }` with a field from
- * `fields` — `400 { error, field }`, the shape `POST /api/import` and
- * `POST /api/export` both answer. A body naming no field, or one the screen
+ * `fields` — `400 { error, field }`, the shape
+ * `POST /api/export` answers. A body naming no field, or one the screen
  * does not have, is not a refusal the caller can draw.
  */
 function isFieldRefusal<F extends string>(
@@ -64,210 +21,6 @@ function isFieldRefusal<F extends string>(
   }
   const { error, field } = body as { error?: unknown; field?: unknown };
   return typeof error === 'string' && fields.includes(field as F);
-}
-
-/**
- * Start the **Current run** over the sheet the **Setup step** holds and every
- * listed **Library folder**, and resolve the snapshot the route answered its
- * `201` with. `enrich` — the _Also fetch from TMDB_ box — and the **Import
- * mode** are always sent; `enrich` is only carried on the run.
- *
- * A `400` rejects with {@link ImportRefusedError} naming the field — the
- * sheet, or `folders` when none is listed; a `409` with
- * {@link ImportBusyError}, naming none; every other failure — a `500`, a
- * request that could not be made — rejects with a plain `Error`. Only the
- * first is ever drawn under a field, because only the first says which.
- */
-export async function startImport(
-  sheetPath: string,
-  enrich: boolean,
-  mode: ImportMode
-): Promise<ImportRun> {
-  const response = await fetch(IMPORT_ENDPOINT, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ sheetPath, enrich, mode }),
-  });
-
-  if (response.status === 400) {
-    const body: unknown = await response.json().catch(() => null);
-    if (isFieldRefusal(body, IMPORT_FIELDS)) {
-      throw new ImportRefusedError(body.field, body.error);
-    }
-  }
-  if (response.status === 409) {
-    throw new ImportBusyError();
-  }
-  if (!response.ok) {
-    throw new Error(`POST ${IMPORT_ENDPOINT} failed: ${response.status}`);
-  }
-
-  return (await response.json()) as ImportRun;
-}
-
-/**
- * The **Current run**'s snapshot — what every poll of the **Run hook** reads
- * — or `null` when there is none. The `404` is a state rather than a failure:
- * the route answers it before any run has started.
- */
-export async function fetchCurrentImport(): Promise<ImportRun | null> {
-  const response = await fetch(CURRENT_ENDPOINT);
-
-  if (response.status === 404) {
-    return null;
-  }
-  if (!response.ok) {
-    throw new Error(`GET ${CURRENT_ENDPOINT} failed: ${response.status}`);
-  }
-
-  return (await response.json()) as ImportRun;
-}
-
-/**
- * _Cancel import_: discard the **Current run**. The route answers `204` with
- * nothing to say, so nothing is read back; anything else rejects, and so does
- * a request that could not be made.
- */
-export async function cancelImport(): Promise<void> {
-  const response = await fetch(CANCEL_ENDPOINT, { method: 'POST' });
-
-  if (!response.ok) {
-    throw new Error(`POST ${CANCEL_ENDPOINT} failed: ${response.status}`);
-  }
-}
-
-/**
- * _Apply choices_ on a `differs` **Problem**: `POST` its choices to the
- * Problem's apply route. The `204` and the `404` both resolve — either way the
- * Problem is not there any more, and the row goes; anything else rejects, and
- * so does a request that could not be made.
- */
-export async function applySheetChoices(
-  id: string,
-  choices: SheetChoices
-): Promise<void> {
-  const endpoint = `${problemEndpoint(id)}/apply`;
-  const response = await fetch(endpoint, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ choices }),
-  });
-
-  if (!response.ok && response.status !== 404) {
-    throw new Error(`POST ${endpoint} failed: ${response.status}`);
-  }
-}
-
-/**
- * _Take out of library_ on a `missing` **Problem**: `POST` to its take-out
- * route. `true` on the `204`, the title out and the Problem off; `null` on
- * the `404`, the Problem not there or not `missing`. Anything else rejects,
- * and so does a request that could not be made.
- */
-export async function takeOutMissing(id: string): Promise<true | null> {
-  const endpoint = `${problemEndpoint(id)}/take-out`;
-  const response = await fetch(endpoint, { method: 'POST' });
-
-  if (response.status === 404) {
-    return null;
-  }
-  if (!response.ok) {
-    throw new Error(`POST ${endpoint} failed: ${response.status}`);
-  }
-  return true;
-}
-
-/**
- * A press on an `ambiguous` **Problem**'s **Folder picker**: `POST` the
- * **Candidate folder** to the Problem's pick route. A `200` answers the row
- * redrawn — that folder's `no-video` or `failed` Problem, or the `differs` of
- * a film held by then; the `204` and the `404` both answer `null`, the Problem
- * not there any more. Anything else rejects, and so does a request that could
- * not be made.
- */
-export async function pickCandidateFolder(
-  id: string,
-  folder: string
-): Promise<ImportProblem | null> {
-  const endpoint = `${problemEndpoint(id)}/pick`;
-  const response = await fetch(endpoint, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ folder }),
-  });
-
-  if (response.status === 200) {
-    return (await response.json()) as ImportProblem;
-  }
-  if (response.status !== 204 && response.status !== 404) {
-    throw new Error(`POST ${endpoint} failed: ${response.status}`);
-  }
-  return null;
-}
-
-/**
- * _Import as_ on a `no-row` **Problem**: `POST` to the Problem's import
- * route, no body. A `200` answers the row redrawn — the folder's `no-video`
- * or `failed` Problem; the `204` and the `404` both answer `null`, the
- * Problem not there any more — {@link pickCandidateFolder}'s answers.
- * Anything else rejects, and so does a request that could not be made.
- */
-export async function importGuessed(id: string): Promise<ImportProblem | null> {
-  const endpoint = `${problemEndpoint(id)}/import`;
-  const response = await fetch(endpoint, { method: 'POST' });
-
-  if (response.status === 200) {
-    return (await response.json()) as ImportProblem;
-  }
-  if (response.status !== 204 && response.status !== 404) {
-    throw new Error(`POST ${endpoint} failed: ${response.status}`);
-  }
-  return null;
-}
-
-const BULK_DISMISS_ENDPOINT = '/api/import/current/problems/dismiss';
-
-/**
- * The bulk **Dismiss** behind _Skip all_ and _Keep all mine_: the ids posted
- * as JSON, and the **Current run** the route answers — the whole snapshot,
- * every id it held taken off. Any status but a `200` rejects, and so does a
- * request that could not be made.
- */
-export async function dismissProblems(ids: string[]): Promise<ImportRun> {
-  const response = await fetch(BULK_DISMISS_ENDPOINT, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ids }),
-  });
-
-  if (response.status !== 200) {
-    throw new Error(`POST ${BULK_DISMISS_ENDPOINT} failed: ${response.status}`);
-  }
-  return (await response.json()) as ImportRun;
-}
-
-const BULK_IMPORT_GUESSED_ENDPOINT =
-  '/api/import/current/problems/import-guessed';
-
-/**
- * _Import all as guessed_: the ids posted as JSON, and the **Current run** the
- * route answers — the whole snapshot, each row imported or redrawn as its new
- * problem. Any status but a `200` rejects, and so does a request that could
- * not be made.
- */
-export async function importManyGuessed(ids: string[]): Promise<ImportRun> {
-  const response = await fetch(BULK_IMPORT_GUESSED_ENDPOINT, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ids }),
-  });
-
-  if (response.status !== 200) {
-    throw new Error(
-      `POST ${BULK_IMPORT_GUESSED_ENDPOINT} failed: ${response.status}`
-    );
-  }
-  return (await response.json()) as ImportRun;
 }
 
 const EXPORT_ENDPOINT = '/api/export';
@@ -300,8 +53,7 @@ export type StartExportOutcome =
 /**
  * Write the **Export** into a folder: `POST /api/export` with a
  * {@link StartExport}. A `201`'s **ExportResult** is `written`, a `400` that
- * names a field is `refused` with its field and sentence — `startImport`'s
- * precedent — and any other status, a `400` naming no field among them, or a
+ * names a field is `refused` with its field and sentence, and any other status, a `400` naming no field among them, or a
  * request that could not be made, rejects.
  */
 export async function startExport(

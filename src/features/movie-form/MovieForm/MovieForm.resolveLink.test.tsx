@@ -27,10 +27,9 @@ import {
  * On a **Resolve** in the shell the picked video's path is read through the
  * **Path bridge** and checked with the containing read, as a plain add does.
  * Under a **Library folder** the pick travels as a **Found file** (its path,
- * `videoPath`, and no bytes), which the server places by the run's **Import
- * mode**: linked in a Link run, copied in a Copy run. Under none, or in a
+ * `videoPath`, and no bytes), which the server links. Under none, or in a
  * browser, its bytes are uploaded and copied, as today. The Import mode
- * control is never drawn on a Resolve: the run already chose.
+ * control is never drawn on a Resolve.
  *
  * The wire is a stubbed `fetch`; the bridge is `fakeFolderBridge`.
  */
@@ -105,7 +104,7 @@ afterEach(() => {
 async function renderResolve() {
   const view = render(
     <MemoryRouter
-      initialEntries={['/settings', '/sync', '/add?problem=p3&review=sync']}
+      initialEntries={['/settings', '/sync', '/add?problem=p3']}
       initialIndex={2}
     >
       <ThemeProvider theme={theme}>
@@ -189,20 +188,6 @@ describe('MovieForm — the Resolve in the shell', () => {
 
     expect(body.get('videoPath')).toBe(LANTERN_PATH);
     expect(body.get('video')).toBeNull();
-    expect(bytesIn(body)).toEqual([]);
-  });
-
-  it('sends the same path in a Copy run, whose own mode copies it', async () => {
-    // The run holds its Import mode; the form sends no mode on a Resolve, so
-    // a Copy run's resolve is the same body, and the server copies the file.
-    await renderResolve();
-    await pickVideo(LANTERN);
-    await waitFor(() => expect(containingReads()).toHaveLength(1));
-
-    const body = await resolvedBody();
-
-    expect(body.get('mode')).toBeNull();
-    expect(body.get('videoPath')).toBe(LANTERN_PATH);
     expect(bytesIn(body)).toEqual([]);
   });
 

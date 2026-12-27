@@ -27,7 +27,6 @@ import {
 import {
   ImportBusyError,
   ImportPathError,
-  ImportStartError,
   ProblemNotFoundError,
   ResolveRefusedError,
   type Importer,
@@ -60,10 +59,7 @@ import {
 } from '../import-export/placeFilmFolder/placeFilmFolder';
 import { listedFolderOf } from '../import-export/listedFolderOf/listedFolderOf';
 import { leftOutEntries } from '../import-export/leftOutEntries/leftOutEntries';
-import {
-  placeFoundVideo,
-  placeFoundVideos,
-} from '../import-export/placeFoundVideo/placeFoundVideo';
+import { placeFoundVideo } from '../import-export/placeFoundVideo/placeFoundVideo';
 import { placeShowFolder } from '../import-export/placeShowFolder/placeShowFolder';
 import { foundPathRefusal } from './foundPathRefusal/foundPathRefusal';
 import { heldVideoRefusal } from './heldVideoRefusal/heldVideoRefusal';
@@ -90,8 +86,6 @@ import type { ClipSweep } from '../playback/createClipSweep/createClipSweep';
 import type { Playback } from '../playback/createPlayback/createPlayback';
 import { derivedVideoFacts } from '../playback/derivedVideoFacts/derivedVideoFacts';
 import { genreChain } from '@/utils/genreChain/genreChain';
-import { isLiveRun } from '@/utils/isLiveRun/isLiveRun';
-import { isLiveSync } from '@/utils/isLiveSync/isLiveSync';
 import { opensSeriesResolve } from '@/utils/movieFormPath/movieFormPath';
 import { exportBody } from './exportBody/exportBody';
 import { pickBody } from './pickBody/pickBody';
@@ -125,9 +119,8 @@ import {
   seasonPosterBody,
   startEnrichmentBody,
 } from './enrichmentBody/enrichmentBody';
+import { addModeOf, placeAddVideos } from './addMode/addMode';
 import {
-  importModeOf,
-  importStartBody,
   pickFolderBody,
   problemIdsBody,
   sheetChoicesBody,
@@ -978,7 +971,7 @@ export function createApiRouter(
    * then could re-point a folder that run is walking.
    */
   async function lookBeforeRun(): Promise<void> {
-    if (isLiveRun(importer.current()) || isLiveSync(sync.current())) {
+    if (sync.running()) {
       throw new ImportBusyError();
     }
     await relocate.lookForMoved();
@@ -1030,10 +1023,9 @@ export function createApiRouter(
 
   /** The running import or Sync a **Factory reset** is refused for, if any. */
   function runBeforeReset(): LiveRun | null {
-    if (isLiveRun(importer.current())) {
-      return sync.live() ?? 'import';
-    }
-    return sync.live() ?? (isLiveRun(enrichment.current()) ? 'sync' : null);
+    return (
+      sync.live() ?? (enrichment.current()?.phase === 'running' ? 'sync' : null)
+    );
   }
 
   // The default limit holds about 800 **Watch states**; a long show has more.
@@ -1291,7 +1283,7 @@ export function createApiRouter(
       return;
     }
 
-    const mode = importModeOf(onlyField(fields, 'mode'));
+    const mode = addModeOf(onlyField(fields, 'mode'));
     if (!mode.ok) {
       rollback();
       res.status(400).json({ error: mode.error });
@@ -1351,7 +1343,7 @@ export function createApiRouter(
     // Link, one under a listed Library folder is linked where it lies; a
     // `null` is copied. A Link path under no listed folder is refused.
     const folders = storage.libraryFolders();
-    const placing = placeFoundVideos(
+    const placing = placeAddVideos(
       folders,
       read.episodes.map((episode) =>
         episode.video === undefined ? (episode.videoPath ?? '') : undefined
@@ -1933,7 +1925,7 @@ export function createApiRouter(
       return;
     }
 
-    const mode = importModeOf(onlyField(fields, 'mode'));
+    const mode = addModeOf(onlyField(fields, 'mode'));
     if (!mode.ok) {
       rollback();
       res.status(400).json({ error: mode.error });
@@ -1976,7 +1968,7 @@ export function createApiRouter(
     // a listed Library folder is linked where it lies; a `null` is copied. A
     // Link path under no listed folder is refused.
     const folders = storage.libraryFolders();
-    const placing = placeFoundVideos(folders, [found], mode.value);
+    const placing = placeAddVideos(folders, [found], mode.value);
     if (placing.kind === 'refused') {
       rollback();
       res.status(400).json({ error: placing.error });
@@ -3328,10 +3320,9 @@ export function createApiRouter(
 
   // The setup's and the Settings row's read: the **EnrichmentSummary**. An
   // empty library answers zeros; offline means the server's own probe of
-  // TMDB went unanswered. `?since=<ISO>` asks for the added window too.
-  router.get('/enrichment', async (req: Request, res: Response) => {
-    const since = queryString(req.query.since);
-    res.json(await enrichment.summary(since === '' ? undefined : since));
+  // TMDB went unanswered.
+  router.get('/enrichment', async (_req: Request, res: Response) => {
+    res.json(await enrichment.summary());
   });
 
   // A **Sync**: `201` with the **Current enrichment run** it started, which
@@ -3915,118 +3906,6 @@ export function createApiRouter(
     );
   }
 
-  // **Bulk import**'s start: the sheet the **Setup step** names, as JSON, and
-  // the **Current run**'s first snapshot back — the run reads every listed
-  // **Library folder**. A refusal names what it refuses on —
-  // `400 { error, field: 'sheet' | 'folders' }` — because the screen draws the
-  // reason under the sheet field or the folders group; a run that already
-  // exists is a `409`. Both are decided by the importer; this route only tells
-  // the two kinds of refusal apart and answers a body that names no sheet
-  // before the domain is asked.
-  router.post('/import', async (req: Request, res: Response) => {
-    const body = (req.body ?? {}) as { sheetPath?: unknown };
-    const { sheetPath } = body;
-
-    if (typeof sheetPath !== 'string' || sheetPath.trim() === '') {
-      res
-        .status(400)
-        .json({ error: 'No spreadsheet was given.', field: 'sheet' });
-      return;
-    }
-    // `enrich` is only carried on the run: the import goes nowhere near TMDB.
-    const read = importStartBody(body);
-    if (!read.ok) {
-      res.status(400).json({ error: read.error });
-      return;
-    }
-    const { enrich, mode } = read.value;
-
-    try {
-      await lookBeforeRun();
-      res.status(201).json(await importer.start(sheetPath, enrich, mode));
-    } catch (error) {
-      if (error instanceof ImportStartError) {
-        res.status(400).json({ error: error.message, field: error.field });
-        return;
-      }
-      if (error instanceof ImportBusyError) {
-        res.status(409).json({ error: busySentence() });
-        return;
-      }
-      res.status(500).json({ error: 'Could not start the import' });
-    }
-  });
-
-  // The **Current run**'s snapshot, polled every 500 ms by the **Run hook**
-  // while the run is scanning or importing. A `404` is a state rather than a
-  // failure: there has been no run yet.
-  router.get('/import/current', (_req: Request, res: Response) => {
-    const run = importer.current();
-    if (run === null) {
-      res.status(404).json({ error: 'No import is running' });
-      return;
-    }
-    res.json(run);
-  });
-
-  // _Cancel import_: the run is discarded, not paused — `204` once the copy
-  // in flight has been stopped and its folder taken back, and `current` is a
-  // `404` from then on. With no run there is nothing to do, and that is still
-  // a `204`: the screen asked for a state, and the state is now so.
-  router.post(
-    '/import/current/cancel',
-    async (_req: Request, res: Response) => {
-      try {
-        await importer.cancel();
-        res.status(204).end();
-      } catch {
-        res.status(500).json({ error: 'Could not cancel the import' });
-      }
-    }
-  );
-
-  // **Dismiss** — the **Review step**'s _Skip_ on a **Problem**: `204` with
-  // nothing to say once it is gone from `current`. A `404` for an id that is
-  // not there — a second Skip of the same one, an id that never was, or no
-  // run at all — is the route's own, with a reason, so the screen can tell it
-  // from a route that does not exist. The importer decides; this route only
-  // turns its `false` into the status.
-  router.delete(
-    '/import/current/problems/:id',
-    (req: Request<{ id: string }>, res: Response) => {
-      if (!importer.dismiss(req.params.id)) {
-        res.status(404).json({ error: noSuchProblem(req.params.id) });
-        return;
-      }
-      res.status(204).end();
-    }
-  );
-
-  // The bulk **Dismiss** — _Skip all_ on a **Review group** or beside a
-  // chosen kind, and _Keep all mine_ beside `differs`: the ids read by
-  // `importBody`, a refusal its sentence and the importer never asked; then
-  // each id the run holds taken off and an unknown one passed over, and the
-  // whole snapshot answered, so the screen redraws from the echo. `404` with
-  // no run.
-  router.post(
-    '/import/current/problems/dismiss',
-    (req: Request, res: Response) => {
-      const read = problemIdsBody(req.body);
-      if (!read.ok) {
-        res.status(400).json({ error: read.error });
-        return;
-      }
-      if (importer.current() === null) {
-        res.status(404).json({ error: 'No import is running' });
-        return;
-      }
-      for (const id of read.value) {
-        importer.dismiss(id);
-      }
-      res.json(importer.current());
-    }
-  );
-
   /**
    * A review press's {@link ReviewOutcome} answered: `204` once imported,
    * `200` with the row redrawn, and a refusal through `PROBLEM_REFUSALS`.
@@ -4054,156 +3933,101 @@ export function createApiRouter(
     }
   };
 
-  // The four presses on one Problem are the same over either run: an import's,
-  // and the **Last sync**'s, where the comments' importer is the sync.
-  const pressed = [
-    ['/import/current/problems', importer],
-    ['/sync/problems', sync],
-  ] as const;
-  for (const [problems, review] of pressed) {
-    // _Apply choices_ on a `differs` row: the body read by `importBody` — a
-    // refusal is its sentence and the importer is never asked — then the
-    // importer writes the sheet's side of each field chosen so and takes the
-    // Problem off. Its `false` is the `404`, the Skip's own.
-    router.post(
-      `${problems}/:id/apply`,
-      (req: Request<{ id: string }>, res: Response) => {
-        const read = sheetChoicesBody(req.body);
-        if (!read.ok) {
-          res.status(400).json({ error: read.error });
-          return;
-        }
-        if (!review.apply(req.params.id, read.value)) {
-          res.status(404).json({ error: noSuchProblem(req.params.id) });
-          return;
-        }
-        res.status(204).end();
-      }
-    );
-
-    // _Take out of library_ on a `missing` row: the importer takes the title
-    // out and the Problem off. Its `false`, a Problem not there or not
-    // `missing`, is the Skip's own `404`; a write that throws is a `500` with a
-    // sentence. The route never learns what a take-out deletes.
-    router.post(
-      `${problems}/:id/take-out`,
-      (req: Request<{ id: string }>, res: Response) => {
-        let taken: boolean;
-        try {
-          taken = review.takeOutMissing(req.params.id);
-        } catch {
-          res.status(500).json({ error: 'Could not take that title out' });
-          return;
-        }
-        if (!taken) {
-          res.status(404).json({ error: noSuchProblem(req.params.id) });
-          return;
-        }
-        res.status(204).end();
-      }
-    );
-
-    // A press on an `ambiguous` row's **Folder picker**: the body read by
-    // `importBody`, then the importer imports the row from that **Candidate
-    // folder** — `204` — or redraws it as the folder's `no-video` or `failed`
-    // Problem, or a held film's `differs` — `200` with it. Its refusal is the `400`, in its words; a row
-    // not there the `404`, the Skip's own.
-    router.post(
-      `${problems}/:id/pick`,
-      async (req: Request<{ id: string }>, res: Response) => {
-        const read = pickFolderBody(req.body);
-        if (!read.ok) {
-          res.status(400).json({ error: read.error });
-          return;
-        }
-        try {
-          answerReview(
-            res,
-            req.params.id,
-            await review.pick(req.params.id, read.value)
-          );
-        } catch {
-          res.status(500).json({ error: 'Could not import from that folder' });
-        }
-      }
-    );
-
-    // _Import as_ on a `no-row` row: the importer imports the folder under the
-    // title and year a **Folder scan** would give it — `204` — or redraws the
-    // row as the folder's `no-video` or `failed` Problem — `200` with it, the
-    // pick's own answers. A row not there, one already gone among them, is the
-    // `404`, the Skip's own.
-    router.post(
-      `${problems}/:id/import`,
-      async (req: Request<{ id: string }>, res: Response) => {
-        try {
-          answerReview(
-            res,
-            req.params.id,
-            await review.importGuessed(req.params.id)
-          );
-        } catch {
-          res.status(500).json({ error: 'Could not import that folder' });
-        }
-      }
-    );
-  }
-
-  // _Import all as guessed_ beside a chosen `no-row`: the ids read as the bulk
-  // dismiss reads them, then each asked of the importer's `importGuessed` in
-  // order under the run's **Import mode** — a row that redraws stays as its
-  // new problem, an id not held is passed over — and the whole snapshot
-  // answered, so the screen redraws from the echo. `404` with no run.
+  // The four presses on one Problem of the **Last sync**, where the comments'
+  // importer is the sync.
+  // _Apply choices_ on a `differs` row: the body read by `importBody` — a
+  // refusal is its sentence and the importer is never asked — then the
+  // importer writes the sheet's side of each field chosen so and takes the
+  // Problem off. Its `false` is the `404`, the Skip's own.
   router.post(
-    '/import/current/problems/import-guessed',
-    async (req: Request, res: Response) => {
-      const read = problemIdsBody(req.body);
+    '/sync/problems/:id/apply',
+    (req: Request<{ id: string }>, res: Response) => {
+      const read = sheetChoicesBody(req.body);
       if (!read.ok) {
         res.status(400).json({ error: read.error });
         return;
       }
-      if (importer.current() === null) {
-        res.status(404).json({ error: 'No import is running' });
+      if (!sync.apply(req.params.id, read.value)) {
+        res.status(404).json({ error: noSuchProblem(req.params.id) });
         return;
       }
-      try {
-        for (const id of read.value) {
-          await importer.importGuessed(id);
-        }
-      } catch {
-        res.status(500).json({ error: 'Could not import those folders' });
-        return;
-      }
-      res.json(importer.current());
+      res.status(204).end();
     }
   );
 
-  // A _Resolve_ is the same over either run: an import's, and the **Last
-  // sync**'s, which alone asks whether a held title already plays its video,
-  // since a stored row may be days old.
-  const resolved = [
-    {
-      problems: '/import/current/problems',
-      review: importer,
-      refusesHeld: false,
-    },
-    { problems: '/sync/problems', review: sync, refusesHeld: true },
-  ] as const;
-  type Resolving = (typeof resolved)[number];
-
-  /** The **Held video** rule's sentence for the videos a Resolve links. */
-  const heldAmong = (
-    { refusesHeld }: Resolving,
-    videos: readonly ResolveFile[]
-  ): string | null => {
-    if (!refusesHeld) {
-      return null;
+  // _Take out of library_ on a `missing` row: the importer takes the title
+  // out and the Problem off. Its `false`, a Problem not there or not
+  // `missing`, is the Skip's own `404`; a write that throws is a `500` with a
+  // sentence. The route never learns what a take-out deletes.
+  router.post(
+    '/sync/problems/:id/take-out',
+    (req: Request<{ id: string }>, res: Response) => {
+      let taken: boolean;
+      try {
+        taken = sync.takeOutMissing(req.params.id);
+      } catch {
+        res.status(500).json({ error: 'Could not take that title out' });
+        return;
+      }
+      if (!taken) {
+        res.status(404).json({ error: noSuchProblem(req.params.id) });
+        return;
+      }
+      res.status(204).end();
     }
+  );
+
+  // A press on an `ambiguous` row's **Folder picker**: the body read by
+  // `importBody`, then the importer imports the row from that **Candidate
+  // folder** — `204` — or redraws it as the folder's `no-video` or `failed`
+  // Problem, or a held film's `differs` — `200` with it. Its refusal is the `400`, in its words; a row
+  // not there the `404`, the Skip's own.
+  router.post(
+    '/sync/problems/:id/pick',
+    async (req: Request<{ id: string }>, res: Response) => {
+      const read = pickFolderBody(req.body);
+      if (!read.ok) {
+        res.status(400).json({ error: read.error });
+        return;
+      }
+      try {
+        answerReview(
+          res,
+          req.params.id,
+          await sync.pick(req.params.id, read.value)
+        );
+      } catch {
+        res.status(500).json({ error: 'Could not import from that folder' });
+      }
+    }
+  );
+
+  // _Import as_ on a `no-row` row: the importer imports the folder under the
+  // title and year a **Folder scan** would give it — `204` — or redraws the
+  // row as the folder's `no-video` or `failed` Problem — `200` with it, the
+  // pick's own answers. A row not there, one already gone among them, is the
+  // `404`, the Skip's own.
+  router.post(
+    '/sync/problems/:id/import',
+    async (req: Request<{ id: string }>, res: Response) => {
+      try {
+        answerReview(
+          res,
+          req.params.id,
+          await sync.importGuessed(req.params.id)
+        );
+      } catch {
+        res.status(500).json({ error: 'Could not import that folder' });
+      }
+    }
+  );
+  /** The **Held video** rule's sentence for the videos a Resolve links. */
+  const heldAmong = (videos: readonly ResolveFile[]): string | null => {
     const folders = storage.libraryFolders();
     return heldVideoRefusal(
       storage,
       videos.map((slot) =>
-        'found' in slot ? placeFoundVideo(folders, slot.found, 'link') : null
+        'found' in slot ? placeFoundVideo(folders, slot.found) : null
       )
     );
   };
@@ -4219,8 +4043,7 @@ export function createApiRouter(
   const resolveSeries = async (
     req: Request<{ id: string }>,
     res: Response,
-    id: string,
-    resolving: Resolving
+    id: string
   ): Promise<void> => {
     const { onFile, uploads } = collectEpisodeUploads(media, (before) =>
       media.reserveFolder(
@@ -4264,7 +4087,6 @@ export function createApiRouter(
     );
 
     const held = heldAmong(
-      resolving,
       read.episodes.map((episode) =>
         episode.freshVideo
           ? { stored: episode.video }
@@ -4278,7 +4100,7 @@ export function createApiRouter(
     }
 
     try {
-      const series = await resolving.review.resolveSeries(id, {
+      const series = await sync.resolveSeries(id, {
         title: read.title,
         ...(read.year === undefined ? {} : { year: read.year }),
         ...(read.endYear === undefined ? {} : { endYear: read.endYear }),
@@ -4332,174 +4154,170 @@ export function createApiRouter(
     }
   };
 
-  for (const resolving of resolved) {
-    const { problems, review } = resolving;
+  // The **Problem detail** _Resolve_ opens the form on: the problem, the
+  // **Sheet row**, the matched **Source folder**, the candidates and the
+  // folder's **Found files** as absolute paths under its **Library folder**. A
+  // `404` with a reason for an id that is not there — dismissed, never was, or
+  // no run — so the screen can tell it from a route that does not exist and
+  // fall back to the plain Add context. The importer decides; this route only
+  // turns its `null` into the status.
+  router.get(
+    '/sync/problems/:id',
+    (req: Request<{ id: string }>, res: Response) => {
+      const detail = sync.problem(req.params.id);
+      if (detail === null) {
+        res.status(404).json({ error: noSuchProblem(req.params.id) });
+        return;
+      }
+      res.json(detail);
+    }
+  );
 
-    // The **Problem detail** _Resolve_ opens the form on: the problem, the
-    // **Sheet row**, the matched **Source folder**, the candidates and the
-    // folder's **Found files** as absolute paths under its **Library folder**. A
-    // `404` with a reason for an id that is not there — dismissed, never was, or
-    // no run — so the screen can tell it from a route that does not exist and
-    // fall back to the plain Add context. The importer decides; this route only
-    // turns its `null` into the status.
-    router.get(
-      `${problems}/:id`,
-      (req: Request<{ id: string }>, res: Response) => {
-        const detail = review.problem(req.params.id);
-        if (detail === null) {
-          res.status(404).json({ error: noSuchProblem(req.params.id) });
+  // _Save & continue_: the **Movie form**'s own multipart encoding, read by
+  // the same reader the two movie routes use. A **Found file** arrives as the
+  // path field the edit route already reads for a **Stored file**
+  // (`videoPath`, `posterPath`, `backdropPath`, `subtitlePath`), a picked one
+  // as bytes in the part beside it; the two are told apart exactly as the
+  // edit tells them apart, so nothing about the encoding is this route's own. Since log 48 the
+  // two adds take a found path too; the **Loopback guard** is what keeps a
+  // path-accepting route off the network. What is this route's own is where a
+  // path may point: the importer reads from under the **Library folders** listed
+  // now and nowhere else, and a path outside them is a `400` with
+  // nothing copied — not the film named inside one beside it either.
+  //
+  // **Every refusal takes the bytes this request wrote with it**, on the
+  // add's rule rather than the edit's: a resolve is a new movie, so the folder
+  // holds nothing older than this request. `201` with the movie once the
+  // importer has copied, added and dismissed; `404` for a problem that is not
+  // there, before the body is read where that is knowable and after it where
+  // the problem went during the upload.
+  router.post(
+    '/sync/problems/:id/resolve',
+    async (req: Request<{ id: string }>, res: Response) => {
+      const { id } = req.params;
+      const problem = sync.problem(id);
+      if (problem === null) {
+        // The body is still arriving and nothing here is going to read it.
+        req.resume();
+        res.status(404).json({ error: noSuchProblem(id) });
+        return;
+      }
+      if (opensSeriesResolve(problem)) {
+        await resolveSeries(req, res, id);
+        return;
+      }
+
+      const { onFile, uploads } = collectUploads(media, (before) =>
+        media.reserveFolder(
+          onlyField(before, 'title')?.trim() ?? '',
+          optionalYear(onlyField(before, 'year')) ?? null
+        )
+      );
+
+      /** Take back everything this request put on disk. */
+      const rollback = (): void => {
+        if (uploads.folder !== null) {
+          media.removeFolder(uploads.folder);
+        }
+      };
+
+      let fields: Record<string, string[]>;
+      try {
+        fields = await readBody(req, onFile);
+      } catch {
+        rollback();
+        res.status(400).json({ error: 'Body must be multipart/form-data' });
+        return;
+      }
+
+      const read = readMovieFields(
+        fields,
+        uploads,
+        new Set(storage.listGenrePool().map((genre) => genre.name))
+      );
+      if (!read.ok) {
+        rollback();
+        res.status(read.status).json({ error: read.error });
+        return;
+      }
+      const { title, year, director, synopsis, rating, cast, genres } = read;
+
+      const video = resolveFileOf(
+        uploads.video,
+        onlyField(fields, 'videoPath')
+      );
+      if (video === null) {
+        // The form's own gate, held on the wire: a title and a film. Unlike
+        // the add, a resolve with no film behind it is not a row this route
+        // writes — the whole point of the problem was a film to be found.
+        rollback();
+        res.status(400).json({ error: 'Body must carry a video' });
+        return;
+      }
+      const poster = resolveFileOf(
+        uploads.poster,
+        onlyField(fields, 'posterPath')
+      );
+      const backdrop = resolveFileOf(
+        uploads.backdrop,
+        onlyField(fields, 'backdropPath')
+      );
+
+      // The tracks, paired by the body reader exactly as the edit's are — and
+      // read the other way: a path here is a **Found file** under a Library
+      // folder, not a file the library holds.
+      const subtitles: ResolveForm['subtitles'] = subtitleRows(
+        fields,
+        uploads,
+        read.languages
+      ).map((row) => ({
+        file: 'stored' in row ? { stored: row.stored } : { found: row.path },
+        language: row.language,
+      }));
+
+      const held = heldAmong([video]);
+      if (held !== null) {
+        rollback();
+        res.status(409).json({ error: held });
+        return;
+      }
+
+      try {
+        res.status(201).json(
+          await sync.resolve(id, {
+            title,
+            year: year ?? null,
+            director: director ?? null,
+            synopsis: synopsis ?? null,
+            rating: rating ?? null,
+            cast,
+            genres,
+            video,
+            poster,
+            backdrop,
+            subtitles,
+          })
+        );
+      } catch (error) {
+        // The importer has already taken its own folder back — which is this
+        // request's folder when it stored bytes — and the rollback here is
+        // for the case where it never got as far as opening one.
+        rollback();
+        if (error instanceof ImportPathError) {
+          res.status(400).json({ error: error.message });
           return;
         }
-        res.json(detail);
-      }
-    );
-
-    // _Save & continue_: the **Movie form**'s own multipart encoding, read by
-    // the same reader the two movie routes use. A **Found file** arrives as the
-    // path field the edit route already reads for a **Stored file**
-    // (`videoPath`, `posterPath`, `backdropPath`, `subtitlePath`), a picked one
-    // as bytes in the part beside it; the two are told apart exactly as the
-    // edit tells them apart, so nothing about the encoding is this route's own. Since log 48 the
-    // two adds take a found path too; the **Loopback guard** is what keeps a
-    // path-accepting route off the network. What is this route's own is where a
-    // path may point: the importer reads from under the **Library folders** listed
-    // now and nowhere else, and a path outside them is a `400` with
-    // nothing copied — not the film named inside one beside it either.
-    //
-    // **Every refusal takes the bytes this request wrote with it**, on the
-    // add's rule rather than the edit's: a resolve is a new movie, so the folder
-    // holds nothing older than this request. `201` with the movie once the
-    // importer has copied, added and dismissed; `404` for a problem that is not
-    // there, before the body is read where that is knowable and after it where
-    // the problem went during the upload.
-    router.post(
-      `${problems}/:id/resolve`,
-      async (req: Request<{ id: string }>, res: Response) => {
-        const { id } = req.params;
-        const problem = review.problem(id);
-        if (problem === null) {
-          // The body is still arriving and nothing here is going to read it.
-          req.resume();
+        if (refuseRunning(error, res)) {
+          return;
+        }
+        if (error instanceof ProblemNotFoundError) {
           res.status(404).json({ error: noSuchProblem(id) });
           return;
         }
-        if (opensSeriesResolve(problem)) {
-          await resolveSeries(req, res, id, resolving);
-          return;
-        }
-
-        const { onFile, uploads } = collectUploads(media, (before) =>
-          media.reserveFolder(
-            onlyField(before, 'title')?.trim() ?? '',
-            optionalYear(onlyField(before, 'year')) ?? null
-          )
-        );
-
-        /** Take back everything this request put on disk. */
-        const rollback = (): void => {
-          if (uploads.folder !== null) {
-            media.removeFolder(uploads.folder);
-          }
-        };
-
-        let fields: Record<string, string[]>;
-        try {
-          fields = await readBody(req, onFile);
-        } catch {
-          rollback();
-          res.status(400).json({ error: 'Body must be multipart/form-data' });
-          return;
-        }
-
-        const read = readMovieFields(
-          fields,
-          uploads,
-          new Set(storage.listGenrePool().map((genre) => genre.name))
-        );
-        if (!read.ok) {
-          rollback();
-          res.status(read.status).json({ error: read.error });
-          return;
-        }
-        const { title, year, director, synopsis, rating, cast, genres } = read;
-
-        const video = resolveFileOf(
-          uploads.video,
-          onlyField(fields, 'videoPath')
-        );
-        if (video === null) {
-          // The form's own gate, held on the wire: a title and a film. Unlike
-          // the add, a resolve with no film behind it is not a row this route
-          // writes — the whole point of the problem was a film to be found.
-          rollback();
-          res.status(400).json({ error: 'Body must carry a video' });
-          return;
-        }
-        const poster = resolveFileOf(
-          uploads.poster,
-          onlyField(fields, 'posterPath')
-        );
-        const backdrop = resolveFileOf(
-          uploads.backdrop,
-          onlyField(fields, 'backdropPath')
-        );
-
-        // The tracks, paired by the body reader exactly as the edit's are — and
-        // read the other way: a path here is a **Found file** under a Library
-        // folder, not a file the library holds.
-        const subtitles: ResolveForm['subtitles'] = subtitleRows(
-          fields,
-          uploads,
-          read.languages
-        ).map((row) => ({
-          file: 'stored' in row ? { stored: row.stored } : { found: row.path },
-          language: row.language,
-        }));
-
-        const held = heldAmong(resolving, [video]);
-        if (held !== null) {
-          rollback();
-          res.status(409).json({ error: held });
-          return;
-        }
-
-        try {
-          res.status(201).json(
-            await review.resolve(id, {
-              title,
-              year: year ?? null,
-              director: director ?? null,
-              synopsis: synopsis ?? null,
-              rating: rating ?? null,
-              cast,
-              genres,
-              video,
-              poster,
-              backdrop,
-              subtitles,
-            })
-          );
-        } catch (error) {
-          // The importer has already taken its own folder back — which is this
-          // request's folder when it stored bytes — and the rollback here is
-          // for the case where it never got as far as opening one.
-          rollback();
-          if (error instanceof ImportPathError) {
-            res.status(400).json({ error: error.message });
-            return;
-          }
-          if (refuseRunning(error, res)) {
-            return;
-          }
-          if (error instanceof ProblemNotFoundError) {
-            res.status(404).json({ error: noSuchProblem(id) });
-            return;
-          }
-          res.status(500).json({ error: 'Could not resolve the problem' });
-        }
+        res.status(500).json({ error: 'Could not resolve the problem' });
       }
-    );
-  }
+    }
+  );
 
   // The **Export summary**, read on the **Export dialog**'s open — its rule
   // is `exportSummary`'s, handed the home folder and the clock. Nothing is

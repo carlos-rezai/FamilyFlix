@@ -194,10 +194,9 @@ export interface Enrichment {
   /**
    * The setup's read: the library's titles and those with **Full details**,
    * when a Sync last reached review, whether a key is stored, whether TMDB
-   * answered the server's own probe, and the **Library folders**; with a
-   * `since`, also how many titles _Just what was added_ would sync.
+   * answered the server's own probe, and the **Library folders**.
    */
-  summary(since?: string): Promise<EnrichmentSummary>;
+  summary(): Promise<EnrichmentSummary>;
   /**
    * Search TMDB for `query` as typed and put the answer on Decision `id`:
    * candidates in the picker, or the box kept with the line that says so.
@@ -1218,10 +1217,10 @@ export function createEnrichment({
     if (options.scope !== 'single') {
       return [
         ...storage
-          .moviesInScope(options.scope, options.since)
+          .moviesInScope(options.scope)
           .map((movie): Title => ({ kind: 'movie', movie })),
         ...storage
-          .seriesInScope(options.scope, options.since)
+          .seriesInScope(options.scope)
           .map((series): Title => ({ kind: 'series', series })),
       ];
     }
@@ -1658,10 +1657,10 @@ export function createEnrichment({
     return path === null ? null : `${path}${sep}`;
   }
 
-  async function summary(since?: string): Promise<EnrichmentSummary> {
+  async function summary(): Promise<EnrichmentSummary> {
     const online = await client.reachable();
     return {
-      ...storage.enrichmentCounts(since),
+      ...storage.enrichmentCounts(),
       lastSyncedAt: storage.enrichmentLastSyncedAt(),
       keySet: storage.tmdbKey() !== null,
       online,

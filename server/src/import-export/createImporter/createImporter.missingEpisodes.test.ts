@@ -46,7 +46,7 @@ import { seriesFixture } from '../../test-support/seriesFixture/seriesFixture';
 import { idleFrameFill } from '../../test-support/idleFrameFill/idleFrameFill';
 import { idleLayoutFill } from '../../test-support/idleLayoutFill/idleLayoutFill';
 import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrarySheet';
-import type { ImportMode, ImportProblem, ImportRun } from '@/types';
+import type { ImportProblem, ImportRun } from '@/types';
 
 // Registered after the helpers' own hooks, so it runs first: Windows will not
 // remove a sandbox holding an open database file.
@@ -150,13 +150,12 @@ async function untilReview(importer: Importer): Promise<ImportRun> {
   }
 }
 
-/** One scan of `folders` in this mode, to review; the run is left there. */
+/** One scan of `folders`, to review; the run is left there. */
 async function scanOnce(
   box: Sandbox,
-  folders: StoredLibraryFolder[] = [box.shows],
-  mode: ImportMode = 'link'
+  folders: StoredLibraryFolder[] = [box.shows]
 ): Promise<ImportRun> {
-  await box.importer.scan(folders, false, mode);
+  await box.importer.scan(folders);
   return untilReview(box.importer);
 }
 

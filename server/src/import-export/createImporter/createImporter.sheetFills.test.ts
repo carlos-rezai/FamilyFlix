@@ -9,8 +9,6 @@
 // - a film through `updateMovie`, its Watched mark through `markWatched`;
 // - a series through `enrichSeries`, its rating through `setSeriesRating`,
 //   and a held show still gains any new episode found on disk;
-// - each title that took fills logs `✓ Updated    <title> — <fields>` as
-//   `success`;
 // - a field filled on both sides that differs is never filled;
 // - Watched only marks an unwatched film; the title is never changed.
 //
@@ -118,7 +116,7 @@ async function untilReview(importer: Importer): Promise<ImportRun> {
 }
 
 async function runOnce(importer: Importer, sheet: string): Promise<ImportRun> {
-  await importer.start(sheet, false, 'link');
+  await importer.start(sheet);
   const run = await untilReview(importer);
   await importer.cancel();
   return run;
@@ -174,32 +172,6 @@ describe('createImporter.start — a held film with a folder takes the sheet’s
     const movie = box.storage.getMovie(id);
     expect(movie).toMatchObject(DIE_HARD);
     expect(genreNames(movie?.genres ?? [])).toEqual(['Action', 'Thriller']);
-  });
-
-  it('logs ✓ Updated naming the fields it filled', async () => {
-    const box = sandbox();
-    box.storage.addLibraryFolder(box.films);
-    await runOnce(box.importer, box.sheet);
-    emptyFilm(box.db, idOf(box.db, 'movies', 'Die Hard'));
-
-    const run = await runOnce(box.importer, box.sheet);
-
-    expect(run.log).toContainEqual({
-      text: '✓ Updated    Die Hard (1988) — synopsis, genres, director, cast, rating',
-      kind: 'success',
-    });
-  });
-
-  it('still logs Already in library for a held title with nothing to fill', async () => {
-    const box = sandbox();
-    box.storage.addLibraryFolder(box.films);
-    await runOnce(box.importer, box.sheet);
-
-    const run = await runOnce(box.importer, box.sheet);
-
-    const texts = run.log.map((line) => line.text);
-    expect(texts).toContain('· Already in library Die Hard (1988)');
-    expect(texts.some((text) => text.startsWith('✓ Updated'))).toBe(false);
   });
 });
 

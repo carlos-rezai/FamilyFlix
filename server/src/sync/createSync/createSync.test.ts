@@ -513,11 +513,11 @@ describe('createSync: one run at a time', () => {
     expect(seen[seen.length - 1]).toMatchObject({ id: first.id, added: 2 });
   });
 
-  it('refuses while an old scan runs, and never answers that scan as a sync', async () => {
+  it('refuses while the importer runs a scan of its own, and never answers that scan as a sync', async () => {
     const hold = heldCopy('poster.png');
     const box = sandbox(hold.seam);
     const folder = listFilms(box);
-    await box.importer.scan([folder], false, 'link');
+    await box.importer.scan([folder]);
     await hold.reached;
 
     expect(await box.sync.start({ source: 'folders' })).toEqual({
@@ -531,10 +531,10 @@ describe('createSync: one run at a time', () => {
     expect(box.sync.last()).toBeNull();
   });
 
-  it('starts over an old scan waiting in review', async () => {
+  it('starts over a scan of the importer’s own waiting in review', async () => {
     const box = sandbox();
     const folder = listFilms(box);
-    await box.importer.scan([folder], false, 'link');
+    await box.importer.scan([folder]);
     await untilImportReview(box.importer);
 
     expect((await syncOnce(box.sync)).added).toBe(0);
@@ -1234,8 +1234,8 @@ describe('createSync: the presses on its Problems', () => {
       storage: box.storage,
       importer: {
         ...box.importer,
-        scan: (folders, enrich, mode, watch) =>
-          box.importer.scan(folders, enrich, mode, {
+        scan: (folders, watch) =>
+          box.importer.scan(folders, {
             ...watch,
             skipped: (folder) => watch?.skipped(folder),
             reading: (folder, path) => watch?.reading(folder, path),

@@ -30,12 +30,7 @@ export {
   EXPORT_NAME_PREFIX,
   EXPORT_FIELDS,
 } from './export';
-export {
-  IMPORT_FIELDS,
-  IMPORT_MODES,
-  PROBLEM_KINDS,
-  SHEET_FIELDS,
-} from './import';
+export { PROBLEM_KINDS, SHEET_FIELDS } from './import';
 export {
   LANGUAGE_POOL,
   DEFAULT_SUBTITLE_LANGUAGE,
@@ -139,16 +134,13 @@ export type {
   ShowFolderVideo,
 } from './form';
 export type {
-  ImportField,
   ImportPhase,
-  ImportSource,
   LogKind,
   LogLine,
   ProblemKind,
   ImportProblem,
   CandidateFolder,
   ImportRun,
-  ImportMode,
   ImportProblemDetail,
   SheetField,
   SheetDifference,

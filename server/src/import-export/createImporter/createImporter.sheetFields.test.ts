@@ -207,7 +207,7 @@ async function scannedWithSheet(): Promise<LibraryStorage> {
   const box = sandbox();
   mkdirSync(join(box.root, 'Meta'));
   writeFileSync(join(box.root, 'Meta', 'familyflix-library.csv'), SHEET);
-  await box.importer.scan([box.folder], false, 'link');
+  await box.importer.scan([box.folder]);
   await untilReview(box.importer);
   return box.storage;
 }
@@ -217,7 +217,7 @@ async function importedFromSheet(): Promise<LibraryStorage> {
   const box = sandbox();
   const sheetPath = join(box.dir, 'library.csv');
   writeFileSync(sheetPath, SHEET);
-  await box.importer.start(sheetPath, false, 'link');
+  await box.importer.start(sheetPath);
   await untilReview(box.importer);
   return box.storage;
 }

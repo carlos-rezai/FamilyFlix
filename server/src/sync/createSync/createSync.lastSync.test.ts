@@ -618,7 +618,7 @@ describe('createSync: the presses on a Last sync the importer never ran', () => 
     [
       'an old scan took the importer',
       async ({ importer, storage }) => {
-        await importer.scan(storage.libraryFolders(), false, 'link');
+        await importer.scan(storage.libraryFolders());
         await vi.waitFor(() =>
           expect(importer.current()?.phase).toBe('review')
         );

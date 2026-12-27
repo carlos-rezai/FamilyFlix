@@ -5,7 +5,7 @@ import {
   ListHeading as ReviewListHeading,
   SkipAllButton,
   Tiles as ReviewTiles,
-} from '@/features/import-export/ImportReview/ImportReview.styles';
+} from './reviewList.styles';
 import { Actions as RunActions, Note } from '../SyncRun/SyncRun.styles';
 
 /** The two tiles, closer to the quiet line under them. */

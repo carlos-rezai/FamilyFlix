@@ -102,7 +102,7 @@ async function untilReview(importer: Importer): Promise<ImportRun> {
 
 /** One whole run, then the run let go, so another may start. */
 async function runOnce(importer: Importer, sheet: string): Promise<ImportRun> {
-  await importer.start(sheet, false, 'link');
+  await importer.start(sheet);
   const run = await untilReview(importer);
   await importer.cancel();
   return run;
@@ -197,7 +197,7 @@ describe('createImporter — an added title carries its Source folder', () => {
   });
 
   it.each([['films' as const], ['series' as const]])(
-    'lands no absolute path and no piece of the root on any library row (%s)',
+    'lands no absolute path and no piece of the root on any library row',
     async (fixture) => {
       const { db, importer, root, sheet } = sandbox(fixture);
 
@@ -258,7 +258,7 @@ describe('createImporter — an Already-in-library title carries its Source fold
 
 describe('createImporter — a re-run backfills a library imported before', () => {
   it.each([['films' as const], ['series' as const]])(
-    'restores every source_folder and adds nothing else (%s)',
+    'restores every source_folder and adds nothing else',
     async (fixture) => {
       const { db, importer, media, sheet } = sandbox(fixture);
       await runOnce(importer, sheet);

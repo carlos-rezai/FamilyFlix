@@ -26,7 +26,7 @@ import {
  *   a show, `SeriesMetaLine`'s counts;
  * - `dot` — the **Details state**'s tone and words: _Synced with TMDB_
  *   `success`, _Your own details_ `info`, _No details_ `warning`;
- * - `unreachable` — `folderLine`'s _Can’t be reached right now_ when the
+ * - `unreachable` — _Can’t be reached right now_ when the
  *   Linked files are `unreachable`, else `null`.
  */
 

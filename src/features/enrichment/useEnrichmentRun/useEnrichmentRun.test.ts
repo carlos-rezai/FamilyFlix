@@ -15,8 +15,7 @@ import {
 } from '@/test-support/fakeResponse/fakeResponse';
 
 /**
- * 23 — Enrichment refactor (issue #214), Group 4: the run hook has a suite,
- * `useImportRun.test.ts`'s precedent.
+ * 23 — Enrichment refactor (issue #214), Group 4: the run hook has a suite.
  *
  * The **Current enrichment run** on the screen: read once on mount, so a
  * screen opened again re-attaches; polled every 500 ms while running and not
