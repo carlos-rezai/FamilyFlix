@@ -1,5 +1,5 @@
 /**
- * The **Bulk import** contracts: the **Current run**'s snapshot, the
+ * The importer's contracts: the **Current run**'s snapshot, the
  * **Problems** the **Review step** lists, and the lines of a Fetch details'
  * **Activity log**. See `docs/PRDs/13-bulk-import.md` and
  * `docs/design-logs/13-bulk-import.md`.
@@ -118,7 +118,7 @@ export interface ImportProblem {
   /** Set on an `ambiguous` Problem: every **Candidate folder** it weighed. */
   candidates?: CandidateFolder[];
   /**
-   * Set on a `no-row` Problem: the title and year a **Folder scan** would give
+   * Set on a `no-row` Problem: the title and year a folder scan would give
    * its folder, spelled — `Ironwood (2018)`, or the title alone — what
    * _Import as_ imports it under.
    */
@@ -143,7 +143,7 @@ export interface ImportRun {
   startedAt: string;
   /** Folders the walk has gone through so far: every **Source folder** and every shelf above it. */
   found: number;
-  /** Matches to import, known once the scan completes. */
+  /** Matches to import, known once the walk completes. */
   total: number;
   /** Matches imported so far. */
   done: number;

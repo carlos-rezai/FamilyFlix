@@ -27,7 +27,10 @@ export const Label = styled.div`
   background: ${({ theme }) => theme.colors.bg2};
 `;
 
-/** One side, the chosen one on `accentSoft` inside an `accentLine` ring. */
+/**
+ * One side, the chosen one on `accentSoft` inside an `accentLine` ring. Its
+ * **Focus ring** is drawn inside it, since the {@link Frame} clips what is out.
+ */
 export const Side = styled.button<{ $chosen: boolean }>`
   flex: 1;
   padding: 12px 14px;
@@ -39,6 +42,11 @@ export const Side = styled.button<{ $chosen: boolean }>`
   border-left: 1px solid ${({ theme }) => theme.colors.borderSoft};
   box-shadow: ${({ $chosen, theme }) =>
     $chosen ? `inset 0 0 0 1px ${theme.colors.accentLine}` : 'none'};
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: inset 0 0 0 3px ${({ theme }) => theme.colors.focusRing};
+  }
 `;
 
 /** _Yours_ or the other side's caption, small, bold and upper-cased over the value. */

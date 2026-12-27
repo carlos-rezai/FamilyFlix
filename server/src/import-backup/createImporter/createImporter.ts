@@ -85,6 +85,7 @@ import type {
   ImportProblem,
   ImportProblemDetail,
   ImportRun,
+  Episode,
   Movie,
   NewMovie,
   NewSeries,
@@ -255,7 +256,7 @@ export type ReviewOutcome =
 export interface FiledProblems {
   /**
    * A sheet run's **Sheet root**, where a Resolve's found art may also be
-   * (log 68); `null` for a Folder scan, whose sheets lie in its folders.
+   * (log 68); `null` for a folder scan, whose sheets lie in its folders.
    */
   sheetRoot: string | null;
   problems: ImportProblem[];
@@ -265,7 +266,7 @@ export interface FiledProblems {
   differing: Record<string, Differing>;
 }
 
-/** What a **Folder scan** that ran to its end came to, for its watcher. */
+/** What a folder scan that ran to its end came to, for its watcher. */
 export interface ScanEnd {
   /** The titles it imported; a held show's new episodes are not one. */
   added: TitleReference[];
@@ -285,7 +286,7 @@ export interface ScanEnd {
 }
 
 /**
- * What a **Folder scan** tells the **Library sync** that started it, as it
+ * What a folder scan tells the **Library sync** that started it, as it
  * goes. Its videos are every one found in a **Title folder**, a **Left-out
  * video** among them; one is settled once it is linked, held already, left
  * out or on a **Problem**.
@@ -305,7 +306,7 @@ export interface ScanWatch {
 
 /**
  * What a sheet run tells the **Library sync** that started it, over what a
- * **Folder scan** does: its rows as they are read, then its titles as they are
+ * folder scan does: its rows as they are read, then its titles as they are
  * added.
  */
 export interface SheetWatch extends ScanWatch {
@@ -397,7 +398,7 @@ export interface Importer {
   ): Promise<ReviewOutcome>;
   /**
    * _Import as_ on a `no-row` **Problem**: import its folder under the row a
-   * **Folder scan** would give it — `guessedRow` — and take the Problem off,
+   * folder scan would give it — `guessedRow` — and take the Problem off,
    * `imported`; a folder holding no single video, or a copy that fails, is
    * `redrawn` as {@link pick}'s are. A film the library holds at the press is
    * linked to the folder instead, **Found again** when its video is missing,
@@ -440,7 +441,7 @@ export interface Importer {
     filed?: FiledProblems
   ): Promise<Series>;
   /**
-   * Start the **Current run** as a **Folder scan** over the listed **Library
+   * Start the **Current run** as a folder scan over the listed **Library
    * folders**, in the order given, and answer its first snapshot. No sheet:
    * each film is named off its folder, each show off its Show folder. A folder
    * that cannot be reached is skipped. Rejects with {@link ImportBusyError}
@@ -889,6 +890,31 @@ interface PlacedTitles {
   foundAgain: Placed<FoundAgain>[];
 }
 
+/** The missing films as the disk answered: each one's id, and its video's path. */
+type MissingAsk = ReadonlyMap<string, string>;
+
+/** The most held videos the disk is asked about in one turn of the loop. */
+const VIDEOS_PER_TURN = 100;
+
+/** Awaited before each video asked about; `false` once the run is cancelled. */
+type VideoTurns = () => Promise<boolean>;
+
+/**
+ * The pace held videos are asked about at: every {@link VIDEOS_PER_TURN} the
+ * loop turns, so a poll is answered and a playing film sent meanwhile.
+ */
+function videoTurns(signal?: AbortSignal): VideoTurns {
+  let asked = 0;
+  return async () => {
+    if (asked === VIDEOS_PER_TURN) {
+      asked = 0;
+      await nextTurn();
+    }
+    asked += 1;
+    return signal?.aborted !== true;
+  };
+}
+
 /** The library as a run's placing reads it, taken once per pass. */
 interface HeldIndex {
   filmsByKey: Map<string, Movie>;
@@ -955,7 +981,7 @@ interface HeldSeries {
 
 /**
  * The row a folder no row names imports under — a show the sheet left out, or
- * every title of a **Folder scan**: its title and year its **Folder key**'s,
+ * every title of a folder scan: its title and year its **Folder key**'s,
  * and nothing else.
  */
 const guessedRow = (name: string): SheetRow => {
@@ -1037,12 +1063,12 @@ export interface ImporterDeps {
    */
   librarySheet: Pick<LibrarySheet, 'hold' | 'release' | 'flush'>;
   /**
-   * The **Layout fill** a **Folder scan** runs after each title it imports
+   * The **Layout fill** a folder scan runs after each title it imports
    * or fills.
    */
   layoutFill: LayoutFill;
   /**
-   * The **Frame fill** a **Folder scan** starts for each show it imports or
+   * The **Frame fill** a folder scan starts for each show it imports or
    * joins, right after its Layout fill, without waiting; a sheet **Import**
    * starts none.
    */
@@ -1065,15 +1091,15 @@ export interface ImporterDeps {
  * year. It is never a **Match** — nothing is added for it, which is what
  * makes cancel-then-restart harmless — but it takes its row's **Sheet
  * fills** during the run and files its **Sheet differences** as one `differs`
- * **Problem**. On a **Folder scan** it also takes the files its folder holds
+ * **Problem**. On a folder scan it also takes the files its folder holds
  * that it lacks (`fillHeldFiles`).
  *
- * A Folder scan's Meta sheet that doesn't read is scanned without, and left
+ * A folder scan's Meta sheet that doesn't read is scanned without, and left
  * as it is.
  *
  * The **Backup round trip** (log 61): an upload into a Library folder never
  * scanned places that folder by its own **Library sheet** first, through the
- * Folder scan's one per-folder step (`placeFolder`), so the uploaded rows
+ * folder scan's one per-folder step (`placeFolder`), so the uploaded rows
  * meet its titles as held ones and an older Backup never erases the newer
  * sheet; still one run, one review. A row meets its
  * folder by **Folder key** folded (`sameFolderKey`), so a folder a Mac named
@@ -2132,14 +2158,39 @@ export function createImporter({
     );
 
   /**
-   * Every held film whose video is a **Missing video**, by id, read once per
-   * run as `heldFilmsByKey` is. A film **Found again** comes off, so it is
-   * found again at most once per run.
+   * Which of `films` has a **Missing video**: its id, and the path that was
+   * missing. Asked in {@link videoTurns}, so the library may change
+   * meanwhile: {@link stillMissing} reads the answer against it as it is then.
    */
-  const missingFilms = (filmsByKey: Map<string, Movie>): Map<string, Movie> =>
+  const askMissingFilms = async (
+    films: Iterable<Movie>,
+    signal?: AbortSignal
+  ): Promise<MissingAsk> => {
+    const missing = new Map<string, string>();
+    const next = videoTurns(signal);
+    for (const movie of films) {
+      if (!(await next())) {
+        break;
+      }
+      if (playback.videoFile(movie).kind === 'missing') {
+        missing.set(movie.id, movie.videoPath);
+      }
+    }
+    return missing;
+  };
+
+  /**
+   * The films of `filmsByKey` whose video was `asked` about and missing, by
+   * id: one deleted since is not among them, nor one given another video. A
+   * film **Found again** comes off, so it is found again at most once per run.
+   */
+  const stillMissing = (
+    filmsByKey: Map<string, Movie>,
+    asked: MissingAsk
+  ): Map<string, Movie> =>
     new Map(
       [...filmsByKey.values()]
-        .filter((movie) => playback.videoFile(movie).kind === 'missing')
+        .filter((movie) => asked.get(movie.id) === movie.videoPath)
         .map((movie) => [movie.id, movie])
     );
 
@@ -2307,7 +2358,10 @@ export function createImporter({
       return;
     }
 
-    checkMissing(current, missing, read);
+    await checkMissing(current, missing, read, signal);
+    if (signal.aborted) {
+      return;
+    }
     current.currentItem = '';
     const watch = watching;
     const differing: { id: string; hash: string | undefined }[] = [];
@@ -2421,15 +2475,19 @@ export function createImporter({
    * A listed title's own Title folder, turned away by the walk because only
    * its art is left, is not listed again under `off-layout`: a gone title
    * appears once.
+   * Asked in {@link videoTurns}: each title is read again at its turn, and a
+   * cancel stops the check where it is.
    */
-  const checkMissing = (
+  const checkMissing = async (
     current: ImportRun,
     missing: Map<string, Movie>,
-    read: StoredLibraryFolder[]
-  ): void => {
+    read: StoredLibraryFolder[],
+    signal: AbortSignal
+  ): Promise<void> => {
     const readPaths = new Map(read.map((folder) => [folder.id, folder.path]));
-    checkMissingFilms(current, missing, readPaths);
-    checkMissingShows(current, readPaths);
+    const next = videoTurns(signal);
+    await checkMissingFilms(current, missing, readPaths, next);
+    await checkMissingShows(current, readPaths, next);
   };
 
   /**
@@ -2456,15 +2514,20 @@ export function createImporter({
    * `missing` files one `missing` Problem, in place
    * of its own folder's `off-layout` one.
    */
-  const checkMissingFilms = (
+  const checkMissingFilms = async (
     current: ImportRun,
     missing: Map<string, Movie>,
-    readPaths: ReadonlyMap<string, string>
-  ): void => {
-    for (const movie of missing.values()) {
-      const source = storage.titleSource(movie.id);
+    readPaths: ReadonlyMap<string, string>,
+    next: VideoTurns
+  ): Promise<void> => {
+    for (const id of missing.keys()) {
+      if (!(await next())) {
+        return;
+      }
+      const movie = storage.getMovie(id);
+      const source = storage.titleSource(id);
       const root = source === null ? undefined : readPaths.get(source.folderId);
-      if (source === null || root === undefined) {
+      if (movie === null || source === null || root === undefined) {
         continue;
       }
       if (playback.videoFile(movie).kind !== 'missing') {
@@ -2491,26 +2554,34 @@ export function createImporter({
   /**
    * The **Missing check**'s shows: each held show of a folder in
    * `readPaths` with episodes whose videos answer `missing` files one
-   * `missing` Problem, however many are gone.
+   * `missing` Problem, however many are gone. A show deleted while its
+   * episodes were asked about files none.
    */
-  const checkMissingShows = (
+  const checkMissingShows = async (
     current: ImportRun,
-    readPaths: ReadonlyMap<string, string>
-  ): void => {
+    readPaths: ReadonlyMap<string, string>,
+    next: VideoTurns
+  ): Promise<void> => {
     for (const series of storage.getSeriesHome().series) {
       const source = storage.titleSource(series.id);
       if (source === null || !readPaths.has(source.folderId)) {
         continue;
       }
       const episodes = storage.listEpisodes(series.id);
-      const goneEpisodes = episodes.filter(
-        (episode) => playback.videoFile(episode).kind === 'missing'
-      );
+      const goneEpisodes: Episode[] = [];
+      for (const episode of episodes) {
+        if (!(await next())) {
+          return;
+        }
+        if (playback.videoFile(episode).kind === 'missing') {
+          goneEpisodes.push(episode);
+        }
+      }
       // `listEpisodes` answers in season-and-episode order, so the tags do too.
       const gone = goneEpisodes.map((episode) =>
         spellEpisodeTag(episode.season, episode.number)
       );
-      if (gone.length === 0) {
+      if (gone.length === 0 || storage.getSeries(series.id) === null) {
         continue;
       }
       file(
@@ -3028,7 +3099,8 @@ export function createImporter({
     row: SheetRow,
     named: boolean,
     scan: FilmScan,
-    libraryFolder: StoredLibraryFolder
+    libraryFolder: StoredLibraryFolder,
+    asked: MissingAsk
   ): Promise<ReviewOutcome> => {
     const [video] = scan.videos;
     if (
@@ -3038,7 +3110,7 @@ export function createImporter({
       return { kind: 'refused', error: REFUSAL.gone };
     }
     const filmsByKey = heldFilmsByKey();
-    const missing = missingFilms(filmsByKey);
+    const missing = stillMissing(filmsByKey, asked);
     const heldId = heldFilm(filmsByKey, missing, libraryFolder, scan, row);
     return heldId === null
       ? importFromReview(current, id, row, named, scan, libraryFolder)
@@ -3068,18 +3140,22 @@ export function createImporter({
 
   /**
    * A **Folder picker** or _Import as_ press, made once those before it have
-   * settled, so it finds what they added.
+   * settled, so it finds what they added. The missing films are asked first:
+   * what the press is on is looked up only after, with no turn in between.
    */
   const inTurn = (
-    press: () => Promise<ReviewOutcome>
+    press: (asked: MissingAsk) => Promise<ReviewOutcome>
   ): Promise<ReviewOutcome> => {
-    const settled = pressing.then(press);
+    const settled = pressing
+      .then(() => askMissingFilms(heldFilmsByKey().values()))
+      .then(press);
     pressing = settled.catch(() => undefined);
     return settled;
   };
 
   /** One _Import as_, its turn come: run and library read as they are now. */
   const importGuessedNow = async (
+    asked: MissingAsk,
     id: string,
     filed?: FiledProblems
   ): Promise<ReviewOutcome> => {
@@ -3097,11 +3173,12 @@ export function createImporter({
       return { kind: 'refused', error: REFUSAL.unlisted };
     }
     const row = guessedRow(folder.name);
-    return settlePress(current, id, row, false, folder, libraryFolder);
+    return settlePress(current, id, row, false, folder, libraryFolder, asked);
   };
 
   /** One **Folder picker** press, its turn come, as {@link importGuessedNow}. */
   const pickNow = async (
+    asked: MissingAsk,
     id: string,
     folder: string,
     filed?: FiledProblems
@@ -3123,7 +3200,7 @@ export function createImporter({
     if (libraryFolder === null) {
       return { kind: 'refused', error: REFUSAL.unlisted };
     }
-    return settlePress(current, id, row, true, candidate, libraryFolder);
+    return settlePress(current, id, row, true, candidate, libraryFolder, asked);
   };
 
   /**
@@ -3145,7 +3222,7 @@ export function createImporter({
   /**
    * A sheet run's first pass: a **New folder** with a **Library sheet** other
    * than the upload, or a folder that holds a **Foreign sheet**, is placed and
-   * imported by its own sheet, as a **Folder scan** would. The uploaded sheet
+   * imported by its own sheet, as a folder scan would. The uploaded sheet
    * is read once: a folder whose own sheet it is was read by the upload
    * already. Answers what came in and which folders it read, or `null` once
    * the run was cancelled.
@@ -3171,10 +3248,14 @@ export function createImporter({
     if (ownSheetFirst.length === 0) {
       return { imported: [], read: new Set() };
     }
+    const index = await heldIndex(signal);
+    if (index === null) {
+      return null;
+    }
     const placed = await placeFolders(
       current,
       ownSheetFirst,
-      heldIndex(),
+      index,
       genres,
       signal
     );
@@ -3296,7 +3377,10 @@ export function createImporter({
 
     const earlierDiffers = new Set(differingIds(current));
     // Read after the first pass, so the uploaded rows meet the titles it placed.
-    const index = heldIndex();
+    const index = await heldIndex(signal);
+    if (index === null) {
+      return;
+    }
     const { filmsByKey, missing, held, seriesByKey } = index;
 
     // A show is matched by the film's own rule, over a scan standing for it —
@@ -3520,7 +3604,7 @@ export function createImporter({
   };
 
   /**
-   * A Library folder's **Library sheet**, read for a **Folder scan**. The walk
+   * A Library folder's **Library sheet**, read for a folder scan. The walk
    * already held the folder, so the **Library sheet** keeps the values the run
    * reads until it closes. One that cannot be read has no rows: the folder is
    * scanned by its layout alone and the sheet left as it is. The hash of one
@@ -3541,7 +3625,7 @@ export function createImporter({
   };
 
   /**
-   * A **Folder scan**: each listed folder walked in the order given, every
+   * A folder scan: each listed folder walked in the order given, every
    * film and show named by its folder's **Library sheet**, through `matchRows`,
    * else off its own folder. **Already in library** is the sheet run's rules
    * in order; a held title a row names takes its **Sheet fills** and files
@@ -3560,7 +3644,10 @@ export function createImporter({
     folders: StoredLibraryFolder[],
     signal: AbortSignal
   ): Promise<void> => {
-    const index = heldIndex();
+    const index = await heldIndex(signal);
+    if (index === null) {
+      return;
+    }
     const genres = genrePool();
 
     const walk = await walkListed(current, folders, signal);
@@ -3585,13 +3672,20 @@ export function createImporter({
     );
   };
 
-  /** The library's held films and series, as a placing pass reads them. */
-  const heldIndex = (): HeldIndex => {
+  /**
+   * The library's held films and series, as a placing pass reads them, once
+   * the disk has answered for the films. `null` once the run was cancelled.
+   */
+  const heldIndex = async (signal: AbortSignal): Promise<HeldIndex | null> => {
     const filmsByKey = heldFilmsByKey();
+    const asked = await askMissingFilms(filmsByKey.values(), signal);
+    if (signal.aborted) {
+      return null;
+    }
     const held = heldSeriesList();
     return {
       filmsByKey,
-      missing: missingFilms(filmsByKey),
+      missing: stillMissing(filmsByKey, asked),
       held,
       seriesByKey: heldSeriesByKey(held),
     };
@@ -3599,7 +3693,7 @@ export function createImporter({
 
   /**
    * Each walked folder placed in order (`placeFolder`), their titles gathered
-   * into one for the Import phase: the Folder scan's whole walk, the sheet
+   * into one for the Import phase: the folder scan's whole walk, the sheet
    * run's folders read by their own sheet first. `null` once the run was
    * cancelled.
    */
@@ -3632,7 +3726,7 @@ export function createImporter({
   };
 
   /**
-   * One walked folder placed as a **Folder scan** places it: every film and
+   * One walked folder placed as a folder scan places it: every film and
    * show named by the folder's own **Library sheet**, through `matchRows`, else
    * off its own folder. A held title is linked, takes its **Sheet fills** and
    * files its **Sheet differences** here; the rest are answered for the
@@ -3907,9 +4001,11 @@ export function createImporter({
       return takeOff(current, id);
     },
 
-    pick: (id, folder, filed) => inTurn(() => pickNow(id, folder, filed)),
+    pick: (id, folder, filed) =>
+      inTurn((asked) => pickNow(asked, id, folder, filed)),
 
-    importGuessed: (id, filed) => inTurn(() => importGuessedNow(id, filed)),
+    importGuessed: (id, filed) =>
+      inTurn((asked) => importGuessedNow(asked, id, filed)),
 
     problem: (id, filed) => {
       const current = pressedRun(filed);

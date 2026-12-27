@@ -9,7 +9,7 @@ export interface LeftOutVideo {
   videoPath: string;
 }
 
-/** The left-out slice: the videos a Folder scan and a sheet run skip. */
+/** The left-out slice: the videos a folder scan and a sheet run skip. */
 export interface LeftOutRepository {
   leaveOut(entries: readonly LeftOutVideo[]): void;
   leftOut(folderId: string): ReadonlySet<string>;

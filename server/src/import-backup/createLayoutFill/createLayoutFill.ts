@@ -18,7 +18,7 @@ export interface LayoutFillDeps {
   storage: Pick<
     LibraryStorage,
     | 'titleSource'
-    | 'libraryFolders'
+    | 'libraryFolderPath'
     | 'getMovie'
     | 'getSeriesDetail'
     | 'stillSourcesOf'
@@ -130,10 +130,8 @@ export function createLayoutFill({
     if (source === null) {
       return NOTHING;
     }
-    const root = storage
-      .libraryFolders()
-      .find((listed) => listed.id === source.folderId)?.path;
-    if (root === undefined || (await readableFolder(root)) !== 'readable') {
+    const root = storage.libraryFolderPath(source.folderId);
+    if (root === null || (await readableFolder(root)) !== 'readable') {
       return NOTHING;
     }
     const held = heldFiles(titleId, source.sourceFolder);
@@ -180,7 +178,7 @@ export function createLayoutFill({
   return {
     fill: (titleId) => inTurn(() => fillOne(titleId)),
     touch(titleIds) {
-      // A write that names no title (a scan stamp) never restarts the delay.
+      // A write that names no title (a sync stamp) never restarts the delay.
       if (titleIds.length === 0) {
         return;
       }

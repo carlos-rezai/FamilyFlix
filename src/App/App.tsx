@@ -42,7 +42,7 @@ import { SoftwareUpdateNotice } from '@/features/software-update/SoftwareUpdateN
  * the series page at `/series/:id` and the season page at
  * `/series/:id/season/:n`, the **Playlist page** at `/playlist/:id`, the
  * Settings hub at `/settings` and the **Codecs page** at `/settings/codecs`,
- * the **Manage library page** at `/settings/library`, the bulk importer at
+ * the **Manage library page** at `/settings/library`, the **Import from spreadsheet**'s setup at
  * `/import` and **Fetch details** at `/enrich`, and the **Library sync**'s run
  * at `/sync`, whose `SyncProvider` sits above the routes so a run outlives its
  * screen. The URLs were the stable part all along: each screen landed behind

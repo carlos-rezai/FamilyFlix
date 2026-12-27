@@ -64,7 +64,7 @@ electron/.ffmpeg/ffmpeg.exe -i release/smoke.mp4 -c:v libx265 -c:a copy release/
 
 - [ ] Run the Installer. SmartScreen appears once: _More info → Run anyway_.
 - [ ] The one-click progress window wears the mark, and asks nothing.
-- [ ] The app opens maximized on _Your library is empty_.
+- [ ] The app opens maximized on _Your shelves are empty_, with _Add a folder_.
 - [ ] Settings → Storage → _Open folder_ on this fresh install, before any
       import: Explorer opens `%APPDATA%\FamilyFlix\media`, made empty.
 
@@ -80,67 +80,65 @@ electron/.ffmpeg/ffmpeg.exe -i release/smoke.mp4 -c:v libx265 -c:a copy release/
 
 ## 5. Play
 
-- [ ] Settings → Import from spreadsheet over the fixture's `library.xlsx` and
-      `root\`: both films import.
-- [ ] Settings → Add a movie with `smoke.mp4` as the video: it direct-plays.
-- [ ] Settings → Add a movie with `smoke.mkv` as the video: it remuxes and
+- [ ] Settings → Library: type the fixture's `root\` under _Add a folder_ and
+      press Enter: it is synced at once, and both films are added.
+- [ ] Settings → Import from spreadsheet over the fixture's `library.xlsx`:
+      it runs on the Sync screen and adds neither film again.
+- [ ] Put `smoke.mp4`, `smoke.mkv` and `smoke-hevc.mkv` each in a folder of
+      its own in a sandbox folder, and add that folder in Settings: the first
+      direct-plays, the second remuxes and plays, the third transcodes and
       plays.
-- [ ] Settings → Add a movie with `smoke-hevc.mkv` as the video: it
-      transcodes and plays.
 - [ ] Settings → Playback → Codecs: the Component row's pill reads
       **Default**.
 - [ ] Settings → Storage → _Open folder_: Explorer opens
-      `%APPDATA%\FamilyFlix\media`, holding the imported films' folders.
+      `%APPDATA%\FamilyFlix\media`, holding the films' art and no video.
 - [ ] Settings → About reads the version.
-- [ ] Keep originals: add a sandbox Library folder holding a copy of
-      `smoke.mp4` in a folder of its own, a show folder of two episodes, and
-      a second film, _Scan all folders_ under **Link** for the first two, then add
-      the second film by hand under **Copy**. Delete all three: every original
-      is still in the sandbox folder, byte for byte, and _Scan all folders_ again
-      does not bring them back.
-- [ ] Rescan a folder: on a sandbox Library folder holding a copy of the
+- [ ] Keep originals: link a sandbox folder holding a copy of `smoke.mp4` in
+      a folder of its own, a show folder of two episodes and a second film.
+      Delete all three titles: every original is still in the sandbox folder,
+      byte for byte, and _Sync library_ does not bring them back. The
+      folder's row counts the videos left out; _Bring back_, then _Sync
+      library_, does.
+- [ ] Sync a folder again: on a linked sandbox folder holding a copy of the
       importer fixture, drop in `Heat/heat.mkv` and `Death Note/Season 1/`
-      with two episodes, and press _Scan all folders_: both arrive with no
-      year and no `isn't named` line. Sync Death Note: its poster lands in
+      with two episodes, and press _Sync library_: both arrive with no year.
+      Fetch details for Death Note: its poster lands in
       `Death Note/Season 1/Images/` and no `Season 01/` appears. A second
-      scan adds nothing.
+      sync says _Everything is up to date_.
 - [ ] Missing videos: on a sandbox Library folder holding a copy of the dev
       library, delete one film's video and one episode's, and make an empty
-      `Heat/`. _Scan all folders_ lists the film and the show under
+      `Heat/`. _Sync library_ lists the film and the show under
       _Missing_, and `Heat` under _Off layout_. _Take out of library_ and
       _Take out 1 episode_ settle their rows, and the grid loses the film;
       the original files are untouched.
-- [ ] The Media directory refusal: on Settings → Library folders, type
-      `%APPDATA%\FamilyFlix\media` and _Add_: it is refused with _That folder
-      overlaps where FamilyFlix keeps its own copies. Choose another one._,
-      and nothing is added.
-- [ ] The Path bridge: Settings → Add a movie, pick a video from outside
-      every Library folder: the Link card is disabled, reading _Only for files
-      inside one of your library folders._, and Copy is chosen. Remove it and
-      pick a video inside a Library folder: Link is enabled and chosen again.
-- [ ] A linked movie add: with that video picked under **Link**, add it: it
-      plays from where it lies, nothing new is under
-      `%APPDATA%\FamilyFlix\media`, and _Scan all folders_ afterwards reads it as
-      _Already in library_.
-- [ ] A linked series add: Settings → Add a series, _Add a show folder_ from
-      the real folder dialog on a show inside a Library folder named with a
-      running range (`Smoke Show (2022–)`): the Title field reads _Smoke
-      Show_ and the Year field _2022_. Add it under **Link**: its episodes
-      play from where they lie.
-- [ ] Poster pick: add a show TMDB knows the same way, by the Show folder
-      pick under **Link** with no art, and Sync it alone. Its poster,
+- [ ] The Media directory refusal: in Settings → Library, type
+      `%APPDATA%\FamilyFlix\media` and press _Add folder_: it is refused with
+      _That folder is where FamilyFlix keeps its own files. Choose another
+      one._, and nothing is added.
+- [ ] A replacement video: on a film's _Edit details_, change a field, remove
+      the video and pick one from outside every linked folder: _That video
+      isn't in a linked folder._ is drawn under it, and nothing is taken.
+      _Link a folder in Settings_, then Back: the changed field is still
+      there. Pick a video inside a linked folder and save: it plays from
+      where it lies, nothing new is under `%APPDATA%\FamilyFlix\media`, and
+      _Sync library_ does not add the old video as another film.
+- [ ] A show with a running range: put a show in a folder named
+      `Smoke Show (2022–)` in a linked folder and press _Sync library_: it
+      arrives as _Smoke Show_, _2022_, and its episodes play.
+- [ ] Poster pick: with a TMDB key saved, put a show TMDB knows, with no
+      art, in a linked folder and press _Sync library_. Its poster,
       backdrop, Season posters and Stills land in one new folder under
       `%APPDATA%\FamilyFlix\media\`, nothing new appears in its Title folder
       beyond what the Layout fill adds, and its episodes still play from
-      where they lie. Press a season's poster in the review: it replaces the
-      held tile, with no snackbar.
-- [ ] Whole add: with no TMDB key, add `The Show (2019)` by the Show folder
-      pick under **Link**: its Poster, Backdrop, each Season poster and every
-      Still in the folder fill their slots. Save: the series page draws them
-      all, and a little later every Still-less row draws a Frame still, none
-      of them written into the Title folder. Then pick
-      `Heat (1995)\Heat.mkv` on a movie add: its Poster, Backdrop and tracks
-      fill, and ✕ on the video takes them back.
+      where they lie. Fetch details for it, and press a season's poster in
+      the review: it replaces the held tile, with no snackbar.
+- [ ] Whole add: with no TMDB key, put `The Show (2019)`, its art in the
+      layout, in a linked folder and press _Sync library_: the series page
+      draws its Poster, Backdrop, each Season poster and every Still, and a
+      little later every Still-less row draws a Frame still, none of them
+      written into the Title folder. Then put `Heat (1995)\Heat.mkv` there
+      with a poster, a backdrop and a track, and sync: the film has all
+      three.
 - [ ] Instant posters: on a machine upgraded from v0.18.0 whose library was
       synced there, start the app once and wait a minute: every `poster.*`
       and `S<nn>-poster.*` under `%APPDATA%\FamilyFlix\media\` is 600 wide
@@ -149,14 +147,14 @@ electron/.ffmpeg/ffmpeg.exe -i release/smoke.mp4 -c:v libx265 -c:a copy release/
       overview, open a title, press Back: every card in view draws its
       poster at once, with no gradient flash, at the top and well down the
       all-titles grid.
-- [ ] Reset round trip, on the family's library: run one Sync of every
-      title. Every title settled by a pick in its review now has `Images\`
+- [ ] Reset round trip, on the family's library: run one Fetch details of
+      every title, picked in Manage library. Every title settled by a pick in its review now has `Images\`
       in its Title folder (Guardians of the Galaxy, Mr. Robot and The Boys
       first among them), and its sheet's Poster cell names it. Heart a film
-      and mark one In progress. Factory reset, link the Library folders
-      again and import: every title comes back with its art, ratings and
+      and mark one In progress. Factory reset, add the folders
+      again in Settings: every title comes back with its art, ratings and
       hearts, the In progress one in Continue watching at its start.
-- [ ] Replaced art, on the family's library: Sync one series and choose a
+- [ ] Replaced art, on the family's library: Fetch details for one series and choose a
       Season poster again in its review; within a few seconds that season's
       `Images\poster.*` is the one chosen. Edit a film and pick a poster of
       another extension (a `.png` over a `.jpg`): the new name lands in its
@@ -202,13 +200,12 @@ electron/.ffmpeg/ffmpeg.exe -i release/smoke.mp4 -c:v libx265 -c:a copy release/
       note's stars are drawn like the strips'. Restart the app: the switch
       is still on. Turn it off: whole-star chips and scores out of ten are
       back.
-- [ ] Loading states, over the sandbox Library folder: Add a large film by hand under **Copy**:
-      the button reads _Adding…_ after a moment, and the form leaves once the
-      copy is done. Delete a long linked series from Manage library: the
-      dialog locks, shows _Deleting “<title>”_, and closes with its snackbar.
-      With Windows animations off (_Settings → Accessibility → Visual
-      effects_), add the large film again: the button's shine fades, not
-      freezes.
+- [ ] Loading states, over the sandbox folder: delete a long linked series
+      from Manage library: the dialog locks, shows _Deleting “<title>”_, and
+      closes with its snackbar. With Windows animations off (_Settings →
+      Accessibility → Visual effects_), press _Sync library_ and go back to
+      Settings: the folder's row reads _Checking…_ and its spinner stands
+      still.
 - [ ] Intro animation: quit and open FamilyFlix: the window opens at once on
       the plain background, with no tile before the welcome. The Fs drop,
       _Flix_ stays plain orange until the light reaches it, and the wordmark
@@ -229,34 +226,40 @@ electron/.ffmpeg/ffmpeg.exe -i release/smoke.mp4 -c:v libx265 -c:a copy release/
       and _Other series_ last. _View all_ on a series row opens its series,
       and Back returns to the rows. Heart a series on a row: it lands on the
       shelf. Quit and open: both tabs keep their view.
-- [ ] Scan new folders, over the sandbox library: add a new Library folder
-      holding a film: its row reads _Not scanned yet_. _Scan new folders_
-      logs one `Scanning` line, for that folder, and imports only its
-      titles. After the review its row reads _N titles_ and _Scan new
-      folders_ is disabled. Tick the TMDB box and scan a new folder again:
-      _Continue to TMDB sync_ opens the Sync on **Just what was added**,
-      reading _N titles this run brought in_, chosen.
+- [ ] Library sync, over the sandbox: with no folder linked, the home says
+      _Your shelves are empty_ and _Add a folder_ opens Settings in the path
+      field. Add a folder holding a film TMDB knows, a loose video at its top
+      and one TMDB does not know, then leave for the home: a notice says how
+      many were added and how many need attention, and _View_ opens the
+      review. Quit and open: Settings still counts them, and the review
+      still settles them. Start a sync and _Cancel_: what was added is kept.
+- [ ] Sync on a slow drive: link a folder on a network share, and play a film
+      from this PC while it syncs: the film never stops, the progress moves
+      and _Cancel_ answers. Never checked before step 76's release.
+- [ ] Sync on the parents' PC, over their whole library: note how long it
+      takes, and play a film while it runs. The film never stops. Never
+      checked before step 76's release.
+- [ ] An older backup, over the sandbox: import the sheet of a real backup
+      written by an installed version before step 76, its folders linked:
+      every title comes back with its ratings and hearts.
 - [ ] The Library sheet, over the sandbox library: rate a film in a Title
       folder there. A few seconds later
       `<sandbox>\_meta\familyflix-library.csv` is rewritten, and its row's
       Rating cell holds the new rating.
 - [ ] The Layout fill, over the sandbox library: put a `heat-poster.png` in
-      one film's `Images\` and empty another's, then Sync both. The empty
+      one film's `Images\` and empty another's, then Fetch details for
+      both. The empty
       `Images\` now holds a `poster` and a `backdrop`; the first keeps its
       `heat-poster.png` and gains no `poster`.
-- [ ] Silent waits, in the shell: Settings → Add a series, _Add show
-      folder_ on a show of many episodes inside a Library folder: while the
-      folder is read the button is locked, and a read past 300ms shows the
-      mark with _Reading folder…_. On Library folders, _Scan all folders_
-      reads _Scanning…_ with _Scan new folders_ disabled, and a folder's ✕
-      reads _Removing…_ before the row leaves.
+- [ ] Silent waits, in the shell: remove a linked folder no title plays from:
+      its ✕ reads _Removing…_ before the row leaves, if it takes over 300ms.
 - [ ] Video quality: the three smoke films' posters each read **720p** at
       the end of their Star row, and the fixture's placeholder films carry no
       tag. The _Quality_ pill on _720p+_ keeps the smoke films and drops the
       placeholders; _1080p+_ shows none of them. Settings → Display → _Show
       video quality_ off: every tag and the pill go. Back on, put a copy of
       `smoke.mp4` in a folder of its own in the sandbox Library folder,
-      _Scan all folders_ and rate it: its row of
+      _Sync library_ and rate it: its row of
       `<sandbox>\_meta\familyflix-library.csv` reads `720p` in the _Quality_
       cell after _Runtime_.
 - [ ] Episode skip, on a show of two seasons: open an episode of season 1
@@ -305,15 +308,15 @@ electron/.ffmpeg/ffmpeg.exe -i release/smoke.mp4 -c:v libx265 -c:a copy release/
 - [ ] Drive handover, with a real drive and the installed app on two PCs, the
       second with no internet. This is issue 873's walk, closed as not planned
       and **never walked**. The plan's rule, no release until it passes, still
-      stands until the maintainer lifts it. Scan the drive once on each PC
-      first, and close FamilyFlix before unplugging it. The drive, Synced on
-      the first PC, imports on the second with nothing false in review; the
+      stands until the maintainer lifts it. Sync the drive once on each PC
+      first, and close FamilyFlix before unplugging it. The drive, its
+      details fetched on the first PC, syncs on the second with nothing false in review; the
       time it took goes in the journal. Under another drive letter, _Play_
-      plays a film, and Library folders shows the new path. Unplugged, the
+      plays a film, and Settings shows the new path. Unplugged, the
       drive is said to be out of reach; plugged back in with the app open,
-      _Play_ plays. Add a film on the first PC and Sync it, then heart another
-      on the second before scanning the drive there: the new film arrives
-      with its details. Back on the first PC, _Scan all folders_ brings that
+      _Play_ plays. Add a film on the first PC and sync, then heart another
+      on the second before syncing the drive there: the new film arrives
+      with its details. Back on the first PC, _Sync library_ brings that
       heart in.
 - [ ] Player list, on a show of two seasons and a playlist with a film in it:
       open an episode, go fullscreen, and pick an audio track and subtitles by
@@ -375,37 +378,36 @@ Quit the app. Open a Command Prompt in the install directory,
 - [ ] Loading states, the reset, last because it erases the library: Settings
       → _Factory reset_, then _Erase everything_: the dialog locks, shows
       _Erasing everything_, and the app reloads on an empty library.
-- [ ] The scan after a Factory reset: list the sandbox Library folder again
-      and _Scan all folders_. Every title in it comes back with its ratings,
-      hearts and Status, read from its `_meta\familyflix-library.csv`.
+- [ ] The sync after a Factory reset: add the sandbox Library folder again.
+      Every title in it comes back with its ratings, hearts and Status, read
+      from its `_meta\familyflix-library.csv`.
 - [ ] Rebuild whole, over the sandbox Library folder: a series there with a
       poster, a Season poster and a Still in its Title folder, hearted, one
       episode Watched. Note the size and modified time of
       `<sandbox>\_meta\familyflix-library.csv`. Settings → _Factory reset_,
-      list the folder again, _Scan new folders_, then _Done_: the series
+      add the folder again, then _Done_: the series
       comes back with all three pieces of art, the heart and the Watched,
       and the sheet's size and modified time are unchanged.
 - [ ] Rebuild edges, over the sandbox Library folder in the shell: open
       `<sandbox>\_meta\familyflix-library.csv` in a Dutch or German Excel,
       change one rating to `8,5` and give one title a diacritic, and save it
-      as plain _CSV_ (`;`, cp1252). _Scan new folders_, then _Done_: the
+      as plain _CSV_ (`;`, cp1252). _Sync library_, then _Done_: the
       rating reads 9, the title spells its diacritic, and the sheet is
       rewritten `;` with decimal commas.
 - [ ] Sheet in sight, over the sandbox Library folder in the shell: rename
       its `_meta\` to `Meta\`, put a `notes.txt` beside the sheet, and rate a
       film. A few seconds later `Meta\` is gone and `_meta\` holds both
-      `familyflix-library.csv` and `notes.txt`. _Import setup_ and a group's
-      _Scan_ draw the Sheet note, and the Factory reset dialog lists four
+      `familyflix-library.csv` and `notes.txt`. The Factory reset dialog lists four
       items under _What stays_, the sheet second.
 - [ ] Backup round trip, over the sandbox Library folder in the shell: rename
       one title in the app and rate it, then _Back up library_ to a folder outside the
-      sandbox. Settings → _Factory reset_, list the sandbox again, then
+      sandbox. Settings → _Factory reset_, add the sandbox again, then
       _Import from spreadsheet_ with the backup's
       `_meta\familyflix-library.csv`: the title comes back under its new
       name with its rating, and review lists no Problem.
 - [ ] Backup paths, over a sandbox holding a copy of the
       `server/src/import-backup/createImporter/v0.16.1-export/` fixture and
-      the dev library's Title folders under one inner folder: list that
+      the dev library's Title folders under one inner folder: add that
       inner folder and _Import from spreadsheet_ with the fixture's
       `Meta\familyflix-library.csv`. Every title comes back with its poster,
       backdrop, Season poster, Still and tracks, and review lists no
@@ -491,15 +493,16 @@ round-trip at the end.
       AppImage's menu entry still opens it; moved back, the same. After an
       update the entry still opens it too (the round-trip below).
 - [ ] Settings → Import from spreadsheet over the fixture's `library.xlsx`
-      and `root/` on the SD card (`/run/media/deck/<label>/...`): both films
-      import.
+      on the SD card (`/run/media/deck/<label>/...`), its `root/` linked: it
+      runs, and both films are in the library.
 - [ ] A **Library folder** on the SD card, holding a copy of `smoke.mp4` in
-      a folder of its own: it is read and its film imports.
-      With the card ejected, its row reads **Unreachable**; put back, it is
-      read again.
-- [ ] Settings → Add a movie with `smoke.mp4`: it direct-plays.
-- [ ] Settings → Add a movie with `smoke.mkv`: it remuxes and plays.
-- [ ] Settings → Add a movie with `smoke-hevc.mkv`: it transcodes and
+      a folder of its own: it is synced and its film added. With the card
+      ejected, its row reads _Can't be reached right now_; put back, the next
+      sync reads it again.
+- [ ] That film direct-plays.
+- [ ] Put `smoke.mkv` and `smoke-hevc.mkv` there too, each in a folder of
+      its own, and press _Sync library_: the first remuxes and plays, the
+      second transcodes and
       plays. Note how smoothly it plays:
       **\*\*\*\***\_\_\_**\*\*\*\*** (VAAPI is wired later only if this stutters).
 - [ ] The three smoke films' posters each read **720p**: the bundled
@@ -541,15 +544,15 @@ Kept here from the README, for the hands that build a release.
 
 - **The reset repair** (log 78): the first release with the **Touched fill**
   says in its notes that a library synced before it may lack art in its
-  **Title folders**, for any title settled by a pick in a Sync's review. One
-  Sync of every title repairs it: the loop fills every title in its scope,
-  and a pick in that Sync's review fills too. The app offers no repair of
+  **Title folders**, for any title settled by a pick in a review. One Fetch
+  details of every title repairs it: the loop fills every title in its scope,
+  and a pick in its review fills too. The app offers no repair of
   its own; _Reset round trip_ in Play walks it.
 - **The replaced-art repair** (log 79): the first release with **Replaced
   art** replaces only what its own **Layout fill** writes from then on, so a
   Title folder filled before it keeps its old art when a new one is chosen.
   To repair a slot, delete its file from the Title folder; any change to
-  the title, or a Sync, fills it again with the art the library holds, and
+  the title, or a Fetch details, fills it again with the art the library holds, and
   from then on a new choice replaces it.
 - **The App mark**: when the mark in `docs/handoff/brand/` changes, run
   `npm run electron:icon` by hand. It renders `electron/assets/icon.ico` and

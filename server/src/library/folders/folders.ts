@@ -28,12 +28,13 @@ export type FolderRemoval =
   | { kind: 'in-use'; titles: number };
 
 /**
- * The folders slice: the list, an add, a remove that keeps the titles, the
+ * The folders slice: the list, one folder's path, an add, a remove that keeps the titles, the
  * mark a run sets on the folders it read, the read and write of a folder's
  * sheet hash, a folder's **Linked videos**, and its **Relocate**.
  */
 export interface FoldersRepository {
   libraryFolders(): StoredLibraryFolder[];
+  libraryFolderPath(id: string): string | null;
   addLibraryFolder(path: string): StoredLibraryFolder;
   removeLibraryFolder(id: string): FolderRemoval;
   markScanned(ids: readonly string[], at: string): void;
@@ -53,6 +54,9 @@ export function createFolders(db: SqliteDatabase): FoldersRepository {
     FROM library_folders f
     ORDER BY f.added_at, f.rowid
   `);
+  const selectPath = db
+    .prepare('SELECT path FROM library_folders WHERE id = ?')
+    .pluck();
   const insertFolder = db.prepare(
     'INSERT INTO library_folders (id, path, added_at) VALUES (?, ?, ?)'
   );
@@ -93,6 +97,11 @@ export function createFolders(db: SqliteDatabase): FoldersRepository {
 
   function libraryFolders(): StoredLibraryFolder[] {
     return selectFolders.all() as StoredLibraryFolder[];
+  }
+
+  /** One read by id, counting nothing; `null` for an id the list does not hold. */
+  function libraryFolderPath(id: string): string | null {
+    return (selectPath.get(id) as string | undefined) ?? null;
   }
 
   /** Throws on a path already listed: the schema holds it unique. */
@@ -143,6 +152,7 @@ export function createFolders(db: SqliteDatabase): FoldersRepository {
 
   return {
     libraryFolders,
+    libraryFolderPath,
     addLibraryFolder,
     removeLibraryFolder,
     markScanned,

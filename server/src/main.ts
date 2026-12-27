@@ -71,14 +71,8 @@ async function start(): Promise<Started> {
    */
   const slot = createComponentSlot(COMPONENT_PATH, process.env);
 
-  // A **Linked video** is read under its **Library folder**, named by id off
-  // the library's own list.
-  const playback = createPlayback(
-    MEDIA_PATH,
-    slot,
-    (id) =>
-      storage.libraryFolders().find((folder) => folder.id === id)?.path ?? null
-  );
+  // A **Linked video** is read under its **Library folder**, named by id.
+  const playback = createPlayback(MEDIA_PATH, slot, storage.libraryFolderPath);
   // Every picture stored is fitted through the same component.
   const media = createMedia(MEDIA_PATH, playback);
   // The one **Layout fill**: run by an edit and a Fetch details, and as the
@@ -103,8 +97,8 @@ async function start(): Promise<Started> {
     layoutFill.touch(titleIds);
     void clipSweep.start();
   });
-  // The one **Frame fill**, started after a series edit, a Folder
-  // scan's shows and a Series Resolve.
+  // The one **Frame fill**, started after a series edit, a sync's
+  // shows and a Series Resolve.
   const frameFill = createFrameFill({ storage, media, playback });
 
   // The import domain over the same library and managed directory the routes

@@ -1,4 +1,4 @@
-import { sameFolderKey } from '../../media/folderKeyOf/folderKeyOf';
+import { foldFolderKey } from '../../media/folderKeyOf/folderKeyOf';
 import type { FilmScan } from '../../media/readTitleFolder/readTitleFolder';
 import type { SheetRow } from '../readSheet/readSheet';
 
@@ -46,6 +46,21 @@ export const MATCH_REASON = {
   manyVideos: 'Two videos. Pick the film.',
 } as const;
 
+/** The folders by their folded **Folder key**, each list in their own order. */
+function byFoldedKey(folders: FilmScan[]): Map<string, FilmScan[]> {
+  const keyed = new Map<string, FilmScan[]>();
+  for (const folder of folders) {
+    const key = foldFolderKey(folder.name);
+    const same = keyed.get(key);
+    if (same === undefined) {
+      keyed.set(key, [folder]);
+    } else {
+      same.push(folder);
+    }
+  }
+  return keyed;
+}
+
 /**
  * The folders a row weighs: those whose name is its **Folder key**, case
  * folded. Only when no folder holds the key and the row has a year are the
@@ -53,13 +68,14 @@ export const MATCH_REASON = {
  * a `Heat`, `1995` row with no `Folder` cell finds `Heat/`; a row without a
  * year gets no such fallback.
  */
-function foldersFor(row: SheetRow, folders: FilmScan[]): FilmScan[] {
-  const keyed = folders.filter((folder) =>
-    sameFolderKey(folder.name, row.folder)
-  );
-  return keyed.length === 0 && row.year !== null
-    ? folders.filter((folder) => sameFolderKey(folder.name, row.title))
-    : keyed;
+function foldersFor(
+  row: SheetRow,
+  folders: ReadonlyMap<string, FilmScan[]>
+): FilmScan[] {
+  const named = (name: string): FilmScan[] =>
+    folders.get(foldFolderKey(name)) ?? [];
+  const keyed = named(row.folder);
+  return keyed.length === 0 && row.year !== null ? named(row.title) : keyed;
 }
 
 /**
@@ -78,6 +94,7 @@ function foldersFor(row: SheetRow, folders: FilmScan[]): FilmScan[] {
  * candidate, is `unclaimed`.
  */
 export function matchRows(rows: SheetRow[], folders: FilmScan[]): MatchResult {
+  const keyed = byFoldedKey(folders);
   const claimed = new Set<FilmScan>();
 
   const matched: Match[] = [];
@@ -95,7 +112,7 @@ export function matchRows(rows: SheetRow[], folders: FilmScan[]): MatchResult {
   };
 
   for (const row of rows) {
-    const found = foldersFor(row, folders);
+    const found = foldersFor(row, keyed);
 
     if (found.length > 1) {
       problem(row, 'ambiguous', MATCH_REASON.twoFolders, found);

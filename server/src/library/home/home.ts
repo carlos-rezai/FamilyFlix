@@ -117,7 +117,7 @@ export function createHome(
 
   /**
    * The **Other row**: the genre-less films a genre row can never hold, so a
-   * folder scanned with no details still shows on the home. It is narrowed by
+   * folder synced with no details still shows on the home. It is narrowed by
    * the caller's query like a row, its `count` the unfiltered genre-less total
    * like a row's. A row with nothing left is `null`, never drawn blank. Its
    * `genre` stays blank: the title is the screen's to draw.

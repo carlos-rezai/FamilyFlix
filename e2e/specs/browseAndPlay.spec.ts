@@ -7,7 +7,7 @@ import { waitOutIntro } from '../test-support/waitOutIntro/waitOutIntro';
 
 /**
  * The smoke: a film linked from a Library folder plays in the real window.
- * No TMDB origin is given, so the scan reads nothing online.
+ * No TMDB origin is given, so the sync reads nothing online.
  */
 test('a linked film plays and Back returns to its page', async ({
   app,

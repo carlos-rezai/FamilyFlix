@@ -11,6 +11,154 @@ Newest entry first.
 
 ---
 
+## 2026-12-27: Library sync, the build and the walk (issues 911 to 931)
+
+Nineteen slices, from the prototype to this walk. **The build of the initiative is
+done**; step 76 stays 🚧 until its refactor. **15756 tests pass across 1173 files**
+(one skipped), `tsc -b --force` is clean, `npm run lint` has no error and
+`npm run e2e` passes its twelve specs. No new Setting and no new dependency.
+
+### One defect, found by measuring: a sync stopped every film
+
+Issue 914 filed it: over a held library the server answered nothing for seconds,
+a playing film's stream included. Over **10,000 held films**, the longest a
+range request of a film waited while a sync ran:
+
+| The sync                                         | Before           | After             |
+| ------------------------------------------------ | ---------------- | ----------------- |
+| Of the held library, before its walk             | 9.4 s            | 0.09 s            |
+| Of the held library, in the middle               | 13.9 s           | 0.13 s            |
+| The same with 20 new films                       | 9.0 s and 14.3 s | 0.10 s and 0.12 s |
+| The whole sync, nothing new                      | 50 s             | 15 s              |
+| With half the films' videos gone                 | not measured     | 0.45 s            |
+| 400 shows of 40 episodes, all held (any request) | not measured     | 0.26 s            |
+
+- **The folder list was read once per held video**, its titles counted each time.
+  `libraryFolderPath(id)` reads one path; playback and the Layout fill ask it.
+- **Held videos are asked about a hundred at a time**, the loop turning between
+  (`videoTurns` in the importer), before the walk and in the **Missing check**.
+  Another request can now land between two batches, so a title is read again at its
+  turn: one deleted meanwhile is not listed, and a cancel stops the asking.
+- **`matchRows` folds each folder's name once**, not once per row.
+
+**How it was counted.** The server on Node, no FFmpeg, over 10,000 folders of one
+small film each on the maintainer's local disk, a range of one film and the
+Current sync asked every 50ms; then the same over the shows, whose longest was the
+press that started the sync. "Before" is the RED
+step's run of the same script.
+
+### A film played while a folder synced
+
+In the built app's window, a 1080p film of 8 Mbit/s, the videos beside it small
+copies of one clip. No `waiting`, `stalled`, `pause` or `error` event was raised
+in any of these, and `currentTime` moved at every 20ms look:
+
+| While                                | Took   | Played | Longest frame | Least buffered |
+| ------------------------------------ | ------ | ------ | ------------- | -------------- |
+| Nothing ran                          | 8.0 s  | 8.0 s  | 20ms          | 12.6 s         |
+| 10,000 films were added              | 92.5 s | 92.5 s | 20ms          | 13.0 s         |
+| 10,000 held were checked             | 27.7 s | 27.7 s | 18ms          | 22.1 s         |
+| The same, and 20 were added          | 31.5 s | 31.5 s | 21ms          | 22.1 s         |
+| 200 held, 20 added, FFmpeg measuring | 7.3 s  | 7.3 s  | 19ms          | 19.0 s         |
+
+The player had 12 seconds in hand or more throughout, so this alone would not have
+shown a wait shorter than that; the table above it does.
+
+### The walk
+
+The built app under Playwright's Electron, in a sandbox over throwaway folders and
+the **Fake TMDB server**, in a 1280x820 window beside the prototype in a headless
+Edge. Every run was a real one, except where it says so.
+
+| State                          | How it was reached                               | Seen                                                                         |
+| ------------------------------ | ------------------------------------------------ | ---------------------------------------------------------------------------- |
+| Default                        | its parts, each in its own state below           | not as one screen: left out, out of reach and not synced were seen apart     |
+| No folders, and the empty home | a fresh start                                    | as drawn; _Add a folder_ lands in the path field                             |
+| One folder, not synced         | a first sync cancelled                           | _21 titles · not synced yet_, as the README has it                           |
+| Several folders                | four folders added                               | as drawn                                                                     |
+| One unreachable, none          | the folders renamed on disk                      | as drawn; with none, the button is off and says why                          |
+| Counting videos                | a first sync, caught at its start                | as drawn, no stat line and an empty bar; the current folder had not come yet |
+| Syncing folders                | a sync of 120 films                              | as drawn, with the no-key note; the row _Checking…_, its ✕ inert             |
+| Fetching details               | TMDB's answers held                              | as drawn                                                                     |
+| Cancelled                      | _Cancel_ in each stage                           | as drawn, each stage its own sentence                                        |
+| Import cancelled               | _Cancel_ while titles were added                 | as drawn                                                                     |
+| Up to date                     | a second sync                                    | as drawn                                                                     |
+| Titles added                   | a first sync without a key                       | the done face as drawn, seen with the key's note under it, not without       |
+| Needs attention                | a loose video, a gone one, two matches, no match | as drawn, but for the four things under _Kept_                               |
+| No TMDB key                    | a sync before a key was saved                    | as drawn; _Add a key_ goes to Settings                                       |
+| Refused key, Offline           | TMDB answering 401; dropping connections         | the notes word for word, over a review rather than the done face             |
+| Spreadsheet refused            | `notes.txt`                                      | as drawn, and _Choose a spreadsheet first._                                  |
+
+Beside the table: the import with no folder, its adding stage and its review; an
+unreachable folder's note; _Search by title_, finding nothing and then a match; the
+left-out line, and _Bring back_; the notice, and _View_.
+
+- **By keyboard alone**, with reduced motion on: the empty home, a refused and a
+  taken folder, _View progress_, _Cancel_, a sync again, _Add a key_, the key
+  tested, the notice's _View_, the **Kind filter**, _Take out_, a match,
+  _Search by title_, a **Fetch details** and both **Backups**. Every stop was in
+  view. All but the TMDB key's field drew a ring: it draws none, as before this
+  initiative and as in the prototype.
+- **Nothing spins under reduced motion**: no endless animation was running while a
+  folder read _Checking…_, nor on the run's screen.
+- **Refusals** are `alert`s. Two were never raised in the window and are held by the
+  suites: removing another folder mid-sync (_Remove the folder when it finishes._)
+  and starting an import mid-sync (_Start the import when it finishes._).
+  **Progress** is polite: the stat line, the Sync card's status and the attention
+  count; an end is a `status`. _Backup ready_ has no live region of its own. No
+  screen reader was run.
+- **A replacement video from outside every folder**: the notice is an `alert`, its
+  link lands in the path field, and Back brings the changed title back.
+- **A Fetch details while a sync's review waited** left the review as it was.
+- **An Excel backup, and one of picked titles**: both written, the second numbered
+  `(1)` beside the first.
+
+### What the walk fixed
+
+- **The focus ring** on `ChoiceCard`, `Toggle`, the Snackbar's two buttons, the
+  **Folder picker**'s cards and `FieldDiff`'s sides, which draw theirs inside: the
+  diff's frame would clip it. All five were seen in the window.
+- **The Import row's words** in Settings, which still promised a bulk migration.
+
+### Kept, where the app differs from the prototype
+
+- _Skip_ and _Take out of library_ are the app's bordered buttons, side by side, and
+  a gone video reads _Its video, heat.mkv, is no longer on disk._: log 66's and
+  COMPONENT-SPEC §1's, and log 94 Q13 keeps today's sentences.
+- The **Kind filter** lists its kinds in the review's own order, _Missing_ last.
+- Serif headings are about a tenth wider than in the headless prototype, on every
+  screen, as the app bundles its own cut of the font.
+
+### Not checked
+
+- **A slow network drive.** The hundred videos of a batch are asked one after the
+  other, so where each answer takes 10ms the server waits a second at a time.
+- **The parents' PC**, and any library of real, large films.
+- A screen reader, a touch screen, Linux, and a real key against TMDB itself.
+- A real backup from an older installed version: the fixtures of v0.16.1 and
+  v0.20.1 are read by suites alone.
+
+The first three and the last are steps of the release checklist now.
+
+### Left open, for the maintainer
+
+- The Reset dialog still says _Your exports_.
+- The Movies tab says _Your library is empty_ when only series are held.
+- A sync that only added episodes to a held show does not say so.
+- _Nothing could be checked_ has no face when no folder can be reached as a run
+  starts.
+- Titles an older version copied in read as missing since issue 927, this repo's
+  own dev library's among them.
+- _Take out of library_ raises no snackbar, though the prototype draws one: PRD 66
+  decided on none.
+- The notice's words when nothing was added but **Problems** were raised.
+- Keyboard focus is let go when the pressed row leaves the review, or the running
+  face gives way to the cancelled one. Tab goes on from the same place.
+- Settings opened by _Add a folder_ takes focus in the path field again each time it
+  is come back to, since its address still asks for it.
+
+---
+
 ## 2026-12-26: Library sync, how long the walk takes (issue 914)
 
 The run shows no count until every video is counted, so this is how long the

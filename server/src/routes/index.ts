@@ -3443,7 +3443,7 @@ export function createApiRouter(
   );
 
   // _Import as_ on a `no-row` row: the importer imports the folder under the
-  // title and year a **Folder scan** would give it — `204` — or redraws the
+  // title and year a folder scan would give it — `204` — or redraws the
   // row as the folder's `no-video` or `failed` Problem — `200` with it, the
   // pick's own answers. A row not there, one already gone among them, is the
   // `404`, the Skip's own.

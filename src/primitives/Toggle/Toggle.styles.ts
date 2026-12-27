@@ -22,8 +22,8 @@ interface TrackProps {
 /**
  * The track: a pill that fills with the accent when on and the third surface
  * when off, fading to .45 under `not-allowed` when disabled. Everything above
- * the geometry is undoing the UA's button chrome; the focus ring is
- * deliberately left alone.
+ * the geometry is undoing the UA's button chrome; by keyboard it wears the
+ * **Focus ring**.
  */
 export const Track = styled.button<TrackProps>`
   appearance: none;
@@ -45,6 +45,11 @@ export const Track = styled.button<TrackProps>`
       ${({ theme }) => theme.motion.easeOut},
     border-color ${({ theme }) => theme.motion.durBase}
       ${({ theme }) => theme.motion.easeOut};
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px ${({ theme }) => theme.colors.focusRing};
+  }
 `;
 
 /**

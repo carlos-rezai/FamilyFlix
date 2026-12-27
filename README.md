@@ -86,13 +86,15 @@ Each unit is one folder with its companions beside it (`Button/Button.tsx`, `But
 familyflix/
 ├── electron/          # the desktop shell: main.ts and preload.ts wire one small unit per decision
 ├── e2e/               # Playwright over the built app: specs and their harness
+├── eslint-rules/      # the lint rule that holds every screen on one page column
 ├── server/src/
 │   ├── routes/        # HTTP only: parse, call a domain, respond
 │   ├── library/       # titles, series, watch state, settings, Library folders
-│   ├── media/         # every file FamilyFlix touches: scans, copies, art, subtitles
-│   ├── import-backup/ # bulk import, the Library sheet, the Layout fill, Backup
+│   ├── media/         # every file FamilyFlix touches: folder reads, art, subtitles
+│   ├── import-backup/ # the importer, the Library sheet, the Layout fill, Backup
 │   ├── playback/      # FFmpeg: probing, streaming, remux and transcode, art fitting
 │   ├── enrichment/    # TMDB, the only network client
+│   ├── sync/          # the one run: a Library sync or a spreadsheet import, and its review
 │   ├── db/            # SQLite connection and migrations
 │   └── shell/         # the server's half of the shell handshake and shutdown
 ├── src/
@@ -124,7 +126,7 @@ The rules that hold the shape (the full set is in [`.claude/CLAUDE.md`](./.claud
 
 ## Running from Source
 
-Node.js 20+.
+Node.js 22.18 or later: ESLint, which every commit runs, loads a rule written in TypeScript.
 
 ```
 git clone https://github.com/carlos-rezai/FamilyFlix.git

@@ -35,7 +35,7 @@ export function LibrarySection() {
           <ActionRow
             glyph="⇪"
             label="Import from spreadsheet"
-            desc="Bulk-migrate a spreadsheet + movie folders in one pass."
+            desc="Add the titles in a spreadsheet to your library."
             onClick={() => navigate('/import')}
           />
           <ActionRow

@@ -606,6 +606,11 @@ export interface LibraryStorage {
    * count — the movies and series recorded against it.
    */
   libraryFolders(): StoredLibraryFolder[];
+  /**
+   * One folder's path by its id, `null` for an id the list does not hold:
+   * what every **Linked video** opened asks, so it counts no titles.
+   */
+  libraryFolderPath(id: string): string | null;
   /** List a folder, answering it. Throws on a path already listed. */
   addLibraryFolder(path: string): StoredLibraryFolder;
   /**
@@ -705,10 +710,10 @@ export interface LibraryStorage {
   reset(): void;
   /**
    * Subscribe to every write that changes a cell of a **Library sheet**: an
-   * add, an edit, a delete, Clear details, a **Fetch details**, an import or a
-   * scan, a rating, a heart, a Status crossing. The listener is handed the
+   * add, an edit, a delete, Clear details, a **Fetch details**, a sync or an
+   * import, a rating, a heart, a Status crossing. The listener is handed the
    * **Library change**: the **Library folders** the write touched, then the
-   * titles it touched (an episode's write names its series; a scan stamp names
+   * titles it touched (an episode's write names its series; a sync stamp names
    * none). A write under no folder, and a **Watch tick** that crosses no
    * Status, call nothing. Answers the unsubscribe.
    */
@@ -913,6 +918,7 @@ export function createSqliteStorage(dbPath: string): LibraryStorage {
     listEpisodes: seriesReader.listEpisodes,
     getSeriesDetail: seriesReader.getSeriesDetail,
     libraryFolders: folders.libraryFolders,
+    libraryFolderPath: folders.libraryFolderPath,
     addLibraryFolder: folders.addLibraryFolder,
     removeLibraryFolder: folders.removeLibraryFolder,
     markScanned(ids, at) {

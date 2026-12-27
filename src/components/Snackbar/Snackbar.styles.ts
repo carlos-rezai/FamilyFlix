@@ -1,6 +1,7 @@
 import styled, { type DefaultTheme } from 'styled-components';
 
 import { exitAnimation } from '@/styles/exitAnimation/exitAnimation';
+import { controlStates } from '@/styles/interactionStates/interactionStates';
 
 /** The four **Snackbar variants** — the prototype's `variant` enum. */
 export type SnackbarVariant = 'info' | 'success' | 'warning' | 'error';
@@ -109,6 +110,8 @@ export const Action = styled.button<{ $variant: SnackbarVariant }>`
   font-weight: 700;
   cursor: pointer;
 
+  ${controlStates('none')}
+
   &:hover {
     opacity: 0.82;
   }
@@ -134,6 +137,8 @@ export const Dismiss = styled.button`
   cursor: pointer;
   font-size: 15px;
   margin: -2px -4px 0 0;
+
+  ${controlStates('none')}
 
   &:hover {
     color: ${({ theme }) => theme.colors.textDim};

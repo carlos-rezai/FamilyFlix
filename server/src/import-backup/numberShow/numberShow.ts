@@ -67,7 +67,7 @@ export type NumberableSeries = Omit<
  * whose folder numbers no placed episode is a stray. A video no rule
  * numbers, or a second one claiming a number already taken, is **Unplaced**.
  * The series' **Poster**, **Backdrop** and each **Season poster** travel
- * with it. The one numberer of a show: a **Folder scan** numbers each series'
+ * with it. The one numberer of a show: a folder scan numbers each series'
  * Title folder by it.
  */
 export function numberShow(series: NumberableSeries): ShowScan {

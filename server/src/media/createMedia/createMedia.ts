@@ -69,8 +69,8 @@ export interface Media {
 
   /**
    * The `season-NN/` directory under a reserved **Series folder**, created if
-   * it is not there yet, and its path — where one season's episodes are copied
-   * in. Two digits, so the seasons list in order; asking again for a season
+   * it is not there yet, and its path: where one season's art and tracks are
+   * copied. Two digits, so the seasons list in order; asking again for a season
    * already made is harmless.
    */
   seasonFolder(seriesFolder: string, season: number): string;
@@ -141,8 +141,8 @@ export interface Media {
   storedStamp(storedPath: string): Promise<FileStamp | null>;
 
   /**
-   * **Copy-in**: {@link storeUpload}'s **Bulk import** counterpart — the same
-   * **Managed copy** into `<folder>/<safe name>`, from a file where it lies
+   * **Copy-in**: {@link storeUpload}'s counterpart for a sync, an import
+   * and a **Resolve**: the same **Managed copy** into `<folder>/<safe name>`, from a file where it lies
    * under a **Library folder** instead of from a stream, answering the same
    * **Stored path**. The name is the source's own, through the same sanitiser.
    *
@@ -150,7 +150,7 @@ export interface Media {
    * cancelling needs no undo. A source that is not there is refused rather
    * than answered with a path to nothing.
    *
-   * `signal`, when given, is **Bulk import**'s cancel reaching the copy that
+   * `signal`, when given, is a run's cancel reaching the copy that
    * is going: an aborted copy rejects and leaves no half-file behind for the
    * folder's rollback to miss.
    */
@@ -386,7 +386,7 @@ export function createMedia(
       const safe = safeFilename(filename);
 
       // The name is sanitised here rather than at the route, so every caller of
-      // this domain — the form, and the bulk importer after it — gets the
+      // this domain — the form and the importer alike — gets the
       // guarantee without having to remember it. An image is read whole and
       // fitted; everything else streams, so a 12 GB film never sits in memory.
       if (isImageFilename(safe)) {

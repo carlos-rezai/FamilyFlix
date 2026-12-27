@@ -40,9 +40,10 @@ All UI follows Atomic Design; nothing skips a rung.
 ```
 electron/            the shell's main process: one pure unit per decision; main.ts and preload.ts are wiring only
 e2e/                 Playwright over the built app: specs/ and test-support/, one folder per unit; imports nothing of the app
+eslint-rules/        the lint rule holding every screen on the one page column
 server/src/
   routes/            HTTP only: parse, call a domain, respond
-  library/ media/ import-export/ playback/ enrichment/   the five domains
+  library/ media/ import-backup/ playback/ enrichment/ sync/   the six domains
   db/                connection, migrations, resetDatabase: shared infrastructure
   shell/             the server's half of the shell handshake and shutdown
 src/
@@ -64,43 +65,47 @@ it only when a top-level folder or one of its rules changes.
 
 - **The server is organized by domain**, each owning its data access and logic.
   No `services/` or `lib/` catch-all: logic that fits no domain earns a new one
-  (`playback/` and `enrichment/` were born that way). Domains are injected into
-  `createApiRouter`, so no route knows there is an FFmpeg or a TMDB.
+  (`playback/`, `enrichment/` and `sync/` were born that way). Domains are
+  injected into `createApiRouter`, so no route knows there is an FFmpeg or a TMDB.
 - **`src/` never touches SQLite or the filesystem**: all file access goes
   through `server/src/media/`, the only code that touches managed storage.
+- **`sync/` is the one run**: it drives the importer, which reads nothing
+  online, and an enrichment of its own. `/api/sync` answers it; its
+  `SyncProvider` sits above the routes, so a run outlives its screen.
 - **The only writers into a Library folder** are the **Layout fill**, which
   only ever adds what isn't there, or replaces a file it wrote whose **Fill
   record** shows it unchanged, and the **Library sheet** writer, which
   only ever rewrites `_meta/familyflix-library.csv`, never a **Foreign sheet**
   until a run has read it, and makes the one **Meta move** (an old `Meta/`
-  renamed `_meta/`, whole). An Export only ever adds its own new folder.
+  renamed `_meta/`, whole). A Backup only ever adds its own new folder.
 - **Enrichment (TMDB) is the only network client.** File paths are stored
   relative: to the media directory, or a **Linked video**'s to its Library
   folder by id.
-- **Dev library:** import `server/src/import-export/createImporter/fixture/`,
+- **Dev library:** link `server/src/import-backup/createImporter/fixture/root/`,
   its Title folders in the layout (`Die Hard (1988)/`, `Amelie (2001)/`,
   `Tidewater (2018)/Season 01/`);
   `npm run db:seed-series` adds mock series with watch progress.
 
 ## Product Rules
 
-- **Media:** an import links a video where it lies by default (the **Import
-  mode**) or copies it; art and subtitles are always copied. A linked video is
+- **Media:** every video is linked where it lies, in a **Library folder**; no
+  route takes a video's bytes. Art and subtitles are copied. A linked video is
   played read-only and never deleted: FamilyFlix deletes nothing outside the
   **Managed media directory** but a file the **Layout fill** wrote and
   replaces.
-- **Movie form** (`/add`): file fields are manual pickers. In the shell an
-  add links by default (a picked video's path read through the **Path
-  bridge**, its film's art and tracks read from its folder; a show taken
-  whole with its art by the **Show folder pick**) and copies a file under no
-  Library folder; a browser add copies what it's given. On an edit a
-  held file travels as its path, only a new pick as bytes; uploads stream
-  through `busboy`.
-- **Bulk import** reads nothing online, never makes a second copy of a held
-  title, imports confident matches during the run, and lists only unsettled
-  **Problems** in review. Copies run through `Media.copyIn`, cancellable.
-- **Export** only ever adds its own new folder. **Large-file operations** never
-  block the UI and show real progress, not a spinner.
+- **A title is added** by putting it in a Library folder and pressing _Sync
+  library_, or by an **Import from spreadsheet** over those folders: one run at
+  a time, adding confident matches as it goes and listing only unsettled
+  **Problems** in its review, kept as the **Last sync**. Neither makes a second copy of a held title. Only a sync fetches
+  details, and only for the titles it added.
+- **Movie form** (`/edit`): four jobs, the two edits and the two **Resolves**;
+  it adds nothing by hand. File fields are manual pickers. A picked video
+  travels as its path (read through the **Path bridge**, so a browser draws no
+  picker for one) and is refused outside a Library folder; new art and
+  subtitles travel as bytes, streamed through `busboy`. **Form memory** keeps
+  the draft over a visit to Settings.
+- **Back up library** only ever adds its own new folder. **Large-file
+  operations** never block the UI and show real progress, not a spinner.
 - **Settings:** every read draws nothing until it lands. A control whose
   mechanism doesn't exist isn't drawn. Snackbars appear only where the
   prototype draws one.
@@ -141,8 +146,10 @@ If something seems wrong or missing, amend the prototype in a grill-me first.
   port 9222, to explore a flow before its spec is written. It writes to the
   repo's own library; its snapshots and logs land in the gitignored
   `.playwright-mcp/`. No spec uses it.
-- `pre-commit` runs Prettier; `commit-msg` typechecks. A `test:` commit checks
-  only the shipping projects, so a RED commit passes; **never `--no-verify`**.
+- `pre-commit` runs ESLint and Prettier on what is staged; `commit-msg`
+  typechecks. `npm run lint` lints the whole repo (Node 22.18 or later).
+  A `test:` commit checks only the shipping projects, so a RED commit passes;
+  **never `--no-verify`**.
 
 ## Commit Messages
 

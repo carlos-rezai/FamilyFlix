@@ -19,7 +19,7 @@ interface StoredTitleFacts {
   sourceFolder: string | null;
   /** Its **Media folder**, relative to the Managed media directory. */
   mediaFolder: string | null;
-  /** Its linked videos — `[]` for a copied title. */
+  /** Its linked videos — `[]` for a title an older version copied in. */
   linkedVideos: LinkedVideo[];
   /** Its genres' names, in held order. */
   genres: string[];

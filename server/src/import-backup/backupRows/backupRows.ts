@@ -321,8 +321,8 @@ const byKey = (a: Planned, b: Planned): number =>
  * **Sheet columns** header ({@link SHEET_COLUMNS}), then a Movie row per film
  * and, per series, a Series row, each season's Season row and its Episode
  * rows, A to Z by **Folder key**, then season, then number. A cell is blank
- * where its type has no such field; resume positions, the Details state, the
- * Still source and Import mode are never written.
+ * where its type has no such field; resume positions, the Details state and the
+ * Still source are never written.
  *
  * Each path cell is what `cells`, the **Path cells**, answers for its
  * **Layout place** (log 59): the Backup hands it its **File plan**

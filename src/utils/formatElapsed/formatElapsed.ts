@@ -1,7 +1,7 @@
 const SECONDS_PER_MINUTE = 60;
 
 /**
- * Formats a run's clock — a **Bulk import**'s or an **Enrichment** run's
+ * Formats a run's clock — a **Library sync**'s or an **Enrichment** run's
  * elapsed time and forecast — as whole-second `m:ss`: rounded to the nearest
  * second, clamped at `0:00`, and never rolling into hours, because a run's
  * clock counts minutes.

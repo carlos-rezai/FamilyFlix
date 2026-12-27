@@ -1,5 +1,7 @@
 import styled from 'styled-components';
 
+import { controlStates } from '@/styles/interactionStates/interactionStates';
+
 /** The picker: one horizontal, scrolling row, inset under the row's head. */
 export const Picker = styled.div`
   display: flex;
@@ -21,6 +23,8 @@ export const FolderCard = styled.button`
   border: 1px solid ${({ theme }) => theme.colors.borderSoft};
   border-radius: ${({ theme }) => theme.radius.md};
   cursor: pointer;
+
+  ${controlStates('none')}
 
   &:hover {
     border-color: ${({ theme }) => theme.colors.accentLine};

@@ -1,5 +1,7 @@
 import styled from 'styled-components';
 
+import { controlStates } from '@/styles/interactionStates/interactionStates';
+
 /**
  * The card: one button, on the surface inside the border, or — selected — on
  * the accent-soft fill inside the accent line, from `feat.ExportModal.dc.html`
@@ -16,6 +18,8 @@ export const Card = styled.button<{ $selected: boolean }>`
       $selected ? theme.colors.accentLine : theme.colors.border};
   border-radius: ${({ theme }) => theme.radius.md};
   cursor: pointer;
+
+  ${controlStates('none')}
 
   &:disabled {
     cursor: not-allowed;

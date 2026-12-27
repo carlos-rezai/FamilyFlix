@@ -12,7 +12,7 @@
 // how often the list is read. The runs are real, over small files in sandboxed
 // Library folders.
 
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setImmediate as nextTurn } from 'node:timers/promises';
 import { describe, expect, it, vi } from 'vitest';
@@ -191,6 +191,75 @@ describe('createSync: a film playing while a large library syncs', () => {
 
     expect(all).toBeGreaterThanOrEqual(HELD);
     expect(most).toBeLessThanOrEqual(BATCH);
+  }, 60_000);
+
+  it('lets other requests in while it lists films whose videos are gone', async () => {
+    const box = rig(offTheList);
+    putFilms(box.folder, HELD);
+    await syncOnce(box.sync);
+    for (let n = 1; n <= HELD; n += 1) {
+      rmSync(join(box.folder, `Film ${n} (2001)`), { recursive: true });
+    }
+
+    const { most, all } = await askedDuring(box);
+
+    // Asked once before the walk and again after it.
+    expect(all).toBeGreaterThanOrEqual(HELD * 2);
+    expect(most).toBeLessThanOrEqual(BATCH);
+    expect(box.sync.last()?.problems).toHaveLength(HELD);
+  }, 60_000);
+
+  it('lists no film deleted while the gone videos are looked for', async () => {
+    const box = rig(offTheList);
+    putFilms(box.folder, HELD);
+    await syncOnce(box.sync);
+    for (let n = 1; n <= HELD; n += 1) {
+      rmSync(join(box.folder, `Film ${n} (2001)`), { recursive: true });
+    }
+
+    // Deleted elsewhere as the first of them is asked about: the last one asked.
+    const real = box.playback.videoFile;
+    let last: string | null = null;
+    const asked = vi
+      .spyOn(box.playback, 'videoFile')
+      .mockImplementation((video) => {
+        if (last === null) {
+          last = box.storage.listMovies({ sort: 'a-z' }).at(-1)?.id ?? null;
+          setImmediate(() => box.storage.deleteMovie(last as string));
+        }
+        return real(video);
+      });
+    await syncOnce(box.sync);
+    asked.mockRestore();
+
+    const problems = box.sync.last()?.problems ?? [];
+    expect(problems).toHaveLength(HELD - 1);
+    expect(problems.map((problem) => problem.movieId)).not.toContain(last);
+  }, 60_000);
+
+  it('stops asking once the sync is cancelled', async () => {
+    const box = rig(offTheList);
+    putFilms(box.folder, HELD);
+    await syncOnce(box.sync);
+
+    const real = box.playback.videoFile;
+    let cancelling: Promise<void> | null = null;
+    const asked = vi
+      .spyOn(box.playback, 'videoFile')
+      .mockImplementation((video) => {
+        cancelling ??= new Promise((settled) => {
+          setImmediate(() => settled(box.sync.cancel()));
+        });
+        return real(video);
+      });
+    await box.sync.start({ source: 'folders' });
+    await vi.waitFor(() => expect(cancelling).not.toBeNull());
+    await cancelling;
+    const calls = asked.mock.calls.length;
+    asked.mockRestore();
+
+    expect(box.sync.current()?.phase).toBe('cancelled');
+    expect(calls).toBeLessThanOrEqual(BATCH);
   }, 60_000);
 
   it('reads the folder list no oftener for thirty held films than for three', async () => {
