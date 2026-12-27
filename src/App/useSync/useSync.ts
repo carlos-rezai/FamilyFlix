@@ -10,9 +10,10 @@ export interface SyncState {
   /** Until the first read answers, whether anything has run is not known. */
   loading: boolean;
   /**
-   * Start a sync and follow it. With one already live that this window had
-   * not heard of, that one is followed instead. Rejects with an `Error` whose
-   * message is the sentence to draw.
+   * Start a run and follow it. A sync asked for with one already live that
+   * this window had not heard of follows that one instead; an **Import from
+   * spreadsheet** is refused. Rejects with an `Error` whose message is the
+   * sentence to draw.
    */
   start: (from: StartSync) => Promise<void>;
   /**

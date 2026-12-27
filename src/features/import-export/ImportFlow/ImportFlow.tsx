@@ -1,16 +1,13 @@
-import { useCallback, useState } from 'react';
+import { useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { useGoBack } from '@/hooks/useGoBack/useGoBack';
 import { PageHeader } from '@/components';
 import { enrichPath } from '@/utils';
-import type { ImportMode, SheetChoices } from '@/types';
-import { ImportRefusedError } from '../api/api';
+import type { SheetChoices } from '@/types';
 import { ImportProgress } from '../ImportProgress/ImportProgress';
 import { ImportReview } from '../ImportReview/ImportReview';
-import { ImportSetup } from '../ImportSetup/ImportSetup';
 import { useImportRun } from '../useImportRun/useImportRun';
-import { useKeyStored } from '@/hooks/useKeyStored/useKeyStored';
 
 /**
  * The header's words, by what the run reads: a sheet, or the Library folders.
@@ -28,23 +25,14 @@ const WORDING = {
 
 /**
  * The **Import flow** organism, from `feat.ImportFlow.dc.html`: the header row
- * — the back pill to Settings, the heading and the lede — and one of three
- * steps under it, driven by the **Run hook**.
+ * — the back pill to Settings, the heading and the lede — and one of two steps
+ * under it, driven by the **Run hook**.
  *
- * With no run there is the **Setup step**; a run scanning or importing is the
- * **Running step**; a run in review is the **Review step**, reached by the
- * hook's own polling and never by a snapshot handed in. Which one is not
- * known until the hook's read on arrival answers, and until then nothing is
- * offered under the header: the setup fields are never shown while a run
- * exists, and a guess would show them. A `409` on Start is the same rule —
- * the hook attaches to the run already there, and the screen shows it.
- *
- * The sheet's path and the two refusals are held here, because it is this
- * organism that decides when a refusal clears: the sheet's on the next edit of
- * the sheet, both on the next start. The sheet is kept through a refusal, and
- * through a cancel — the maintainer pressed _Cancel import_ to fix something,
- * not to start over. The `folders` refusal — a stale screen's start, with
- * every folder since removed — is drawn under the Library folders group.
+ * A run scanning or importing is the **Running step**; a run in review is the
+ * **Review step**, reached by the hook's own polling and never by a snapshot
+ * handed in. With no run, and until the hook's read on arrival answers,
+ * nothing is under the header: since 94 (issue #924) an import is set up and
+ * started from `library-sync`'s `ImportSetup`, and this screen has no caller.
  *
  * Back is the app's one **Back rule** — a **History step**, with Settings as
  * the **Landing** for an Import nothing opened, because the hub is the one
@@ -54,10 +42,7 @@ const WORDING = {
  * _Skip_ goes through the hook, which takes the row off the snapshot once the
  * route has answered, and _Resolve_ is the row's own link to the form.
  *
- * _Also fetch metadata and posters from TMDB_ is held here too, and sent with
- * the start; its hint reads `GET /api/tmdb/key` once on arrival, a failed read
- * counting as no key. _Finish_ reads the box off the run, not off this screen —
- * so a run re-attached on arrival still knows it — and on a run carrying it
+ * _Finish_ reads `enrich` off the run, and on a run carrying it
  * **replaces** `/import` with `/enrich?added=<startedAt>`: setup with _Just
  * what was added_ chosen, nothing started, and Back from there stepping to
  * Settings.
@@ -73,8 +58,6 @@ export function ImportFlow() {
   const {
     run,
     attaching,
-    start,
-    starting,
     cancel,
     skip,
     skipMany,
@@ -95,38 +78,6 @@ export function ImportFlow() {
   const goBack = useGoBack('/settings');
   // `run.source` chooses the header's words and nothing else.
   const wording = WORDING[run?.source ?? 'sheet'];
-
-  const [sheet, setSheet] = useState('');
-  const [sheetError, setSheetError] = useState<string | null>(null);
-  const [foldersError, setFoldersError] = useState<string | null>(null);
-  const [enrich, setEnrich] = useState(false);
-  // The **Import mode**, Link on every mount and never remembered (log 41 Q10).
-  const [mode, setMode] = useState<ImportMode>('link');
-  const keySet = useKeyStored();
-
-  const onToggleEnrich = useCallback(() => setEnrich((ticked) => !ticked), []);
-
-  const onSheet = useCallback((value: string) => {
-    setSheet(value);
-    setSheetError(null);
-  }, []);
-
-  const onStart = useCallback(async () => {
-    setSheetError(null);
-    setFoldersError(null);
-    try {
-      await start(sheet, enrich, mode);
-    } catch (error) {
-      // A refusal names its field and is drawn under it. A `500` names none
-      // and draws nothing; a `409` never reaches here — the hook answers it
-      // with the run already going.
-      if (error instanceof ImportRefusedError) {
-        (error.field === 'sheet' ? setSheetError : setFoldersError)(
-          error.message
-        );
-      }
-    }
-  }, [start, sheet, enrich, mode]);
 
   const onCancel = useCallback(() => {
     void cancel().catch(() => {
@@ -230,21 +181,7 @@ export function ImportFlow() {
         lede={wording.lede}
       />
 
-      {attaching ? null : run === null ? (
-        <ImportSetup
-          sheet={sheet}
-          sheetError={sheetError}
-          foldersError={foldersError}
-          onSheet={onSheet}
-          onStart={onStart}
-          starting={starting}
-          mode={mode}
-          onMode={setMode}
-          enrich={enrich}
-          keySet={keySet}
-          onToggleEnrich={onToggleEnrich}
-        />
-      ) : run.phase === 'review' ? (
+      {attaching || run === null ? null : run.phase === 'review' ? (
         <ImportReview
           run={run}
           onSkip={onSkip}

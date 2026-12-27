@@ -1,14 +1,14 @@
-import { ImportFlow } from '@/features/import-export/ImportFlow/ImportFlow';
+import { ImportSetup } from '@/features/library-sync/ImportSetup/ImportSetup';
 import { MaintainerLayout } from '@/layouts/MaintainerLayout/MaintainerLayout';
 
 /**
- * `/import` — composition only: the **Import flow** in the **Maintainer
- * surface**, at the one **Page measure** every column screen shares.
+ * `/import`, composition only: an **Import from spreadsheet**'s setup in the
+ * **Maintainer surface**, at the one **Page measure**. Its run is `/sync`'s.
  */
 export default function ImportPage() {
   return (
     <MaintainerLayout>
-      <ImportFlow />
+      <ImportSetup />
     </MaintainerLayout>
   );
 }

@@ -315,6 +315,27 @@ export interface ScanWatch {
   ended(end: ScanEnd | null): void;
 }
 
+/**
+ * What a sheet run tells the **Library sync** that started it, over what a
+ * **Folder scan** does: its rows as they are read, then its titles as they are
+ * added.
+ */
+export interface SheetWatch extends ScanWatch {
+  /** The sheet can be read, and has so many rows. Told before any folder is. */
+  opened(rows: number): void;
+  /** So many of its rows are read, a show's with its episodes'. */
+  rowsRead(rows: number): void;
+  /**
+   * Every row is read: how many titles there are to add, with those a folder's
+   * own sheet added first.
+   */
+  adding(titles: number): void;
+  /** The title being placed. */
+  title(title: string): void;
+  /** One more title is added. One that fails never is: it is a **Problem**. */
+  titleAdded(): void;
+}
+
 export interface Importer {
   /**
    * Start the **Current run** over a sheet and every listed **Library
@@ -331,7 +352,7 @@ export interface Importer {
     sheetPath: string,
     enrich?: boolean,
     mode?: ImportMode,
-    watch?: ScanWatch
+    watch?: SheetWatch
   ): Promise<ImportRun>;
   /** The **Current run**'s snapshot, or `null` when there is none. */
   current(): ImportRun | null;
@@ -733,7 +754,7 @@ async function checkSheet(sheetPath: string): Promise<SheetRead> {
   if (!SHEET_EXTENSIONS.includes(extname(sheetPath).toLowerCase())) {
     throw new ImportStartError(
       'sheet',
-      'The spreadsheet must be an .xlsx or .csv file.'
+      'That file isn’t a spreadsheet FamilyFlix can read. Choose an .xlsx or .csv file.'
     );
   }
 
@@ -1315,6 +1336,8 @@ export function createImporter({
   let running: Promise<void> = Promise.resolve();
   /** Who the **Current run** tells how it goes: a **Library sync**, or none. */
   let watching: ScanWatch | null = null;
+  /** The same one, when the run reads a sheet. */
+  let watchingSheet: SheetWatch | null = null;
 
   /** A copy of the run, so a caller can never reach into the live one. */
   const snapshot = (): ImportRun | null =>
@@ -2613,6 +2636,7 @@ export function createImporter({
     }
     current.phase = 'review';
     watching = null;
+    watchingSheet = null;
     if (watch === null) {
       return;
     }
@@ -2904,6 +2928,7 @@ export function createImporter({
       await nextTurn();
       current.currentItem = match.movie.title;
       watching?.reading(libraryFolder, dirname(match.video));
+      watchingSheet?.title(match.movie.title);
       await placeFoundAgain(current, match, libraryFolder, signal);
       if (signal.aborted) {
         return null;
@@ -2921,6 +2946,7 @@ export function createImporter({
       await nextTurn();
       current.currentItem = match.row.title;
       watching?.reading(libraryFolder, match.folder.dir);
+      watchingSheet?.title(match.row.title);
       const added = await importMatch(
         match,
         verb === 'Import',
@@ -2934,6 +2960,7 @@ export function createImporter({
       }
       if (added !== null) {
         imported.push({ kind: 'movie', id: added.id });
+        watchingSheet?.titleAdded();
         logPlaced(current, match.row.title);
         warnOfMissingFiles(current, match);
         if (verb === 'Scan') {
@@ -2945,6 +2972,7 @@ export function createImporter({
     }
 
     for (const { match, libraryFolder } of shows) {
+      watchingSheet?.title(match.row.title);
       const seriesId = await importShow(
         match,
         genres,
@@ -2958,6 +2986,7 @@ export function createImporter({
       // A new series is one title imported; a held one gaining episodes none.
       if (seriesId !== null && match.held === null) {
         imported.push({ kind: 'series', id: seriesId });
+        watchingSheet?.titleAdded();
       }
       if (seriesId !== null && verb === 'Scan') {
         await fillTitleFolder(current, seriesId);
@@ -3692,8 +3721,22 @@ export function createImporter({
     const matched: Placed<Match>[] = [];
     const matchedShows: Placed<ShowMatch>[] = [];
     const foundAgain: Placed<FoundAgain>[] = [];
+    // A row may be read twice, and is counted once.
+    const rowsRead = new Set<SheetRow>();
     for (const match of verdicts.matched) {
       const libraryFolder = folderOf.get(match.folder);
+      rowsRead.add(match.row);
+      if (showOf.has(match.folder)) {
+        for (const part of partRowsOf(rows, match.row.folder)) {
+          rowsRead.add(part);
+        }
+      }
+      watchingSheet?.rowsRead(rowsRead.size);
+      // A turn of the loop for each, so a poll is answered and a cancel heard.
+      await nextTurn();
+      if (signal.aborted) {
+        return;
+      }
       if (libraryFolder === undefined) {
         continue;
       }
@@ -3858,11 +3901,19 @@ export function createImporter({
       { folderOf, showOf },
       index
     );
+    const placedShows = [...matchedShows, ...unnamed.shows];
+    // The rows no folder settled are read by now, each on its Problem.
+    watchingSheet?.rowsRead(rows.length);
+    watchingSheet?.adding(
+      firstPass.imported.length +
+        matched.length +
+        placedShows.filter(({ match }) => match.held === null).length
+    );
     await importPlaced(
       current,
       {
         films: matched,
-        shows: [...matchedShows, ...unnamed.shows],
+        shows: placedShows,
         foundAgain: [...foundAgain, ...unnamed.foundAgain],
       },
       missing,
@@ -4238,6 +4289,8 @@ export function createImporter({
       const current = await claimRun('sheet', enrich, mode);
       filedOf(current).sheetRoot = sheetRootOf(sheetPath);
       watching = watch ?? null;
+      watchingSheet = watch ?? null;
+      watchingSheet?.opened(sheet.rows.length);
 
       // Not awaited: the run goes on in the background, and `current` answers
       // where it has got to. Nothing in `execute` throws past its own catches.
@@ -4250,6 +4303,7 @@ export function createImporter({
       const current = await claimRun('folders', enrich, mode);
 
       watching = watch ?? null;
+      watchingSheet = null;
 
       // Not awaited, as a sheet run's is not.
       running = executeScan(current, folders, stop.signal);
@@ -4282,6 +4336,7 @@ export function createImporter({
       run = null;
       const watch = watching;
       watching = null;
+      watchingSheet = null;
       watch?.ended(null);
       stop.abort();
       stopPresses.abort();

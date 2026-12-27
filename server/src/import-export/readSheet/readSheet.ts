@@ -553,7 +553,9 @@ async function openWorkbook(
     });
     return workbook;
   }
-  throw new Error('The spreadsheet must be an .xlsx or .csv file.');
+  throw new Error(
+    'That file isn’t a spreadsheet FamilyFlix can read. Choose an .xlsx or .csv file.'
+  );
 }
 
 /**
@@ -601,9 +603,7 @@ export async function readSheet(
 
   const titleColumn = columns.get('title');
   if (titleColumn === undefined) {
-    throw new Error(
-      'The spreadsheet has no title column (a Title, Name, Movie or Film header).'
-    );
+    throw new Error('The spreadsheet has no title column.');
   }
 
   /** The text of one row's cell under a known column — empty when the sheet has no such column. */

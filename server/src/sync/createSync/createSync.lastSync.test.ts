@@ -636,8 +636,6 @@ describe('createSync: the presses on a Last sync the importer never ran', () => 
     expect(lastOf(world).problems.map(({ kind }) => kind)).toEqual(['loose']);
   });
 
-  // No sync of the folders files an `ambiguous` or a `no-row`: a sheet does.
-  // So the importer's sheet run is given the watch a sync gives its scan.
   it('settles a folder pick and an Import as after a restart', async () => {
     const world = freshWorld();
     const { root, sheet } = libraryFixture(world.dir);
@@ -645,26 +643,8 @@ describe('createSync: the presses on a Last sync the importer never ran', () => 
     const more = listFolder(world, 'More');
     putFilm(more.path, 'Die Hard (1988)');
     putFilm(more.path, 'Harbor Lights (2003)');
-    const sync = createSync({
-      storage: world.storage,
-      importer: {
-        ...world.importer,
-        scan: (_folders, enrich, mode, watch) =>
-          world.importer.start(sheet, enrich, mode, watch),
-      },
-      enrichment: createEnrichment({
-        storage: world.storage,
-        client: fakeTmdb({}),
-        media: createMedia(join(world.dir, 'media'), unfittedArt()),
-        playback: createPlayback(
-          join(world.dir, 'media'),
-          fixedSlot(null),
-          () => null
-        ),
-        layoutFill: idleLayoutFill(),
-      }),
-    });
-    await syncOnce(sync);
+    await world.sync.start({ source: 'sheet', sheetPath: sheet });
+    await finished(world.sync);
     const again = restarted(world);
     expect(filmsOf(again)).not.toContain('Die Hard');
 

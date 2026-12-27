@@ -308,6 +308,8 @@ export interface CurrentSync {
   cancelledIn: 'first' | 'second' | null;
   startedAt: string;
   finishedAt: string | null;
+  /** On an import alone: its file, and how many rows it has. */
+  sheet?: { path: string; rows: number };
   done: number;
   /** `null` until counted: no stat line is drawn. */
   total: number | null;

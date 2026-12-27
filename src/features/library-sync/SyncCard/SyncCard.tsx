@@ -29,7 +29,8 @@ export interface SyncCardProps {
 /**
  * The **Sync card**, from `feat.LibrarySettings.dc.html`: one press starts a
  * **Library sync** and opens its screen, with nothing to choose. While one is
- * live the card shows how far it is, and the press only opens it.
+ * live, or an **Import from spreadsheet**, the card shows how far it is, and
+ * the press only opens it.
  */
 export function SyncCard({ folders }: SyncCardProps) {
   const id = useId();

@@ -154,6 +154,8 @@ export function SyncProvider({ children }: SyncProviderProps) {
     try {
       run = await startSync(from);
     } catch (refused) {
+      // A run going on is not the import that was asked for.
+      if (from.source === 'sheet') throw refused;
       // Another window, or a press before the first read, may have it going.
       run = await fetchCurrentSync().catch(() => null);
       if (!isLiveSync(run)) throw refused;

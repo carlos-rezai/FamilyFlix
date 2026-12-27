@@ -32,6 +32,10 @@ const isProblem = (value: unknown): value is SyncProblem =>
   isFields(value) &&
   [value.id, value.kind, value.title, value.reason].every(isText);
 
+/** An import's file; a sync has none, nor has a row written before it. */
+const isSheet = (value: unknown): boolean =>
+  isFields(value) && isText(value.path) && isCount(value.rows);
+
 const isRun = (value: unknown): value is CurrentSync =>
   isFields(value) &&
   value.phase === 'finished' &&
@@ -41,6 +45,7 @@ const isRun = (value: unknown): value is CurrentSync =>
   [value.done, value.added, value.foldersChecked, value.raised].every(
     isCount
   ) &&
+  (value.sheet === undefined || isSheet(value.sheet)) &&
   isTexts(value.unreachable) &&
   Array.isArray(value.problems) &&
   value.problems.every(isProblem);

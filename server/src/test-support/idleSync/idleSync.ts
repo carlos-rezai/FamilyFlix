@@ -13,6 +13,7 @@ export function idleSync(): Sync {
     current: () => null,
     last: () => null,
     running: () => false,
+    live: () => null,
     cancel: () => Promise.resolve(),
     dismiss: () => null,
     takeOutMissing: () => false,

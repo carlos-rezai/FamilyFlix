@@ -30,7 +30,7 @@ export interface DelayedBusyByKey {
  * moment it was shown, whatever the other keys do. `cover` locks keys
  * without timing them: a bulk press's rows, its button carrying the loader.
  * Shared because each hook that owns a row's request uses it:
- * `useEnrichmentRun`, `useImportRun`, `useLibraryFolders`.
+ * `useEnrichmentRun`, `useImportRun`, `useLinkedFolders`.
  */
 export function useDelayedBusyByKey(): DelayedBusyByKey {
   const [phases, setPhases] = useState<ReadonlyMap<string, BusyPhase>>(

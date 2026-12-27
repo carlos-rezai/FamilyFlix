@@ -1,15 +1,21 @@
 import type { Candidate } from './enrichment';
 import type { ImportProblem } from './import';
 
-/** What a sync reads: every linked **Library folder**. */
-export type SyncSource = 'folders';
+/**
+ * What `POST /api/sync` takes: a **Library sync** over every linked **Library
+ * folder**, or an **Import from spreadsheet** of the file at a path.
+ */
+export type StartSync =
+  | { source: 'folders' }
+  | { source: 'sheet'; sheetPath: string };
 
-/** What `POST /api/sync` takes. */
-export interface StartSync {
-  source: SyncSource;
-}
+/** What a run reads. */
+export type SyncSource = StartSync['source'];
 
-/** `first`: checking folders. `second`: fetching details. */
+/**
+ * `first`: checking folders, or reading the spreadsheet. `second`: fetching
+ * details, or adding titles.
+ */
 export type SyncPhase = 'first' | 'second' | 'cancelled' | 'finished';
 
 /** Why details were not fetched; `null` when they were, or none were due. */
@@ -36,11 +42,19 @@ export interface CurrentSync {
   /** An ISO stamp, as every date in the app is. */
   startedAt: string;
   finishedAt: string | null;
-  /** The videos settled so far. */
+  /** On an **Import from spreadsheet** alone: its file and how many rows it has. */
+  sheet?: { path: string; rows: number };
+  /**
+   * How far the stage is: the videos settled, then the titles whose details
+   * are fetched; on an import the rows read, then the titles added.
+   */
   done: number;
-  /** Every video found, `null` until they are counted. */
+  /** Every one of those there is, `null` until they are counted. */
   total: number | null;
-  /** The folder being read, absolute; empty once finished. */
+  /**
+   * The folder being read, absolute, or the title of the second stage; empty
+   * once finished.
+   */
   currentItem: string;
   /** The **Library folder** being read, by id; `null` when none is. */
   folderId: string | null;

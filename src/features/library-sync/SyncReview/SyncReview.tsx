@@ -26,6 +26,7 @@ import {
   type CurrentSync,
   type ProblemKind,
   type SyncProblem,
+  type SyncSource,
 } from '@/types';
 import { kindFilter, spellCount } from '@/utils';
 import { NoteAction } from '../SyncRun/SyncRun.styles';
@@ -50,19 +51,35 @@ import {
 const onTmdb = ({ kind }: SyncProblem): boolean =>
   kind === 'several' || kind === 'none';
 
-/** The two sections, in order, and which Problems each holds. */
-const SECTIONS = [
-  {
-    title: 'In your folders',
-    hint: 'Fix these in your folders, then sync again. Or skip them for now.',
-    holds: (problem: SyncProblem) => !onTmdb(problem),
-  },
-  {
-    title: 'Matches on TMDB',
-    hint: 'Pick the right match. A title you skip stays in your library without details.',
-    holds: onTmdb,
-  },
-];
+/** One section of the list, and which Problems it holds. */
+interface Section {
+  title: string;
+  hint: string;
+  holds: (problem: SyncProblem) => boolean;
+}
+
+/** A sync's two, in order; an import, which asks TMDB nothing, has one. */
+const SECTIONS: Record<SyncSource, Section[]> = {
+  folders: [
+    {
+      title: 'In your folders',
+      hint: 'Fix these in your folders, then sync again. Or skip them for now.',
+      holds: (problem) => !onTmdb(problem),
+    },
+    {
+      title: 'Matches on TMDB',
+      hint: 'Pick the right match. A title you skip stays in your library without details.',
+      holds: onTmdb,
+    },
+  ],
+  sheet: [
+    {
+      title: 'In your spreadsheet and folders',
+      hint: 'Rows and folders FamilyFlix could not place on its own.',
+      holds: () => true,
+    },
+  ],
+};
 
 /** The names of the _Skip all_ buttons, so only the one pressed is busy. */
 const KIND_SKIP = 'kind';
@@ -83,7 +100,8 @@ export interface SyncReviewProps {
 /**
  * The review face of `feat.SyncRun.dc.html`: what the run added and what is
  * left, the quiet line, then _Needs attention_ in two sections, what is to be
- * put right in the folders and what is to be matched on TMDB, a row or a
+ * put right in the folders and what is to be matched on TMDB (or an import's
+ * one), a row or a
  * **Review group** each, and _All done_ once nothing is left.
  */
 export function SyncReview({
@@ -224,7 +242,7 @@ export function SyncReview({
             <Refusal role="alert">{review.bulkRefusal}</Refusal>
           )}
           <Sections>
-            {SECTIONS.map(({ title, hint, holds }) => {
+            {SECTIONS[run.source].map(({ title, hint, holds }) => {
               const held = shown.filter(holds);
               if (held.length === 0) return null;
               const skip = sectionSkip(title);

@@ -7,6 +7,7 @@ import type {
 import type { DecisionFace } from '../../enrichment/decisionFace/decisionFace';
 import {
   ImportBusyError,
+  ImportStartError,
   ProblemNotFoundError,
   type FiledProblems,
   type Importer,
@@ -14,6 +15,7 @@ import {
   type ResolveSeriesForm,
   type ReviewOutcome,
   type ScanEnd,
+  type ScanWatch,
 } from '../../import-export/createImporter/createImporter';
 import { problemIdOf } from '../../import-export/problemIdOf/problemIdOf';
 import type { LibraryStorage } from '../../library';
@@ -36,13 +38,20 @@ import type {
 import { isLiveRun } from '@/utils/isLiveRun/isLiveRun';
 import { isLiveSync } from '@/utils/isLiveSync/isLiveSync';
 
+/** What a live run is to the reader: a **Library sync** or a sheet's import. */
+export type LiveRun = 'sync' | 'import';
+
+/** The start of every sentence that refuses something for a live run. */
+export const runningWords = (run: LiveRun): string =>
+  run === 'sync' ? 'A sync is running.' : 'An import is running.';
+
 /**
  * A press on a **Problem** of the **Last sync** refused because a run is live,
  * which may raise it again or not. The route answers it as `409`.
  */
 export class SyncRunningError extends Error {
-  constructor() {
-    super('A sync is running. Try again when it finishes.');
+  constructor(run: LiveRun) {
+    super(`${runningWords(run)} Try again when it finishes.`);
     this.name = 'SyncRunningError';
   }
 }
@@ -53,7 +62,9 @@ export type StartSyncOutcome =
   /** A sync or an import is live. */
   | { kind: 'busy' }
   /** No **Library folder** is listed. */
-  | { kind: 'no-folders' };
+  | { kind: 'no-folders' }
+  /** The spreadsheet is not there or cannot be read: why, in one sentence. */
+  | { kind: 'refused'; error: string };
 
 /** What a search on a **Problem** came to: the Problem as it now stands. */
 export type SearchMatchOutcome =
@@ -70,8 +81,9 @@ export type SearchMatchOutcome =
 export interface Sync {
   /**
    * Start a **Library sync** over every listed Library folder, linking each
-   * video where it lies, and answer its first snapshot; the run goes on in
-   * the background. A run waiting in the old review is let go.
+   * video where it lies, or an **Import from spreadsheet**, the same run over
+   * a sheet's rows, which asks TMDB nothing. Answers its first snapshot; the
+   * run goes on in the background. A run waiting in the old review is let go.
    */
   start(from: StartSync): Promise<StartSyncOutcome>;
   /**
@@ -86,6 +98,8 @@ export interface Sync {
   last(): CurrentSync | null;
   /** Whether a run is live, an import's included. */
   running(): boolean;
+  /** Which run is live, whoever started it, or `null` when none is. */
+  live(): LiveRun | null;
   /**
    * Stop the live sync: it is `cancelled` at once, every title already added
    * kept, and the promise resolves once the title in flight has stopped. With
@@ -148,6 +162,7 @@ export interface SyncDeps {
   importer: Pick<
     Importer,
     | 'scan'
+    | 'start'
     | 'cancel'
     | 'current'
     | 'dismiss'
@@ -229,7 +244,7 @@ const copyOf = (run: CurrentSync): CurrentSync => ({
   problems: [...run.problems],
 });
 
-/** A sync of the folders that has just started, its videos not counted yet. */
+/** A run that has just started, its videos or its rows not counted yet. */
 const freshSync = ({ source }: StartSync): CurrentSync => ({
   id: randomUUID(),
   source,
@@ -276,13 +291,18 @@ export function createSync({ storage, importer, enrichment }: SyncDeps): Sync {
     }
   }
 
-  const running = (): boolean =>
-    isLiveSync(current) || isLiveRun(importer.current());
+  const live = (): LiveRun | null => {
+    if (current !== null && isLiveSync(current)) {
+      return current.source === 'sheet' ? 'import' : 'sync';
+    }
+    return isLiveRun(importer.current()) ? 'import' : null;
+  };
 
   /** The **Last sync** for a press, which no live run takes. */
   function pressable(): KeptSync | null {
-    if (running()) {
-      throw new SyncRunningError();
+    const run = live();
+    if (run !== null) {
+      throw new SyncRunningError(run);
     }
     return last;
   }
@@ -371,6 +391,123 @@ export function createSync({ storage, importer, enrichment }: SyncDeps): Sync {
       }
       finish(run, end, stopped);
     }
+  }
+
+  /** What the first stage comes to, onto the run's snapshot. */
+  function walked(run: CurrentSync, end: ScanEnd): void {
+    run.currentItem = '';
+    run.folderId = null;
+    run.added = end.added.length;
+    run.foldersChecked = end.foldersRead;
+    run.raised = end.problems.length;
+    // Its own list: a sync's second stage adds to it.
+    run.problems = [...end.problems];
+  }
+
+  /** What both runs keep of the walk, whatever they count. */
+  const walkWatch = (
+    run: CurrentSync
+  ): Pick<ScanWatch, 'skipped' | 'reading'> => ({
+    skipped: (folder) => {
+      run.unreachable.push(folder.path);
+    },
+    reading: (folder, path) => {
+      // An import's second stage names the title, not its folder.
+      if (run.phase === 'first') {
+        run.folderId = folder.id;
+        run.currentItem = path;
+      }
+    },
+  });
+
+  /** Start the importer over the folders, for a **Library sync**. */
+  async function scanFolders(
+    run: CurrentSync,
+    folders: ReturnType<LibraryStorage['libraryFolders']>
+  ): Promise<void> {
+    // Asked beside the walk, so the screen can say early that details will
+    // be skipped.
+    const probed = enrichment
+      .probe()
+      .catch((): DetailsSkipped => 'offline')
+      .then((why) => {
+        if (run.phase === 'first') {
+          run.detailsSkipped = why;
+        }
+        return why;
+      });
+    await importer.scan(folders, false, 'link', {
+      ...walkWatch(run),
+      counted: (videos) => {
+        run.total = videos;
+      },
+      settled: (videos) => {
+        run.done += videos;
+      },
+      ended: (end) => {
+        if (end === null) {
+          stop(run);
+          return;
+        }
+        walked(run, end);
+        fetchDetails(run, end, probed).catch(() => {
+          if (going(run)) {
+            finish(run, end, null);
+          }
+        });
+      },
+    });
+  }
+
+  /**
+   * Start the importer over a spreadsheet: `first` counts its rows, `second`
+   * the titles to add. It fetches no details, so TMDB is not even probed.
+   */
+  async function readSheet(run: CurrentSync, sheetPath: string): Promise<void> {
+    let rows = 0;
+    let added = 0;
+    await importer.start(sheetPath, false, 'link', {
+      ...walkWatch(run),
+      opened: (count) => {
+        rows = count;
+        run.sheet = { path: sheetPath, rows };
+      },
+      // The folders are walked, and the rows are next. Its videos are not
+      // what an import counts.
+      counted: () => {
+        run.total = rows;
+      },
+      settled: () => undefined,
+      rowsRead: (read) => {
+        run.done = read;
+      },
+      adding: (titles) => {
+        run.phase = 'second';
+        run.done = added;
+        run.total = titles;
+        run.currentItem = '';
+        run.folderId = null;
+      },
+      title: (title) => {
+        if (run.phase === 'second') {
+          run.currentItem = title;
+        }
+      },
+      titleAdded: () => {
+        added += 1;
+        if (run.phase === 'second') {
+          run.done = added;
+        }
+      },
+      ended: (end) => {
+        if (end === null) {
+          stop(run);
+          return;
+        }
+        walked(run, end);
+        finish(run, end, null);
+      },
+    });
   }
 
   /** Whether the **Last sync** still lists the Problem. */
@@ -500,54 +637,16 @@ export function createSync({ storage, importer, enrichment }: SyncDeps): Sync {
 
       const run = freshSync(from);
       const first = copyOf(run);
-      // Asked beside the walk, so the screen can say early that details will
-      // be skipped.
-      const probed = enrichment
-        .probe()
-        .catch((): DetailsSkipped => 'offline')
-        .then((why) => {
-          if (run.phase === 'first') {
-            run.detailsSkipped = why;
-          }
-          return why;
-        });
       try {
-        await importer.scan(folders, false, 'link', {
-          skipped: (folder) => {
-            run.unreachable.push(folder.path);
-          },
-          reading: (folder, path) => {
-            run.folderId = folder.id;
-            run.currentItem = path;
-          },
-          counted: (videos) => {
-            run.total = videos;
-          },
-          settled: (videos) => {
-            run.done += videos;
-          },
-          ended: (end) => {
-            if (end === null) {
-              stop(run);
-              return;
-            }
-            run.currentItem = '';
-            run.folderId = null;
-            run.added = end.added.length;
-            run.foldersChecked = end.foldersRead;
-            run.raised = end.problems.length;
-            // Its own list: the second stage adds to it.
-            run.problems = [...end.problems];
-            fetchDetails(run, end, probed).catch(() => {
-              if (going(run)) {
-                finish(run, end, null);
-              }
-            });
-          },
-        });
+        await (from.source === 'sheet'
+          ? readSheet(run, from.sheetPath)
+          : scanFolders(run, folders));
       } catch (error) {
         if (error instanceof ImportBusyError) {
           return { kind: 'busy' };
+        }
+        if (error instanceof ImportStartError) {
+          return { kind: 'refused', error: error.message };
         }
         throw error;
       }
@@ -555,7 +654,7 @@ export function createSync({ storage, importer, enrichment }: SyncDeps): Sync {
       return {
         kind: 'started',
         // A missing key is known by now; TMDB's own answer comes later.
-        run: { ...first, detailsSkipped: run.detailsSkipped },
+        run: { ...first, detailsSkipped: run.detailsSkipped, sheet: run.sheet },
       };
     },
 
@@ -563,7 +662,9 @@ export function createSync({ storage, importer, enrichment }: SyncDeps): Sync {
 
     last: () => (last === null ? null : copyOf(last.run)),
 
-    running,
+    running: () => live() !== null,
+
+    live,
 
     cancel: async () => {
       // Live or not: a match of the review may be being saved.

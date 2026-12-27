@@ -4,7 +4,7 @@ import { useSync } from '@/App/useSync/useSync';
 import { PageHeader } from '@/components';
 import { Button, CheckIcon, ProgressBar } from '@/primitives';
 import { useGoBack } from '@/hooks/useGoBack/useGoBack';
-import type { CurrentSync } from '@/types';
+import type { CurrentSync, StartSync } from '@/types';
 import { isLiveSync } from '@/utils/isLiveSync/isLiveSync';
 import { useRefusable } from '../useRefusable/useRefusable';
 import { useNow } from '../useNow/useNow';
@@ -15,6 +15,8 @@ import {
   offersKey,
   runningNote,
   runningView,
+  runWords,
+  stageOf,
   stepsView,
 } from '../syncView/syncView';
 import {
@@ -49,8 +51,9 @@ import {
 const SETTINGS_PATH = '/settings';
 
 /**
- * The run's screen, from `feat.SyncRun.dc.html`, in its running,
- * cancelled, done and review faces, the review for a run that raised
+ * The run's screen, from `feat.SyncRun.dc.html`, for a **Library sync** and
+ * an **Import from spreadsheet** alike, in its running, cancelled, done and
+ * review faces, the review for a run that raised
  * **Problems**: the **Current sync**, else the **Last sync**, and with neither
  * it gives way to Settings. The run belongs to the app, so Back only leaves it.
  *
@@ -81,14 +84,15 @@ export function SyncRun() {
     return loading ? null : <Navigate to={SETTINGS_PATH} replace />;
   }
 
+  const { heading, lede } = runWords(run);
   const Ended = run.raised > 0 ? SyncReview : Done;
   return (
     <>
       <PageHeader
         onBack={goSettings}
         backLabel="Back to Settings"
-        heading="Sync library"
-        lede="Checking your linked folders for new, changed and missing titles."
+        heading={heading}
+        lede={lede}
       />
       {isLiveSync(run) ? (
         <Running run={run} />
@@ -128,9 +132,7 @@ function Running({ run }: { run: CurrentSync }) {
           ))}
         </Steps>
         <RunningHeadline>
-          {run.phase === 'second'
-            ? 'Fetching details…'
-            : 'Checking your folders…'}
+          {runWords(run).headlines[stageOf(run)]}
         </RunningHeadline>
         <StatLine aria-live="polite">
           {view.statLine === null ? null : <span>{view.statLine}</span>}
@@ -161,21 +163,28 @@ interface CancelledProps {
   onBack: () => void;
 }
 
+/** What starts a run again: an import reads the same file. */
+const sameAgain = ({ sheet }: CurrentSync): StartSync =>
+  sheet === undefined
+    ? { source: 'folders' }
+    : { source: 'sheet', sheetPath: sheet.path };
+
 /** The cancelled face: what was kept, and starting again where it stands. */
 function Cancelled({ run, onBack }: CancelledProps) {
+  const words = runWords(run);
   const { start } = useSync();
   const { phase, refusal, press } = useRefusable();
   return (
     <>
       <CancelledCard role="status">
-        <CancelledHeadline>Sync cancelled</CancelledHeadline>
+        <CancelledHeadline>{words.cancelled}</CancelledHeadline>
         <CancelledLine>{cancelledLine(run)}</CancelledLine>
       </CancelledCard>
       <CancelledActions>
         <Button
-          label="Sync library"
+          label={words.again}
           busy={phase}
-          onClick={() => press(() => start({ source: 'folders' }))}
+          onClick={() => press(() => start(sameAgain(run)))}
         />
         <Button label="Back to Settings" variant="secondary" onClick={onBack} />
       </CancelledActions>

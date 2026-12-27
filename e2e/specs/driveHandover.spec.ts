@@ -51,58 +51,78 @@ async function withoutArt({ libraryFolders }: SpecSandbox): Promise<void> {
   }
 }
 
-/** Settings → _Import from spreadsheet_, `sheet` picked with its _Browse…_. */
-async function pickSpreadsheet(
+/**
+ * The drive's folders linked over the wire. Linked in Settings, each would be
+ * synced at once and leave the spreadsheet nothing to add.
+ */
+async function linkFolders(
+  window: Page,
+  drive: string,
+  names: string[]
+): Promise<void> {
+  const statuses = await window.evaluate(
+    async (paths) => {
+      const answers: number[] = [];
+      for (const path of paths) {
+        const response = await fetch('/api/library-folders', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ path }),
+        });
+        answers.push(response.status);
+      }
+      return answers;
+    },
+    names.map((name) => join(drive, name))
+  );
+  expect(statuses).toEqual(names.map(() => 201));
+}
+
+/**
+ * Settings → _Import from spreadsheet_, `sheet` picked with _Choose file…_ and
+ * the import run to its end, with nothing asked: it `added` so many titles.
+ */
+async function importSheet(
   window: Page,
   electronApp: ElectronApplication,
-  sheet: string
+  sheet: string,
+  added: number
 ): Promise<void> {
   await window.getByRole('button', { name: 'Settings' }).click();
   await window
     .getByRole('button', { name: /^Import from spreadsheet/ })
     .click();
 
-  const browse = window.getByRole('button', { name: 'Browse…' });
-  await expect(browse).toHaveCount(2);
   await stubFolderDialog(electronApp, [sheet]);
-  await browse.first().click();
+  await window.getByRole('button', { name: 'Choose file…' }).click();
   await expect(window.getByLabel('Spreadsheet')).toHaveValue(sheet);
+  await window.getByRole('button', { name: 'Start import' }).click();
+
+  // The done face, which a run that needs attention never draws.
+  await expect(
+    window.getByRole('status').filter({
+      hasText:
+        added === 0 ? 'Everything is up to date' : `${added} titles added`,
+    })
+  ).toBeVisible();
+  await expect(window.getByText(` from ${sheet}.`)).toBeVisible();
+  await expect(window.getByText('Needs attention')).toHaveCount(0);
 }
 
 /**
- * The spreadsheet import as the parents do it: the Movies folder's own
- * **Library sheet** picked, the drive's folders linked (Movies and Series
- * unless told otherwise), and the import run to its review. Every other folder
- * is read by its own sheet.
+ * The spreadsheet import on the parents' PC: the drive's folders linked (Movies
+ * and Series unless told otherwise) and the Movies folder's own **Library
+ * sheet** picked. Every other folder is read by its own sheet.
  */
 async function importFromSpreadsheet(
   window: Page,
   electronApp: ElectronApplication,
   drive: string,
+  added: number,
   names: string[] = ['movies', 'series']
 ): Promise<void> {
-  await pickSpreadsheet(window, electronApp, join(drive, 'movies', SHEET));
-
-  const folders = names.map((name) => join(drive, name));
-  await stubFolderDialog(electronApp, folders);
-  await window.getByRole('button', { name: 'Browse…' }).last().click();
-  for (const folder of folders) {
-    await expect(window.getByText(folder, { exact: true })).toBeVisible();
-  }
-  await window.getByRole('button', { name: 'Start import' }).click();
-}
-
-/** The review's activity log opened, its last word on the run read. */
-async function expectLogged(window: Page, line: string): Promise<void> {
-  await window.getByRole('button', { name: /^Activity log/ }).click();
-  await expect(window.getByText(line)).toBeVisible();
-}
-
-/** The review left for the home. */
-async function finish(window: Page): Promise<void> {
-  await window
-    .getByRole('button', { name: 'Finish and go to library' })
-    .click();
+  await linkFolders(window, drive, names);
+  await importSheet(window, electronApp, join(drive, 'movies', SHEET), added);
 }
 
 const currentTime = (window: Page): Promise<number> =>
@@ -136,8 +156,7 @@ async function toppedUpDrive(
   const env = await anotherPc(sandbox, 'their-pc');
   const first = await launch({ env });
   await waitOutIntro(first.window);
-  await importFromSpreadsheet(first.window, first.electronApp, theirs);
-  await expect(first.window.getByText('All done')).toBeVisible();
+  await importFromSpreadsheet(first.window, first.electronApp, theirs, 4);
   await quit(first);
 
   await rename(theirs, mine);
@@ -192,11 +211,8 @@ test('a Synced drive gives a PC with no internet every title and picture', async
     tmdbOrigin: server.origin,
   });
   await waitOutIntro(window);
-  await importFromSpreadsheet(window, electronApp, theirs);
-
-  // Nothing is asked of them.
-  await expect(window.getByText('All done')).toBeVisible();
-  await finish(window);
+  await importFromSpreadsheet(window, electronApp, theirs, 4);
+  await window.getByRole('button', { name: 'View library' }).click();
 
   for (const title of ['Die Hard', 'Amelie']) {
     await expectArtLoaded(posterCard(window, title));
@@ -310,22 +326,13 @@ test('two movie folders import from either sheet, nothing asked and nothing twic
     env: await anotherPc(sandbox, 'their-pc'),
   });
   await waitOutIntro(window);
-  await importFromSpreadsheet(window, electronApp, theirs, names);
-  await expect(window.getByText('All done')).toBeVisible();
-  await expectLogged(window, 'Import complete: 5 imported, 0 need attention.');
-  await finish(window);
+  await importFromSpreadsheet(window, electronApp, theirs, 5, names);
+  await window.getByRole('button', { name: 'View library' }).click();
   for (const title of ['Die Hard', 'Amelie', 'Heat']) {
     await expect(posterCard(window, title)).toBeVisible();
   }
 
-  await pickSpreadsheet(
-    window,
-    electronApp,
-    join(theirs, 'more-movies', SHEET)
-  );
-  await window.getByRole('button', { name: 'Start import' }).click();
-  await expect(window.getByText('All done')).toBeVisible();
-  await expectLogged(window, 'Import complete: 0 imported, 0 need attention.');
+  await importSheet(window, electronApp, join(theirs, 'more-movies', SHEET), 0);
 });
 
 /**

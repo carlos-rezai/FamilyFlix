@@ -1592,6 +1592,52 @@ describe('createSync: an Import from spreadsheet', () => {
     });
   });
 
+  it('counts what a folder’s own sheet added first, and a show’s rows with it', async () => {
+    const hold = heldCopy(join('Ronin (1998)', 'Images', 'poster.png'));
+    const box = sandbox(hold.seam);
+    const sheetPath = await sheetOfThree(box);
+    const more = join(box.disk, 'More');
+    mkdirSync(join(more, '_meta'), { recursive: true });
+    writeFileSync(
+      join(more, '_meta', 'familyflix-library.csv'),
+      'Type,Title,Year,Genres,Folder\nMovie,Thief,1981,Drama,Thief (1981)\n'
+    );
+    mkdirSync(join(more, 'Thief (1981)'));
+    cpSync(FIXTURE_VIDEO, join(more, 'Thief (1981)', 'thief.mp4'));
+    box.storage.addLibraryFolder(more);
+    writeFileSync(
+      sheetPath,
+      [
+        'Type,Title,Year,Genres,Folder,Season,Episode',
+        'Movie,Heat,1995,Drama,Heat (1995),,',
+        'Movie,Ronin,1998,Drama,Ronin (1998),,',
+        'Series,Gone,2001,Drama,Gone (2001),,',
+        'Episode,Pilot,,,Gone (2001),1,1',
+        '',
+      ].join('\n')
+    );
+
+    const outcome = await box.sync.start({ source: 'sheet', sheetPath });
+    expect(outcome).toMatchObject({ run: { sheet: { rows: 4 } } });
+    const watching = untilFinished(box.sync);
+    await hold.reached;
+    // Thief, by its own folder's sheet, and Heat; the show has no folder.
+    expect(box.sync.current()).toMatchObject({
+      phase: 'second',
+      done: 2,
+      total: 3,
+    });
+    hold.release();
+    const runs = await watching;
+
+    expect(runs[runs.length - 1]).toMatchObject({
+      done: 3,
+      total: 3,
+      added: 3,
+      problems: [{ kind: 'no-folder', title: 'Gone' }],
+    });
+  });
+
   it('stops where it is, keeps what it added, and reads the same file again', async () => {
     const hold = heldCopy(join('Ronin (1998)', 'Images', 'poster.png'));
     const box = sandbox(hold.seam);

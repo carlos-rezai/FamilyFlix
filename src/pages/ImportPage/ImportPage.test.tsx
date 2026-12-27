@@ -7,28 +7,16 @@ import ImportPage from './ImportPage';
 import { theme } from '@/styles/theme';
 import {
   LocationProbe,
+  navigationType,
   pathname,
 } from '@/test-support/LocationProbe/LocationProbe';
-import {
-  notFoundResponse,
-  okResponse,
-} from '@/test-support/fakeResponse/fakeResponse';
+import { SnackbarProvider } from '@/App/SnackbarProvider/SnackbarProvider';
+import { SyncProvider } from '@/App/SyncProvider/SyncProvider';
+import { fakeSyncApi } from '@/test-support/fakeSyncApi/fakeSyncApi';
 
 beforeEach(() => {
-  // The flow asks for the current run on arrival and offers nothing until it
-  // is answered; a page test never reaches the network, so the stub answers
-  // it with the one state that lands on the setup step: no run.
-  // The setup step reads the Library folders too: an empty list.
-  vi.stubGlobal(
-    'fetch',
-    vi.fn((input: RequestInfo | URL) =>
-      Promise.resolve(
-        String(input).endsWith('/api/library-folders')
-          ? okResponse([])
-          : notFoundResponse('No import is running')
-      )
-    )
-  );
+  const api = fakeSyncApi({}, { '/api/library-folders': [] });
+  vi.stubGlobal('fetch', vi.fn(api.fetch));
 });
 
 afterEach(() => {
@@ -43,11 +31,15 @@ function renderPage(history: string[] = ['/', '/settings', '/import']) {
   return render(
     <MemoryRouter initialEntries={history} initialIndex={history.length - 1}>
       <ThemeProvider theme={theme}>
-        <Routes>
-          <Route path="/" element={<p>the browse home</p>} />
-          <Route path="/settings" element={<p>the settings hub</p>} />
-          <Route path="/import" element={<ImportPage />} />
-        </Routes>
+        <SnackbarProvider>
+          <SyncProvider>
+            <Routes>
+              <Route path="/" element={<p>the browse home</p>} />
+              <Route path="/settings" element={<p>the settings hub</p>} />
+              <Route path="/import" element={<ImportPage />} />
+            </Routes>
+          </SyncProvider>
+        </SnackbarProvider>
         <LocationProbe />
       </ThemeProvider>
     </MemoryRouter>
@@ -62,7 +54,7 @@ function measuresAroundHeading(): string[] {
   const measures: string[] = [];
   let node = screen.getByRole('heading', {
     level: 1,
-    name: 'Import library',
+    name: 'Import from spreadsheet',
   }).parentElement;
   while (node) {
     measures.push(getComputedStyle(node).maxWidth);
@@ -72,35 +64,35 @@ function measuresAroundHeading(): string[] {
 }
 
 /**
- * `/import` — composition only: the **Import flow** in the **Maintainer
- * surface**, at the one **Page measure** every column screen shares. What the flow does once mounted is tested where it lives.
+ * `/import`, composition only: the setup in the **Maintainer surface**, at the
+ * one **Page measure** every column screen shares. What it does once mounted is
+ * `ImportPage.setup.test`'s.
  */
 describe('ImportPage', () => {
-  it('mounts the import flow', async () => {
+  it('draws the column at the one Page measure', async () => {
     renderPage();
-
-    expect(
-      screen.getByRole('heading', { level: 1, name: 'Import library' })
-    ).toBeDefined();
-    expect(
-      await screen.findByRole('textbox', { name: 'Spreadsheet' })
-    ).toBeDefined();
-    expect(await screen.findByText('Library folders')).toBeDefined();
-    expect(screen.getByRole('button', { name: 'Start import' })).toBeDefined();
-  });
-
-  it('draws the column at the one Page measure', () => {
-    renderPage();
+    await screen.findByText('Link a folder first');
 
     expect(measuresAroundHeading()).toContain('960px');
   });
 
-  it('returns to Settings from Back', () => {
+  it('steps back onto Settings from Back', async () => {
     renderPage();
+    await screen.findByText('Link a folder first');
 
     fireEvent.click(screen.getByRole('button', { name: /back/i }));
 
     expect(pathname()).toBe('/settings');
-    expect(screen.getByText('the settings hub')).toBeDefined();
+    expect(navigationType()).toBe('POP');
+  });
+
+  it('pushes Settings when opened by its address, so Settings has a Back', async () => {
+    renderPage(['/import']);
+    await screen.findByText('Link a folder first');
+
+    fireEvent.click(screen.getByRole('button', { name: /back/i }));
+
+    expect(pathname()).toBe('/settings');
+    expect(navigationType()).toBe('PUSH');
   });
 });

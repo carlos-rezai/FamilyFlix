@@ -15,8 +15,7 @@ import { theme } from '@/styles/theme';
  * checkbox, clipped by `visuallyHidden` so it keeps its place in the tab
  * order, the 22px box first in it, the 15px label and the 13px hint under it.
  * The hint is chosen by whether a TMDB key is stored. Controlled: `checked`,
- * `keySet` and `onToggle` are handed in. `ImportSetup`'s own suite still
- * covers the card where it is composed.
+ * `keySet` and `onToggle` are handed in.
  *
  * 45 — Add and sync (issue #394): graduated to `components/` on `FieldDiff`'s
  * precedent, now that the Movie form draws it too, and re-exported from the
@@ -147,6 +146,30 @@ describe('EnrichCheckCard — drawn as the prototype draws it', () => {
     expect(style.borderTopColor).toBe('rgb(44, 36, 27)');
     expect(style.borderRadius).toBe('10px');
     expect(style.cursor).toBe('pointer');
+  });
+
+  it('draws the label at 15px 600 in the text colour, and the hint at 13px in the faint one', () => {
+    renderCard();
+    const label = getComputedStyle(screen.getByText(LABEL));
+    const hint = getComputedStyle(screen.getByText(HINT_WITH_KEY));
+
+    expect(label.fontSize).toBe('15px');
+    expect(label.fontWeight).toBe('600');
+    expect(label.color).toBe('rgb(243, 236, 224)');
+    expect(hint.fontSize).toBe('13px');
+    expect(hint.color).toBe('rgb(133, 122, 104)');
+  });
+
+  it('draws the unticked box 22px, 6px corners, a 2px faint border and no fill', () => {
+    renderCard({ checked: false });
+    const style = getComputedStyle(box());
+
+    expect(style.width).toBe('22px');
+    expect(style.height).toBe('22px');
+    expect(style.borderRadius).toBe('6px');
+    expect(style.borderTopWidth).toBe('2px');
+    expect(style.borderTopColor).toBe('rgb(133, 122, 104)');
+    expect(style.backgroundColor).toBe('rgba(0, 0, 0, 0)');
   });
 
   it('fills the ticked box with the accent', () => {

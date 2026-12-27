@@ -54,6 +54,7 @@ function lastSyncAt(dbPath: string): CurrentSync | null {
     storage,
     importer: {
       scan: unused,
+      start: unused,
       cancel: unused,
       current: () => null,
       dismiss: unused,

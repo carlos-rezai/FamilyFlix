@@ -15,7 +15,6 @@ import {
 } from '@/test-support/LocationProbe/LocationProbe';
 import { makeImportRun } from '@/test-support/makeImportRun/makeImportRun';
 import {
-  createdResponse,
   notFoundResponse,
   okResponse,
 } from '@/test-support/fakeResponse/fakeResponse';
@@ -23,12 +22,9 @@ import {
 /**
  * 23 — Enrichment, Phase 9: "from the import" (issue #212).
  *
- * The third way into an **Enrichment run**: the **Import flow**'s setup draws
- * the _Also fetch metadata and posters from TMDB_ card, its hint chosen by
- * `GET /api/tmdb/key`; the box travels on the run as `enrich` in
- * `POST /api/import`, and comes back on `ImportRun.enrich`, so a run
- * re-attached on arrival still knows it. _Finish_ on a run without it is the
- * push to `/` it always was.
+ * `ImportRun.enrich` chooses where _Finish_ goes: on a run without it, the push
+ * to `/` it always was. The card that set it went with the old setup (94, issue
+ * #924); _Just what was added_ goes with the rest of the old import.
  *
  * 54, Scan new folders, Phase 6 (issue #497): _Finish_ on a run carrying it
  * **replaces** `/import` with `/enrich?added=<startedAt>`, nothing starting
@@ -36,13 +32,6 @@ import {
  *
  * The seam is `fetch` and the router, as in `ImportFlow.test.tsx`.
  */
-
-const SHEET = 'C:\\Movies\\library.xlsx';
-const LABEL = /Also fetch metadata and posters from TMDB/;
-const HINT_WITH_KEY =
-  'Runs straight after the import, over everything it brings in. Needs the internet.';
-const HINT_WITHOUT_KEY =
-  'Needs a TMDB key. Add one under Settings → Network first.';
 
 type FetchFn = (
   input: RequestInfo | URL,
@@ -63,54 +52,15 @@ const method = (init?: RequestInit) => (init?.method ?? 'GET').toUpperCase();
 const path = (input: RequestInfo | URL) =>
   new URL(String(input), 'http://localhost').pathname;
 
-const isStart = (input: RequestInfo | URL, init?: RequestInit) =>
-  path(input) === '/api/import' && method(init) === 'POST';
-
 /**
- * A server with one import at a time and a stored key (or none). `current`
- * answers `404` until a run exists — from a `201` start, or `onArrival` for
- * one already there — then each read answers the next snapshot in `then`,
- * holding the last.
+ * A server with one import, already there: each read answers the next snapshot
+ * in `then`, holding the last.
  */
-function serve({
-  key = '0123456789abcdef',
-  started = makeImportRun(),
-  then = [],
-  onArrival = false,
-}: {
-  key?: string | null;
-  started?: ImportRun;
-  then?: ImportRun[];
-  onArrival?: boolean;
-} = {}) {
+function serve(then: ImportRun[]) {
   let read = 0;
-  let running = onArrival;
   fetchMock.mockImplementation((input, init) => {
-    const p = path(input);
-    if (p === '/api/tmdb/key' && method(init) === 'GET') {
-      return Promise.resolve(okResponse({ key }));
-    }
-    if (p === '/api/library-folders' && method(init) === 'GET') {
-      return Promise.resolve(
-        okResponse([
-          {
-            id: 'f-movies',
-            path: 'E:\\Movies',
-            titleCount: 12,
-            reachable: true,
-          },
-        ])
-      );
-    }
-    if (isStart(input, init)) {
-      running = true;
-      return Promise.resolve(createdResponse(started));
-    }
-    if (p === '/api/import/current' && method(init) === 'GET') {
-      if (!running) {
-        return Promise.resolve(notFoundResponse('No import is running'));
-      }
-      const snapshot = then[Math.min(read, then.length - 1)] ?? started;
+    if (path(input) === '/api/import/current' && method(init) === 'GET') {
+      const snapshot = then[Math.min(read, then.length - 1)];
       read += 1;
       return Promise.resolve(okResponse(snapshot));
     }
@@ -149,30 +99,6 @@ function renderFlow(history: string[] = ['/', '/settings', '/import']) {
 
 const POLLING = { timeout: 3000 };
 
-/** The setup step, its Library folders group landed so Start can be pressed. */
-async function setupStep(): Promise<HTMLElement> {
-  const field = await screen.findByRole('textbox', { name: 'Spreadsheet' });
-  await screen.findByText('Library folders');
-  return field;
-}
-const enrichCard = () => screen.findByRole('checkbox', { name: LABEL });
-
-function startRun() {
-  fireEvent.change(screen.getByRole('textbox', { name: 'Spreadsheet' }), {
-    target: { value: SHEET },
-  });
-  fireEvent.click(screen.getByRole('button', { name: 'Start import' }));
-}
-
-/** The body of the one start the screen sent. */
-async function startBody(): Promise<Record<string, unknown>> {
-  await waitFor(() => {
-    expect(fetchMock.mock.calls.some(([i, n]) => isStart(i, n))).toBe(true);
-  });
-  const [, init] = fetchMock.mock.calls.find(([i, n]) => isStart(i, n)) ?? [];
-  return JSON.parse(String(init?.body)) as Record<string, unknown>;
-}
-
 /** The run's start, which Finish names as the added Sync's `since`. */
 const STARTED_AT = '2026-10-28T09:00:00.000Z';
 const REVIEW = {
@@ -192,81 +118,18 @@ const finish = () =>
     POLLING
   );
 
-describe('ImportFlow — the Also fetch from TMDB card', () => {
-  it('offers the card on setup, unticked', async () => {
-    serve();
-    renderFlow();
-    await setupStep();
-
-    expect(((await enrichCard()) as HTMLInputElement).checked).toBe(false);
-  });
-
-  it('reads the with-key hint when GET /api/tmdb/key answers a key', async () => {
-    serve({ key: '0123456789abcdef' });
-    renderFlow();
-
-    expect(await screen.findByText(HINT_WITH_KEY)).toBeDefined();
-    expect(screen.queryByText(HINT_WITHOUT_KEY)).toBeNull();
-  });
-
-  it('reads the without-key hint when it answers none', async () => {
-    serve({ key: null });
-    renderFlow();
-
-    expect(await screen.findByText(HINT_WITHOUT_KEY)).toBeDefined();
-    expect(screen.queryByText(HINT_WITH_KEY)).toBeNull();
-  });
-
-  it('ticks and unticks on a press', async () => {
-    serve();
-    renderFlow();
-    await setupStep();
-
-    fireEvent.click(await enrichCard());
-    expect(((await enrichCard()) as HTMLInputElement).checked).toBe(true);
-
-    fireEvent.click(await enrichCard());
-    expect(((await enrichCard()) as HTMLInputElement).checked).toBe(false);
-  });
-});
-
-describe('ImportFlow — the box travels on the run', () => {
-  it('posts enrich: true with the two paths when the box is ticked', async () => {
-    serve({ started: makeImportRun({ enrich: true }) });
-    renderFlow();
-    await setupStep();
-
-    fireEvent.click(await enrichCard());
-    startRun();
-
-    expect(await startBody()).toMatchObject({
-      sheetPath: SHEET,
-      enrich: true,
-    });
-  });
-});
-
 describe('ImportFlow — Finish on a run carrying enrich', () => {
   // Issue #313: it says where it goes, which is not the library.
   it('reads Continue to TMDB sync', async () => {
-    serve({
-      onArrival: true,
-      then: [makeImportRun({ ...REVIEW, phase: 'review', enrich: true })],
-    });
+    serve([makeImportRun({ ...REVIEW, phase: 'review', enrich: true })]);
     renderFlow();
 
     expect((await finish()).textContent).toBe('Continue to TMDB sync');
   });
 
   it('replaces /import with /enrich?added=<startedAt>', async () => {
-    serve({
-      started: makeImportRun({ enrich: true }),
-      then: [makeImportRun({ ...REVIEW, phase: 'review', enrich: true })],
-    });
+    serve([makeImportRun({ ...REVIEW, phase: 'review', enrich: true })]);
     renderFlow();
-    await setupStep();
-    fireEvent.click(await enrichCard());
-    startRun();
 
     fireEvent.click(await finish());
 
@@ -285,14 +148,8 @@ describe('ImportFlow — Finish on a run carrying enrich', () => {
   // #327: the import is over once its review hands on to the Sync, so it is
   // let go rather than left as the **Current run** for the next `/import`.
   it('lets the import go on the way to the Sync', async () => {
-    serve({
-      started: makeImportRun({ enrich: true }),
-      then: [makeImportRun({ ...REVIEW, phase: 'review', enrich: true })],
-    });
+    serve([makeImportRun({ ...REVIEW, phase: 'review', enrich: true })]);
     renderFlow();
-    await setupStep();
-    fireEvent.click(await enrichCard());
-    startRun();
 
     fireEvent.click(await finish());
 
@@ -306,25 +163,8 @@ describe('ImportFlow — Finish on a run carrying enrich', () => {
     );
   });
 
-  it('knows it from a run re-attached on arrival, ticked by nobody on this visit', async () => {
-    serve({
-      onArrival: true,
-      then: [makeImportRun({ ...REVIEW, phase: 'review', enrich: true })],
-    });
-    renderFlow();
-
-    fireEvent.click(await finish());
-
-    expect(pathname()).toBe('/enrich');
-    expect(search()).toBe(ADDED_SEARCH);
-    expect(navigationType()).toBe('REPLACE');
-  });
-
   it('steps back onto Settings from the enrichment screen, not back onto Import', async () => {
-    serve({
-      onArrival: true,
-      then: [makeImportRun({ ...REVIEW, phase: 'review', enrich: true })],
-    });
+    serve([makeImportRun({ ...REVIEW, phase: 'review', enrich: true })]);
     renderFlow();
     fireEvent.click(await finish());
 
@@ -339,25 +179,15 @@ describe('ImportFlow — Finish on a run carrying enrich', () => {
 
 describe('ImportFlow — Finish on a run without enrich', () => {
   it('reads Finish and go to library', async () => {
-    serve({
-      onArrival: true,
-      then: [makeImportRun({ ...REVIEW, phase: 'review', enrich: false })],
-    });
+    serve([makeImportRun({ ...REVIEW, phase: 'review', enrich: false })]);
     renderFlow();
 
     expect((await finish()).textContent).toBe('Finish and go to library');
   });
 
-  it('goes home even when the box was ticked on setup but the run says otherwise', async () => {
-    // The run is the truth: what the server carries is what Finish reads.
-    serve({
-      started: makeImportRun({ enrich: false }),
-      then: [makeImportRun({ ...REVIEW, phase: 'review', enrich: false })],
-    });
+  it('goes home', async () => {
+    serve([makeImportRun({ ...REVIEW, phase: 'review', enrich: false })]);
     renderFlow();
-    await setupStep();
-    fireEvent.click(await enrichCard());
-    startRun();
 
     fireEvent.click(await finish());
 
@@ -373,17 +203,14 @@ describe('ImportFlow — Finish on a Folder scan', () => {
   const FROM_SETTINGS = ['/', '/settings', '/import'];
 
   it('replaces /import with /enrich?added=<startedAt> when the scan was ticked', async () => {
-    serve({
-      onArrival: true,
-      then: [
-        makeImportRun({
-          ...REVIEW,
-          phase: 'review',
-          source: 'folders',
-          enrich: true,
-        }),
-      ],
-    });
+    serve([
+      makeImportRun({
+        ...REVIEW,
+        phase: 'review',
+        source: 'folders',
+        enrich: true,
+      }),
+    ]);
     renderFlow(FROM_SETTINGS);
 
     fireEvent.click(await finish());
@@ -394,17 +221,14 @@ describe('ImportFlow — Finish on a Folder scan', () => {
   });
 
   it('lands on the library when the scan was not ticked', async () => {
-    serve({
-      onArrival: true,
-      then: [
-        makeImportRun({
-          ...REVIEW,
-          phase: 'review',
-          source: 'folders',
-          enrich: false,
-        }),
-      ],
-    });
+    serve([
+      makeImportRun({
+        ...REVIEW,
+        phase: 'review',
+        source: 'folders',
+        enrich: false,
+      }),
+    ]);
     renderFlow(FROM_SETTINGS);
 
     fireEvent.click(await finish());

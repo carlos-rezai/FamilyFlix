@@ -46,7 +46,12 @@ import {
   type FoundArt,
 } from '../import-export/copyFoundArt/copyFoundArt';
 import type { LayoutFill } from '../import-export/createLayoutFill/createLayoutFill';
-import { SyncRunningError, type Sync } from '../sync/createSync/createSync';
+import {
+  runningWords,
+  SyncRunningError,
+  type LiveRun,
+  type Sync,
+} from '../sync/createSync/createSync';
 import type { Relocate } from '../import-export/createRelocate/createRelocate';
 import { exportSummary } from '../import-export/exportSummary/exportSummary';
 import {
@@ -127,6 +132,7 @@ import {
   problemIdsBody,
   sheetChoicesBody,
 } from './importBody/importBody';
+import { startSyncBody } from './startSyncBody/startSyncBody';
 import { watchMarksBody } from './watchMarksBody/watchMarksBody';
 import {
   watchStateBody,
@@ -979,13 +985,17 @@ export function createApiRouter(
   }
 
   /**
-   * Why a start is refused, naming the run that is live: a **Library sync** or
-   * a spreadsheet import.
+   * Why a start is refused, naming the run that is live. An **Import from
+   * spreadsheet** asked for over a sync is told when to ask again: the file is
+   * still in its field.
    */
-  function busySentence(): string {
-    return isLiveSync(sync.current())
-      ? 'A sync is already running.'
-      : 'An import is already running.';
+  function busySentence(asked: LiveRun = 'sync'): string {
+    if (sync.live() !== 'sync') {
+      return 'An import is already running.';
+    }
+    return asked === 'import'
+      ? 'A sync is running. Start the import when it finishes.'
+      : 'A sync is already running.';
   }
 
   /**
@@ -1004,29 +1014,26 @@ export function createApiRouter(
   }
 
   /**
-   * Answer a change to the **Library folders** `409` while a sync is live, so
+   * Answer a change to the **Library folders** `409` while a run is live, so
    * the folders it reads stay as they are. Whether it was refused.
    */
   function refusedMidSync(res: Response, retry: string): boolean {
-    if (!sync.running()) {
+    const live = sync.live();
+    if (live === null) {
       return false;
     }
     res.status(409).json({
-      error: `A sync is running. ${retry} when it finishes.`,
+      error: `${runningWords(live)} ${retry} when it finishes.`,
     });
     return true;
   }
 
   /** The running import or Sync a **Factory reset** is refused for, if any. */
-  function runBeforeReset(): 'import' | 'sync' | null {
-    // Asked first: a Library sync's run is the importer's as well.
-    if (isLiveSync(sync.current())) {
-      return 'sync';
-    }
+  function runBeforeReset(): LiveRun | null {
     if (isLiveRun(importer.current())) {
-      return 'import';
+      return sync.live() ?? 'import';
     }
-    return isLiveRun(enrichment.current()) ? 'sync' : null;
+    return sync.live() ?? (isLiveRun(enrichment.current()) ? 'sync' : null);
   }
 
   // The default limit holds about 800 **Watch states**; a long show has more.
@@ -3120,33 +3127,44 @@ export function createApiRouter(
 
   // A **Library sync** over every linked folder: `201` with its first
   // snapshot, `400` for a body it can't read or with no folder listed, `409`
-  // while a sync or an import is live. The look for a moved drive comes
-  // first, as before an import's start.
+  // while a sync or an import is live. An **Import from spreadsheet** is the
+  // same start with a `sheetPath`, `400` as well for a file it can't read. The
+  // look for a moved drive comes first.
   router.post('/sync', async (req: Request, res: Response) => {
-    const { source } = (req.body ?? {}) as { source?: unknown };
-    if (source !== 'folders') {
-      res.status(400).json({ error: 'Nothing to sync from was given.' });
+    const read = startSyncBody(req.body);
+    if (!read.ok) {
+      res.status(400).json({ error: read.error });
       return;
     }
+    const from = read.value;
+    const asked: LiveRun = from.source === 'sheet' ? 'import' : 'sync';
     try {
       await lookBeforeRun();
-      const outcome = await sync.start({ source });
+      const outcome = await sync.start(from);
       switch (outcome.kind) {
         case 'started':
           res.status(201).json(outcome.run);
           return;
         case 'no-folders':
-          res.status(400).json({ error: 'Add a library folder first.' });
+          res.status(400).json({
+            error:
+              asked === 'import'
+                ? 'Link a folder first.'
+                : 'Add a library folder first.',
+          });
+          return;
+        case 'refused':
+          res.status(400).json({ error: outcome.error });
           return;
         case 'busy':
-          res.status(409).json({ error: busySentence() });
+          res.status(409).json({ error: busySentence(asked) });
       }
     } catch (error) {
       if (error instanceof ImportBusyError) {
-        res.status(409).json({ error: busySentence() });
+        res.status(409).json({ error: busySentence(asked) });
         return;
       }
-      res.status(500).json({ error: 'Could not start the sync' });
+      res.status(500).json({ error: `Could not start the ${asked}` });
     }
   });
 
@@ -3176,13 +3194,14 @@ export function createApiRouter(
   router.post(
     ['/sync/problems/:name', '/sync/problems/:id/:name'],
     (req: Request, res: Response, next: NextFunction) => {
-      if (!sync.running()) {
+      const live = sync.live();
+      if (live === null) {
         next();
         return;
       }
       // A Resolve's body is still arriving, and nothing is going to read it.
       req.resume();
-      refuseRunning(new SyncRunningError(), res);
+      refuseRunning(new SyncRunningError(live), res);
     }
   );
 

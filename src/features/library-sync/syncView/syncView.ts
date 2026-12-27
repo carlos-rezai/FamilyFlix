@@ -3,6 +3,7 @@ import type {
   DetailsSkipped,
   EnrichmentSummary,
   LibraryFolder,
+  SyncSource,
 } from '@/types';
 import { formatElapsed, spellCount } from '@/utils';
 import { isLiveSync } from '@/utils/isLiveSync/isLiveSync';
@@ -25,21 +26,67 @@ export interface StepView {
   state: StepState;
 }
 
-/** The two stages, in order, as the step line draws them. */
-export function stepsView({
+/** What the run's screen says by what the run reads, over both its stages. */
+export interface RunWords {
+  heading: string;
+  lede: string;
+  /** Each stage's name, on the step line and, with a `…`, the status line. */
+  stages: Record<'first' | 'second', string>;
+  /** The running card's headline in each stage. */
+  headlines: Record<'first' | 'second', string>;
+  cancelled: string;
+  /** The button that starts it again. */
+  again: string;
+}
+
+const RUN_WORDS: Record<SyncSource, RunWords> = {
+  folders: {
+    heading: 'Sync library',
+    lede: 'Checking your linked folders for new, changed and missing titles.',
+    stages: { first: 'Checking folders', second: 'Fetching details' },
+    headlines: {
+      first: 'Checking your folders…',
+      second: 'Fetching details…',
+    },
+    cancelled: 'Sync cancelled',
+    again: 'Sync library',
+  },
+  sheet: {
+    heading: 'Import from spreadsheet',
+    lede: 'Adding the titles in your spreadsheet to your library.',
+    stages: { first: 'Reading the spreadsheet', second: 'Adding titles' },
+    headlines: {
+      first: 'Reading your spreadsheet…',
+      second: 'Adding titles…',
+    },
+    cancelled: 'Import cancelled',
+    again: 'Start import',
+  },
+};
+
+/** The words of a **Library sync**, or of an **Import from spreadsheet**. */
+export const runWords = ({ source }: Pick<CurrentSync, 'source'>): RunWords =>
+  RUN_WORDS[source];
+
+/** The stage a run is in, the first one until it reaches the second. */
+export const stageOf = ({
   phase,
-  detailsSkipped,
-}: Pick<CurrentSync, 'phase' | 'detailsSkipped'>): StepView[] {
-  const fetching = phase === 'second';
-  const folders = { label: 'Checking folders' };
-  const details = { label: 'Fetching details' };
+}: Pick<CurrentSync, 'phase'>): 'first' | 'second' =>
+  phase === 'second' ? 'second' : 'first';
+
+/** The two stages, in order, as the step line draws them. */
+export function stepsView(
+  run: Pick<CurrentSync, 'source' | 'phase' | 'detailsSkipped'>
+): StepView[] {
+  const { first, second } = runWords(run).stages;
+  const onSecond = stageOf(run) === 'second';
   return [
-    fetching
-      ? { ...folders, mark: '✓', state: 'done' }
-      : { ...folders, mark: '1', state: 'active' },
-    detailsSkipped !== null
-      ? { label: `${details.label} (skipped)`, mark: '–', state: 'skipped' }
-      : { ...details, mark: '2', state: fetching ? 'active' : 'waiting' },
+    onSecond
+      ? { label: first, mark: '✓', state: 'done' }
+      : { label: first, mark: '1', state: 'active' },
+    run.detailsSkipped !== null
+      ? { label: `${second} (skipped)`, mark: '–', state: 'skipped' }
+      : { label: second, mark: '2', state: onSecond ? 'active' : 'waiting' },
   ];
 }
 
@@ -78,17 +125,26 @@ export interface ProgressView {
   percent: number;
 }
 
-/** The two screens word the second stage's titles their own way. */
+/** The two screens word a sync's second stage's titles their own way. */
 function progressOf(
-  { phase, done, total }: CurrentSync,
+  run: CurrentSync,
   titles: 'titles' | 'new titles'
 ): ProgressView {
+  const { done, total } = run;
   if (total === null) return { line: null, percent: 0 };
+  const reached = `${count(done)} of ${count(total)}`;
+  const lines: Record<SyncSource, Record<'first' | 'second', string>> = {
+    folders: {
+      first: `Checked ${reached} videos`,
+      second: `Details for ${reached} ${titles}`,
+    },
+    sheet: {
+      first: `Read ${reached} rows`,
+      second: `Added ${reached} titles`,
+    },
+  };
   return {
-    line:
-      phase === 'second'
-        ? `Details for ${count(done)} of ${count(total)} ${titles}`
-        : `Checked ${count(done)} of ${count(total)} videos`,
+    line: lines[run.source][stageOf(run)],
     percent: total === 0 ? 0 : (done / total) * 100,
   };
 }
@@ -124,7 +180,8 @@ export function cardHint(
 export interface RunningView {
   /**
    * _Checked 1,204 of 4,816 videos_, then _Details for 2 of 4 new titles_;
-   * `null` until the videos are counted.
+   * _Read 310 of 1,240 rows_, then _Added 300 of 1,200 titles_. `null` until
+   * they are counted.
    */
   statLine: string | null;
   /** The bar's percent, `0` until there is a total. */
@@ -154,9 +211,7 @@ export function statusLine(
   now: Date
 ): string {
   if (current !== null && isLiveSync(current)) {
-    return current.phase === 'second'
-      ? 'Fetching details…'
-      : 'Checking folders…';
+    return `${runWords(current).stages[stageOf(current)]}…`;
   }
   const finishedAt = last?.finishedAt ?? null;
   return finishedAt === null
@@ -166,8 +221,12 @@ export function statusLine(
 
 /** What the cancelled face says was kept, and what to press. */
 export function cancelledLine({
+  source,
   cancelledIn,
-}: Pick<CurrentSync, 'cancelledIn'>): string {
+}: Pick<CurrentSync, 'source' | 'cancelledIn'>): string {
+  if (source === 'sheet') {
+    return 'The titles added so far were kept. Start the import again to add the rest.';
+  }
   return cancelledIn === 'second'
     ? 'The new titles are in your library, some without their details. Fetch them from Manage library.'
     : 'The folders checked so far were kept. Press Sync library to start again.';
@@ -176,7 +235,10 @@ export function cancelledLine({
 /** What the done face prints. */
 export interface DoneView {
   headline: string;
-  /** How many folders were checked, and that nothing came of it when so. */
+  /**
+   * How many folders were checked, and that nothing came of it when so; or how
+   * many rows were read, and from which file.
+   */
   line: string;
   /**
    * Why details were skipped, then which folders could not be reached; `null`
@@ -192,7 +254,7 @@ export interface DoneView {
  * `note` and `offersLibrary` too.
  */
 export function doneView(run: CurrentSync): DoneView {
-  const { added, foldersChecked, unreachable, detailsSkipped } = run;
+  const { sheet, added, foldersChecked, unreachable, detailsSkipped } = run;
   const notes = [
     detailsSkipped === null ? null : skippedNote(detailsSkipped, 'were'),
     unreachedNote(unreachable),
@@ -201,7 +263,12 @@ export function doneView(run: CurrentSync): DoneView {
   const nothing = added === 0 && foldersChecked > 0;
   return {
     headline: syncHeadline(run),
-    line: nothing ? `${checked} Nothing new or missing.` : checked,
+    line:
+      sheet !== undefined
+        ? `Read ${spellCount(sheet.rows, 'row')} from ${sheet.path}.`
+        : nothing
+          ? `${checked} Nothing new or missing.`
+          : checked,
     note: notes.length === 0 ? null : notes.join(' '),
     offersLibrary: added > 0,
   };
