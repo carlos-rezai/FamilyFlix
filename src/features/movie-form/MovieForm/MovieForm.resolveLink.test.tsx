@@ -31,9 +31,9 @@ import {
  * On a **Resolve** in the shell the picked video's path is read through the
  * **Path bridge** and checked with the containing read, as a plain add does.
  * Under a **Library folder** the pick travels as a **Found file** (its path,
- * `videoPath`, and no bytes), which the server links. Under none, or in a
- * browser, its bytes are uploaded and copied, as today. The Import mode
- * control is never drawn on a Resolve.
+ * `videoPath`, and no bytes), which the server links. Under none it is not
+ * taken (issue #927); in a browser there is no picker. The Import mode control
+ * is never drawn on a Resolve.
  *
  * The wire is a stubbed `fetch`; the bridge is `fakeFolderBridge`.
  */
@@ -195,16 +195,15 @@ describe('MovieForm — the Resolve in the shell', () => {
     expect(bytesIn(body)).toEqual([]);
   });
 
-  it('sends the bytes of a pick under no Library folder, to be copied', async () => {
+  it('does not take a pick under no Library folder, and says why', async () => {
     await renderResolve();
-    const file = await pickVideo(STRAY);
-    await waitFor(() => expect(containingReads()).toHaveLength(1));
+    await pickVideo(STRAY);
 
-    const body = await resolvedBody();
-
-    expect(body.get('videoPath')).toBeNull();
-    expect(body.get('video')).toBeInstanceOf(File);
-    expect((body.get('video') as File).name).toBe(file.name);
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'That video isn’t in a linked folder.'
+    );
+    expect(screen.queryByText(STRAY)).toBeNull();
+    expect(saveAndContinue().disabled).toBe(true);
   });
 
   it('draws no Import mode control, even after a pick under a Library folder', async () => {
@@ -220,20 +219,16 @@ describe('MovieForm — the Resolve in the shell', () => {
 });
 
 describe('MovieForm — the Resolve in a browser', () => {
-  it('sends the picked video’s bytes, to be copied, as today', async () => {
+  it('draws no video picker: a browser reads no path to link', async () => {
     await renderResolve();
-    const file = await pickVideo(LANTERN);
 
-    const body = await resolvedBody();
-
+    expect(screen.queryByLabelText(/choose video file/i)).toBeNull();
     expect(containingReads()).toEqual([]);
-    expect(body.get('videoPath')).toBeNull();
-    expect(body.get('video')).toBeInstanceOf(File);
-    expect((body.get('video') as File).name).toBe(file.name);
   });
 });
 
 describe('MovieForm — a Resolve of a video a held title plays', () => {
+  const bridge = fakeFolderBridge();
   const REFUSAL = 'Coco already plays this file.';
 
   it('draws the refusal as an alert, the form standing with all that was typed', async () => {
@@ -242,7 +237,8 @@ describe('MovieForm — a Resolve of a video a held title plays', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), {
       target: { value: 'Coco (again)' },
     });
-    await pickVideo('coco.mp4');
+    bridge.setPathOf(LANTERN, LANTERN_PATH);
+    await pickVideo(LANTERN);
 
     fireEvent.click(saveAndContinue());
 

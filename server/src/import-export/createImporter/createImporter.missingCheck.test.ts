@@ -283,21 +283,33 @@ describe('createImporter: the Missing check reads only the folders the run read'
 });
 
 describe('createImporter: the Missing check over a copied film', () => {
-  it('does not list a copy whose original left its folder', async () => {
+  /** _Die Hard_ copied in, its original gone; the run over its folder. */
+  async function copiedDieHardListed() {
     const box = sandbox();
-    copiedIn(box, box.films, [`${DIE_HARD}/${DIE_HARD_FILE}`]);
-    copiedIn(box, box.films, [`${AMELIE}/${AMELIE_FILE}`]);
+    const id = copiedIn(box, box.films, [`${DIE_HARD}/${DIE_HARD_FILE}`]);
+    const { video_path: videoPath } = box.db
+      .prepare('SELECT video_path FROM movies WHERE id = ?')
+      .get(id) as { video_path: string };
     deleteVideo(box.films, DIE_HARD, DIE_HARD_FILE);
-    // Amelie's copy is gone as well as its original: that one is missing.
-    const { video_path: amelieCopy } = box.db
-      .prepare('SELECT video_path FROM movies WHERE title = ?')
-      .get('Amelie') as { video_path: string };
-    rmSync(join(box.media, amelieCopy));
-    deleteVideo(box.films, AMELIE, AMELIE_FILE);
-
     const run = await scanOnce(box, [box.films]);
+    return { box, id, run, copy: join(box.media, videoPath) };
+  }
 
-    expect(missingTitles(run)).toEqual(['Amelie']);
+  it('lists a copied film whose original left its folder, its row and its copy left', async () => {
+    const { box, id, run, copy } = await copiedDieHardListed();
+
+    expect(missingTitles(run)).toEqual(['Die Hard']);
+    expect(box.storage.getMovie(id)).not.toBeNull();
+    expect(existsSync(copy)).toBe(true);
+  });
+
+  it('takes a copied film out of the library on Take out, its copy with it', async () => {
+    const { box, id, run, copy } = await copiedDieHardListed();
+
+    expect(box.importer.takeOutMissing(missingOf(run)[0].id)).toBe(true);
+
+    expect(box.storage.getMovie(id)).toBeNull();
+    expect(existsSync(copy)).toBe(false);
   });
 });
 

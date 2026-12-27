@@ -129,6 +129,8 @@ function changingSlot(): {
 }
 
 const FOLDER_ID = 'folder-1';
+/** The linked folder the rig's videos lie in. */
+const ROOT_ID = 'root';
 
 /** A media root holding one managed episode, and the Library folder path. */
 function sandbox(contents: string | Buffer = 'episode bytes'): {
@@ -150,7 +152,7 @@ function sandbox(contents: string | Buffer = 'episode bytes'): {
     file,
     video: {
       videoPath: 'mr-robot-2015/season-01/S01E01.mkv',
-      videoFolderId: null,
+      videoFolderId: ROOT_ID,
     },
   };
 }
@@ -185,7 +187,7 @@ describe('createPlayback.frame — a picture', () => {
     const frame = await createPlayback(
       media,
       fixedSlot(component),
-      () => null
+      () => media
     ).frame(video, live());
 
     expect(frame.kind).toBe('frame');
@@ -196,7 +198,7 @@ describe('createPlayback.frame — a picture', () => {
     const { media, file, video } = sandbox();
     const component = scriptedComponent({ kind: 'bytes', bytes: JPEG });
 
-    await createPlayback(media, fixedSlot(component), () => null).frame(
+    await createPlayback(media, fixedSlot(component), () => media).frame(
       video,
       live()
     );
@@ -212,7 +214,7 @@ describe('createPlayback.frame — a picture', () => {
     const frame = await createPlayback(
       media,
       fixedSlot(component),
-      () => null
+      () => media
     ).frame(video, live());
 
     expect(frame.kind).toBe('frame');
@@ -226,7 +228,7 @@ describe('createPlayback.frame — a picture', () => {
     const { slot, put } = changingSlot();
     const first = scriptedComponent({ kind: 'bytes', bytes: JPEG });
     const uploaded = scriptedComponent({ kind: 'bytes', bytes: JPEG });
-    const playback = createPlayback(media, slot, () => null);
+    const playback = createPlayback(media, slot, () => media);
 
     put(first);
     await playback.frame(video, live());
@@ -244,7 +246,7 @@ describe('createPlayback.frame — no frame before a process runs', () => {
     copyFileSync(FIXTURE_VIDEO, file);
 
     expect(
-      await createPlayback(media, fixedSlot(null), () => null).frame(
+      await createPlayback(media, fixedSlot(null), () => media).frame(
         video,
         live()
       )
@@ -256,8 +258,8 @@ describe('createPlayback.frame — no frame before a process runs', () => {
     const component = scriptedComponent({ kind: 'bytes', bytes: JPEG });
 
     expect(
-      await createPlayback(media, fixedSlot(component), () => null).frame(
-        { videoPath: 'gone/S09E09.mkv', videoFolderId: null },
+      await createPlayback(media, fixedSlot(component), () => media).frame(
+        { videoPath: 'gone/S09E09.mkv', videoFolderId: ROOT_ID },
         live()
       )
     ).toEqual({ kind: 'none', reason: 'missing' });
@@ -286,7 +288,7 @@ describe('createPlayback.frame — no frame before a process runs', () => {
     const component = scriptedComponent({ kind: 'bytes', bytes: JPEG }, null);
 
     expect(
-      await createPlayback(media, fixedSlot(component), () => null).frame(
+      await createPlayback(media, fixedSlot(component), () => media).frame(
         video,
         live()
       )
@@ -301,7 +303,7 @@ describe('createPlayback.frame — no frame once a process runs, killing it', ()
     const component = scriptedComponent({ kind: 'empty' });
 
     expect(
-      await createPlayback(media, fixedSlot(component), () => null).frame(
+      await createPlayback(media, fixedSlot(component), () => media).frame(
         video,
         live()
       )
@@ -317,7 +319,7 @@ describe('createPlayback.frame — no frame once a process runs, killing it', ()
     const answer = createPlayback(
       media,
       fixedSlot(component),
-      () => null
+      () => media
     ).frame(video, live());
     let settled = false;
     void answer.then(() => {
@@ -341,7 +343,7 @@ describe('createPlayback.frame — no frame once a process runs, killing it', ()
     const answer = createPlayback(
       media,
       fixedSlot(component),
-      () => null
+      () => media
     ).frame(video, controller.signal);
     await new Promise((resolve) => setImmediate(resolve));
     controller.abort();
@@ -357,7 +359,7 @@ describe('createPlayback.frame — no frame once a process runs, killing it', ()
     controller.abort();
 
     expect(
-      await createPlayback(media, fixedSlot(component), () => null).frame(
+      await createPlayback(media, fixedSlot(component), () => media).frame(
         video,
         controller.signal
       )
@@ -372,7 +374,7 @@ describe('createPlayback.frame — never rejects', () => {
     const component = scriptedComponent({ kind: 'spawn-throws' });
 
     await expect(
-      createPlayback(media, fixedSlot(component), () => null).frame(
+      createPlayback(media, fixedSlot(component), () => media).frame(
         video,
         live()
       )
@@ -384,7 +386,7 @@ describe('createPlayback.frame — never rejects', () => {
     const component = scriptedComponent({ kind: 'stdout-error' });
 
     await expect(
-      createPlayback(media, fixedSlot(component), () => null).frame(
+      createPlayback(media, fixedSlot(component), () => media).frame(
         video,
         live()
       )
@@ -400,7 +402,7 @@ describe('createPlayback.frame — never rejects', () => {
     };
 
     await expect(
-      createPlayback(media, fixedSlot(component), () => null).frame(
+      createPlayback(media, fixedSlot(component), () => media).frame(
         video,
         live()
       )
@@ -458,7 +460,7 @@ describe.skipIf(realBinaries === null)(
       const frame = await createPlayback(
         media,
         fixedSlot(ffmpegComponent(binaries)),
-        () => null
+        () => media
       ).frame(video, live());
 
       expect(frame.kind).toBe('frame');

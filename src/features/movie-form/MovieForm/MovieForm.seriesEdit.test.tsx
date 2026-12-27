@@ -25,6 +25,10 @@ import {
   notFoundResponse,
   okResponse,
 } from '@/test-support/fakeResponse/fakeResponse';
+import {
+  linkedPathOf,
+  linkedPicks,
+} from '@/test-support/linkedPicks/linkedPicks';
 
 /**
  * 38 — Title editing, Slice 4: "edit a series" (issue #307).
@@ -37,6 +41,9 @@ import {
  * stored path it has and only a freshly picked one as bytes; and the series
  * page as the landing.
  */
+
+// The form takes a video only by its path, so every pick here is the shell's.
+const picks = linkedPicks();
 
 let fetchMock: ReturnType<
   typeof vi.fn<
@@ -125,7 +132,7 @@ beforeEach(() => {
     }
     return Promise.resolve(notFoundResponse('Not here'));
   });
-  vi.stubGlobal('fetch', fetchMock);
+  vi.stubGlobal('fetch', picks.answering(fetchMock));
 });
 
 afterEach(() => {
@@ -371,7 +378,7 @@ describe('MovieForm — the Series edit job, saved', () => {
     ]);
   });
 
-  it('appends picked rows with no id, their videos as bytes', async () => {
+  it('appends picked rows with no id, their videos as paths', async () => {
     await renderAt();
     const picked = new File(['video bytes'], 'Harbor.S02E02.Neap.Tide.mkv', {
       type: 'video/x-matroska',
@@ -382,6 +389,7 @@ describe('MovieForm — the Series edit job, saved', () => {
       [picked],
       { applyAccept: false }
     );
+    await act(async () => undefined);
     expect(drawnRows()).toHaveLength(4);
     fireEvent.click(saveChanges());
     const body = await sentBody();
@@ -390,7 +398,8 @@ describe('MovieForm — the Series edit job, saved', () => {
     expect(episodes).toHaveLength(4);
     expect(episodes[3]).toMatchObject({ season: 2, number: 2 });
     expect(episodes[3].id).toBeUndefined();
-    expect(fileParts(body)).toEqual([picked]);
+    expect(episodes[3].videoPath).toBe(linkedPathOf(picked.name));
+    expect(fileParts(body)).toEqual([]);
   });
 
   it('lands on the series page once the save is written', async () => {

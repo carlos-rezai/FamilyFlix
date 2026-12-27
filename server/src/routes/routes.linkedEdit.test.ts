@@ -3,14 +3,14 @@
 // 41 — Link or copy, Slice 4: "the review and the form follow the run"
 // (issue #345), the **Movie form**'s half.
 //
-// The form still copies. On an edit:
+// The form links what it is given (issue #927). On an edit:
 //
 // - a held **Linked video** travels back as its path and stays linked — a
 //   title-only edit of a linked film keeps `videoFolderId` and copies nothing;
-// - a freshly picked video replaces it as a copy, and the linked file is not
+// - a freshly picked video replaces it by its path, and the old file is not
 //   removed;
 // - the **Series edit job** works the same per episode, renumbered or not, and
-//   the episodes it adds are copied.
+//   the episodes it adds are linked.
 //
 // Over a real listener, a real `:memory:` library, a sandboxed media root and a
 // sandboxed Library folder, with the Playback's folder reader composed over
@@ -46,6 +46,7 @@ import { idleClipSweep } from '../test-support/idleClipSweep/idleClipSweep';
 import { idleRelocate } from '../test-support/idleRelocate/idleRelocate';
 import { idleLibrarySheet } from '../test-support/idleLibrarySheet/idleLibrarySheet';
 import { idleSync } from '../test-support/idleSync/idleSync';
+import { videosByPath } from '../test-support/videosByPath/videosByPath';
 import type { Episode, Movie, Series } from '@/types';
 import { createLayoutFill } from '../import-export/createLayoutFill/createLayoutFill';
 
@@ -162,12 +163,12 @@ const videoPart = (filename: string): File =>
 
 type Part = [name: string, value: string | File];
 
-function send(url: string, parts: Part[]): Promise<Response> {
+async function send(url: string, parts: Part[]): Promise<Response> {
   const body = new FormData();
   for (const [name, value] of parts) {
     body.append(name, value);
   }
-  return fetch(url, { method: 'PATCH', body });
+  return fetch(url, { method: 'PATCH', body: await videosByPath(url, body) });
 }
 
 async function streamStatus(url: string): Promise<number> {
@@ -255,7 +256,7 @@ describe('PATCH /api/movies/:id — a title-only edit of a linked film', () => {
 });
 
 describe('PATCH /api/movies/:id — a new video picked for a linked film', () => {
-  it('copies the picked video in, the film no longer linked, and the linked file still on disk', async () => {
+  it('links the picked video where it lies, copying nothing, the old file still on disk', async () => {
     const { storage, baseUrl, media, library, folderId } = freshApi();
     const linkedFile = placeFixture(library, LINKED_FILM);
     const movie = addLinkedFilm(storage, folderId);
@@ -267,8 +268,9 @@ describe('PATCH /api/movies/:id — a new video picked for a linked film', () =>
 
     expect(response.status).toBe(200);
     const amended = storage.getMovie(movie.id);
-    expect(amended?.videoFolderId).toBeNull();
-    expect(existsSync(join(media, amended?.videoPath ?? ''))).toBe(true);
+    expect(amended?.videoFolderId).not.toBeNull();
+    expect(amended?.videoPath).toMatch(/heat\.remaster\.mp4$/);
+    expect(filesUnder(media)).toEqual([]);
     expect(existsSync(linkedFile)).toBe(true);
     expect(await streamStatus(`${baseUrl}/api/movies/${movie.id}/stream`)).toBe(
       200
@@ -390,7 +392,7 @@ describe('PATCH /api/series/:id — a series with linked episodes', () => {
     }
   });
 
-  it('copies an added episode in, and keeps the held ones linked', async () => {
+  it('links an added episode where it lies, and keeps the held ones linked', async () => {
     const { storage, baseUrl, media, library, folderId } = freshApi();
     const series = addLinkedSeries(storage, library, folderId);
     const held = storage.listEpisodes(series.id);
@@ -406,14 +408,14 @@ describe('PATCH /api/series/:id — a series with linked episodes', () => {
     const after = storage.listEpisodes(series.id);
     expect(after.slice(0, 2).map(linkOf)).toEqual(held.map(linkOf));
     const added = after.find((episode) => episode.number === 3);
-    expect(added?.videoFolderId).toBeNull();
-    expect(existsSync(join(media, added?.videoPath ?? ''))).toBe(true);
+    expect(added?.videoFolderId).not.toBeNull();
+    expect(filesUnder(media)).toEqual([]);
     expect(
       await streamStatus(`${baseUrl}/api/episodes/${added?.id}/stream`)
     ).toBe(200);
   });
 
-  it('copies a video picked for a held linked episode, and leaves the linked file on disk', async () => {
+  it('links a video picked for a held linked episode, and leaves the linked file on disk', async () => {
     const { storage, baseUrl, media, library, folderId } = freshApi();
     const series = addLinkedSeries(storage, library, folderId);
     const [first, second] = storage.listEpisodes(series.id);
@@ -429,8 +431,9 @@ describe('PATCH /api/series/:id — a series with linked episodes', () => {
     const after = storage.listEpisodes(series.id);
     expect(linkOf(after[0])).toEqual(linkOf(first));
     expect(after[1].id).toBe(second.id);
-    expect(after[1].videoFolderId).toBeNull();
-    expect(existsSync(join(media, after[1].videoPath))).toBe(true);
+    expect(after[1].videoFolderId).not.toBeNull();
+    expect(after[1].videoPath).toMatch(/S01E02\.recut\.mp4$/);
+    expect(filesUnder(media)).toEqual([]);
     expect(existsSync(join(library, LINKED_EPISODES[1]))).toBe(true);
   });
 });

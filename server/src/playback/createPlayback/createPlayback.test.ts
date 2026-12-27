@@ -45,7 +45,7 @@
 // `ffmpeg -decoders` would have printed — and answers `null` unless a test
 // says otherwise.
 
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { describe, expect, it, vi } from 'vitest';
@@ -157,7 +157,7 @@ function mediaWith(
 }
 
 describe('createPlayback — resolving a stored path', () => {
-  it('answers the absolute file under the managed media directory', () => {
+  it('answers missing for a copied video, its file still there', () => {
     const { media, file } = mediaWith('Northwind (2018)/northwind.mkv');
 
     expect(
@@ -165,7 +165,8 @@ describe('createPlayback — resolving a stored path', () => {
         videoPath: 'Northwind (2018)/northwind.mkv',
         videoFolderId: null,
       })
-    ).toEqual({ kind: 'file', file });
+    ).toEqual({ kind: 'missing' });
+    expect(existsSync(file)).toBe(true);
   });
 
   it('answers missing for a file that is not there', () => {

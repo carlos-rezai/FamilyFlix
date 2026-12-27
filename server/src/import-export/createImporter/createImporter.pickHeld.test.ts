@@ -43,6 +43,7 @@ import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrar
 import { LIBRARY_FIXTURE } from '../../test-support/libraryFixture/libraryFixture';
 import { newMovie } from '../../test-support/newMovie/newMovie';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
+import { linkedRoot } from '../../test-support/linkedRoot/linkedRoot';
 import type { ImportRun, NewMovie } from '@/types';
 
 // Registered after the helpers' own hooks, so it runs first: Windows will not
@@ -194,6 +195,7 @@ function addRonin(box: Sandbox, fields: Partial<NewMovie> = {}): string {
       year: 1998,
       genres: ['Drama'],
       videoPath: 'ronin-1998/video.mp4',
+      videoFolderId: linkedRoot(box.storage, box.media),
       ...fields,
     })
   ).id;

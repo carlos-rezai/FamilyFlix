@@ -14,7 +14,13 @@
 // folder's path off the same library, the absent **Playback component**, and
 // a raw handle on the database for the column no shared type carries.
 
-import { existsSync, mkdirSync, readdirSync, realpathSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  realpathSync,
+  writeFileSync,
+} from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -243,20 +249,44 @@ describe('createImporter.scan — a Link scan', () => {
 });
 
 describe('createImporter.scan — a re-run', () => {
-  it('a re-run over films an older version copied in changes nothing', async () => {
+  it('links a film an older version copied in to its folder, one film still, its copy left on disk', async () => {
     const box = sandbox();
     copiedIn(box, box.folder, ['Amelie (2001)/Amelie.mp4']);
     copiedIn(box, box.folder, ['Die Hard (1988)/Die.Hard.1988.1080p.mp4']);
-    // The first scan gives each its art.
-    await scanOnce(box);
     const before = byTitle(box.storage);
-    const filesBefore = filesUnder(box.media);
+    const copies = filesUnder(box.media);
 
     await scanOnce(box);
 
-    expect(byTitle(box.storage)).toEqual(before);
-    expect(filesUnder(box.media)).toEqual(filesBefore);
-    expect(before['Amelie'].videoFolderId).toBeNull();
+    const after = byTitle(box.storage);
+    expect(Object.keys(after).sort()).toEqual(Object.keys(before).sort());
+    expect(after['Amelie']).toMatchObject({
+      id: before['Amelie'].id,
+      videoFolderId: box.folder.id,
+      videoPath: 'Amelie (2001)/Amelie.mp4',
+    });
+    expect(filesUnder(box.media)).toEqual(expect.arrayContaining(copies));
+  });
+
+  it('adds a second film beside a copied one that names no Library folder, under another file name', async () => {
+    const box = sandbox();
+    box.storage.addMovie({
+      title: 'Amelie',
+      year: 2001,
+      videoPath: 'amelie-2001/video.mp4',
+    });
+    mkdirSync(join(box.media, 'amelie-2001'));
+    writeFileSync(join(box.media, 'amelie-2001', 'video.mp4'), 'a copy');
+
+    await scanOnce(box);
+
+    expect(
+      box.storage
+        .listMovies({ sort: 'a-z' })
+        .filter((film) => film.title === 'Amelie')
+        .map((film) => film.videoFolderId)
+        .sort()
+    ).toEqual([box.folder.id, null].sort());
   });
 });
 

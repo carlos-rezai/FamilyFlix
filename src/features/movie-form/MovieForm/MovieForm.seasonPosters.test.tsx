@@ -24,6 +24,7 @@ import {
   notFoundResponse,
   okResponse,
 } from '@/test-support/fakeResponse/fakeResponse';
+import { linkedPicks } from '@/test-support/linkedPicks/linkedPicks';
 
 /**
  * 42 — Review at scale, Slice 8: "season posters from a file" (issue #365).
@@ -36,6 +37,9 @@ import {
  * as a `seasonPosterFile` part straight after its field, and a held one its ✕
  * took away as a field with neither.
  */
+
+// The form takes a video only by its path, so every pick here is the shell's.
+const picks = linkedPicks();
 
 let fetchMock: ReturnType<
   typeof vi.fn<
@@ -107,7 +111,7 @@ beforeEach(() => {
     }
     return Promise.resolve(notFoundResponse('Not here'));
   });
-  vi.stubGlobal('fetch', fetchMock);
+  vi.stubGlobal('fetch', picks.answering(fetchMock));
 });
 
 afterEach(() => {
@@ -142,6 +146,7 @@ async function pickEpisodes(names: string[]) {
     names.map(episodeVideo),
     { applyAccept: false }
   );
+  await act(async () => undefined);
 }
 
 const list = () => screen.getByRole('group', { name: 'Season posters' });

@@ -110,9 +110,11 @@ function scriptedComponent(
 const cuts = () => scriptedComponent({ kind: 'exits', code: 0, bytes: CLIP });
 
 const FOLDER_ID = 'folder-1';
+/** The linked folder the rig's videos lie in. */
+const ROOT_ID = 'root';
 const VIDEO: StoredVideo = {
   videoPath: 'solo-2018/Solo.mkv',
-  videoFolderId: null,
+  videoFolderId: ROOT_ID,
 };
 
 /** The domain over a media root holding one film, and that film's file. */
@@ -127,7 +129,7 @@ function playbackOver(
   return {
     file,
     playback: createPlayback(media, fixedSlot(component), (id) =>
-      id === FOLDER_ID ? libraryFolder : null
+      id === ROOT_ID ? media : id === FOLDER_ID ? libraryFolder : null
     ),
   };
 }
@@ -218,7 +220,7 @@ describe('createPlayback.clip: none before a process runs', () => {
 
     expect(
       await playbackOver(component).playback.clip(
-        { videoPath: 'gone/Gone.mkv', videoFolderId: null },
+        { videoPath: 'gone/Gone.mkv', videoFolderId: ROOT_ID },
         live()
       )
     ).toEqual({ kind: 'none', reason: 'missing' });

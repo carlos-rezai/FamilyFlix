@@ -49,6 +49,7 @@ import { idleRelocate } from '../test-support/idleRelocate/idleRelocate';
 import { idleLibrarySheet } from '../test-support/idleLibrarySheet/idleLibrarySheet';
 import { copiedIn } from '../test-support/copiedIn/copiedIn';
 import { syncToEnd } from '../test-support/syncToEnd/syncToEnd';
+import { videosByPath } from '../test-support/videosByPath/videosByPath';
 import type {
   LibraryMovieTitle,
   LibrarySeriesTitle,
@@ -297,12 +298,12 @@ describe.each(QUERIES)('%s keeps every original', (_name, query) => {
 
 type Part = [name: string, value: string | File];
 
-function patch(url: string, parts: Part[]): Promise<Response> {
+async function patch(url: string, parts: Part[]): Promise<Response> {
   const body = new FormData();
   for (const [name, value] of parts) {
     body.append(name, value);
   }
-  return fetch(url, { method: 'PATCH', body });
+  return fetch(url, { method: 'PATCH', body: await videosByPath(url, body) });
 }
 
 const videoPart = (filename: string): File =>
@@ -338,8 +339,8 @@ describe('an edit keeps every original', () => {
 
     expect(response.status).toBe(200);
     const amended = api.storage.getMovie(id);
-    expect(amended?.videoFolderId).toBeNull();
-    expect(existsSync(join(api.media, amended?.videoPath ?? ''))).toBe(true);
+    expect(amended?.videoFolderId).not.toBeNull();
+    expect(amended?.videoPath).toMatch(/Coco\.remaster\.mp4$/);
     expectUntouched(api, before);
   });
 

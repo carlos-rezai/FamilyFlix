@@ -51,6 +51,7 @@ import { seriesFixture } from '../../test-support/seriesFixture/seriesFixture';
 import { idleFrameFill } from '../../test-support/idleFrameFill/idleFrameFill';
 import { idleLayoutFill } from '../../test-support/idleLayoutFill/idleLayoutFill';
 import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrarySheet';
+import { linkedRoot } from '../../test-support/linkedRoot/linkedRoot';
 import type { ImportRun } from '@/types';
 
 // Registered after the helpers' own hooks, so it runs first: Windows will not
@@ -304,14 +305,16 @@ describe('createImporter.start — Already in library', () => {
   it('then knows a held film by its title key and year, and links it to its folder', async () => {
     const box = sandbox();
     const folders = listBoth(box);
+    // Linked from another folder, a **Loose video** there.
+    const elsewhere = join(box.media, '..', 'Elsewhere');
+    mkdirSync(elsewhere);
+    writeFileSync(join(elsewhere, 'video.mp4'), '');
     const held = box.storage.addMovie({
       title: 'Die Hard',
       year: 1988,
-      videoPath: 'die-hard-1988/video.mp4',
+      videoPath: 'video.mp4',
+      videoFolderId: linkedRoot(box.storage, elsewhere),
     });
-    // Its copied video is there: a **Missing video** would not hold by key.
-    mkdirSync(join(box.media, 'die-hard-1988'));
-    writeFileSync(join(box.media, 'die-hard-1988', 'video.mp4'), '');
 
     await runOnce(box.importer, box.sheet);
 

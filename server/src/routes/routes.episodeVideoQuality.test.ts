@@ -55,6 +55,8 @@ import { idleRelocate } from '../test-support/idleRelocate/idleRelocate';
 import { idleLibrarySheet } from '../test-support/idleLibrarySheet/idleLibrarySheet';
 import { offlineTmdb } from '../test-support/offlineTmdb/offlineTmdb';
 import { sandboxRoot } from '../test-support/sandboxRoot/sandboxRoot';
+import { folderPathIn } from '../test-support/folderPathIn/folderPathIn';
+import { videosByPath } from '../test-support/videosByPath/videosByPath';
 import type { Episode, EpisodeRead, Series } from '@/types';
 
 const servers: Server[] = [];
@@ -123,7 +125,7 @@ function freshApi(prober: Prober | 'none'): {
   const playback = createPlayback(
     media,
     fixedSlot(prober === 'none' ? null : fakeComponent(prober)),
-    () => null
+    folderPathIn(storage)
   );
 
   const importer = createImporter({
@@ -199,7 +201,7 @@ const videoPart = (filename: string): File =>
 
 type Part = [name: string, value: string | File];
 
-function send(
+async function send(
   method: 'POST' | 'PATCH',
   url: string,
   parts: Part[]
@@ -211,7 +213,7 @@ function send(
   for (const [name, value] of parts) {
     body.append(name, value);
   }
-  return fetch(url, { method, body });
+  return fetch(url, { method, body: await videosByPath(url, body) });
 }
 
 const SERIES_FIELDS: Part[] = [
@@ -257,7 +259,10 @@ async function resolvedHarbor(baseUrl: string): Promise<Series> {
   ] as Part[]) {
     body.append(name, value);
   }
-  const response = await postResolve(baseUrl, body);
+  const response = await postResolve(
+    baseUrl,
+    await videosByPath(baseUrl, body)
+  );
   expect(response.status).toBe(201);
   return (await response.json()) as Series;
 }

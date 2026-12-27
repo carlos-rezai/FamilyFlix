@@ -32,6 +32,13 @@ import {
 } from '@/test-support/fakeResponse/fakeResponse';
 import { makeDisplayPreferenceApi } from '@/test-support/makeDisplayPreferenceApi/makeDisplayPreferenceApi';
 import { SyncAround } from '@/test-support/SyncAround/SyncAround';
+import {
+  linkedPathOf,
+  linkedPicks,
+} from '@/test-support/linkedPicks/linkedPicks';
+
+// The form takes a video only by its path, so every pick here is the shell's.
+const picks = linkedPicks();
 
 let fetchMock: ReturnType<
   typeof vi.fn<
@@ -134,7 +141,7 @@ beforeEach(() => {
     }
     return url.includes('/api/genres/pool') ? answerPool() : answerMovie();
   });
-  vi.stubGlobal('fetch', fetchMock);
+  vi.stubGlobal('fetch', picks.answering(fetchMock));
 });
 
 afterEach(() => {
@@ -289,6 +296,7 @@ const videoFile = (name = 'lantern.mp4') =>
  */
 async function pickVideo(file: File = videoFile()): Promise<File> {
   await userEvent.upload(videoPicker(), file, { applyAccept: false });
+  await act(async () => undefined);
   return file;
 }
 
@@ -370,8 +378,8 @@ function savedFields(): FormData | undefined {
   return saveRequests()[0]?.[1]?.body as FormData | undefined;
 }
 
-/** The video part of the save, or `undefined` if none was sent. */
-const savedVideo = () => savedFields()?.get('video');
+/** The video's path in the save, or `undefined` if nothing was sent. */
+const savedVideo = () => savedFields()?.get('videoPath');
 
 /** The poster part of the save, or `undefined` if none was sent. */
 const savedPoster = () => savedFields()?.get('poster');
@@ -1564,7 +1572,7 @@ describe('MovieForm — saving', () => {
   });
 
   describe('the video', () => {
-    it('sends the picked file as the video part', async () => {
+    it('sends the picked file as its path', async () => {
       await renderForm();
       fireEvent.change(titleField(), {
         target: { value: 'The Lantern Keeper' },
@@ -1574,12 +1582,11 @@ describe('MovieForm — saving', () => {
       fireEvent.click(save());
 
       await waitFor(() => expect(savedFields()).toBeDefined());
-      // The file itself, not its name: a browser `File` is a name and bytes and
-      // never a path, so the bytes are the only thing there is to send.
-      expect(savedVideo()).toBe(file);
+      expect(savedVideo()).toBe(linkedPathOf(file.name));
+      expect(savedFields()?.has('video')).toBe(false);
     });
 
-    it('sends one video part however big the film is', async () => {
+    it('sends one video path however big the film is', async () => {
       await renderForm();
       fireEvent.change(titleField(), {
         target: { value: 'The Lantern Keeper' },
@@ -1591,7 +1598,8 @@ describe('MovieForm — saving', () => {
       await waitFor(() => expect(savedFields()).toBeDefined());
       // Story 36: one request per save. No upload-on-pick, no draft id, and
       // nothing sent before Save was pressed.
-      expect(savedFields()?.getAll('video')).toHaveLength(1);
+      expect(savedFields()?.getAll('videoPath')).toHaveLength(1);
+      expect(savedFields()?.has('video')).toBe(false);
       expect(saveRequests()).toHaveLength(1);
     });
 
@@ -1611,7 +1619,7 @@ describe('MovieForm — saving', () => {
       expect(fields.get('title')).toBe('The Lantern Keeper');
       expect(fields.get('year')).toBe('2019');
       expect(fields.getAll('genre')).toEqual(['Drama']);
-      expect(fields.get('video')).toBeInstanceOf(File);
+      expect(fields.get('videoPath')).toBe(linkedPathOf(videoFile().name));
     });
 
     it('leaves the film in the slot when the save fails', async () => {
@@ -1664,7 +1672,7 @@ describe('MovieForm — saving', () => {
       // Story 36 with two files in it: still one request per save, no
       // upload-on-pick and no draft id, however many slots are filled.
       const fields = savedFields() as FormData;
-      expect(fields.get('video')).toBeInstanceOf(File);
+      expect(fields.get('videoPath')).toBe(linkedPathOf(videoFile().name));
       expect(fields.get('poster')).toBeInstanceOf(File);
       expect(saveRequests()).toHaveLength(1);
     });
@@ -1756,7 +1764,7 @@ describe('MovieForm — saving', () => {
       await waitFor(() => expect(savedFields()).toBeDefined());
       // Story 36 with four files in it: still one request per save, no
       // upload-on-pick and no draft id, however many slots are filled.
-      expect(savedFields()?.get('video')).toBeInstanceOf(File);
+      expect(savedVideo()).toBe(linkedPathOf(videoFile().name));
       expect(savedFields()?.get('poster')).toBeInstanceOf(File);
       expect(savedSubtitles()).toHaveLength(1);
       expect(saveRequests()).toHaveLength(1);
@@ -3914,29 +3922,29 @@ describe('MovieForm — the Form kinds', () => {
   const createdByField = () =>
     screen.getByRole('textbox', { name: /created by/i }) as HTMLInputElement;
 
-  // 51, Library audit, Phase 18 (issue #461): the lede sends a bulk add to
-  // _Library folders_, as `feat.MovieForm.dc.html` draws it.
-  describe('the lede names Library folders', () => {
-    it('ends the movie lede on Library folders', async () => {
+  // Issue #927: the lede is its one sentence; the _Library folders_ screen it
+  // sent a bulk add to is gone.
+  describe('the lede', () => {
+    it('is one sentence on a film', async () => {
       await renderAt(FILM);
 
       expect(
         textMatching(
-          /^Pick the video, poster, and any subtitle files for this movie\. To add many at once, use Library folders\.$/
+          /^Pick the video, poster, and any subtitle files for this movie\.$/
         )
       ).toHaveLength(1);
-      expect(textMatching(/use Import library\.$/)).toHaveLength(0);
+      expect(textMatching(/To add many at once/)).toHaveLength(0);
     });
 
-    it('ends the series lede on Library folders', async () => {
+    it('is one sentence on a show', async () => {
       await renderAt(SHOW);
 
       expect(
         textMatching(
-          /^Pick the poster and every episode.s video and subtitles for this series\. To add many at once, use Library folders\.$/
+          /^Pick the poster and every episode.s video and subtitles for this series\.$/
         )
       ).toHaveLength(1);
-      expect(textMatching(/use Import library\.$/)).toHaveLength(0);
+      expect(textMatching(/To add many at once/)).toHaveLength(0);
     });
   });
 
@@ -4257,20 +4265,25 @@ describe('MovieForm — a series saved with its episodes', () => {
         'rating',
         'poster',
         'episode',
-        'episodeVideo',
         'episode',
-        'episodeVideo',
       ]);
       expect(body.get('title')).toBe('Harbor and Vine');
       expect(
         body.getAll('episode').map((part) => JSON.parse(String(part)))
       ).toEqual([
-        { season: 1, number: 1, title: 'Pilot', subtitleLanguages: [] },
+        {
+          season: 1,
+          number: 1,
+          title: 'Pilot',
+          subtitleLanguages: [],
+          videoPath: linkedPathOf(SEASON[0]),
+        },
         {
           season: 1,
           number: 3,
           title: 'The Night Market',
           subtitleLanguages: [],
+          videoPath: linkedPathOf(SEASON[1]),
         },
       ]);
       expect(
@@ -4362,6 +4375,7 @@ describe('MovieForm — a series saved with its episodes', () => {
         episodeSubtitle(name),
         { applyAccept: false }
       );
+      await act(async () => undefined);
     }
 
     it('offers one Add subtitle picker per row', async () => {

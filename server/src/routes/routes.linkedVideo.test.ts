@@ -290,23 +290,16 @@ describe('a linked film and a linked episode stream end to end', () => {
     expect(stream.body.equals(readFileSync(FIXTURE_VIDEO))).toBe(true);
   });
 
-  it('takes the remux path for a linked .mkv as it does for a copied one', async () => {
+  it('takes the remux path for a linked .mkv', async () => {
     const component = remuxingComponent();
-    const { storage, baseUrl, media, library, folderId } = freshApi(component);
+    const { storage, baseUrl, library, folderId } = freshApi(component);
     const linkedFile = placeFile(library, 'Heat (1995)/Heat.1995.mkv', 'mkv');
     const linked = addLinkedFilm(storage, folderId, {
       videoPath: 'Heat (1995)/Heat.1995.mkv',
     });
-    placeFile(media, 'ronin-1998/ronin.mkv', 'mkv');
-    const copied = storage.addMovie({
-      title: 'Ronin',
-      videoPath: 'ronin-1998/ronin.mkv',
-    });
 
-    for (const id of [linked.id, copied.id]) {
-      const read = await fetch(`${baseUrl}/api/movies/${id}/playback`);
-      expect(((await read.json()) as { path: string }).path).toBe('remux');
-    }
+    const read = await fetch(`${baseUrl}/api/movies/${linked.id}/playback`);
+    expect(((await read.json()) as { path: string }).path).toBe('remux');
 
     const stream = await streamed(`${baseUrl}/api/movies/${linked.id}/stream`);
     expect(stream.status).toBe(200);
@@ -416,10 +409,8 @@ describe('a managed file sharing a linked video’s relative path', () => {
     body.append('description', '');
     body.append('rating', '');
     body.append(
-      'video',
-      new File([new Uint8Array(readFileSync(FIXTURE_VIDEO))], 'heat.mp4', {
-        type: 'video/mp4',
-      })
+      'videoPath',
+      placeFixture(library, 'Heat Remaster (1995)/heat.mp4')
     );
     const response = await fetch(`${baseUrl}/api/movies/${movie.id}`, {
       method: 'PATCH',

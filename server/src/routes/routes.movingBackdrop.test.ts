@@ -47,6 +47,8 @@ import { newMovie } from '../test-support/newMovie/newMovie';
 import { offlineTmdb } from '../test-support/offlineTmdb/offlineTmdb';
 import { sandboxRoot } from '../test-support/sandboxRoot/sandboxRoot';
 import { scriptedProcess } from '../test-support/scriptedProcess/scriptedProcess';
+import { folderPathIn } from '../test-support/folderPathIn/folderPathIn';
+import { linkedRoot } from '../test-support/linkedRoot/linkedRoot';
 import type { Movie, Series, SeriesDetail, Settings } from '@/types';
 
 const storages: LibraryStorage[] = [];
@@ -112,7 +114,7 @@ function freshApi(
   const playback = createPlayback(
     media,
     fixedSlot(cuttingComponent()),
-    () => null
+    folderPathIn(storage)
   );
   const mediaDomain = createMedia(media, unfittedArt());
   const app = express();
@@ -281,6 +283,7 @@ describe('the Moving backdrop switch and the Clip sweep', () => {
     mkdirSync(join(media, 'solo-2018'));
     writeFileSync(join(media, SOLO.videoPath), 'a film');
     const solo = addSolo(storage);
+    storage.updateMovie(solo.id, { videoFolderId: linkedRoot(storage, media) });
 
     await post(baseUrl, { value: true });
 
@@ -339,7 +342,10 @@ describe('GET /api/series/:id: backdropClipPath', () => {
   const HARBOR_CLIP = 'harbor-2019/backdrop.clip.mp4';
 
   /** _Harbor_, its first episode the second of season 1. */
-  const addHarbor = (storage: LibraryStorage): Series =>
+  const addHarbor = (
+    storage: LibraryStorage,
+    videoFolderId: string | null = null
+  ): Series =>
     storage.addSeries(
       {
         title: 'Harbor',
@@ -348,7 +354,7 @@ describe('GET /api/series/:id: backdropClipPath', () => {
         mediaFolder: 'harbor-2019',
       },
       [
-        { season: 1, number: 2, videoPath: PILOT.videoPath },
+        { season: 1, number: 2, videoPath: PILOT.videoPath, videoFolderId },
         { season: 2, number: 1, videoPath: 'harbor-2019/s02e01.mkv' },
       ]
     );
@@ -421,7 +427,7 @@ describe('GET /api/series/:id: backdropClipPath', () => {
     const { storage, baseUrl, media } = freshApi();
     mkdirSync(join(media, 'harbor-2019'));
     writeFileSync(join(media, PILOT.videoPath), 'an episode');
-    const { id } = addHarbor(storage);
+    const { id } = addHarbor(storage, linkedRoot(storage, media));
 
     await post(baseUrl, { value: true });
 

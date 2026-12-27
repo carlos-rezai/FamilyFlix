@@ -43,6 +43,7 @@ import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrar
 import { LIBRARY_FIXTURE } from '../../test-support/libraryFixture/libraryFixture';
 import { newMovie } from '../../test-support/newMovie/newMovie';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
+import { linkedRoot } from '../../test-support/linkedRoot/linkedRoot';
 import type { ImportRun } from '@/types';
 
 // Registered after the helpers' own hooks, so it runs first: Windows will not
@@ -184,6 +185,7 @@ describe('createImporter.importGuessed: a film held since the run read it', () =
         title: 'Ronin',
         year: 1998,
         videoPath: 'ronin-1998/video.mp4',
+        videoFolderId: linkedRoot(box.storage, box.media),
       })
     ).id;
   }

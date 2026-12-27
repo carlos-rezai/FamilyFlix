@@ -47,6 +47,8 @@ import { idleRelocate } from '../test-support/idleRelocate/idleRelocate';
 import { idleLibrarySheet } from '../test-support/idleLibrarySheet/idleLibrarySheet';
 import { offlineTmdb } from '../test-support/offlineTmdb/offlineTmdb';
 import { sandboxRoot } from '../test-support/sandboxRoot/sandboxRoot';
+import { folderPathIn } from '../test-support/folderPathIn/folderPathIn';
+import { videosByPath } from '../test-support/videosByPath/videosByPath';
 import type { Movie } from '@/types';
 
 const storages: LibraryStorage[] = [];
@@ -127,7 +129,11 @@ function freshApi(component: PlaybackComponent): {
   const media = join(sandboxRoot('familyflix-video-quality-'), 'media');
   mkdirSync(media);
 
-  const playback = createPlayback(media, fixedSlot(component), () => null);
+  const playback = createPlayback(
+    media,
+    fixedSlot(component),
+    folderPathIn(storage)
+  );
   const mediaDomain = createMedia(media, unfittedArt());
   const importer = createImporter({
     storage,
@@ -196,7 +202,10 @@ async function added(baseUrl: string, video: File): Promise<Movie> {
   for (const [name, value] of [...KEEPER, ['video', video] as Part]) {
     body.append(name, value);
   }
-  const response = await postResolve(baseUrl, body);
+  const response = await postResolve(
+    baseUrl,
+    await videosByPath(baseUrl, body)
+  );
   expect(response.status).toBe(201);
   return (await response.json()) as Movie;
 }
@@ -224,7 +233,7 @@ async function edited(
   }
   const response = await fetch(
     `${baseUrl}/api/movies/${encodeURIComponent(movie.id)}`,
-    { method: 'PATCH', body }
+    { method: 'PATCH', body: await videosByPath(baseUrl, body) }
   );
   expect(response.status).toBe(200);
   return (await response.json()) as Movie;

@@ -3,13 +3,15 @@
 // The series seed — mock Series for the dev library, written and rewritten
 // under a reserved prefix that nothing else can reach.
 
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { openDatabase, type SqliteDatabase } from '..';
-import { VIDEO_QUALITIES, type VideoQuality } from '@/types';
+import { VIDEO_QUALITIES, type StoredVideo, type VideoQuality } from '@/types';
+import { createPlayback } from '../../playback/createPlayback/createPlayback';
+import { fixedSlot } from '../../test-support/fixedSlot/fixedSlot';
 import { createPlaylists } from '../../library/playlists/playlists';
 import { createSeriesReader } from '../../library/series/read/read';
 import { createSeriesBrowse } from '../../library/series/browse/browse';
@@ -23,16 +25,19 @@ const EPISODE_TOTAL = SEED_SERIES.flatMap((series) => series.seasons).reduce(
 
 describe('seedSeries', () => {
   let db: SqliteDatabase;
+  let root: string;
   let mediaPath: string;
 
   beforeEach(() => {
     db = openDatabase(':memory:');
-    mediaPath = mkdtempSync(join(tmpdir(), 'series-seed-'));
+    root = mkdtempSync(join(tmpdir(), 'series-seed-'));
+    mediaPath = join(root, 'media');
+    mkdirSync(mediaPath);
   });
 
   afterEach(() => {
     db.close();
-    rmSync(mediaPath, { recursive: true, force: true });
+    rmSync(root, { recursive: true, force: true });
   });
 
   const home = () =>
@@ -44,7 +49,7 @@ describe('seedSeries', () => {
       createPlaylists(db)
     ).getSeriesHome();
 
-  it('writes every mock series and episode, with a video behind each', () => {
+  it('writes every mock series and episode', () => {
     const report = seedSeries(db, mediaPath);
 
     expect(report).toEqual({
@@ -55,30 +60,41 @@ describe('seedSeries', () => {
     const { series, episodeCount } = home();
     expect(series).toHaveLength(SEED_SERIES.length);
     expect(episodeCount).toBe(EPISODE_TOTAL);
+  });
 
-    const reader = createSeriesReader(db);
-    for (const { id } of series) {
-      for (const episode of reader.listEpisodes(id)) {
-        expect(episode.videoPath.startsWith(SEED_SERIES_PREFIX)).toBe(true);
-        expect(existsSync(join(mediaPath, episode.videoPath))).toBe(true);
-      }
+  it('links every video in one listed folder outside the managed directory, twice over', () => {
+    seedSeries(db, mediaPath);
+    seedSeries(db, mediaPath);
+
+    const folders = db
+      .prepare('SELECT id, path FROM library_folders')
+      .all() as { id: string; path: string }[];
+    expect(folders).toHaveLength(1);
+    const [folder] = folders;
+    expect(relative(mediaPath, folder.path)).toMatch(/^\.\./);
+    const playback = createPlayback(mediaPath, fixedSlot(null), (id) =>
+      id === folder.id ? folder.path : null
+    );
+    const rows = db
+      .prepare(
+        'SELECT video_path AS videoPath, video_folder_id AS videoFolderId FROM episodes'
+      )
+      .all() as StoredVideo[];
+    expect(rows).toHaveLength(EPISODE_TOTAL);
+    for (const row of rows) {
+      expect(playback.videoFile(row).kind).toBe('file');
     }
   });
 
-  it('records each show’s Media folder, the one under the prefix its videos lie in', () => {
+  it('records each show’s Media folder, one under the prefix', () => {
     seedSeries(db, mediaPath);
 
-    const reader = createSeriesReader(db);
     const folderOf = db.prepare('SELECT media_folder FROM series WHERE id = ?');
     for (const { id } of home().series) {
       const { media_folder: folder } = folderOf.get(id) as {
         media_folder: string | null;
       };
       expect(folder?.startsWith(SEED_SERIES_PREFIX)).toBe(true);
-      expect(existsSync(join(mediaPath, folder ?? ''))).toBe(true);
-      for (const episode of reader.listEpisodes(id)) {
-        expect(episode.videoPath.startsWith(`${folder}/`)).toBe(true);
-      }
     }
   });
 
@@ -144,16 +160,19 @@ describe('seedSeries', () => {
  */
 describe('seedSeries — the Series quality', () => {
   let db: SqliteDatabase;
+  let root: string;
   let mediaPath: string;
 
   beforeEach(() => {
     db = openDatabase(':memory:');
-    mediaPath = mkdtempSync(join(tmpdir(), 'series-seed-'));
+    root = mkdtempSync(join(tmpdir(), 'series-seed-'));
+    mediaPath = join(root, 'media');
+    mkdirSync(mediaPath);
   });
 
   afterEach(() => {
     db.close();
-    rmSync(mediaPath, { recursive: true, force: true });
+    rmSync(root, { recursive: true, force: true });
   });
 
   /** Each seeded show's Series quality, and how many episodes sit on each rung. */

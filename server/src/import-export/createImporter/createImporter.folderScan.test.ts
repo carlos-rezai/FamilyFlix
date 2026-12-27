@@ -48,6 +48,7 @@ import { seriesFixture } from '../../test-support/seriesFixture/seriesFixture';
 import { idleFrameFill } from '../../test-support/idleFrameFill/idleFrameFill';
 import { idleLayoutFill } from '../../test-support/idleLayoutFill/idleLayoutFill';
 import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrarySheet';
+import { linkedRoot } from '../../test-support/linkedRoot/linkedRoot';
 import type { ImportRun } from '@/types';
 
 // Registered after the helpers' own hooks, so it runs first: Windows will not
@@ -368,6 +369,7 @@ describe('createImporter.scan — a title already held by title key and year', (
       title: 'Die Hard',
       year: 1988,
       videoPath: 'die-hard-1988/video.mp4',
+      videoFolderId: linkedRoot(box.storage, box.media),
     });
     // Its copied video is there: a **Missing video** would not hold by key.
     mkdirSync(join(box.media, 'die-hard-1988'));

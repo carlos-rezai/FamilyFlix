@@ -42,6 +42,8 @@ import { idleClipSweep } from '../test-support/idleClipSweep/idleClipSweep';
 import { idleRelocate } from '../test-support/idleRelocate/idleRelocate';
 import { idleLibrarySheet } from '../test-support/idleLibrarySheet/idleLibrarySheet';
 import { idleSync } from '../test-support/idleSync/idleSync';
+import { folderPathIn } from '../test-support/folderPathIn/folderPathIn';
+import { videosByPath } from '../test-support/videosByPath/videosByPath';
 import type { Episode, Series } from '@/types';
 import { createLayoutFill } from '../import-export/createLayoutFill/createLayoutFill';
 
@@ -69,7 +71,11 @@ function freshApi(): {
   const media = join(sandboxRoot('familyflix-season-poster-form-'), 'media');
   mkdirSync(media);
   const mediaDomain = createMedia(media, unfittedArt());
-  const playback = createPlayback(media, fixedSlot(null), () => null);
+  const playback = createPlayback(
+    media,
+    fixedSlot(null),
+    folderPathIn(storage)
+  );
 
   const app = express();
   app.use(
@@ -151,12 +157,16 @@ const textPart = (filename: string): File =>
 
 type Part = [name: string, value: string | File];
 
-function send(method: 'PATCH', url: string, parts: Part[]): Promise<Response> {
+async function send(
+  method: 'PATCH',
+  url: string,
+  parts: Part[]
+): Promise<Response> {
   const body = new FormData();
   for (const [name, value] of parts) {
     body.append(name, value);
   }
-  return fetch(url, { method, body });
+  return fetch(url, { method, body: await videosByPath(url, body) });
 }
 
 const patchSeries = (baseUrl: string, id: string, parts: Part[]) =>

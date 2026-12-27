@@ -155,6 +155,16 @@ describe('libraryTree — the roots', () => {
     });
   });
 
+  it('answers no root but the listed folders, a copied title in none of them still answered', async () => {
+    const at = fresh();
+    handAdded(at);
+
+    const tree = await libraryTree(at.storage, at.media);
+
+    expect(tree.folders.map((folder) => folder.id)).toEqual([at.folderId]);
+    expect(named(tree, 'Heat')).toMatchObject({ libraryFolderId: null });
+  });
+
   it('answers no Added in FamilyFlix when every title has a listed folder', async () => {
     const at = fresh();
     linkedFilm(at, 'Heat', 'Heat (1995)/Heat.mkv', { folder: 'Heat (1995)' });

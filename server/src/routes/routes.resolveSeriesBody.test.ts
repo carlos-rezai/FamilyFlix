@@ -30,6 +30,8 @@ import { idleFrameFill } from '../test-support/idleFrameFill/idleFrameFill';
 import { idleClipSweep } from '../test-support/idleClipSweep/idleClipSweep';
 import { idleRelocate } from '../test-support/idleRelocate/idleRelocate';
 import { idleLibrarySheet } from '../test-support/idleLibrarySheet/idleLibrarySheet';
+import { folderPathIn } from '../test-support/folderPathIn/folderPathIn';
+import { videosByPath } from '../test-support/videosByPath/videosByPath';
 import type { CurrentSync, Series } from '@/types';
 import { createLayoutFill } from '../import-export/createLayoutFill/createLayoutFill';
 
@@ -57,7 +59,11 @@ function freshApi(): {
   const media = join(sandboxRoot('familyflix-add-series-'), 'media');
   mkdirSync(media);
   const mediaDomain = createMedia(media, unfittedArt());
-  const playback = createPlayback(media, fixedSlot(null), () => null);
+  const playback = createPlayback(
+    media,
+    fixedSlot(null),
+    folderPathIn(storage)
+  );
 
   const importer = createImporter({
     storage,
@@ -161,12 +167,12 @@ const FIELDS: Part[] = [
 ];
 
 /** A multipart Resolve whose parts are given in order. */
-function postSeries(baseUrl: string, parts: Part[]): Promise<Response> {
+async function postSeries(baseUrl: string, parts: Part[]): Promise<Response> {
   const body = new FormData();
   for (const [name, value] of parts) {
     body.append(name, value);
   }
-  return postResolve(baseUrl, body);
+  return postResolve(baseUrl, await videosByPath(baseUrl, body));
 }
 
 describe('a Series Resolve: the happy path', () => {
@@ -232,9 +238,12 @@ describe('a Series Resolve: the happy path', () => {
   it('copies each video into its season-NN/ under one Series folder', async () => {
     const { storage, baseUrl, media } = freshApi();
 
-    const series = (await (
-      await postSeries(baseUrl, SEASONS)
-    ).json()) as Series;
+    const body = new FormData();
+    for (const [name, value] of SEASONS) {
+      body.append(name, value);
+    }
+    const response = await postResolve(baseUrl, body);
+    const series = (await response.json()) as Series;
 
     const [pilot, lowTide, springTide] = storage.listEpisodes(series.id);
     expect(pilot.videoPath).toMatch(/^harbor-and-vine-2019\/season-01\/[^/]+$/);

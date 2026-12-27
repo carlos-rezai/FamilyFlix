@@ -50,16 +50,16 @@ function playbackOver(media: string, folder: string) {
 }
 
 describe('createPlayback.videoFile — a file to send', () => {
-  it('answers file for a managed video, under the media directory', () => {
+  it('answers missing for a copied video lying under the media directory', () => {
     const { media, folder, write } = sandbox();
-    const file = write(media, 'heat-1995/heat.mp4');
+    write(media, 'heat-1995/heat.mp4');
 
     expect(
       playbackOver(media, folder).videoFile({
         videoPath: 'heat-1995/heat.mp4',
         videoFolderId: null,
       })
-    ).toEqual({ kind: 'file', file });
+    ).toEqual({ kind: 'missing' });
   });
 
   it('answers file for a linked video, under its Library folder', () => {

@@ -3,13 +3,7 @@
 // 94, Library sync, Phase 14 (issue #926): a **Series Resolve**'s **Found files**.
 
 import express from 'express';
-import {
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  writeFileSync,
-} from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
@@ -36,6 +30,7 @@ import { idleFrameFill } from '../test-support/idleFrameFill/idleFrameFill';
 import { idleClipSweep } from '../test-support/idleClipSweep/idleClipSweep';
 import { idleRelocate } from '../test-support/idleRelocate/idleRelocate';
 import { idleLibrarySheet } from '../test-support/idleLibrarySheet/idleLibrarySheet';
+import { videosByPath } from '../test-support/videosByPath/videosByPath';
 import type { Series } from '@/types';
 import { createLayoutFill } from '../import-export/createLayoutFill/createLayoutFill';
 
@@ -214,12 +209,12 @@ const FIELDS: Part[] = [
   ['rating', ''],
 ];
 
-function postSeries(baseUrl: string, parts: Part[]): Promise<Response> {
+async function postSeries(baseUrl: string, parts: Part[]): Promise<Response> {
   const body = new FormData();
   for (const [name, value] of parts) {
     body.append(name, value);
   }
-  return postResolve(baseUrl, body);
+  return postResolve(baseUrl, await videosByPath(baseUrl, body));
 }
 
 /** Every file of the picked show, as its bytes, by path. */
@@ -283,8 +278,8 @@ describe('a Series Resolve: found rows', () => {
     expectShowUntouched(show, before);
   });
 
-  it('takes a picked row’s bytes in the same save as found rows', async () => {
-    const { storage, baseUrl, media, show } = freshApi();
+  it('takes a picked row by its path in the same save as found rows', async () => {
+    const { storage, baseUrl, show } = freshApi();
 
     const response = await postSeries(baseUrl, [
       ...FIELDS,
@@ -309,13 +304,9 @@ describe('a Series Resolve: found rows', () => {
       [1, 3, 'The Night Market', 48],
       [2, 1, 'Spring Tide', 50],
     ]);
-    // The found ones are linked where they lie; only the picked one is stored.
-    expect(episodes.map((episode) => episode.videoFolderId !== null)).toEqual([
-      true,
-      false,
-      true,
-    ]);
-    expect(existsSync(join(media, episodes[1].videoPath))).toBe(true);
-    expect(readdirSync(media)).toEqual(['harbor-and-vine-2019']);
+    // Found or picked, each is linked where it lies.
+    expect(episodes.every((episode) => episode.videoFolderId !== null)).toBe(
+      true
+    );
   });
 });

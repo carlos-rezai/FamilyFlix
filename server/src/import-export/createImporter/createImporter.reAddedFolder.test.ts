@@ -85,7 +85,7 @@ async function scanListed(box: Sandbox): Promise<ImportRun> {
 }
 
 describe('createImporter.scan: a removed and re-added folder', () => {
-  it('is new, and its next scan finds its titles Already in library', async () => {
+  it('is new, and its next scan holds its copied titles once, linked where they lie', async () => {
     const box = sandbox();
     const first = box.storage.addLibraryFolder(box.films);
     // Copied in by an older version: a folder a linked title plays from can't be removed.
@@ -106,6 +106,9 @@ describe('createImporter.scan: a removed and re-added folder', () => {
     const run = await scanListed(box);
 
     expect(box.storage.listMovies({ sort: 'a-z' })).toHaveLength(held);
-    expect(run).toMatchObject({ total: 0, done: 0 });
+    expect(
+      box.storage.listMovies({ sort: 'a-z' }).map((film) => film.videoFolderId)
+    ).toEqual(Array(held).fill(again.id));
+    expect(run.problems).toEqual([]);
   });
 });

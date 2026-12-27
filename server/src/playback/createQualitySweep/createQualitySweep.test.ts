@@ -37,10 +37,12 @@ import type {
 } from '../ffmpegComponent/ffmpegComponent';
 import type { MediaProbe } from '../probe/probe';
 import type { LibraryStorage } from '../../library';
+import type { StoredVideo } from '@/types';
 import { fixedSlot } from '../../test-support/fixedSlot/fixedSlot';
 import { freshStorage } from '../../test-support/freshStorage/freshStorage';
 import { newMovie } from '../../test-support/newMovie/newMovie';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
+import { linkedRoot } from '../../test-support/linkedRoot/linkedRoot';
 
 const open: Server[] = [];
 
@@ -102,8 +104,8 @@ interface World {
   playback: ReturnType<typeof createPlayback>;
   media: string;
   sweep: () => ReturnType<typeof createQualitySweep>;
-  /** Write a video file under the managed directory. */
-  file: (videoPath: string) => string;
+  /** Write a video file under the linked root, as a row names it. */
+  file: (videoPath: string) => StoredVideo;
 }
 
 function world(): World {
@@ -128,7 +130,7 @@ function world(): World {
       const file = join(media, videoPath);
       mkdirSync(dirname(file), { recursive: true });
       writeFileSync(file, 'not really a film');
-      return videoPath;
+      return { videoPath, videoFolderId: linkedRoot(storage, media) };
     },
   };
 }
@@ -150,21 +152,21 @@ describe('createQualitySweep', () => {
   it('measures only the unmeasured rows, movies first A to Z, then episodes', async () => {
     const { storage, component, file, sweep } = world();
     const series = storage.addSeries({ title: 'Tidewater' }, [
-      { season: 1, number: 1, videoPath: file('Tidewater/s01e01.mp4') },
-      { season: 1, number: 2, videoPath: file('Tidewater/s01e02.mp4') },
+      { season: 1, number: 1, ...file('Tidewater/s01e01.mp4') },
+      { season: 1, number: 2, ...file('Tidewater/s01e02.mp4') },
     ]);
     const zulu = storage.addMovie(
-      newMovie({ title: 'Zulu', videoPath: file('Zulu/zulu.mp4') })
+      newMovie({ title: 'Zulu', ...file('Zulu/zulu.mp4') })
     );
     storage.addMovie(
       newMovie({
         title: 'Die Hard',
-        videoPath: file('Die Hard/die-hard.mp4'),
+        ...file('Die Hard/die-hard.mp4'),
         videoQuality: '4K',
       })
     );
     const amelie = storage.addMovie(
-      newMovie({ title: 'Amelie', videoPath: file('Amelie/amelie.mp4') })
+      newMovie({ title: 'Amelie', ...file('Amelie/amelie.mp4') })
     );
 
     await sweep().start();
@@ -192,7 +194,7 @@ describe('createQualitySweep', () => {
     const held = storage.addMovie(
       newMovie({
         title: 'Die Hard',
-        videoPath: file('Die Hard/die-hard.mp4'),
+        ...file('Die Hard/die-hard.mp4'),
         videoQuality: 'SD',
       })
     );
@@ -208,18 +210,18 @@ describe('createQualitySweep', () => {
     const movie = storage.addMovie(
       newMovie({
         title: 'Amelie',
-        videoPath: file('Amelie/amelie.mp4'),
+        ...file('Amelie/amelie.mp4'),
         runtimeMinutes: 122,
       })
     );
     const unknown = storage.addMovie(
-      newMovie({ title: 'Zulu', videoPath: file('Zulu/zulu.mp4') })
+      newMovie({ title: 'Zulu', ...file('Zulu/zulu.mp4') })
     );
     const series = storage.addSeries({ title: 'Tidewater' }, [
       {
         season: 1,
         number: 1,
-        videoPath: file('Tidewater/s01e01.mp4'),
+        ...file('Tidewater/s01e01.mp4'),
         runtimeMinutes: 47,
       },
     ]);
@@ -254,7 +256,7 @@ describe('createQualitySweep', () => {
       { season: 1, number: 1, videoPath: '' },
     ]);
     const after = storage.addMovie(
-      newMovie({ title: 'Zulu', videoPath: file('Zulu/zulu.mp4') })
+      newMovie({ title: 'Zulu', ...file('Zulu/zulu.mp4') })
     );
 
     await expect(sweep().start()).resolves.toBeUndefined();
@@ -269,10 +271,10 @@ describe('createQualitySweep', () => {
   it('passes over a row whose measure throws, and measures the next', async () => {
     const { storage, playback, file } = world();
     const first = storage.addMovie(
-      newMovie({ title: 'Amelie', videoPath: file('Amelie/amelie.mp4') })
+      newMovie({ title: 'Amelie', ...file('Amelie/amelie.mp4') })
     );
     const next = storage.addMovie(
-      newMovie({ title: 'Zulu', videoPath: file('Zulu/zulu.mp4') })
+      newMovie({ title: 'Zulu', ...file('Zulu/zulu.mp4') })
     );
     let measured = 0;
     const sweep = createQualitySweep({
@@ -298,10 +300,10 @@ describe('createQualitySweep', () => {
   it('passes over a row whose write throws, and writes the next', async () => {
     const { storage, playback, file } = world();
     const first = storage.addMovie(
-      newMovie({ title: 'Amelie', videoPath: file('Amelie/amelie.mp4') })
+      newMovie({ title: 'Amelie', ...file('Amelie/amelie.mp4') })
     );
     const next = storage.addMovie(
-      newMovie({ title: 'Zulu', videoPath: file('Zulu/zulu.mp4') })
+      newMovie({ title: 'Zulu', ...file('Zulu/zulu.mp4') })
     );
     let written = 0;
     const sweep = createQualitySweep({
@@ -328,10 +330,10 @@ describe('createQualitySweep', () => {
     const { storage, component, file, sweep } = world();
     // A frame the probe cannot read: no quality, so still `NULL` after.
     const unread = storage.addMovie(
-      newMovie({ title: 'Blank', videoPath: file('Blank/blank.mp4') })
+      newMovie({ title: 'Blank', ...file('Blank/blank.mp4') })
     );
     const read = storage.addMovie(
-      newMovie({ title: 'Zulu', videoPath: file('Zulu/zulu.mp4') })
+      newMovie({ title: 'Zulu', ...file('Zulu/zulu.mp4') })
     );
 
     await sweep().start();
@@ -348,12 +350,12 @@ describe('createQualitySweep', () => {
     const { storage, component, file, sweep } = world();
     for (const name of ['amelie', 'die-hard', 'zulu']) {
       storage.addMovie(
-        newMovie({ title: name, videoPath: file(`${name}/${name}.mp4`) })
+        newMovie({ title: name, ...file(`${name}/${name}.mp4`) })
       );
     }
     const series = storage.addSeries({ title: 'Tidewater' }, [
-      { season: 1, number: 1, videoPath: file('Tidewater/s01e01.mp4') },
-      { season: 1, number: 2, videoPath: file('Tidewater/s01e02.mp4') },
+      { season: 1, number: 1, ...file('Tidewater/s01e01.mp4') },
+      { season: 1, number: 2, ...file('Tidewater/s01e02.mp4') },
     ]);
     const running = sweep();
     let stopped: Promise<void> | undefined;
@@ -383,9 +385,7 @@ describe('createQualitySweep', () => {
 
   it('stop() resolves for a sweep that has not started or has already finished', async () => {
     const { storage, file, sweep } = world();
-    storage.addMovie(
-      newMovie({ title: 'Zulu', videoPath: file('Zulu/zulu.mp4') })
-    );
+    storage.addMovie(newMovie({ title: 'Zulu', ...file('Zulu/zulu.mp4') }));
 
     await expect(sweep().stop()).resolves.toBeUndefined();
     const finished = sweep();
@@ -398,7 +398,7 @@ describe('createQualitySweep', () => {
     const NAMES = Array.from({ length: 12 }, (_, at) => `film-${at + 10}`);
     for (const name of NAMES) {
       storage.addMovie(
-        newMovie({ title: name, videoPath: file(`${name}/${name}.mp4`) })
+        newMovie({ title: name, ...file(`${name}/${name}.mp4`) })
       );
     }
     // Every probe holds the thread, as `spawnSync` does.

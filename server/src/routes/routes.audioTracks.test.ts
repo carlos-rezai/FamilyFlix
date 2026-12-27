@@ -41,6 +41,7 @@ import { idleClipSweep } from '../test-support/idleClipSweep/idleClipSweep';
 import { idleRelocate } from '../test-support/idleRelocate/idleRelocate';
 import { idleLibrarySheet } from '../test-support/idleLibrarySheet/idleLibrarySheet';
 import { idleSync } from '../test-support/idleSync/idleSync';
+import { linkedRoot } from '../test-support/linkedRoot/linkedRoot';
 import type { AudioTrack } from '@/types';
 import { createLayoutFill } from '../import-export/createLayoutFill/createLayoutFill';
 
@@ -211,7 +212,12 @@ function addMovie(
   videoPath = 'Amelie (2001)/amelie.mkv'
 ): string {
   place(media, videoPath);
-  return storage.addMovie({ title: 'Amélie', videoPath, genres: ['Drama'] }).id;
+  return storage.addMovie({
+    title: 'Amélie',
+    videoPath,
+    videoFolderId: linkedRoot(storage, media),
+    genres: ['Drama'],
+  }).id;
 }
 
 /** A copied episode, its video under the managed media root. */
@@ -224,7 +230,15 @@ function addEpisode(storage: LibraryStorage, media: string): string {
       year: 2019,
       mediaFolder: 'harbor-and-vine-2019',
     },
-    [{ season: 1, number: 1, title: 'Pilot', videoPath }]
+    [
+      {
+        season: 1,
+        number: 1,
+        title: 'Pilot',
+        videoPath,
+        videoFolderId: linkedRoot(storage, media),
+      },
+    ]
   );
   const [episode] = storage.listEpisodes(series.id);
   if (!episode) {

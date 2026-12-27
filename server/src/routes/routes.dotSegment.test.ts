@@ -34,6 +34,8 @@ import { idleClipSweep } from '../test-support/idleClipSweep/idleClipSweep';
 import { idleRelocate } from '../test-support/idleRelocate/idleRelocate';
 import { idleLibrarySheet } from '../test-support/idleLibrarySheet/idleLibrarySheet';
 import { idleSync } from '../test-support/idleSync/idleSync';
+import { folderPathIn } from '../test-support/folderPathIn/folderPathIn';
+import { linkedRoot } from '../test-support/linkedRoot/linkedRoot';
 import type { Movie } from '@/types';
 import { createLayoutFill } from '../import-export/createLayoutFill/createLayoutFill';
 
@@ -70,7 +72,11 @@ function apiUnderDotSegment(): {
   );
   mkdirSync(media, { recursive: true });
 
-  const playback = createPlayback(media, fixedSlot(null), () => null);
+  const playback = createPlayback(
+    media,
+    fixedSlot(null),
+    folderPathIn(storage)
+  );
   const mediaDomain = createMedia(media, unfittedArt());
   const app = express();
   app.use(
@@ -125,6 +131,7 @@ function addCopiedFilm(storage: LibraryStorage, media: string): Movie {
   return storage.addMovie({
     title: 'Northwind',
     videoPath: relativePath,
+    videoFolderId: linkedRoot(storage, media),
     genres: ['Action'],
   });
 }

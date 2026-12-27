@@ -75,6 +75,9 @@ import { idleClipSweep } from '../test-support/idleClipSweep/idleClipSweep';
 import { idleRelocate } from '../test-support/idleRelocate/idleRelocate';
 import { idleLibrarySheet } from '../test-support/idleLibrarySheet/idleLibrarySheet';
 import { idleSync } from '../test-support/idleSync/idleSync';
+import { folderPathIn } from '../test-support/folderPathIn/folderPathIn';
+import { videosByPath } from '../test-support/videosByPath/videosByPath';
+import { linkedRoot } from '../test-support/linkedRoot/linkedRoot';
 import { createSync } from '../sync/createSync/createSync';
 import { createPlayback } from '../playback/createPlayback/createPlayback';
 import type {
@@ -155,7 +158,11 @@ function freshApi(
   mkdirSync(media);
   mkdirSync(outside);
 
-  const playback = createPlayback(media, fixedSlot(component), () => null);
+  const playback = createPlayback(
+    media,
+    fixedSlot(component),
+    folderPathIn(storage)
+  );
   const mediaDomain = seam(media);
   const importer = createImporter({
     storage,
@@ -2207,6 +2214,7 @@ function addStreamableMovie(
   return storage.addMovie({
     title: 'Northwind',
     videoPath: relativePath,
+    videoFolderId: linkedRoot(storage, media),
     genres: ['Action'],
   });
 }
@@ -2412,6 +2420,7 @@ function addPlayableMovie(
   return storage.addMovie({
     title: 'Northwind',
     videoPath: relativePath,
+    videoFolderId: linkedRoot(storage, media),
     runtimeMinutes,
     genres: ['Action'],
   });
@@ -3169,6 +3178,7 @@ function addMkvMovie(
   return storage.addMovie({
     title: 'Northwind',
     videoPath: relativePath,
+    videoFolderId: linkedRoot(storage, media),
     genres: ['Action'],
   });
 }
@@ -3185,7 +3195,11 @@ function relisten(
   media: string,
   component: PlaybackComponent | null
 ): string {
-  const playback = createPlayback(media, fixedSlot(component), () => null);
+  const playback = createPlayback(
+    media,
+    fixedSlot(component),
+    folderPathIn(storage)
+  );
   const mediaDomain = createMedia(media, unfittedArt());
   const app = express();
   app.use(
@@ -3762,7 +3776,7 @@ describe('GET /api/movies/:id/stream — a conversion that produces nothing', ()
  * The fixture film follows the fields, because the route refuses a body with
  * no video (issue #261).
  */
-function postMovie(
+async function postMovie(
   baseUrl: string,
   fields: Record<string, string | string[]>
 ): Promise<Response> {
@@ -3773,7 +3787,7 @@ function postMovie(
     }
   }
   body.append('video', filePart());
-  return postResolve(baseUrl, body);
+  return postResolve(baseUrl, await videosByPath(baseUrl, body));
 }
 
 /** The created movie, having asserted the status the route promises. */
@@ -4378,7 +4392,7 @@ function filePart(
  * a part streamed to disk before the route has read the genre it is going to
  * refuse is the only way bytes can be left behind at all.
  */
-function postParts(
+async function postParts(
   baseUrl: string,
   parts: [name: string, value: string | File][]
 ): Promise<Response> {
@@ -4386,7 +4400,21 @@ function postParts(
   for (const [name, value] of parts) {
     body.append(name, value);
   }
-  return postResolve(baseUrl, body);
+  return postResolve(baseUrl, await videosByPath(baseUrl, body));
+}
+
+/** The movie a body whose video travels as its bytes created. */
+async function createdFromBytes(
+  baseUrl: string,
+  parts: [name: string, value: string | File][]
+): Promise<Movie> {
+  const body = new FormData();
+  for (const [name, value] of parts) {
+    body.append(name, value);
+  }
+  const response = await postResolve(baseUrl, body);
+  expect(response.status).toBe(201);
+  return (await response.json()) as Movie;
 }
 
 /** The created movie, having asserted the status the route promises. */
@@ -4416,7 +4444,7 @@ describe('a film Resolve — the video part', () => {
   it('stores a relative path under the managed media directory', async () => {
     const { baseUrl } = freshApi();
 
-    const movie = await createdFromParts(baseUrl, [
+    const movie = await createdFromBytes(baseUrl, [
       ...KEEPER,
       ['video', filePart()],
     ]);
@@ -4431,7 +4459,7 @@ describe('a film Resolve — the video part', () => {
   it('writes the bytes it was sent into that folder', async () => {
     const { baseUrl, media } = freshApi();
 
-    const movie = await createdFromParts(baseUrl, [
+    const movie = await createdFromBytes(baseUrl, [
       ...KEEPER,
       ['video', filePart()],
     ]);
@@ -4444,7 +4472,7 @@ describe('a film Resolve — the video part', () => {
   it('keeps the filename the maintainer picked', async () => {
     const { baseUrl } = freshApi();
 
-    const movie = await createdFromParts(baseUrl, [
+    const movie = await createdFromBytes(baseUrl, [
       ...KEEPER,
       ['video', filePart('The Lantern Keeper (2019) 1080p.mp4')],
     ]);
@@ -4459,7 +4487,7 @@ describe('a film Resolve — the video part', () => {
   it('reads the stored path back through GET /api/movies/:id', async () => {
     const { baseUrl } = freshApi();
 
-    const created = await createdFromParts(baseUrl, [
+    const created = await createdFromBytes(baseUrl, [
       ...KEEPER,
       ['video', filePart()],
     ]);
@@ -4477,7 +4505,7 @@ describe('a film Resolve — the video part', () => {
   it('carries the video alongside every field the form sends', async () => {
     const { baseUrl } = freshApi();
 
-    const movie = await createdFromParts(baseUrl, [
+    const movie = await createdFromBytes(baseUrl, [
       ...KEEPER,
       ['director', 'Ana Sorensen'],
       ['cast', 'Jane Doe'],
@@ -4503,7 +4531,7 @@ describe('a film Resolve — a filename this route did not write', () => {
   it('writes a crafted name inside the movie folder and nowhere else', async () => {
     const { baseUrl, media } = freshApi();
 
-    const movie = await createdFromParts(baseUrl, [
+    const movie = await createdFromBytes(baseUrl, [
       ...KEEPER,
       ['video', filePart('../../evil.mp4')],
     ]);
@@ -4519,7 +4547,7 @@ describe('a film Resolve — a filename this route did not write', () => {
   it('resolves that stored path back to the file it wrote', async () => {
     const { baseUrl, media } = freshApi();
 
-    const movie = await createdFromParts(baseUrl, [
+    const movie = await createdFromBytes(baseUrl, [
       ...KEEPER,
       ['video', filePart('..\\..\\windows\\evil.mp4')],
     ]);
@@ -4534,7 +4562,7 @@ describe('a film Resolve — a filename this route did not write', () => {
   it('gives a film with an unusable title a usable folder', async () => {
     const { baseUrl, media } = freshApi();
 
-    const movie = await createdFromParts(baseUrl, [
+    const movie = await createdFromBytes(baseUrl, [
       ['title', '!!!'],
       ['year', '2019'],
       ['video', filePart()],
@@ -4553,7 +4581,7 @@ describe('a film Resolve — a container this machine may not decode', () => {
   it('accepts an .mkv rather than refusing it at the door', async () => {
     const { baseUrl, media } = freshApi();
 
-    const movie = await createdFromParts(baseUrl, [
+    const movie = await createdFromBytes(baseUrl, [
       ...KEEPER,
       ['video', filePart('lantern.mkv', FIXTURE_BYTES, '')],
     ]);
@@ -4569,7 +4597,7 @@ describe('a film Resolve — a container this machine may not decode', () => {
   it('accepts an .avi the same way', async () => {
     const { baseUrl } = freshApi();
 
-    const movie = await createdFromParts(baseUrl, [
+    const movie = await createdFromBytes(baseUrl, [
       ...KEEPER,
       ['video', filePart('lantern.avi', FIXTURE_BYTES, '')],
     ]);
@@ -4599,11 +4627,11 @@ describe('a film Resolve — two films with the same title and year', () => {
   it('gives the second one a folder of its own', async () => {
     const { baseUrl } = freshApi();
 
-    const first = await createdFromParts(baseUrl, [
+    const first = await createdFromBytes(baseUrl, [
       ...KEEPER,
       ['video', filePart()],
     ]);
-    const second = await createdFromParts(baseUrl, [
+    const second = await createdFromBytes(baseUrl, [
       ...KEEPER,
       ['video', filePart()],
     ]);
@@ -4616,12 +4644,12 @@ describe('a film Resolve — two films with the same title and year', () => {
 
   it('leaves the first film’s bytes where they were', async () => {
     const { baseUrl, media } = freshApi();
-    const first = await createdFromParts(baseUrl, [
+    const first = await createdFromBytes(baseUrl, [
       ...KEEPER,
       ['video', filePart('lantern.mp4', Buffer.from('the first film'))],
     ]);
 
-    await createdFromParts(baseUrl, [
+    await createdFromBytes(baseUrl, [
       ...KEEPER,
       ['video', filePart('lantern.mp4', Buffer.from('the second film'))],
     ]);
@@ -4810,7 +4838,7 @@ describe('a film Resolve — the poster part', () => {
     );
   });
 
-  it('puts the film and its artwork in one folder from one request', async () => {
+  it('puts the artwork in a folder of the movie’s own', async () => {
     const { baseUrl, media } = freshApi();
 
     await createdFromParts(baseUrl, [
@@ -4822,10 +4850,7 @@ describe('a film Resolve — the poster part', () => {
     // The family's one-folder-per-movie convention, which is what the managed
     // directory has been copying since the seed wrote it.
     expect(folders(media)).toEqual(['the-lantern-keeper-2019']);
-    expect(filesIn(media, 'the-lantern-keeper-2019')).toEqual([
-      'lantern.mp4',
-      'poster.jpg',
-    ]);
+    expect(filesIn(media, 'the-lantern-keeper-2019')).toEqual(['poster.jpg']);
   });
 
   it('reads the stored path back through GET /api/movies/:id', async () => {
@@ -5163,7 +5188,7 @@ describe('a film Resolve — the subtitle parts', () => {
     );
   });
 
-  it('puts the film, its artwork and both tracks in one folder from one request', async () => {
+  it('puts the artwork and both tracks in one folder from one request', async () => {
     const { baseUrl, media } = freshApi();
 
     await createdFromParts(baseUrl, [
@@ -5176,12 +5201,11 @@ describe('a film Resolve — the subtitle parts', () => {
       ['subtitleLanguage', 'Portuguese'],
     ]);
 
-    // The family's one-folder-per-movie convention, now with everything the
-    // form can collect in it.
+    // The family's one-folder-per-movie convention, now with every file the
+    // form copies in it.
     expect(folders(media)).toEqual(['the-lantern-keeper-2019']);
     expect(filesIn(media, 'the-lantern-keeper-2019')).toEqual([
       'lantern.en.srt',
-      'lantern.mp4',
       'lantern.pt.srt',
       'poster.jpg',
     ]);
@@ -5431,7 +5455,7 @@ async function storedMovie(baseUrl: string): Promise<Movie> {
  * arrives in is what pairs a track with its language, and what decides whether
  * bytes were already on disk when a refusal happened.
  */
-function patchParts(
+async function patchParts(
   baseUrl: string,
   id: string,
   parts: [name: string, value: string | File][]
@@ -5442,7 +5466,7 @@ function patchParts(
   }
   return fetch(`${baseUrl}/api/movies/${encodeURIComponent(id)}`, {
     method: 'PATCH',
-    body,
+    body: await videosByPath(baseUrl, body),
   });
 }
 
@@ -6087,9 +6111,10 @@ describe('PATCH /api/movies/:id — replacing a stored file', () => {
     expect(superseded.status).toBe(404);
   });
 
-  it('replaces the film the same way, in the folder it already had', async () => {
+  it('plays the film from the path picked, its other files where they were', async () => {
     const { baseUrl, media } = freshApi();
     const movie = await storedMovie(baseUrl);
+    const before = filesIn(media, KEEPER_FOLDER);
 
     const amended = await patchedMovie(
       baseUrl,
@@ -6100,14 +6125,10 @@ describe('PATCH /api/movies/:id — replacing a stored file', () => {
       )
     );
 
-    // The same rule at the slot where it is worth gigabytes rather than
-    // kilobytes — and the folder is still the movie's own, because an edit
-    // reuses it rather than naming a second one.
-    expect(amended.videoPath).toBe(`${KEEPER_FOLDER}/lantern-remastered.mp4`);
-    expect(readFileSync(storedFile(media, amended.videoPath))).toEqual(
-      BETTER_VIDEO_BYTES
-    );
-    expect(existsSync(storedFile(media, movie.videoPath))).toBe(false);
+    expect(amended.videoPath).not.toBe(movie.videoPath);
+    const served = await fetch(`${baseUrl}/api/movies/${movie.id}/stream`);
+    expect(Buffer.from(await served.arrayBuffer())).toEqual(BETTER_VIDEO_BYTES);
+    expect(filesIn(media, KEEPER_FOLDER)).toEqual(before);
     expect(folders(media)).toEqual([KEEPER_FOLDER]);
   });
 
@@ -6123,17 +6144,15 @@ describe('PATCH /api/movies/:id — replacing a stored file', () => {
     );
 
     // The whole of what this deletion is allowed to be: one file per
-    // replacement. The film and both tracks share the folder the old poster was
+    // replacement. Both tracks share the folder the old poster was
     // in, and a cleanup that reasoned about the folder rather than the file
     // would have taken them with it.
-    expect(existsSync(storedFile(media, movie.videoPath))).toBe(true);
     for (const track of tracks) {
       expect(existsSync(storedFile(media, track.path))).toBe(true);
     }
     expect(filesIn(media, KEEPER_FOLDER)).toEqual([
       'better-poster.jpg',
       'lantern.en.srt',
-      'lantern.mp4',
       'lantern.pt.srt',
     ]);
   });
@@ -6231,7 +6250,6 @@ describe('PATCH /api/movies/:id — only a commit authorises the unlink', () => 
     expect(existsSync(storedFile(media, movie.posterPath as string))).toBe(
       false
     );
-    expect(existsSync(storedFile(media, movie.videoPath))).toBe(true);
     for (const track of trackOrder(movie)) {
       expect(existsSync(storedFile(media, track.path))).toBe(true);
     }
@@ -6305,7 +6323,6 @@ describe('PATCH /api/movies/:id — a track taken off the movie', () => {
     // commit, one file, while the track the body kept stays where it is.
     expect(existsSync(storedFile(media, portuguese.path))).toBe(false);
     expect(existsSync(storedFile(media, english.path))).toBe(true);
-    expect(existsSync(storedFile(media, movie.videoPath))).toBe(true);
     expect(existsSync(storedFile(media, movie.posterPath as string))).toBe(
       true
     );
@@ -6476,7 +6493,7 @@ describe('a film Resolve — the runtime, derived', () => {
   });
 
   it('adds the movie anyway when the component fails rather than answers', async () => {
-    const { baseUrl, media } = freshApi(brokenComponent());
+    const { baseUrl } = freshApi(brokenComponent());
 
     const movie = await createdFromParts(baseUrl, [
       ...KEEPER,
@@ -6488,9 +6505,6 @@ describe('a film Resolve — the runtime, derived', () => {
     // there, and a broken FFmpeg must not cost the maintainer a runtime the MP4
     // was carrying all along.
     expect(movie.runtimeMinutes).toBe(114);
-    // And the bytes are where the save promised, which is the acceptance
-    // criterion the whole best-effort rule exists to protect.
-    expect(existsSync(storedFile(media, movie.videoPath))).toBe(true);
   });
 });
 
@@ -6569,7 +6583,7 @@ function deleteMovie(baseUrl: string, id: string): Promise<Response> {
  * libuv's `UV_FS_O_EXLOCK`, which Node's `fs.constants` does not spell on
  * Windows: open with no share mode at all, so that nothing else — the removal
  * under test included — can touch the file while the handle is held. This is
- * what a video the stream route still has open looks like to a **Delete**, and
+ * what a file something still has open looks like to a **Delete**, and
  * the only way to stage a locked file from inside one process.
  *
  * Elsewhere the bit is unknown to `open(2)` and ignored, so the file is simply
@@ -6717,11 +6731,11 @@ describe('DELETE /api/movies/:id', () => {
       const { baseUrl, media } = freshApi();
       const movie = await storedMovie(baseUrl);
 
-      const release = holdOpen(join(media, KEEPER_FOLDER, 'lantern.mp4'));
+      const release = holdOpen(join(media, KEEPER_FOLDER, 'poster.jpg'));
       try {
         const response = await deleteMovie(baseUrl, movie.id);
 
-        // **Best-effort cleanup**: a video the stream route still has open
+        // **Best-effort cleanup**: a file something still has open
         // leaves a **Stranded folder**, not a ghost row the family can open and
         // fail on. The library is the source of truth, and it says gone.
         //

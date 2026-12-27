@@ -54,6 +54,7 @@ import { newMovie } from '../../test-support/newMovie/newMovie';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
 import { scriptedProcess } from '../../test-support/scriptedProcess/scriptedProcess';
 import { unfittedArt } from '../../test-support/unfittedArt/unfittedArt';
+import { linkedRoot } from '../../test-support/linkedRoot/linkedRoot';
 import {
   createPlayback,
   type Playback,
@@ -184,7 +185,12 @@ function world(storage = freshStorage()): World {
       mkdirSync(join(mediaRoot, folder));
       writeFileSync(join(mediaRoot, videoPath), 'a film');
       return storage.addMovie(
-        newMovie({ title, videoPath, mediaFolder: folder })
+        newMovie({
+          title,
+          videoPath,
+          videoFolderId: linkedRoot(storage, mediaRoot),
+          mediaFolder: folder,
+        })
       );
     },
     show: (title, episodes, missing = []) => {
@@ -198,7 +204,12 @@ function world(storage = freshStorage()): World {
           if (!missing.includes(number)) {
             writeFileSync(join(mediaRoot, videoPath), 'an episode');
           }
-          return { season: 1, number, videoPath };
+          return {
+            season: 1,
+            number,
+            videoPath,
+            videoFolderId: linkedRoot(storage, mediaRoot),
+          };
         })
       );
     },
@@ -551,6 +562,7 @@ describe('createClipSweep: series', () => {
       season: 1,
       number: 0,
       videoPath: earlier,
+      videoFolderId: linkedRoot(storage, mediaRoot),
     });
 
     await clips.start();

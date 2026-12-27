@@ -91,6 +91,7 @@ import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
 import { idleFrameFill } from '../../test-support/idleFrameFill/idleFrameFill';
 import { idleLayoutFill } from '../../test-support/idleLayoutFill/idleLayoutFill';
 import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrarySheet';
+import { linkedRoot } from '../../test-support/linkedRoot/linkedRoot';
 import type { LibraryStorage } from '../../library';
 import type { ImportProblem, ImportRun, Movie, ProblemKind } from '@/types';
 
@@ -721,11 +722,12 @@ describe('createImporter — a row already in the library', () => {
   it('skips by title key and year: the same film under another spelling, not a remake', async () => {
     const { storage, importer, media, sheet } = sandbox();
     // The key of `Die.Hard` is the key of `Die Hard`, and the year agrees:
-    // the row is the film already there, its copied video present.
+    // the row is the film already there, its video present.
     storage.addMovie({
       title: 'Die.Hard',
       year: 1988,
       videoPath: 'elsewhere/die-hard.mp4',
+      videoFolderId: linkedRoot(storage, media),
     });
     mkdirSync(join(media, 'elsewhere'));
     writeFileSync(join(media, 'elsewhere', 'die-hard.mp4'), '');

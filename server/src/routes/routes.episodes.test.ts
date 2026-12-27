@@ -48,6 +48,8 @@ import { idleClipSweep } from '../test-support/idleClipSweep/idleClipSweep';
 import { idleRelocate } from '../test-support/idleRelocate/idleRelocate';
 import { idleLibrarySheet } from '../test-support/idleLibrarySheet/idleLibrarySheet';
 import { idleSync } from '../test-support/idleSync/idleSync';
+import { folderPathIn } from '../test-support/folderPathIn/folderPathIn';
+import { linkedRoot } from '../test-support/linkedRoot/linkedRoot';
 import type { EpisodeRead } from '@/types';
 import { createLayoutFill } from '../import-export/createLayoutFill/createLayoutFill';
 
@@ -80,7 +82,11 @@ function freshApi(): Api {
   const media = join(sandbox, 'media');
   mkdirSync(media);
   const mediaDomain = createMedia(media, unfittedArt());
-  const playback = createPlayback(media, fixedSlot(null), () => null);
+  const playback = createPlayback(
+    media,
+    fixedSlot(null),
+    folderPathIn(storage)
+  );
 
   const app = express();
   app.use(express.json());
@@ -151,6 +157,7 @@ function seedHarbor(api: Api): {
       number,
       title,
       videoPath: `harbor-vine-2019/season-0${season}/${code}.mp4`,
+      videoFolderId: linkedRoot(api.storage, api.media),
     });
     ids[code] = episode.id;
   }

@@ -43,6 +43,8 @@ import { idleClipSweep } from '../test-support/idleClipSweep/idleClipSweep';
 import { idleRelocate } from '../test-support/idleRelocate/idleRelocate';
 import { idleLibrarySheet } from '../test-support/idleLibrarySheet/idleLibrarySheet';
 import { idleSync } from '../test-support/idleSync/idleSync';
+import { folderPathIn } from '../test-support/folderPathIn/folderPathIn';
+import { videosByPath } from '../test-support/videosByPath/videosByPath';
 import type { Episode, Movie, Series } from '@/types';
 import { createLayoutFill } from '../import-export/createLayoutFill/createLayoutFill';
 
@@ -70,7 +72,11 @@ function freshApi(): {
   const media = join(sandboxRoot('familyflix-edit-series-'), 'media');
   mkdirSync(media);
   const mediaDomain = createMedia(media, unfittedArt());
-  const playback = createPlayback(media, fixedSlot(null), () => null);
+  const playback = createPlayback(
+    media,
+    fixedSlot(null),
+    folderPathIn(storage)
+  );
 
   const app = express();
   app.use(
@@ -154,12 +160,16 @@ const subtitlePart = (filename: string): File =>
 
 type Part = [name: string, value: string | File];
 
-function send(method: 'PATCH', url: string, parts: Part[]): Promise<Response> {
+async function send(
+  method: 'PATCH',
+  url: string,
+  parts: Part[]
+): Promise<Response> {
   const body = new FormData();
   for (const [name, value] of parts) {
     body.append(name, value);
   }
-  return fetch(url, { method, body });
+  return fetch(url, { method, body: await videosByPath(url, body) });
 }
 
 const patchSeries = (baseUrl: string, id: string, parts: Part[]) =>
@@ -323,7 +333,7 @@ describe('PATCH /api/series/:id — the episodes', () => {
     const response = await patchSeries(baseUrl, series.id, [
       ...heldFields(storage, series.id),
       heldEpisode(pilot, { season: 2, number: 5, title: 'The Pilot' }),
-      // A picked replacement: no `videoPath`, the bytes follow. The held
+      // A picked replacement, sent as its path. The held
       // still travels back as its path, as the form sends it.
       heldEpisode(lowTide, { videoPath: undefined, stillPath: 'still.jpg' }),
       ['episodeVideo', videoPart('S01E02.recut.mp4')],
@@ -346,10 +356,10 @@ describe('PATCH /api/series/:id — the episodes', () => {
     });
     expect(recut?.videoPath).not.toBe(lowTide.videoPath);
     expect(recut?.videoPath).toMatch(/S01E02\.recut\.mp4$/);
-    expect(existsSync(join(media, recut?.videoPath ?? ''))).toBe(true);
+    expect(recut?.videoFolderId).not.toBeNull();
   });
 
-  it('adds an episode the body carries with no id, its video stored', async () => {
+  it('adds an episode the body carries with no id, its video linked', async () => {
     const { storage, baseUrl, media } = freshApi();
     const series = await addHarbor({ storage, media });
 
@@ -370,7 +380,8 @@ describe('PATCH /api/series/:id — the episodes', () => {
       title: 'The Night Market',
       watched: false,
     });
-    expect(existsSync(join(media, added.videoPath))).toBe(true);
+    expect(added.videoFolderId).not.toBeNull();
+    expect(added.videoPath).toMatch(/S01E03\.mp4$/);
   });
 
   it('removes a held episode the body leaves out, and cleans up its files after the commit', async () => {

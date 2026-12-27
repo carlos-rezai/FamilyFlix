@@ -61,6 +61,8 @@ import { offlineTmdb } from '../test-support/offlineTmdb/offlineTmdb';
 import { sandboxRoot } from '../test-support/sandboxRoot/sandboxRoot';
 import { scriptedProcess } from '../test-support/scriptedProcess/scriptedProcess';
 import { unfittedArt } from '../test-support/unfittedArt/unfittedArt';
+import { folderPathIn } from '../test-support/folderPathIn/folderPathIn';
+import { linkedRoot } from '../test-support/linkedRoot/linkedRoot';
 import type { EnrichmentRun, Movie } from '@/types';
 
 const IN_USE =
@@ -240,7 +242,7 @@ function listeningApi(
   mkdirSync(media);
 
   const mediaDomain = createMedia(media, unfittedArt());
-  const playback = createPlayback(media, slot, () => null);
+  const playback = createPlayback(media, slot, folderPathIn(storage));
   const layoutFill = {
     ...idleLayoutFill(),
     flush: async () => {
@@ -329,7 +331,14 @@ function addFilm({ storage, media }: Api, title: string): Movie {
   const videoPath = `${folder}/${title}.mkv`;
   mkdirSync(join(media, folder));
   writeFileSync(join(media, videoPath), 'a film');
-  return storage.addMovie(newMovie({ title, videoPath, mediaFolder: folder }));
+  return storage.addMovie(
+    newMovie({
+      title,
+      videoPath,
+      videoFolderId: linkedRoot(storage, media),
+      mediaFolder: folder,
+    })
+  );
 }
 
 /** An upload of the named files; the pair a working one carries by default. */

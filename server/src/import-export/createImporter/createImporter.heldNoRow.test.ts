@@ -43,6 +43,7 @@ import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrar
 import { LIBRARY_FIXTURE } from '../../test-support/libraryFixture/libraryFixture';
 import { newMovie } from '../../test-support/newMovie/newMovie';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
+import { linkedRoot } from '../../test-support/linkedRoot/linkedRoot';
 import type { ImportRun } from '@/types';
 
 // Registered after the helpers' own hooks, so it runs first: Windows will not
@@ -278,13 +279,15 @@ describe('createImporter.start: a held film no row names', () => {
 
   /** Ronin held by hand, its copied video there. */
   function heldRonin(box: Sandbox): string {
-    mkdirSync(join(box.media, 'ronin-1998'));
-    copyFileSync(VIDEO, join(box.media, 'ronin-1998', 'video.mp4'));
+    const elsewhere = join(box.media, '..', 'Elsewhere');
+    mkdirSync(elsewhere);
+    copyFileSync(VIDEO, join(elsewhere, 'video.mp4'));
     return box.storage.addMovie(
       newMovie({
         title: 'Ronin',
         year: 1998,
-        videoPath: 'ronin-1998/video.mp4',
+        videoPath: 'video.mp4',
+        videoFolderId: linkedRoot(box.storage, elsewhere),
       })
     ).id;
   }
@@ -299,7 +302,7 @@ describe('createImporter.start: a held film no row names', () => {
       folderId: folder.id,
       sourceFolder: 'Ronin (1998)',
     });
-    expect(box.storage.getMovie(id)?.videoPath).toBe('ronin-1998/video.mp4');
+    expect(box.storage.getMovie(id)?.videoPath).toBe('video.mp4');
   });
 
   it('files only the new film beside it as no-row', async () => {

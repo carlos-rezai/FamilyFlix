@@ -291,33 +291,19 @@ describe('createImporter: the Missing check over episodes it must not list', () 
     expect(missingTitles(run)).toEqual(['Tidewater']);
   });
 
-  it('does not list a copied episode whose original left its folder', async () => {
+  it('lists a copied show whole, every copy still on disk', async () => {
     const box = sandbox();
     copiedIn(
       box,
       box.shows,
       Object.values(TIDEWATER_FILES).map((file) => `${TIDEWATER}/${file}`)
     );
-    copiedIn(box, box.shows, [
-      `${HARBOR}/Season 01/Harbor.and.Vine.S01E01.Pilot.mp4`,
-      `${HARBOR}/Season 01/Harbor.and.Vine.S01E02.The.Night.Market.mp4`,
-    ]);
-    deleteTidewater(box, 'S01E02');
-    // Harbor & Vine's S01E02 copy is gone as well as its original.
-    const { video_path: harborCopy } = box.db
-      .prepare(
-        `SELECT e.video_path FROM episodes e JOIN series s ON s.id = e.series_id
-         WHERE s.title = ? AND e.season_number = 1 AND e.episode_number = 2`
-      )
-      .get('Harbor & Vine') as { video_path: string };
-    rmSync(join(box.media, harborCopy));
-    deleteHarbor(box, 'S01E02');
 
     const run = await scanOnce(box, [box.shows]);
 
-    expect(missingTitles(run)).toEqual(['Harbor & Vine']);
-    expect(missingNamed(run, 'Harbor & Vine').reason).toBe(
-      'S01E02 is no longer on disk.'
+    expect(missingTitles(run)).toEqual(['Tidewater']);
+    expect(missingNamed(run, 'Tidewater').reason).toContain(
+      'None of its 7 episodes'
     );
   });
 
