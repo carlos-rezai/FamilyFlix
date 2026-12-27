@@ -23,3 +23,25 @@ export const Reason = styled.div`
 export const WayOut = styled.div`
   margin-top: 2px;
 `;
+
+/** The way to Settings, a button in the run of the sentence. */
+export const SettingsLink = styled.button`
+  padding: 0 2px;
+  background: transparent;
+  border: none;
+  border-radius: 4px;
+  font-family: ${({ theme }) => theme.fonts.sans};
+  font-size: 13px;
+  font-weight: 600;
+  color: ${({ theme }) => theme.colors.accent};
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px ${({ theme }) => theme.colors.focusRing};
+  }
+`;

@@ -3,6 +3,12 @@ import { useCallback, useMemo, useState } from 'react';
 import type { EpisodeFormRow, MovieFormFile, SeasonPosterSlot } from '@/types';
 import { pickedFile, typedNumber } from '../formValues/formValues';
 
+/** What one season's slot holds, and whether the edit opened with a poster. */
+type SlotContents = Omit<SeasonPosterSlot, 'season'>;
+
+/** Every slot's contents by season, one whose rows have left included. */
+export type SeasonPosterContents = Readonly<Record<number, SlotContents>>;
+
 export interface SeasonPosters {
   /**
    * One slot per **Season** the episode rows hold, in season order, appearing
@@ -19,10 +25,11 @@ export interface SeasonPosters {
    * land, as `holdEpisodes` does the rows.
    */
   hold: (posters: Readonly<Record<number, MovieFormFile>>) => void;
+  /** Every slot's contents, for the **Form memory** to keep. */
+  contents: SeasonPosterContents;
+  /** Put contents the **Form memory** kept back, as they were. */
+  restore: (contents: SeasonPosterContents) => void;
 }
-
-/** What one season's slot holds, and whether the edit opened with a poster. */
-type SlotContents = Omit<SeasonPosterSlot, 'season'>;
 
 /**
  * The series' _Season posters_, `useEpisodeList`'s pattern: a slice of the
@@ -36,9 +43,7 @@ export function useSeasonPosters(
   episodes: readonly EpisodeFormRow[],
   drawn: boolean
 ): SeasonPosters {
-  const [contents, setContents] = useState<
-    Readonly<Record<number, SlotContents>>
-  >({});
+  const [contents, setContents] = useState<SeasonPosterContents>({});
 
   const pick = useCallback((season: number, file: File) => {
     setContents((current) => ({
@@ -90,5 +95,5 @@ export function useSeasonPosters(
       }));
   }, [episodes, drawn, contents]);
 
-  return { slots, pick, remove, hold };
+  return { slots, pick, remove, hold, contents, restore: setContents };
 }

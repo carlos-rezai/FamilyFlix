@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 
 import type {
   EpisodeFormRow,
@@ -12,6 +12,7 @@ import {
   pickedSubtitle,
   typedNumber,
 } from '../formValues/formValues';
+import { nextRowKey } from '../nextRowKey/nextRowKey';
 import { readEpisodeTag } from '../readEpisodeTag/readEpisodeTag';
 
 /**
@@ -45,7 +46,8 @@ export interface EpisodeList {
    * Put a held series' rows in place of the list — the **Series edit job**'s
    * opening, each row under its episode's id with **Stored file** slots — or
    * the **Series Resolve**'s found rows, with the `season x number` pairs a
-   * joined series holds already, which the gate then refuses.
+   * joined series holds already, which the gate then refuses. Rows the **Form
+   * memory** kept come back the same way.
    */
   holdEpisodes: (
     rows: readonly EpisodeFormRow[],
@@ -92,13 +94,12 @@ function nextFreeInSeasonOne(taken: Set<number>): number {
 export function useEpisodeList(): EpisodeList {
   const [episodes, setEpisodes] = useState<EpisodeFormRow[]>([]);
   const [taken, setTaken] = useState<ReadonlySet<string>>(() => new Set());
-  const nextKey = useRef(0);
 
   const addEpisodeFiles = useCallback((paths: readonly string[]) => {
-    const keyed = paths.map((path) => {
-      nextKey.current += 1;
-      return { key: `episode-${nextKey.current}`, file: foundFile(path) };
-    });
+    const keyed = paths.map((path) => ({
+      key: nextRowKey('episode'),
+      file: foundFile(path),
+    }));
 
     setEpisodes((current) => {
       const tagged: { row: EpisodeFormRow; season: number; number: number }[] =
@@ -211,8 +212,7 @@ export function useEpisodeList(): EpisodeList {
 
   const addEpisodeSubtitle = useCallback(
     (rowKey: string, file: File) => {
-      nextKey.current += 1;
-      const key = `episode-subtitle-${nextKey.current}`;
+      const key = nextRowKey('episode-subtitle');
       editSubtitles(rowKey, (subtitles) => [
         ...subtitles,
         pickedSubtitle(key, file),

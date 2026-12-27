@@ -98,7 +98,7 @@ const LIVE = makeCurrentSync({ id: 'sync-2' });
 let api: ReturnType<typeof fakeSyncApi>;
 let folders: ReturnType<typeof fakeFoldersApi>;
 /** What an edit's save answers. */
-let answerSave: () => Response;
+let answerSave: () => Response | Promise<Response>;
 let edits: FormData[];
 
 const bridge = fakeFolderBridge();
@@ -324,6 +324,35 @@ describe('App: the Form memory, over Settings and back', () => {
     expect(body.get('episodeStill')).toBe(still);
     expect(body.get('episodeSubtitle')).toBe(track);
     expect(body.get('seasonPosterFile')).toBe(seasonPoster);
+  });
+
+  it('brings the notice back too, until the video is removed', async () => {
+    await open(EDIT);
+    await toSettings();
+    await backToForm();
+
+    expect(screen.getByRole('button', { name: LINK })).toBeDefined();
+    expect(screen.getByText('Heat.1995.mp4')).toBeDefined();
+    await press(/remove video/i);
+    expect(screen.queryByRole('button', { name: LINK })).toBeNull();
+  });
+
+  it('leaves the maintainer in Settings when a save lands there, and forgets', async () => {
+    let land: (response: Response) => void = () => undefined;
+    answerSave = () => new Promise((resolve) => (land = resolve));
+    await open(EDIT);
+    type('Title', 'A draft');
+    await pickVideo(STRAY);
+    await savedEdit();
+    await followLink();
+
+    await act(async () => land(okResponse(HEAT)));
+    // Past the loader's hold, which a leaving waits on.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 1000)));
+
+    expect(pathname()).toBe('/settings');
+    await backToForm();
+    expect(field('Title').value).toBe('Heat');
   });
 
   it('is opened by keyboard, the link wearing the focus ring', async () => {

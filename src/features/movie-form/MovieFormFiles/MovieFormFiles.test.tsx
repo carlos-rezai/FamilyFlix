@@ -60,6 +60,7 @@ function renderFiles(slots: Slots = {}) {
         video={slots.video ?? null}
         videoPicks={slots.videoPicks ?? true}
         videoRefused={slots.videoRefused ?? false}
+        onOpenSettings={vi.fn()}
         poster={slots.poster ?? null}
         subtitles={slots.subtitles ?? []}
         onPickVideo={onPickVideo}
@@ -473,6 +474,7 @@ describe('MovieFormFiles — the Found-file choice', () => {
           video={foundVideos[0] ?? null}
           videoPicks
           videoRefused={false}
+          onOpenSettings={vi.fn()}
           foundVideos={foundVideos}
           onChooseVideo={() => undefined}
           poster={null}

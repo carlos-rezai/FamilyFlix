@@ -34,8 +34,8 @@ export class ProblemGoneError extends Error {
 
 /**
  * A save the route refused in a sentence of its own, the `409` naming the
- * title that already plays a picked video. The form draws the sentence and
- * stays standing.
+ * title that already plays a picked video, or the `400` of one that cannot be
+ * taken. The form draws the sentence and stays standing.
  */
 export class SaveRefusedError extends Error {
   constructor(readonly sentence: string) {
@@ -52,7 +52,7 @@ export class SaveRefusedError extends Error {
  * body is nothing without its boundary, and only the platform knows the one it
  * generated.
  *
- * Rejects on anything but success, a `409` with a sentence as a
+ * Rejects on anything but success, a `400` or `409` with a sentence as a
  * {@link SaveRefusedError}, so the form is left standing: the correction in it
  * is the only copy there is.
  */
@@ -62,7 +62,7 @@ async function sendEdit<Saved>(
 ): Promise<Saved> {
   const response = await fetch(endpoint, { method: 'PATCH', body });
 
-  if (response.status === 409) {
+  if (response.status === 400 || response.status === 409) {
     const sentence = await refusalSentence(response);
     if (sentence !== null) {
       throw new SaveRefusedError(sentence);

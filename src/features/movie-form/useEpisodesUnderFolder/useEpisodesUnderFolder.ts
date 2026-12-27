@@ -30,12 +30,14 @@ async function pathUnderFolder(path: string): Promise<string | null> {
 /**
  * `useVideoUnderFolder` for a show's episode files, a list rather than a slot:
  * every pick's videos under a Library folder are taken, whenever they answer,
- * and the last pick says whether one was refused.
+ * and the last pick says whether one was refused. `wasRefused` opens on a
+ * refusal the **Form memory** brought back.
  */
 export function useEpisodesUnderFolder(
-  onTaken: (paths: readonly string[]) => void
+  onTaken: (paths: readonly string[]) => void,
+  wasRefused = false
 ): UseEpisodesUnderFolderResult {
-  const [refused, setRefused] = useState(false);
+  const [refused, setRefused] = useState(wasRefused);
   const [pending, setPending] = useState(0);
   const lastPick = useRef(0);
 

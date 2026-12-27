@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 
 import { folderBridge } from '@/api/folderBridge/folderBridge';
 import { useReadSyncAgain } from '@/App/useSync/useSync';
@@ -19,12 +19,14 @@ import {
   loadFormRecord,
   type ResolvingProblem,
 } from '../loadFormRecord/loadFormRecord';
+import { nextRowKey } from '../nextRowKey/nextRowKey';
 import { titleFromFilename } from '../titleFromFilename/titleFromFilename';
 import {
   useEpisodeList,
   type EpisodeRefusal,
 } from '../useEpisodeList/useEpisodeList';
 import { useEpisodesUnderFolder } from '../useEpisodesUnderFolder/useEpisodesUnderFolder';
+import { useFormMemory } from '../useFormMemory/useFormMemory';
 import { useSeasonPosters } from '../useSeasonPosters/useSeasonPosters';
 import { useVideoUnderFolder } from '../useVideoUnderFolder/useVideoUnderFolder';
 import {
@@ -40,6 +42,9 @@ import {
   pickedFile,
   pickedSubtitle,
 } from '../formValues/formValues';
+
+/** Settings, its path field focused. */
+const LINK_A_FOLDER = '/settings?add=folder';
 
 /** The most digits a year can have. */
 const YEAR_LENGTH = 4;
@@ -166,6 +171,11 @@ export interface UseMovieFormResult {
   addEpisodeFiles: (files: readonly File[]) => void;
   /** The last pick held an episode video that was refused. */
   episodeRefused: boolean;
+  /**
+   * A refusal's _Link a folder in Settings_: a way there and Back, which finds
+   * the form as it was left.
+   */
+  openSettings: () => void;
   /** The sentence the route refused the last save with, or `null`. */
   saveRefusal: string | null;
   /** The season of the row holding `key`, as typed. */
@@ -321,6 +331,13 @@ export interface UseMovieFormResult {
  * type into, at once and with no Loader timing, since it is a read rather than
  * an action.
  *
+ * **What is unsaved outlives a trip to Settings**: everything typed and picked
+ * is kept in the **Form memory** as it changes, and a form come back to fills
+ * itself from there rather than from its record. The record is read all the
+ * same, for what the form is not the author of, and so that a **Problem** gone
+ * meanwhile still leaves for the review. A save, a cancel, _Skip this one_ and
+ * Back out of the form forget it.
+ *
  * ---
  *
  * **Why this file has no `useMovieForm.test.ts`**, asked and settled in the
@@ -362,6 +379,8 @@ export interface UseMovieFormResult {
 export function useMovieForm(): UseMovieFormResult {
   const [searchParams] = useSearchParams();
   const [values, setValues] = useState<MovieFormValues>(EMPTY);
+  const navigate = useNavigate();
+  const { held, keep, forget } = useFormMemory();
   const { phase: saving, run } = useDelayedBusy();
   const [saveRefusal, setSaveRefusal] = useState<string | null>(null);
   const episodeList = useEpisodeList();
@@ -390,6 +409,8 @@ export function useMovieForm(): UseMovieFormResult {
     pick: pickSeasonPoster,
     remove: removeSeasonPoster,
     hold: holdSeasonPosters,
+    contents: seasonPosterContents,
+    restore: restoreSeasonPosters,
   } = useSeasonPosters(episodes, resolving === null);
 
   // The URL, read once: which of the four jobs this screen is doing.
@@ -418,7 +439,7 @@ export function useMovieForm(): UseMovieFormResult {
     checking: checkingVideo,
     readVideo,
     forgetVideo,
-  } = useVideoUnderFolder();
+  } = useVideoUnderFolder(held?.videoRefused);
 
   /** The video the ✕ last took out, which a refused pick puts back. */
   const removedVideo = useRef<MovieFormVideo | null>(null);
@@ -427,7 +448,25 @@ export function useMovieForm(): UseMovieFormResult {
   // for the deep-linked case. Built from the URL on the first render, before
   // either read above has answered — see {@link formLanding}.
   const landing = formLanding(job);
-  const goBack = useGoBack(landing);
+  const stepBack = useGoBack(landing);
+
+  // Every way out forgets the draft. A save that lands once the maintainer has
+  // gone on to Settings forgets it too, and leaves them where they are.
+  const onScreen = useRef(true);
+  useEffect(() => {
+    onScreen.current = true;
+    return () => {
+      onScreen.current = false;
+    };
+  }, []);
+  const goBack = useCallback(() => {
+    forget();
+    if (onScreen.current) {
+      stepBack();
+    }
+  }, [forget, stepBack]);
+
+  const openSettings = useCallback(() => navigate(LINK_A_FOLDER), [navigate]);
 
   // The same step for a form that leaves by itself, with nothing to write. Its
   // Landing takes its place, or the landing's own Back would step onto it.
@@ -463,6 +502,9 @@ export function useMovieForm(): UseMovieFormResult {
     []
   );
 
+  /** The draft to open on, until the record it belongs over has landed. */
+  const returning = useRef(held);
+
   // Read once per job, the way `useGenrePool` reads once per mount: the
   // record is what fills the fields, and asking again would overwrite
   // whatever the maintainer had typed since. With no job, or a record that is
@@ -484,15 +526,24 @@ export function useMovieForm(): UseMovieFormResult {
         stepAway();
         return;
       }
-      if (record.values !== null) {
-        setValues(record.values);
-        removedVideo.current = null;
-      }
-      if (record.episodes !== null) {
-        holdEpisodes(record.episodes.rows, record.episodes.taken);
+      const draft = returning.current;
+      returning.current = null;
+      if (draft !== null) {
+        setValues(draft.values);
+        removedVideo.current = draft.removedVideo;
+        holdEpisodes(draft.episodes, record.episodes?.taken);
+        restoreSeasonPosters(draft.seasonPosters);
+      } else {
+        if (record.values !== null) {
+          setValues(record.values);
+          removedVideo.current = null;
+        }
+        if (record.episodes !== null) {
+          holdEpisodes(record.episodes.rows, record.episodes.taken);
+        }
+        holdSeasonPosters(record.seasonPosters);
       }
       setFoundVideos(record.foundVideos);
-      holdSeasonPosters(record.seasonPosters);
       setEditing(record.editing);
       setEditingSeries(record.editingSeries);
       setResolving(record.resolving);
@@ -503,7 +554,14 @@ export function useMovieForm(): UseMovieFormResult {
     return () => {
       current = false;
     };
-  }, [job, holdEpisodes, holdSeasonPosters, stepAway, openedOnNone]);
+  }, [
+    job,
+    holdEpisodes,
+    holdSeasonPosters,
+    restoreSeasonPosters,
+    stepAway,
+    openedOnNone,
+  ]);
 
   const setTitle = useCallback((title: string) => {
     setValues((current) => ({ ...current, title }));
@@ -612,14 +670,12 @@ export function useMovieForm(): UseMovieFormResult {
   }, []);
 
   // The rows are held by a key of the form's own, handed out here and never
-  // reused. Two files can share a name, a name can be picked again after the
-  // wrong row was removed, and there is no subtitle id until the save lands —
-  // so a counter is the only thing on this screen that is reliably unique.
-  const nextKey = useRef(0);
-
+  // reused, not even by a form come back to. Two files can share a name, a name
+  // can be picked again after the wrong row was removed, and there is no
+  // subtitle id until the save lands, so a counter is the only thing on this
+  // screen that is reliably unique.
   const addSubtitle = useCallback((file: File) => {
-    nextKey.current += 1;
-    const key = `subtitle-${nextKey.current}`;
+    const key = nextRowKey('subtitle');
     setValues((current) => ({
       ...current,
       subtitles: [...current.subtitles, pickedSubtitle(key, file)],
@@ -666,7 +722,7 @@ export function useMovieForm(): UseMovieFormResult {
     refused: episodeRefused,
     checking: checkingEpisodes,
     forgetRefusal,
-  } = useEpisodesUnderFolder(takeEpisodes);
+  } = useEpisodesUnderFolder(takeEpisodes, held?.episodeRefused);
 
   const removeEpisode = useCallback(
     (key: string) => {
@@ -675,6 +731,29 @@ export function useMovieForm(): UseMovieFormResult {
     },
     [forgetRefusal, dropEpisode]
   );
+
+  // Kept as it changes, once the fields are the title's own: what is on screen
+  // when the maintainer leaves for Settings is what Back finds.
+  useEffect(() => {
+    if (!loading) {
+      keep({
+        values,
+        episodes,
+        seasonPosters: seasonPosterContents,
+        removedVideo: removedVideo.current,
+        videoRefused,
+        episodeRefused,
+      });
+    }
+  }, [
+    loading,
+    keep,
+    values,
+    episodes,
+    seasonPosterContents,
+    videoRefused,
+    episodeRefused,
+  ]);
 
   const toggleGenre = useCallback((name: string) => {
     setValues((current) => ({
@@ -820,6 +899,7 @@ export function useMovieForm(): UseMovieFormResult {
     episodeRefusals: episodeList.refusals,
     addEpisodeFiles,
     episodeRefused,
+    openSettings,
     saveRefusal,
     setSeason: episodeList.setSeason,
     setNumber: episodeList.setNumber,

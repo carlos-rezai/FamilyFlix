@@ -46,6 +46,8 @@ export interface MovieFormFilesProps {
   onRemoveVideo: () => void;
   /** The last video picked lies in no linked folder: draws the refusal. */
   videoRefused: boolean;
+  /** Reports the refusal's _Link a folder in Settings_. */
+  onOpenSettings: () => void;
   /**
    * A film Resolve's **Found files**' videos, one slot each in name order: two
    * or more draw the **Found-file choice** in place of the video slot.
@@ -104,6 +106,7 @@ export function MovieFormFiles({
   onPickVideo,
   onRemoveVideo,
   videoRefused,
+  onOpenSettings,
   foundVideos = [],
   onChooseVideo,
   poster,
@@ -138,7 +141,7 @@ export function MovieFormFiles({
           onRemove={videoPicks ? onRemoveVideo : undefined}
         />
       )}
-      {videoRefused && <VideoRefusal />}
+      {videoRefused && <VideoRefusal onOpenSettings={onOpenSettings} />}
       <FileField
         label={POSTER_LABEL}
         chooseLabel={POSTER_CHOOSE}

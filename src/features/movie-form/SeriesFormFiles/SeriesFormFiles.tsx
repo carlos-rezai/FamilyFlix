@@ -98,6 +98,8 @@ export interface SeriesFormFilesProps {
   videoPicks: boolean;
   /** The last pick held a video in no linked folder: draws the refusal. */
   episodeRefused: boolean;
+  /** Reports the refusal's _Link a folder in Settings_. */
+  onOpenSettings: () => void;
   /** Reports every video picked in one dialog of _＋ Add episode files_. */
   onAddEpisodeFiles: (files: File[]) => void;
   onSeasonChange: (key: string, season: string) => void;
@@ -146,6 +148,7 @@ export function SeriesFormFiles({
   refusals,
   videoPicks,
   episodeRefused,
+  onOpenSettings,
   onAddEpisodeFiles,
   onSeasonChange,
   onNumberChange,
@@ -265,7 +268,7 @@ export function SeriesFormFiles({
               onPickFiles={onAddEpisodeFiles}
             />
           )}
-          {episodeRefused && <VideoRefusal />}
+          {episodeRefused && <VideoRefusal onOpenSettings={onOpenSettings} />}
         </EpisodeRows>
       </Episodes>
     </Card>

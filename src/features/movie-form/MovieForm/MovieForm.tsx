@@ -109,7 +109,8 @@ const ALSO_MATCHED_LEAD = ', also matched: ';
  * **Cancel and the back pill are one behaviour, not two** — both are the hook's
  * exits, so there are not two ways out of this screen that could drift apart,
  * and neither writes anything: a maintainer who leaves a half-filled form
- * leaves with it. The **Import context** is where they part: _Skip this one_
+ * leaves with it. Only the way to Settings, off a refused video, keeps it, in
+ * the **Form memory**. The **Import context** is where they part: _Skip this one_
  * dismisses the problem on its way to the review, and Back dismisses nothing.
  */
 export function MovieForm() {
@@ -145,6 +146,7 @@ export function MovieForm() {
     videoPicks,
     videoRefused,
     episodeRefused,
+    openSettings,
     saveRefusal,
     setSeason,
     setNumber,
@@ -302,6 +304,7 @@ export function MovieForm() {
             refusals={episodeRefusals}
             videoPicks={videoPicks}
             episodeRefused={episodeRefused}
+            onOpenSettings={openSettings}
             onAddEpisodeFiles={addEpisodeFiles}
             onSeasonChange={setSeason}
             onNumberChange={setNumber}
@@ -321,6 +324,7 @@ export function MovieForm() {
             onPickVideo={pickVideo}
             onRemoveVideo={removeVideo}
             videoRefused={videoRefused}
+            onOpenSettings={openSettings}
             foundVideos={foundVideos}
             onChooseVideo={chooseVideo}
             poster={values.poster}
@@ -357,7 +361,7 @@ export function MovieForm() {
           onClick={cancel}
         />
       </Actions>
-      {/* A save the route refused in a sentence: a held video, or a Resolve. */}
+      {/* A save the route refused in a sentence. */}
       {saveRefusal !== null && <Refusal role="alert">{saveRefusal}</Refusal>}
     </>
   );

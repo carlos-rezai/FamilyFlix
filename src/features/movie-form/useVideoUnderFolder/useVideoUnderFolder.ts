@@ -36,9 +36,15 @@ const NO_PICK: PickAnswer = {
  * Whether the video picked on a film's form can be taken: under a listed
  * **Library folder** it is, as its path; under none it is refused. A browser
  * has no path to read and draws no picker, so there it answers nothing.
+ * `wasRefused` opens on a refusal the **Form memory** brought back.
  */
-export function useVideoUnderFolder(): UseVideoUnderFolderResult {
-  const [answer, setAnswer] = useState<PickAnswer>(NO_PICK);
+export function useVideoUnderFolder(
+  wasRefused = false
+): UseVideoUnderFolderResult {
+  const [answer, setAnswer] = useState<PickAnswer>({
+    ...NO_PICK,
+    refused: wasRefused,
+  });
   // Counts the picks, so an answer that lands after a later pick, or after the
   // slot was emptied, changes nothing.
   const videoPick = useRef(0);

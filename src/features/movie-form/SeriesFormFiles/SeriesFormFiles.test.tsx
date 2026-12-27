@@ -47,6 +47,7 @@ function renderFiles(poster: MovieFormFile | null = null) {
         refusals={{}}
         videoPicks
         episodeRefused={false}
+        onOpenSettings={vi.fn()}
         onAddEpisodeFiles={vi.fn()}
         onSeasonChange={vi.fn()}
         onNumberChange={vi.fn()}
@@ -144,6 +145,7 @@ describe('SeriesFormFiles — the Season posters list', () => {
           refusals={{}}
           videoPicks
           episodeRefused={false}
+          onOpenSettings={vi.fn()}
           onAddEpisodeFiles={vi.fn()}
           onSeasonChange={vi.fn()}
           onNumberChange={vi.fn()}
@@ -259,6 +261,7 @@ describe('SeriesFormFiles — the add buttons’ labels', () => {
           refusals={{}}
           videoPicks
           episodeRefused={false}
+          onOpenSettings={vi.fn()}
           onAddEpisodeFiles={vi.fn()}
           onSeasonChange={vi.fn()}
           onNumberChange={vi.fn()}
