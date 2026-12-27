@@ -1,7 +1,7 @@
 // @vitest-environment node
 //
 // 44 — Episode stills, Phase 1 (issue #382): the **Still source** through the
-// series form's two saves, `POST /api/series` and `PATCH /api/series/:id`.
+// series form's save of an edit, `PATCH /api/series/:id`.
 //
 // A freshly picked still is `'picked'`; a held still sent back unchanged keeps
 // the source it had — a held `'frame'` included; a removed still clears its
@@ -136,11 +136,6 @@ function stillsOf(
   }
 }
 
-const videoPart = (filename: string): File =>
-  new File([new Uint8Array(Buffer.from('video bytes'))], filename, {
-    type: 'video/mp4',
-  });
-
 const stillPart = (filename = 'frame.jpg'): File =>
   new File([new Uint8Array(Buffer.from('image bytes'))], filename, {
     type: 'image/jpeg',
@@ -148,16 +143,8 @@ const stillPart = (filename = 'frame.jpg'): File =>
 
 type Part = [name: string, value: string | File];
 
-function send(
-  method: 'POST' | 'PATCH',
-  url: string,
-  parts: Part[]
-): Promise<Response> {
+function send(method: 'PATCH', url: string, parts: Part[]): Promise<Response> {
   const body = new FormData();
-  // An add's **Import mode** travels first (issue #418).
-  if (method === 'POST') {
-    body.append('mode', 'copy');
-  }
   for (const [name, value] of parts) {
     body.append(name, value);
   }
@@ -202,26 +189,6 @@ const patchSeries = (baseUrl: string, id: string, parts: Part[]) =>
   send('PATCH', `${baseUrl}/api/series/${encodeURIComponent(id)}`, parts);
 
 describe('the series form writes the Still source', () => {
-  it('stores a still picked on POST /api/series with source picked', async () => {
-    const { baseUrl, dbPath } = freshApi();
-
-    const response = await send('POST', `${baseUrl}/api/series`, [
-      ...FIELDS,
-      ['episode', JSON.stringify({ season: 1, number: 1, title: 'Pilot' })],
-      ['episodeVideo', videoPart('S01E01.mp4')],
-      ['episodeStill', stillPart()],
-    ]);
-
-    expect(response.status).toBe(201);
-    const series = (await response.json()) as Series;
-    expect(stillsOf(dbPath, series.id)).toEqual([
-      {
-        still_path: expect.stringMatching(/S01E01-still\.jpg$/),
-        still_source: 'picked',
-      },
-    ]);
-  });
-
   it('stores a still picked on PATCH /api/series/:id with source picked, over a held TMDB one', async () => {
     const { media, storage, baseUrl, dbPath } = freshApi();
     const series = await addHarbor({ storage, media });

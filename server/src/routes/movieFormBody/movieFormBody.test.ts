@@ -2,7 +2,7 @@
 //
 // 11 — Movie form refactor (issue #109), Group 3: the shared body read.
 //
-// The field half of a **Movie form** body — everything `POST /api/movies` and
+// The field half of a **Movie form** body — everything the film Resolve and
 // `PATCH /api/movies/:id` agreed about, which was 530 lines of agreement buried
 // in two 260-line handlers.
 //

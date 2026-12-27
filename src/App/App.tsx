@@ -9,7 +9,7 @@ import SeriesPage from '@/pages/SeriesPage/SeriesPage';
 import SeasonPage from '@/pages/SeasonPage/SeasonPage';
 import PlaylistPage from '@/pages/PlaylistPage/PlaylistPage';
 import PlayerPage from '@/pages/PlayerPage/PlayerPage';
-import AddMoviePage from '@/pages/AddMoviePage/AddMoviePage';
+import EditTitlePage from '@/pages/EditTitlePage/EditTitlePage';
 import GenrePage from '@/pages/GenrePage/GenrePage';
 import SettingsPage from '@/pages/SettingsPage/SettingsPage';
 import CodecsPage from '@/pages/CodecsPage/CodecsPage';
@@ -38,7 +38,7 @@ import { SoftwareUpdateNotice } from '@/features/software-update/SoftwareUpdateN
  * Every route a real screen: the browse home at `/`, the movie page at
  * `/movie/:id` and the genre page at `/genre/:name` (the home's two
  * destinations), the player at `/movie/:id/play` (and on an episode at
- * `/episode/:id/play`), the movie form at `/add` (with `?movie=<id>` to edit),
+ * `/episode/:id/play`), the movie form at `/edit` (its two edits and two Resolves),
  * the series page at `/series/:id` and the season page at
  * `/series/:id/season/:n`, the **Playlist page** at `/playlist/:id`, the
  * Settings hub at `/settings` and the **Codecs page** at `/settings/codecs`,
@@ -78,7 +78,7 @@ export default function App() {
                     element={<SeasonPage />}
                   />
                   <Route path="/playlist/:id" element={<PlaylistPage />} />
-                  <Route path="/add" element={<AddMoviePage />} />
+                  <Route path="/edit" element={<EditTitlePage />} />
                   <Route path="/genre/:name" element={<GenrePage />} />
                   <Route
                     path="/genre-less"

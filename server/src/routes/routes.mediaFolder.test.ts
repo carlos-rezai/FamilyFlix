@@ -2,11 +2,9 @@
 //
 // 41 — Link or copy, Slice 2: "the recorded folder" (issue #341).
 //
-// The routes over the recorded **Media folder**: every title the Movie form and
-// a series add insert records its `media_folder` — read back through
-// `storage.mediaFolderOf(kind, id)`, never on the wire — and a **Delete**
-// removes that recorded folder through `Media.removeTitleFolder`, rather than
-// a folder it reads off the title's video.
+// The routes over the recorded **Media folder**: it is never on the wire, and a
+// **Delete** removes that recorded folder through `Media.removeTitleFolder`,
+// rather than a folder it reads off the title's video.
 //
 // The Delete tests store the video in a different managed folder from the
 // recorded one on purpose: the two agree for every title this slice adds, so
@@ -15,10 +13,10 @@
 // sandboxed media root.
 
 import express from 'express';
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { join, posix } from 'node:path';
+import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -29,7 +27,6 @@ import { createSqliteStorage, type LibraryStorage } from '../library';
 import { createMedia, type Media } from '../media/createMedia/createMedia';
 import { unfittedArt } from '../test-support/unfittedArt/unfittedArt';
 import { createPlayback } from '../playback/createPlayback/createPlayback';
-import { FIXTURE_VIDEO } from '../test-support/fixtureVideo/fixtureVideo';
 import { copiedFilm } from '../test-support/copiedTitle/copiedTitle';
 import { fixedSlot } from '../test-support/fixedSlot/fixedSlot';
 import { offlineTmdb } from '../test-support/offlineTmdb/offlineTmdb';
@@ -40,7 +37,7 @@ import { idleClipSweep } from '../test-support/idleClipSweep/idleClipSweep';
 import { idleRelocate } from '../test-support/idleRelocate/idleRelocate';
 import { idleLibrarySheet } from '../test-support/idleLibrarySheet/idleLibrarySheet';
 import { idleSync } from '../test-support/idleSync/idleSync';
-import type { Movie, Series } from '@/types';
+import type { Movie } from '@/types';
 import { createLayoutFill } from '../import-export/createLayoutFill/createLayoutFill';
 
 const storages: LibraryStorage[] = [];
@@ -115,43 +112,9 @@ function freshApi(): {
   return { storage, baseUrl: `http://127.0.0.1:${port}`, media, mediaDomain };
 }
 
-type Part = [name: string, value: string | File];
-
-const video = (filename: string): File =>
-  new File([new Uint8Array(readFileSync(FIXTURE_VIDEO))], filename, {
-    type: 'video/mp4',
-  });
-
-function post(baseUrl: string, path: string, parts: Part[]) {
-  const body = new FormData();
-  // An add's **Import mode** travels first (issues #418, #419).
-  body.append('mode', 'copy');
-  for (const [name, value] of parts) {
-    body.append(name, value);
-  }
-  return fetch(`${baseUrl}${path}`, { method: 'POST', body });
-}
-
 const bytes = (text: string) => Readable.from([Buffer.from(text)]);
 
-describe('the Movie form and a series add record the Media folder', () => {
-  it('records a film added by the form in the Movie folder its files went to', async () => {
-    const { storage, baseUrl, media } = freshApi();
-
-    const response = await post(baseUrl, '/api/movies', [
-      ['title', 'The Lantern Keeper'],
-      ['year', '2019'],
-      ['video', video('lantern.mp4')],
-    ]);
-
-    expect(response.status).toBe(201);
-    const movie = (await response.json()) as Movie;
-    const folder = storage.mediaFolderOf('movie', movie.id);
-    expect(folder).toBe('the-lantern-keeper-2019');
-    expect(posix.dirname(movie.videoPath)).toBe(folder);
-    expect(existsSync(join(media, 'the-lantern-keeper-2019'))).toBe(true);
-  });
-
+describe('the Media folder on the wire', () => {
   it('never puts the Media folder on the wire', async () => {
     const { storage, baseUrl, media } = freshApi();
 
@@ -174,33 +137,6 @@ describe('the Movie form and a series add record the Media folder', () => {
     expect(response.status).toBe(200);
     expect(movie).not.toHaveProperty('mediaFolder');
     expect(await read.json()).not.toHaveProperty('mediaFolder');
-  });
-
-  it('records a series add in the Series folder its episodes went to', async () => {
-    const { storage, baseUrl, media } = freshApi();
-
-    const response = await post(baseUrl, '/api/series', [
-      ['title', 'Harbor and Vine'],
-      ['year', '2019'],
-      [
-        'episode',
-        JSON.stringify({
-          season: 1,
-          number: 1,
-          title: 'Pilot',
-          subtitleLanguages: [],
-        }),
-      ],
-      ['episodeVideo', video('S01E01.mp4')],
-    ]);
-
-    expect(response.status).toBe(201);
-    const series = (await response.json()) as Series;
-    const [episode] = storage.listEpisodes(series.id);
-    const folder = storage.mediaFolderOf('series', series.id);
-    expect(folder).not.toBeNull();
-    expect(folder).toBe(posix.dirname(posix.dirname(episode?.videoPath ?? '')));
-    expect(existsSync(join(media, folder ?? ''))).toBe(true);
   });
 });
 

@@ -1,13 +1,5 @@
-import {
-  EnrichCheckCard,
-  ImportModeChoice,
-  PageHeader,
-  PillTabs,
-  RatingPicker,
-} from '@/components';
-import { useKeyStored } from '@/hooks/useKeyStored/useKeyStored';
+import { PageHeader, RatingPicker } from '@/components';
 import { Button, Textarea, TextField } from '@/primitives';
-import type { FormKind } from '@/types';
 import { GenrePicker } from '../GenrePicker/GenrePicker';
 import { LoadingForm } from '../LoadingForm/LoadingForm';
 import { MovieFormFiles } from '../MovieFormFiles/MovieFormFiles';
@@ -29,8 +21,6 @@ import {
   FieldHint,
   UnderCaption,
   Actions,
-  EnrichSlot,
-  ModeSlot,
   Refusal,
 } from './MovieForm.styles';
 
@@ -42,32 +32,21 @@ import {
 const FIELD_BOX = { height: 48, rounded: false } as const;
 
 /**
- * What the screen calls itself, and what Save says on it, on two independent
- * axes. The **heading** is the job's on an amendment — a movie the library
- * already holds, whether opened from its page or from the review's soft
- * `missing-meta` row — which is "Edit details"; on an add it is the kind's, in
- * `WORDING`. The **Save pair** is the context's first: in **Import context** it
- * says what it does to the run, and outside it the job's own, plus what each
- * says while the write is in flight.
- *
- * The whole of what the maintainer sees of the difference between the jobs
- * and the contexts is here: one URL, one component, and a heading and a
- * button that say which is in front of them.
+ * What the screen calls itself, and what Save says on it. The **heading** is
+ * _Edit details_ over a title the library already holds, whether opened from
+ * its page or from the review's soft `missing-meta` row; over a title a
+ * Resolve is about to write it is the kind's, in `WORDING`. The **Save pair**
+ * says what it does to the review on a Resolve, and _Save changes_ on an edit,
+ * plus what each says while the write is in flight.
  */
 const HEADING = {
   edit: 'Edit details',
 } as const;
 
-/** The **Kind tabs**: what a plain add can be adding, in the order drawn. */
-const KIND_OPTIONS: readonly { value: FormKind; label: string }[] = [
-  { value: 'movie', label: 'Movie' },
-  { value: 'series', label: 'Series' },
-];
-
 /**
- * What the form says that is the kind's own — the heading on an add, with or
- * without the import's head start, the lede's opening sentence, the
- * placeholders and the credit field. Everything else is one record both kinds
+ * What the form says that is the kind's own: the heading on a Resolve of a
+ * title not yet held, the lede's opening sentence, the placeholders and the
+ * credit field. Everything else is one record both kinds
  * draw, and both ledes end on _Library folders_.
  */
 const WORDING = {
@@ -92,14 +71,9 @@ const WORDING = {
 } as const;
 
 const SAVE = {
-  add: { save: 'Add to library', saving: 'Adding…' },
   edit: { save: 'Save changes', saving: 'Saving…' },
   import: { save: 'Save & continue', saving: 'Saving…' },
 } as const;
-
-/** The `EnrichCheckCard`'s keyed hint on a plain add — the form's own. */
-const ENRICH_HINT =
-  'Runs straight after the save, over this title. Needs the internet.';
 
 /** The other way out, and the one the gate never closes. */
 const CANCEL_LABEL = 'Cancel';
@@ -117,22 +91,16 @@ const RESOLVING_LEAD = 'Resolving import';
 const ALSO_MATCHED_LEAD = ', also matched: ';
 
 /**
- * The **Movie form** — `feat.MovieForm.dc.html`, and the only screen in the app
- * that writes a whole record.
+ * The **Movie form** (`feat.MovieForm.dc.html`), the only screen in the app
+ * that writes a whole record by hand.
  *
- * **One screen, three jobs.** With no `?movie=` it creates a record; with one it
- * amends the record that id names; with `?problem=` it resolves a flagged row
- * of the **Current run** — the **Import context**, under the accent banner the
- * prototype draws above the heading. There is no second component and no
- * `/edit` route: what changes between the contexts is the banner, the heading,
- * the two buttons' labels and where a finished save lands, and all but the
- * last of those are the whole of what is decided here.
- *
- * **A plain add has two Form kinds**, a movie or a series, chosen on the
- * **Kind tabs** in the header row and drawn only there: beside an edit or a
- * Resolve there is no kind to switch. The kind picks the heading on an add,
- * the words in `WORDING` and which Files card is drawn; the fields above the
- * card are one record both kinds share.
+ * **One screen, four jobs**: an edit of a film or a show, and a **Resolve** of
+ * either, over a flagged row of the **Last sync**, under the accent banner the
+ * prototype draws above the heading. What changes between them is the banner,
+ * the heading, the two buttons' labels and where a finished save lands, and
+ * all but the last of those are the whole of what is decided here. The kind
+ * picks the words in `WORDING` and which Files card is drawn; the fields above
+ * the card are one record both kinds share.
  *
  * It renders the form and nothing else — the sheet it sits on is
  * `MaintainerLayout`'s, composed by the page — and what may be typed, what is
@@ -150,15 +118,6 @@ export function MovieForm() {
   const {
     loading,
     kind,
-    showKindTabs,
-    setKind,
-    showEnrich,
-    enrich,
-    toggleEnrich,
-    showImportMode,
-    importMode,
-    setImportMode,
-    linkDisabled,
     values,
     setTitle,
     setYear,
@@ -184,13 +143,7 @@ export function MovieForm() {
     episodes,
     episodeRefusals,
     addEpisodeFiles,
-    addShowFolder,
-    showFolder,
-    removeShowFolder,
-    showFolderRefusal,
-    readingShowFolder,
     saveRefusal,
-    straySubtitles,
     setSeason,
     setNumber,
     setEpisodeTitle,
@@ -209,14 +162,14 @@ export function MovieForm() {
     back,
     cancel,
   } = useMovieForm();
-  const keySet = useKeyStored();
 
   const wording = WORDING[kind];
   const heading = editing ? HEADING.edit : wording.heading;
-  const copy = SAVE[resolving !== null ? 'import' : editing ? 'edit' : 'add'];
+  const copy = SAVE[resolving !== null ? 'import' : 'edit'];
 
   // The **Form skeleton** while the job's record reads: no heading, no field
-  // and no save until it lands, so nothing is typed over or added twice.
+  // and no save until it lands, so nothing is typed over. A record that is
+  // gone keeps it while the form leaves.
   if (loading) {
     return <LoadingForm kind={kind} />;
   }
@@ -239,16 +192,6 @@ export function MovieForm() {
       <PageHeader
         onBack={back}
         heading={heading}
-        end={
-          showKindTabs ? (
-            <PillTabs
-              label="Kind"
-              options={KIND_OPTIONS}
-              value={kind}
-              onChange={setKind}
-            />
-          ) : undefined
-        }
         lede={
           <>
             {wording.lede} To add many at once, use{' '}
@@ -365,11 +308,6 @@ export function MovieForm() {
             episodes={episodes}
             refusals={episodeRefusals}
             onAddEpisodeFiles={addEpisodeFiles}
-            onAddShowFolder={addShowFolder}
-            readingShowFolder={readingShowFolder}
-            showFolder={showFolder}
-            onRemoveShowFolder={removeShowFolder}
-            straySubtitles={straySubtitles}
             onSeasonChange={setSeason}
             onNumberChange={setNumber}
             onEpisodeTitleChange={setEpisodeTitle}
@@ -402,31 +340,6 @@ export function MovieForm() {
         )}
       </Fields>
 
-      {/* The **Import mode**: a plain add in the shell alone, under
-        the Files card and before the TMDB check. */}
-      {showImportMode && (
-        <ModeSlot>
-          <ImportModeChoice
-            mode={importMode}
-            onChange={setImportMode}
-            linkDisabled={linkDisabled}
-          />
-        </ModeSlot>
-      )}
-
-      {/* **Add and sync**: a plain add of either kind alone, between the Files
-        card and the actions. */}
-      {showEnrich && (
-        <EnrichSlot>
-          <EnrichCheckCard
-            checked={enrich}
-            keySet={keySet}
-            keyedHint={ENRICH_HINT}
-            onToggle={toggleEnrich}
-          />
-        </EnrichSlot>
-      )}
-
       <Actions>
         {/* Busy on the **Loader timing**: locked from the first press, so an
           impatient second press writes no second row, and reading its _-ing_
@@ -447,11 +360,6 @@ export function MovieForm() {
           onClick={cancel}
         />
       </Actions>
-      {/* A refused **Show folder pick**, under the buttons, where the
-        form's other refusals read. */}
-      {kind === 'series' && showFolderRefusal !== null && (
-        <Refusal>{showFolderRefusal}</Refusal>
-      )}
       {/* A save the route refused in a sentence: a held video, or a Resolve. */}
       {saveRefusal !== null && <Refusal role="alert">{saveRefusal}</Refusal>}
     </>

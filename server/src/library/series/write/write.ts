@@ -119,8 +119,8 @@ export interface SeriesUpdate {
 }
 
 /**
- * A still's **Still source** when the series form saves it: one picked there,
- * on an add or an edit; no still, no source — so one taken away clears it.
+ * A still's **Still source** when the series form saves it: one picked there;
+ * no still, no source — so one taken away clears it.
  */
 const pickedSource = (
   stillPath: string | null | undefined

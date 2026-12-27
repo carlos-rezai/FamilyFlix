@@ -158,17 +158,6 @@ describe('MovieForm: the Form skeleton', () => {
     );
   });
 
-  describe('a plain add never draws it', () => {
-    it('a plain add opens on the form, with no skeleton', async () => {
-      await renderAt('/add');
-
-      expect(skeleton('Loading movie')).toBeNull();
-      expect(skeleton('Loading series')).toBeNull();
-      expect(screen.getByRole('heading', { name: 'Add a movie' })).toBeTruthy();
-      expect(textboxes().length).toBeGreaterThan(0);
-    });
-  });
-
   describe('the skeleton is announced once, by its kind', () => {
     it('an edit announces one status, Loading movie, and no series', async () => {
       await renderAt('/edit?movie=m1');

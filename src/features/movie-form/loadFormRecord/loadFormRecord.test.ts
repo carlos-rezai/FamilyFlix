@@ -79,7 +79,7 @@ const load = (query: string) =>
   loadFormRecord(formJob(new URLSearchParams(query)));
 
 describe('loadFormRecord — one leaf per job', () => {
-  it('reads nothing for a plain add', async () => {
+  it('reads nothing with no job named', async () => {
     expect(await load('?kind=series')).toBeNull();
     expect(fetch).not.toHaveBeenCalled();
   });
@@ -167,6 +167,13 @@ describe('loadFormRecord — nothing to open on', () => {
     routes['/api/series/s1'] = () => serverErrorResponse();
 
     await expect(load('?series=s1')).resolves.toBeNull();
+  });
+
+  it('answers null for a movie that is gone, though the problem beside it stands', async () => {
+    routes['/api/sync/problems/p1'] = () =>
+      okResponse({ ...NO_VIDEO, kind: 'missing-meta' });
+
+    expect(await load('?movie=m9&problem=p1')).toBeNull();
   });
 
   it('keeps the edit standing when the problem beside it is gone', async () => {

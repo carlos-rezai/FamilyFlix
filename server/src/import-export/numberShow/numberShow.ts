@@ -5,7 +5,6 @@ import type {
   SeriesFolderScan,
   SubtitleFound,
 } from '../../media/readTitleFolder/readTitleFolder';
-import { seasonNumberOf } from '../../media/seasonNumberOf/seasonNumberOf';
 
 /** One episode video of a show, numbered. */
 export interface ShowEpisode {
@@ -60,13 +59,6 @@ export type NumberableSeries = Omit<
 >;
 
 /**
- * The **Show folder** a folder of episode videos belongs to: a **Season
- * folder**'s parent, else the folder itself.
- */
-export const showFolderOf = (dir: string): string =>
-  seasonNumberOf(basename(dir)) === null ? dir : dirname(dir);
-
-/**
  * Number one series' **Season folders** as they stand. An episode's season is
  * its folder's, which wins over the tag's; its number and title come off the
  * **Episode tag** (a multi-episode file's first number), or the **Episode
@@ -76,8 +68,7 @@ export const showFolderOf = (dir: string): string =>
  * numbers, or a second one claiming a number already taken, is **Unplaced**.
  * The series' **Poster**, **Backdrop** and each **Season poster** travel
  * with it. The one numberer of a show: a **Folder scan** numbers each series'
- * Title folder by it, and a **Show folder read** numbers a picked folder by
- * it too, so the form and the scan never number a show apart.
+ * Title folder by it.
  */
 export function numberShow(series: NumberableSeries): ShowScan {
   const seasons = [...series.seasons].sort((a, b) => a.number - b.number);

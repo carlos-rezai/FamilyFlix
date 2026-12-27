@@ -36,18 +36,21 @@ function isFirstEntry(key: string): boolean {
  * than replaced, so the screen it lands on has history behind it and its own
  * Back is not a dead button in turn.
  *
+ * `replace` puts the fallback in the screen's own place instead: for a screen
+ * that leaves by itself, which its landing's Back must never step onto again.
+ *
  * A global hook rather than a feature module: `GenreLayout`'s Back pill and
  * `MoviePage`'s both call it, and the rule must not exist twice.
  */
-export function useGoBack(fallback = '/') {
+export function useGoBack(fallback = '/', { replace = false } = {}) {
   const navigate = useNavigate();
   const { key } = useLocation();
 
   return useCallback(() => {
     if (isFirstEntry(key)) {
-      navigate(fallback);
+      navigate(fallback, { replace });
       return;
     }
     navigate(-1);
-  }, [fallback, key, navigate]);
+  }, [fallback, key, navigate, replace]);
 }

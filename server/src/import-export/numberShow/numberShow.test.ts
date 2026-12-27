@@ -21,7 +21,7 @@
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-import { numberShow, showFolderOf } from './numberShow';
+import { numberShow } from './numberShow';
 import { detectSubtitleLanguage } from '../../media/detectSubtitleLanguage/detectSubtitleLanguage';
 import type {
   SeasonFolderScan,
@@ -456,19 +456,4 @@ describe('numberShow: the series carries its art', () => {
     );
     expect(show.unplaced).toEqual([first.videos[1]]);
   });
-});
-
-describe('showFolderOf', () => {
-  it('answers a Season folder’s parent, the Title folder', () => {
-    expect(showFolderOf(join(SHOW_DIR, 'Season 01'))).toBe(SHOW_DIR);
-  });
-
-  it.each([['Seizoen 1'], ['S01'], ['Specials']])(
-    'answers a folder named %s itself, no Season folder',
-    (name) => {
-      const dir = join(SHOW_DIR, name);
-
-      expect(showFolderOf(dir)).toBe(dir);
-    }
-  );
 });

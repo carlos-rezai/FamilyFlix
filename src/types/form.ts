@@ -67,8 +67,8 @@ export interface MovieFormValues {
   rating: number | null;
   /**
    * The film itself, or `null` for an empty **File slot** — which is what the
-   * **Add context** opens on, and the half of the **Save gate** a title cannot
-   * satisfy on its own.
+   * Resolve of a row with no folder opens on, and the half of the **Save gate**
+   * a title cannot satisfy on its own.
    *
    * `video_path` is `NOT NULL`: a row with nothing behind it is not one this
    * screen writes.
@@ -79,10 +79,6 @@ export interface MovieFormValues {
    * empty one is a complete answer. `poster_path` is nullable, a film the
    * maintainer has no artwork to hand for still belongs in the library, and its
    * card draws the gradient `gradientFromId` already gives it.
-   *
-   * On a shell add a **Film folder read** or a **Show folder pick** offers
-   * its **Folder art** here as a **Found file**, filling an empty slot or one
-   * still holding an earlier pick's; a file picked by hand stays.
    */
   poster: MovieFormFile | null;
   /**
@@ -104,9 +100,6 @@ export interface MovieFormValues {
    * value here that is a list of files rather than a slot, and a complete
    * answer when it is empty: a film in the family's own language needs no
    * track.
-   *
-   * A movie add's **Film folder read** adds one found row per track of the
-   * video's folder, after the rows added by hand; its ✕ takes them back.
    */
   subtitles: MovieFormSubtitle[];
 }
@@ -169,83 +162,5 @@ export interface SeasonPosterSlot {
   held: boolean;
 }
 
-/** The **Form kind**: what a plain add is adding. */
+/** The **Form kind**: whether the form is over a film or a show. */
 export type FormKind = 'movie' | 'series';
-
-/**
- * The **Show folder read**: what `GET /api/show-folder` answers for a folder
- * picked on the series add — its **Folder key**, its numbered episodes in
- * season, then episode order, each with its tracks and its **Still**, its
- * **Unplaced** videos, how many subtitles matched no episode, and its
- * **Folder art**: the show's Poster and Backdrop and each **Season poster**.
- */
-export interface ShowFolderRead {
-  /** The Show folder, absolute. */
-  path: string;
-  /** The title its **Folder key** spells: the folder's name, `(Year)` off. */
-  title: string;
-  /** The year its Folder key spells, or `null` for a name without one. */
-  year: number | null;
-  /** The listed Library folder it lies under — Link is possible — or `null`. */
-  libraryFolderId: string | null;
-  /** The held series whose Show folder this is, or `null`. */
-  heldSeriesId: string | null;
-  episodes: ShowFolderEpisode[];
-  /** Videos no rule numbered, in scan order. */
-  unplaced: ShowFolderVideo[];
-  /** Subtitles that matched no episode's stem. */
-  straySubtitles: number;
-  /** The Show folder's **Poster**, absolute, or `null` for none. */
-  poster: string | null;
-  /** The Show folder's **Backdrop**, absolute, or `null` for none. */
-  backdrop: string | null;
-  /**
-   * Each **Season poster** the read found, absolute: only seasons holding
-   * one, in number order.
-   */
-  seasonPosters: { season: number; path: string }[];
-}
-
-/**
- * The **Film folder read**: what `GET /api/film-folder` answers for a video
- * picked on the movie add, its film's **Poster** and **Backdrop**, absolute,
- * `null` for none, and its tracks, absolute, each with its language. All
- * empty when the video's folder reads as no film holding it.
- */
-export interface FilmFolderRead {
-  poster: string | null;
-  backdrop: string | null;
-  subtitles: { path: string; language: string }[];
-}
-
-/**
- * A **Show folder pick**'s **Folder art**: the show's **Poster** and
- * **Backdrop** the read found, absolute, `null` for none, and each **Season
- * poster** it found, absolute, by season.
- */
-export interface FolderArt {
-  poster: string | null;
-  backdrop: string | null;
-  seasonPosters: Readonly<Record<number, string>>;
-}
-
-/** One video of a {@link ShowFolderRead}, by the two paths it is read by. */
-export interface ShowFolderVideo {
-  /** Absolute. */
-  video: string;
-  /** The video's path inside the Show folder, forward slashes. */
-  relativePath: string;
-}
-
-/** One numbered episode of a {@link ShowFolderRead}, its paths absolute. */
-export interface ShowFolderEpisode {
-  season: number;
-  number: number;
-  title: string | null;
-  video: string;
-  /** The video's path inside the Show folder, forward slashes. */
-  relativePath: string;
-  subtitles: { path: string; language: string }[];
-  /** Its **Still**, absolute, or `null` for none. */
-  still: string | null;
-}

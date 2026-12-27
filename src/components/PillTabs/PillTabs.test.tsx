@@ -12,8 +12,7 @@ import {
 /**
  * 29 — Add a series, Phase 2 (issue #262): the **Pill tabs**.
  *
- * The molecule both tab sets are drawn with — the **Library tabs** in the
- * browse header and the **Kind tabs** on the **Movie form**. Extracted from
+ * The molecule the **Library tabs** in the browse header are drawn with. Extracted from
  * `LibraryTabs`' own track, drawn exactly as it was: two or more `aria-pressed`
  * **Controls** in a labelled `group` on the prototype's pill track.
  * Presentational — it knows no URL; the caller decides what a press writes.

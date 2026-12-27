@@ -17,7 +17,7 @@ import type { OnFilePart } from '../readBody/readBody';
  * disagree about, and the only thing about a file part they disagree about at
  * all.
  *
- * An add reserves one from whatever the body has said so far; an edit opens the
+ * A Resolve reserves one from whatever the body has said so far; an edit opens the
  * movie's own and only reserves when there is no film behind the row to name
  * one. Both are answered the moment there are bytes that need somewhere to go,
  * which is why `before` is handed over: `busboy` will not reach the fields
@@ -75,8 +75,8 @@ export interface Uploads {
 }
 
 /**
- * The file half of a **Movie form** body, which the add and the edit read
- * identically.
+ * The file half of a **Movie form** body, which the edit and the film Resolve
+ * read identically.
  *
  * Both dispatch three ways, both drain a part they do not know about rather
  * than refusing over it, both re-check what a poster and a subtitle may be
@@ -155,7 +155,7 @@ export function collectUploads(
 
 /**
  * The fields of a **Movie form** body, coerced into the shapes the two writes
- * take — the add spreading the optional ones away and the edit sending `null`
+ * take — the Resolve spreading the optional ones away and the edit sending `null`
  * in their place, which is the one thing they still disagree about after this.
  *
  * `synopsis` rather than `description`: the part is named after the caption the
@@ -213,7 +213,7 @@ export type MovieFormRead =
 /**
  * Read the fields of a **Movie form** body, having already read its parts.
  *
- * The whole of what the add and the edit agree about, in the order they agreed
+ * The whole of what the two saves agree about, in the order they agreed
  * about it — and the order is load-bearing. **A missing title is refused before
  * a rejected file**, so a body that is wrong in two ways gets the same sentence
  * whichever save it was sent to.

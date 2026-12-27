@@ -1,11 +1,10 @@
 // @vitest-environment node
 //
-// 59, Rebuild whole, Phase 10 (issue #557): one reader of a show, and hollow
-// shows.
+// 59, Rebuild whole, Phase 10 (issue #557): a show's **Season folders**, and
+// hollow shows.
 //
-// `readSeasonFolders(dir)` reads a folder's **Season folders**, and nothing
-// else in it, in number order: the one reader shared by `readTitleFolder` and
-// `readShowFolder`. A **Title folder** whose Season folders all hold no video
+// `readTitleFolder(dir)` reads a show's **Season folders** in number order, and
+// no other folder in it. A **Title folder** whose Season folders all hold no video
 // is left out as `empty`, the reason its **Layout warning** words.
 //
 // Against real folders under `sandboxRoot`.
@@ -14,7 +13,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-import { readSeasonFolders, readTitleFolder } from './readTitleFolder';
+import { readTitleFolder } from './readTitleFolder';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
 
 /** A Title folder named `name` holding the files at the relative paths given. */
@@ -29,7 +28,7 @@ function titleFolder(name: string, files: string[]): string {
   return dir;
 }
 
-describe('readSeasonFolders', () => {
+describe('readTitleFolder: the Season folders', () => {
   it('answers a folder’s Season folders in number order, and nothing else in it', async () => {
     const dir = titleFolder('Severance (2022)', [
       'Season 10/Severance.S10E01.mkv',
@@ -39,10 +38,11 @@ describe('readSeasonFolders', () => {
       'Extras/making-of.mkv',
     ]);
 
-    const seasons = await readSeasonFolders(dir);
+    const show = await readTitleFolder(dir);
+    if (show.kind !== 'series') throw new Error(`Read as ${show.kind}`);
 
     expect(
-      seasons.map((season) => [season.number, season.dir, season.videos])
+      show.seasons.map((season) => [season.number, season.dir, season.videos])
     ).toEqual([
       [
         0,

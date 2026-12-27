@@ -34,16 +34,6 @@ import {
   type ResolveForm,
   type ReviewOutcome,
 } from '../import-export/createImporter/createImporter';
-import {
-  copyFoundEpisodes,
-  type CopiedEpisode,
-} from '../import-export/copyFoundEpisodes/copyFoundEpisodes';
-import {
-  copyFoundArt,
-  NO_COPIED_ART,
-  type CopiedArt,
-  type FoundArt,
-} from '../import-export/copyFoundArt/copyFoundArt';
 import type { LayoutFill } from '../import-export/createLayoutFill/createLayoutFill';
 import {
   runningWords,
@@ -53,17 +43,9 @@ import {
 } from '../sync/createSync/createSync';
 import type { Relocate } from '../import-export/createRelocate/createRelocate';
 import { exportSummary } from '../import-export/exportSummary/exportSummary';
-import {
-  placeFilmFolder,
-  type FilmSource,
-} from '../import-export/placeFilmFolder/placeFilmFolder';
 import { listedFolderOf } from '../import-export/listedFolderOf/listedFolderOf';
-import { leftOutEntries } from '../import-export/leftOutEntries/leftOutEntries';
 import { placeFoundVideo } from '../import-export/placeFoundVideo/placeFoundVideo';
-import { placeShowFolder } from '../import-export/placeShowFolder/placeShowFolder';
-import { foundPathRefusal } from './foundPathRefusal/foundPathRefusal';
 import { heldVideoRefusal } from './heldVideoRefusal/heldVideoRefusal';
-import type { ShowFolderRefusal } from '../import-export/readShowFolder/readShowFolder';
 import {
   writeExport,
   type ExportRefusal,
@@ -107,8 +89,6 @@ import {
   collectEpisodeUploads,
   readSeasonPosters,
   readSeriesEditFields,
-  readSeriesFields,
-  readFoundSeasonPosters,
   seasonPosterEdits,
   seasonPosterNamer,
   stillNamer,
@@ -119,7 +99,6 @@ import {
   seasonPosterBody,
   startEnrichmentBody,
 } from './enrichmentBody/enrichmentBody';
-import { addModeOf, placeAddVideos } from './addMode/addMode';
 import {
   pickFolderBody,
   problemIdsBody,
@@ -150,7 +129,6 @@ import {
   type RowView,
   type Movie,
   type MovieSort,
-  type NewEpisode,
   type NewSubtitle,
   type PlaylistItemsAnswer,
   type Series,
@@ -679,20 +657,6 @@ function resolveFileOf(
   return path === undefined || path === '' ? null : { found: path };
 }
 
-/**
- * An add's found **Poster** and **Backdrop**, either kind: the first one's
- * refusal as `foundPathRefusal` words it, or `null` to take them both.
- */
-function foundArtRefusal(art: FoundArt): string | null {
-  for (const path of [art.poster, art.backdrop]) {
-    const refused = path === null ? null : foundPathRefusal(path, 'image');
-    if (refused !== null) {
-      return refused;
-    }
-  }
-  return null;
-}
-
 /** What each refused TMDB key answers with. */
 const KEY_REFUSALS: Record<
   Exclude<SaveKeyOutcome['kind'], 'saved'>,
@@ -805,12 +769,6 @@ const FOLDER_REFUSALS: Record<
   },
 };
 
-/** How each refused **Show folder read** is answered: a `400`'s one sentence. */
-const SHOW_FOLDER_REFUSALS: Record<ShowFolderRefusal, string> = {
-  unreadable: 'That folder can’t be read.',
-  empty: 'There are no videos in that folder.',
-};
-
 /**
  * How each refused export destination or name is answered: a status, the
  * field the dialog draws it under, and its one sentence.
@@ -911,12 +869,12 @@ const RESET_REFUSALS: Record<
  * `enrichment` is the fifth domain, injected so no route learns there is a
  * TMDB: the key routes hand it what was pasted and map the value it answers.
  *
- * `layoutFill` is the **Layout fill** an add and an edit run after a save,
+ * `layoutFill` is the **Layout fill** an edit runs after a save,
  * injected so the router writes into a Library folder through the one the
  * Sync runs too, made by the composition root like every other writer.
  *
- * `frameFill` is the **Frame fill** a series add and edit start after the
- * Layout fill, and a **Series Resolve** after its save, none of them waiting
+ * `frameFill` is the **Frame fill** a series edit starts after the
+ * Layout fill, and a **Series Resolve** after its save, neither waiting
  * for it; injected so no route learns there is an FFmpeg behind a Frame
  * still.
  *
@@ -1245,263 +1203,7 @@ export function createApiRouter(
     }
   );
 
-  // The **Movie form**'s series save: the series fields, the poster and the
-  // backdrop, the Season posters, then each episode as an `episode` JSON field
-  // followed by its `episodeVideo` and its `episodeSubtitle` parts. The
-  // **Series folder** is reserved when the first file needs it, each video
-  // lands in its `season-NN/`, each runtime is derived after its copy, and no
-  // row is written until every byte has landed. Every refusal is one sentence
-  // and takes the whole folder with it.
-  //
-  // A **Show folder pick**'s **Folder art** arrives as absolute paths, each a
-  // **Found file**: the Poster, Backdrop and Season posters, and each
-  // episode's found **Still**, all copied in, never linked; a picked poster
-  // or backdrop part beats a found path. After the **Layout fill** the
-  // **Frame fill** starts for each episode holding no Still, and the save
-  // answers without waiting for it.
-  router.post('/series', async (req: Request, res: Response) => {
-    const { onFile, uploads } = collectEpisodeUploads(media, (before) =>
-      media.reserveFolder(
-        onlyField(before, 'title')?.trim() ?? '',
-        yearSpan(onlyField(before, 'year')?.trim() ?? '')?.year ?? null
-      )
-    );
-
-    /** Take back everything this request put on disk. */
-    const rollback = (): void => {
-      if (uploads.folder !== null) {
-        media.removeFolder(uploads.folder);
-      }
-    };
-
-    let fields: Record<string, string[]>;
-    try {
-      fields = await readBody(req, onFile);
-    } catch {
-      rollback();
-      res.status(400).json({ error: 'Body must be multipart/form-data' });
-      return;
-    }
-
-    const mode = addModeOf(onlyField(fields, 'mode'));
-    if (!mode.ok) {
-      rollback();
-      res.status(400).json({ error: mode.error });
-      return;
-    }
-
-    const read = readSeriesFields(
-      fields,
-      uploads,
-      new Set(storage.listGenrePool().map((genre) => genre.name))
-    );
-    if (!read.ok) {
-      rollback();
-      res.status(read.status).json({ error: read.error });
-      return;
-    }
-    const seasonPosters = readSeasonPosters(fields, uploads);
-    if (!seasonPosters.ok) {
-      rollback();
-      res.status(seasonPosters.status).json({ error: seasonPosters.error });
-      return;
-    }
-    const foundSeasonPosters = readFoundSeasonPosters(fields, uploads);
-    if (!foundSeasonPosters.ok) {
-      rollback();
-      res
-        .status(foundSeasonPosters.status)
-        .json({ error: foundSeasonPosters.error });
-      return;
-    }
-    const { title, year, endYear, creator, synopsis, rating, cast, genres } =
-      read;
-
-    // A **Show folder pick**'s found **Poster**, **Backdrop** and **Season
-    // posters**: absolute image paths, always copied, never linked. A picked
-    // part beats a found path for its slot, and an empty field is no found
-    // file, as on the movie add.
-    const foundArt: FoundArt = {
-      poster:
-        uploads.poster === undefined
-          ? onlyField(fields, 'posterPath') || null
-          : null,
-      backdrop:
-        uploads.backdrop === undefined
-          ? onlyField(fields, 'backdropPath') || null
-          : null,
-      seasonPosters: foundSeasonPosters.found,
-    };
-    const artRefusal = foundArtRefusal(foundArt);
-    if (artRefusal !== null) {
-      rollback();
-      res.status(400).json({ error: artRefusal });
-      return;
-    }
-
-    // Each **Found file**'s video placed by the **Placed video** rule: in
-    // Link, one under a listed Library folder is linked where it lies; a
-    // `null` is copied. A Link path under no listed folder is refused.
-    const folders = storage.libraryFolders();
-    const placing = placeAddVideos(
-      folders,
-      read.episodes.map((episode) =>
-        episode.video === undefined ? (episode.videoPath ?? '') : undefined
-      ),
-      mode.value
-    );
-    if (placing.kind === 'refused') {
-      rollback();
-      res.status(400).json({ error: placing.error });
-      return;
-    }
-    const { placed } = placing;
-    // An episode video a held title already plays is refused by the **Held
-    // video** rule, as the movie add's is, before anything is written.
-    const held = heldVideoRefusal(storage, placed);
-    if (held !== null) {
-      rollback();
-      res.status(409).json({ error: held });
-      return;
-    }
-    const firstFound = read.episodes.find(
-      (episode) => episode.video === undefined
-    )?.videoPath;
-    const showFolder =
-      firstFound === undefined ? null : placeShowFolder(folders, firstFound);
-
-    // Nothing is refused after this point: the folder takes the title's name,
-    // as a movie's does, and every stored path follows it.
-    // A row of a **Show folder pick** sends no bytes, so a save of only those
-    // reserves its Series folder here.
-    const findsFiles =
-      read.episodes.some(
-        (episode, index) =>
-          (episode.video === undefined && placed[index] === null) ||
-          (episode.storedSubtitles ?? []).length > 0 ||
-          episode.stillPath !== undefined
-      ) ||
-      foundArt.poster !== null ||
-      foundArt.backdrop !== null ||
-      foundSeasonPosters.found.length > 0;
-    if (uploads.folder === null && findsFiles) {
-      uploads.folder = media.reserveFolder(title, year ?? null);
-    }
-    let stored = (path: string): string => path;
-    if (uploads.folder !== null) {
-      const renamed = media.renameFolder(uploads.folder, title, year ?? null);
-      uploads.folder = renamed.folder;
-      stored = (path) => renamed.storedPath(path);
-    }
-
-    // Each **Found file** is copied into its season — a copy that breaks is
-    // the save's failure, and takes the folder with it.
-    let copied: CopiedEpisode[];
-    let copiedArt: CopiedArt = NO_COPIED_ART;
-    try {
-      copied = await copyFoundEpisodes(
-        media,
-        uploads.folder,
-        read.episodes,
-        placed,
-        stored
-      );
-      if (uploads.folder !== null) {
-        copiedArt = await copyFoundArt(media, uploads.folder, foundArt);
-      }
-    } catch {
-      rollback();
-      res.status(500).json({ error: 'Could not add the series' });
-      return;
-    }
-
-    const episodes: NewEpisode[] = read.episodes.map((episode, index) => {
-      const { video, tracks, still } = copied[index];
-      const { runtimeMinutes, videoQuality } = derivedVideoFacts(
-        playback,
-        video
-      );
-      const subtitles: NewSubtitle[] = [
-        ...tracks,
-        ...episode.subtitles.map((path, track) => ({
-          path: stored(path),
-          language: episode.subtitleLanguages[track],
-        })),
-      ];
-      // A picked Still's Stored path, else the copied one, else none.
-      const stillPath =
-        episode.still === undefined ? still : stored(episode.still);
-      return {
-        season: episode.season,
-        number: episode.number,
-        ...video,
-        ...(episode.title === undefined ? {} : { title: episode.title }),
-        ...(runtimeMinutes === null ? {} : { runtimeMinutes }),
-        ...(videoQuality === null ? {} : { videoQuality }),
-        ...(subtitles.length === 0 ? {} : { subtitles }),
-        ...(stillPath === null ? {} : { stillPath }),
-      };
-    });
-    const posterPath =
-      uploads.poster === undefined ? copiedArt.poster : stored(uploads.poster);
-    const backdropPath =
-      uploads.backdrop === undefined
-        ? copiedArt.backdrop
-        : stored(uploads.backdrop);
-
-    try {
-      const series: Series = storage.addSeries(
-        {
-          title,
-          ...(posterPath === null ? {} : { posterPath }),
-          ...(backdropPath === null ? {} : { backdropPath }),
-          ...(year === undefined ? {} : { year }),
-          ...(endYear === undefined ? {} : { endYear }),
-          ...(creator === undefined ? {} : { creator }),
-          ...(synopsis === undefined ? {} : { synopsis }),
-          ...(rating === undefined ? {} : { rating }),
-          ...(cast.length === 0 ? {} : { cast }),
-          ...(genres.length === 0 ? {} : { genres }),
-          ...(uploads.folder === null
-            ? {}
-            : { mediaFolder: basename(uploads.folder) }),
-        },
-        episodes,
-        [
-          ...seasonPosterEdits(seasonPosters.changes, stored),
-          ...copiedArt.seasonPosters.map(({ season, path }) => ({
-            season,
-            posterPath: path,
-          })),
-        ]
-      );
-      if (showFolder !== null) {
-        storage.setSourceFolder(
-          series.id,
-          showFolder.folderId,
-          showFolder.sourceFolder
-        );
-      }
-      // A hand add brings its found videos back: each one's **Left-out
-      // video** entry, in either mode, goes.
-      storage.clearLeftOut(
-        leftOutEntries(
-          folders,
-          read.episodes.map((episode) =>
-            episode.video === undefined ? episode.videoPath : undefined
-          )
-        )
-      );
-      await fillAfterSave(series.id);
-      void frameFill.fill(series.id);
-      res.status(201).json(series);
-    } catch {
-      rollback();
-      res.status(500).json({ error: 'Could not add the series' });
-    }
-  });
-
-  // The **Series edit job**'s save: the add's body, each `episode` field
+  // The **Series edit job**'s save: the form's series body, each `episode` field
   // carrying an optional `id` — a held episode, its files as the **Stored
   // paths** they have or a picked replacement — and none for a new one; a held
   // id the body leaves out is removed. Fresh bytes land in the series' own
@@ -1859,311 +1561,14 @@ export function createApiRouter(
     }
   );
 
-  // The **Movie form**'s save, and the first write of a whole record the API has:
-  // every other write above is a single-signal `{ value }` POST against a movie
-  // that already exists. `writeSignal` is deliberately not stretched to cover it
-  // — it exists for `{ value }` in and `{ value }` out — and what it calls is
-  // the transactional `addMovie` that has been built and unreachable since #3.
+  // The **Movie form**'s save of a film the library holds. Its body is
+  // `movieFormBody/`'s to read, because the film **Resolve** below reads it
+  // identically: the three-way part dispatch, the two name re-checks, the
+  // subtitle slot taken at arrival, and every field this form carries. The
+  // parts are streamed straight to disk as they arrive, so a 12 GB film never
+  // sits in memory.
   //
-  // The body is `multipart/form-data`, and **this is the first request the app
-  // ever receives bytes on**: the video part is streamed straight to disk as it
-  // arrives, so a 12 GB film never sits in memory anywhere between the file
-  // dialog and the **Managed media directory**.
-  //
-  // **A body with no video part is refused**, `400 Body must carry a video` —
-  // the resolve route's sentence — after the title check and before any row is
-  // written, taking back whatever poster or track had already landed. The
-  // form's own **Save gate** makes it unreachable from the app.
-  //
-  // **An unplayable container is accepted, not refused.** `cannot-play` is a
-  // designed `PlayerNotice` state, and refusing an MKV at the door would refuse
-  // most of the family folder to spare the family a message the player already
-  // draws.
-  //
-  // **How the body is read is `movieFormBody/`'s**, because the edit below reads
-  // it identically: the three-way part dispatch, the two name re-checks, the
-  // subtitle slot taken at arrival, and every field this form carries. What is
-  // left here is what an add alone decides — where the folder comes from, that a
-  // refusal takes the whole folder back, and that the row is a new one.
-  //
-  // **A Film folder read's files arrive as paths.** A `posterPath`, a
-  // `backdropPath` and each track's `subtitlePath` name a **Found file**,
-  // absolute, refused by `foundPathRefusal` when it is not, and copied into
-  // the Media folder, never linked, a linked film's too; a picked part beats
-  // a found path for its slot.
-  //
-  // **On any refusal the bytes this request wrote are removed**, so a failed add
-  // leaves no row *and* no folder. That is only reachable at all because a part
-  // can arrive before the field that refuses the save — which is also why the
-  // folder is named twice: reserved from what had arrived when the first byte
-  // needed somewhere to go, and given the title's own name once the whole body
-  // has been read.
-  router.post('/movies', async (req: Request, res: Response) => {
-    // The folder an add writes into is reserved the moment there are bytes that
-    // need one, from whatever the body has said so far — which may be nothing
-    // at all, for a client that sent its film before it named it.
-    const { onFile, uploads } = collectUploads(media, (before) =>
-      media.reserveFolder(
-        onlyField(before, 'title')?.trim() ?? '',
-        optionalYear(onlyField(before, 'year')) ?? null
-      )
-    );
-
-    /** Take back everything this request put on disk. */
-    const rollback = (): void => {
-      if (uploads.folder !== null) {
-        media.removeFolder(uploads.folder);
-      }
-    };
-
-    let fields: Record<string, string[]>;
-    try {
-      fields = await readBody(req, onFile);
-    } catch {
-      rollback();
-      res.status(400).json({ error: 'Body must be multipart/form-data' });
-      return;
-    }
-
-    const mode = addModeOf(onlyField(fields, 'mode'));
-    if (!mode.ok) {
-      rollback();
-      res.status(400).json({ error: mode.error });
-      return;
-    }
-
-    const read = readMovieFields(
-      fields,
-      uploads,
-      new Set(storage.listGenrePool().map((genre) => genre.name))
-    );
-    if (!read.ok) {
-      // Every refusal takes the bytes this request wrote with it, so a failed
-      // add leaves no row *and* no folder. That is reachable at all only
-      // because a part can arrive before the field that refuses the save.
-      rollback();
-      res.status(read.status).json({ error: read.error });
-      return;
-    }
-    // A movie is a film: the **Save gate**'s other half, held on the wire in
-    // the resolve route's own sentence, after the title so a body wrong in both
-    // ways answers as it always did.
-    // A video arrives as bytes or, picked in the shell, as the absolute path
-    // of a **Found file** — `videoPath`, read only when no bytes came.
-    const found =
-      uploads.video === undefined ? onlyField(fields, 'videoPath') : undefined;
-    if (uploads.video === undefined && (found ?? '') === '') {
-      rollback();
-      res.status(400).json({ error: 'Body must carry a video' });
-      return;
-    }
-    const refused =
-      found === undefined ? null : foundPathRefusal(found, 'video');
-    if (refused !== null) {
-      rollback();
-      res.status(400).json({ error: refused });
-      return;
-    }
-    // The found video placed by the **Placed video** rule: in Link, one under
-    // a listed Library folder is linked where it lies; a `null` is copied. A
-    // Link path under no listed folder is refused.
-    const folders = storage.libraryFolders();
-    const placing = placeAddVideos(folders, [found], mode.value);
-    if (placing.kind === 'refused') {
-      rollback();
-      res.status(400).json({ error: placing.error });
-      return;
-    }
-    const [placed] = placing.placed;
-    // A linked video a held title already plays is refused by the **Held
-    // video** rule, naming the holder, the way a held Show folder is.
-    const held = heldVideoRefusal(storage, [placed]);
-    if (held !== null) {
-      rollback();
-      res.status(409).json({ error: held });
-      return;
-    }
-    // The **Source folder** is recorded in both modes for a found video under
-    // a listed folder, so a later Folder scan reads the film as held.
-    let source: FilmSource | null = null;
-    try {
-      source = found === undefined ? null : placeFilmFolder(folders, found);
-    } catch {
-      rollback();
-      res.status(400).json({ error: 'The video path cannot be read.' });
-      return;
-    }
-    const { title, year, director, synopsis, rating, cast, genres } = read;
-
-    // A **Film folder read**'s found **Poster** and **Backdrop**: absolute
-    // image paths, always copied, never linked, also for a linked film. A
-    // picked part beats a found path for its slot.
-    const foundArt: FoundArt = {
-      poster:
-        uploads.poster === undefined
-          ? onlyField(fields, 'posterPath') || null
-          : null,
-      backdrop:
-        uploads.backdrop === undefined
-          ? onlyField(fields, 'backdropPath') || null
-          : null,
-    };
-    // The third list, paired by the body reader as the edit's is: a picked
-    // track sends an empty `subtitlePath` and its bytes, a found one its
-    // absolute path, copied in below, so a mixed list keeps its row order.
-    const rows = subtitleRows(fields, uploads, read.languages);
-    const foundRefusal =
-      foundArtRefusal(foundArt) ??
-      rows
-        .map((row) =>
-          'path' in row ? foundPathRefusal(row.path, 'subtitle') : null
-        )
-        .find((refusal) => refusal !== null) ??
-      null;
-    if (foundRefusal !== null) {
-      rollback();
-      res.status(400).json({ error: foundRefusal });
-      return;
-    }
-    const findsFiles =
-      foundArt.poster !== null ||
-      foundArt.backdrop !== null ||
-      rows.some((row) => 'path' in row);
-
-    // A found video copied in, or found art or tracks, need a Media folder no
-    // part reserved.
-    if (
-      uploads.folder === null &&
-      ((found !== undefined && placed === null) || findsFiles)
-    ) {
-      uploads.folder = media.reserveFolder(title, year ?? null);
-    }
-
-    // Nothing is refused after this point, so this is where the folder stops
-    // being the one a part needed and becomes the one the movie is called. A
-    // body that named its film before it sent it — which is every body the form
-    // sends — is already there, and nothing moves.
-    let storedPath = (path: string): string => path;
-    if (uploads.folder !== null) {
-      const renamed = media.renameFolder(uploads.folder, title, year ?? null);
-      uploads.folder = renamed.folder;
-      storedPath = (path) => renamed.storedPath(path);
-      if (uploads.video !== undefined) {
-        uploads.video = renamed.storedPath(uploads.video);
-      }
-      if (uploads.poster !== undefined) {
-        uploads.poster = renamed.storedPath(uploads.poster);
-      }
-      if (uploads.backdrop !== undefined) {
-        uploads.backdrop = renamed.storedPath(uploads.backdrop);
-      }
-    }
-
-    // Each found file copied into the Media folder's root, after the rename
-    // so its **Stored path** is final. A copy that breaks is the save's
-    // failure, and takes the folder with it.
-    const subtitles: NewSubtitle[] = [];
-    let copiedArt: CopiedArt = NO_COPIED_ART;
-    try {
-      if (uploads.folder !== null) {
-        const folder = uploads.folder;
-        copiedArt = await copyFoundArt(media, folder, foundArt);
-        for (const row of rows) {
-          subtitles.push({
-            path:
-              'path' in row
-                ? await media.copyIn(folder, row.path)
-                : storedPath(row.stored),
-            language: row.language,
-          });
-        }
-      }
-    } catch {
-      rollback();
-      res.status(500).json({ error: 'Could not add the movie' });
-      return;
-    }
-    const posterPath = uploads.poster ?? copiedArt.poster ?? undefined;
-    const backdropPath = uploads.backdrop ?? copiedArt.backdrop ?? undefined;
-
-    // Derived here, after the rename and before the row: the bytes are where
-    // they are going to stay, and the one column the form has no field for is
-    // read off them rather than typed. A film nothing on this machine can
-    // measure is `null` — a dash rather than a lie — and nothing about that
-    // costs the add.
-    // Copied, never moved, so the picked file is left as it was. A copy that
-    // breaks is the save's failure, and takes the folder with it.
-    let video: StoredVideo;
-    try {
-      video = placed ?? {
-        videoPath:
-          uploads.video ??
-          (await media.copyIn(uploads.folder ?? '', found ?? '')),
-        videoFolderId: null,
-      };
-    } catch {
-      rollback();
-      res.status(500).json({ error: 'Could not add the movie' });
-      return;
-    }
-    const { runtimeMinutes, videoQuality } = derivedVideoFacts(playback, video);
-
-    try {
-      const movie = storage.addMovie({
-        title,
-        ...video,
-        // No poster part is a film with no artwork, which is a normal row:
-        // `poster_path` stays null and the card draws its gradient. No
-        // backdrop part is the same: the detail page falls back to it too.
-        ...(posterPath === undefined ? {} : { posterPath }),
-        ...(backdropPath === undefined ? {} : { backdropPath }),
-        ...(year === undefined ? {} : { year }),
-        ...(runtimeMinutes === null ? {} : { runtimeMinutes }),
-        ...(videoQuality === null ? {} : { videoQuality }),
-        ...(director === undefined ? {} : { director }),
-        ...(synopsis === undefined ? {} : { synopsis }),
-        ...(rating === undefined ? {} : { rating }),
-        ...(cast.length === 0 ? {} : { cast }),
-        ...(genres.length === 0 ? {} : { genres }),
-        // No subtitle part is a film with no tracks, which is a normal row —
-        // `addMovie` writes the positions from this order, and the cue route
-        // has been reading them since #88. Nothing here is a migration:
-        // `language` and `position` have both existed since V1, and this is
-        // simply the first code in the app that writes them from a request.
-        ...(subtitles.length === 0 ? {} : { subtitles }),
-        // The folder this request reserved and named is the movie's Media
-        // folder: named by whoever reserved it, never read back off a file.
-        ...(uploads.folder === null
-          ? {}
-          : { mediaFolder: basename(uploads.folder) }),
-      });
-      if (source !== null) {
-        storage.setSourceFolder(
-          movie.id,
-          source.folderId,
-          source.sourceFolder,
-          source.sourceFile
-        );
-      }
-      // A hand add brings its found video back, in either mode.
-      storage.clearLeftOut(leftOutEntries(folders, [found]));
-      await fillAfterSave(movie.id);
-      res.status(201).json(movie);
-    } catch {
-      // `addMovie` is transactional, so a throw here has left no row — and the
-      // bytes it would have pointed at go with it, for the same reason every
-      // refusal above takes them: a save that failed leaves nothing behind.
-      rollback();
-      res.status(500).json({ error: 'Could not add the movie' });
-    }
-  });
-
-  // The **Movie form**'s other save: the same screen, amending a record that
-  // already exists. There is no `/edit` screen and no second body shape —
-  // `movieFormData` builds this request and the POST above identically, because
-  // it is one form doing two jobs.
-  //
-  // **What is new is the passthrough.** A file the library already holds arrives
+  // **The passthrough is the point.** A file the library already holds arrives
   // as the relative path it already has — `videoPath`, `posterPath` and
   // `subtitlePath` beside the `video`, `poster` and `subtitle` parts — and only
   // a file the maintainer just picked arrives as bytes. That is what makes
@@ -2173,8 +1578,7 @@ export function createApiRouter(
   // folder the movie's current `videoPath` already lives in, so renaming a film
   // moves nothing — the managed directory's names are allowed to drift from the
   // library's, which is the price of never moving gigabytes to fix a spelling.
-  // A row with no film behind it has no folder to reuse and gets one reserved,
-  // exactly as the POST would.
+  // A row with no film behind it has no folder to reuse and gets one reserved.
   //
   // **The body describes the whole record**, because the form always sends its
   // whole state: an emptied field is `''` rather than an absent part, and a slot
@@ -2184,10 +1588,9 @@ export function createApiRouter(
   // nothing under the media root is a 404 later rather than a way out of the
   // tree now.
   //
-  // **A refusal must leave the film already in that folder untouched**, which is
-  // the one thing this route cannot borrow from the POST: rolling back a failed
-  // add removes the folder, and rolling back a failed *edit* can only remove the
-  // files this request itself wrote.
+  // **A refusal must leave the film already in that folder untouched**: rolling
+  // back a failed Resolve removes the folder, and rolling back a failed *edit*
+  // can only remove the files this request itself wrote.
   //
   // `PATCH` rather than `PUT` because the row is larger than the form: the watch
   // state, the favourite flag and the resume position are all columns this
@@ -2207,7 +1610,7 @@ export function createApiRouter(
       // **The folder is the movie's, never the title's.** An edit writes into
       // the movie's recorded **Media folder**, so renaming a film moves
       // nothing — and only a row with no folder behind it has none to reuse
-      // and gets one reserved, exactly as the POST would.
+      // and gets one reserved.
       // A folder reserved over a recorded one that is gone is recorded as the
       // movie's when the edit commits, so a later Delete finds it.
       let reserved: string | null = null;
@@ -2227,8 +1630,8 @@ export function createApiRouter(
       /**
        * Take back the bytes this request put on disk — and nothing beside them.
        *
-       * A folder this request reserved is all its own, so it goes whole, as
-       * the POST's does. A reused folder is the movie's own and full of files
+       * A folder this request reserved is all its own, so it goes whole.
+       * A reused folder is the movie's own and full of files
        * a refused edit has no business touching, so that rollback is file by
        * file.
        */
@@ -2767,31 +2170,6 @@ export function createApiRouter(
     });
   }
 
-  // The series add's **Show folder pick**: the **Show folder read** of the
-  // folder the dialog answered, or one sentence per refusal.
-  router.get('/show-folder', async (req: Request, res: Response) => {
-    const path = typeof req.query.path === 'string' ? req.query.path : '';
-    const answer = await importer.readShowFolder(path);
-    if (answer.kind === 'refused') {
-      res.status(400).json({ error: SHOW_FOLDER_REFUSALS[answer.refusal] });
-      return;
-    }
-    res.json(answer.read);
-  });
-
-  // The movie add's **Film folder read**: the picked video's film's art and
-  // tracks, all empty for no film. A path not absolute or of no video kind
-  // is refused by `foundPathRefusal`.
-  router.get('/film-folder', async (req: Request, res: Response) => {
-    const video = typeof req.query.video === 'string' ? req.query.video : '';
-    const refused = foundPathRefusal(video, 'video');
-    if (refused !== null) {
-      res.status(400).json({ error: refused });
-      return;
-    }
-    res.json(await importer.readFilmFolder(video));
-  });
-
   // How many titles there are, of both kinds: what tells the **Empty home**
   // from an empty tab.
   router.get('/titles/count', (_req: Request, res: Response) => {
@@ -2968,7 +2346,7 @@ export function createApiRouter(
   );
 
   // The listed **Library folder** a path lies under, or `null` — what the
-  // movie add asks the moment a video is picked, to say whether Link can be.
+  // film Resolve asks the moment a video is picked, to say whether it is linked.
   router.get('/library-folders/containing', (req: Request, res: Response) => {
     const path = typeof req.query.path === 'string' ? req.query.path : '';
     const listed =
@@ -4086,13 +3464,13 @@ export function createApiRouter(
       onlyField(fields, 'backdropPath')
     );
 
-    const held = heldAmong(
-      read.episodes.map((episode) =>
+    const videos = read.episodes.map(
+      (episode): ResolveFile =>
         episode.freshVideo
           ? { stored: episode.video }
           : { found: episode.video }
-      )
     );
+    const held = heldAmong(videos);
     if (held !== null) {
       rollback();
       res.status(409).json({ error: held });
@@ -4111,13 +3489,11 @@ export function createApiRouter(
         genres: read.genres,
         poster,
         backdrop,
-        episodes: read.episodes.map((episode) => ({
+        episodes: read.episodes.map((episode, index) => ({
           season: episode.season,
           number: episode.number,
           ...(episode.title === undefined ? {} : { title: episode.title }),
-          video: episode.freshVideo
-            ? { stored: episode.video }
-            : { found: episode.video },
+          video: videos[index],
           // The held tracks an edit would send are Found files here.
           subtitles: [
             ...episode.heldTracks.map((track) => ({
@@ -4131,7 +3507,7 @@ export function createApiRouter(
           ],
         })),
       });
-      // The Frame fill starts and is not waited for, as `POST /series` does.
+      // The Frame fill starts and is not waited for.
       void frameFill.fill(series.id);
       res.status(201).json(series);
     } catch (error) {
@@ -4159,7 +3535,7 @@ export function createApiRouter(
   // folder's **Found files** as absolute paths under its **Library folder**. A
   // `404` with a reason for an id that is not there — dismissed, never was, or
   // no run — so the screen can tell it from a route that does not exist and
-  // fall back to the plain Add context. The importer decides; this route only
+  // leave for the review. The importer decides; this route only
   // turns its `null` into the status.
   router.get(
     '/sync/problems/:id',
@@ -4174,19 +3550,19 @@ export function createApiRouter(
   );
 
   // _Save & continue_: the **Movie form**'s own multipart encoding, read by
-  // the same reader the two movie routes use. A **Found file** arrives as the
+  // the same reader the edit uses. A **Found file** arrives as the
   // path field the edit route already reads for a **Stored file**
   // (`videoPath`, `posterPath`, `backdropPath`, `subtitlePath`), a picked one
   // as bytes in the part beside it; the two are told apart exactly as the
-  // edit tells them apart, so nothing about the encoding is this route's own. Since log 48 the
-  // two adds take a found path too; the **Loopback guard** is what keeps a
-  // path-accepting route off the network. What is this route's own is where a
-  // path may point: the importer reads from under the **Library folders** listed
+  // edit tells them apart, so nothing about the encoding is this route's own.
+  // The **Loopback guard** is what keeps a path-accepting route off the
+  // network. What is this route's own is where a path may point: the importer
+  // reads from under the **Library folders** listed
   // now and nowhere else, and a path outside them is a `400` with
   // nothing copied — not the film named inside one beside it either.
   //
-  // **Every refusal takes the bytes this request wrote with it**, on the
-  // add's rule rather than the edit's: a resolve is a new movie, so the folder
+  // **Every refusal takes the bytes this request wrote with it**, whole,
+  // unlike the edit's: a resolve is a new movie, so the folder
   // holds nothing older than this request. `201` with the movie once the
   // importer has copied, added and dismissed; `404` for a problem that is not
   // there, before the body is read where that is knowable and after it where
@@ -4247,9 +3623,9 @@ export function createApiRouter(
         onlyField(fields, 'videoPath')
       );
       if (video === null) {
-        // The form's own gate, held on the wire: a title and a film. Unlike
-        // the add, a resolve with no film behind it is not a row this route
-        // writes — the whole point of the problem was a film to be found.
+        // The form's own gate, held on the wire: a title and a film. A
+        // resolve with no film behind it is not a row this route writes: the
+        // whole point of the problem was a film to be found.
         rollback();
         res.status(400).json({ error: 'Body must carry a video' });
         return;

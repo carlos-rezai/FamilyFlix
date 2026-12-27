@@ -3,29 +3,22 @@
 // 76, Whole add, Phase 5 (issue #720): the Frame fill after a series save.
 //
 // The **Frame fill** is made by the composition root and injected into
-// `createApiRouter` as `frameFill`, as `layoutFill` is. `POST /series` and
-// `PATCH /series/:id` start it after the Layout fill and answer without
+// `createApiRouter` as `frameFill`, as `layoutFill` is. `PATCH
+// /series/:id` starts it after the Layout fill and answers without
 // waiting, so the save answers at once (nothing is drawn for the fill) and
-// the Stills land after. A movie add starts none. The fill carries its own
+// the Stills land after. A movie edit starts none. The fill carries its own
 // Playback: the router's has no component, so a Still that lands came
-// through the injected fill. A linked show's Frame stills live only in its
-// **Series folder**; nothing is written into its Library folder.
+// through the injected fill.
 //
 // Over a real listener composed the way `main.ts` does, a real `:memory:`
 // library, a sandboxed media root, a listed Library folder `Shows/` and a
 // scripted `frame` behind a door.
 
 import express from 'express';
-import {
-  copyFileSync,
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  statSync,
-} from 'node:fs';
+import { copyFileSync, mkdirSync } from 'node:fs';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { join, relative } from 'node:path';
+import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -52,7 +45,7 @@ import { idleSync } from '../test-support/idleSync/idleSync';
 import { offlineTmdb } from '../test-support/offlineTmdb/offlineTmdb';
 import { sandboxRoot } from '../test-support/sandboxRoot/sandboxRoot';
 import { unfittedArt } from '../test-support/unfittedArt/unfittedArt';
-import type { Episode, Series } from '@/types';
+import type { Episode } from '@/types';
 
 const storages: LibraryStorage[] = [];
 const servers: Server[] = [];
@@ -184,11 +177,7 @@ function freshApi() {
 
 type Part = [name: string, value: string | File];
 
-function send(
-  url: string,
-  method: 'POST' | 'PATCH',
-  parts: Part[]
-): Promise<Response> {
+function send(url: string, method: 'PATCH', parts: Part[]): Promise<Response> {
   const body = new FormData();
   for (const [name, value] of parts) {
     body.append(name, value);
@@ -202,19 +191,6 @@ const SERIES_FIELDS: Part[] = [
   ['creator', ''],
   ['description', ''],
   ['rating', ''],
-];
-
-/** A found row: its video where it lies under `Shows/`. */
-const foundEpisode = (shows: string, index: number): Part => [
-  'episode',
-  JSON.stringify({
-    season: 1,
-    number: index + 1,
-    title: `Episode ${index + 1}`,
-    subtitleLanguages: [],
-    videoPath: join(shows, ...EPISODE_FILES[index].split('/')),
-    storedSubtitles: [],
-  }),
 ];
 
 /** A held episode's `episode` field, its video as the path it has. */
@@ -231,21 +207,6 @@ const heldEpisode = (episode: Episode): Part => [
   }),
 ];
 
-/** Every file under a directory, relative to it, sorted. */
-function filesUnder(dir: string): string[] {
-  if (!existsSync(dir)) return [];
-  const found: string[] = [];
-  const walk = (at: string) => {
-    for (const name of readdirSync(at)) {
-      const full = join(at, name);
-      if (statSync(full).isDirectory()) walk(full);
-      else found.push(relative(dir, full));
-    }
-  };
-  walk(dir);
-  return found.sort();
-}
-
 const stillsOf = (storage: LibraryStorage, id: string) =>
   storage.listEpisodes(id).map((each) => each.stillPath);
 
@@ -261,45 +222,6 @@ function expectFramesLanded(storage: LibraryStorage, id: string) {
     expect(storage.stillSourcesOf(id).get(episode.id)).toBe('frame');
   }
 }
-
-describe('POST /api/series: the Frame fill after the add', () => {
-  it('answers before the fill ends, and the Stills land after', async () => {
-    const { storage, baseUrl, shows, held, frame } = freshApi();
-
-    const response = await send(`${baseUrl}/api/series`, 'POST', [
-      ['mode', 'link'],
-      ...SERIES_FIELDS,
-      foundEpisode(shows, 0),
-      foundEpisode(shows, 1),
-    ]);
-
-    expect(response.status).toBe(201);
-    const series = (await response.json()) as Series;
-    // Answered while the first take is still held behind the door.
-    expect(stillsOf(storage, series.id)).toEqual([null, null]);
-
-    await vi.waitFor(() => expect(frame).toHaveBeenCalledTimes(1));
-    held.open();
-    await vi.waitFor(() => expectFramesLanded(storage, series.id));
-  });
-
-  it('writes a linked show’s Frame stills only into its Series folder, none into its Library folder', async () => {
-    const { storage, baseUrl, shows, held } = freshApi();
-    const before = filesUnder(shows);
-
-    const response = await send(`${baseUrl}/api/series`, 'POST', [
-      ['mode', 'link'],
-      ...SERIES_FIELDS,
-      foundEpisode(shows, 0),
-      foundEpisode(shows, 1),
-    ]);
-    const series = (await response.json()) as Series;
-    held.open();
-    await vi.waitFor(() => expectFramesLanded(storage, series.id));
-
-    expect(filesUnder(shows)).toEqual(before);
-  });
-});
 
 describe('PATCH /api/series/:id: the Frame fill after the edit', () => {
   it('answers before the fill ends, and the Stills land after', async () => {

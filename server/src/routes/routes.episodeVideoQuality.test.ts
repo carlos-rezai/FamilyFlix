@@ -6,8 +6,7 @@
 // A **Movie form** series save measures each episode's video from the one
 // probe that reads its runtime, and stores its rung of the **Quality ladder**:
 //
-// - `POST /api/series` stores `video_quality` on each episode with a video,
-//   and the episode read the wire hands the player carries it;
+// - the episode read the wire hands the player carries `video_quality`;
 // - `PATCH /api/series/:id` measures a replaced episode video again, and
 //   leaves a held one's quality as it was;
 // - an episode nothing could probe saves with a `NULL` quality.

@@ -30,7 +30,7 @@ import { idleFrameFill } from '../test-support/idleFrameFill/idleFrameFill';
 import { idleClipSweep } from '../test-support/idleClipSweep/idleClipSweep';
 import { idleRelocate } from '../test-support/idleRelocate/idleRelocate';
 import { idleLibrarySheet } from '../test-support/idleLibrarySheet/idleLibrarySheet';
-import type { Series } from '@/types';
+import type { CurrentSync, Series } from '@/types';
 import { createLayoutFill } from '../import-export/createLayoutFill/createLayoutFill';
 
 const storages: LibraryStorage[] = [];
@@ -160,7 +160,7 @@ const FIELDS: Part[] = [
   ['rating', ''],
 ];
 
-/** A multipart POST to `/api/series` whose parts are given in order. */
+/** A multipart Resolve whose parts are given in order. */
 function postSeries(baseUrl: string, parts: Part[]): Promise<Response> {
   const body = new FormData();
   for (const [name, value] of parts) {
@@ -451,7 +451,11 @@ describe('a Series Resolve: each refusal', () => {
   it('refuses a body that is not multipart', async () => {
     const { storage, baseUrl, media } = freshApi();
 
-    const response = await fetch(`${baseUrl}/api/series`, {
+    const last = await fetch(`${baseUrl}/api/sync/last`);
+    const [problem] = ((await last.json()) as CurrentSync).problems;
+
+    const url = `${baseUrl}/api/sync/problems/${problem.id}/resolve`;
+    const response = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ title: 'Harbor and Vine' }),

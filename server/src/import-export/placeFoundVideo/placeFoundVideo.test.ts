@@ -3,8 +3,7 @@
 // 48 — Add a show folder, Phase 2 (issue #418): the **Placed video** rule.
 //
 // `placeFoundVideo(folders, path)` reads the one `listedFolderOf`, so a run,
-// the Resolve and the two add routes share one rule; `placeFoundVideos` is the
-// same rule over an add's list, owning the Link refusal. A found video under a
+// the Resolve share one rule. A found video under a
 // listed **Library folder** answers a **Linked video** — its `videoPath`
 // relative to that folder with forward slashes, its `videoFolderId` the
 // folder's id — and of nested listed folders the deepest is the one. A path
@@ -17,11 +16,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-import {
-  LINK_REFUSAL,
-  placeFoundVideo,
-  placeFoundVideos,
-} from './placeFoundVideo';
+import { placeFoundVideo } from './placeFoundVideo';
 import type { StoredLibraryFolder } from '../../library';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
 
@@ -100,51 +95,5 @@ describe('placeFoundVideo', () => {
     const pilot = videoAt(root, join('Shows', 'S01E01.mp4'));
 
     expect(placeFoundVideo([], pilot)).toBeNull();
-  });
-});
-
-describe('placeFoundVideos — the rule over a list', () => {
-  it('places every found path under a listed folder', () => {
-    const root = sandboxRoot('familyflix-place-found-');
-    const shows = listed(root, 'shows', 'Shows');
-    const one = videoAt(root, join('Shows', 'Harbor and Vine', 'S01E01.mp4'));
-    const two = videoAt(root, join('Shows', 'Harbor and Vine', 'S01E02.mp4'));
-
-    expect(placeFoundVideos([shows], [one, two])).toEqual({
-      kind: 'placed',
-      placed: [
-        { videoPath: 'Harbor and Vine/S01E01.mp4', videoFolderId: 'shows' },
-        { videoPath: 'Harbor and Vine/S01E02.mp4', videoFolderId: 'shows' },
-      ],
-    });
-  });
-
-  it('places a picked row among found ones as null', () => {
-    const root = sandboxRoot('familyflix-place-found-');
-    const shows = listed(root, 'shows', 'Shows');
-    const one = videoAt(root, join('Shows', 'Harbor and Vine', 'S01E01.mp4'));
-
-    expect(placeFoundVideos([shows], [undefined, one])).toEqual({
-      kind: 'placed',
-      placed: [
-        null,
-        { videoPath: 'Harbor and Vine/S01E01.mp4', videoFolderId: 'shows' },
-      ],
-    });
-  });
-
-  it('refuses the whole list when one found path lies outside', () => {
-    const root = sandboxRoot('familyflix-place-found-');
-    const shows = listed(root, 'shows', 'Shows');
-    const inside = videoAt(
-      root,
-      join('Shows', 'Harbor and Vine', 'S01E01.mp4')
-    );
-    const outside = videoAt(root, join('Downloads', 'S01E02.mp4'));
-
-    expect(placeFoundVideos([shows], [inside, outside])).toEqual({
-      kind: 'refused',
-      error: LINK_REFUSAL,
-    });
   });
 });

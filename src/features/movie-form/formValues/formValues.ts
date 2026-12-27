@@ -1,7 +1,5 @@
 import type {
   EpisodeFormRow,
-  FilmFolderRead,
-  FolderArt,
   ImportProblemDetail,
   Movie,
   MovieFormFile,
@@ -9,7 +7,6 @@ import type {
   MovieFormValues,
   SeriesDetail,
   SeasonPosterSlot,
-  ShowFolderRead,
 } from '@/types';
 import {
   inTrackOrder,
@@ -21,12 +18,6 @@ import {
 import { castNames, castText } from '../castNames/castNames';
 import { readEpisodeTag } from '../readEpisodeTag/readEpisodeTag';
 import { readSeasonFolder } from '../readSeasonFolder/readSeasonFolder';
-
-/**
- * What a hand add does with a picked video: `link` plays it where it lies,
- * `copy` keeps FamilyFlix's own. The form's alone: an import only links.
- */
-export type AddMode = 'link' | 'copy';
 
 /**
  * A typed number as the number it is, or `null` for a blank or anything but
@@ -253,162 +244,10 @@ export function heldEpisodeRows({ seasons }: SeriesDetail): EpisodeFormRow[] {
 }
 
 /**
- * What the form's own key for a **Show folder pick**'s rows and their tracks
- * is prefixed with — what tells them from the rows _＋ Add episode files_
- * added, so the Show folder row's ✕ takes off only its own.
- */
-const SHOW_FOLDER_KEY = 'show-folder-';
-
-/** Whether the row holding `key` came from the **Show folder pick**. */
-export const isShowFolderRow = (row: EpisodeFormRow): boolean =>
-  row.key.startsWith(SHOW_FOLDER_KEY);
-
-/** The two fields of a read the form is prefilled from: its **Folder key**. */
-export type PickedKey = Pick<ShowFolderRead, 'title' | 'year'>;
-
-/**
- * Whether a field takes what a pick offers: it is empty (spaces count as
- * empty), or it still reads what the earlier pick filled in, `picked` being
- * `undefined` before any pick. A typed field stays.
- */
-const takesPick = (field: string, picked: string | undefined): boolean =>
-  field.trim() === '' || field === picked;
-
-/**
- * The form's values after a **Show folder pick** offers the read's **Folder
- * key**: an empty title or year, or one an earlier pick (`picked`, `null`
- * before any) filled in, takes the key's title or year, each decided apart
- * by the one rule (log 65 Q7: the title's rule, field by field). A `null`
- * year fills an empty box.
- */
-export function folderKeyValues(
-  current: MovieFormValues,
-  key: PickedKey,
-  picked: PickedKey | null
-): MovieFormValues {
-  return {
-    ...current,
-    title: takesPick(current.title, picked?.title) ? key.title : current.title,
-    year: takesPick(
-      current.year,
-      picked === null ? undefined : yearText(picked.year)
-    )
-      ? yearText(key.year)
-      : current.year,
-  };
-}
-
-/**
- * The form's values after a **Show folder pick** offers its **Folder art**:
- * the Poster and Backdrop slots, each decided apart by the one fill rule. A
- * slot that is empty, or still holds the art an earlier pick (`picked`,
- * `null` before any) filled in, takes the offered file as a **Found file**,
- * or empties for `null`; a slot picked by hand stays.
- */
-export function folderArtValues(
-  current: MovieFormValues,
-  art: FolderArt,
-  picked: FolderArt | null
-): MovieFormValues {
-  return {
-    ...current,
-    poster: foundArtFill(current.poster, art.poster, picked?.poster),
-    backdrop: foundArtFill(current.backdrop, art.backdrop, picked?.backdrop),
-  };
-}
-
-/** The key prefix of a **Film folder read**'s found Subtitles rows. */
-const FILM_FOLDER_KEY = 'film-folder-';
-
-/**
- * The form's values after a movie add's **Film folder read** offers its art
- * and tracks: the Poster and Backdrop by the one fill rule, against `picked`,
- * the read an earlier pick offered (`null` before any), and the earlier
- * pick's track rows replaced by one found row per track, its language
- * chosen, after the rows added by hand. An empty read takes the pick back.
- */
-export function filmFolderValues(
-  current: MovieFormValues,
-  read: FilmFolderRead,
-  picked: FilmFolderRead | null
-): MovieFormValues {
-  return {
-    ...current,
-    poster: foundArtFill(current.poster, read.poster, picked?.poster),
-    backdrop: foundArtFill(current.backdrop, read.backdrop, picked?.backdrop),
-    subtitles: [
-      ...current.subtitles.filter(
-        (subtitle) => !subtitle.key.startsWith(FILM_FOLDER_KEY)
-      ),
-      ...read.subtitles.map((track, at) => ({
-        key: `${FILM_FOLDER_KEY}subtitle-${at}`,
-        file: foundFile(track.path),
-        language: track.language,
-      })),
-    ],
-  };
-}
-
-/**
- * The one fill rule of a **Folder art** slot: a slot that is empty, or still
- * holds `earlier`, the file an earlier pick filled in, takes `offered` as a
- * **Found file**, or empties for `null`; a slot picked by hand stays.
- */
-export function foundArtFill(
-  held: MovieFormFile | null,
-  offered: string | null,
-  earlier: string | null | undefined
-): MovieFormFile | null {
-  return held === null || (held.kind === 'found' && held.path === earlier)
-    ? offered === null
-      ? null
-      : foundFile(offered)
-    : held;
-}
-
-/**
- * A **Show folder read**'s rows: one **Episode file row** per episode, in the
- * read's season-then-episode order, each a **Found file** with its found
- * tracks in their detected languages — then one per **Unplaced** video,
- * numbered by the **Numbering guess** after the read's numbered episodes.
- */
-export function showFolderRows(read: ShowFolderRead): EpisodeFormRow[] {
-  const numbered = read.episodes.map((episode, index) => ({
-    key: `${SHOW_FOLDER_KEY}episode-${index}`,
-    file: foundFile(episode.video, episode.relativePath),
-    season: String(episode.season),
-    number: String(episode.number),
-    title: episode.title ?? '',
-    subtitles: episode.subtitles.map((track, at) => ({
-      key: `${SHOW_FOLDER_KEY}episode-${index}-subtitle-${at}`,
-      file: foundFile(track.path),
-      language: track.language,
-    })),
-    still: episode.still === null ? null : foundFile(episode.still),
-  }));
-  const unplaced = numberFoundRows(
-    read.unplaced.map(({ video, relativePath }) => ({
-      path: video,
-      inside: relativePath,
-    })),
-    read.episodes
-  ).map(({ path, inside, season, number, title }, index) => ({
-    key: `${SHOW_FOLDER_KEY}unplaced-${index}`,
-    file: foundFile(path, inside),
-    season: String(season),
-    number: String(number),
-    title: title ?? '',
-    subtitles: [],
-    still: null,
-  }));
-  return [...numbered, ...unplaced];
-}
-
-/**
  * The **File slot** a **Found file** fills: the absolute path the scan found
  * it at, and the name after its last separator — which is all the slot shows
- * of it, exactly as it shows a stored file. A Show folder pick hands its
- * path inside the show instead, so same-named episodes read apart.
+ * of it, exactly as it shows a stored file. A Series Resolve hands the path
+ * itself instead, so same-named episodes read apart.
  */
 export function foundFile(
   path: string,
@@ -436,20 +275,6 @@ export function withFoundVideo(
         },
       }
     : values;
-}
-
-/**
- * The values a movie add sends: in **Link**, {@link withFoundVideo}'s, a
- * picked video travelling as the path the **Path bridge** read; in Copy, the
- * values as given, a picked video as its bytes. The series' equivalent is
- * {@link seriesFormData}'s folder rows.
- */
-export function movieAddValues(
-  values: MovieFormValues,
-  mode: AddMode,
-  videoPath: string
-): MovieFormValues {
-  return mode === 'link' ? withFoundVideo(values, videoPath) : values;
 }
 
 /**
@@ -540,8 +365,8 @@ function appendFile(
 }
 
 /**
- * The body one save sends — the same encoding for the request that creates a
- * record and the one that amends it, because they are the same form.
+ * The body one save sends: the same encoding for the Resolve that creates a
+ * record and the edit that amends one, because they are the same form.
  *
  * **The passthrough is the point.** A file the library already holds travels as
  * the relative path it already has — and a **Found file** travels as the
@@ -574,16 +399,8 @@ function appendFile(
  * separately, so a mixed list has no other way to keep the order `position` is
  * written from.
  */
-export function movieFormData(
-  values: MovieFormValues,
-  mode?: AddMode
-): FormData {
+export function movieFormData(values: MovieFormValues): FormData {
   const body = new FormData();
-
-  // An add's **Import mode** travels first; an edit and a Resolve send none.
-  if (mode !== undefined) {
-    body.append('mode', mode);
-  }
 
   body.append('title', values.title);
   body.append('year', values.year);
@@ -619,8 +436,8 @@ export function movieFormData(
 }
 
 /**
- * The body of a series save, `POST /api/series`, in the contract's order: an
- * add's `mode` first, the series fields (the director's field travels as `creator`), the poster, then
+ * The body of a series save, the edit's or a Series Resolve's, in the
+ * contract's order: the series fields (the director's field travels as `creator`), the poster, then
  * each row as its `episode` JSON field followed by its `episodeVideo`, its
  * picked **Still** as `episodeStill`, and its `episodeSubtitle` parts. The order is load-bearing: the route pairs the k-th
  * video with the k-th `episode` field and names the Series folder off a title
@@ -634,15 +451,10 @@ export function movieFormData(
 export function seriesFormData(
   values: MovieFormValues,
   episodes: readonly EpisodeFormRow[],
-  seasonPosters: readonly SeasonPosterSlot[],
-  mode?: AddMode
+  seasonPosters: readonly SeasonPosterSlot[]
 ): FormData {
   const body = new FormData();
 
-  // An add's **Import mode** travels first; an edit and a Resolve send none.
-  if (mode !== undefined) {
-    body.append('mode', mode);
-  }
   body.append('title', values.title);
   body.append('year', values.year);
   body.append('creator', values.director);
@@ -680,31 +492,13 @@ export function seriesFormData(
                 : []
             ),
           };
-    // A **Found file** — the **Series Resolve**'s, a **Show folder pick**'s —
-    // travels as its path, and its found tracks as theirs.
-    const foundTracks = row.subtitles.flatMap((subtitle) =>
-      subtitle.file.kind === 'found'
-        ? [{ path: subtitle.file.path, language: subtitle.language }]
-        : []
-    );
-    const found =
-      row.file.kind === 'found'
-        ? {
-            videoPath: row.file.path,
-            ...(foundTracks.length === 0
-              ? {}
-              : { storedSubtitles: foundTracks }),
-          }
-        : {};
-    // A found **Still** travels as its path, never as bytes.
-    const foundStill =
-      row.still?.kind === 'found' ? { stillPath: row.still.path } : {};
+    // A **Found file**, the **Series Resolve**'s, travels as its path.
+    const found = row.file.kind === 'found' ? { videoPath: row.file.path } : {};
     body.append(
       'episode',
       JSON.stringify({
         ...held,
         ...found,
-        ...foundStill,
         season: Number(row.season),
         number: Number(row.number),
         title: row.title,

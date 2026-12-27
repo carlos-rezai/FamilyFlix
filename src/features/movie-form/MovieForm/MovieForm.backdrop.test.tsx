@@ -185,8 +185,6 @@ async function renderAt(entries: string[]) {
   await act(async () => undefined);
 }
 
-const renderMovieAdd = () => renderAt(['/settings', '/add']);
-const renderSeriesAdd = () => renderAt(['/settings', '/add?kind=series']);
 const renderMovieEdit = () => renderAt(['/movies/a1', '/edit?movie=a1']);
 const renderSeriesEdit = () =>
   renderAt(['/series/harbor', '/edit?series=harbor']);
@@ -221,59 +219,12 @@ async function sentBody(method: 'POST' | 'PATCH'): Promise<FormData> {
   return saves(method)[0][1]?.body as FormData;
 }
 
-const titleField = () =>
-  screen.getByRole('textbox', { name: 'Title' }) as HTMLInputElement;
-
-async function fillMovieAdd() {
-  fireEvent.change(titleField(), { target: { value: 'The Lantern Keeper' } });
-  await userEvent.upload(
-    screen.getByLabelText(/choose video file/i) as HTMLInputElement,
-    new File(['video bytes'], 'lantern.mp4', { type: 'video/mp4' }),
-    { applyAccept: false }
-  );
-  await act(async () => undefined);
-}
-
-async function fillSeriesAdd() {
-  fireEvent.change(titleField(), { target: { value: 'Harbor & Vine' } });
-  await userEvent.upload(
-    screen.getByLabelText(/add episode files/i) as HTMLInputElement,
-    [
-      new File(['video bytes'], 'Harbor.S01E01.Pilot.mkv', {
-        type: 'video/x-matroska',
-      }),
-    ],
-    { applyAccept: false }
-  );
-  await act(async () => undefined);
-}
-
-const addToLibrary = () =>
-  fireEvent.click(screen.getByRole('button', { name: /add to library/i }));
 const saveAndContinue = () =>
   fireEvent.click(screen.getByRole('button', { name: /save & continue/i }));
 const saveChanges = () =>
   fireEvent.click(screen.getByRole('button', { name: /save changes/i }));
 
 describe('MovieForm: the Backdrop slot is drawn under Poster', () => {
-  it('on a movie add, between Poster and Subtitles', async () => {
-    await renderMovieAdd();
-
-    const label = screen.getByText(/^backdrop$/i);
-    expect(backdropPicker()).not.toBeNull();
-    expect(before(screen.getByText(/^poster$/i), label)).toBe(true);
-    expect(before(label, screen.getByText(/^subtitles$/i))).toBe(true);
-  });
-
-  it('on a series add, between Poster and Episodes', async () => {
-    await renderSeriesAdd();
-
-    const label = screen.getByText(/^backdrop$/i);
-    expect(backdropPicker()).not.toBeNull();
-    expect(before(screen.getByText(/^poster$/i), label)).toBe(true);
-    expect(before(label, screen.getByText(/^episodes$/i))).toBe(true);
-  });
-
   it('on a movie edit, holding the held backdrop', async () => {
     await renderMovieEdit();
 
@@ -395,31 +346,6 @@ describe('MovieForm: a Resolve’s backdrop on the wire (#725)', () => {
 });
 
 describe('MovieForm: the backdrop on the wire', () => {
-  it('uploads a picked backdrop’s bytes as a backdrop part on a browser movie add', async () => {
-    await renderMovieAdd();
-    await fillMovieAdd();
-    const wide = art('lantern-wide.jpg');
-
-    await pickBackdrop(wide);
-    addToLibrary();
-    const body = await sentBody('POST');
-
-    expect(body.getAll('backdrop')).toEqual([wide]);
-    expect(body.getAll('backdropPath')).toEqual([]);
-  });
-
-  it('sends a picked backdrop as a backdrop part on a series add', async () => {
-    await renderSeriesAdd();
-    await fillSeriesAdd();
-    const wide = art('harbor-wide.jpg');
-
-    await pickBackdrop(wide);
-    addToLibrary();
-    const body = await sentBody('POST');
-
-    expect(body.getAll('backdrop')).toEqual([wide]);
-  });
-
   it('keeps a movie’s held backdrop by sending its Stored path', async () => {
     await renderMovieEdit();
 

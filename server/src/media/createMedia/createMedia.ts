@@ -5,7 +5,6 @@ import {
   mkdirSync,
   readdirSync,
   realpathSync,
-  renameSync,
   rmSync,
   statSync,
   unlinkSync,
@@ -24,25 +23,6 @@ import { fileStamp } from '../fileStamp/fileStamp';
 import { movieFolder } from '../movieFolder/movieFolder';
 import { pictureFormat, pictureSize } from '../pictureSize/pictureSize';
 import { safeFilename } from '../safeFilename/safeFilename';
-
-/**
- * A **Movie folder** that has just been renamed, and what the paths already
- * written into it are now.
- *
- * The route reserves a folder the moment a part needs somewhere to go, which
- * can be before the title that names it has arrived — a `FormData` carries its
- * parts in whatever order the client appended them. So the folder gets its
- * final name once the whole body has been read, and the **Stored paths**
- * `storeUpload` already answered are re-anchored here rather than rebuilt by a
- * caller: how a stored path is spelled is this domain's business, not the
- * route's.
- */
-export interface RenamedFolder {
-  /** The folder the movie's files are in now. */
-  folder: string;
-  /** What a path {@link Media.storeUpload} answered before the rename is now. */
-  storedPath(previous: string): string;
-}
 
 /**
  * What the API layer can ask the media domain for: the one object in the app
@@ -92,16 +72,6 @@ export interface Media {
    * already made is harmless.
    */
   seasonFolder(seriesFolder: string, season: number): string;
-
-  /**
-   * Give a reserved folder the name its movie's title asks for, once that
-   * title is known — and leave it exactly where it is when it already has one.
-   */
-  renameFolder(
-    folder: string,
-    title: string,
-    year: number | null
-  ): RenamedFolder;
 
   /**
    * Write one part's bytes to `<folder>/<safe name>`, and answer with the path
@@ -373,28 +343,6 @@ export function createMedia(
     },
 
     seasonFolder: (seriesFolder, season) => seasonDir(seriesFolder, season),
-
-    renameFolder: (folder, title, year) => {
-      const wanted = movieFolder(title, year);
-      const current = basename(folder);
-
-      // Already named for this movie — including the `-2` a collision gave it,
-      // which is this movie's name and not a stale one.
-      if (current === wanted || new RegExp(`^${wanted}-\\d+$`).test(current)) {
-        return { folder, storedPath: (previous) => previous };
-      }
-
-      const renamed = freeFolder(title, year);
-      renameSync(folder, renamed);
-
-      return {
-        folder: renamed,
-        // The folder is the first segment of every stored path under it, and
-        // the only one that changed.
-        storedPath: (previous) =>
-          `${basename(renamed)}/${previous.slice(previous.indexOf('/') + 1)}`,
-      };
-    },
 
     storeUpload: async (folder, filename, source) => {
       const safe = safeFilename(filename);

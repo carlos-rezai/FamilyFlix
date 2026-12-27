@@ -3,7 +3,7 @@
 // 76, Whole add, Phase 5 (issue #720): the Frame fill.
 //
 // `createFrameFill({ storage, media, playback })` answers `{ fill(seriesId) }`:
-// the background pass a series add or edit starts after it answers. At its
+// the background pass a series edit or Resolve starts after it answers. At its
 // turn it reads the series again and takes a **Frame still** for each
 // **Episode** holding no **Still**, in season then episode order, specials
 // included, through one **Late reserve** per series, written with

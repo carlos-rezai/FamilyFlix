@@ -77,6 +77,49 @@ describe('useGoBack', () => {
   });
 });
 
+/** A screen that leaves by itself: its fallback goes in its own place. */
+function LeavingScreen() {
+  const goBack = useGoBack('/', { replace: true });
+
+  return (
+    <button type="button" onClick={goBack}>
+      Back
+    </button>
+  );
+}
+
+describe('useGoBack: a fallback in the screen’s own place', () => {
+  const renderLeaving = (entries: string[]) =>
+    render(
+      <MemoryRouter initialEntries={entries} initialIndex={entries.length - 1}>
+        <LocationProbe />
+        <Routes>
+          <Route path="/" element={<span>Browse home</span>} />
+          <Route path="/movie/:id" element={<span>Movie screen</span>} />
+          <Route path="/edit" element={<LeavingScreen />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+  it('replaces the screen when nothing is behind it', () => {
+    renderLeaving(['/edit']);
+
+    clickBack();
+
+    expect(pathname()).toBe('/');
+    expect(navigationType()).toBe('REPLACE');
+  });
+
+  it('steps back as ever when there is history behind it', () => {
+    renderLeaving(['/movie/m1', '/edit']);
+
+    clickBack();
+
+    expect(pathname()).toBe('/movie/m1');
+    expect(navigationType()).toBe('POP');
+  });
+});
+
 /**
  * A screen that names its own Landing — the route the rule pushes when there is
  * nothing behind the screen to step onto. The player's is its movie page,

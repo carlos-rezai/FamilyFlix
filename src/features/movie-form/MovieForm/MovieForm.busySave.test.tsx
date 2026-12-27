@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ThemeProvider } from 'styled-components';
@@ -6,13 +6,7 @@ import { MemoryRouter } from 'react-router-dom';
 
 import { MovieForm } from './MovieForm';
 import { theme } from '@/styles/theme';
-import type {
-  Genre,
-  ImportProblemDetail,
-  Movie,
-  SeriesDetail,
-  ShowFolderRead,
-} from '@/types';
+import type { Genre, ImportProblemDetail, Movie, SeriesDetail } from '@/types';
 import {
   LocationProbe,
   pathname,
@@ -23,32 +17,27 @@ import {
   makeSeries,
 } from '@/test-support/makeSeriesDetail/makeSeriesDetail';
 import {
-  createdResponse,
+  conflictResponse,
   noContentResponse,
   notFoundResponse,
   okResponse,
 } from '@/test-support/fakeResponse/fakeResponse';
-import { fakeFolderBridge } from '@/test-support/fakeFolderBridge/fakeFolderBridge';
 import { advanceClock } from '@/test-support/advanceClock/advanceClock';
 import { heldFetch } from '@/test-support/heldFetch/heldFetch';
 import {
   shownText,
   visibleLabel,
 } from '@/test-support/visibleLabel/visibleLabel';
+import { resolvedStyle } from '@/test-support/resolvedStyle/resolvedStyle';
 import { SyncAround } from '@/test-support/SyncAround/SyncAround';
 
 /**
  * 53, Loading states, Phase 2 (issue #484): a save that waits.
  *
  * The **Movie form**'s save runs on the **Loader timing**, for every job and
- * both kinds: the button locks at once on its idle label, reads _Adding…_ on
- * an add or _Saving…_ on an edit only once the save has run 300ms, and the
- * form leaves only after the 500ms hold, because the leaving follows the
- * save's promise.
- *
- * Amended by issue #490: _Save & continue_ over a resolve reads _Saving…_,
- * and a show folder's add in the shell _Adding…_, on the same timing, so
- * every save the form makes has its label pinned here.
+ * both kinds: the button locks at once on its idle label, reads _Saving…_ only
+ * once the save has run 300ms, and the form leaves only after the 500ms hold,
+ * because the leaving follows the save's promise.
  *
  * The form is filled on real timers (a pick goes through `user-event`), and
  * the clock is faked from the press on.
@@ -84,7 +73,6 @@ const DETAIL: SeriesDetail = {
   next: PILOT,
 };
 
-/** Every write the form has sent: an add's `POST` or an edit's `PATCH`. */
 /** A run's unfiled film, the record `a1`, as _Resolve_ opens it. */
 const PROBLEM: ImportProblemDetail = {
   id: 'p9',
@@ -99,32 +87,7 @@ const PROBLEM: ImportProblemDetail = {
   files: { videos: [], subtitles: [] },
 };
 
-/** The show folder the shell's picker answers, one episode in it. */
-const SHOW_FOLDER = 'E:\\Shows\\Harbor and Vine';
-const SHOW_READ: ShowFolderRead = {
-  path: SHOW_FOLDER,
-  title: 'Harbor and Vine',
-  year: null,
-  libraryFolderId: null,
-  heldSeriesId: null,
-  poster: null,
-  backdrop: null,
-  seasonPosters: [],
-  episodes: [
-    {
-      season: 1,
-      number: 1,
-      title: 'Pilot',
-      relativePath: 'Season 1/Harbor.and.Vine.S01E01.Pilot.mkv',
-      still: null,
-      video: `${SHOW_FOLDER}\\Season 1\\Harbor.and.Vine.S01E01.Pilot.mkv`,
-      subtitles: [],
-    },
-  ],
-  unplaced: [],
-  straySubtitles: 0,
-};
-
+/** Every write the form has sent: a Resolve's `POST` or an edit's `PATCH`. */
 const writes = () =>
   fetchMock.mock.calls.filter(
     ([, init]) => init?.method === 'POST' || init?.method === 'PATCH'
@@ -142,9 +105,6 @@ const { fetchMock, respond } = heldFetch((url, init) => {
   }
   if (url.includes('/api/sync/problems/')) {
     return okResponse(PROBLEM);
-  }
-  if (url.includes('/api/show-folder')) {
-    return okResponse(SHOW_READ);
   }
   if (url.includes('/api/series/')) {
     return okResponse(DETAIL);
@@ -179,7 +139,7 @@ async function renderAt(entries: string[]) {
 /** The save button, under whichever label it wears. */
 const saveButton = () =>
   screen.getByRole('button', {
-    name: /^(add to library|adding…|save changes|save & continue|saving…)$/i,
+    name: /^(save changes|save & continue|saving…)$/i,
   }) as HTMLButtonElement;
 
 const titleField = () =>
@@ -200,49 +160,9 @@ interface Job {
   /** Where the form is before it leaves, and where it lands after. */
   at: string;
   landing: string;
-  /** The folder the shell's picker answers; absent, the form is in a browser. */
-  shellPick?: string;
 }
 
 const JOBS: Job[] = [
-  {
-    name: 'a movie add',
-    open: async () => {
-      await renderAt(['/settings', '/add']);
-      fireEvent.change(titleField(), { target: { value: 'Rear Window' } });
-      await userEvent.upload(
-        screen.getByLabelText(/choose video file/i),
-        new File(['video bytes'], 'rear-window.mp4', { type: 'video/mp4' }),
-        { applyAccept: false }
-      );
-    },
-    idleLabel: 'Add to library',
-    busyLabel: 'Adding…',
-    answer: () =>
-      createdResponse(makeMovie({ id: 'new-1', title: 'Rear Window' })),
-    at: '/add',
-    landing: '/',
-  },
-  {
-    name: 'a series add',
-    open: async () => {
-      await renderAt(['/settings', '/add?kind=series']);
-      await userEvent.upload(
-        screen.getByLabelText(/add episode files/i),
-        [
-          new File(['video bytes'], 'Harbor.and.Vine.S01E01.Pilot.mkv', {
-            type: 'video/x-matroska',
-          }),
-        ],
-        { applyAccept: false }
-      );
-    },
-    idleLabel: 'Add to library',
-    busyLabel: 'Adding…',
-    answer: () => createdResponse(makeSeries({ id: 'series-1' })),
-    at: '/add',
-    landing: '/',
-  },
   {
     name: 'a movie edit',
     open: async () => {
@@ -280,32 +200,11 @@ const JOBS: Job[] = [
     at: '/edit',
     landing: '/sync',
   },
-  {
-    name: 'a show folder add',
-    open: async () => {
-      await renderAt(['/settings', '/add?kind=series']);
-      fireEvent.click(screen.getByRole('button', { name: /add show folder/i }));
-      await screen.findByRole('button', { name: /^remove show folder$/i });
-    },
-    idleLabel: 'Add to library',
-    busyLabel: 'Adding…',
-    answer: () => createdResponse(makeSeries({ id: 'series-1' })),
-    at: '/add',
-    landing: '/',
-    shellPick: SHOW_FOLDER,
-  },
 ];
 
 describe.each(JOBS)(
   'MovieForm: $name saves on the Loader timing',
-  ({ open, idleLabel, busyLabel, answer, at, landing, shellPick }) => {
-    if (shellPick !== undefined) {
-      const bridge = fakeFolderBridge();
-      beforeEach(() => {
-        bridge.setPickOne(shellPick);
-      });
-    }
-
+  ({ open, idleLabel, busyLabel, answer, at, landing }) => {
     it(`locks at once on ${idleLabel}, and reads ${busyLabel} only after 300ms`, async () => {
       await open();
       pressSave();
@@ -369,6 +268,66 @@ describe.each(JOBS)(
 
       expect(button.getAttribute('aria-busy')).toBe('true');
       expect(writes()).toHaveLength(1);
+
+      await respond(answer());
+      await advanceClock(500);
+    });
+  }
+);
+
+/** What the two edits owe every screen: story 82 to 84's rules. */
+describe.each(JOBS.slice(0, 2))(
+  'MovieForm: $name by keyboard, refused and slow',
+  ({ open, idleLabel, busyLabel, answer, at }) => {
+    it('reaches each of its buttons by Tab, with the focus ring', async () => {
+      await open();
+      const buttons = screen.getAllByRole('button') as HTMLButtonElement[];
+      // The Rating picker's segments keep the browser's own outline.
+      const rating = screen.getByRole('group', { name: /your rating/i });
+      const wanted = new Set(
+        buttons.filter((button) => !button.disabled && !rating.contains(button))
+      );
+
+      for (let step = 0; step < 200 && wanted.size > 0; step += 1) {
+        await userEvent.tab();
+        const focused = document.activeElement as HTMLButtonElement;
+        if (wanted.delete(focused)) {
+          const ring = resolvedStyle(focused, { focusVisible: true });
+          expect(ring['box-shadow'] ?? focused.outerHTML).toContain(
+            '0 0 0 3px'
+          );
+        }
+      }
+
+      expect([...wanted].map((button) => button.textContent)).toEqual([]);
+    });
+
+    it('draws a refusal as an alert, the form standing with all that was typed', async () => {
+      await open();
+      const typed = titleField().value;
+      pressSave();
+
+      await respond(conflictResponse('Heat already plays this file.'));
+      await advanceClock(500);
+
+      expect(screen.getByRole('alert').textContent).toBe(
+        'Heat already plays this file.'
+      );
+      expect(pathname()).toBe(at);
+      expect(titleField().value).toBe(typed);
+      expect(visibleLabel(saveButton())).toBe(idleLabel);
+    });
+
+    it('keeps its busy words under reduced motion, their shine stopped', async () => {
+      await open();
+      pressSave();
+      await advanceClock(300);
+
+      const words = saveButton().querySelector('[aria-live="polite"]');
+      expect(words?.textContent).toBe(busyLabel);
+      const still = resolvedStyle(words as Element, { reducedMotion: true });
+      expect(still['mask-image']).toBe('none');
+      expect(still['visibility'] ?? 'visible').toBe('visible');
 
       await respond(answer());
       await advanceClock(500);

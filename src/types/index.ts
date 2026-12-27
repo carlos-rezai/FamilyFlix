@@ -122,16 +122,11 @@ export type {
 } from './playback';
 export type {
   EpisodeFormRow,
-  FilmFolderRead,
-  FolderArt,
   FormKind,
   MovieFormFile,
   MovieFormSubtitle,
   MovieFormValues,
   SeasonPosterSlot,
-  ShowFolderEpisode,
-  ShowFolderRead,
-  ShowFolderVideo,
 } from './form';
 export type {
   ImportPhase,

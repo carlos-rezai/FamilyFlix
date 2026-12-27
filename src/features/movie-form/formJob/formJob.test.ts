@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { enrichPath, moviePath, seriesPath, seriesTabPath } from '@/utils';
-
-import { addLeaving, formJob, formLanding, type FormJob } from './formJob';
+import { formJob, formLanding, type FormJob } from './formJob';
 
 /** The job the URL after `/edit` opens, or `null` with none named. */
 const jobAt = (query: string): FormJob | null =>
@@ -136,35 +134,5 @@ describe('formLanding', () => {
     expect(formLanding(jobAt('?kind=series&problem=p5&series=s1'))).toBe(
       '/sync'
     );
-  });
-});
-
-describe('addLeaving', () => {
-  it('pushes a film’s Fresh home with the box off', () => {
-    expect(addLeaving('movie', 'm 1', false)).toEqual({
-      replace: null,
-      push: '/',
-    });
-  });
-
-  it('pushes a series’ Fresh home with the box off', () => {
-    expect(addLeaving('series', 's 1', false)).toEqual({
-      replace: null,
-      push: seriesTabPath(),
-    });
-  });
-
-  it('replaces with the film’s page, then pushes its Sync, with the box on', () => {
-    expect(addLeaving('movie', 'm 1', true)).toEqual({
-      replace: moviePath('m 1'),
-      push: enrichPath({ movie: 'm 1', start: true }),
-    });
-  });
-
-  it('replaces with the series’ page, then pushes its Sync, with the box on', () => {
-    expect(addLeaving('series', 's 1', true)).toEqual({
-      replace: seriesPath('s 1'),
-      push: enrichPath({ series: 's 1', start: true }),
-    });
   });
 });

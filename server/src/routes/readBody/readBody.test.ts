@@ -5,8 +5,8 @@
 //
 // `readBody` is the one place in the app that reads a request body itself
 // rather than through `express.json()`, and until now it was reachable only
-// through `POST /api/movies` and `PATCH /api/movies/:id` — where what it does
-// is entangled with what those two routes then decide.
+// through the routes, where what it does is entangled with what they then
+// decide.
 //
 // It is driven here the way `routes.test.ts` drives the router: a real listener
 // on an ephemeral port, a real `fetch`, and a body built by the platform's own

@@ -19,8 +19,7 @@ export interface EditMenuProps {
  * The movie detail page's ⋯ overflow menu, in its fixed slot opposite the Back
  * pill.
  *
- * Three rows. Edit navigates to `/add?movie=<id>`, the prototype's own route for
- * editing (it pre-fills the add form rather than owning an `/edit` screen).
+ * Three rows. Edit navigates to `/edit?movie=<id>`, the **Movie form**'s edit job.
  * _Fetch from TMDB_ pushes `/enrich?movie=<id>`, the single-title **Sync**.
  * Delete is the **Danger row**, and it opens the **Delete dialog** rather than
  * deleting: this menu owns the row, so it owns the dialog's open state too, and

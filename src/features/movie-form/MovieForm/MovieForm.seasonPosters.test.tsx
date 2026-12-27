@@ -128,7 +128,6 @@ async function renderAt(entries: string[]) {
   return view;
 }
 
-const renderAdd = () => renderAt(['/settings', '/add?kind=series']);
 const renderEdit = () => renderAt(['/series/harbor', '/edit?series=harbor']);
 
 const episodeVideo = (name: string) =>
@@ -146,9 +145,6 @@ async function pickEpisodes(names: string[]) {
 }
 
 const list = () => screen.getByRole('group', { name: 'Season posters' });
-const noList = () =>
-  screen.queryByRole('group', { name: 'Season posters' }) === null;
-
 /** The slots drawn, by their labels, in order. */
 const slotLabels = () =>
   within(list())
@@ -196,72 +192,6 @@ const seasonEntries = (body: FormData) =>
       name,
       value instanceof File ? value.name : JSON.parse(String(value)),
     ]);
-
-describe('MovieForm — the Season posters list, on a series add', () => {
-  it('draws no list until a row holds a season, then one slot per season in season order', async () => {
-    await renderAdd();
-    expect(noList()).toBe(true);
-
-    await pickEpisodes([
-      'Harbor.S02E01.Spring.Tide.mkv',
-      'Harbor.S01E01.Pilot.mkv',
-      'Harbor.S01E02.Low.Tide.mkv',
-    ]);
-
-    expect(slotLabels()).toEqual(['S01', 'S02']);
-    expect(
-      within(list()).getByLabelText(/choose poster for season 1$/i)
-    ).toBeDefined();
-    expect(
-      within(list()).getByLabelText(/choose poster for season 2$/i)
-    ).toBeDefined();
-  });
-
-  it('adds a slot as a row moves into a new season, and drops one whose rows are gone', async () => {
-    await renderAdd();
-    await pickEpisodes(['Harbor.S01E01.Pilot.mkv', 'Harbor.S02E01.Spring.mkv']);
-
-    fireEvent.change(seasonFields()[1], { target: { value: '3' } });
-    expect(slotLabels()).toEqual(['S01', 'S03']);
-
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Remove Harbor.S02E01.Spring.mkv' })
-    );
-    expect(slotLabels()).toEqual(['S01']);
-  });
-
-  it('shows a picked poster by its file’s name, and empties the slot again on its ✕', async () => {
-    await renderAdd();
-    await pickEpisodes(['Harbor.S01E01.Pilot.mkv']);
-
-    await pickSeasonPoster(1, seasonArt('pilot-art.jpg'));
-    expect(within(list()).getByText('pilot-art.jpg')).toBeDefined();
-
-    fireEvent.click(
-      within(list()).getByRole('button', { name: /^remove s01$/i })
-    );
-    expect(within(list()).queryByText('pilot-art.jpg')).toBeNull();
-    expect(
-      within(list()).getByLabelText(/choose poster for season 1$/i)
-    ).toBeDefined();
-  });
-
-  it('sends a picked poster as a seasonPosterFile part straight after its seasonPoster field', async () => {
-    await renderAdd();
-    await pickEpisodes(['Harbor.S01E01.Pilot.mkv', 'Harbor.S02E01.Spring.mkv']);
-    const art = seasonArt('spring.jpg');
-
-    await pickSeasonPoster(2, art);
-    fireEvent.click(screen.getByRole('button', { name: /add to library/i }));
-    const body = await sentBody('POST');
-
-    expect(seasonEntries(body)).toEqual([
-      ['seasonPoster', { season: 2 }],
-      ['seasonPosterFile', 'spring.jpg'],
-    ]);
-    expect(body.getAll('seasonPosterFile')).toEqual([art]);
-  });
-});
 
 describe('MovieForm — the Season posters list, on the Series edit job', () => {
   it('holds a season’s poster by its stored name, and offers a slot for a season with none', async () => {

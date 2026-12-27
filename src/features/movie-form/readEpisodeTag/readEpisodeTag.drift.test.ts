@@ -140,8 +140,7 @@ describe('the Episode tag — client and server agree', () => {
 
 /**
  * 58, Folder layout (issue #537): the **Season folder** is read on two sides
- * too, the server's `seasonNumberOf`, which reads a scan, groups it and
- * places a **Show folder pick**, and the client's `readSeasonFolder`, which
+ * too, the server's `seasonNumberOf`, which reads a scan and groups it, and the client's `readSeasonFolder`, which
  * seeds the **Numbering guess**. Both read `Season NN` only, over one table.
  */
 describe('the Season folder: client and server agree', () => {

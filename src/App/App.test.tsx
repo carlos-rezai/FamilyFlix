@@ -7,8 +7,7 @@ import {
   within,
   act,
 } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import { Link, MemoryRouter, useNavigate } from 'react-router-dom';
+import { MemoryRouter, useNavigate } from 'react-router-dom';
 
 import App from './App';
 import type {
@@ -29,6 +28,7 @@ import {
 import { makeMovie } from '@/test-support/makeMovie/makeMovie';
 import {
   createdResponse,
+  notFoundResponse,
   okResponse,
 } from '@/test-support/fakeResponse/fakeResponse';
 import { stubMediaElement } from '@/test-support/stubMediaElement/stubMediaElement';
@@ -181,14 +181,6 @@ beforeEach(() => {
   // Anything else is a request this screen has no business making.
   fetchMock.mockImplementation((input, init) => {
     const url = String(input);
-    if (url.endsWith('/api/movies') && init?.method === 'POST') {
-      // The movie form's save. What it wrote is not what any test above is
-      // about — only that it succeeded, and that the screen it lands on is a
-      // *fresh* entry for `/`.
-      return Promise.resolve(
-        createdResponse(makeMovie({ id: 'n1', title: 'Saved Film' }))
-      );
-    }
     if (url.includes('/api/home')) {
       // The named-section envelope (issue #18); routing reads only `rows`.
       const payload: HomePayload = {
@@ -252,8 +244,6 @@ function renderApp(entry = '/') {
   return render(
     <MemoryRouter initialEntries={[entry]}>
       <App />
-      {/* No row leads to the add form, which stands until its own slice. */}
-      <Link to="/add">to the add form</Link>
       <LocationProbe />
       <HistoryProbe />
     </MemoryRouter>
@@ -375,7 +365,7 @@ describe('App — routing the browse home to its destinations', () => {
 });
 
 /**
- * The movie page's two navigating actions. Both `/add` and `/movie/:id/play`
+ * The movie page's two navigating actions. The form and `/movie/:id/play`
  * were registered as placeholders before their screens existed — the device
  * that made `/movie/:id` itself an honest link two features ago — and both
  * now have the real screen behind them, which arrived without a single link
@@ -531,7 +521,7 @@ describe('App — returning the browse home to where the parent was', () => {
     return screen.getByRole('banner').nextElementSibling as HTMLElement;
   }
 
-  it('lands where the parent was when Back is pressed on a movie, and starts a deliberate trip home at the top', async () => {
+  it('lands where the parent was when Back is pressed on a movie, and starts a deliberate trip home from a gone edit at the top', async () => {
     // The case from the issue: scrolled down to the Action row, opened a movie.
     renderApp();
     await screen.findByRole('heading', { name: 'Action' });
@@ -546,18 +536,22 @@ describe('App — returning the browse home to where the parent was', () => {
     expect(homeBody().scrollTop).toBe(1240);
 
     // Being *sent* to the home screen is a fresh visit — a new history entry
-    // rather than the scrolled one — so it starts at the top. The vehicle is a
-    // finished save, because that is the deliberate trip home from Settings:
-    // the real Settings screen (issue #98) has no app header, and the home's
-    // header wordmark is no control.
-    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
-    await screen.findByRole('heading', { name: /settings/i });
-    fireEvent.click(screen.getByRole('link', { name: 'to the add form' }));
-    fireEvent.change(await screen.findByRole('textbox', { name: /title/i }), {
-      target: { value: 'Saved Film' },
-    });
-    await pickVideo();
-    fireEvent.click(screen.getByRole('button', { name: /add to library/i }));
+    // rather than the scrolled one — so it starts at the top. The vehicle is an
+    // edit of a film deleted meanwhile: the form steps to the film's page,
+    // which has only _Back to library_ left to offer.
+    fireEvent.click(cardFor('Northwind'));
+    await screen.findByRole('heading', { level: 1, name: 'Northwind' });
+    const served = fetchMock.getMockImplementation();
+    fetchMock.mockImplementation((input, init) =>
+      String(input).endsWith('/api/movies/a1')
+        ? Promise.resolve(notFoundResponse('Unknown movie: a1'))
+        : (served?.(input, init) ?? Promise.reject(new Error('No server')))
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'More options' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Edit details' }));
+    fireEvent.click(
+      await screen.findByRole('link', { name: 'Back to library' })
+    );
 
     await waitFor(() => expect(pathname()).toBe('/'));
     await screen.findByRole('heading', { name: 'Action' });
@@ -774,357 +768,6 @@ describe('App — the order carried from the home to the genre page', () => {
     expect(
       screen.getByRole('button', { name: 'Sort: Recently Added' })
     ).toBeDefined();
-  });
-});
-
-/**
- * Fill the video half of the **Save gate** on the form that is on screen.
- *
- * Every walk through the form has to do this from #102 onward: a title alone
- * was the whole gate while there was no video slot to check, and a form that
- * can hold a film requires one. `applyAccept: false` because what the accept
- * list offers is asserted on the attribute, in the form's own suite.
- */
-async function pickVideo(): Promise<void> {
-  await userEvent.upload(
-    screen.getByLabelText(/choose video file/i),
-    new File(['video bytes'], 'lantern.mp4', { type: 'video/mp4' }),
-    { applyAccept: false }
-  );
-}
-
-// --- 11 — Movie form, Phase 1: the tracer bullet (issue #98) ------------------
-
-/**
- * The whole demoable path in one test: press the gear, go to the add form,
- * type a title, press Add to library, and the film is on the home screen.
- *
- * It is here rather than in any one unit's suite because none of them can prove
- * it. The route table, the gear, the Settings header, the form, the wire call
- * and the browse home's reload are six separate pieces, and a tracer bullet is
- * a claim about them joining up — the same claim the acceptance criteria make,
- * and the one thing that would still be broken with every unit test green.
- *
- * The stub stands in for the whole server: a library the POST appends to, and a
- * home aggregate rebuilt from it on every read. Nothing here simulates
- * multipart — that contract is `routes.test.ts`'s, over a real body.
- */
-describe('App — a typed title becomes a row on the home screen', () => {
-  /** The server's library, as this test's stub keeps it. */
-  let library: Movie[];
-
-  beforeEach(() => {
-    library = [makeMovie({ id: 'a1', title: 'Northwind' })];
-    fetchMock.mockImplementation((input, init) => {
-      const url = String(input);
-
-      if (url.endsWith('/api/movies') && init?.method === 'POST') {
-        const fields = init.body as FormData;
-        const year = String(fields.get('year') ?? '');
-        const created = makeMovie({
-          id: `m${library.length + 1}`,
-          title: String(fields.get('title')),
-          year: year === '' ? null : Number(year),
-          videoPath: '',
-        });
-        library = [...library, created];
-        return Promise.resolve(createdResponse(created));
-      }
-
-      if (url.includes('/api/home')) {
-        const payload: HomePayload = {
-          continuePlaylists: [],
-          continueWatching: [],
-          favorites: [],
-          rows: [{ genre: 'Action', count: library.length, movies: library }],
-          other: null,
-        };
-        return Promise.resolve(okResponse(payload));
-      }
-
-      if (url.includes('/api/genres')) {
-        return Promise.resolve(okResponse({ total: 0, genres: [] }));
-      }
-
-      return Promise.reject(new Error(`Unexpected request: ${url}`));
-    });
-  });
-
-  it('walks the gear, the ＋, the form and the save through to the shelf', async () => {
-    renderApp();
-    await screen.findByRole('heading', { name: 'Action' });
-
-    // The gear is the only door to any maintainer surface.
-    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
-    expect(pathname()).toBe('/settings');
-    await screen.findByRole('heading', { name: 'Settings' });
-
-    fireEvent.click(screen.getByRole('link', { name: 'to the add form' }));
-    expect(pathname()).toBe('/add');
-
-    const title = await screen.findByRole('textbox', { name: /title/i });
-    fireEvent.change(title, { target: { value: 'Rear Window' } });
-    fireEvent.change(screen.getByRole('textbox', { name: /year/i }), {
-      target: { value: '1954' },
-    });
-    await pickVideo();
-    fireEvent.click(screen.getByRole('button', { name: /add to library/i }));
-
-    // Landing on the browse home is where the maintainer sees it worked, and
-    // the row is there without a reload because the screen loads on arrival.
-    await waitFor(() => expect(pathname()).toBe('/'));
-    // By the card's own name rather than by its text: a movie with no poster
-    // draws its title twice — once over the gradient placeholder, once as the
-    // caption — and every film added by this slice is a film with no poster.
-    expect(
-      await screen.findByRole('button', { name: 'Rear Window' })
-    ).toBeDefined();
-  });
-
-  it('leaves the form by the back pill without writing anything', async () => {
-    renderApp();
-    await screen.findByRole('heading', { name: 'Action' });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
-    await screen.findByRole('heading', { name: 'Settings' });
-    // Exact: the Export row's line ends in "backup", and `/back/i` would find
-    // it too.
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-
-    expect(pathname()).toBe('/');
-    await screen.findByRole('heading', { name: 'Action' });
-    expect(screen.queryByText('Rear Window')).toBeNull();
-  });
-});
-
-// --- 11 — Movie form, Phase 1: the chips (issue #99) --------------------------
-
-/** The **Genre pool** as `GET /api/genres/pool` sends it — the 12, in migration order. */
-const GENRE_POOL = [
-  'Action',
-  'Comedy',
-  'Drama',
-  'Horror',
-  'Thriller',
-  'Sci-Fi',
-  'Romance',
-  'Documentary',
-  'Animation',
-  'Family',
-  'Adventure',
-  'Crime',
-].map((name, index) => ({ id: `g${index + 1}`, name }));
-
-/**
- * The acceptance criterion no unit test can prove: a film filed under two
- * genres on the form is in **both** rows on the browse home, with no reload.
- *
- * The section above it walked the same path to a film that was in the library
- * and on no shelf, because `listGenres` reports only *populated* genres and
- * that slice had no genre control. This is the other half of that sentence, and
- * it needs all of it at once — the pool endpoint, the chips, the repeated
- * `genre` parts on the wire, the write, and a home aggregate rebuilt from what
- * the library now holds.
- *
- * The stub stands in for the whole server, and it keeps the server's own rule
- * about rows: a genre earns one by having a movie in it. Sci-Fi is not a row
- * when the test starts, which is the entire point of a pool that offers the
- * empty genres.
- */
-describe('App — a film filed under two genres reaches both rows', () => {
-  /** The server's library, as this test's stub keeps it. */
-  let library: Movie[];
-
-  /** The rows `/api/home` builds: one per populated genre, in first-seen order. */
-  function rowsFrom(movies: Movie[]): HomeRow[] {
-    const rows: HomeRow[] = [];
-    for (const movie of movies) {
-      for (const genre of movie.genres) {
-        const row = rows.find((candidate) => candidate.genre === genre.name);
-        if (row) {
-          row.movies = [movie, ...row.movies];
-          row.count += 1;
-        } else {
-          rows.push({ genre: genre.name, count: 1, movies: [movie] });
-        }
-      }
-    }
-    return rows;
-  }
-
-  beforeEach(() => {
-    library = [
-      makeMovie({
-        id: 'a1',
-        title: 'North by Northwest',
-        genres: [{ id: 'g5', name: 'Thriller' }],
-      }),
-    ];
-
-    fetchMock.mockImplementation((input, init) => {
-      const url = String(input);
-
-      if (url.endsWith('/api/movies') && init?.method === 'POST') {
-        const fields = init.body as FormData;
-        const created = makeMovie({
-          id: `m${library.length + 1}`,
-          title: String(fields.get('title')),
-          videoPath: '',
-          genres: fields.getAll('genre').map((name) => ({
-            id: `g-${String(name)}`,
-            name: String(name),
-          })),
-        });
-        library = [created, ...library];
-        return Promise.resolve(createdResponse(created));
-      }
-
-      if (url.includes('/api/genres/pool')) {
-        return Promise.resolve(okResponse({ genres: GENRE_POOL }));
-      }
-
-      if (url.includes('/api/genres')) {
-        // The **Genre list** behind the home's filter pill — populated genres
-        // only, which is exactly why the form cannot be built on it.
-        return Promise.resolve(
-          okResponse({ total: library.length, genres: [] })
-        );
-      }
-
-      if (url.includes('/api/home')) {
-        const payload: HomePayload = {
-          continuePlaylists: [],
-          continueWatching: [],
-          favorites: [],
-          rows: rowsFrom(library),
-          other: null,
-        };
-        return Promise.resolve(okResponse(payload));
-      }
-
-      return Promise.reject(new Error(`Unexpected request: ${url}`));
-    });
-  });
-
-  /** Walk the gear and the ＋ to a form with its chips already loaded. */
-  async function openForm() {
-    renderApp();
-    await screen.findByRole('heading', { name: 'Thriller' });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
-    await screen.findByRole('heading', { name: 'Settings' });
-    fireEvent.click(screen.getByRole('link', { name: 'to the add form' }));
-
-    await screen.findByRole('button', { name: 'Documentary' });
-  }
-
-  /** The card for one film inside one genre row, or `null` if it is not there. */
-  function cardInRow(genre: string, title: string) {
-    return within(screen.getByRole('region', { name: genre })).queryByRole(
-      'button',
-      { name: title }
-    );
-  }
-
-  it('puts the film in both of the rows it was filed under', async () => {
-    await openForm();
-
-    fireEvent.change(screen.getByRole('textbox', { name: /title/i }), {
-      target: { value: 'Rear Window' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Thriller' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Sci-Fi' }));
-    await pickVideo();
-    fireEvent.click(screen.getByRole('button', { name: /add to library/i }));
-
-    await waitFor(() => expect(pathname()).toBe('/'));
-    await screen.findByRole('region', { name: 'Sci-Fi' });
-
-    // Both shelves, with no reload — the browse home loads on arrival, and the
-    // film it loads is the one the save just wrote.
-    expect(cardInRow('Thriller', 'Rear Window')).not.toBeNull();
-    expect(cardInRow('Sci-Fi', 'Rear Window')).not.toBeNull();
-  });
-
-  it('draws a row for a genre that had none before the save', async () => {
-    await openForm();
-
-    // Sci-Fi is offerable while it is empty, which is the whole reason the pool
-    // is read separately from the genre list.
-    expect(screen.queryByRole('region', { name: 'Sci-Fi' })).toBeNull();
-
-    fireEvent.change(screen.getByRole('textbox', { name: /title/i }), {
-      target: { value: 'Rear Window' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Sci-Fi' }));
-    await pickVideo();
-    fireEvent.click(screen.getByRole('button', { name: /add to library/i }));
-
-    await waitFor(() => expect(pathname()).toBe('/'));
-
-    expect(await screen.findByRole('region', { name: 'Sci-Fi' })).toBeDefined();
-  });
-
-  it('joins the film to a row that was already there', async () => {
-    await openForm();
-
-    fireEvent.change(screen.getByRole('textbox', { name: /title/i }), {
-      target: { value: 'Rear Window' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Thriller' }));
-    await pickVideo();
-    fireEvent.click(screen.getByRole('button', { name: /add to library/i }));
-
-    await waitFor(() => expect(pathname()).toBe('/'));
-    await waitFor(() =>
-      expect(cardInRow('Thriller', 'Rear Window')).not.toBeNull()
-    );
-
-    // The film that was already on the shelf is still on it.
-    expect(cardInRow('Thriller', 'North by Northwest')).not.toBeNull();
-  });
-
-  it('sends the chips as the genres it was given, and no others', async () => {
-    await openForm();
-
-    fireEvent.change(screen.getByRole('textbox', { name: /title/i }), {
-      target: { value: 'Rear Window' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Sci-Fi' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Thriller' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Sci-Fi' }));
-    await pickVideo();
-    fireEvent.click(screen.getByRole('button', { name: /add to library/i }));
-
-    await waitFor(() => expect(pathname()).toBe('/'));
-
-    // Picked, picked, unpicked — one genre reaches the wire, in the order it
-    // survived in.
-    const save = fetchMock.mock.calls.find(
-      ([input, init]) =>
-        String(input).endsWith('/api/movies') && init?.method === 'POST'
-    );
-    const fields = save?.[1]?.body as FormData;
-    expect(fields.getAll('genre')).toEqual(['Thriller']);
-  });
-
-  it('leaves a film with no genre picked on no shelf at all', async () => {
-    await openForm();
-
-    fireEvent.change(screen.getByRole('textbox', { name: /title/i }), {
-      target: { value: 'Rear Window' },
-    });
-    await pickVideo();
-    fireEvent.click(screen.getByRole('button', { name: /add to library/i }));
-
-    await waitFor(() => expect(pathname()).toBe('/'));
-    await screen.findByRole('region', { name: 'Thriller' });
-
-    // Unchanged from Phase 1, and still not a bug: every section of the home is
-    // a genre row, the resume queue or the favorites shelf, so an unfiled film
-    // is in the library and on none of them.
-    expect(screen.queryAllByRole('region')).toHaveLength(1);
-    expect(cardInRow('Thriller', 'Rear Window')).toBeNull();
   });
 });
 
@@ -1870,7 +1513,7 @@ describe('App — the enrichment screen', () => {
  * opens on the Series tab with nothing behind it; every other way onto `/`
  * keeps its own destination and draws at once, with no settings read to wait
  * on: _Back to library_ and the movie page's **Landing** on the Movies tab,
- * a series delete, the series add and the series page's no-history Back on
+ * a series delete and the series page's no-history Back on
  * the Series tab.
  */
 describe('App: the launch on the Start tab', () => {
@@ -2078,29 +1721,6 @@ describe('App: the launch on the Start tab', () => {
     fireEvent.click(
       within(dialog).getByRole('button', { name: 'Delete series' })
     );
-
-    expect(
-      await screen.findByRole('heading', { name: 'All series' })
-    ).toBeDefined();
-    expect(pathname()).toBe('/');
-    expect(search()).toBe('?tab=series');
-  });
-
-  it('lands the series add on the Series tab, with no wait', async () => {
-    renderApp('/add?kind=series');
-    await screen.findByLabelText(/add episode files/i);
-    holdLaterReads = true;
-
-    await userEvent.upload(
-      screen.getByLabelText(/add episode files/i),
-      [
-        new File(['video bytes'], 'Harbor.and.Vine.S01E01.Pilot.mkv', {
-          type: 'video/x-matroska',
-        }),
-      ],
-      { applyAccept: false }
-    );
-    fireEvent.click(screen.getByRole('button', { name: /add to library/i }));
 
     expect(
       await screen.findByRole('heading', { name: 'All series' })

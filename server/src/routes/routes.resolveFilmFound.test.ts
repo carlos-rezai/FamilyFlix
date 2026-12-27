@@ -3,10 +3,16 @@
 // 94, Library sync, Phase 14 (issue #926): a film **Resolve**'s found art and tracks.
 
 import express from 'express';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { join, posix } from 'node:path';
+import { dirname, join, posix } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { createApiRouter } from '.';
@@ -281,5 +287,66 @@ describe('a film Resolve: found art and tracks', () => {
     expect(
       storage.getMovie(id)?.subtitles.map((track) => track.language)
     ).toEqual(['English', 'Portuguese']);
+  });
+});
+
+describe('a film Resolve: a found file it will not take', () => {
+  const refused = async (
+    { storage, baseUrl, media, film }: ReturnType<typeof freshApi>,
+    parts: Part[],
+    error: string
+  ) => {
+    const response = await postMovie(baseUrl, [...HEAT, ...parts]);
+
+    expect({ status: response.status, body: await response.json() }).toEqual({
+      status: 400,
+      body: { error },
+    });
+    expect(storage.listMovies({ sort: 'a-z' })).toEqual([]);
+    expect(readdirSync(media)).toEqual([]);
+    expectFilmUntouched(film);
+  };
+
+  it.each(['posterPath', 'backdropPath'])(
+    'refuses a %s that is not an image',
+    async (field) => {
+      const api = freshApi();
+      const page = join(dirname(api.film.poster), 'poster.html');
+      writeFileSync(page, 'a page');
+
+      await refused(
+        api,
+        [
+          ['videoPath', api.film.video],
+          [field, page],
+        ],
+        'Not an image file: "poster.html".'
+      );
+    }
+  );
+
+  it('refuses a track that is not a subtitle', async () => {
+    const api = freshApi();
+
+    await refused(
+      api,
+      [
+        ['videoPath', api.film.video],
+        ['subtitlePath', api.film.poster],
+        ['subtitleLanguage', 'Portuguese'],
+      ],
+      'Not a subtitle file: "poster.jpg".'
+    );
+  });
+
+  it('refuses a video that is not there any more', async () => {
+    const api = freshApi();
+    const gone = join(dirname(api.film.video), 'Heat.1995.mkv');
+
+    await refused(
+      api,
+      [['videoPath', gone]],
+      'The video "Heat.1995.mkv" is not there any more.'
+    );
   });
 });

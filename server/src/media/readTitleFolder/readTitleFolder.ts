@@ -173,7 +173,7 @@ const looseFilesIn = (dir: string, entries: Dirent[]): FolderScan => {
  * order, each track with the language its name says. None when the folder is
  * not there or cannot be read.
  */
-export async function readLooseFiles(dir: string): Promise<FolderScan> {
+async function readLooseFiles(dir: string): Promise<FolderScan> {
   return looseFilesIn(dir, await entriesOf(dir));
 }
 
@@ -350,27 +350,6 @@ async function readEverySeasonFolder(dir: string): Promise<SeasonFolderScan[]> {
   return Promise.all(names.map((name) => readSeasonFolder(join(dir, name))));
 }
 
-/**
- * Read a folder's **Season folders**, and nothing else in it, in number order:
- * the one reader of a show, shared by the scan and the **Show folder read**.
- * A folder the layout does not read as a Season folder (`Seizoen 1`,
- * `Extras`) is passed in silence. A **Season folder** is `Season N`, any
- * number of digits, case folded; of two Season folders of one number only
- * one is read, the first by name order holding a video. Throws when the
- * folder cannot be read.
- */
-export async function readSeasonFolders(
-  dir: string
-): Promise<SeasonFolderScan[]> {
-  return oneSeasonPerNumber(await readEverySeasonFolder(dir)).seasons;
-}
-
-/** A title's **Poster** and **Backdrop**, absolute, `null` for none. */
-export interface TitleArt {
-  poster: string | null;
-  backdrop: string | null;
-}
-
 /** Every poster and backdrop of a folder's `Images/` by role, in name order. */
 async function titleArtOf(
   dir: string
@@ -381,16 +360,6 @@ async function titleArtOf(
     posters: imagesByRole(imagesDir, images, 'poster'),
     backdrops: imagesByRole(imagesDir, images, 'backdrop'),
   };
-}
-
-/**
- * A folder's **Poster** and **Backdrop** by role from `Images/`, the first of
- * each by name order, `null` for none: the art reader of a **Title folder**,
- * shared with the **Show folder read**.
- */
-export async function readTitleArt(dir: string): Promise<TitleArt> {
-  const { posters, backdrops } = await titleArtOf(dir);
-  return { poster: posters[0] ?? null, backdrop: backdrops[0] ?? null };
 }
 
 /**

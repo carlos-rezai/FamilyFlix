@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { statSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { setImmediate as nextTurn } from 'node:timers/promises';
 import {
@@ -18,6 +19,11 @@ import type {
   StoredLibraryFolder,
 } from '../../library';
 import type { Media } from '../../media/createMedia/createMedia';
+import {
+  isImageFilename,
+  isSubtitleFilename,
+  isVideoFilename,
+} from '../../media/fileKinds/fileKinds';
 import { readableFolder } from '../../media/readableFolder/readableFolder';
 import type {
   FilmScan,
@@ -45,7 +51,7 @@ import {
 import { heldByVideo } from '../heldByVideo/heldByVideo';
 import { listedFolderOf } from '../listedFolderOf/listedFolderOf';
 import { MATCH_REASON, matchRows, type Match } from '../matchRows/matchRows';
-import { filmSourceOf, sourceFileOf } from '../placeFilmFolder/placeFilmFolder';
+import { filmSourceOf, sourceFileOf } from '../filmSourceOf/filmSourceOf';
 import {
   filmWithCells,
   rowCellFiles,
@@ -73,15 +79,9 @@ import {
 import type { LibrarySheet } from '../createLibrarySheet/createLibrarySheet';
 import { isTitleRow, readSheet, type SheetRow } from '../readSheet/readSheet';
 import type { LayoutFill } from '../createLayoutFill/createLayoutFill';
-import {
-  readShowFolder,
-  type ShowFolderAnswer,
-} from '../readShowFolder/readShowFolder';
-import { readFilmFolder } from '../readFilmFolder/readFilmFolder';
 import { titleKey } from '../titleKey/titleKey';
 import type {
   CandidateFolder,
-  FilmFolderRead,
   ImportProblem,
   ImportProblemDetail,
   ImportRun,
@@ -124,11 +124,17 @@ export class ImportBusyError extends Error {
  * folder itself, or a path climbing out of one through `..`.
  * Refused before anything is copied: the resolve route is the one surface in
  * the app that accepts a path, and the listed folders are the whole of what
- * it may be pointed at. The route answers it as `400`.
+ * it may be pointed at. The route answers it as `400`. Two more are refused
+ * the same way, each in its own `sentence`: a file of another kind than its
+ * slot holds, since the managed directory serves what it is given, and a video
+ * that is not there, since a link to it would hold a title that cannot play.
  */
 export class ImportPathError extends Error {
-  constructor(readonly path: string) {
-    super('That file is not under a library folder.');
+  constructor(
+    readonly path: string,
+    sentence = 'That file is not under a library folder.'
+  ) {
+    super(sentence);
     this.name = 'ImportPathError';
   }
 }
@@ -440,19 +446,25 @@ export interface Importer {
    * `watch` is told how it goes, until its one `ended`.
    */
   scan(folders: StoredLibraryFolder[], watch?: ScanWatch): Promise<ImportRun>;
+}
 
-  /**
-   * The **Show folder read** of one absolute folder picked on the series add
-   * — `readShowFolder`'s, so no route learns there is a walk — given the
-   * listed Library folders and the held series on record at a folder.
-   */
-  readShowFolder(path: string): Promise<ShowFolderAnswer>;
+/** What each slot of a Resolve takes of a **Found file**, by its name. */
+const FOUND_KINDS = {
+  video: { takes: isVideoFilename, noun: 'a video' },
+  image: { takes: isImageFilename, noun: 'an image' },
+  subtitle: { takes: isSubtitleFilename, noun: 'a subtitle' },
+};
 
-  /**
-   * The **Film folder read** of one absolute video picked on the movie add,
-   * `readFilmFolder`'s: its film's art and tracks, all empty for no film.
-   */
-  readFilmFolder(video: string): Promise<FilmFolderRead>;
+/** A Resolve's files, by the kind its slots hold. */
+type ResolveSlots = Record<keyof typeof FOUND_KINDS, readonly ResolveFile[]>;
+
+/** Whether a file lies at `path` now; one that cannot be asked is none. */
+function isFile(path: string): boolean {
+  try {
+    return statSync(path).isFile();
+  } catch {
+    return false;
+  }
 }
 
 /** The sheet formats the reader opens, by extension. */
@@ -1257,30 +1269,47 @@ export function createImporter({
     run === null ? null : { ...run, problems: [...run.problems] };
 
   /**
-   * Refuse with {@link ImportPathError} a Resolve's found file lying where
-   * the save may not read: a video under none of the **Library folders**
-   * listed now, whatever the run read, art (a poster, a track) under none of
-   * them nor the run's **Sheet root** (log 68). A stored or picked file is
+   * Refuse with {@link ImportPathError} a Resolve's found file the save may
+   * not take: a video under none of the **Library folders** listed now,
+   * whatever the run read, art (a poster, a track) under none of them nor the
+   * run's **Sheet root** (log 68), a file of another kind than its slot
+   * holds, or a video that is no longer there. A stored or picked file is
    * never refused here.
    */
   const refuseUnreadable = (
     { sheetRoot }: FiledProblems,
-    videos: readonly ResolveFile[],
-    art: readonly ResolveFile[]
+    slots: ResolveSlots
   ): void => {
     const listed = storage.libraryFolders().map((folder) => folder.path);
     const artRoots = sheetRoot === null ? listed : [...listed, sheetRoot];
-    const check = (slot: ResolveFile, roots: readonly string[]): void => {
-      if ('found' in slot && !roots.some((root) => isUnder(root, slot.found))) {
-        throw new ImportPathError(slot.found);
+    const check = (
+      kind: keyof typeof FOUND_KINDS,
+      roots: readonly string[]
+    ): void => {
+      const { takes, noun } = FOUND_KINDS[kind];
+      for (const slot of slots[kind]) {
+        if (!('found' in slot)) {
+          continue;
+        }
+        const { found } = slot;
+        if (!roots.some((root) => isUnder(root, found))) {
+          throw new ImportPathError(found);
+        }
+        const name = JSON.stringify(basename(found));
+        if (!takes(found)) {
+          throw new ImportPathError(found, `Not ${noun} file: ${name}.`);
+        }
+        if (kind === 'video' && !isFile(found)) {
+          throw new ImportPathError(
+            found,
+            `The video ${name} is not there any more.`
+          );
+        }
       }
     };
-    for (const slot of videos) {
-      check(slot, listed);
-    }
-    for (const slot of art) {
-      check(slot, artRoots);
-    }
+    check('video', listed);
+    check('image', artRoots);
+    check('subtitle', artRoots);
   };
 
   /**
@@ -3828,21 +3857,6 @@ export function createImporter({
 
     current: snapshot,
 
-    readShowFolder: (path) =>
-      readShowFolder(path, {
-        folders: storage.libraryFolders(),
-        // `heldShow`'s question: the folder on record, kept only for a series.
-        heldSeriesAt: (folderId, sourceFolder) => {
-          const atFolder = storage.titleAt(folderId, sourceFolder);
-          return atFolder !== null && storage.getSeries(atFolder) !== null
-            ? atFolder
-            : null;
-        },
-        titleHolding: storage.titleHolding,
-      }),
-
-    readFilmFolder,
-
     flushSheets: () => librarySheet.flush(),
 
     cancel: async () => {
@@ -3927,13 +3941,17 @@ export function createImporter({
       // Every found path is checked before the first is copied: a refusal
       // copies nothing at all, not even the files named inside a Library folder
       // beside the one named outside it.
-      const art: ResolveFile[] = [
+      const image: ResolveFile[] = [
         ...(form.poster === null ? [] : [form.poster]),
         ...(form.backdrop === null ? [] : [form.backdrop]),
-        ...form.subtitles.map((track) => track.file),
       ];
-      refuseUnreadable(filedOf(current), [form.video], art);
-      const slots: ResolveFile[] = [form.video, ...art];
+      const subtitle = form.subtitles.map((track) => track.file);
+      refuseUnreadable(filedOf(current), {
+        video: [form.video],
+        image,
+        subtitle,
+      });
+      const slots: ResolveFile[] = [form.video, ...image, ...subtitle];
 
       // The folder is the one the route's bytes already went into, when there
       // are any — a found film beside a picked poster is one movie in one
@@ -4044,16 +4062,13 @@ export function createImporter({
           ...episode.subtitles.map((track) => track.file),
         ]),
       ];
-      refuseUnreadable(
-        filedOf(current),
-        form.episodes.map((episode) => episode.video),
-        [
-          ...seriesArt,
-          ...form.episodes.flatMap((episode) =>
-            episode.subtitles.map((track) => track.file)
-          ),
-        ]
-      );
+      refuseUnreadable(filedOf(current), {
+        video: form.episodes.map((episode) => episode.video),
+        image: seriesArt,
+        subtitle: form.episodes.flatMap((episode) =>
+          episode.subtitles.map((track) => track.file)
+        ),
+      });
       for (const { season, number } of form.episodes) {
         const tag = spellEpisodeTag(season, number);
         if (heldTags.has(tag)) {

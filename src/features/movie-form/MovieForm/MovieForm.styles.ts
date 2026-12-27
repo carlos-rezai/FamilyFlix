@@ -132,23 +132,7 @@ export const Actions = styled.div`
   margin-top: ${({ theme }) => theme.space.s6};
 `;
 
-/**
- * Where the **Import mode** sits on a shell add of either kind: 24px under
- * the Files card, above the `EnrichCheckCard`.
- */
-export const ModeSlot = styled.div`
-  margin-top: ${({ theme }) => theme.space.s5};
-`;
-
-/**
- * Where the `EnrichCheckCard` sits on a plain add: 24px under the Files card,
- * above the actions.
- */
-export const EnrichSlot = styled.div`
-  margin-top: ${({ theme }) => theme.space.s5};
-`;
-
-/** A refused **Show folder pick**'s one sentence, a 13px `danger` line. */
+/** A refused save's one sentence, a 13px `danger` line. */
 export const Refusal = styled.p`
   margin: ${({ theme }) => theme.space.s3} 0 0;
   font-family: ${({ theme }) => theme.fonts.sans};

@@ -3,10 +3,10 @@
 // 72 — Seamless art, Phase 2: "every image write" (issue #687).
 //
 // The movie form's poster goes through `storeUpload`, which now fits an image
-// over its **Art box**, so the **Layout fill** that follows an add or an edit
+// over its **Art box**, so the **Layout fill** that follows an edit
 // copies out the fitted picture the app shows, not the scan it was handed;
 // and, as ever, only into a **Title folder** whose slot is empty. The demo:
-// adding a movie through the form with a 4000-wide poster stores it at 600
+// giving a movie a 4000-wide poster through the form stores it at 600
 // wide, and that is the poster that lands in `Images/`.
 //
 // Over a real listener composed the way `main.ts` does, a real `:memory:`
@@ -139,11 +139,7 @@ type Part = [name: string, value: string | File];
 const scanPart = (): File =>
   new File([new Uint8Array(SCAN)], 'cover.jpg', { type: 'image/jpeg' });
 
-function send(
-  url: string,
-  method: 'POST' | 'PATCH',
-  parts: Part[]
-): Promise<Response> {
+function send(url: string, method: 'PATCH', parts: Part[]): Promise<Response> {
   const body = new FormData();
   for (const [name, value] of parts) {
     body.append(name, value);
@@ -178,26 +174,6 @@ function heldPoster(media: string, movie: Movie): Buffer {
   expect(file).not.toBeNull();
   return readFileSync(file as string);
 }
-
-describe('POST /api/movies: a 4000-wide poster', () => {
-  it('is held fitted, and the Layout fill writes that fitted poster', async () => {
-    const { baseUrl, media, titleFolder } = freshApi();
-
-    const response = await send(`${baseUrl}/api/movies`, 'POST', [
-      ['mode', 'link'],
-      ...HEAT_FIELDS,
-      ['videoPath', join(titleFolder, 'Heat.1995.mp4')],
-      ['poster', scanPart()],
-    ]);
-    const movie = (await response.json()) as Movie;
-
-    expect(response.status).toBe(201);
-    expect(heldPoster(media, movie)).toEqual(FITTED);
-    expect(readFileSync(join(titleFolder, 'Images', 'poster.jpg'))).toEqual(
-      FITTED
-    );
-  });
-});
 
 describe('PATCH /api/movies/:id: a 4000-wide poster', () => {
   it('fills an Images/ that lacks a poster with the fitted one', async () => {

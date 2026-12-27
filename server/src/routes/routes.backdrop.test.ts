@@ -5,7 +5,7 @@
 // The **Backdrop** travels as the Poster does, word for word: a **Picked
 // file** is a `backdrop` part; a held **Stored path** on an edit is a
 // `backdropPath` field. On an edit the body is the whole record, so sending
-// neither removes it. `POST /movies`, `PATCH /movies/:id`, `POST /series` and
+// neither removes it. `PATCH /movies/:id` and
 // `PATCH /series/:id` store it as `backdrop_path`; a replaced or removed file
 // is deleted only after the commit, so a refused save loses nothing. A linked
 // title's backdrop is written into its Title folder's `Images/` by the
@@ -143,7 +143,7 @@ const BETTER_BYTES = 'a better wide still';
 const backdropPart = (filename = 'backdrop.jpg', bytes = BACKDROP_BYTES) =>
   new File([bytes], filename, { type: 'image/jpeg' });
 
-function send(url: string, method: 'POST' | 'PATCH', parts: Part[]) {
+function send(url: string, method: 'PATCH', parts: Part[]) {
   const body = new FormData();
   for (const [name, value] of parts) {
     body.append(name, value);
@@ -179,22 +179,6 @@ function heldMovie(movie: Movie, extra: Part[] = []): Part[] {
 
 const readMovie = async (baseUrl: string, id: string): Promise<Movie> =>
   (await (await fetch(`${baseUrl}/api/movies/${id}`)).json()) as Movie;
-
-describe('POST /api/movies: the backdrop part', () => {
-  it('stores a picked backdrop as the movie’s backdrop, its bytes on disk', async () => {
-    const { storage, baseUrl, media } = freshApi();
-
-    const movie = await addKeeper({ storage, media }, backdropPart());
-
-    expect(movie.backdropPath).not.toBeNull();
-    expect(readFileSync(stored(media, movie.backdropPath), 'utf8')).toBe(
-      BACKDROP_BYTES
-    );
-    expect((await readMovie(baseUrl, movie.id)).backdropPath).toBe(
-      movie.backdropPath
-    );
-  });
-});
 
 describe('PATCH /api/movies/:id: the backdrop', () => {
   it('keeps the held backdrop an edit sends as its Stored path', async () => {
@@ -357,18 +341,6 @@ const backdropOf = (storage: LibraryStorage, id: string) =>
 
 const patchSeries = (baseUrl: string, id: string, parts: Part[]) =>
   send(`${baseUrl}/api/series/${encodeURIComponent(id)}`, 'PATCH', parts);
-
-describe('POST /api/series: the backdrop part', () => {
-  it('stores a picked backdrop as the series’ backdrop, its bytes on disk', async () => {
-    const { storage, media } = freshApi();
-
-    const series = await addHarbor({ storage, media }, backdropPart());
-
-    const held = backdropOf(storage, series.id);
-    expect(held).not.toBeNull();
-    expect(readFileSync(stored(media, held), 'utf8')).toBe(BACKDROP_BYTES);
-  });
-});
 
 describe('PATCH /api/series/:id: the backdrop', () => {
   it('keeps the held backdrop an edit sends as its Stored path', async () => {

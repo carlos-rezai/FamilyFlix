@@ -5,7 +5,6 @@ import {
   fireEvent,
   waitFor,
   act,
-  within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ThemeProvider } from 'styled-components';
@@ -19,7 +18,6 @@ import {
   LocationProbe,
   navigationType,
   pathname,
-  search,
 } from '@/test-support/LocationProbe/LocationProbe';
 import { makeMovie } from '@/test-support/makeMovie/makeMovie';
 import { DisplayPreferenceContext } from '@/App/useDisplayPreference/useDisplayPreference';
@@ -236,15 +234,10 @@ const descriptionField = () =>
 
 /**
  * Every genre chip on the form, in the order it is drawn.
- *
- * Amended by 29 — Add a series (issue #262): the **Kind tabs** are
- * `aria-pressed` buttons too, in their own group, and are not chips.
  */
 function chips(): HTMLButtonElement[] {
-  return (screen.getAllByRole('button') as HTMLButtonElement[]).filter(
-    (el) =>
-      el.hasAttribute('aria-pressed') &&
-      el.closest('[role="group"][aria-label="Kind"]') === null
+  return (screen.getAllByRole('button') as HTMLButtonElement[]).filter((el) =>
+    el.hasAttribute('aria-pressed')
   );
 }
 
@@ -1901,7 +1894,7 @@ describe('MovieForm — the actions row', () => {
 
 /**
  * The **Edit context** — the same screen doing the other job. There is no
- * `/edit` route and no second component: `/edit?movie=<id>` pre-fills this form
+ * second component: `/edit?movie=<id>` pre-fills this form
  * from the stored record, and what changes is the heading, the button, and
  * where a finished save lands. The tests mount the same `MovieForm` the **Add
  * context** ones do, at a different URL, because that is the whole claim.
@@ -1980,37 +1973,6 @@ describe('MovieForm — the Edit context', () => {
         screen.getByRole('heading', { name: 'Edit details' })
       ).toBeDefined();
       expect(saveChanges()).toBeDefined();
-    });
-
-    it('still says Add a movie and Add to library with no movie named', async () => {
-      await renderForm();
-
-      // The other half of the same claim: the **Add context** is unchanged, and a
-      // form reached with no `?movie=` is still the one that creates a record.
-      expect(
-        screen.getByRole('heading', { name: 'Add a movie' })
-      ).toBeDefined();
-      expect(save()).toBeDefined();
-    });
-
-    it('falls back to adding when the id names no movie', async () => {
-      answerMovie = () =>
-        Promise.resolve(notFoundResponse('Unknown movie: nope'));
-      await renderEdit('nope');
-
-      // A stale link is not a record to amend. The id is asked about — a 404 is
-      // an answer, and the screen only knows there is nothing to edit because it
-      // looked — and then the screen is the one that adds, which is also the only
-      // state in which its Save can do anything at all.
-      expect(
-        fetchMock.mock.calls.some(([input]) =>
-          String(input).includes('/api/movies/nope')
-        )
-      ).toBe(true);
-      expect(
-        screen.getByRole('heading', { name: 'Add a movie' })
-      ).toBeDefined();
-      expect(titleField().value).toBe('');
     });
   });
 
@@ -2457,8 +2419,8 @@ describe('MovieForm — the Import context', () => {
       await renderResolve();
 
       // Story 79: the maintainer can tell this form is fixing a flagged row
-      // rather than adding a film from scratch, and which row. The heading is
-      // still the add's — this is an add, with a head start.
+      // and which row. The film is not in the library yet, so the heading
+      // says it is added.
       expect(banner()).not.toBeNull();
       expect(
         screen.getByRole('heading', { name: 'Add a movie' })
@@ -3901,23 +3863,26 @@ describe('MovieForm — the landing, and leaving an edit', () => {
   );
 });
 
-// --- 29 — Add a series, Phase 2 (issue #262): the Kind tabs ---------------------
+// --- What each Form kind says ---------------------------------------------
 //
-// The **Movie form** learns a second **Form kind**. _Movie_ / _Series_ **Kind
-// tabs** sit at the end of the header row on a plain add, writing
-// `?kind=series` as a `replace` and omitting it at `movie` — the library tabs'
-// rule. The series kind has its own wording and its own Files card,
-// `SeriesFormFiles`; the shared fields are one record both kinds draw, and each
-// kind's files are held side by side, so a switch either way loses nothing.
-// Nothing can be saved on Series yet. With `?movie=` or `?problem=` the form
-// has no kind to switch: no tabs, and `?kind=` is ignored.
+// The series kind has its own wording, its own Year rule and its own Files
+// card, `SeriesFormFiles`; the shared fields are one record both kinds draw.
+// `?kind=series` is read beside a show's Problem alone, and ignored anywhere
+// else.
 
-describe('MovieForm — the Kind tabs', () => {
-  /** The form at `url`, with Settings behind it, settled. */
+describe('MovieForm — the Form kinds', () => {
+  const FILM = '/edit?problem=bare';
+  const SHOW = '/edit?kind=series&problem=bare';
+
+  /** The form at `url`, with the review behind it, settled. */
   async function renderAt(url: string) {
+    if (url === SHOW) {
+      answerProblem = () =>
+        Promise.resolve(okResponse(bareProblem('unplaced')));
+    }
     const view = render(
       <SyncAround>
-        <MemoryRouter initialEntries={['/settings', url]} initialIndex={1}>
+        <MemoryRouter initialEntries={['/sync', url]} initialIndex={1}>
           <ThemeProvider theme={theme}>
             <MovieForm />
             <LocationProbe />
@@ -3928,19 +3893,6 @@ describe('MovieForm — the Kind tabs', () => {
     await act(async () => undefined);
     return view;
   }
-
-  const kindGroup = () => screen.queryByRole('group', { name: 'Kind' });
-  const kindTab = (name: 'Movie' | 'Series') => {
-    const group = kindGroup();
-    if (group === null) throw new Error('No Kind tabs are drawn');
-    return within(group).getByRole('button', { name });
-  };
-  const press = (name: 'Movie' | 'Series') => {
-    act(() => {
-      kindTab(name).click();
-    });
-  };
-  const kindParam = () => new URLSearchParams(search() ?? '').get('kind');
 
   const heading = (name: string) => screen.queryByRole('heading', { name });
 
@@ -3962,72 +3914,11 @@ describe('MovieForm — the Kind tabs', () => {
   const createdByField = () =>
     screen.getByRole('textbox', { name: /created by/i }) as HTMLInputElement;
 
-  describe('on a plain add', () => {
-    it('draws Movie and Series, in that order, with Movie pressed', async () => {
-      await renderAt('/add');
-
-      const group = kindGroup();
-      expect(group).not.toBeNull();
-      expect(
-        within(group as HTMLElement)
-          .getAllByRole('button')
-          .map((button) => button.textContent)
-      ).toEqual(['Movie', 'Series']);
-      expect(kindTab('Movie').getAttribute('aria-pressed')).toBe('true');
-      expect(kindTab('Series').getAttribute('aria-pressed')).toBe('false');
-    });
-
-    it('draws the tabs in the header row, after the heading', async () => {
-      await renderAt('/add');
-
-      const title = heading('Add a movie');
-      const group = kindGroup();
-      expect(title).not.toBeNull();
-      expect(group).not.toBeNull();
-      // The heading's row: the heading sits in its titles box, the tabs at
-      // the row's end.
-      expect(title?.parentElement?.parentElement?.contains(group)).toBe(true);
-      expect(
-        (title as HTMLElement).compareDocumentPosition(group as HTMLElement) &
-          Node.DOCUMENT_POSITION_FOLLOWING
-      ).toBeTruthy();
-    });
-
-    it('writes ?kind=series as a replace when Series is pressed', async () => {
-      await renderAt('/add');
-
-      press('Series');
-
-      expect(pathname()).toBe('/add');
-      expect(kindParam()).toBe('series');
-      expect(navigationType()).toBe('REPLACE');
-      expect(kindTab('Series').getAttribute('aria-pressed')).toBe('true');
-    });
-
-    it('takes kind back off the URL, as a replace, when Movie is pressed', async () => {
-      await renderAt('/add?kind=series');
-
-      press('Movie');
-
-      expect(pathname()).toBe('/add');
-      expect(search()).toBe('');
-      expect(navigationType()).toBe('REPLACE');
-      expect(kindTab('Movie').getAttribute('aria-pressed')).toBe('true');
-    });
-
-    it('opens on Series at ?kind=series', async () => {
-      await renderAt('/add?kind=series');
-
-      expect(kindTab('Series').getAttribute('aria-pressed')).toBe('true');
-      expect(kindTab('Movie').getAttribute('aria-pressed')).toBe('false');
-    });
-  });
-
   // 51, Library audit, Phase 18 (issue #461): the lede sends a bulk add to
   // _Library folders_, as `feat.MovieForm.dc.html` draws it.
   describe('the lede names Library folders', () => {
     it('ends the movie lede on Library folders', async () => {
-      await renderAt('/add');
+      await renderAt(FILM);
 
       expect(
         textMatching(
@@ -4038,7 +3929,7 @@ describe('MovieForm — the Kind tabs', () => {
     });
 
     it('ends the series lede on Library folders', async () => {
-      await renderAt('/add?kind=series');
+      await renderAt(SHOW);
 
       expect(
         textMatching(
@@ -4051,27 +3942,14 @@ describe('MovieForm — the Kind tabs', () => {
 
   describe('the series wording', () => {
     it('heads the form Add a series', async () => {
-      await renderAt('/add?kind=series');
+      await renderAt(SHOW);
 
       expect(heading('Add a series')).not.toBeNull();
       expect(heading('Add a movie')).toBeNull();
     });
 
-    it('carries the series lede, ending on Library folders', async () => {
-      await renderAt('/add?kind=series');
-
-      expect(
-        textMatching(
-          /^Pick the poster and every episode.s video and subtitles for this series\. To add many at once, use Library folders\.$/
-        )
-      ).toHaveLength(1);
-      expect(
-        screen.queryByText(/pick the video, poster, and any subtitle files/i)
-      ).toBeNull();
-    });
-
     it('carries the series placeholders on Title, Year and Description', async () => {
-      await renderAt('/add?kind=series');
+      await renderAt(SHOW);
 
       expect(titleField().placeholder).toBe('Series title');
       expect(yearField().placeholder).toBe('2019–2023');
@@ -4081,7 +3959,7 @@ describe('MovieForm — the Kind tabs', () => {
     });
 
     it('asks Created by, for a creator name, where the movie asks Director', async () => {
-      await renderAt('/add?kind=series');
+      await renderAt(SHOW);
 
       expect(screen.getByText(/^created by$/i)).toBeDefined();
       expect(createdByField().placeholder).toBe('Creator name');
@@ -4089,7 +3967,7 @@ describe('MovieForm — the Kind tabs', () => {
     });
 
     it('draws the series Files card in place of the movie’s', async () => {
-      await renderAt('/add?kind=series');
+      await renderAt(SHOW);
 
       expect(screen.getByText(/^files$/i)).toBeDefined();
       expect(posterPicker()).toBeDefined();
@@ -4099,7 +3977,7 @@ describe('MovieForm — the Kind tabs', () => {
     });
 
     it('keeps the movie wording on the movie kind', async () => {
-      await renderAt('/add');
+      await renderAt(FILM);
 
       expect(heading('Add a movie')).not.toBeNull();
       expect(titleField().placeholder).toBe('Movie title');
@@ -4112,7 +3990,7 @@ describe('MovieForm — the Kind tabs', () => {
 
   describe('the series Year field', () => {
     it.each(['2019–2023', '2019-2023', '2021–'])('accepts %s', async (span) => {
-      await renderAt('/add?kind=series');
+      await renderAt(SHOW);
 
       fireEvent.change(yearField(), { target: { value: span } });
 
@@ -4120,7 +3998,7 @@ describe('MovieForm — the Kind tabs', () => {
     });
 
     it('refuses letters', async () => {
-      await renderAt('/add?kind=series');
+      await renderAt(SHOW);
 
       fireEvent.change(yearField(), { target: { value: 'abc' } });
 
@@ -4128,7 +4006,7 @@ describe('MovieForm — the Kind tabs', () => {
     });
 
     it('refuses a tenth character', async () => {
-      await renderAt('/add?kind=series');
+      await renderAt(SHOW);
       fireEvent.change(yearField(), { target: { value: '2019–2023' } });
 
       fireEvent.change(yearField(), { target: { value: '2019–20234' } });
@@ -4137,100 +4015,10 @@ describe('MovieForm — the Kind tabs', () => {
     });
   });
 
-  describe('a switch keeps what was typed and picked', () => {
-    /** Every shared field filled, and every movie slot holding a pick. */
-    async function fillEverything() {
-      fireEvent.change(titleField(), { target: { value: 'Rear Window' } });
-      fireEvent.change(yearField(), { target: { value: '1954' } });
-      fireEvent.change(directorField(), {
-        target: { value: 'Alfred Hitchcock' },
-      });
-      fireEvent.change(castField(), {
-        target: { value: 'James Stewart, Grace Kelly' },
-      });
-      fireEvent.change(descriptionField(), {
-        target: { value: 'A photographer watches his neighbours.' },
-      });
-      fireEvent.click(chip('Thriller'));
-      fireEvent.click(segment('Rate 4 stars'));
-      await pickPoster();
-      await pickVideo();
-      await attachSubtitle();
-    }
-
-    function expectSharedFieldsKept(creditField: () => HTMLInputElement) {
-      expect(titleField().value).toBe('Rear Window');
-      expect(yearField().value).toBe('1954');
-      expect(creditField().value).toBe('Alfred Hitchcock');
-      expect(castField().value).toBe('James Stewart, Grace Kelly');
-      expect(descriptionField().value).toBe(
-        'A photographer watches his neighbours.'
-      );
-      expect(picked('Thriller')).toBe('true');
-      expect(ratingLabel()).toContain('8.0 / 10');
-      expect(pickedPoster()).not.toBeNull();
-    }
-
-    it('carries the shared fields and the poster onto Series', async () => {
-      await renderAt('/add');
-      await fillEverything();
-
-      press('Series');
-
-      expectSharedFieldsKept(createdByField);
-    });
-
-    it('finds the shared fields, the poster, the video and the subtitles still there back on Movie', async () => {
-      await renderAt('/add');
-      await fillEverything();
-
-      press('Series');
-      press('Movie');
-
-      expectSharedFieldsKept(directorField);
-      expect(pickedFilename()).not.toBeNull();
-      expect(screen.queryByText('lantern.en.srt')).not.toBeNull();
-    });
-
-    it('carries what was typed on Series back onto Movie', async () => {
-      await renderAt('/add?kind=series');
-      fireEvent.change(titleField(), { target: { value: 'Harbor Lights' } });
-      fireEvent.change(createdByField(), {
-        target: { value: 'Ana Sørensen' },
-      });
-      await pickPoster();
-
-      press('Movie');
-
-      expect(titleField().value).toBe('Harbor Lights');
-      expect(directorField().value).toBe('Ana Sørensen');
-      expect(pickedPoster()).not.toBeNull();
-    });
-  });
-
-  describe('the save gate on Series', () => {
-    const addToLibrary = () =>
-      screen.getByRole('button', {
-        name: /add to library/i,
-      }) as HTMLButtonElement;
-
-    it('keeps Save closed on Series, with a title and the movie’s video held', async () => {
-      await renderAt('/add');
-      fireEvent.change(titleField(), { target: { value: 'Rear Window' } });
-      await pickVideo();
-      expect(addToLibrary().disabled).toBe(false);
-
-      press('Series');
-
-      expect(addToLibrary().disabled).toBe(true);
-    });
-  });
-
   describe('beside a context', () => {
-    it('draws no tabs on an edit, and ignores ?kind=series', async () => {
-      await renderAt(`/add?movie=${STORED.id}&kind=series`);
+    it('ignores ?kind=series on an edit', async () => {
+      await renderAt(`/edit?movie=${STORED.id}&kind=series`);
 
-      expect(kindGroup()).toBeNull();
       expect(heading('Edit details')).not.toBeNull();
       expect(heading('Add a series')).toBeNull();
       expect(titleField().placeholder).toBe('Movie title');
@@ -4238,7 +4026,7 @@ describe('MovieForm — the Kind tabs', () => {
       expect(screen.queryByText(/^episodes$/i)).toBeNull();
     });
 
-    it('draws no tabs on a Resolve, and ignores ?kind=series', async () => {
+    it('ignores ?kind=series on a film’s Problem', async () => {
       fetchMock.mockImplementation((input, init) => {
         const url = String(input);
         if (init?.method === 'POST' || init?.method === 'PATCH') {
@@ -4250,9 +4038,8 @@ describe('MovieForm — the Kind tabs', () => {
         return url.includes('/api/genres/pool') ? answerPool() : answerMovie();
       });
 
-      await renderAt(`/add?problem=${DIE_HARD.id}&kind=series`);
+      await renderAt(`/edit?problem=${DIE_HARD.id}&kind=series`);
 
-      expect(kindGroup()).toBeNull();
       expect(heading('Add a movie')).not.toBeNull();
       expect(heading('Add a series')).toBeNull();
       expect(titleField().placeholder).toBe('Movie title');
@@ -4268,10 +4055,9 @@ describe('MovieForm — the Kind tabs', () => {
 // episode files_, a multiple video picker. A pick lands in episode order with
 // each row's numbers and title read off its **Episode tag**, and the first
 // batch picked into an empty title fills it with the show's **Title guess**.
-// Save opens on a title and a complete episode list; it posts through
-// `createSeries`, reads _Adding…_ while in flight, and lands with a push on
-// the Series tab, `/?tab=series` — the series kind's **Fresh home**. A refused
-// save leaves every field and every row as it was.
+// Save opens on a title and a complete episode list; it posts to the problem's
+// own resolve route, reads _Saving…_ while in flight, and steps back onto the
+// review. A refused save leaves every field and every row as it was.
 
 describe('MovieForm — a series saved with its episodes', () => {
   const SERIES_CREATED = makeSeries({
@@ -4288,8 +4074,9 @@ describe('MovieForm — a series saved with its episodes', () => {
   const episodeVideo = (name: string) =>
     new File(['video bytes'], name, { type: 'video/x-matroska' });
 
-  /** The series form at `/edit?kind=series`, with Settings behind it, settled. */
-  async function renderSeries(at = '/edit?kind=series&problem=bare') {
+  /** An empty Series Resolve, with the review behind it, settled. */
+  async function renderSeries() {
+    const at = '/edit?kind=series&problem=bare';
     const view = render(
       <SyncAround>
         <MemoryRouter initialEntries={['/sync', at]} initialIndex={1}>
@@ -4337,13 +4124,6 @@ describe('MovieForm — a series saved with its episodes', () => {
       numbers[index].value,
       titles[index],
     ]);
-  };
-
-  const pressKind = (name: 'Movie' | 'Series') => {
-    const group = screen.getByRole('group', { name: 'Kind' });
-    act(() => {
-      within(group).getByRole('button', { name }).click();
-    });
   };
 
   /** Every series save the form has issued. */
@@ -4561,23 +4341,6 @@ describe('MovieForm — a series saved with its episodes', () => {
     });
   });
 
-  describe('a switch of kind', () => {
-    it('keeps the episode rows across a switch to Movie and back', async () => {
-      await renderSeries('/add?kind=series');
-      await pickEpisodes();
-
-      pressKind('Movie');
-      expect(seasonFields()).toEqual([]);
-      pressKind('Series');
-
-      expect(drawnRows()).toEqual([
-        ['1', '1', 'Pilot'],
-        ['1', '2', 'Low Tide'],
-        ['1', '3', 'The Night Market'],
-      ]);
-    });
-  });
-
   // 29 — Add a series, Phase 4 (issue #264): each row's own subtitles.
   //
   // Every Episode file row carries its Subtitle rows and its own _＋ Add
@@ -4736,7 +4499,7 @@ describe('MovieForm — no TMDB placeholder on Your rating', () => {
 // --- 70 — Video quality, Phase 1 (issue #664): the form offers no quality ------
 //
 // A film's rung of the **Quality ladder** is measured off its video, never
-// typed: the form draws no field for it, on an add or on an edit of a film
+// typed: the form draws no field for it, on a Resolve or on an edit of a film
 // whose quality is already known.
 
 describe('MovieForm — no quality field', () => {
@@ -4755,7 +4518,7 @@ describe('MovieForm — no quality field', () => {
       )
     );
 
-  it('draws no quality field on an add', async () => {
+  it('draws no quality field on a Resolve', async () => {
     await renderForm();
 
     expect(qualityControls()).toHaveLength(0);

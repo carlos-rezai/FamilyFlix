@@ -4,7 +4,7 @@
 //
 // `POST /api/sync/problems/:id/resolve` for an `unplaced` Problem
 // starts the router's **Frame fill** on the `Series` the importer answers and
-// answers `201` without waiting, as `POST /series` does: the Stills land
+// answers `201` without waiting: the Stills land
 // after. A join counts too, since the episodes it brings may be Still-less.
 //
 // Composed as `routes.seriesResolve.test.ts` is (a sheet Import of a root

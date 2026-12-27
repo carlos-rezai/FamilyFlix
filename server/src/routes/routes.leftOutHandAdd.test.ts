@@ -1,18 +1,11 @@
 // @vitest-environment node
 //
-// 51, Library audit, Phase 11: "removed episodes stay out, a hand add brings
-// back" (issue #454).
+// 51, Library audit, Phase 11: "removed episodes stay out" (issue #454).
 //
-// The last writer of the **Left-out videos**, and their clearing:
-//
-// - the **Series edit job** (`PATCH /api/series/:id`) records each removed
-//   episode's video: a **Linked video** as it lies, a copied one as its
-//   **Source folder**'s **Source file**; a rescan leaves it out;
-// - a **Movie form** add (`POST /api/movies`) of a left-out video adds it and
-//   clears its entry;
-// - a **Show folder pick** add (`POST /api/series`) adds its left-out videos
-//   and clears their entries, and only theirs;
-// - a later **Folder scan** does not skip what a hand add brought back.
+// The **Series edit job** (`PATCH /api/series/:id`) records each removed
+// episode's video among the **Left-out videos**: a **Linked video** as it lies,
+// a copied one as its **Source folder**'s **Source file**; a rescan leaves it
+// out.
 //
 // End to end over the real router: a real library, a real `Media` over a
 // sandbox managed directory, and one listed Library folder.
@@ -90,12 +83,8 @@ function place(root: string, relative: string): string {
   return file;
 }
 
-const COCO = 'Coco (2017)/Coco.mp4';
-const HEAT = 'Heat (1995)/Heat.mp4';
 const PILOT = 'Tidewater (2018)/Season 01/Tidewater.S01E01.mp4';
 const SECOND = 'Tidewater (2018)/Season 01/Tidewater.S01E02.mp4';
-const THIRD = 'Tidewater (2018)/Season 01/Tidewater.S01E03.mp4';
-
 /** A fresh library behind the router, one Library folder listed. */
 async function freshApi() {
   const storage = createSqliteStorage(':memory:');
@@ -189,27 +178,12 @@ async function titles(
   };
 }
 
-async function filmId(api: Api, title: string): Promise<string> {
-  const found = (await titles(api)).movies.find((m) => m.title === title);
-  if (found === undefined) {
-    throw new Error(`the library holds no ${title}`);
-  }
-  return found.id;
-}
-
 async function seriesId(api: Api, title: string): Promise<string> {
   const found = (await titles(api)).series.find((s) => s.title === title);
   if (found === undefined) {
     throw new Error(`the library holds no ${title}`);
   }
   return found.id;
-}
-
-async function remove(api: Api, path: string): Promise<void> {
-  const response = await fetch(`${api.baseUrl}/api/${path}`, {
-    method: 'DELETE',
-  });
-  expect(response.status).toBe(204);
 }
 
 const leftOut = (api: Api): string[] =>
@@ -219,7 +193,7 @@ type Part = [name: string, value: string | File];
 
 function send(
   api: Api,
-  method: 'POST' | 'PATCH',
+  method: 'PATCH',
   path: string,
   parts: Part[]
 ): Promise<Response> {
@@ -238,14 +212,6 @@ const seriesFields = (title: string, year: string): Part[] => [
   ['rating', ''],
 ];
 
-const filmFields = (title: string, year: string): Part[] => [
-  ['title', title],
-  ['year', year],
-  ['director', ''],
-  ['description', ''],
-  ['rating', ''],
-];
-
 /** A held episode's `episode` field, its video as the path it has. */
 const heldEpisode = (episode: Episode): Part => [
   'episode',
@@ -257,19 +223,6 @@ const heldEpisode = (episode: Episode): Part => [
     videoPath: episode.videoPath,
     storedSubtitles: [],
     subtitleLanguages: [],
-  }),
-];
-
-/** A Show folder pick's row: a found video, by its absolute path. */
-const foundEpisode = (number: number, videoPath: string): Part => [
-  'episode',
-  JSON.stringify({
-    season: 1,
-    number,
-    title: `Episode ${number}`,
-    subtitleLanguages: [],
-    videoPath,
-    storedSubtitles: [],
   }),
 ];
 
@@ -340,153 +293,5 @@ describe('an episode removed in the Series edit job stays out', () => {
     await syncToEnd(api.baseUrl);
 
     expect(episodeNumbers(api, id)).toEqual([1]);
-  });
-});
-
-describe('a Movie form add brings a left-out video back', () => {
-  it('adds a left-out video linked, and clears its entry', async () => {
-    const api = await freshApi();
-    const coco = place(api.library, COCO);
-    place(api.library, HEAT);
-    await syncToEnd(api.baseUrl);
-    await remove(api, `movies/${await filmId(api, 'Coco')}`);
-    expect(leftOut(api)).toEqual([COCO]);
-
-    const response = await send(api, 'POST', 'movies', [
-      ['mode', 'link'],
-      ...filmFields('Coco', '2017'),
-      ['videoPath', coco],
-    ]);
-
-    expect(response.status).toBe(201);
-    expect((await titles(api)).movies.map((m) => m.title).sort()).toEqual([
-      'Coco',
-      'Heat',
-    ]);
-    expect(leftOut(api)).toEqual([]);
-  });
-
-  it('adds a left-out video copied, and clears its entry', async () => {
-    const api = await freshApi();
-    const coco = place(api.library, COCO);
-    copiedIn(api, api.storage.libraryFolders()[0], [COCO]);
-    await remove(api, `movies/${await filmId(api, 'Coco')}`);
-    expect(leftOut(api)).toEqual([COCO]);
-
-    const response = await send(api, 'POST', 'movies', [
-      ['mode', 'copy'],
-      ...filmFields('Coco', '2017'),
-      ['videoPath', coco],
-    ]);
-
-    expect(response.status).toBe(201);
-    expect(leftOut(api)).toEqual([]);
-  });
-
-  it('clears only the entry of the video it adds', async () => {
-    const api = await freshApi();
-    const coco = place(api.library, COCO);
-    place(api.library, HEAT);
-    await syncToEnd(api.baseUrl);
-    await remove(api, `movies/${await filmId(api, 'Coco')}`);
-    await remove(api, `movies/${await filmId(api, 'Heat')}`);
-
-    const response = await send(api, 'POST', 'movies', [
-      ['mode', 'link'],
-      ...filmFields('Coco', '2017'),
-      ['videoPath', coco],
-    ]);
-
-    expect(response.status).toBe(201);
-    expect(leftOut(api)).toEqual([HEAT]);
-  });
-});
-
-describe('a Show folder pick brings its left-out videos back', () => {
-  it('adds its left-out videos, and clears their entries', async () => {
-    const api = await freshApi();
-    const pilot = place(api.library, PILOT);
-    const second = place(api.library, SECOND);
-    await syncToEnd(api.baseUrl);
-    await remove(api, `series/${await seriesId(api, 'Tidewater')}`);
-    expect(leftOut(api)).toEqual([PILOT, SECOND]);
-
-    const response = await send(api, 'POST', 'series', [
-      ['mode', 'link'],
-      ...seriesFields('Tidewater', '2018'),
-      foundEpisode(1, pilot),
-      foundEpisode(2, second),
-    ]);
-
-    expect(response.status).toBe(201);
-    const id = await seriesId(api, 'Tidewater');
-    expect(episodeNumbers(api, id)).toEqual([1, 2]);
-    expect(leftOut(api)).toEqual([]);
-  });
-
-  it('clears only the entries of the videos it adds', async () => {
-    const api = await freshApi();
-    const pilot = place(api.library, PILOT);
-    place(api.library, SECOND);
-    await syncToEnd(api.baseUrl);
-    await remove(api, `series/${await seriesId(api, 'Tidewater')}`);
-
-    const response = await send(api, 'POST', 'series', [
-      ['mode', 'link'],
-      ...seriesFields('Tidewater', '2018'),
-      foundEpisode(1, pilot),
-    ]);
-
-    expect(response.status).toBe(201);
-    expect(leftOut(api)).toEqual([SECOND]);
-  });
-});
-
-describe('a later sync does not skip what a hand add brought back', () => {
-  it('leaves nothing out after a Movie form add of the deleted film', async () => {
-    const api = await freshApi();
-    const coco = place(api.library, COCO);
-    place(api.library, HEAT);
-    await syncToEnd(api.baseUrl);
-    await remove(api, `movies/${await filmId(api, 'Coco')}`);
-    const added = await send(api, 'POST', 'movies', [
-      ['mode', 'link'],
-      ...filmFields('Coco', '2017'),
-      ['videoPath', coco],
-    ]);
-    expect(added.status).toBe(201);
-
-    const run = await syncToEnd(api.baseUrl);
-
-    expect(leftOut(api)).toEqual([]);
-    expect(run.problems).toEqual([]);
-    expect((await titles(api)).movies.map((m) => m.title).sort()).toEqual([
-      'Coco',
-      'Heat',
-    ]);
-  });
-
-  it('adds a brought-back show’s new episode on the next sync', async () => {
-    const api = await freshApi();
-    const pilot = place(api.library, PILOT);
-    const second = place(api.library, SECOND);
-    await syncToEnd(api.baseUrl);
-    await remove(api, `series/${await seriesId(api, 'Tidewater')}`);
-    const added = await send(api, 'POST', 'series', [
-      ['mode', 'link'],
-      ...seriesFields('Tidewater', '2018'),
-      foundEpisode(1, pilot),
-      foundEpisode(2, second),
-    ]);
-    expect(added.status).toBe(201);
-    place(api.library, THIRD);
-
-    const run = await syncToEnd(api.baseUrl);
-
-    expect(leftOut(api)).toEqual([]);
-    expect(run.problems).toEqual([]);
-    expect(episodeNumbers(api, await seriesId(api, 'Tidewater'))).toEqual([
-      1, 2, 3,
-    ]);
   });
 });

@@ -4,16 +4,16 @@ import { numberFoundRows } from './formValues';
 
 /**
  * 48 — Add a show folder, Phase 4 (issue #420): `numberFoundRows`, the
- * **Numbering guess** lifted out of `seriesResolveRows` so the **Series
- * Resolve** and the **Show folder pick** number found videos by one rule.
+ * **Numbering guess** of the **Series Resolve**, lifted out of
+ * `seriesResolveRows`.
  *
  * Given found videos in name order, each with its path inside the folder it
  * was found under, and the `(season, number)` pairs already taken, it answers
  * each video's guess: the season from that path (a **Season folder**'s number, season 1 at the
  * **Show folder**'s root or under any other folder), the episode from the
  * **Episode word**, else the next free number in that season. A pair taken
- * already — a held series's, or a numbered row's — is never guessed, so the
- * pick's Unplaced rows continue after its numbered ones.
+ * already — a held series's, or a numbered row's — is never guessed, so its
+ * new rows continue after the ones it has.
  *
  * These are the Series Resolve's own numbering cases
  * (`MovieForm.seriesResolve.test.tsx`), asked of the extracted rule directly.
@@ -95,7 +95,7 @@ describe('numberFoundRows — the Series Resolve’s cases', () => {
 });
 
 describe('numberFoundRows — continuing after numbered rows', () => {
-  it('numbers Unplaced videos after the episodes a Show folder read numbered', () => {
+  it('numbers each season after the last episode taken in it', () => {
     const bonus = `${SHOW}\\Season 01\\bonus.mov`;
     const loose = `${SHOW}\\loose.mov`;
     const finale = `${SHOW}\\Season 02\\finale.mov`;

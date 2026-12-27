@@ -3,7 +3,7 @@
 // 60, Rebuild edges, Phase 13 (issue #576): one refusal for a held video.
 //
 // `heldVideoRefusal(storage, placed)` is the **Held video** rule's route-layer
-// sentence, shared by the movie add and the series add: given the placed
+// sentence, shared by the film Resolve and the Series Resolve: given the placed
 // videos, the `409` sentence _<Title> already plays this file._ naming the
 // holder of the first placed video a held title plays, film or series, or
 // `null` when none is held. A copied video (`null`) and a stored one (no

@@ -1,7 +1,7 @@
 // @vitest-environment node
 //
 // 42 — Review at scale, Slice 8 (issue #365): **Season posters** from a file,
-// on `POST /api/series` and `PATCH /api/series/:id`.
+// on `PATCH /api/series/:id`.
 //
 // Over a real listener, a real `fetch`, a real `:memory:` library and a
 // sandboxed media root. The body gains a `seasonPoster` field,
@@ -151,24 +151,13 @@ const textPart = (filename: string): File =>
 
 type Part = [name: string, value: string | File];
 
-function send(
-  method: 'POST' | 'PATCH',
-  url: string,
-  parts: Part[]
-): Promise<Response> {
+function send(method: 'PATCH', url: string, parts: Part[]): Promise<Response> {
   const body = new FormData();
-  // An add's **Import mode** travels first (issue #418).
-  if (method === 'POST') {
-    body.append('mode', 'copy');
-  }
   for (const [name, value] of parts) {
     body.append(name, value);
   }
   return fetch(url, { method, body });
 }
-
-const postSeries = (baseUrl: string, parts: Part[]) =>
-  send('POST', `${baseUrl}/api/series`, parts);
 
 const patchSeries = (baseUrl: string, id: string, parts: Part[]) =>
   send('PATCH', `${baseUrl}/api/series/${encodeURIComponent(id)}`, parts);
@@ -176,17 +165,6 @@ const patchSeries = (baseUrl: string, id: string, parts: Part[]) =>
 const seasonPoster = (season: number, path?: string): Part => [
   'seasonPoster',
   JSON.stringify(path === undefined ? { season } : { season, path }),
-];
-
-/** _Harbor and Vine_'s add body: a poster, `S01E01` and `S02E01`. */
-const harborBody: Part[] = [
-  ['title', 'Harbor and Vine'],
-  ['year', '2019–2023'],
-  ['poster', imagePart('poster.jpg', 'series poster')],
-  ['episode', JSON.stringify({ season: 1, number: 1, title: 'Pilot' })],
-  ['episodeVideo', videoPart('S01E01.mp4')],
-  ['episode', JSON.stringify({ season: 2, number: 1, title: 'Spring Tide' })],
-  ['episodeVideo', videoPart('S02E01.mp4')],
 ];
 
 /** _Harbor and Vine_ copied in, its first season holding a Season poster. */
@@ -260,44 +238,6 @@ function filesUnder(root: string): string[] {
     .map((entry) => join(entry.parentPath, entry.name))
     .sort();
 }
-
-describe('POST /api/series — a season poster picked', () => {
-  it('stores a picked image as that season’s poster', async () => {
-    const { storage, baseUrl, media } = freshApi();
-
-    const response = await postSeries(baseUrl, [
-      ...harborBody,
-      seasonPoster(2),
-      ['seasonPosterFile', imagePart('spring.jpg', 'season two art')],
-    ]);
-
-    expect(response.status).toBe(201);
-    const series = (await response.json()) as Series;
-    const stored = posterOf(storage, series.id, 2);
-    expect(stored).not.toBeNull();
-    expect(readFileSync(join(media, stored ?? '')).toString()).toBe(
-      'season two art'
-    );
-    expect(posterOf(storage, series.id, 1)).toBeNull();
-  });
-
-  it('refuses a non-image season poster, and adds nothing and stores nothing', async () => {
-    const { storage, baseUrl, media } = freshApi();
-
-    const response = await postSeries(baseUrl, [
-      ...harborBody,
-      seasonPoster(1),
-      ['seasonPosterFile', textPart('notes.txt')],
-    ]);
-
-    expect(response.status).toBe(400);
-    expect(((await response.json()) as { error: string }).error).toMatch(
-      /image/i
-    );
-    expect(storage.getSeriesHome().series).toHaveLength(0);
-    expect(filesUnder(media)).toEqual([]);
-  });
-});
 
 describe('PATCH /api/series/:id — season posters', () => {
   it('keeps a held poster sent back as its path, while another season’s is taken away', async () => {

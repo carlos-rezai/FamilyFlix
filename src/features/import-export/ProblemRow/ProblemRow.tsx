@@ -127,8 +127,8 @@ const sheetChoices = (
  * the title and the reason under it, and _Resolve_ and _Skip_ as `Button`
  * `secondary` `sm` — then, under the head, the face its kind draws.
  *
- * _Resolve_ is a navigation — `/add?problem=<id>`, or
- * `/add?movie=<movieId>&problem=<id>` for the soft kind — so it is a link,
+ * _Resolve_ is a navigation — `/edit?problem=<id>`, or
+ * `/edit?movie=<movieId>&problem=<id>` for the soft kind — so it is a link,
  * which the maintainer can middle-click; _Skip_ is an action, so it is a
  * button. An `ambiguous` row draws the **Folder picker**, _Resolve_ kept
  * beside it, and a `no-row` row _Import as_ its guess, _Resolve_ kept the

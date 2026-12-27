@@ -1,6 +1,5 @@
 import { basename, extname } from 'node:path';
 
-import type { SeasonPosterPath } from '../../import-export/copyFoundArt/copyFoundArt';
 import type { Media } from '../../media/createMedia/createMedia';
 import { spellEpisodeTag } from '../../media/episodeTag/episodeTag';
 import {
@@ -10,7 +9,6 @@ import {
 } from '../../media/fileKinds/fileKinds';
 import type { SeasonPosterEdit } from '../../library';
 import { yearSpan } from '../../library/series/yearSpan/yearSpan';
-import { foundPathRefusal } from '../foundPathRefusal/foundPathRefusal';
 import type { Refusal, ResolveFolder } from '../movieFormBody/movieFormBody';
 import { onlyField } from '../onlyField/onlyField';
 import {
@@ -228,38 +226,9 @@ export function readSeasonPosters(
 }
 
 /**
- * The found **Season posters** of an add's body: each `seasonPoster` field
- * carrying a `path` and followed by no file, an absolute image path checked
- * by `foundPathRefusal`. A refusal for the first that is not one; a field
- * that is not the contract's is {@link readSeasonPosters}'s to refuse.
- */
-export function readFoundSeasonPosters(
-  fields: Record<string, string[]>,
-  uploads: EpisodeUploads
-): { ok: true; found: SeasonPosterPath[] } | ({ ok: false } & Refusal) {
-  const found: SeasonPosterPath[] = [];
-  for (const [index, text] of (fields.seasonPoster ?? []).entries()) {
-    const field = readSeasonPosterField(text);
-    if (
-      field?.path === undefined ||
-      uploads.seasonPosters[index] !== undefined
-    ) {
-      continue;
-    }
-    const refused = foundPathRefusal(field.path, 'image');
-    if (refused !== null) {
-      return { ok: false, status: 400, error: refused };
-    }
-    found.push({ season: field.season, path: field.path });
-  }
-  return { ok: true, found };
-}
-
-/**
  * A body's Season poster changes → the edits a series save writes: a picked
  * file at the Stored path `stored` gives it, a removed one `null`, and a kept
- * one nothing. A new series holds no Season poster, so a `remove` on an add
- * takes away nothing — one mapping serves both routes.
+ * one nothing.
  */
 export function seasonPosterEdits(
   changes: readonly SeasonPosterChange[],
@@ -511,21 +480,6 @@ export function collectEpisodeUploads(
 }
 
 /**
- * One episode once its body has been read whole: its field, paired with the
- * paths its parts landed at — the video, a track per language, in order, and
- * a picked **Still** when one landed.
- */
-export interface LandedEpisode extends EpisodeField {
-  /**
-   * The picked video, once landed — absent for a **Found file** row, whose
-   * absolute `videoPath` the route copies in, with its `storedSubtitles`.
-   */
-  video?: string;
-  subtitles: string[];
-  still?: string;
-}
-
-/**
  * One episode of an edit, read whole: its video — the part that landed, else
  * the held path — whether that video is fresh bytes, and its tracks kept
  * apart: the held ones its `storedSubtitles` named, and each picked one that
@@ -555,70 +509,15 @@ export interface SeriesFields {
   genres: string[];
 }
 
-/** The fields of a series body, coerced into the shapes `addSeries` takes. */
-export interface SeriesFormValues extends SeriesFields {
-  episodes: LandedEpisode[];
-}
-
-export type SeriesFormRead =
-  | ({ ok: true } & SeriesFormValues)
-  | ({ ok: false } & Refusal);
-
 /** The fields of a series edit's body, its episodes held or new. */
 export type SeriesEditRead =
   | ({ ok: true } & SeriesFields & { episodes: EditedEpisode[] })
   | ({ ok: false } & Refusal);
 
 /**
- * Read the fields of a series body, having already read its parts — the
- * refusals as sentences, the missing title first, as the movie's are. Each
- * episode is answered with the paths its checks proved landed, so the route
- * reads them off the episode it is handed.
- */
-export function readSeriesFields(
-  fields: Record<string, string[]>,
-  uploads: EpisodeUploads,
-  pool: ReadonlySet<string>
-): SeriesFormRead {
-  return readSeriesBody(fields, uploads, pool, (episode, upload, tag) => {
-    const found = upload?.video === undefined ? episode.videoPath : undefined;
-    if (upload?.video === undefined && found === undefined) {
-      return `Episode ${tag} has no video`;
-    }
-    if (found !== undefined) {
-      const refused = foundPathRefusal(found, 'video');
-      if (refused !== null) {
-        return refused;
-      }
-    }
-    for (const track of episode.storedSubtitles ?? []) {
-      const refused = foundPathRefusal(track.path, 'subtitle');
-      if (refused !== null) {
-        return refused;
-      }
-    }
-    if (episode.stillPath !== undefined) {
-      const refused = foundPathRefusal(episode.stillPath, 'image');
-      if (refused !== null) {
-        return refused;
-      }
-    }
-    const subtitles = upload === undefined ? [] : landedTracks(upload);
-    if (subtitles.length !== episode.subtitleLanguages.length) {
-      return `Episode ${tag} is missing a subtitle`;
-    }
-    return {
-      ...episode,
-      ...(upload?.video === undefined ? {} : { video: upload.video }),
-      subtitles,
-      ...(upload?.still === undefined ? {} : { still: upload.still }),
-    };
-  });
-}
-
-/**
- * {@link readSeriesFields} for the **Series edit job**, and for the **Series
- * Resolve**, whose body is the same: an episode's video is the part that
+ * Read the fields of a series body, having already read its parts, for the
+ * **Series edit job** and the **Series Resolve**, whose body is the same: the
+ * refusals as sentences, the missing title first, as the movie's are. An episode's video is the part that
  * landed or, without one, the `videoPath` it names — a held **Stored path**
  * on an edit, a **Found file** on a Resolve; its held tracks and its picked
  * ones are answered apart. Whether each `id` is the series' own is the
@@ -662,7 +561,7 @@ const landedTracks = (upload: EpisodeUpload): string[] =>
   upload.subtitles.filter((path): path is string => path !== undefined);
 
 /**
- * The one reading behind both: the title, the episode fields, a pair or an id
+ * The one reading behind it: the title, the episode fields, a pair or an id
  * twice, a refused part, each episode as `land` reads it (a string is its
  * refusal), the rating, the genres — in that load-bearing order.
  */

@@ -16,12 +16,12 @@ export interface MovieFormQuery {
 }
 
 /**
- * The **Movie form**, as a route — `/add`, `/add?movie=<id>`,
- * `/add?problem=<id>`, or both, the movie first; `/add?series=<id>`, the
- * **Series edit job**; or `/add?kind=series&problem=<id>`, the **Series
- * Resolve**, the kind first, where `series` beside `problem` is the join onto
- * a show already held. Three features name it: the two ⋯ menus' _Edit
- * details_ and the review's _Resolve_.
+ * The **Movie form**, as a route: `/edit?movie=<id>`, `/edit?problem=<id>`,
+ * or both, the movie first; `/edit?series=<id>`, the **Series edit job**; or
+ * `/edit?kind=series&problem=<id>`, the **Series Resolve**, the kind first,
+ * where `series` beside `problem` is the join onto a show already held. With
+ * no job it is `/edit`, which leaves for Settings by itself. Three features
+ * name it: the two menus' _Edit details_ and the review's _Resolve_.
  *
  * The ids travel through `URLSearchParams`, as the library and genre queries
  * already do, so an id reads back whole whatever it holds — a raw `&` would
@@ -41,7 +41,7 @@ export function movieFormPath({
   if (problem !== undefined) params.set('problem', problem);
   if (series !== undefined) params.set('series', series);
   const query = params.toString();
-  return query === '' ? '/add' : `/add?${query}`;
+  return query === '' ? '/edit' : `/edit?${query}`;
 }
 
 /**

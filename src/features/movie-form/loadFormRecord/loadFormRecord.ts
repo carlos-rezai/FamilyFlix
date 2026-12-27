@@ -52,7 +52,7 @@ export interface FormRecord {
   seasonPosters: Record<number, MovieFormFile>;
 }
 
-/** Nothing read: the form as an add opens it. */
+/** Nothing read, for a record to fill in. */
 const NOTHING: FormRecord = {
   values: null,
   episodes: null,
@@ -65,18 +65,16 @@ const NOTHING: FormRecord = {
 };
 
 /**
- * A read that could not be made answers as one that found nothing — a form
- * that adds, on `useGenrePool`'s precedent: the prototype designs no error
- * state on this screen, and a half-filled form would be worse than an empty
- * one.
+ * A read that could not be made answers as one that found nothing, and the
+ * form leaves for its **Landing**: the prototype designs no error state on
+ * this screen, and a half-filled form would be worse than none.
  */
 const settled = <T>(read: Promise<T>): Promise<T | null> =>
   read.catch(() => null);
 
 /**
- * The film the **Edit job** amends, read back into the fields — or `null` for
- * a stale link, the `404`, which the screen only knows is one because it
- * looked.
+ * The film the **Edit job** amends, read back into the fields, or `null` for
+ * a stale link, the `404`.
  */
 async function editRecord(movie: string): Promise<FormRecord | null> {
   const record = await settled(fetchMovie(movie));
@@ -87,7 +85,7 @@ async function editRecord(movie: string): Promise<FormRecord | null> {
 
 /**
  * The series the **Series edit job** amends: its fields and poster, and its
- * episodes as the rows. A series that is gone leaves the series add standing.
+ * episodes as the rows, or `null` for a series that is gone.
  */
 async function seriesEditRecord(series: string): Promise<FormRecord | null> {
   const detail = await settled(fetchSeriesDetail(series));
@@ -105,14 +103,14 @@ async function seriesEditRecord(series: string): Promise<FormRecord | null> {
 /**
  * The **Import context**: the problem, and the held series a Series Resolve
  * joins, read together — a refusal of either is a problem not read. A problem
- * that is gone — `null`, the `404` — is a stale link, and the screen falls back
- * to adding.
+ * that is gone, the `404`, is a stale link: `null`, unless the film beside it
+ * is still there to edit.
  *
  * Over the **Edit job** the detail fills nothing: the film is in the library
  * already, and what the record holds — the stored copies, by their own names
  * — is what the fields show, never the folder the run scanned. The detail is
- * still what the banner and the labels are decided from, and the record is
- * read beside it as an edit's is, each half standing without the other.
+ * still what the banner and the labels are decided from. A film that is gone
+ * leaves nothing to amend, so it answers `null` though the problem stands.
  */
 async function resolveRecord(
   job: Extract<FormJob, { kind: 'resolve' }>
@@ -150,7 +148,7 @@ async function resolveRecord(
     };
   }
   if (job.movie !== null) {
-    return { ...(edit ?? NOTHING), resolving };
+    return edit === null ? null : { ...edit, resolving };
   }
   const videos = detail.files.videos;
   return {
@@ -163,14 +161,16 @@ async function resolveRecord(
 
 /**
  * Makes the reads a **Form job** opens on and answers what the form fills
- * itself with — or `null` when there is nothing to open on: a plain add, or a
- * record that is gone or could not be read, either of which leaves the form
- * as the add it otherwise is. Never rejects.
+ * itself with, or `null` when there is nothing to open on: no job named, or a
+ * record that is gone or could not be read. Never rejects.
  */
-export function loadFormRecord(job: FormJob): Promise<FormRecord | null> {
+export function loadFormRecord(
+  job: FormJob | null
+): Promise<FormRecord | null> {
+  if (job === null) {
+    return Promise.resolve(null);
+  }
   switch (job.kind) {
-    case 'add':
-      return Promise.resolve(null);
     case 'edit':
       return editRecord(job.movie);
     case 'seriesEdit':

@@ -2,11 +2,11 @@ import type { LibraryStorage } from '../../library';
 import type { StoredVideo } from '@/types';
 
 /**
- * The **Held video** rule's `409` sentence for an add: given its placed
+ * The **Held video** rule's `409` sentence for a Resolve: given its placed
  * videos, _<Title> already plays this file._ naming the holder of the first
  * one a held title plays, film or series, or `null` when none is held. A
  * copied video (`null`) and a stored one (no Library folder) are never held.
- * Both adds call it before anything is written.
+ * Both Resolves call it before anything is written.
  */
 export function heldVideoRefusal(
   storage: Pick<LibraryStorage, 'titleHolding' | 'getMovie' | 'getSeries'>,

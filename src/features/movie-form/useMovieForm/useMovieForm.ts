@@ -1,27 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 
 import { useReadSyncAgain } from '@/App/useSync/useSync';
 import { dismissSyncProblems } from '@/api/dismissSyncProblems/dismissSyncProblems';
-import { useQueryParamWriter } from '@/hooks/useQueryParamWriter/useQueryParamWriter';
 import { useGoBack } from '@/hooks/useGoBack/useGoBack';
 import { useDelayedBusy } from '@/hooks/useDelayedBusy/useDelayedBusy';
 import type {
   BusyPhase,
   EpisodeFormRow,
-  FilmFolderRead,
-  FolderArt,
   FormKind,
   MovieFormFile,
   MovieFormValues,
   SeasonPosterSlot,
 } from '@/types';
-import {
-  addLeaving,
-  formJob,
-  formLanding,
-  KIND_PARAM,
-} from '../formJob/formJob';
+import { formJob, formLanding } from '../formJob/formJob';
 import {
   loadFormRecord,
   type ResolvingProblem,
@@ -31,13 +23,9 @@ import {
   useEpisodeList,
   type EpisodeRefusal,
 } from '../useEpisodeList/useEpisodeList';
-import { useImportMode } from '../useImportMode/useImportMode';
 import { useSeasonPosters } from '../useSeasonPosters/useSeasonPosters';
-import { useShowFolderPick } from '../useShowFolderPick/useShowFolderPick';
-import { useFilmFolderPick } from '../useFilmFolderPick/useFilmFolderPick';
+import { useVideoUnderFolder } from '../useVideoUnderFolder/useVideoUnderFolder';
 import {
-  createMovie,
-  createSeries,
   ProblemGoneError,
   resolveProblem,
   resolveSeriesProblem,
@@ -46,15 +34,9 @@ import {
   updateSeries,
 } from '../api/api';
 import {
-  filmFolderValues,
-  folderArtValues,
-  folderKeyValues,
-  movieAddValues,
   pickedFile,
   pickedSubtitle,
-  type PickedKey,
   withFoundVideo,
-  type AddMode,
 } from '../formValues/formValues';
 
 /** The most digits a year can have. */
@@ -80,7 +62,7 @@ function yearRange(typed: string): string {
   return once.slice(0, YEAR_RANGE_LENGTH);
 }
 
-/** An empty form: what the **Add context** opens on. */
+/** An empty form: what is held until the job's record lands. */
 const EMPTY: MovieFormValues = {
   title: '',
   year: '',
@@ -106,41 +88,15 @@ const EMPTY: MovieFormValues = {
 export interface UseMovieFormResult {
   /**
    * The **Form kind** on screen: `movie` for the Edit job and a film Resolve,
-   * `series` for the two series jobs — and on an add, whichever the tabs say.
+   * `series` for the two series jobs.
    */
   kind: FormKind;
   /**
-   * Whether the job names a record whose read has not answered yet: the
-   * **Form skeleton** is drawn in the form's place until it has.
+   * Whether the job's record is not here: its read has not answered yet, or
+   * it is gone and the form is leaving. The **Form skeleton** is drawn in the
+   * form's place meanwhile.
    */
   loading: boolean;
-  /** Whether the **Kind tabs** are drawn: on a plain add, and only there. */
-  showKindTabs: boolean;
-  /** Switch the kind, writing `?kind=` as a `replace`. */
-  setKind: (kind: FormKind) => void;
-  /**
-   * Whether the `EnrichCheckCard` is drawn: on a plain add of either kind,
-   * and only there — **Add and sync**.
-   */
-  showEnrich: boolean;
-  /** Whether _Also fetch metadata and posters from TMDB_ is ticked. */
-  enrich: boolean;
-  /**
-   * Whether the **Import mode** is drawn: on a plain add of either kind in the
-   * shell, and only there — never on an edit, a Resolve or in a browser.
-   */
-  showImportMode: boolean;
-  /** The Import mode chosen: Link on every visit, Copy while Link can't be. */
-  importMode: AddMode;
-  /** Choose a mode; a press on the disabled Link changes nothing. */
-  setImportMode: (mode: AddMode) => void;
-  /**
-   * Whether Link can't be chosen: the picked **Show folder**, or the movie's
-   * picked video, lies under no **Library folder**.
-   */
-  linkDisabled: boolean;
-  /** Tick the box, or untick it. */
-  toggleEnrich: () => void;
   /** What is in the fields right now. */
   values: MovieFormValues;
   setTitle: (title: string) => void;
@@ -174,7 +130,7 @@ export interface UseMovieFormResult {
   removeBackdrop: () => void;
   /**
    * The series kind's _Season posters_: one slot per **Season** the episode
-   * rows hold, in season order — none outside a series add or edit.
+   * rows hold, in season order — none outside a series edit.
    */
   seasonPosters: SeasonPosterSlot[];
   /** Put artwork chosen off the disk into a season's poster slot. */
@@ -193,24 +149,8 @@ export interface UseMovieFormResult {
   episodeRefusals: Readonly<Record<string, EpisodeRefusal>>;
   /** Append a pick of episode videos; the first fills an empty title. */
   addEpisodeFiles: (files: readonly File[]) => void;
-  /**
-   * Opens the **Folder bridge**'s one-folder dialog for a **Show folder
-   * pick** — `null` where there is no bridge, or beside a plain add, and no
-   * _＋ Add show folder_ is drawn.
-   */
-  addShowFolder: (() => void) | null;
-  /** The picked **Show folder**, absolute, for its row — or `null`. */
-  showFolder: string | null;
-  /** The Show folder row's ✕: its rows go, the rows added by hand stay. */
-  removeShowFolder: () => void;
-  /** The sentence a refused Show folder read is drawn as, or `null`. */
-  showFolderRefusal: string | null;
-  /** The **Show folder pick**'s read on the **Loader timing**. */
-  readingShowFolder: BusyPhase;
   /** The sentence the route refused the last save with, or `null`. */
   saveRefusal: string | null;
-  /** How many subtitles the picked Show folder matched to no episode. */
-  straySubtitles: number;
   /** The season of the row holding `key`, as typed. */
   setSeason: (key: string, season: string) => void;
   /** The episode number of the row holding `key`, as typed. */
@@ -220,8 +160,8 @@ export interface UseMovieFormResult {
   /** Take the row holding `key` off the series. */
   removeEpisode: (key: string) => void;
   /**
-   * Whether each **Episode file row** draws a **Still** slot — a series add
-   * or edit, never a Series Resolve.
+   * Whether each **Episode file row** draws a **Still** slot — a series
+   * edit, never a Series Resolve.
    */
   episodeStills: boolean;
   /** Put a **Still** chosen off the disk into the row holding `key`. */
@@ -243,9 +183,8 @@ export interface UseMovieFormResult {
   /** The write's **Busy phase**, on the **Loader timing**. */
   saving: BusyPhase;
   /**
-   * Whether this screen is amending a title — a movie or a series — rather
-   * than creating one: what the heading and the Save button are named from,
-   * and where a finished save lands.
+   * Whether this screen is amending a title the library holds, a movie or a
+   * series, rather than writing a Resolve's: what the heading is named from.
    */
   editing: boolean;
   /**
@@ -314,34 +253,29 @@ export interface UseMovieFormResult {
  * in is the order the family gets.
  *
  * **The destination is here rather than in the component**, because leaving is
- * part of what saving means: the browse home is the one place the maintainer can
- * see that the film is really in the library, and a *correction* is only visible
- * on the detail page it was started from — so which screen a save lands on is
- * decided by which job the screen is doing. A *refused* save is the mirror of
+ * part of what saving means: a *correction* is only visible on the detail page
+ * it was started from, and a *Resolve* leaves the rest of its list to settle, so
+ * which screen a save lands on is decided by which job the screen is doing. A *refused* save is the mirror of
  * both — the form stays put with everything still typed in it, which is the only
  * honest answer available until the snackbar system ships.
  *
- * **The screen has five jobs, and the URL alone says which** — `formJob`
- * reads it once, and `loadFormRecord` makes each job's reads: the add, the
- * **Edit job**, the film **Resolve**, the **Series edit job** and the **Series
- * Resolve**. What follows is each job in turn.
+ * **The screen has four jobs, and the URL alone says which**: `formJob` reads
+ * it once, and `loadFormRecord` makes each job's reads: the **Edit job**, the
+ * **Series edit job**, the film **Resolve** and the **Series Resolve**. What
+ * follows is each job in turn. A record that is gone, and a URL that names no
+ * job, step to the job's **Landing** by themselves: there is nothing here to
+ * write.
  *
- * **`?movie=<id>` is the whole of the difference between the add and the Edit
- * job.** With one, the record it names is read back into the fields and Save
- * amends it; with none, the fields open empty and Save creates a row. An id that names no movie
- * is not a record to amend, so the screen falls back to adding — which is also
- * the only state in which its Save could do anything at all.
+ * **`?movie=<id>` is the Edit job.** The record it names is read back into the
+ * fields and Save amends it, stepping back onto the film's page.
  *
  * **`?problem=<id>` is the film Resolve — the Import context.** The
  * **Problem detail** it names is read into the fields and the **File slots**
  * as **Found files**; Save is _Save & continue_ and posts to the problem's own
  * resolve route, the secondary button is _Skip this one_ and dismisses, and
- * every exit lands on the review. A problem that is gone falls back to adding,
- * as a gone movie does — and so does a _Save & continue_ that finds it gone:
- * the run no longer knows the problem, so there is nothing
- * to resolve, and the form is the ordinary add, empty, with nothing dismissed
- * and nowhere landed. The gate is the same gate: a title and a film, and a
- * found film is a film.
+ * every exit lands on the review, a _Save & continue_ that finds the problem
+ * gone included. The gate is the same gate: a title and a film, and a found
+ * film is a film.
  *
  * **`?movie=<id>&problem=<pid>` is the Import context over the Edit job**:
  * the one kind already in the library, `missing-meta`. The record
@@ -351,17 +285,10 @@ export interface UseMovieFormResult {
  * lands there too. A problem that is gone leaves the plain edit standing,
  * which is what the URL's other half names.
  *
- * **`?kind=series` is the add's Form kind**, read on a plain add: beside
- * `?movie=` it is ignored, and the kind is `movie`. On a series, Save is one
- * `POST /api/series` carrying every **Episode file row**, and a finished save
- * lands on the Series tab — the kind's own **Fresh home**, the shelf the show
- * has just joined. The rows themselves are `useEpisodeList`'s.
- *
  * **`?series=<id>` is the Series edit job**, the series ⋯ menu's _Edit
  * details_: the series fills the shared fields and the poster, its episodes
  * the rows as **Stored files**, and Save is `PATCH /api/series/:id`, stepping
- * back onto the series page. The kind is `series`, with no tabs to switch it.
- * A series that is gone leaves the series add standing.
+ * back onto the series page.
  *
  * **`?kind=series&problem=<id>` is the Series Resolve**, an `unplaced` show's
  * _Resolve_: once the problem read back is `unplaced`, the kind is `series`,
@@ -372,12 +299,10 @@ export interface UseMovieFormResult {
  * exit lands on the review, as the film Resolve's does. Beside any other kind
  * of problem the ask is ignored.
  *
- * **While a job's record is read, `loading` is true** (log 69): every job but
- * the plain add names a record, and until its read answers the screen draws
- * the **Form skeleton**, with no save and nothing to type into, at once and
- * with no Loader timing, since it is a read rather than an action. A record
- * that is gone ends `loading` on the add. `readingShowFolder` passes on the
- * **Show folder pick**'s `reading`.
+ * **While a job's record is read, `loading` is true** (log 69): until its read
+ * answers the screen draws the **Form skeleton**, with no save and nothing to
+ * type into, at once and with no Loader timing, since it is a read rather than
+ * an action.
  *
  * ---
  *
@@ -387,20 +312,19 @@ export interface UseMovieFormResult {
  * wrong thing to fix here.
  *
  * Everything this hook returns is a thing a maintainer *presses*, and
- * `MovieForm.test.tsx` presses all of it: 266 tests over 62 blocks covering
+ * `MovieForm.test.tsx` presses all of it, covering
  * every field and its save, the **Save gate** at each slot that could move it,
  * the rating picker, the three kinds of file, every job the screen does, both
- * **Form kinds** and the switch between them, the **Stored file** passthrough,
+ * **Form kinds**, the **Stored file** passthrough,
  * and a refused save leaving the form as it was — and `MovieForm.seriesEdit`
  * and `MovieForm.seriesResolve` press the two series jobs. There is no member
  * of {@link UseMovieFormResult} those do not reach. The series half's list
  * rules — the order rows land in, their numbers and the gate they make — are
  * `useEpisodeList`'s own suite's, because that hook is a unit of its own, and
  * its Season posters' slots are `useSeasonPosters`' for the same reason. So
- * are the **Import mode**'s availabilities and reads, `useImportMode`'s, and
- * the **Show folder pick**'s dialog, read and refusals, `useShowFolderPick`'s.
+ * is whether a picked video can be linked, `useVideoUnderFolder`'s.
  *
- * The testable halves of the five jobs have left for units of their own:
+ * The testable halves of the four jobs have left for units of their own:
  * `formJob`, which reads the URL into a job and its Landing, and
  * `loadFormRecord`, which makes the job's reads and answers what the form
  * opens on. Each has its suite. What stays here is the state and the writes.
@@ -418,7 +342,6 @@ export interface UseMovieFormResult {
  * that no press can reach.
  */
 export function useMovieForm(): UseMovieFormResult {
-  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [values, setValues] = useState<MovieFormValues>(EMPTY);
   const { phase: saving, run } = useDelayedBusy();
@@ -448,67 +371,41 @@ export function useMovieForm(): UseMovieFormResult {
     pick: pickSeasonPoster,
     remove: removeSeasonPoster,
     hold: holdSeasonPosters,
-    prefillFolderArt: prefillSeasonPosters,
   } = useSeasonPosters(episodes, resolving === null);
 
-  // The URL, read once: which of the five jobs this screen is doing.
+  // The URL, read once: which of the four jobs this screen is doing.
   const search = searchParams.toString();
   const job = useMemo(() => formJob(new URLSearchParams(search)), [search]);
 
-  const plainAdd = job.kind === 'add';
-
-  // The job whose record read has answered, found or gone: until it is this
-  // one, a job naming a record draws the **Form skeleton**. A plain add names
-  // none, and never waits.
-  const [answered, setAnswered] = useState<typeof job | null>(null);
-  const loading = !plainAdd && answered !== job;
-
-  // The kind is the URL's, on a plain add alone: beside a context there is
-  // nothing to switch. A series edit is the series kind, with no tabs to
-  // switch it.
-  const showKindTabs = plainAdd;
-
-  // **Add and sync**: drawn and read on a plain add of either kind, off on
-  // every mount, kept across a switch of Form kind.
-  const showEnrich = plainAdd;
-  const [enrich, setEnrich] = useState(false);
-  const toggleEnrich = useCallback(() => setEnrich((ticked) => !ticked), []);
+  // The job whose record has landed: until it is this one, the **Form
+  // skeleton** stands, and so it does while a form with no record leaves.
+  const [answered, setAnswered] = useState<typeof job>(null);
+  const loading = job === null || answered !== job;
+  const [openedOnNone] = useState(job === null);
 
   // The **Series Resolve**: an `unplaced` show's _Resolve_, and the held
   // series it joins. The kind is the series' once the problem read back is
   // `unplaced`: beside any other problem the ask is ignored.
-  const askingSeries = job.kind === 'resolve' && job.asksSeries;
+  const askingSeries = job?.kind === 'resolve' && job.asksSeries;
   const [unplaced, setUnplaced] = useState(false);
   const resolvingSeries = askingSeries && unplaced;
   const kind: FormKind =
-    job.kind === 'seriesEdit' ||
-    resolvingSeries ||
-    (job.kind === 'add' && job.formKind === 'series')
-      ? 'series'
-      : 'movie';
-  // The **Import mode** and its two availabilities, `useImportMode`'s: Link
-  // on every visit, each kind answering for its own files.
-  const {
-    showImportMode,
-    importMode,
-    setImportMode,
-    linkDisabled,
-    videoPath,
-    videoUnderFolder,
-    readVideo,
-    forgetVideo,
-    setShowLink,
-  } = useImportMode({ kind, plainAdd, resolve: job.kind === 'resolve' });
-  const setParam = useQueryParamWriter();
-  const setKind = useCallback(
-    (next: FormKind) => setParam(KIND_PARAM, next, 'movie'),
-    [setParam]
+    job?.kind === 'seriesEdit' || resolvingSeries ? 'series' : 'movie';
+
+  // A Resolve's picked video travels as its path under a **Library folder**.
+  const { pathUnderFolder, readVideo, forgetVideo } = useVideoUnderFolder(
+    job?.kind === 'resolve'
   );
 
   // The app's one **Back rule**, with this screen's own **Landing** behind it
   // for the deep-linked case. Built from the URL on the first render, before
   // either read above has answered — see {@link formLanding}.
-  const goBack = useGoBack(formLanding(job));
+  const landing = formLanding(job);
+  const goBack = useGoBack(landing);
+
+  // The same step for a form that leaves by itself, with nothing to write. Its
+  // Landing takes its place, or the landing's own Back would step onto it.
+  const stepAway = useGoBack(landing, { replace: true });
 
   // A Resolve leaves with the **Last sync** read again, so its row is gone as
   // the review draws.
@@ -542,26 +439,23 @@ export function useMovieForm(): UseMovieFormResult {
 
   // Read once per job, the way `useGenrePool` reads once per mount: the
   // record is what fills the fields, and asking again would overwrite
-  // whatever the maintainer had typed since. A record that is gone or could
-  // not be read leaves the add standing; a read that lands after the job
-  // changed puts nothing back.
+  // whatever the maintainer had typed since. With no job, or a record that is
+  // gone or could not be read, the form leaves; a read that lands after the
+  // job changed puts nothing back.
   useEffect(() => {
-    setEditing(null);
-    setEditingSeries(null);
-    setResolving(null);
-    setUnplaced(false);
+    // The URL a step lands on names no job either, and must not move it on.
+    if (job === null && !openedOnNone) {
+      return;
+    }
 
     let current = true;
 
-    const settle = () => {
-      if (current) {
-        setAnswered(job);
-      }
-    };
-
     void loadFormRecord(job).then((record) => {
-      settle();
-      if (!current || record === null) {
+      if (!current) {
+        return;
+      }
+      if (record === null) {
+        stepAway();
         return;
       }
       if (record.values !== null) {
@@ -576,20 +470,20 @@ export function useMovieForm(): UseMovieFormResult {
       setEditingSeries(record.editingSeries);
       setResolving(record.resolving);
       setUnplaced(record.unplaced);
-    }, settle);
+      setAnswered(job);
+    });
 
     return () => {
       current = false;
     };
-  }, [job, holdEpisodes, holdSeasonPosters]);
+  }, [job, holdEpisodes, holdSeasonPosters, stepAway, openedOnNone]);
 
   const setTitle = useCallback((title: string) => {
     setValues((current) => ({ ...current, title }));
   }, []);
 
   // The one field whose rule follows the kind: a movie's year is four digits,
-  // a series' a **Year range**. A switch leaves what is held as it is — the
-  // record is one, and only what is typed next is read by the other rule.
+  // a series' a **Year range**.
   const setYear = useCallback(
     (year: string) => {
       setValues((current) => ({
@@ -623,19 +517,6 @@ export function useMovieForm(): UseMovieFormResult {
     setValues((current) => ({ ...current, rating }));
   }, []);
 
-  // The movie add's **Film folder read**, `useFilmFolderPick`'s: the picked
-  // video's art and tracks, by `filmFolderValues`'s rule.
-  const prefillFilmFolder = useCallback(
-    (read: FilmFolderRead, picked: FilmFolderRead | null) => {
-      setValues((current) => filmFolderValues(current, read, picked));
-    },
-    []
-  );
-  const { readFilm, forgetFilm } = useFilmFolderPick({
-    plainAdd,
-    prefillFilmFolder,
-  });
-
   // A browser hands over a name and bytes and never a path, so the `File` is
   // the whole of what there is to hold — and its own name is what the slot
   // shows, because it is the only way to tell the right film from the one
@@ -644,8 +525,8 @@ export function useMovieForm(): UseMovieFormResult {
   // **The title prefill**: a video picked into an empty title fills it with
   // its **Title guess** — a prefill, never a write, so a typed title stays.
   //
-  // On a shell add the picked video is read by `useImportMode`, whose answer
-  // says whether Link is available, and its folder by `useFilmFolderPick`.
+  // On a shell Resolve the picked video is read by `useVideoUnderFolder`, whose
+  // answer says whether it is linked.
   const pickVideo = useCallback(
     (file: File) => {
       setValues((current) => ({
@@ -657,16 +538,14 @@ export function useMovieForm(): UseMovieFormResult {
         video: pickedFile(file),
       }));
       readVideo(file);
-      readFilm(file);
     },
-    [readVideo, readFilm]
+    [readVideo]
   );
 
   const removeVideo = useCallback(() => {
     forgetVideo();
-    forgetFilm();
     setValues((current) => ({ ...current, video: null }));
-  }, [forgetVideo, forgetFilm]);
+  }, [forgetVideo]);
 
   const chooseVideo = useCallback((video: MovieFormFile) => {
     setValues((current) => ({ ...current, video }));
@@ -728,32 +607,6 @@ export function useMovieForm(): UseMovieFormResult {
     }));
   }, []);
 
-  // The **Show folder pick**, `useShowFolderPick`'s: the title and year are
-  // `folderKeyValues`'s rule, the Poster and Backdrop `folderArtValues`'s,
-  // the Season posters `useSeasonPosters`'.
-  // Its Library folder says whether Link can be.
-  const prefillFolderKey = useCallback(
-    (key: PickedKey, picked: PickedKey | null) => {
-      setValues((current) => folderKeyValues(current, key, picked));
-    },
-    []
-  );
-  const prefillFolderArt = useCallback(
-    (art: FolderArt, picked: FolderArt | null) => {
-      setValues((current) => folderArtValues(current, art, picked));
-      prefillSeasonPosters(art, picked);
-    },
-    [prefillSeasonPosters]
-  );
-  const showFolderPick = useShowFolderPick({
-    plainAdd,
-    holdShowFolder: episodeList.holdShowFolder,
-    removeShowFolder: episodeList.removeShowFolder,
-    prefillFolderKey,
-    prefillFolderArt,
-    setShowLink,
-  });
-
   const addEpisodeFiles = useCallback(
     (files: readonly File[]) => {
       // The **Title guess** off the first file picked, into an empty title
@@ -781,8 +634,7 @@ export function useMovieForm(): UseMovieFormResult {
   }, []);
 
   // The **Save gate**, per kind: a title, and then a film for a movie or a
-  // complete episode list for a series. The movie's video is still held while
-  // Series is on screen — it is simply not the series kind's gate.
+  // complete episode list for a series.
   const canSave =
     values.title.trim() !== '' &&
     (kind === 'series' ? episodesComplete : values.video !== null) &&
@@ -795,97 +647,56 @@ export function useMovieForm(): UseMovieFormResult {
 
     setSaveRefusal(null);
 
-    // The job as its reads left it: a record that turned out to be gone — a
-    // movie, a series or a problem — leaves the add standing, and the add is
-    // what saves.
-    const standing =
-      resolving !== null
-        ? ({ kind: 'resolve', problem: resolving.id } as const)
-        : editing !== null
-          ? ({ kind: 'edit', movie: editing } as const)
-          : editingSeries !== null
-            ? ({ kind: 'seriesEdit', series: editingSeries } as const)
-            : ({ kind: 'add' } as const);
-
     // The write answers with its leaving, which waits on `run`: a save whose
     // loader was drawn leaves only once the hold is out.
-    const write = (): Promise<() => void> => {
-      switch (standing.kind) {
-        case 'resolve': {
-          const problemId = standing.problem;
-          if (kind === 'series') {
-            // The **Series Resolve**: the problem's own resolve route, every
-            // row as its found path, then the step back onto the review.
-            return resolveSeriesProblem(problemId, values, episodes).then(
-              leaveToReview,
-              leaveIfGone
-            );
-          }
-          if (editing === null) {
-            // _Save & continue_ is the resolve route's, and the route
-            // dismisses the problem on its own `201` — nothing here does. The
-            // review is where the save lands, one row shorter, and it lands
-            // there by *stepping*: the review is the entry the form was
-            // opened from, and the row it fixed is gone from the list anyway,
-            // because the list is the **Last sync**'s state rather than the
-            // entry's.
-            // A shell pick under a **Library folder** travels as its path, a
-            // **Found file**, to be linked; any other pick travels as bytes,
-            // to be copied.
-            return resolveProblem(
-              problemId,
-              videoUnderFolder ? withFoundVideo(values, videoPath) : values
-            ).then(leaveToReview, leaveIfGone);
-          }
-          // Over the **Edit job** it is the edit's own `PATCH` instead — the
-          // film is in the library already, and a resolve would put it there
-          // twice — and then the dismiss, in that order: a row leaves the list
-          // only once the amendment is in. A dismiss that failed still lands on
-          // the review, as _Skip this one_'s does — the row is still listed,
-          // which is the honest picture.
-          return updateMovie(editing, values)
-            .then(() => dismissResolved(problemId))
-            .then(leaveToReview);
+    const write = async (): Promise<() => void> => {
+      if (resolving !== null) {
+        const problemId = resolving.id;
+        if (kind === 'series') {
+          // The **Series Resolve**: the problem's own resolve route, every
+          // row as its found path, then the step back onto the review.
+          return resolveSeriesProblem(problemId, values, episodes).then(
+            leaveToReview,
+            leaveIfGone
+          );
         }
-        case 'seriesEdit':
-          // The series page is the entry the edit was opened from, so a step
-          // lands there; the deep link reaches it through the Landing.
-          return updateSeries(
-            standing.series,
-            values,
-            episodes,
-            seasonPosters
-          ).then(() => goBack);
-        case 'edit':
-          // A correction is only visible on the film's page — which is the
-          // entry the form was opened from, so a *step* is what lands there.
-          // The push this used to be left a second copy of that page behind,
-          // and the next Back walked into the form the correction had just
-          // been finished in. The **Landing** is the same URL, for the
-          // deep-linked edit that has no such entry to step onto.
-          return updateMovie(standing.movie, values).then(() => goBack);
-        case 'add': {
-          // Where a finished add goes is `addLeaving`'s: the kind's **Fresh
-          // home**, or with **Add and sync** the title's page in the form's
-          // place and then the flow over it.
-          const created =
-            kind === 'series'
-              ? createSeries(values, episodes, seasonPosters, importMode)
-              : createMovie(
-                  movieAddValues(values, importMode, videoPath),
-                  importMode
-                );
-          return created.then(({ id }) => () => {
-            const { replace, push } = addLeaving(
-              kind,
-              id,
-              showEnrich && enrich
-            );
-            if (replace !== null) navigate(replace, { replace: true });
-            navigate(push);
-          });
+        if (editing === null) {
+          // _Save & continue_ is the resolve route's, and the route
+          // dismisses the problem on its own `201` — nothing here does. The
+          // review is where the save lands, one row shorter, and it lands
+          // there by *stepping*: the review is the entry the form was
+          // opened from, and the row it fixed is gone from the list anyway,
+          // because the list is the **Last sync**'s state rather than the
+          // entry's.
+          // A shell pick under a **Library folder** travels as its path, a
+          // **Found file**, to be linked; any other pick travels as bytes,
+          // to be copied.
+          return resolveProblem(
+            problemId,
+            pathUnderFolder === null
+              ? values
+              : withFoundVideo(values, pathUnderFolder)
+          ).then(leaveToReview, leaveIfGone);
         }
+        // Over the **Edit job** it is the edit's own `PATCH` instead — the
+        // film is in the library already, and a resolve would put it there
+        // twice — and then the dismiss, in that order: a row leaves the list
+        // only once the amendment is in. A dismiss that failed still lands on
+        // the review, as _Skip this one_'s does — the row is still listed,
+        // which is the honest picture.
+        return updateMovie(editing, values)
+          .then(() => dismissResolved(problemId))
+          .then(leaveToReview);
       }
+      // An edit's correction is only visible on the title's page, which is the
+      // entry the form was opened from, so a *step* lands there; the deep link
+      // reaches it through the **Landing**.
+      if (editingSeries !== null) {
+        await updateSeries(editingSeries, values, episodes, seasonPosters);
+      } else if (editing !== null) {
+        await updateMovie(editing, values);
+      }
+      return goBack;
     };
 
     // The form is still on screen with everything typed still in it, and Save
@@ -905,12 +716,7 @@ export function useMovieForm(): UseMovieFormResult {
     values,
     episodes,
     seasonPosters,
-    showEnrich,
-    enrich,
-    importMode,
-    videoPath,
-    videoUnderFolder,
-    navigate,
+    pathUnderFolder,
     goBack,
     leaveToReview,
     leaveIfGone,
@@ -937,15 +743,6 @@ export function useMovieForm(): UseMovieFormResult {
   return {
     loading,
     kind,
-    showKindTabs,
-    setKind,
-    showEnrich,
-    enrich,
-    toggleEnrich,
-    showImportMode,
-    importMode,
-    setImportMode,
-    linkDisabled,
     values,
     setTitle,
     setYear,
@@ -971,13 +768,7 @@ export function useMovieForm(): UseMovieFormResult {
     episodes,
     episodeRefusals: episodeList.refusals,
     addEpisodeFiles,
-    addShowFolder: showFolderPick.addShowFolder,
-    showFolder: showFolderPick.showFolder,
-    removeShowFolder: showFolderPick.removeShowFolder,
-    showFolderRefusal: showFolderPick.refusal,
-    readingShowFolder: showFolderPick.reading,
     saveRefusal,
-    straySubtitles: showFolderPick.straySubtitles,
     setSeason: episodeList.setSeason,
     setNumber: episodeList.setNumber,
     setEpisodeTitle: episodeList.setEpisodeTitle,

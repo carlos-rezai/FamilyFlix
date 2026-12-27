@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 
-import type { EpisodeFormRow } from '@/types';
 import { useEpisodeList } from './useEpisodeList';
 
 /**
@@ -549,83 +548,6 @@ describe('useEpisodeList — a row’s subtitles', () => {
       '2',
       'The Low Tide',
       'Harbor.and.Vine.S01E02.Low.Tide.mkv',
-    ]);
-  });
-});
-
-/**
- * 38 — Title editing, Phase 6 (issue #309): a pick is a **Show folder**'s
- * root, so an **Episode word** in a picked name reads as season 1 — the
- * number the importer would give the same file.
- */
-describe('useEpisodeList — the Episode word', () => {
-  it('numbers a picked Ep 12.mkv as season 1, episode 12', () => {
-    const { result } = renderHook(() => useEpisodeList());
-
-    add(result, ['Ep 12.mkv']);
-
-    expect(rows(result)).toEqual([['1', '12', '', 'Ep 12.mkv']]);
-  });
-
-  it('orders Episode-word files among tagged ones by their numbers', () => {
-    const { result } = renderHook(() => useEpisodeList());
-
-    add(result, [
-      'Episode 03.mkv',
-      'Harbor.and.Vine.S01E01.Pilot.mkv',
-      'E02.mkv',
-    ]);
-
-    expect(
-      rows(result).map(([season, number, , file]) => [season, number, file])
-    ).toEqual([
-      ['1', '1', 'Harbor.and.Vine.S01E01.Pilot.mkv'],
-      ['1', '2', 'E02.mkv'],
-      ['1', '3', 'Episode 03.mkv'],
-    ]);
-  });
-});
-
-describe('useEpisodeList — a Show folder pick’s rows', () => {
-  /** A Show folder row: its key carries the pick's own prefix. */
-  const folderRow = (key: string, filename: string): EpisodeFormRow => ({
-    key: `show-folder-${key}`,
-    file: { kind: 'found', path: `E:/Shows/${filename}`, filename },
-    season: '1',
-    number: key,
-    title: '',
-    subtitles: [],
-    still: null,
-  });
-
-  it('holdShowFolder replaces an earlier pick’s rows and keeps hand-added ones', () => {
-    const { result } = renderHook(() => useEpisodeList());
-    add(result, ['Harbor.and.Vine.S03E01.Bonus.mkv']);
-    act(() => result.current.holdShowFolder([folderRow('1', 'first.mkv')]));
-
-    act(() =>
-      result.current.holdShowFolder([
-        folderRow('1', 'second.mkv'),
-        folderRow('2', 'third.mkv'),
-      ])
-    );
-
-    expect(result.current.episodes.map((row) => row.file.filename)).toEqual([
-      'Harbor.and.Vine.S03E01.Bonus.mkv',
-      'second.mkv',
-      'third.mkv',
-    ]);
-  });
-
-  it('removeShowFolder takes off only the folder’s rows', () => {
-    const { result } = renderHook(() => useEpisodeList());
-    add(result, ['Harbor.and.Vine.S03E01.Bonus.mkv']);
-    act(() => result.current.holdShowFolder([folderRow('1', 'first.mkv')]));
-
-    act(() => result.current.removeShowFolder());
-
-    expect(result.current.episodes.map((row) => row.file.filename)).toEqual([
-      'Harbor.and.Vine.S03E01.Bonus.mkv',
     ]);
   });
 });

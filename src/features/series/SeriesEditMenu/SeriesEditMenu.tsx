@@ -17,7 +17,7 @@ export interface SeriesEditMenuProps {
 
 /**
  * The series page's ⋯ menu, `EditMenu`'s twin in the hero's corner. It holds
- * _✎ Edit details_, pushing `/add?series=<id>` — the **Series edit job** —
+ * _✎ Edit details_, pushing `/edit?series=<id>` — the **Series edit job** —
  * then _⟳ Fetch from TMDB_, pushing `/enrich?series=<id>` — the single-title
  * **Sync** — then the **Danger row**, _🗑 Delete series_, which opens the
  * Delete dialog: this menu owns the row, so it owns the dialog's open state.

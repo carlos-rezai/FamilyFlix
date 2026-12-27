@@ -18,8 +18,8 @@ export interface FrameFillDeps {
 }
 
 /**
- * The **Frame fill**: the background pass a series add or edit starts after
- * it answers, giving each **Episode** with no **Still** a **Frame still**.
+ * The **Frame fill**: the background pass a series edit or a **Series
+ * Resolve** starts after it answers, giving each **Episode** with no **Still** a **Frame still**.
  */
 export interface FrameFill {
   /**

@@ -34,7 +34,6 @@ function renderFiles(poster: MovieFormFile | null = null) {
   render(
     <ThemeProvider theme={theme}>
       <SeriesFormFiles
-        readingShowFolder="idle"
         poster={poster}
         onPickPoster={onPickPoster}
         onRemovePoster={onRemovePoster}
@@ -57,10 +56,6 @@ function renderFiles(poster: MovieFormFile | null = null) {
         onAddEpisodeSubtitle={vi.fn()}
         onChangeEpisodeSubtitleLanguage={vi.fn()}
         onRemoveEpisodeSubtitle={vi.fn()}
-        onAddShowFolder={null}
-        showFolder={null}
-        onRemoveShowFolder={vi.fn()}
-        straySubtitles={0}
       />
     </ThemeProvider>
   );
@@ -134,7 +129,6 @@ describe('SeriesFormFiles — the Season posters list', () => {
     render(
       <ThemeProvider theme={theme}>
         <SeriesFormFiles
-          readingShowFolder="idle"
           poster={null}
           onPickPoster={vi.fn()}
           onRemovePoster={vi.fn()}
@@ -157,10 +151,6 @@ describe('SeriesFormFiles — the Season posters list', () => {
           onAddEpisodeSubtitle={vi.fn()}
           onChangeEpisodeSubtitleLanguage={vi.fn()}
           onRemoveEpisodeSubtitle={vi.fn()}
-          onAddShowFolder={null}
-          showFolder={null}
-          onRemoveShowFolder={vi.fn()}
-          straySubtitles={0}
         />
       </ThemeProvider>
     );
@@ -248,11 +238,10 @@ describe('SeriesFormFiles — the Season posters list', () => {
  * show folder button and the episode picker had none.
  */
 describe('SeriesFormFiles — the add buttons’ labels', () => {
-  function renderButtons(showFolder: string | null = null) {
+  function renderButtons() {
     render(
       <ThemeProvider theme={theme}>
         <SeriesFormFiles
-          readingShowFolder="idle"
           poster={null}
           onPickPoster={vi.fn()}
           onRemovePoster={vi.fn()}
@@ -275,10 +264,6 @@ describe('SeriesFormFiles — the add buttons’ labels', () => {
           onAddEpisodeSubtitle={vi.fn()}
           onChangeEpisodeSubtitleLanguage={vi.fn()}
           onRemoveEpisodeSubtitle={vi.fn()}
-          onAddShowFolder={vi.fn()}
-          showFolder={showFolder}
-          onRemoveShowFolder={vi.fn()}
-          straySubtitles={0}
         />
       </ThemeProvider>
     );
@@ -291,35 +276,11 @@ describe('SeriesFormFiles — the add buttons’ labels', () => {
     return section;
   };
 
-  it('draws Add show folder beside the Show folder label, not Episodes', () => {
-    renderButtons();
-
-    expect(
-      within(sectionOf('Show folder')).getByRole('button', {
-        name: /add show folder/i,
-      })
-    ).toBeDefined();
-    expect(
-      within(sectionOf('Episodes')).queryByRole('button', {
-        name: /add show folder/i,
-      })
-    ).toBeNull();
-  });
-
   it('draws Add episode files beside the Episodes label', () => {
     renderButtons();
 
     expect(
       within(sectionOf('Episodes')).getByLabelText(/add episode files/i)
-    ).toBeDefined();
-  });
-
-  it('labels a picked folder once, its button under it', () => {
-    renderButtons('E:/Shows/Harbor and Vine');
-
-    expect(screen.getAllByText('Show folder')).toHaveLength(1);
-    expect(
-      screen.getByRole('button', { name: /add show folder/i })
     ).toBeDefined();
   });
 });

@@ -1,9 +1,8 @@
 // @vitest-environment node
 //
-// 58, Folder layout, Phase 9 (issue #542): the Layout fill after an add and
-// an edit.
+// 58, Folder layout, Phase 9 (issue #542): the Layout fill after an edit.
 //
-// After an add and an edit, the **Layout fill** writes into the title's
+// After an edit, the **Layout fill** writes into the title's
 // **Title folder** every file FamilyFlix holds whose slot is empty, for a
 // title with a **Source folder** in a reachable **Library folder**. The
 // demo: adding a poster to a scanned film with an empty `Images/` writes
@@ -136,11 +135,7 @@ type Part = [name: string, value: string | File];
 const posterPart = (): File =>
   new File([POSTER_BYTES], 'cover.jpg', { type: 'image/jpeg' });
 
-function send(
-  url: string,
-  method: 'POST' | 'PATCH',
-  parts: Part[]
-): Promise<Response> {
+function send(url: string, method: 'PATCH', parts: Part[]): Promise<Response> {
   const body = new FormData();
   for (const [name, value] of parts) {
     body.append(name, value);
@@ -191,25 +186,6 @@ describe('PATCH /api/movies/:id: the Layout fill after an edit', () => {
     ]);
 
     expect(response.status).toBe(200);
-    expect(namesIn(join(titleFolder, 'Images'))).toEqual(['poster.jpg']);
-    expect(
-      readFileSync(join(titleFolder, 'Images', 'poster.jpg'), 'utf8')
-    ).toBe(POSTER_BYTES);
-  });
-});
-
-describe('POST /api/movies: the Layout fill after an add', () => {
-  it('writes the picked poster into the Title folder of a film linked in the layout', async () => {
-    const { baseUrl, titleFolder } = freshApi();
-
-    const response = await send(`${baseUrl}/api/movies`, 'POST', [
-      ['mode', 'link'],
-      ...HEAT_FIELDS,
-      ['videoPath', join(titleFolder, 'Heat.1995.mp4')],
-      ['poster', posterPart()],
-    ]);
-
-    expect(response.status).toBe(201);
     expect(namesIn(join(titleFolder, 'Images'))).toEqual(['poster.jpg']);
     expect(
       readFileSync(join(titleFolder, 'Images', 'poster.jpg'), 'utf8')

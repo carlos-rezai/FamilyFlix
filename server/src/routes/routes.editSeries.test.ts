@@ -154,16 +154,8 @@ const subtitlePart = (filename: string): File =>
 
 type Part = [name: string, value: string | File];
 
-function send(
-  method: 'POST' | 'PATCH',
-  url: string,
-  parts: Part[]
-): Promise<Response> {
+function send(method: 'PATCH', url: string, parts: Part[]): Promise<Response> {
   const body = new FormData();
-  // An add's **Import mode** travels first (issue #418).
-  if (method === 'POST') {
-    body.append('mode', 'copy');
-  }
   for (const [name, value] of parts) {
     body.append(name, value);
   }
@@ -727,23 +719,6 @@ describe('PATCH /api/series/:id — the Source file', () => {
 describe('the Movie form sets an episode’s Still', () => {
   /** The still a body picks: an image part after its `episode` field. */
   const stillPart = (filename = 'frame.jpg'): File => posterPart(filename);
-
-  it('stores a still picked on an add in its season’s folder, as S01E01-still', async () => {
-    const { storage, baseUrl, media } = freshApi();
-    const response = await send('POST', `${baseUrl}/api/series`, [
-      ['title', 'Harbor and Vine'],
-      ['year', '2019'],
-      ['episode', JSON.stringify({ season: 1, number: 1, title: 'Pilot' })],
-      ['episodeVideo', videoPart('S01E01.mp4')],
-      ['episodeStill', stillPart('Frame.JPG')],
-    ]);
-
-    expect(response.status).toBe(201);
-    const series = (await response.json()) as Series;
-    const [pilot] = storage.listEpisodes(series.id);
-    expect(pilot.stillPath).toMatch(/\/season-01\/S01E01-still\.jpg$/);
-    expect(existsSync(join(media, pilot.stillPath ?? ''))).toBe(true);
-  });
 
   it('sets a picked still on a held episode, and keeps another’s held one', async () => {
     const { storage, baseUrl, media } = freshApi();

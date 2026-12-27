@@ -256,6 +256,50 @@ describe('a Series Resolve: a found image it will not take', () => {
   );
 });
 
+describe('a Series Resolve: a found file it will not take', () => {
+  const refused = async (
+    { storage, baseUrl, media, show }: ReturnType<typeof freshApi>,
+    parts: Part[],
+    error: string
+  ) => {
+    const response = await postSeries(baseUrl, [...FIELDS, ...parts]);
+
+    expect({ status: response.status, body: await response.json() }).toEqual({
+      status: 400,
+      body: { error },
+    });
+    expect(storage.getSeriesHome().series).toEqual([]);
+    expect(readdirSync(media)).toEqual([]);
+    expectShowUntouched(show);
+  };
+
+  it.each(['posterPath', 'backdropPath'])(
+    'refuses a %s that is not an image',
+    async (field) => {
+      const api = freshApi();
+      const page = join(api.show.dir, 'Images', 'poster.html');
+      writeFileSync(page, 'a page');
+
+      await refused(
+        api,
+        [[field, page], pilotRow(api.show)],
+        'Not an image file: "poster.html".'
+      );
+    }
+  );
+
+  it('refuses an episode whose video is not there any more', async () => {
+    const api = freshApi();
+    const gone = join(api.show.dir, 'Season 01', 'The.Show.S01E02.mp4');
+
+    await refused(
+      api,
+      [pilotRow({ ...api.show, pilot: gone })],
+      'The video "The.Show.S01E02.mp4" is not there any more.'
+    );
+  });
+});
+
 describe('a Series Resolve: a found image that cannot be copied', () => {
   it('fails the save and takes the Media folder back', async () => {
     const { storage, baseUrl, media, show } = freshApi();

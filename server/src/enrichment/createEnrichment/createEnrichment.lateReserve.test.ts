@@ -2,7 +2,7 @@
 //
 // 75 — Poster pick, phase 1 (issue #708): a linked show's art lands.
 //
-// A show added by the **Show folder pick** links its videos where they lie,
+// A show a **Folder scan** adds links its videos where they lie,
 // so it has no **Media folder** to write art into. A Sync gives it one late:
 // the **Late reserve** reserves a folder by title and year the first time an
 // image has arrived to store, records it on the series, and every poster,
@@ -154,7 +154,7 @@ function world({ media }: Options = {}) {
   const listed = storage.addLibraryFolder(libraryFolder);
 
   /**
-   * The show as the Show folder pick adds it: its episodes linked where they
+   * The show as a scan adds it: its episodes linked where they
    * lie, so no Media folder is recorded — unless one is given.
    */
   function addShow(mediaFolder?: string): string {

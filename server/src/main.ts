@@ -81,7 +81,7 @@ async function start(): Promise<Started> {
   );
   // Every picture stored is fitted through the same component.
   const media = createMedia(MEDIA_PATH, playback);
-  // The one **Layout fill**: run by an add, an edit and a Sync, and as the
+  // The one **Layout fill**: run by an edit and a Sync, and as the
   // **Touched fill** after every Library change. A fill that writes touches
   // its folder's sheet, so the sheet is created first.
   const layoutFill = createLayoutFill({ storage, media, librarySheet });
@@ -103,7 +103,7 @@ async function start(): Promise<Started> {
     layoutFill.touch(titleIds);
     void clipSweep.start();
   });
-  // The one **Frame fill**, started after a series add and edit, a Folder
+  // The one **Frame fill**, started after a series edit, a Folder
   // scan's shows and a Series Resolve.
   const frameFill = createFrameFill({ storage, media, playback });
 
