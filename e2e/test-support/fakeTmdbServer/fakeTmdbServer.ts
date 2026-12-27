@@ -31,6 +31,13 @@ export interface FakeTmdbServer {
   origin: string;
   /** Every path asked, in order, without its query. */
   calls: string[];
+  /**
+   * Holds every search and details answer from here on, so a run asking for
+   * them stays live. The probe, a key check and art are still answered.
+   */
+  hold: () => void;
+  /** Answers all that was held, and holds nothing more. */
+  release: () => void;
   /** Stops listening and drops every connection, freeing the port. */
   close: () => Promise<void>;
 }
@@ -51,6 +58,9 @@ const BUILT_IN: Record<string, unknown> = {
 };
 
 const ART = '/t/p/original';
+
+/** What `hold` holds: a title's search and its details. */
+const HOLDABLE = /^\/3\/(search|movie|tv)\//;
 
 type Answer = { json: unknown } | { bytes: Buffer } | null;
 
@@ -99,11 +109,21 @@ export async function fakeTmdbServer(
   script: FakeTmdbScript
 ): Promise<FakeTmdbServer> {
   const calls: string[] = [];
+  let holding = false;
+  let held: (() => void)[] = [];
+  const release = (): void => {
+    holding = false;
+    const answers = held;
+    held = [];
+    for (const answer of answers) answer();
+  };
   const server = createServer(
     (request: IncomingMessage, response: ServerResponse) => {
       const url = new URL(request.url ?? '/', 'http://127.0.0.1');
       calls.push(url.pathname);
-      respond(response, answerFor(script, url));
+      const answer = () => respond(response, answerFor(script, url));
+      if (holding && HOLDABLE.test(url.pathname)) held.push(answer);
+      else answer();
     }
   );
 
@@ -116,6 +136,10 @@ export async function fakeTmdbServer(
   return {
     origin: `http://127.0.0.1:${port}`,
     calls,
+    hold: () => {
+      holding = true;
+    },
+    release,
     close: () =>
       new Promise<void>((resolve, reject) => {
         server.close((error) => (error ? reject(error) : resolve()));

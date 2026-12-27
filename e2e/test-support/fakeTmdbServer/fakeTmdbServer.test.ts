@@ -237,6 +237,29 @@ describe('fakeTmdbServer', () => {
     ]);
   });
 
+  it('holds searches and details until released, answering the probe', async () => {
+    const server = await freshServer();
+    server.hold();
+
+    const answered: string[] = [];
+    const asks = [
+      '/3/search/movie?query=Die+Hard&api_key=k',
+      '/3/movie/562?api_key=k',
+    ].map(async (path) => {
+      const response = await ask(server, path);
+      answered.push(path);
+      return (await response.json()) as unknown;
+    });
+    expect((await ask(server, '/3/configuration')).status).toBe(200);
+    await expect.poll(() => server.calls).toHaveLength(3);
+    expect(answered).toEqual([]);
+
+    server.release();
+
+    expect(await Promise.all(asks)).toEqual([dieHardSearch, dieHardDetails]);
+    expect((await ask(server, '/3/movie/562?api_key=k')).status).toBe(200);
+  });
+
   it('frees its port on close', async () => {
     const server = await freshServer();
     const port = portOf(server);

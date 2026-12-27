@@ -5,6 +5,10 @@ import { ThemeProvider } from 'styled-components';
 import { FieldDiff, type FieldDiffProps, type FieldDiffRow } from './FieldDiff';
 import { FieldDiff as FromBarrel } from '@/components';
 import { theme } from '@/styles/theme';
+import {
+  normCss,
+  resolvedStyle,
+} from '@/test-support/resolvedStyle/resolvedStyle';
 
 /**
  * 23 — Enrichment, Phase 5: "conflict Decisions" (issue #208), graduated by
@@ -358,5 +362,22 @@ describe('FieldDiff — theirsLabel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Apply choices' }));
 
     expect(onApply).toHaveBeenCalledWith({ director: 'theirs' });
+  });
+});
+
+/**
+ * 94, Library sync, Phase 19 (issue #931): by keyboard a side wears the
+ * **Focus ring** every **Control** does (COMPONENT-SPEC §2a), chosen or not.
+ */
+describe('FieldDiff: reached by keyboard', () => {
+  it.each(['2018', '2019'])('draws the Focus ring on the side %s', (value) => {
+    renderDiff();
+
+    const side = screen.getByText(value).closest('button') as Element;
+    const focus = resolvedStyle(side, { focusVisible: true });
+    expect(focus['box-shadow'] ?? 'none').toContain(
+      normCss(`0 0 0 3px ${theme.colors.focusRing}`)
+    );
+    expect(focus.outline).toBe('none');
   });
 });

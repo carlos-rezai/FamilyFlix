@@ -4,6 +4,10 @@ import { ThemeProvider } from 'styled-components';
 
 import { ChoiceCard, type ChoiceCardProps } from './ChoiceCard';
 import { theme } from '@/styles/theme';
+import {
+  normCss,
+  resolvedStyle,
+} from '@/test-support/resolvedStyle/resolvedStyle';
 
 /**
  * 14 — Export, Phase 1: "the tracer bullet" (issue #137).
@@ -159,5 +163,29 @@ describe('ChoiceCard — disabled', () => {
     renderCard();
 
     expect(isDisabled(radio())).toBe(false);
+  });
+});
+
+/**
+ * 94, Library sync, Phase 19 (issue #931): by keyboard the card wears the
+ * **Focus ring** every **Control** does (COMPONENT-SPEC §2a), chosen or not.
+ */
+describe('ChoiceCard: reached by keyboard', () => {
+  it.each([true, false])('wears the Focus ring, chosen %s', (checked) => {
+    renderCard({ checked });
+
+    const focus = resolvedStyle(radio(), { focusVisible: true });
+    expect(focus['box-shadow'] ?? 'none').toContain(
+      normCss(`0 0 0 3px ${theme.colors.focusRing}`)
+    );
+    expect(focus.outline).toBe('none');
+  });
+
+  it('wears no ring under a click', () => {
+    renderCard();
+
+    expect(
+      resolvedStyle(radio(), { focus: true })['box-shadow'] ?? 'none'
+    ).not.toContain(normCss(theme.colors.focusRing));
   });
 });

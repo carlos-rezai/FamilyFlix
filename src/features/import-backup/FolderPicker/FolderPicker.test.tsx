@@ -132,3 +132,20 @@ describe('FolderPicker — the press', () => {
     expect(onPick).not.toHaveBeenCalled();
   });
 });
+
+/**
+ * 94, Library sync, Phase 19 (issue #931): by keyboard a card wears the
+ * **Focus ring** every **Control** does (COMPONENT-SPEC §2a), as a TMDB match's
+ * card beside it in the review does.
+ */
+describe('FolderPicker: reached by keyboard', () => {
+  it('draws the Focus ring on a card', () => {
+    renderPicker();
+
+    const focus = resolvedStyle(cards()[0], { focusVisible: true });
+    expect(focus['box-shadow'] ?? 'none').toContain(
+      normCss(`0 0 0 3px ${theme.colors.focusRing}`)
+    );
+    expect(focus.outline).toBe('none');
+  });
+});

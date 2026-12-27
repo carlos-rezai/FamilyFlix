@@ -333,3 +333,26 @@ describe('Snackbar — the card', () => {
     expect(onDismiss).not.toHaveBeenCalled();
   });
 });
+
+/**
+ * 94, Library sync, Phase 19 (issue #931): by keyboard the notice's two
+ * buttons wear the **Focus ring** every **Control** does (COMPONENT-SPEC §2a):
+ * _View_ is the way from a finished sync's notice to its review.
+ */
+describe('Snackbar: reached by keyboard', () => {
+  it.each([ACTION, 'Dismiss'])('draws the Focus ring on %s', (name) => {
+    renderSnackbar({
+      actionLabel: ACTION,
+      onAction: vi.fn(),
+      onDismiss: vi.fn(),
+    });
+
+    const focus = resolvedStyle(screen.getByRole('button', { name }), {
+      focusVisible: true,
+    });
+    expect(focus['box-shadow'] ?? 'none').toContain(
+      normCss(`0 0 0 3px ${theme.colors.focusRing}`)
+    );
+    expect(focus.outline).toBe('none');
+  });
+});

@@ -207,3 +207,19 @@ describe('Toggle: how it moves', () => {
     expect(transition).toContain(eased('background'));
   });
 });
+
+/**
+ * 94, Library sync, Phase 19 (issue #931): by keyboard the switch wears
+ * the **Focus ring** every **Control** does (COMPONENT-SPEC §2a), on or off.
+ */
+describe('Toggle: reached by keyboard', () => {
+  it.each([true, false])('wears the Focus ring, checked %s', (checked) => {
+    renderToggle({ checked });
+
+    const focus = resolvedStyle(toggle(), { focusVisible: true });
+    expect(focus['box-shadow'] ?? 'none').toContain(
+      normCss(`0 0 0 3px ${theme.colors.focusRing}`)
+    );
+    expect(focus.outline).toBe('none');
+  });
+});

@@ -160,9 +160,7 @@ describe('LibrarySection', () => {
 
     expect(screen.getByText('⇪')).toBeDefined();
     expect(
-      screen.getByText(
-        'Bulk-migrate a spreadsheet + movie folders in one pass.'
-      )
+      screen.getByText('Add the titles in a spreadsheet to your library.')
     ).toBeDefined();
     expect(screen.getByText('⬇')).toBeDefined();
     expect(
