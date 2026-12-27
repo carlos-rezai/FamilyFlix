@@ -17,7 +17,7 @@ import { theme } from '@/styles/theme';
  * dot is `danger` for `no-folder` / `no-video` / `failed`, `accent` for
  * `ambiguous`, `text-faint` for `no-row` and the soft `missing-meta`.
  *
- * _Resolve_ is a navigation — `/add?problem=<id>` — so it is a link, which
+ * _Resolve_ is a navigation — `/edit?problem=<id>` — so it is a link, which
  * the maintainer can middle-click; _Skip_ is an action, so it is a button.
  * Neither knows what happens next: the row draws a problem and reports a
  * press.
@@ -125,7 +125,7 @@ describe('ProblemRow — the two controls', () => {
   it('links Resolve to the form in import context, by the problem’s id', () => {
     renderRow({ problem: problem({ id: 'p7' }) });
 
-    expect(resolveLink().getAttribute('href')).toBe('/add?problem=p7');
+    expect(resolveLink().getAttribute('href')).toBe('/edit?problem=p7');
   });
 
   it('encodes the id into the link, so it reads back whole', () => {
@@ -139,13 +139,13 @@ describe('ProblemRow — the two controls', () => {
   it('links Resolve for the soft kind to the Edit job, the movie and the problem both named', () => {
     // Issue #132, story 92: a `missing-meta` row is already in the library,
     // so its Resolve amends that record rather than adding it twice —
-    // `/add?movie=<movieId>&problem=<id>`, the Edit job under the banner.
+    // `/edit?movie=<movieId>&problem=<id>`, the Edit job under the banner.
     renderRow({
       problem: problem({ id: 'p7', kind: 'missing-meta', movieId: 'm42' }),
     });
 
     expect(resolveLink().getAttribute('href')).toBe(
-      '/add?movie=m42&problem=p7'
+      '/edit?movie=m42&problem=p7'
     );
   });
 
@@ -222,7 +222,7 @@ describe('ProblemRow — the awkward titles', () => {
  * 38 — Title editing, Slice 7 (issue #310): the `unplaced` **Problem** is one
  * per show — titled with the show, its reason the count — and its _Resolve_
  * opens the **Series Resolve**: the Movie form's series kind in import
- * context, `/add?kind=series&problem=<id>`, with `&series=<id>` beside it when
+ * context, `/edit?kind=series&problem=<id>`, with `&series=<id>` beside it when
  * the show is one the library holds already, so the save joins it. The
  * `resolvable` exclusion that drew _Skip_ alone is gone.
  */
@@ -254,7 +254,7 @@ describe('ProblemRow — an unplaced show', () => {
     renderRow({ problem: unplaced });
 
     expect(resolveLink().getAttribute('href')).toBe(
-      '/add?kind=series&problem=p5'
+      '/edit?kind=series&problem=p5'
     );
   });
 
@@ -737,7 +737,7 @@ describe('ProblemRow — a no-row row', () => {
 
     expect(resolveLink()).toBeDefined();
     expect(skipButton()).toBeDefined();
-    expect(resolveLink().getAttribute('href')).toBe('/add?problem=p5');
+    expect(resolveLink().getAttribute('href')).toBe('/edit?problem=p5');
   });
 
   it('draws it under the head', () => {
@@ -858,6 +858,6 @@ describe('ProblemRow — a show’s failed row', () => {
   it('links Resolve to the existing form when no series is held', () => {
     renderRow({ problem: failedShow });
 
-    expect(resolveLink().getAttribute('href')).toBe('/add?problem=p6');
+    expect(resolveLink().getAttribute('href')).toBe('/edit?problem=p6');
   });
 });

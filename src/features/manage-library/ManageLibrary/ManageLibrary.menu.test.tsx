@@ -27,8 +27,8 @@ import {
  * 85, Library tree, Phase 5 (issue #798): the navigation `ManageLibrary` hands
  * the **Library tree**:
  *
- * - _Edit details_ pushes the **Movie form**'s edit, `/add?movie=<id>` or
- *   `/add?series=<id>`, and the form's Save (`useGoBack`, a **History
+ * - _Edit details_ pushes the **Movie form**'s edit, `/edit?movie=<id>` or
+ *   `/edit?series=<id>`, and the form's Save (`useGoBack`, a **History
  *   step**) returns to the tree as it was left: the same folder open, from
  *   the **Tree memory**.
  * - _Sync with TMDB_ pushes the **Enrichment flow** **Started on arrival**,
@@ -89,7 +89,7 @@ function renderPage() {
             <Routes>
               <Route path="/settings" element={<p>the settings hub</p>} />
               <Route path="/settings/library" element={<ManageLibrary />} />
-              <Route path="/add" element={<FormStub />} />
+              <Route path="/edit" element={<FormStub />} />
               <Route path="/movie/:id" element={<p>the movie page</p>} />
               <Route path="/series/:id" element={<p>the series page</p>} />
               <Route path="/enrich" element={<p>the enrichment flow</p>} />
@@ -127,7 +127,7 @@ describe('ManageLibrary — Edit details', () => {
 
     choose('Heat', 'Edit details');
 
-    expect(url()).toBe('/add?movie=m1');
+    expect(url()).toBe('/edit?movie=m1');
     expect(navigationType()).toBe('PUSH');
   });
 
@@ -138,7 +138,7 @@ describe('ManageLibrary — Edit details', () => {
 
     choose('Bluey', 'Edit details');
 
-    expect(url()).toBe('/add?series=s1');
+    expect(url()).toBe('/edit?series=s1');
     expect(navigationType()).toBe('PUSH');
   });
 

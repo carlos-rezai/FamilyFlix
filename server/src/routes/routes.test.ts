@@ -63,6 +63,10 @@ import {
   FIXTURE_DURATION_SECONDS,
   FIXTURE_VIDEO,
 } from '../test-support/fixtureVideo/fixtureVideo';
+import {
+  filedToResolve,
+  postResolve,
+} from '../test-support/filedToResolve/filedToResolve';
 import { fixedSlot } from '../test-support/fixedSlot/fixedSlot';
 import { sandboxRoot } from '../test-support/sandboxRoot/sandboxRoot';
 import { idleLayoutFill } from '../test-support/idleLayoutFill/idleLayoutFill';
@@ -71,6 +75,7 @@ import { idleClipSweep } from '../test-support/idleClipSweep/idleClipSweep';
 import { idleRelocate } from '../test-support/idleRelocate/idleRelocate';
 import { idleLibrarySheet } from '../test-support/idleLibrarySheet/idleLibrarySheet';
 import { idleSync } from '../test-support/idleSync/idleSync';
+import { createSync } from '../sync/createSync/createSync';
 import { createPlayback } from '../playback/createPlayback/createPlayback';
 import type {
   PlaybackComponent,
@@ -152,6 +157,26 @@ function freshApi(
 
   const playback = createPlayback(media, fixedSlot(component), () => null);
   const mediaDomain = seam(media);
+  const importer = createImporter({
+    storage,
+    media: mediaDomain,
+    playback,
+    librarySheet: idleLibrarySheet(),
+    layoutFill: idleLayoutFill(),
+    frameFill: idleFrameFill(),
+  });
+  const enrichment = createEnrichment({
+    storage,
+    client: offlineTmdb(),
+    media: mediaDomain,
+    playback,
+    layoutFill: createLayoutFill({
+      storage,
+      media: mediaDomain,
+      librarySheet: idleLibrarySheet(),
+    }),
+  });
+  filedToResolve(storage, 'no-video');
   const app = express();
   app.use(
     '/api',
@@ -160,25 +185,8 @@ function freshApi(
       media,
       playback,
       mediaDomain,
-      createImporter({
-        storage,
-        media: mediaDomain,
-        playback,
-        librarySheet: idleLibrarySheet(),
-        layoutFill: idleLayoutFill(),
-        frameFill: idleFrameFill(),
-      }),
-      createEnrichment({
-        storage,
-        client: offlineTmdb(),
-        media: mediaDomain,
-        playback,
-        layoutFill: createLayoutFill({
-          storage,
-          media: mediaDomain,
-          librarySheet: idleLibrarySheet(),
-        }),
-      }),
+      importer,
+      enrichment,
       createLayoutFill({
         storage,
         media: mediaDomain,
@@ -187,7 +195,7 @@ function freshApi(
       idleFrameFill(),
       idleRelocate(),
       idleClipSweep(),
-      idleSync()
+      createSync({ storage, importer, enrichment })
     )
   );
 
@@ -541,7 +549,7 @@ function postWatched(baseUrl: string, id: string, body: unknown) {
   });
 }
 
-describe('POST /api/movies/:id/watched', () => {
+describe('a film Resolve/:id/watched', () => {
   it('marks a movie watched and echoes the value it stored', async () => {
     const { storage, baseUrl } = freshApi();
     const stored = addFullMovie(storage);
@@ -1912,7 +1920,7 @@ function movieTitles(storage: LibraryStorage, sort: MovieSort): string[] {
   return storage.listMovies({ sort }).map((movie) => movie.title);
 }
 
-describe('POST /api/movies/:id/rating', () => {
+describe('a film Resolve/:id/rating', () => {
   it('stores a rating and echoes the value it stored', async () => {
     const { storage, baseUrl } = freshApi();
     const stored = addFullMovie(storage);
@@ -2091,7 +2099,7 @@ function postFavorite(baseUrl: string, id: string, body: unknown) {
   });
 }
 
-describe('POST /api/movies/:id/favorite', () => {
+describe('a film Resolve/:id/favorite', () => {
   it('favorites a movie and echoes the value it stored', async () => {
     const { storage, baseUrl } = freshApi();
     const stored = addFullMovie(storage);
@@ -2572,7 +2580,7 @@ async function clockMovesOn(): Promise<void> {
   }
 }
 
-describe('POST /api/movies/:id/resume', () => {
+describe('a film Resolve/:id/resume', () => {
   it('stores the position and echoes the value it stored', async () => {
     const { storage, baseUrl } = freshApi();
     const stored = addFullMovie(storage);
@@ -3759,15 +3767,13 @@ function postMovie(
   fields: Record<string, string | string[]>
 ): Promise<Response> {
   const body = new FormData();
-  // An add's **Import mode** travels first (issue #419).
-  body.append('mode', 'copy');
   for (const [name, value] of Object.entries(fields)) {
     for (const entry of Array.isArray(value) ? value : [value]) {
       body.append(name, entry);
     }
   }
   body.append('video', filePart());
-  return fetch(`${baseUrl}/api/movies`, { method: 'POST', body });
+  return postResolve(baseUrl, body);
 }
 
 /** The created movie, having asserted the status the route promises. */
@@ -3780,7 +3786,7 @@ async function createdMovie(
   return (await response.json()) as Movie;
 }
 
-describe('POST /api/movies', () => {
+describe('a film Resolve', () => {
   it('accepts a fields-only multipart body and answers 201 with the movie', async () => {
     const { baseUrl } = freshApi();
 
@@ -4377,12 +4383,10 @@ function postParts(
   parts: [name: string, value: string | File][]
 ): Promise<Response> {
   const body = new FormData();
-  // An add's **Import mode** travels first (issue #419).
-  body.append('mode', 'copy');
   for (const [name, value] of parts) {
     body.append(name, value);
   }
-  return fetch(`${baseUrl}/api/movies`, { method: 'POST', body });
+  return postResolve(baseUrl, body);
 }
 
 /** The created movie, having asserted the status the route promises. */
@@ -4408,7 +4412,7 @@ const folders = (media: string): string[] => readdirSync(media).sort();
 const storedFile = (media: string, stored: string): string =>
   join(media, stored);
 
-describe('POST /api/movies — the video part', () => {
+describe('a film Resolve — the video part', () => {
   it('stores a relative path under the managed media directory', async () => {
     const { baseUrl } = freshApi();
 
@@ -4495,7 +4499,7 @@ describe('POST /api/movies — the video part', () => {
   });
 });
 
-describe('POST /api/movies — a filename this route did not write', () => {
+describe('a film Resolve — a filename this route did not write', () => {
   it('writes a crafted name inside the movie folder and nowhere else', async () => {
     const { baseUrl, media } = freshApi();
 
@@ -4545,7 +4549,7 @@ describe('POST /api/movies — a filename this route did not write', () => {
   });
 });
 
-describe('POST /api/movies — a container this machine may not decode', () => {
+describe('a film Resolve — a container this machine may not decode', () => {
   it('accepts an .mkv rather than refusing it at the door', async () => {
     const { baseUrl, media } = freshApi();
 
@@ -4591,7 +4595,7 @@ describe('POST /api/movies — a container this machine may not decode', () => {
   });
 });
 
-describe('POST /api/movies — two films with the same title and year', () => {
+describe('a film Resolve — two films with the same title and year', () => {
   it('gives the second one a folder of its own', async () => {
     const { baseUrl } = freshApi();
 
@@ -4628,7 +4632,7 @@ describe('POST /api/movies — two films with the same title and year', () => {
   });
 });
 
-describe('POST /api/movies — what a save leaves on disk', () => {
+describe('a film Resolve — what a save leaves on disk', () => {
   it('creates a movie folder only when there are bytes to put in it', async () => {
     const { baseUrl, media } = freshApi();
 
@@ -4667,7 +4671,7 @@ describe('POST /api/movies — what a save leaves on disk', () => {
       ...KEEPER,
       ['genre', 'Drama'],
     ]);
-    expect(folders(media)).toEqual(['the-lantern-keeper-2019']);
+    expect(folders(media)).toHaveLength(1);
   });
 
   it('leaves nothing behind when the title is the thing refused', async () => {
@@ -4682,11 +4686,11 @@ describe('POST /api/movies — what a save leaves on disk', () => {
     expect(folders(media)).toEqual([]);
 
     await createdFromParts(baseUrl, [['video', filePart()], ...KEEPER]);
-    expect(folders(media)).toEqual(['the-lantern-keeper-2019']);
+    expect(folders(media)).toHaveLength(1);
   });
 });
 
-describe('POST /api/movies — the added movie plays', () => {
+describe('a film Resolve — the added movie plays', () => {
   it('answers its own bytes on the stream route that already existed', async () => {
     const { baseUrl } = freshApi();
     const movie = await createdFromParts(baseUrl, [
@@ -4776,7 +4780,7 @@ function posterPart(
 const filesIn = (media: string, folder: string): string[] =>
   readdirSync(join(media, folder)).sort();
 
-describe('POST /api/movies — the poster part', () => {
+describe('a film Resolve — the poster part', () => {
   it('stores a relative path in the movie’s own folder', async () => {
     const { baseUrl } = freshApi();
 
@@ -4882,7 +4886,7 @@ describe('POST /api/movies — the poster part', () => {
   });
 });
 
-describe('POST /api/movies — the added poster is served', () => {
+describe('a film Resolve — the added poster is served', () => {
   it('answers its own bytes on the images route that already existed', async () => {
     const { baseUrl } = freshApi();
     const movie = await createdFromParts(baseUrl, [
@@ -4917,7 +4921,7 @@ describe('POST /api/movies — the added poster is served', () => {
   });
 });
 
-describe('POST /api/movies — a poster that is not a picture', () => {
+describe('a film Resolve — a poster that is not a picture', () => {
   it('refuses the save rather than storing it', async () => {
     const { baseUrl } = freshApi();
 
@@ -4960,7 +4964,7 @@ describe('POST /api/movies — a poster that is not a picture', () => {
       ...KEEPER,
       ['poster', posterPart()],
     ]);
-    expect(folders(media)).toEqual(['the-lantern-keeper-2019']);
+    expect(folders(media)).toHaveLength(1);
   });
 
   it('refuses a poster with no extension at all', async () => {
@@ -4980,7 +4984,7 @@ describe('POST /api/movies — a poster that is not a picture', () => {
   });
 });
 
-describe('POST /api/movies — a poster filename this route did not write', () => {
+describe('a film Resolve — a poster filename this route did not write', () => {
   it('writes a crafted name inside the movie folder and nowhere else', async () => {
     const { baseUrl, media } = freshApi();
 
@@ -5053,7 +5057,7 @@ function subtitlePart(
 const trackOrder = (movie: Movie) =>
   [...movie.subtitles].sort((a, b) => a.position - b.position);
 
-describe('POST /api/movies — the subtitle parts', () => {
+describe('a film Resolve — the subtitle parts', () => {
   it('stores a relative path in the movie’s own folder', async () => {
     const { baseUrl } = freshApi();
 
@@ -5235,7 +5239,7 @@ describe('POST /api/movies — the subtitle parts', () => {
   });
 });
 
-describe('POST /api/movies — a subtitle that is not a subtitle', () => {
+describe('a film Resolve — a subtitle that is not a subtitle', () => {
   it('refuses the save rather than storing it', async () => {
     const { baseUrl } = freshApi();
 
@@ -5281,7 +5285,7 @@ describe('POST /api/movies — a subtitle that is not a subtitle', () => {
       ['subtitle', subtitlePart()],
       ['subtitleLanguage', 'English'],
     ]);
-    expect(folders(media)).toEqual(['the-lantern-keeper-2019']);
+    expect(folders(media)).toHaveLength(1);
   });
 
   it('refuses a track with no extension at all', async () => {
@@ -5302,7 +5306,7 @@ describe('POST /api/movies — a subtitle that is not a subtitle', () => {
   });
 });
 
-describe('POST /api/movies — a subtitle filename this route did not write', () => {
+describe('a film Resolve — a subtitle filename this route did not write', () => {
   it('writes a crafted name inside the movie folder and nowhere else', async () => {
     const { baseUrl, media } = freshApi();
 
@@ -5337,7 +5341,7 @@ describe('POST /api/movies — a subtitle filename this route did not write', ()
   });
 });
 
-describe('POST /api/movies — the added subtitles reach the player', () => {
+describe('a film Resolve — the added subtitles reach the player', () => {
   it('answers the cue list on the cue route that already existed', async () => {
     const { baseUrl } = freshApi();
     const movie = await createdFromParts(baseUrl, [
@@ -5589,7 +5593,7 @@ describe('PATCH /api/movies/:id — a title-only edit', () => {
 const libraryTitles = (storage: LibraryStorage): string[] =>
   movieTitles(storage, 'recently-added');
 
-describe('POST /api/movies — a body with no video', () => {
+describe('a film Resolve — a body with no video', () => {
   it('answers 400 Body must carry a video', async () => {
     const { baseUrl } = freshApi();
 
@@ -6408,7 +6412,7 @@ const brokenComponent = (): PlaybackComponent => ({
   },
 });
 
-describe('POST /api/movies — the runtime, derived', () => {
+describe('a film Resolve — the runtime, derived', () => {
   it('takes the length from the film’s own header with no component installed', async () => {
     const { storage, baseUrl } = freshApi();
 

@@ -30,6 +30,7 @@ import { createMedia, type Media } from '../media/createMedia/createMedia';
 import { unfittedArt } from '../test-support/unfittedArt/unfittedArt';
 import { createPlayback } from '../playback/createPlayback/createPlayback';
 import { FIXTURE_VIDEO } from '../test-support/fixtureVideo/fixtureVideo';
+import { copiedFilm } from '../test-support/copiedTitle/copiedTitle';
 import { fixedSlot } from '../test-support/fixedSlot/fixedSlot';
 import { offlineTmdb } from '../test-support/offlineTmdb/offlineTmdb';
 import { sandboxRoot } from '../test-support/sandboxRoot/sandboxRoot';
@@ -152,16 +153,25 @@ describe('the Movie form and a series add record the Media folder', () => {
   });
 
   it('never puts the Media folder on the wire', async () => {
-    const { baseUrl } = freshApi();
+    const { storage, baseUrl, media } = freshApi();
 
-    const response = await post(baseUrl, '/api/movies', [
-      ['title', 'The Lantern Keeper'],
-      ['year', '2019'],
-      ['video', video('lantern.mp4')],
-    ]);
+    const { id, videoPath } = await copiedFilm(
+      { storage, media },
+      { video: 'lantern.mp4' },
+      { title: 'The Lantern Keeper', year: 2019 }
+    );
+    const body = new FormData();
+    body.append('title', 'The Lantern Keeper');
+    body.append('videoPath', videoPath);
+
+    const response = await fetch(`${baseUrl}/api/movies/${id}`, {
+      method: 'PATCH',
+      body,
+    });
     const movie = (await response.json()) as Movie;
     const read = await fetch(`${baseUrl}/api/movies/${movie.id}`);
 
+    expect(response.status).toBe(200);
     expect(movie).not.toHaveProperty('mediaFolder');
     expect(await read.json()).not.toHaveProperty('mediaFolder');
   });

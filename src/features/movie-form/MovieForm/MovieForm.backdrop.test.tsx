@@ -187,9 +187,9 @@ async function renderAt(entries: string[]) {
 
 const renderMovieAdd = () => renderAt(['/settings', '/add']);
 const renderSeriesAdd = () => renderAt(['/settings', '/add?kind=series']);
-const renderMovieEdit = () => renderAt(['/movies/a1', '/add?movie=a1']);
+const renderMovieEdit = () => renderAt(['/movies/a1', '/edit?movie=a1']);
 const renderSeriesEdit = () =>
-  renderAt(['/series/harbor', '/add?series=harbor']);
+  renderAt(['/series/harbor', '/edit?series=harbor']);
 
 const backdropPicker = () =>
   screen.queryByLabelText(/choose backdrop image/i) as HTMLInputElement | null;
@@ -293,7 +293,7 @@ describe('MovieForm: the Backdrop slot is drawn under Poster', () => {
 
 describe('MovieForm: a Resolve draws the Backdrop slot under Poster (#725)', () => {
   it('on a film Resolve, between Poster and Subtitles, empty when none was found', async () => {
-    await renderAt(['/settings', '/sync', '/add?problem=p3']);
+    await renderAt(['/settings', '/sync', '/edit?problem=p3']);
 
     const label = screen.getByText(/^backdrop$/i);
     expect(backdropPicker()).not.toBeNull();
@@ -302,7 +302,7 @@ describe('MovieForm: a Resolve draws the Backdrop slot under Poster (#725)', () 
   });
 
   it('on a Series Resolve, between Poster and Episodes, empty when none was found', async () => {
-    await renderAt(['/settings', '/sync', '/add?kind=series&problem=p5']);
+    await renderAt(['/settings', '/sync', '/edit?kind=series&problem=p5']);
 
     const label = screen.getByText(/^backdrop$/i);
     expect(backdropPicker()).not.toBeNull();
@@ -314,7 +314,7 @@ describe('MovieForm: a Resolve draws the Backdrop slot under Poster (#725)', () 
     await renderAt([
       '/settings',
       '/sync',
-      '/add?kind=series&problem=p5&series=harbor',
+      '/edit?kind=series&problem=p5&series=harbor',
     ]);
 
     expect(screen.getByText(/^poster$/i)).toBeDefined();
@@ -322,14 +322,14 @@ describe('MovieForm: a Resolve draws the Backdrop slot under Poster (#725)', () 
   });
 
   it('prefills a film Resolve’s slot with the found backdrop, as Poster is', async () => {
-    await renderAt(['/settings', '/sync', '/add?problem=p4']);
+    await renderAt(['/settings', '/sync', '/edit?problem=p4']);
 
     expect(screen.getByText('backdrop.jpg')).toBeDefined();
     expect(backdropPicker()).toBeNull();
   });
 
   it('prefills a Series Resolve’s slot with the found backdrop', async () => {
-    await renderAt(['/settings', '/sync', '/add?kind=series&problem=p8']);
+    await renderAt(['/settings', '/sync', '/edit?kind=series&problem=p8']);
 
     expect(screen.getByText('fanart.jpg')).toBeDefined();
     expect(backdropPicker()).toBeNull();
@@ -338,7 +338,7 @@ describe('MovieForm: a Resolve draws the Backdrop slot under Poster (#725)', () 
 
 describe('MovieForm: a Resolve’s backdrop on the wire (#725)', () => {
   it('sends a found backdrop as its backdropPath on a film Resolve', async () => {
-    await renderAt(['/settings', '/sync', '/add?problem=p4']);
+    await renderAt(['/settings', '/sync', '/edit?problem=p4']);
 
     saveAndContinue();
     const body = await sentBody('POST');
@@ -348,7 +348,7 @@ describe('MovieForm: a Resolve’s backdrop on the wire (#725)', () => {
   });
 
   it('sends a found backdrop as its backdropPath on a Series Resolve', async () => {
-    await renderAt(['/settings', '/sync', '/add?kind=series&problem=p8']);
+    await renderAt(['/settings', '/sync', '/edit?kind=series&problem=p8']);
 
     saveAndContinue();
     const body = await sentBody('POST');
@@ -358,7 +358,7 @@ describe('MovieForm: a Resolve’s backdrop on the wire (#725)', () => {
   });
 
   it('sends a picked backdrop as a backdrop part in place of the found one', async () => {
-    await renderAt(['/settings', '/sync', '/add?problem=p4']);
+    await renderAt(['/settings', '/sync', '/edit?problem=p4']);
     const wide = art('lantern-new.jpg');
 
     removeBackdrop();
@@ -371,7 +371,7 @@ describe('MovieForm: a Resolve’s backdrop on the wire (#725)', () => {
   });
 
   it('sends a picked backdrop as a backdrop part on a Series Resolve', async () => {
-    await renderAt(['/settings', '/sync', '/add?kind=series&problem=p5']);
+    await renderAt(['/settings', '/sync', '/edit?kind=series&problem=p5']);
     const wide = art('ferry-wide.jpg');
 
     await pickBackdrop(wide);
@@ -383,7 +383,7 @@ describe('MovieForm: a Resolve’s backdrop on the wire (#725)', () => {
   });
 
   it('sends neither when no backdrop was found or picked, as today', async () => {
-    await renderAt(['/settings', '/sync', '/add?kind=series&problem=p5']);
+    await renderAt(['/settings', '/sync', '/edit?kind=series&problem=p5']);
 
     expect(backdropPicker()).not.toBeNull();
     saveAndContinue();

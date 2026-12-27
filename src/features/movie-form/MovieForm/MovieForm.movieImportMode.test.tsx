@@ -199,7 +199,7 @@ describe('MovieForm — the Import mode on a shell movie add', () => {
       expect(choice()).not.toBeNull();
       add.unmount();
 
-      await renderAt('/add?movie=a1');
+      await renderAt('/edit?movie=a1');
 
       expect(screen.getByRole('textbox', { name: 'Title' })).toBeDefined();
       expect(choice()).toBeNull();

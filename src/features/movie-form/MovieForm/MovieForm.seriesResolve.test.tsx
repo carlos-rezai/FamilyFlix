@@ -36,7 +36,7 @@ import { SyncAround } from '@/test-support/SyncAround/SyncAround';
  * 38 — Title editing, Slice 7 (issue #310): the **Series Resolve** and the
  * film's **Found-file choice**.
  *
- * An `unplaced` row's _Resolve_ opens `/add?kind=series&problem=<id>` — the
+ * An `unplaced` row's _Resolve_ opens `/edit?kind=series&problem=<id>` — the
  * **Movie form**'s series kind in import context. The **Problem detail**'s
  * `files.videos` become one **Episode file row** each, as a `found` path, its
  * numbers prefilled by the **Numbering guess**: the season from the folder (a
@@ -260,7 +260,7 @@ const fileParts = (body: FormData) =>
   [...body.values()].filter((value) => value instanceof File);
 
 describe('MovieForm — the Series Resolve, a show not yet held', () => {
-  const AT = '/add?kind=series&problem=p5';
+  const AT = '/edit?kind=series&problem=p5';
 
   it('reads the problem the URL names, and is the series kind', async () => {
     await renderResolve(AT);
@@ -425,7 +425,7 @@ describe('MovieForm — the Series Resolve, a show not yet held', () => {
 });
 
 describe('MovieForm — the Series Resolve, joining a held series', () => {
-  const AT = '/add?kind=series&problem=p6&series=night-ferry';
+  const AT = '/edit?kind=series&problem=p6&series=night-ferry';
 
   beforeEach(() => {
     answerProblem = () => Promise.resolve(okResponse(JOINING));
@@ -493,7 +493,7 @@ describe('MovieForm — the Series Resolve, joining a held series', () => {
 });
 
 describe('MovieForm — the film Resolve’s Found-file choice', () => {
-  const AT = '/add?problem=p7';
+  const AT = '/edit?problem=p7';
 
   beforeEach(() => {
     answerProblem = () => Promise.resolve(okResponse(PAPER_MOONS));

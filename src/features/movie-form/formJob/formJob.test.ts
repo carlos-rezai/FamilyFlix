@@ -4,19 +4,16 @@ import { enrichPath, moviePath, seriesPath, seriesTabPath } from '@/utils';
 
 import { addLeaving, formJob, formLanding, type FormJob } from './formJob';
 
-/** The job the URL after `/add` opens. */
-const jobAt = (query: string): FormJob => formJob(new URLSearchParams(query));
+/** The job the URL after `/edit` opens, or `null` with none named. */
+const jobAt = (query: string): FormJob | null =>
+  formJob(new URLSearchParams(query));
 
 /**
- * Every URL the **Movie form** is opened on, read into one of its five jobs,
+ * Every URL the **Movie form** is opened on, read into one of its four jobs,
  * and the **Landing** each job answers.
  */
-describe('formJob — the five jobs', () => {
+describe('formJob — the four jobs', () => {
   it.each<[string, FormJob]>([
-    ['', { kind: 'add', formKind: 'movie' }],
-    ['?kind=series', { kind: 'add', formKind: 'series' }],
-    ['?kind=movie', { kind: 'add', formKind: 'movie' }],
-    ['?kind=anything', { kind: 'add', formKind: 'movie' }],
     ['?movie=m1', { kind: 'edit', movie: 'm1' }],
     ['?series=s1', { kind: 'seriesEdit', series: 's1' }],
     [
@@ -59,9 +56,16 @@ describe('formJob — the five jobs', () => {
         joining: 's1',
       },
     ],
-  ])('reads /add%s', (query, job) => {
+  ])('reads /edit%s', (query, job) => {
     expect(jobAt(query)).toEqual(job);
   });
+
+  it.each(['', '?kind=series', '?kind=movie'])(
+    'reads no job off /edit%s',
+    (query) => {
+      expect(jobAt(query)).toBeNull();
+    }
+  );
 });
 
 describe('formJob — precedence', () => {
@@ -113,7 +117,7 @@ describe('formJob — precedence', () => {
 });
 
 describe('formLanding', () => {
-  it('lands an add on Settings, whichever kind', () => {
+  it('lands on Settings with no job named', () => {
     expect(formLanding(jobAt(''))).toBe('/settings');
     expect(formLanding(jobAt('?kind=series'))).toBe('/settings');
   });

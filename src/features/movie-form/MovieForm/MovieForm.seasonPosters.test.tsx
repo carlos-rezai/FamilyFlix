@@ -129,7 +129,7 @@ async function renderAt(entries: string[]) {
 }
 
 const renderAdd = () => renderAt(['/settings', '/add?kind=series']);
-const renderEdit = () => renderAt(['/series/harbor', '/add?series=harbor']);
+const renderEdit = () => renderAt(['/series/harbor', '/edit?series=harbor']);
 
 const episodeVideo = (name: string) =>
   new File(['video bytes'], name, { type: 'video/x-matroska' });
@@ -324,5 +324,37 @@ describe('MovieForm — the Season posters list, on the Series edit job', () => 
     await pickEpisodes(['Harbor.S03E01.Harvest.mkv']);
 
     expect(slotLabels()).toEqual(['S01', 'S02', 'S03']);
+  });
+
+  it('moves a slot with its row’s season, and drops one whose rows are gone', async () => {
+    await renderEdit();
+    const held = slotLabels();
+    await pickEpisodes(['Harbor.S07E01.Spring.mkv']);
+    expect(slotLabels()).toEqual([...held, 'S07']);
+
+    const fields = seasonFields();
+    fireEvent.change(fields[fields.length - 1], { target: { value: '8' } });
+    expect(slotLabels()).toEqual([...held, 'S08']);
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Remove Harbor.S07E01.Spring.mkv' })
+    );
+    expect(slotLabels()).toEqual(held);
+  });
+
+  it('shows a picked poster by its file’s name, and empties the slot again on its ✕', async () => {
+    await renderEdit();
+    await pickEpisodes(['Harbor.S07E01.Spring.mkv']);
+
+    await pickSeasonPoster(7, seasonArt('spring-art.jpg'));
+    expect(within(list()).getByText('spring-art.jpg')).toBeDefined();
+
+    fireEvent.click(
+      within(list()).getByRole('button', { name: /^remove s07$/i })
+    );
+    expect(within(list()).queryByText('spring-art.jpg')).toBeNull();
+    expect(
+      within(list()).getByLabelText(/choose poster for season 7$/i)
+    ).toBeDefined();
   });
 });

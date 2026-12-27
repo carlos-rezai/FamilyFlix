@@ -30,6 +30,10 @@ import { createSqliteStorage, type LibraryStorage } from '../library';
 import { createMedia } from '../media/createMedia/createMedia';
 import { unfittedArt } from '../test-support/unfittedArt/unfittedArt';
 import { createPlayback } from '../playback/createPlayback/createPlayback';
+import {
+  copiedShow,
+  type Library,
+} from '../test-support/copiedTitle/copiedTitle';
 import { fixedSlot } from '../test-support/fixedSlot/fixedSlot';
 import { offlineTmdb } from '../test-support/offlineTmdb/offlineTmdb';
 import { sandboxRoot } from '../test-support/sandboxRoot/sandboxRoot';
@@ -170,35 +174,31 @@ const patchSeries = (baseUrl: string, id: string, parts: Part[]) =>
   send('PATCH', `${baseUrl}/api/series/${encodeURIComponent(id)}`, parts);
 
 /**
- * _Harbor and Vine_, added through the form's own route: a poster, `S01E01`
+ * _Harbor and Vine_, copied in: a poster, `S01E01`
  * _Pilot_, and `S01E02` _Low Tide_ with an English track.
  */
-async function addHarbor(baseUrl: string): Promise<Series> {
-  const response = await send('POST', `${baseUrl}/api/series`, [
-    ['title', 'Harbor and Vine'],
-    ['year', '2019–2023'],
-    ['creator', 'Mara Quinn'],
-    ['description', 'Two families share one vineyard.'],
-    ['genre', 'Drama'],
-    ['rating', ''],
-    ['poster', posterPart()],
-    ['episode', JSON.stringify({ season: 1, number: 1, title: 'Pilot' })],
-    ['episodeVideo', videoPart('S01E01.mp4')],
+const addHarbor = (library: Library): Promise<Series> =>
+  copiedShow(
+    library,
+    { poster: posterPart() },
+    {
+      title: 'Harbor and Vine',
+      year: 2019,
+      endYear: 2023,
+      creator: 'Mara Quinn',
+      synopsis: 'Two families share one vineyard.',
+      genres: ['Drama'],
+    },
     [
-      'episode',
-      JSON.stringify({
+      { season: 1, number: 1, title: 'Pilot' },
+      {
         season: 1,
         number: 2,
         title: 'Low Tide',
-        subtitleLanguages: ['English'],
-      }),
-    ],
-    ['episodeVideo', videoPart('S01E02.mp4')],
-    ['episodeSubtitle', subtitlePart('S01E02.en.srt')],
-  ]);
-  expect(response.status).toBe(201);
-  return (await response.json()) as Series;
-}
+        tracks: [['English', subtitlePart('S01E02.en.srt')]],
+      },
+    ]
+  );
 
 /** A held episode's `episode` field, its files as the paths they have. */
 function heldEpisode(
@@ -276,7 +276,7 @@ function filesUnder(root: string): string[] {
 describe('PATCH /api/series/:id — a title-only edit', () => {
   it('answers 200 with the series as it now stands, its episodes and files where they were', async () => {
     const { storage, baseUrl, media } = freshApi();
-    const series = await addHarbor(baseUrl);
+    const series = await addHarbor({ storage, media });
     const before = storage.listEpisodes(series.id);
     const files = filesUnder(media);
 
@@ -301,8 +301,8 @@ describe('PATCH /api/series/:id — a title-only edit', () => {
 
 describe('PATCH /api/series/:id — the episodes', () => {
   it('swaps two episodes’ numbers in one save', async () => {
-    const { storage, baseUrl } = freshApi();
-    const series = await addHarbor(baseUrl);
+    const { media, storage, baseUrl } = freshApi();
+    const series = await addHarbor({ storage, media });
     const [pilot, lowTide] = storage.listEpisodes(series.id);
 
     const response = await patchSeries(baseUrl, series.id, [
@@ -322,7 +322,7 @@ describe('PATCH /api/series/:id — the episodes', () => {
 
   it('keeps a renumbered, retitled or re-videoed episode’s id, watch state, resume position and still', async () => {
     const { storage, baseUrl, media } = freshApi();
-    const series = await addHarbor(baseUrl);
+    const series = await addHarbor({ storage, media });
     const [pilot, lowTide] = storage.listEpisodes(series.id);
     storage.setEpisodeWatched(pilot.id, true);
     storage.setEpisodeResumePosition(lowTide.id, 600);
@@ -359,7 +359,7 @@ describe('PATCH /api/series/:id — the episodes', () => {
 
   it('adds an episode the body carries with no id, its video stored', async () => {
     const { storage, baseUrl, media } = freshApi();
-    const series = await addHarbor(baseUrl);
+    const series = await addHarbor({ storage, media });
 
     const response = await patchSeries(baseUrl, series.id, [
       ...unchangedBody(storage, series.id),
@@ -383,7 +383,7 @@ describe('PATCH /api/series/:id — the episodes', () => {
 
   it('removes a held episode the body leaves out, and cleans up its files after the commit', async () => {
     const { storage, baseUrl, media } = freshApi();
-    const series = await addHarbor(baseUrl);
+    const series = await addHarbor({ storage, media });
     const [pilot, lowTide] = storage.listEpisodes(series.id);
     const gone = [lowTide.videoPath, lowTide.subtitles[0].path];
     for (const path of gone) {
@@ -426,7 +426,7 @@ describe('PATCH /api/series/:id — refusals leave nothing behind', () => {
 
   it('404s a series the library does not hold', async () => {
     const { storage, baseUrl, media } = freshApi();
-    const series = await addHarbor(baseUrl);
+    const series = await addHarbor({ storage, media });
     const before = snapshot(storage, series.id, media);
 
     const response = await patchSeries(baseUrl, 'no-such-series', [
@@ -444,7 +444,7 @@ describe('PATCH /api/series/:id — refusals leave nothing behind', () => {
 
   it('400s an episode id the series does not hold', async () => {
     const { storage, baseUrl, media } = freshApi();
-    const series = await addHarbor(baseUrl);
+    const series = await addHarbor({ storage, media });
     const [pilot, lowTide] = storage.listEpisodes(series.id);
     const before = snapshot(storage, series.id, media);
 
@@ -465,7 +465,7 @@ describe('PATCH /api/series/:id — refusals leave nothing behind', () => {
 
   it('400s an episode id sent twice', async () => {
     const { storage, baseUrl, media } = freshApi();
-    const series = await addHarbor(baseUrl);
+    const series = await addHarbor({ storage, media });
     const [pilot, lowTide] = storage.listEpisodes(series.id);
     const before = snapshot(storage, series.id, media);
 
@@ -483,7 +483,7 @@ describe('PATCH /api/series/:id — refusals leave nothing behind', () => {
 
   it('400s a pair of numbers twice', async () => {
     const { storage, baseUrl, media } = freshApi();
-    const series = await addHarbor(baseUrl);
+    const series = await addHarbor({ storage, media });
     const [pilot, lowTide] = storage.listEpisodes(series.id);
     const before = snapshot(storage, series.id, media);
 
@@ -503,7 +503,7 @@ describe('PATCH /api/series/:id — the Match unlink', () => {
   /** _Harbor and Vine_, matched: a TMDB id and the fields the match filled. */
   async function matchedHarbor() {
     const api = freshApi();
-    const series = await addHarbor(api.baseUrl);
+    const series = await addHarbor(api);
     api.storage.enrichSeries(series.id, {
       tmdbId: 1399,
       originalTitle: 'Porto e Vinha',
@@ -747,7 +747,7 @@ describe('the Movie form sets an episode’s Still', () => {
 
   it('sets a picked still on a held episode, and keeps another’s held one', async () => {
     const { storage, baseUrl, media } = freshApi();
-    const series = await addHarbor(baseUrl);
+    const series = await addHarbor({ storage, media });
     const [pilot, lowTide] = storage.listEpisodes(series.id);
     storage.enrichEpisode(lowTide.id, { stillPath: 'held.still.jpg' });
 
@@ -767,7 +767,7 @@ describe('the Movie form sets an episode’s Still', () => {
 
   it('replaces a held still, the old file removed and the new one never on its name', async () => {
     const { storage, baseUrl, media } = freshApi();
-    const series = await addHarbor(baseUrl);
+    const series = await addHarbor({ storage, media });
     const [pilot, lowTide] = storage.listEpisodes(series.id);
     const first = await patchSeries(baseUrl, series.id, [
       ...heldFields(storage, series.id),
@@ -796,7 +796,7 @@ describe('the Movie form sets an episode’s Still', () => {
 
   it('takes a held still away when the field carries neither path nor part', async () => {
     const { storage, baseUrl, media } = freshApi();
-    const series = await addHarbor(baseUrl);
+    const series = await addHarbor({ storage, media });
     const [pilot, lowTide] = storage.listEpisodes(series.id);
     await patchSeries(baseUrl, series.id, [
       ...heldFields(storage, series.id),
@@ -820,7 +820,7 @@ describe('the Movie form sets an episode’s Still', () => {
 
   it('refuses a still that is not an image, writing nothing', async () => {
     const { storage, baseUrl, media } = freshApi();
-    const series = await addHarbor(baseUrl);
+    const series = await addHarbor({ storage, media });
     const [pilot, lowTide] = storage.listEpisodes(series.id);
     const files = filesUnder(media);
 
@@ -841,7 +841,7 @@ describe('the Movie form sets an episode’s Still', () => {
 
   it('refuses a second still after one episode field', async () => {
     const { storage, baseUrl, media } = freshApi();
-    const series = await addHarbor(baseUrl);
+    const series = await addHarbor({ storage, media });
     const [pilot, lowTide] = storage.listEpisodes(series.id);
     const files = filesUnder(media);
 

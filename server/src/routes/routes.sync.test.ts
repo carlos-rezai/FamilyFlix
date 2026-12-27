@@ -24,7 +24,13 @@
 // A real listener over a real `:memory:` library, composed as `main.ts` does.
 
 import express from 'express';
-import { cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { dirname, join } from 'node:path';
@@ -278,6 +284,60 @@ describe('the old import’s routes', () => {
     expect(response.status).toBe(404);
     // Express's own page for no route, not a handler's sentence.
     expect(response.headers.get('content-type')).toMatch(/^text\/html/);
+  });
+});
+
+describe('the hand adds’ routes', () => {
+  /** A whole form body, `video` the slot its picked film travels in. */
+  const added = (video: string, fields: Record<string, string> = {}) => {
+    const body = new FormData();
+    body.append('mode', 'copy');
+    body.append('title', 'Heat');
+    for (const [name, value] of Object.entries(fields)) {
+      body.append(name, value);
+    }
+    body.append(video, new File([readFileSync(FIXTURE_VIDEO)], 'heat.mp4'));
+    return body;
+  };
+
+  it('are gone: a film posted answers 404 and adds nothing', async () => {
+    const api = freshApi();
+
+    const response = await fetch(`${api.baseUrl}/api/movies`, {
+      method: 'POST',
+      body: added('video'),
+    });
+
+    expect(response.status).toBe(404);
+    expect(api.storage.listMovies({ sort: 'a-z' })).toEqual([]);
+  });
+
+  it('are gone: a show posted answers 404 and adds nothing', async () => {
+    const api = freshApi();
+
+    const response = await fetch(`${api.baseUrl}/api/series`, {
+      method: 'POST',
+      body: added('episodeVideo', {
+        episode: JSON.stringify({ season: 1, number: 1 }),
+      }),
+    });
+
+    expect(response.status).toBe(404);
+    expect(api.storage.getSeriesHome().series).toEqual([]);
+  });
+
+  it.each([
+    ['show-folder', 'path'],
+    ['film-folder', 'video'],
+  ])('are gone: GET /api/%s answers 404', async (route, name) => {
+    const api = freshApi();
+    const query = new URLSearchParams({
+      [name]: join(api.films, 'Die Hard (1988)', 'Die.Hard.1988.1080p.mp4'),
+    });
+
+    const response = await fetch(`${api.baseUrl}/api/${route}?${query}`);
+
+    expect(response.status).toBe(404);
   });
 });
 

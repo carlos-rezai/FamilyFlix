@@ -52,7 +52,7 @@ import { idleSync } from '../test-support/idleSync/idleSync';
 import { offlineTmdb } from '../test-support/offlineTmdb/offlineTmdb';
 import { sandboxRoot } from '../test-support/sandboxRoot/sandboxRoot';
 import { unfittedArt } from '../test-support/unfittedArt/unfittedArt';
-import type { Episode, Movie, Series } from '@/types';
+import type { Episode, Series } from '@/types';
 
 const storages: LibraryStorage[] = [];
 const servers: Server[] = [];
@@ -330,23 +330,23 @@ describe('PATCH /api/series/:id: the Frame fill after the edit', () => {
   });
 });
 
-describe('POST /api/movies: no Frame fill', () => {
-  it('starts no fill for a movie add', async () => {
-    const { storage, baseUrl, root, frame, frameFill } = freshApi();
+describe('PATCH /api/movies/:id: no Frame fill', () => {
+  it('starts no fill for a movie edit', async () => {
+    const { storage, baseUrl, frame, frameFill } = freshApi();
+    const movie = storage.addMovie({
+      title: 'Heat',
+      year: 1995,
+      videoPath: 'heat-1995/heat.mp4',
+    });
 
-    const response = await send(`${baseUrl}/api/movies`, 'POST', [
-      ['mode', 'copy'],
+    const response = await send(`${baseUrl}/api/movies/${movie.id}`, 'PATCH', [
       ['title', 'Heat'],
-      ['year', '1995'],
-      ['director', ''],
-      ['description', ''],
-      ['rating', ''],
-      ['videoPath', join(root, 'heat.mp4')],
+      ['year', '1996'],
+      ['videoPath', movie.videoPath],
     ]);
 
-    expect(response.status).toBe(201);
-    const movie = (await response.json()) as Movie;
-    expect(storage.getMovie(movie.id)).not.toBeNull();
+    expect(response.status).toBe(200);
+    expect(storage.getMovie(movie.id)?.year).toBe(1996);
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(frameFill.fill).not.toHaveBeenCalled();
     expect(frame).not.toHaveBeenCalled();

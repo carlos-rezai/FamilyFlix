@@ -63,14 +63,14 @@ describe('EditMenu', () => {
     expect(getComputedStyle(remove).color).toBe('rgb(201, 122, 106)');
   });
 
-  it('sends Edit details to the add screen carrying this movie', () => {
+  it('sends Edit details to the Movie form carrying this movie', () => {
     renderEditMenu('northwind-1994');
 
     openMenu();
     fireEvent.click(screen.getByRole('menuitem', { name: 'Edit details' }));
 
     expect(screen.getByTestId('destination').textContent).toBe(
-      '/add?movie=northwind-1994'
+      '/edit?movie=northwind-1994'
     );
   });
 
@@ -83,7 +83,7 @@ describe('EditMenu', () => {
 
     const destination = screen.getByTestId('destination').textContent ?? '';
     const query = new URLSearchParams(destination.split('?')[1] ?? '');
-    expect(destination.startsWith('/add?')).toBe(true);
+    expect(destination.startsWith('/edit?')).toBe(true);
     expect(query.get('movie')).toBe('m 2/y&problem=p1');
     expect(query.has('problem')).toBe(false);
   });

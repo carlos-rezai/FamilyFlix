@@ -438,3 +438,32 @@ describe('POST /api/library-folders: the Media directory refusal', () => {
     );
   });
 });
+
+describe('GET /api/library-folders/containing', () => {
+  const containing = async (api: Api, path: string): Promise<unknown> => {
+    const response = await fetch(
+      `${api.baseUrl}/api/library-folders/containing?path=${encodeURIComponent(path)}`
+    );
+    expect(response.status).toBe(200);
+    return response.json();
+  };
+
+  it('answers the listed folder’s id for a path inside it', async () => {
+    const api = freshApi();
+    const movies = folder(api, 'Movies');
+    const { id } = await addFolder(api, movies);
+
+    expect(
+      await containing(api, join(movies, 'Heat (1995)', 'Heat.1995.mp4'))
+    ).toEqual({ libraryFolderId: id });
+  });
+
+  it('answers null for a path under no listed folder', async () => {
+    const api = freshApi();
+    await addFolder(api, folder(api, 'Movies'));
+
+    expect(
+      await containing(api, join(folder(api, 'Elsewhere'), 'Heat.1995.mp4'))
+    ).toEqual({ libraryFolderId: null });
+  });
+});

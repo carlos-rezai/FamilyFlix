@@ -13,10 +13,14 @@ import { MemoryRouter } from 'react-router-dom';
 import { MovieForm } from './MovieForm';
 import { theme } from '@/styles/theme';
 import type { Genre, ImportProblemDetail } from '@/types';
-import { LocationProbe } from '@/test-support/LocationProbe/LocationProbe';
+import {
+  LocationProbe,
+  pathname,
+} from '@/test-support/LocationProbe/LocationProbe';
 import { makeMovie } from '@/test-support/makeMovie/makeMovie';
 import { fakeFolderBridge } from '@/test-support/fakeFolderBridge/fakeFolderBridge';
 import {
+  conflictResponse,
   createdResponse,
   okResponse,
 } from '@/test-support/fakeResponse/fakeResponse';
@@ -67,7 +71,11 @@ const LANTERN_NO_FOLDER: ImportProblemDetail = {
   files: { videos: [], subtitles: [] },
 };
 
+let answerSave: () => Response;
+
 beforeEach(() => {
+  answerSave = () =>
+    createdResponse(makeMovie({ id: 'm1', title: 'The Lantern Keeper' }));
   fetchMock =
     vi.fn<
       (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
@@ -77,11 +85,7 @@ beforeEach(() => {
     const method = init?.method?.toUpperCase() ?? 'GET';
     if (url.includes('/api/sync/problems/')) {
       return Promise.resolve(
-        method === 'POST'
-          ? createdResponse(
-              makeMovie({ id: 'm1', title: 'The Lantern Keeper' })
-            )
-          : okResponse(LANTERN_NO_FOLDER)
+        method === 'POST' ? answerSave() : okResponse(LANTERN_NO_FOLDER)
       );
     }
     if (url.includes('/api/library-folders/containing')) {
@@ -104,7 +108,7 @@ afterEach(() => {
 async function renderResolve() {
   const view = render(
     <MemoryRouter
-      initialEntries={['/settings', '/sync', '/add?problem=p3']}
+      initialEntries={['/settings', '/sync', '/edit?problem=p3']}
       initialIndex={2}
     >
       <ThemeProvider theme={theme}>
@@ -226,5 +230,27 @@ describe('MovieForm — the Resolve in a browser', () => {
     expect(body.get('videoPath')).toBeNull();
     expect(body.get('video')).toBeInstanceOf(File);
     expect((body.get('video') as File).name).toBe(file.name);
+  });
+});
+
+describe('MovieForm — a Resolve of a video a held title plays', () => {
+  const REFUSAL = 'Coco already plays this file.';
+
+  it('draws the refusal as an alert, the form standing with all that was typed', async () => {
+    answerSave = () => conflictResponse(REFUSAL);
+    await renderResolve();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), {
+      target: { value: 'Coco (again)' },
+    });
+    await pickVideo('coco.mp4');
+
+    fireEvent.click(saveAndContinue());
+
+    expect((await screen.findByRole('alert')).textContent).toContain(REFUSAL);
+    await waitFor(() => expect(saveAndContinue().disabled).toBe(false));
+    expect(pathname()).toBe('/edit');
+    expect(
+      (screen.getByRole('textbox', { name: 'Title' }) as HTMLInputElement).value
+    ).toBe('Coco (again)');
   });
 });

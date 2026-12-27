@@ -246,7 +246,7 @@ const JOBS: Job[] = [
   {
     name: 'a movie edit',
     open: async () => {
-      await renderAt(['/movie/a1', '/add?movie=a1']);
+      await renderAt(['/movie/a1', '/edit?movie=a1']);
       fireEvent.change(titleField(), {
         target: { value: 'The Lantern Keeper (restored)' },
       });
@@ -254,30 +254,30 @@ const JOBS: Job[] = [
     idleLabel: 'Save changes',
     busyLabel: 'Saving…',
     answer: () => okResponse(MOVIE),
-    at: '/add',
+    at: '/edit',
     landing: '/movie/a1',
   },
   {
     name: 'a series edit',
     open: async () => {
-      await renderAt(['/series/harbor', '/add?series=harbor']);
+      await renderAt(['/series/harbor', '/edit?series=harbor']);
       fireEvent.change(titleField(), { target: { value: 'Harbor and Vine' } });
     },
     idleLabel: 'Save changes',
     busyLabel: 'Saving…',
     answer: () => okResponse(SERIES),
-    at: '/add',
+    at: '/edit',
     landing: '/series/harbor',
   },
   {
     name: 'a resolve',
     open: async () => {
-      await renderAt(['/settings', '/sync', '/add?movie=a1&problem=p9']);
+      await renderAt(['/settings', '/sync', '/edit?movie=a1&problem=p9']);
     },
     idleLabel: 'Save & continue',
     busyLabel: 'Saving…',
     answer: () => okResponse(MOVIE),
-    at: '/add',
+    at: '/edit',
     landing: '/sync',
   },
   {

@@ -32,6 +32,7 @@ import { createSqliteStorage, type LibraryStorage } from '../library';
 import { createMedia } from '../media/createMedia/createMedia';
 import { unfittedArt } from '../test-support/unfittedArt/unfittedArt';
 import { createPlayback } from '../playback/createPlayback/createPlayback';
+import { copiedShow } from '../test-support/copiedTitle/copiedTitle';
 import { fixedSlot } from '../test-support/fixedSlot/fixedSlot';
 import { offlineTmdb } from '../test-support/offlineTmdb/offlineTmdb';
 import { sandboxRoot } from '../test-support/sandboxRoot/sandboxRoot';
@@ -188,15 +189,20 @@ const harborBody: Part[] = [
   ['episodeVideo', videoPart('S02E01.mp4')],
 ];
 
-/** _Harbor and Vine_ added, its first season holding a Season poster. */
+/** _Harbor and Vine_ copied in, its first season holding a Season poster. */
 async function addHarborWithHeldPoster(
-  baseUrl: string,
   storage: LibraryStorage,
   media: string
 ): Promise<{ series: Series; heldPath: string }> {
-  const response = await postSeries(baseUrl, harborBody);
-  expect(response.status).toBe(201);
-  const series = (await response.json()) as Series;
+  const series = await copiedShow(
+    { storage, media },
+    { poster: imagePart('poster.jpg', 'series poster') },
+    { title: 'Harbor and Vine', year: 2019, endYear: 2023 },
+    [
+      { season: 1, number: 1, title: 'Pilot' },
+      { season: 2, number: 1, title: 'Spring Tide' },
+    ]
+  );
   if (series.posterPath === null) throw new Error('No series poster');
   const heldPath = `${dirname(series.posterPath)}/S01-poster.jpg`;
   writeFileSync(join(media, heldPath), 'held season poster');
@@ -296,11 +302,7 @@ describe('POST /api/series — a season poster picked', () => {
 describe('PATCH /api/series/:id — season posters', () => {
   it('keeps a held poster sent back as its path, while another season’s is taken away', async () => {
     const { storage, baseUrl, media } = freshApi();
-    const { series, heldPath } = await addHarborWithHeldPoster(
-      baseUrl,
-      storage,
-      media
-    );
+    const { series, heldPath } = await addHarborWithHeldPoster(storage, media);
     const secondPath = `${dirname(heldPath)}/S02-poster.jpg`;
     writeFileSync(join(media, secondPath), 'held season two poster');
     storage.setSeasonPoster(series.id, 2, secondPath);
@@ -321,7 +323,7 @@ describe('PATCH /api/series/:id — season posters', () => {
 
   it('stores a picked image as that season’s poster, in place of the held one', async () => {
     const { storage, baseUrl, media } = freshApi();
-    const { series } = await addHarborWithHeldPoster(baseUrl, storage, media);
+    const { series } = await addHarborWithHeldPoster(storage, media);
 
     const response = await patchSeries(baseUrl, series.id, [
       ...unchangedBody(storage, series.id),
@@ -339,11 +341,7 @@ describe('PATCH /api/series/:id — season posters', () => {
 
   it('stores a picked image for a season that held none', async () => {
     const { storage, baseUrl, media } = freshApi();
-    const { series, heldPath } = await addHarborWithHeldPoster(
-      baseUrl,
-      storage,
-      media
-    );
+    const { series, heldPath } = await addHarborWithHeldPoster(storage, media);
 
     const response = await patchSeries(baseUrl, series.id, [
       ...unchangedBody(storage, series.id),
@@ -363,7 +361,7 @@ describe('PATCH /api/series/:id — season posters', () => {
 
   it('takes a season’s poster away for a seasonPoster with no path and no file', async () => {
     const { storage, baseUrl, media } = freshApi();
-    const { series } = await addHarborWithHeldPoster(baseUrl, storage, media);
+    const { series } = await addHarborWithHeldPoster(storage, media);
 
     const response = await patchSeries(baseUrl, series.id, [
       ...unchangedBody(storage, series.id),
@@ -376,11 +374,7 @@ describe('PATCH /api/series/:id — season posters', () => {
 
   it('refuses a non-image season poster, and rolls the whole save back', async () => {
     const { storage, baseUrl, media } = freshApi();
-    const { series, heldPath } = await addHarborWithHeldPoster(
-      baseUrl,
-      storage,
-      media
-    );
+    const { series, heldPath } = await addHarborWithHeldPoster(storage, media);
     const before = {
       series: storage.getSeriesDetail(series.id),
       files: filesUnder(media),

@@ -481,7 +481,7 @@ describe('LibraryPage — the gear is the only maintainer door', () => {
     expect(screen.queryByRole('link', { name: /add a movie/i })).toBeNull();
   });
 
-  it('links to neither /add nor /settings from anywhere in the body', async () => {
+  it('links to neither /edit nor /settings from anywhere in the body', async () => {
     respondWithRows(HOME_PAYLOAD);
 
     await renderPage();
@@ -493,7 +493,7 @@ describe('LibraryPage — the gear is the only maintainer door', () => {
       .queryAllByRole('link')
       .map((link) => link.getAttribute('href') ?? '');
     for (const href of destinations) {
-      expect(href.startsWith('/add')).toBe(false);
+      expect(href.startsWith('/edit')).toBe(false);
       expect(href.startsWith('/settings')).toBe(false);
     }
   });

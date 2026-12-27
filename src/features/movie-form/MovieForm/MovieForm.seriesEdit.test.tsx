@@ -29,7 +29,7 @@ import {
 /**
  * 38 — Title editing, Slice 4: "edit a series" (issue #307).
  *
- * The **Series edit job**, `/add?series=<id>` — the **Movie form**'s fifth
+ * The **Series edit job**, `/edit?series=<id>` — the **Movie form**'s fifth
  * job, opened from the series ⋯ menu's _Edit details_. The shared fields and
  * the poster prefilled from the series, one **Episode file row** per held
  * episode in season then episode order, no **Kind tabs**; the series **Save
@@ -134,7 +134,7 @@ afterEach(() => {
 
 /** The form at the end of `entries`, every read on mount settled. */
 async function renderAt(
-  entries: string[] = ['/series/harbor', '/add?series=harbor']
+  entries: string[] = ['/series/harbor', '/edit?series=harbor']
 ) {
   const view = render(
     <MemoryRouter initialEntries={entries} initialIndex={entries.length - 1}>
@@ -403,7 +403,7 @@ describe('MovieForm — the Series edit job, saved', () => {
   });
 
   it('lands a deep-linked edit on the series page too', async () => {
-    await renderAt(['/add?series=harbor']);
+    await renderAt(['/edit?series=harbor']);
     fireEvent.change(seriesTitle(), { target: { value: 'Harbor and Vine' } });
 
     fireEvent.click(saveChanges());
@@ -412,7 +412,7 @@ describe('MovieForm — the Series edit job, saved', () => {
   });
 
   it('leaves for the series page from Cancel, sending nothing', async () => {
-    await renderAt(['/add?series=harbor']);
+    await renderAt(['/edit?series=harbor']);
 
     fireEvent.click(cancel());
 

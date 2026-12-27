@@ -8,10 +8,7 @@ import { theme } from '@/styles/theme';
 import type { Genre, ImportProblemDetail, SeriesDetail } from '@/types';
 import { makeMovie } from '@/test-support/makeMovie/makeMovie';
 import { makeSeries } from '@/test-support/makeSeriesDetail/makeSeriesDetail';
-import {
-  notFoundResponse,
-  okResponse,
-} from '@/test-support/fakeResponse/fakeResponse';
+import { okResponse } from '@/test-support/fakeResponse/fakeResponse';
 
 /**
  * 69 — Silent waits, Phase 7 (issue #659): the **Form skeleton**.
@@ -19,7 +16,7 @@ import {
  * While a job naming a record (an edit, a series edit, a **Resolve**) reads
  * it, the **Movie form** draws `LoadingForm` at once: no heading, no fields,
  * no save, so nothing is added twice or typed over. The form appears whole
- * when the record lands, or the add when the record is gone. A plain add
+ * when the record lands, or the screen's Landing when it is gone. A plain add
  * never draws it.
  *
  * The wire is a stubbed `fetch` whose record reads are held open until the
@@ -102,7 +99,7 @@ const textboxes = () => screen.queryAllByRole('textbox');
 describe('MovieForm: the Form skeleton', () => {
   describe('an edit, a series edit and a Resolve draw it at once', () => {
     it('an edit draws Loading movie and no save until the movie lands', async () => {
-      await renderAt('/add?movie=m1');
+      await renderAt('/edit?movie=m1');
 
       expect(skeleton('Loading movie')).toBeTruthy();
       expect(saveButton()).toBeNull();
@@ -122,7 +119,7 @@ describe('MovieForm: the Form skeleton', () => {
     });
 
     it('a series edit draws Loading series and no save until it lands', async () => {
-      await renderAt('/add?series=harbor');
+      await renderAt('/edit?series=harbor');
 
       expect(skeleton('Loading series')).toBeTruthy();
       expect(saveButton()).toBeNull();
@@ -138,7 +135,7 @@ describe('MovieForm: the Form skeleton', () => {
     });
 
     it('a Resolve draws Loading movie and no save until the problem lands', async () => {
-      await renderAt('/add?problem=p3');
+      await renderAt('/edit?problem=p3');
 
       expect(skeleton('Loading movie')).toBeTruthy();
       expect(saveButton()).toBeNull();
@@ -151,7 +148,7 @@ describe('MovieForm: the Form skeleton', () => {
   });
 
   describe('nothing can be typed into before the record lands', () => {
-    it.each(['/add?movie=m1', '/add?series=harbor', '/add?problem=p3'])(
+    it.each(['/edit?movie=m1', '/edit?series=harbor', '/edit?problem=p3'])(
       '%s draws no field while its read is held',
       async (entry) => {
         await renderAt(entry);
@@ -161,7 +158,7 @@ describe('MovieForm: the Form skeleton', () => {
     );
   });
 
-  describe('a plain add never draws it, and a gone record falls back to the add', () => {
+  describe('a plain add never draws it', () => {
     it('a plain add opens on the form, with no skeleton', async () => {
       await renderAt('/add');
 
@@ -170,23 +167,11 @@ describe('MovieForm: the Form skeleton', () => {
       expect(screen.getByRole('heading', { name: 'Add a movie' })).toBeTruthy();
       expect(textboxes().length).toBeGreaterThan(0);
     });
-
-    it('a gone movie leaves the skeleton for the add', async () => {
-      await renderAt('/add?movie=gone');
-
-      expect(skeleton('Loading movie')).toBeTruthy();
-
-      await land(notFoundResponse('No such movie'));
-
-      expect(skeleton('Loading movie')).toBeNull();
-      expect(screen.getByRole('heading', { name: 'Add a movie' })).toBeTruthy();
-      expect(textboxes().length).toBeGreaterThan(0);
-    });
   });
 
   describe('the skeleton is announced once, by its kind', () => {
     it('an edit announces one status, Loading movie, and no series', async () => {
-      await renderAt('/add?movie=m1');
+      await renderAt('/edit?movie=m1');
 
       expect(
         screen.getAllByRole('status', { name: /^Loading (movie|series)$/ })
@@ -195,7 +180,7 @@ describe('MovieForm: the Form skeleton', () => {
     });
 
     it('a series edit announces one status, Loading series, and no movie', async () => {
-      await renderAt('/add?series=harbor');
+      await renderAt('/edit?series=harbor');
 
       expect(
         screen.getAllByRole('status', { name: /^Loading (movie|series)$/ })

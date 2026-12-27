@@ -249,7 +249,7 @@ describe('MovieForm — the Import mode on a shell series add', () => {
       expect(choice()).not.toBeNull();
       add.unmount();
 
-      await renderAt('/add?series=harbor');
+      await renderAt('/edit?series=harbor');
 
       expect(screen.getByRole('textbox', { name: 'Title' })).toBeDefined();
       expect(choice()).toBeNull();
@@ -260,7 +260,7 @@ describe('MovieForm — the Import mode on a shell series add', () => {
       expect(choice()).not.toBeNull();
       add.unmount();
 
-      await renderAt('/add?kind=series&problem=p5');
+      await renderAt('/edit?kind=series&problem=p5');
 
       expect(screen.getByRole('textbox', { name: 'Title' })).toBeDefined();
       expect(choice()).toBeNull();

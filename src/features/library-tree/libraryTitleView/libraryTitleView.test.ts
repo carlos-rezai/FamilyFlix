@@ -416,14 +416,14 @@ describe('clearView', () => {
 describe('titlePaths', () => {
   it('answers a film’s edit and Sync from the tree', () => {
     expect(titlePaths(makeLibraryMovie({ id: 'm 7' }))).toEqual({
-      edit: '/add?movie=m+7',
+      edit: '/edit?movie=m+7',
       sync: '/enrich?movie=m+7&start=1&from=manage',
     });
   });
 
   it('answers a show’s edit and Sync from the tree', () => {
     expect(titlePaths(makeLibrarySeries({ id: 's1' }))).toEqual({
-      edit: '/add?series=s1',
+      edit: '/edit?series=s1',
       sync: '/enrich?series=s1&start=1&from=manage',
     });
   });

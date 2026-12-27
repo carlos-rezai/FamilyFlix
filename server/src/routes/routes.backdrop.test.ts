@@ -34,6 +34,11 @@ import { createLayoutFill } from '../import-export/createLayoutFill/createLayout
 import { createSqliteStorage, type LibraryStorage } from '../library';
 import { createMedia } from '../media/createMedia/createMedia';
 import { createPlayback } from '../playback/createPlayback/createPlayback';
+import {
+  copiedFilm,
+  copiedShow,
+  type Library,
+} from '../test-support/copiedTitle/copiedTitle';
 import { fixedSlot } from '../test-support/fixedSlot/fixedSlot';
 import { FIXTURE_VIDEO } from '../test-support/fixtureVideo/fixtureVideo';
 import { idleLayoutFill } from '../test-support/idleLayoutFill/idleLayoutFill';
@@ -138,11 +143,6 @@ const BETTER_BYTES = 'a better wide still';
 const backdropPart = (filename = 'backdrop.jpg', bytes = BACKDROP_BYTES) =>
   new File([bytes], filename, { type: 'image/jpeg' });
 
-const videoPart = (filename: string): File =>
-  new File([new Uint8Array(readFileSync(FIXTURE_VIDEO))], filename, {
-    type: 'video/mp4',
-  });
-
 function send(url: string, method: 'POST' | 'PATCH', parts: Part[]) {
   const body = new FormData();
   for (const [name, value] of parts) {
@@ -164,16 +164,13 @@ const KEEPER_FIELDS: Part[] = [
   ['rating', ''],
 ];
 
-async function addKeeper(baseUrl: string, extra: Part[] = []): Promise<Movie> {
-  const response = await send(`${baseUrl}/api/movies`, 'POST', [
-    ['mode', 'copy'],
-    ...KEEPER_FIELDS,
-    ['video', videoPart('lantern.mp4')],
-    ...extra,
-  ]);
-  expect(response.status).toBe(201);
-  return (await response.json()) as Movie;
-}
+/** The film as held, copied in, with the backdrop a test gives it. */
+const addKeeper = (library: Library, backdrop?: File): Promise<Movie> =>
+  copiedFilm(
+    library,
+    { video: 'lantern.mp4', backdrop },
+    { title: 'The Lantern Keeper', year: 2019 }
+  );
 
 /** The movie as the form sends it with nothing re-picked, then `extra`. */
 function heldMovie(movie: Movie, extra: Part[] = []): Part[] {
@@ -185,9 +182,9 @@ const readMovie = async (baseUrl: string, id: string): Promise<Movie> =>
 
 describe('POST /api/movies: the backdrop part', () => {
   it('stores a picked backdrop as the movie’s backdrop, its bytes on disk', async () => {
-    const { baseUrl, media } = freshApi();
+    const { storage, baseUrl, media } = freshApi();
 
-    const movie = await addKeeper(baseUrl, [['backdrop', backdropPart()]]);
+    const movie = await addKeeper({ storage, media }, backdropPart());
 
     expect(movie.backdropPath).not.toBeNull();
     expect(readFileSync(stored(media, movie.backdropPath), 'utf8')).toBe(
@@ -201,8 +198,8 @@ describe('POST /api/movies: the backdrop part', () => {
 
 describe('PATCH /api/movies/:id: the backdrop', () => {
   it('keeps the held backdrop an edit sends as its Stored path', async () => {
-    const { baseUrl, media } = freshApi();
-    const movie = await addKeeper(baseUrl, [['backdrop', backdropPart()]]);
+    const { storage, baseUrl, media } = freshApi();
+    const movie = await addKeeper({ storage, media }, backdropPart());
 
     const response = await send(
       `${baseUrl}/api/movies/${movie.id}`,
@@ -220,8 +217,8 @@ describe('PATCH /api/movies/:id: the backdrop', () => {
   });
 
   it('replaces it with a new pick, the old file deleted', async () => {
-    const { baseUrl, media } = freshApi();
-    const movie = await addKeeper(baseUrl, [['backdrop', backdropPart()]]);
+    const { storage, baseUrl, media } = freshApi();
+    const movie = await addKeeper({ storage, media }, backdropPart());
 
     const response = await send(
       `${baseUrl}/api/movies/${movie.id}`,
@@ -239,8 +236,8 @@ describe('PATCH /api/movies/:id: the backdrop', () => {
   });
 
   it('adds one to a movie that had none', async () => {
-    const { baseUrl, media } = freshApi();
-    const movie = await addKeeper(baseUrl);
+    const { storage, baseUrl, media } = freshApi();
+    const movie = await addKeeper({ storage, media });
 
     const response = await send(
       `${baseUrl}/api/movies/${movie.id}`,
@@ -256,8 +253,8 @@ describe('PATCH /api/movies/:id: the backdrop', () => {
   });
 
   it('removes it when the edit sends neither, the old file deleted', async () => {
-    const { baseUrl, media } = freshApi();
-    const movie = await addKeeper(baseUrl, [['backdrop', backdropPart()]]);
+    const { storage, baseUrl, media } = freshApi();
+    const movie = await addKeeper({ storage, media }, backdropPart());
 
     const response = await send(
       `${baseUrl}/api/movies/${movie.id}`,
@@ -271,8 +268,8 @@ describe('PATCH /api/movies/:id: the backdrop', () => {
   });
 
   it('loses nothing when the edit is refused', async () => {
-    const { baseUrl, media } = freshApi();
-    const movie = await addKeeper(baseUrl, [['backdrop', backdropPart()]]);
+    const { storage, baseUrl, media } = freshApi();
+    const movie = await addKeeper({ storage, media }, backdropPart());
 
     const response = await send(
       `${baseUrl}/api/movies/${movie.id}`,
@@ -293,8 +290,8 @@ describe('PATCH /api/movies/:id: the backdrop', () => {
   });
 
   it('loses nothing when a removal is refused', async () => {
-    const { baseUrl, media } = freshApi();
-    const movie = await addKeeper(baseUrl, [['backdrop', backdropPart()]]);
+    const { storage, baseUrl, media } = freshApi();
+    const movie = await addKeeper({ storage, media }, backdropPart());
 
     const response = await send(
       `${baseUrl}/api/movies/${movie.id}`,
@@ -320,17 +317,11 @@ const HARBOR_FIELDS: Part[] = [
   ['rating', ''],
 ];
 
-async function addHarbor(baseUrl: string, extra: Part[] = []): Promise<Series> {
-  const response = await send(`${baseUrl}/api/series`, 'POST', [
-    ['mode', 'copy'],
-    ...HARBOR_FIELDS,
-    ...extra,
-    ['episode', JSON.stringify({ season: 1, number: 1, title: 'Pilot' })],
-    ['episodeVideo', videoPart('S01E01.mp4')],
+/** The show as held, copied in, with the backdrop a test gives it. */
+const addHarbor = (library: Library, backdrop?: File): Promise<Series> =>
+  copiedShow(library, { backdrop }, { title: 'Harbor and Vine', year: 2019 }, [
+    { season: 1, number: 1, title: 'Pilot' },
   ]);
-  expect(response.status).toBe(201);
-  return (await response.json()) as Series;
-}
 
 function heldEpisodeField(episode: Episode): Part {
   return [
@@ -369,9 +360,9 @@ const patchSeries = (baseUrl: string, id: string, parts: Part[]) =>
 
 describe('POST /api/series: the backdrop part', () => {
   it('stores a picked backdrop as the series’ backdrop, its bytes on disk', async () => {
-    const { storage, baseUrl, media } = freshApi();
+    const { storage, media } = freshApi();
 
-    const series = await addHarbor(baseUrl, [['backdrop', backdropPart()]]);
+    const series = await addHarbor({ storage, media }, backdropPart());
 
     const held = backdropOf(storage, series.id);
     expect(held).not.toBeNull();
@@ -382,7 +373,7 @@ describe('POST /api/series: the backdrop part', () => {
 describe('PATCH /api/series/:id: the backdrop', () => {
   it('keeps the held backdrop an edit sends as its Stored path', async () => {
     const { storage, baseUrl, media } = freshApi();
-    const series = await addHarbor(baseUrl, [['backdrop', backdropPart()]]);
+    const series = await addHarbor({ storage, media }, backdropPart());
     const held = backdropOf(storage, series.id);
 
     const response = await patchSeries(
@@ -398,7 +389,7 @@ describe('PATCH /api/series/:id: the backdrop', () => {
 
   it('replaces it with a new pick, the old file deleted', async () => {
     const { storage, baseUrl, media } = freshApi();
-    const series = await addHarbor(baseUrl, [['backdrop', backdropPart()]]);
+    const series = await addHarbor({ storage, media }, backdropPart());
     const held = backdropOf(storage, series.id);
 
     const response = await patchSeries(
@@ -418,7 +409,7 @@ describe('PATCH /api/series/:id: the backdrop', () => {
 
   it('removes it when the edit sends neither, the old file deleted', async () => {
     const { storage, baseUrl, media } = freshApi();
-    const series = await addHarbor(baseUrl, [['backdrop', backdropPart()]]);
+    const series = await addHarbor({ storage, media }, backdropPart());
     const held = backdropOf(storage, series.id);
 
     const response = await patchSeries(
@@ -434,7 +425,7 @@ describe('PATCH /api/series/:id: the backdrop', () => {
 
   it('loses nothing when the edit is refused', async () => {
     const { storage, baseUrl, media } = freshApi();
-    const series = await addHarbor(baseUrl, [['backdrop', backdropPart()]]);
+    const series = await addHarbor({ storage, media }, backdropPart());
     const held = backdropOf(storage, series.id);
     const [pilot] = storage.listEpisodes(series.id);
 
@@ -458,22 +449,30 @@ describe('PATCH /api/series/:id: the backdrop', () => {
 
 // --- The Layout fill ---------------------------------------------------------
 
-describe('POST /api/movies: a linked title’s backdrop and the Layout fill', () => {
+describe('PATCH /api/movies/:id: a linked title’s backdrop and the Layout fill', () => {
   it('writes the picked backdrop into the Title folder’s Images/', async () => {
-    const { baseUrl, titleFolder } = freshApi();
+    const { storage, baseUrl, titleFolder } = freshApi();
 
-    const response = await send(`${baseUrl}/api/movies`, 'POST', [
-      ['mode', 'link'],
+    const [folder] = storage.libraryFolders();
+    const { id } = storage.addMovie({
+      title: 'Heat',
+      year: 1995,
+      videoPath: HEAT_VIDEO,
+      videoFolderId: folder.id,
+    });
+    storage.setSourceFolder(id, folder.id, 'Heat (1995)');
+
+    const response = await send(`${baseUrl}/api/movies/${id}`, 'PATCH', [
       ['title', 'Heat'],
       ['year', '1995'],
       ['director', ''],
       ['description', ''],
       ['rating', ''],
-      ['videoPath', join(titleFolder, 'Heat.1995.mp4')],
+      ['videoPath', HEAT_VIDEO],
       ['backdrop', backdropPart('wide.jpg')],
     ]);
 
-    expect(response.status).toBe(201);
+    expect(response.status).toBe(200);
     const images = join(titleFolder, 'Images');
     expect(existsSync(images) ? readdirSync(images) : []).toContain(
       'backdrop.jpg'

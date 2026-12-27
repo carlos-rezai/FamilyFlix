@@ -1,8 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 import {
-  createMovie,
-  createSeries,
+  resolveSeriesProblem,
   fetchGenrePool,
   fetchProblem,
   ProblemGoneError,
@@ -106,21 +105,21 @@ function typed(values: Partial<MovieFormValues> = {}): MovieFormValues {
  * slice, so the wire contract is settled once and does not change under these
  * tests when the video, poster and subtitle parts land behind the same call.
  */
-describe('createMovie', () => {
-  it('POSTs the form values as multipart to the movies route', async () => {
+describe('resolveProblem', () => {
+  it('POSTs the form values as multipart to the problem’s resolve route', async () => {
     fetchMock.mockResolvedValue(createdResponse(CREATED));
 
-    await createMovie(typed({ title: 'Rear Window', year: '1954' }), 'copy');
+    await resolveProblem('p1', typed({ title: 'Rear Window', year: '1954' }));
 
     const request = onlyRequest();
-    expect(request.url).toBe('/api/movies');
+    expect(request.url).toBe('/api/sync/problems/p1/resolve');
     expect(request.method?.toUpperCase()).toBe('POST');
   });
 
   it('carries the title and the year as form fields', async () => {
     fetchMock.mockResolvedValue(createdResponse(CREATED));
 
-    await createMovie(typed({ title: 'Rear Window', year: '1954' }), 'copy');
+    await resolveProblem('p1', typed({ title: 'Rear Window', year: '1954' }));
 
     const fields = sentFields();
     expect(fields.get('title')).toBe('Rear Window');
@@ -130,7 +129,7 @@ describe('createMovie', () => {
   it('sends an empty year rather than omitting the field', async () => {
     fetchMock.mockResolvedValue(createdResponse(CREATED));
 
-    await createMovie(typed({ title: 'Rear Window', year: '' }), 'copy');
+    await resolveProblem('p1', typed({ title: 'Rear Window', year: '' }));
 
     // The server reads an empty year as "no year"; a field that vanished when
     // it was cleared would make an edit unable to say the year was removed,
@@ -141,7 +140,7 @@ describe('createMovie', () => {
   it('sets no Content-Type of its own', async () => {
     fetchMock.mockResolvedValue(createdResponse(CREATED));
 
-    await createMovie(typed({ title: 'Rear Window', year: '1954' }), 'copy');
+    await resolveProblem('p1', typed({ title: 'Rear Window', year: '1954' }));
 
     // A multipart body is nothing without its boundary, and only the platform
     // knows the boundary it generated. Naming the header here would send
@@ -156,12 +155,12 @@ describe('createMovie', () => {
   it('resolves the created movie the route answered with', async () => {
     fetchMock.mockResolvedValue(createdResponse(CREATED));
 
-    const movie = await createMovie(
+    const movie = await resolveProblem(
+      'p1',
       typed({
         title: 'Rear Window',
         year: '1954',
-      }),
-      'copy'
+      })
     );
 
     // The whole record, so the screen it lands on has the film without a second
@@ -173,7 +172,7 @@ describe('createMovie', () => {
     fetchMock.mockResolvedValue(serverErrorResponse());
 
     await expect(
-      createMovie(typed({ title: 'Rear Window', year: '1954' }), 'copy')
+      resolveProblem('p1', typed({ title: 'Rear Window', year: '1954' }))
     ).rejects.toThrow();
   });
 
@@ -181,7 +180,7 @@ describe('createMovie', () => {
     fetchMock.mockRejectedValue(new Error('offline'));
 
     await expect(
-      createMovie(typed({ title: 'Rear Window', year: '1954' }), 'copy')
+      resolveProblem('p1', typed({ title: 'Rear Window', year: '1954' }))
     ).rejects.toThrow();
   });
 
@@ -190,13 +189,13 @@ describe('createMovie', () => {
   it('sends one genre part per picked genre, in the order picked', async () => {
     fetchMock.mockResolvedValue(createdResponse(CREATED));
 
-    await createMovie(
+    await resolveProblem(
+      'p1',
       typed({
         title: 'Rear Window',
         year: '1954',
         genres: ['Thriller', 'Sci-Fi'],
-      }),
-      'copy'
+      })
     );
 
     // A repeated part under one name — what a set has always looked like on a
@@ -208,13 +207,13 @@ describe('createMovie', () => {
   it('sends the genres in the order they are held, not the pool’s', async () => {
     fetchMock.mockResolvedValue(createdResponse(CREATED));
 
-    await createMovie(
+    await resolveProblem(
+      'p1',
       typed({
         title: 'Rear Window',
         year: '1954',
         genres: ['Sci-Fi', 'Thriller'],
-      }),
-      'copy'
+      })
     );
 
     // The same two names, sent the other way round. Nothing between the chips
@@ -225,7 +224,7 @@ describe('createMovie', () => {
   it('sends no genre part at all when none is picked', async () => {
     fetchMock.mockResolvedValue(createdResponse(CREATED));
 
-    await createMovie(typed({ title: 'Rear Window', year: '1954' }), 'copy');
+    await resolveProblem('p1', typed({ title: 'Rear Window', year: '1954' }));
 
     // Unlike `year`, an empty genre selection is an *absent* field rather than
     // an empty one: there is no such thing as a genre named `''`, so a part
@@ -244,13 +243,13 @@ describe('createMovie', () => {
   it('carries the director and the description as form fields', async () => {
     fetchMock.mockResolvedValue(createdResponse(CREATED));
 
-    await createMovie(
+    await resolveProblem(
+      'p1',
       typed({
         title: 'Rear Window',
         director: 'Alfred Hitchcock',
         description: 'A photographer watches his neighbours.',
-      }),
-      'copy'
+      })
     );
 
     // `description` is the form's word for it, and the column's is `synopsis`.
@@ -266,7 +265,7 @@ describe('createMovie', () => {
   it('sends an empty director and description rather than omitting them', async () => {
     fetchMock.mockResolvedValue(createdResponse(CREATED));
 
-    await createMovie(typed({ title: 'Rear Window' }), 'copy');
+    await resolveProblem('p1', typed({ title: 'Rear Window' }));
 
     // `year`'s rule, over two more nullable columns: a field that vanished when
     // it was cleared could not say a director had been *removed*.
@@ -278,9 +277,9 @@ describe('createMovie', () => {
   it('sends one cast part per name, in the order they were typed', async () => {
     fetchMock.mockResolvedValue(createdResponse(CREATED));
 
-    await createMovie(
-      typed({ title: 'Rear Window', cast: 'Jane Doe, John Roe, Ana Vega' }),
-      'copy'
+    await resolveProblem(
+      'p1',
+      typed({ title: 'Rear Window', cast: 'Jane Doe, John Roe, Ana Vega' })
     );
 
     // The genres' own spelling, for the genres' own reason: a list on this wire
@@ -296,9 +295,9 @@ describe('createMovie', () => {
   it('sends a carelessly typed cast as the names in it', async () => {
     fetchMock.mockResolvedValue(createdResponse(CREATED));
 
-    await createMovie(
-      typed({ title: 'Rear Window', cast: ' Jane Doe ,, John Roe, ' }),
-      'copy'
+    await resolveProblem(
+      'p1',
+      typed({ title: 'Rear Window', cast: ' Jane Doe ,, John Roe, ' })
     );
 
     // Trailing commas, doubled commas and stray spaces are what a field being
@@ -309,7 +308,7 @@ describe('createMovie', () => {
   it('sends no cast part at all when the field is empty', async () => {
     fetchMock.mockResolvedValue(createdResponse(CREATED));
 
-    await createMovie(typed({ title: 'Rear Window', cast: '' }), 'copy');
+    await resolveProblem('p1', typed({ title: 'Rear Window', cast: '' }));
 
     // The genres' rule rather than the year's, because this is a list too: an
     // untyped cast is an absent field, never one empty part that the row would
@@ -321,7 +320,7 @@ describe('createMovie', () => {
   it('sends no cast part for a field holding only commas and spaces', async () => {
     fetchMock.mockResolvedValue(createdResponse(CREATED));
 
-    await createMovie(typed({ title: 'Rear Window', cast: ' , , ' }), 'copy');
+    await resolveProblem('p1', typed({ title: 'Rear Window', cast: ' , , ' }));
 
     expect(sentFields().has('cast')).toBe(false);
   });
@@ -338,7 +337,7 @@ describe('createMovie', () => {
   it('carries the rating in the units the column stores, not the percent the picker speaks', async () => {
     fetchMock.mockResolvedValue(createdResponse(CREATED));
 
-    await createMovie(typed({ title: 'Rear Window', rating: 80 }), 'copy');
+    await resolveProblem('p1', typed({ title: 'Rear Window', rating: 80 }));
 
     expect(sentFields().get('rating')).toBe('8');
   });
@@ -346,7 +345,7 @@ describe('createMovie', () => {
   it('carries a half star as the half unit it is', async () => {
     fetchMock.mockResolvedValue(createdResponse(CREATED));
 
-    await createMovie(typed({ title: 'Rear Window', rating: 70 }), 'copy');
+    await resolveProblem('p1', typed({ title: 'Rear Window', rating: 70 }));
 
     // Three and a half stars is 7 of the 10 units, and it stays a whole number
     // on the wire — which is what makes the half-star scale storable at all.
@@ -356,7 +355,7 @@ describe('createMovie', () => {
   it('sends an empty rating for an unrated movie rather than omitting the field', async () => {
     fetchMock.mockResolvedValue(createdResponse(CREATED));
 
-    await createMovie(typed({ title: 'Rear Window', rating: null }), 'copy');
+    await resolveProblem('p1', typed({ title: 'Rear Window', rating: null }));
 
     // `year`'s rule over the one column where getting it wrong scores the film
     // instead of erasing it: the field travels, empty, so a rating the
@@ -451,13 +450,13 @@ const PICKED: MovieFormFile = {
   filename: 'lantern.mp4',
 };
 
-describe('createMovie — the video', () => {
+describe('resolveProblem — the video', () => {
   it('sends the picked file as the video part', async () => {
     fetchMock.mockResolvedValue(createdResponse(CREATED));
 
-    await createMovie(
-      typed({ title: 'The Lantern Keeper', video: PICKED }),
-      'copy'
+    await resolveProblem(
+      'p1',
+      typed({ title: 'The Lantern Keeper', video: PICKED })
     );
 
     // The `File` itself: a browser gives a name and bytes and never a path, so
@@ -469,9 +468,9 @@ describe('createMovie — the video', () => {
   it('sends it as one part, whatever the film weighs', async () => {
     fetchMock.mockResolvedValue(createdResponse(CREATED));
 
-    await createMovie(
-      typed({ title: 'The Lantern Keeper', video: PICKED }),
-      'copy'
+    await resolveProblem(
+      'p1',
+      typed({ title: 'The Lantern Keeper', video: PICKED })
     );
 
     // One request per save. `FormData` streams the part rather than reading it
@@ -484,14 +483,14 @@ describe('createMovie — the video', () => {
   it('sends the video alongside the fields rather than in a second request', async () => {
     fetchMock.mockResolvedValue(createdResponse(CREATED));
 
-    await createMovie(
+    await resolveProblem(
+      'p1',
       typed({
         title: 'The Lantern Keeper',
         year: '2019',
         genres: ['Drama'],
         video: PICKED,
-      }),
-      'copy'
+      })
     );
 
     const fields = sentFields();
@@ -503,7 +502,7 @@ describe('createMovie — the video', () => {
 
   it('sends a video part only when there is a film in the slot', async () => {
     fetchMock.mockResolvedValue(createdResponse(CREATED));
-    await createMovie(typed({ title: 'Rear Window', video: null }), 'copy');
+    await resolveProblem('p1', typed({ title: 'Rear Window', video: null }));
 
     // The lists' rule rather than the fields': there is no file with no bytes,
     // so an empty slot sends nothing rather than an empty part the server
@@ -513,7 +512,7 @@ describe('createMovie — the video', () => {
     expect(sentFields().has('video')).toBe(false);
 
     fetchMock.mockClear();
-    await createMovie(typed({ title: 'Rear Window', video: PICKED }), 'copy');
+    await resolveProblem('p1', typed({ title: 'Rear Window', video: PICKED }));
 
     expect(sentFields().has('video')).toBe(true);
   });
@@ -538,13 +537,13 @@ const PICKED_POSTER: MovieFormFile = {
   filename: 'lantern-poster.jpg',
 };
 
-describe('createMovie — the poster', () => {
+describe('resolveProblem — the poster', () => {
   it('sends the picked poster as the poster part', async () => {
     fetchMock.mockResolvedValue(createdResponse(CREATED));
 
-    await createMovie(
-      typed({ title: 'The Lantern Keeper', poster: PICKED_POSTER }),
-      'copy'
+    await resolveProblem(
+      'p1',
+      typed({ title: 'The Lantern Keeper', poster: PICKED_POSTER })
     );
 
     expect(sentFields().get('poster')).toBe(ARTWORK);
@@ -553,7 +552,7 @@ describe('createMovie — the poster', () => {
   it('sends a poster part only when there is artwork in the slot', async () => {
     fetchMock.mockResolvedValue(createdResponse(CREATED));
 
-    await createMovie(typed({ title: 'Rear Window', poster: null }), 'copy');
+    await resolveProblem('p1', typed({ title: 'Rear Window', poster: null }));
 
     // The lists' rule rather than the fields': `year` travels empty so an edit
     // can say a year was removed, but there is no file with no bytes — and
@@ -564,15 +563,15 @@ describe('createMovie — the poster', () => {
   it('sends the film and its artwork in the same request', async () => {
     fetchMock.mockResolvedValue(createdResponse(CREATED));
 
-    await createMovie(
+    await resolveProblem(
+      'p1',
       typed({
         title: 'The Lantern Keeper',
         year: '2019',
         genres: ['Drama'],
         video: PICKED,
         poster: PICKED_POSTER,
-      }),
-      'copy'
+      })
     );
 
     // Story 36 with two files in it. One request per save however many slots
@@ -628,11 +627,12 @@ function attached(
   };
 }
 
-describe('createMovie — the subtitles', () => {
+describe('resolveProblem — the subtitles', () => {
   it('sends one subtitle part per attached track, in the order held', async () => {
     fetchMock.mockResolvedValue(createdResponse(CREATED));
 
-    await createMovie(
+    await resolveProblem(
+      'p1',
       typed({
         title: 'The Lantern Keeper',
         video: PICKED,
@@ -640,8 +640,7 @@ describe('createMovie — the subtitles', () => {
           attached('s1', EN_SRT),
           attached('s2', PT_SRT, 'Portuguese'),
         ],
-      }),
-      'copy'
+      })
     );
 
     // The `File` itself, on the video part's own rule — and the order is the
@@ -652,7 +651,8 @@ describe('createMovie — the subtitles', () => {
   it('sends one language field per track, in the same order', async () => {
     fetchMock.mockResolvedValue(createdResponse(CREATED));
 
-    await createMovie(
+    await resolveProblem(
+      'p1',
       typed({
         title: 'The Lantern Keeper',
         video: PICKED,
@@ -660,8 +660,7 @@ describe('createMovie — the subtitles', () => {
           attached('s1', EN_SRT),
           attached('s2', PT_SRT, 'Portuguese'),
         ],
-      }),
-      'copy'
+      })
     );
 
     // Read pairwise against the parts above: two repeated names travelling in
@@ -675,13 +674,13 @@ describe('createMovie — the subtitles', () => {
   it('sends the chosen language rather than a code for it', async () => {
     fetchMock.mockResolvedValue(createdResponse(CREATED));
 
-    await createMovie(
+    await resolveProblem(
+      'p1',
       typed({
         title: 'The Lantern Keeper',
         video: PICKED,
         subtitles: [attached('s1', PT_SRT, 'Portuguese')],
-      }),
-      'copy'
+      })
     );
 
     // A **Subtitle**'s language is stored as the chosen text — the **Language
@@ -693,7 +692,7 @@ describe('createMovie — the subtitles', () => {
   it('sends no subtitle part at all when none is attached', async () => {
     fetchMock.mockResolvedValue(createdResponse(CREATED));
 
-    await createMovie(typed({ title: 'Rear Window', subtitles: [] }), 'copy');
+    await resolveProblem('p1', typed({ title: 'Rear Window', subtitles: [] }));
 
     // The lists' rule: an empty set sends no part rather than an empty one, the
     // way an unpicked genre does. Story 64 is a row with no subtitles, not a
@@ -706,7 +705,8 @@ describe('createMovie — the subtitles', () => {
   it('sends the film, its artwork and its tracks in the same request', async () => {
     fetchMock.mockResolvedValue(createdResponse(CREATED));
 
-    await createMovie(
+    await resolveProblem(
+      'p1',
       typed({
         title: 'The Lantern Keeper',
         year: '2019',
@@ -717,8 +717,7 @@ describe('createMovie — the subtitles', () => {
           attached('s1', EN_SRT),
           attached('s2', PT_SRT, 'Portuguese'),
         ],
-      }),
-      'copy'
+      })
     );
 
     // Story 36 with four files in it: one request per save, however many slots
@@ -1034,14 +1033,14 @@ const SERIES_VALUES = typed({
   },
 });
 
-describe('createSeries', () => {
-  it('POSTs multipart to the series route, naming no Content-Type', async () => {
+describe('resolveSeriesProblem', () => {
+  it('POSTs multipart to the problem’s resolve route, naming no Content-Type', async () => {
     fetchMock.mockResolvedValue(createdResponse(SERIES_CREATED));
 
-    await createSeries(SERIES_VALUES, [PILOT, LOW_TIDE], [], 'copy');
+    await resolveSeriesProblem('p1', SERIES_VALUES, [PILOT, LOW_TIDE]);
 
     const request = onlyRequest();
-    expect(request.url).toBe('/api/series');
+    expect(request.url).toBe('/api/sync/problems/p1/resolve');
     expect(request.method?.toUpperCase()).toBe('POST');
     expect(request.body).toBeInstanceOf(FormData);
     const named = Object.keys(request.headers ?? {}).map((key) =>
@@ -1053,10 +1052,9 @@ describe('createSeries', () => {
   it('sends its parts in the contract’s order', async () => {
     fetchMock.mockResolvedValue(createdResponse(SERIES_CREATED));
 
-    await createSeries(SERIES_VALUES, [PILOT, LOW_TIDE], [], 'copy');
+    await resolveSeriesProblem('p1', SERIES_VALUES, [PILOT, LOW_TIDE]);
 
     expect([...sentFields().keys()]).toEqual([
-      'mode',
       'title',
       'year',
       'creator',
@@ -1077,7 +1075,7 @@ describe('createSeries', () => {
   it('carries the series fields, the director’s field as the creator', async () => {
     fetchMock.mockResolvedValue(createdResponse(SERIES_CREATED));
 
-    await createSeries(SERIES_VALUES, [PILOT], [], 'copy');
+    await resolveSeriesProblem('p1', SERIES_VALUES, [PILOT]);
 
     const fields = sentFields();
     expect(fields.get('title')).toBe('Harbor and Vine');
@@ -1093,7 +1091,7 @@ describe('createSeries', () => {
   it('sends each episode as its numbers and title, then its video', async () => {
     fetchMock.mockResolvedValue(createdResponse(SERIES_CREATED));
 
-    await createSeries(SERIES_VALUES, [PILOT, LOW_TIDE], [], 'copy');
+    await resolveSeriesProblem('p1', SERIES_VALUES, [PILOT, LOW_TIDE]);
 
     const fields = sentFields();
     expect(
@@ -1110,7 +1108,9 @@ describe('createSeries', () => {
   it('sends no poster part when the slot is empty', async () => {
     fetchMock.mockResolvedValue(createdResponse(SERIES_CREATED));
 
-    await createSeries({ ...SERIES_VALUES, poster: null }, [PILOT], [], 'copy');
+    await resolveSeriesProblem('p1', { ...SERIES_VALUES, poster: null }, [
+      PILOT,
+    ]);
 
     expect(sentFields().has('poster')).toBe(false);
   });
@@ -1119,7 +1119,7 @@ describe('createSeries', () => {
     fetchMock.mockResolvedValue(createdResponse(SERIES_CREATED));
 
     await expect(
-      createSeries(SERIES_VALUES, [PILOT], [], 'copy')
+      resolveSeriesProblem('p1', SERIES_VALUES, [PILOT])
     ).resolves.toEqual(SERIES_CREATED);
   });
 
@@ -1131,7 +1131,7 @@ describe('createSeries', () => {
     } as unknown as Response);
 
     await expect(
-      createSeries(SERIES_VALUES, [PILOT], [], 'copy')
+      resolveSeriesProblem('p1', SERIES_VALUES, [PILOT])
     ).rejects.toThrow();
   });
 
@@ -1139,7 +1139,7 @@ describe('createSeries', () => {
     fetchMock.mockRejectedValue(new Error('offline'));
 
     await expect(
-      createSeries(SERIES_VALUES, [PILOT], [], 'copy')
+      resolveSeriesProblem('p1', SERIES_VALUES, [PILOT])
     ).rejects.toThrow();
   });
 });
@@ -1150,7 +1150,7 @@ describe('createSeries', () => {
 // `episodeVideo`, and their languages ride in its `episode` JSON as
 // `subtitleLanguages`, in the same order — the route pairs them by order.
 
-describe('createSeries — each episode’s subtitles', () => {
+describe('resolveSeriesProblem — each episode’s subtitles', () => {
   function track(key: string, filename: string, language: string) {
     const file = new File(['cue bytes'], filename, { type: 'text/plain' });
     return {
@@ -1175,12 +1175,10 @@ describe('createSeries — each episode’s subtitles', () => {
   it('sends each row’s subtitle parts straight after its video', async () => {
     fetchMock.mockResolvedValue(createdResponse(SERIES_CREATED));
 
-    await createSeries(
-      { ...SERIES_VALUES, poster: null },
-      [PILOT_SUBTITLED, LOW_TIDE_SUBTITLED],
-      [],
-      'copy'
-    );
+    await resolveSeriesProblem('p1', { ...SERIES_VALUES, poster: null }, [
+      PILOT_SUBTITLED,
+      LOW_TIDE_SUBTITLED,
+    ]);
 
     const parts = [...sentFields().entries()]
       .filter(([name]) => name.startsWith('episode'))
@@ -1201,12 +1199,10 @@ describe('createSeries — each episode’s subtitles', () => {
   it('names each row’s languages in its episode JSON, in track order', async () => {
     fetchMock.mockResolvedValue(createdResponse(SERIES_CREATED));
 
-    await createSeries(
-      SERIES_VALUES,
-      [PILOT_SUBTITLED, LOW_TIDE_SUBTITLED],
-      [],
-      'copy'
-    );
+    await resolveSeriesProblem('p1', SERIES_VALUES, [
+      PILOT_SUBTITLED,
+      LOW_TIDE_SUBTITLED,
+    ]);
 
     expect(
       sentFields()
@@ -1218,7 +1214,10 @@ describe('createSeries — each episode’s subtitles', () => {
   it('sends no subtitle part and no language for a row with none', async () => {
     fetchMock.mockResolvedValue(createdResponse(SERIES_CREATED));
 
-    await createSeries(SERIES_VALUES, [PILOT_SUBTITLED, LOW_TIDE], [], 'copy');
+    await resolveSeriesProblem('p1', SERIES_VALUES, [
+      PILOT_SUBTITLED,
+      LOW_TIDE,
+    ]);
 
     const fields = sentFields();
     expect(

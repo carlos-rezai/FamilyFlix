@@ -429,7 +429,7 @@ describe('MovieForm: where no folder is read', () => {
     });
 
     it('reads no folder for an edit’s replacement video', async () => {
-      await renderAt('/add?movie=a1');
+      await renderAt('/edit?movie=a1');
       await removeVideo();
 
       await pickVideo(HEAT);
@@ -439,7 +439,7 @@ describe('MovieForm: where no folder is read', () => {
     });
 
     it('reads no folder on a Resolve', async () => {
-      await renderAt('/add?problem=p3');
+      await renderAt('/edit?problem=p3');
 
       await pickVideo(HEAT);
 

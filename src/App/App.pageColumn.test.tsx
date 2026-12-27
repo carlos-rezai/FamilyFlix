@@ -103,7 +103,7 @@ const SCREENS: [entry: string, heading: string, rooms: number][] = [
   ['/series/harbor', 'Harbor & Vine', 0],
   ['/series/harbor/season/1', 'Season 1', 1],
   ['/playlist/fri', 'Friday', 1],
-  ['/add', 'Add a movie', 1],
+  ['/edit?movie=a1', 'Edit details', 1],
   ['/settings', 'Settings', 1],
   ['/settings/codecs', 'Codecs', 1],
   ['/settings/library', 'Manage library', 1],

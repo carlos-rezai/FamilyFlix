@@ -231,7 +231,7 @@ describe('SeriesEditMenu — Fetch from TMDB', () => {
 /**
  * 38 — Title editing, Slice 4: "edit a series" (issue #307).
  *
- * The menu's first item, _✎ Edit details_, pushing `/add?series=<id>` — the
+ * The menu's first item, _✎ Edit details_, pushing `/edit?series=<id>` — the
  * **Series edit job**, the Movie form's fifth job.
  */
 describe('SeriesEditMenu — Edit details', () => {
@@ -255,7 +255,7 @@ describe('SeriesEditMenu — Edit details', () => {
     openMenu();
     selectEdit();
 
-    expect(pathname()).toBe('/add');
+    expect(pathname()).toBe('/edit');
     expect(search()).toBe('?series=harbor');
     expect(dialog()).toBeNull();
   });
@@ -267,7 +267,7 @@ describe('SeriesEditMenu — Edit details', () => {
     selectEdit();
 
     const query = new URLSearchParams(search() ?? '');
-    expect(pathname()).toBe('/add');
+    expect(pathname()).toBe('/edit');
     expect(query.get('series')).toBe('s 2/y&movie=m1');
     expect(query.has('movie')).toBe(false);
   });

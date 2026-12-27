@@ -118,7 +118,7 @@ const titleField = () =>
 async function openForm(): Promise<HTMLElement> {
   await userEvent.click(await resolveLink());
   const save = await saveButton();
-  expect(pathname()).toBe('/add');
+  expect(pathname()).toBe('/edit');
   return save;
 }
 
@@ -218,7 +218,7 @@ describe('App: a Resolve from the sync’s review', () => {
       await userEvent.click(save);
 
       expect((await screen.findByRole('alert')).textContent).toBe(error);
-      expect(pathname()).toBe('/add');
+      expect(pathname()).toBe('/edit');
       expect(titleField().value).toBe(filled);
       expect(api.state.current?.problems).toHaveLength(1);
     }

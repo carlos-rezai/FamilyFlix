@@ -190,7 +190,7 @@ function renderDetail(
             {/* Stand-ins for the two placeholder screens, so this test can see
               where a control sent the router without depending on their copy. */}
             <Route path="/movie/:id/play" element={<h1>Player</h1>} />
-            <Route path="/add" element={<h1>Add a movie</h1>} />
+            <Route path="/edit" element={<h1>Edit details</h1>} />
           </Routes>
         </SnackbarProvider>
       </ThemeProvider>
@@ -1039,7 +1039,7 @@ describe('MovieDetail — the edit menu', () => {
     ).toBeDefined();
   });
 
-  it('sends Edit details to the add screen carrying this movie', async () => {
+  it('sends Edit details to the Movie form carrying this movie', async () => {
     serveMovie();
 
     renderDetail('m1');
@@ -1048,7 +1048,7 @@ describe('MovieDetail — the edit menu', () => {
 
     fireEvent.click(screen.getByRole('menuitem', { name: /edit details/i }));
 
-    expect(pathname()).toBe('/add');
+    expect(pathname()).toBe('/edit');
     expect(search()).toBe('?movie=m1');
   });
 

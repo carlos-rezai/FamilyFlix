@@ -454,10 +454,23 @@ describe('App — the movie page’s navigating actions', () => {
     ).toBeDefined();
   });
 
-  it('renders the movie form when /add is opened directly', async () => {
+  it('has no screen at /add', async () => {
     renderApp('/add');
+    await act(async () => undefined);
 
-    expect(await screen.findByRole('heading', { name: /add/i })).toBeDefined();
+    expect(screen.queryByRole('textbox', { name: /title/i })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: /add to library/i })
+    ).toBeNull();
+  });
+
+  it('steps from /edit with no job named to Settings', async () => {
+    renderApp('/edit');
+
+    expect(
+      await screen.findByRole('heading', { name: 'Settings' })
+    ).toBeDefined();
+    expect(pathname()).toBe('/settings');
   });
 
   it('sends Play to the player route for the movie being looked at', async () => {
@@ -484,11 +497,8 @@ describe('App — the movie page’s navigating actions', () => {
     fireEvent.click(screen.getByRole('button', { name: /more options/i }));
     fireEvent.click(screen.getByRole('menuitem', { name: /edit details/i }));
 
-    // Story 5, end to end and through the real router: the menu item that has
-    // said "Edit details" since #26 now does what it says. There is no `/edit`
-    // route — `?movie=` is how the prototype edits, and the screen it lands on
-    // is the same one that adds, doing the other job.
-    expect(pathname()).toBe('/add');
+    // Story 5, end to end and through the real router.
+    expect(pathname()).toBe('/edit');
     expect(search()).toBe('?movie=a1');
     expect(
       await screen.findByRole('heading', { name: 'Edit details' })

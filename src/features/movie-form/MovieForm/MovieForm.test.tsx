@@ -12,6 +12,7 @@ import { ThemeProvider } from 'styled-components';
 import { MemoryRouter } from 'react-router-dom';
 
 import { MovieForm } from './MovieForm';
+import { bareProblem } from '@/test-support/bareProblem/bareProblem';
 import { theme } from '@/styles/theme';
 import type { Genre, ImportProblemDetail, Movie } from '@/types';
 import {
@@ -110,6 +111,7 @@ const POOL: Genre[] = [
 let answerPool: () => Promise<Response>;
 let answerSave: () => Promise<Response>;
 let answerMovie: () => Promise<Response>;
+let answerProblem: () => Promise<Response>;
 
 beforeEach(() => {
   answerPool = () => Promise.resolve(okResponse({ genres: POOL }));
@@ -118,6 +120,7 @@ beforeEach(() => {
   // `?movie=` names, read back through the shared `fetchMovie` the detail page
   // and the player already call.
   answerMovie = () => Promise.resolve(okResponse(STORED));
+  answerProblem = () => Promise.resolve(okResponse(bareProblem()));
 
   fetchMock =
     vi.fn<
@@ -127,9 +130,11 @@ beforeEach(() => {
     if (init?.method === 'POST' || init?.method === 'PATCH') {
       return answerSave();
     }
-    return String(input).includes('/api/genres/pool')
-      ? answerPool()
-      : answerMovie();
+    const url = String(input);
+    if (url.includes('/api/sync/problems/')) {
+      return answerProblem();
+    }
+    return url.includes('/api/genres/pool') ? answerPool() : answerMovie();
   });
   vi.stubGlobal('fetch', fetchMock);
 });
@@ -140,10 +145,13 @@ afterEach(() => {
 
 // --- Rendering the form ---------------------------------------------------------
 
+/** An empty film **Resolve**, the form with every field still to fill. */
+const BARE_FILM = '/edit?problem=bare';
+
 function mountForm() {
   return render(
     <SyncAround>
-      <MemoryRouter initialEntries={['/add']}>
+      <MemoryRouter initialEntries={['/sync', BARE_FILM]} initialIndex={1}>
         <ThemeProvider theme={theme}>
           <MovieForm />
           <LocationProbe />
@@ -173,10 +181,13 @@ async function renderForm() {
  * back to the library; this is the case the maintainer is in every time, and
  * the one where "the same way out" is a claim with two possible answers.
  */
-async function renderFormFromSettings() {
+async function renderEditFromSettings() {
   const view = render(
     <SyncAround>
-      <MemoryRouter initialEntries={['/settings', '/add']} initialIndex={1}>
+      <MemoryRouter
+        initialEntries={['/settings', `/edit?movie=${STORED.id}`]}
+        initialIndex={1}
+      >
         <ThemeProvider theme={theme}>
           <MovieForm />
           <LocationProbe />
@@ -192,7 +203,7 @@ async function renderFormFromSettings() {
 async function renderEdit(id = STORED.id) {
   const view = render(
     <SyncAround>
-      <MemoryRouter initialEntries={[`/add?movie=${id}`]}>
+      <MemoryRouter initialEntries={[`/edit?movie=${id}`]}>
         <ThemeProvider theme={theme}>
           <MovieForm />
           <LocationProbe />
@@ -214,7 +225,7 @@ const yearField = () =>
   screen.getByRole('textbox', { name: /year/i }) as HTMLInputElement;
 const save = () =>
   screen.getByRole('button', {
-    name: /add to library|adding/i,
+    name: /save & continue|saving/i,
   }) as HTMLButtonElement;
 const directorField = () =>
   screen.getByRole('textbox', { name: /director/i }) as HTMLInputElement;
@@ -357,7 +368,7 @@ function chooseLanguage(filename: string, language: string) {
 function saveRequests() {
   return fetchMock.mock.calls.filter(
     ([input, init]) =>
-      String(input).includes('/api/movies') && init?.method === 'POST'
+      String(input).endsWith('/resolve') && init?.method === 'POST'
   );
 }
 
@@ -617,7 +628,7 @@ describe('MovieForm — the genre chips', () => {
   describe('when the genre pool cannot be loaded', () => {
     it('draws no chips rather than an error', async () => {
       answerPool = () => Promise.resolve(serverErrorResponse());
-      mountForm();
+      await renderForm();
 
       // `useGenreList`'s recorded precedent: the prototype designs no error
       // state here, so a broken endpoint is a caption with nothing under it.
@@ -627,7 +638,7 @@ describe('MovieForm — the genre chips', () => {
 
     it('still saves the rest of the form', async () => {
       answerPool = () => Promise.reject(new Error('offline'));
-      mountForm();
+      await renderForm();
       await waitFor(() => expect(fetchMock).toHaveBeenCalled());
 
       fireEvent.change(titleField(), { target: { value: 'Rear Window' } });
@@ -637,7 +648,7 @@ describe('MovieForm — the genre chips', () => {
 
       // The acceptance criterion most easily got wrong: a maintainer with no
       // chips has still lost nothing but the chips.
-      await waitFor(() => expect(pathname()).toBe('/'));
+      await waitFor(() => expect(pathname()).toBe('/sync'));
       const fields = savedFields() as FormData;
       expect(fields.get('title')).toBe('Rear Window');
       expect(fields.getAll('genre')).toEqual([]);
@@ -1005,10 +1016,10 @@ describe('MovieForm — the Files card', () => {
  * be taken back.
  */
 describe('MovieForm — the save gate', () => {
-  it('reads "Add to library"', async () => {
+  it('reads "Save & continue"', async () => {
     await renderForm();
 
-    expect(save().textContent).toContain('Add to library');
+    expect(save().textContent).toContain('Save & continue');
   });
 
   it('is disabled while there is no title', async () => {
@@ -1313,7 +1324,7 @@ describe('MovieForm — saving', () => {
     expect((savedFields() as FormData).getAll('genre')).toEqual([]);
   });
 
-  it('locks at once and takes no second press while the add is in flight', async () => {
+  it('locks at once and takes no second press while the save is in flight', async () => {
     let settle: (response: Response) => void = () => undefined;
     answerSave = () =>
       new Promise<Response>((resolve) => {
@@ -1327,14 +1338,14 @@ describe('MovieForm — saving', () => {
 
     // The one place a large-file save will show its cost. The disabled button
     // is what stops a second row being written by an impatient second press,
-    // and it locks at once. Its _Adding…_ on the **Loader timing** is
+    // and it locks at once. Its _Saving…_ on the **Loader timing** is
     // `MovieForm.busySave`'s, on fake timers.
     expect(save().disabled).toBe(true);
     fireEvent.click(save());
     expect(saveRequests()).toHaveLength(1);
 
     settle(createdResponse(CREATED));
-    await waitFor(() => expect(pathname()).toBe('/'));
+    await waitFor(() => expect(pathname()).toBe('/sync'));
   });
 
   it('writes one movie however many times Save is pressed', async () => {
@@ -1352,21 +1363,19 @@ describe('MovieForm — saving', () => {
     fireEvent.click(save());
 
     settle(createdResponse(CREATED));
-    await waitFor(() => expect(pathname()).toBe('/'));
+    await waitFor(() => expect(pathname()).toBe('/sync'));
     expect(saveRequests()).toHaveLength(1);
   });
 
-  it('lands on the browse home once the movie is written', async () => {
+  it('lands on the review once the movie is written', async () => {
     await renderForm();
 
     fireEvent.change(titleField(), { target: { value: 'Rear Window' } });
     await pickVideo();
     fireEvent.click(save());
 
-    // The **Add context** ends on the shelf the film just joined — the
-    // prototype's `goBrowse()`, and the one place the maintainer can see the
-    // save worked.
-    await waitFor(() => expect(pathname()).toBe('/'));
+    // The rest of the list is still there to settle.
+    await waitFor(() => expect(pathname()).toBe('/sync'));
   });
 
   it('stays on the form and offers Save again when the save fails', async () => {
@@ -1382,10 +1391,10 @@ describe('MovieForm — saving', () => {
     // the form still standing with everything typed still in it — the chip
     // included, since re-picking it is work the maintainer already did.
     await waitFor(() => expect(save().disabled).toBe(false));
-    expect(pathname()).toBe('/add');
+    expect(pathname()).toBe('/edit');
     expect(titleField().value).toBe('Rear Window');
     expect(picked('Thriller')).toBe('true');
-    expect(save().textContent).toContain('Add to library');
+    expect(save().textContent).toContain('Save & continue');
   });
 
   describe('the credits fields', () => {
@@ -1626,7 +1635,7 @@ describe('MovieForm — saving', () => {
       // film included, since re-finding the same file in a file dialog is the
       // most tedious work on this screen to lose.
       await waitFor(() => expect(save().disabled).toBe(false));
-      expect(pathname()).toBe('/add');
+      expect(pathname()).toBe('/edit');
       expect(pickedFilename()).not.toBeNull();
     });
   });
@@ -1697,7 +1706,7 @@ describe('MovieForm — saving', () => {
       // re-finding a file in a file dialog is the most tedious work on this
       // screen to lose — twice over now.
       await waitFor(() => expect(save().disabled).toBe(false));
-      expect(pathname()).toBe('/add');
+      expect(pathname()).toBe('/edit');
       expect(pickedFilename()).not.toBeNull();
       expect(pickedPoster()).not.toBeNull();
     });
@@ -1811,7 +1820,7 @@ describe('MovieForm — saving', () => {
       // language chosen included, since re-labelling a track is work the
       // maintainer did on purpose.
       await waitFor(() => expect(save().disabled).toBe(false));
-      expect(pathname()).toBe('/add');
+      expect(pathname()).toBe('/edit');
       expect(screen.getByText('lantern.en.srt')).toBeDefined();
       expect(languageOf('lantern.en.srt').textContent).toContain('Portuguese');
     });
@@ -1827,34 +1836,35 @@ describe('MovieForm — saving', () => {
  */
 describe('MovieForm — the actions row', () => {
   it('offers Cancel beside Save', async () => {
-    await renderForm();
+    await renderEdit();
 
-    expect(save().textContent).toContain('Add to library');
+    expect(saveChanges().textContent).toContain('Save changes');
     expect(cancel().textContent).toContain('Cancel');
   });
 
   it('draws Save first and Cancel after it', async () => {
-    await renderForm();
+    await renderEdit();
 
     // The prototype's order, and the one that puts the primary action where
     // the eye lands first.
     expect(
-      save().compareDocumentPosition(cancel()) &
+      saveChanges().compareDocumentPosition(cancel()) &
         Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
   });
 
   it('offers Cancel on a form too empty to save', async () => {
-    await renderForm();
+    await renderEdit();
+    fireEvent.change(titleField(), { target: { value: '' } });
 
     // The gate closes Save, never the way out. A form the maintainer cannot
     // finish is exactly the form they most need to leave.
-    expect(save().disabled).toBe(true);
+    expect(saveChanges().disabled).toBe(true);
     expect(cancel().disabled).toBe(false);
   });
 
   it('leaves for the screen behind the form, exactly as the back pill does', async () => {
-    const { unmount } = await renderFormFromSettings();
+    const { unmount } = await renderEditFromSettings();
     fireEvent.click(cancel());
     expect(pathname()).toBe('/settings');
     unmount();
@@ -1862,41 +1872,36 @@ describe('MovieForm — the actions row', () => {
     // The same claim made through the other control, in one test rather than
     // two, because the claim *is* that the two agree — asserted apart, they
     // could drift and both still pass.
-    await renderFormFromSettings();
+    await renderEditFromSettings();
     fireEvent.click(backPill());
     expect(pathname()).toBe('/settings');
   });
 
-  it('falls back to Settings from both, on a form with nothing behind it', async () => {
-    // Amended by 20 — Back navigation, Phase 4 (issue #174): the fallback is
-    // no longer the hook's default. The **Add context**'s **Landing** is
-    // Settings — where the ＋ that opens this screen lives — because a
-    // deep-linked add has nothing behind it and the library is where a
-    // *finished* add goes, not where an abandoned one belongs.
-    const { unmount } = await renderForm();
+  it('falls back to the movie’s page from both, on a form with nothing behind it', async () => {
+    const { unmount } = await renderEdit();
     fireEvent.click(cancel());
-    expect(pathname()).toBe('/settings');
+    expect(pathname()).toBe('/movie/a1');
     unmount();
 
-    await renderForm();
+    await renderEdit();
     fireEvent.click(backPill());
-    expect(pathname()).toBe('/settings');
+    expect(pathname()).toBe('/movie/a1');
   });
 
   it('writes nothing when Cancel is pressed', async () => {
-    await renderForm();
+    await renderEdit();
 
     fireEvent.change(titleField(), { target: { value: 'Rear Window' } });
     fireEvent.click(cancel());
 
     // Cancel is a way out, not a save. The typed title leaves with the screen.
-    expect(saveRequests()).toEqual([]);
+    expect(patchRequests()).toEqual([]);
   });
 });
 
 /**
  * The **Edit context** — the same screen doing the other job. There is no
- * `/edit` route and no second component: `/add?movie=<id>` pre-fills this form
+ * `/edit` route and no second component: `/edit?movie=<id>` pre-fills this form
  * from the stored record, and what changes is the heading, the button, and
  * where a finished save lands. The tests mount the same `MovieForm` the **Add
  * context** ones do, at a different URL, because that is the whole claim.
@@ -2154,7 +2159,7 @@ describe('MovieForm — the Edit context', () => {
       // — there is no snackbar yet, so the form still standing with the
       // correction still in it is the whole of what can be said.
       await waitFor(() => expect(saveChanges().disabled).toBe(false));
-      expect(pathname()).toBe('/add');
+      expect(pathname()).toBe('/edit');
       expect(titleField().value).toBe('The Lantern Keeper (restored)');
     });
 
@@ -2263,7 +2268,7 @@ describe('MovieForm — the Edit context', () => {
 
 // --- 13 — Bulk import, Phase 5: the Import context (issue #130) ---------------
 //
-// The third of the form's contexts. `/add?problem=<id>` is where the **Review
+// The third of the form's contexts. `/edit?problem=<id>` is where the **Review
 // step**'s _Resolve_ lands: the same `MovieForm`, prefilled from the **Problem
 // detail** — the **Sheet row**'s fields, and every file the **Source folder**
 // holds as a **Found file** in its slot — under the accent banner "Resolving
@@ -2373,7 +2378,7 @@ describe('MovieForm — the Import context', () => {
           initialEntries={[
             '/settings',
             '/sync',
-            `/add?problem=${encodeURIComponent(id)}`,
+            `/edit?problem=${encodeURIComponent(id)}`,
           ]}
           initialIndex={2}
         >
@@ -2460,14 +2465,10 @@ describe('MovieForm — the Import context', () => {
       ).toBeDefined();
     });
 
-    it('draws the banner only when resolving — not in the Add or the Edit context', async () => {
+    it('draws the banner only when resolving, not on an edit', async () => {
       const resolving = await renderResolve();
       expect(banner()).not.toBeNull();
       resolving.unmount();
-
-      const adding = await renderForm();
-      expect(screen.queryByText(/resolving import/i)).toBeNull();
-      adding.unmount();
 
       await renderEdit();
       expect(screen.queryByText(/resolving import/i)).toBeNull();
@@ -2729,7 +2730,6 @@ describe('MovieForm — the Import context', () => {
       expect(String(resolveRequests()[0][0])).toBe(
         '/api/sync/problems/p1/resolve'
       );
-      expect(saveRequests()).toEqual([]);
       expect(patchRequests()).toEqual([]);
     });
 
@@ -2837,7 +2837,7 @@ describe('MovieForm — the Import context', () => {
 
       await waitFor(() => expect(resolveRequests()).toHaveLength(1));
       await waitFor(() => expect(saveAndContinue().disabled).toBe(false));
-      expect(pathname()).toBe('/add');
+      expect(pathname()).toBe('/edit');
       expect(titleField().value).toBe('Die Hard');
       expect(foundVideo()).not.toBeNull();
       expect(banner()).not.toBeNull();
@@ -3261,73 +3261,21 @@ describe('MovieForm — the Import context', () => {
     });
   });
 
-  /** What the plain Add context looks like: no banner, the ordinary labels. */
-  function expectPlainAddContext() {
-    expect(screen.queryByText(/resolving import/i)).toBeNull();
-    expect(screen.getByRole('heading', { name: 'Add a movie' })).toBeDefined();
-    expect(save().textContent).toContain('Add to library');
-    expect(cancel().textContent).toContain('Cancel');
-    expect(
-      screen.queryByRole('button', { name: /save & continue/i })
-    ).toBeNull();
-    expect(screen.queryByRole('button', { name: /skip this one/i })).toBeNull();
-  }
-
   describe('the stale link', () => {
-    it('falls back to the plain Add context for a dismissed problem', async () => {
-      answerProblem = () =>
-        Promise.resolve(notFoundResponse('No such problem: p1'));
-      await renderResolve();
+    it.each(['No such problem: p1', 'No import is running'])(
+      'leaves for the review by itself, writing nothing: %s',
+      async (reason) => {
+        answerProblem = () => Promise.resolve(notFoundResponse(reason));
+        await renderResolve();
 
-      // Story 94: a stale link is never a dead page. The problem was looked
-      // for — once — and the form is the ordinary add, empty.
-      expect(problemReads()).toHaveLength(1);
-      expectPlainAddContext();
-      expect(titleField().value).toBe('');
-      expect(videoPicker().type).toBe('file');
-      expect(pathname()).toBe('/add');
-    });
-
-    it('falls back to the plain Add context when there is no run', async () => {
-      answerProblem = () =>
-        Promise.resolve(notFoundResponse('No import is running'));
-      await renderResolve();
-
-      expect(problemReads()).toHaveLength(1);
-      expectPlainAddContext();
-      expect(titleField().value).toBe('');
-      expect(pathname()).toBe('/add');
-    });
-
-    it('saves through POST /api/movies after the fallback, never the resolve route', async () => {
-      answerProblem = () =>
-        Promise.resolve(notFoundResponse('No such problem: p1'));
-      await renderResolve();
-      fireEvent.change(titleField(), { target: { value: 'Ironwood' } });
-      await pickVideo();
-
-      fireEvent.click(save());
-
-      await waitFor(() => expect(saveRequests()).toHaveLength(1));
-      expect(resolveRequests()).toEqual([]);
-    });
-
-    it('follows the app’s own Back rule after the fallback', async () => {
-      answerProblem = () =>
-        Promise.resolve(notFoundResponse('No such problem: p1'));
-      await renderResolve();
-
-      fireEvent.click(backPill());
-
-      // Amended by 20 — Back navigation, Phase 5 (issue #175): this used to
-      // read "not /import", because the fallback stepped while the Import
-      // context pushed. Both step now, so the distinction the name drew is
-      // gone — what is left to assert is that the fallback is still a step
-      // rather than a landing pushed on top of the screen behind it.
-      expect(pathname()).toBe('/sync');
-      expect(navigationType()).toBe('POP');
-      expect(dismissRequests()).toEqual([]);
-    });
+        // A stale link is never a dead page, and there is no add to fall back
+        // on: the problem was looked for, once, and the review is drawn.
+        await waitFor(() => expect(pathname()).toBe('/sync'));
+        expect(problemReads()).toHaveLength(1);
+        expect(resolveRequests()).toEqual([]);
+        expect(dismissRequests()).toEqual([]);
+      }
+    );
   });
 
   describe('Resolve on a problem already gone', () => {
@@ -3360,34 +3308,12 @@ describe('MovieForm — the Import context', () => {
     });
   });
 
-  describe('/add without ?problem=', () => {
-    it('is unchanged: reads no problem, draws no banner, wears the ordinary labels', async () => {
-      await renderForm();
-
-      expect(problemReads()).toEqual([]);
-      expectPlainAddContext();
-      expect(titleField().value).toBe('');
-      expect(videoPicker().type).toBe('file');
-    });
-
-    it('still saves through POST /api/movies', async () => {
-      await renderForm();
-      fireEvent.change(titleField(), { target: { value: 'Ironwood' } });
-      await pickVideo();
-
-      fireEvent.click(save());
-
-      await waitFor(() => expect(saveRequests()).toHaveLength(1));
-      expect(resolveRequests()).toEqual([]);
-    });
-  });
-
   /**
    * 13 — Bulk import, Phase 6: "Resolve — the soft kind" (issue #132).
    *
    * A `missing-meta` row is the one kind already in the library: the run
    * imported it and filed it because its row left it in no genre. Its
-   * _Resolve_ therefore opens the **Edit job** — `/add?movie=<id>&problem=<pid>`,
+   * _Resolve_ therefore opens the **Edit job** — `/edit?movie=<id>&problem=<pid>`,
    * the record read back into the fields — under the import banner, with
    * _Save & continue_ and _Skip this one_. Save is the Edit job's own
    * `PATCH /api/movies/:id`, followed by the dismiss and the review; the film
@@ -3457,7 +3383,7 @@ describe('MovieForm — the Import context', () => {
             initialEntries={[
               '/settings',
               '/sync',
-              `/add?movie=${encodeURIComponent(movieId)}&problem=${encodeURIComponent(problemId)}`,
+              `/edit?movie=${encodeURIComponent(movieId)}&problem=${encodeURIComponent(problemId)}`,
             ]}
             initialIndex={2}
           >
@@ -3643,7 +3569,7 @@ describe('MovieForm — the Import context', () => {
         // a dismiss ahead of a refused save would drop a row nothing fixed.
         await waitFor(() => expect(patchRequests()).toHaveLength(1));
         expect(dismissRequests()).toEqual([]);
-        expect(pathname()).toBe('/add');
+        expect(pathname()).toBe('/edit');
 
         settle(okResponse(UNFILED));
 
@@ -3677,7 +3603,7 @@ describe('MovieForm — the Import context', () => {
         // Every exit from the import context lands on the review, and this
         // one only once the review has one row fewer to show.
         await waitFor(() => expect(dismissRequests()).toHaveLength(1));
-        expect(pathname()).toBe('/add');
+        expect(pathname()).toBe('/edit');
 
         settle(noContentResponse());
 
@@ -3731,7 +3657,7 @@ describe('MovieForm — the Import context', () => {
         await waitFor(() => expect(patchRequests()).toHaveLength(1));
         await waitFor(() => expect(saveAndContinue().disabled).toBe(false));
         expect(dismissRequests()).toEqual([]);
-        expect(pathname()).toBe('/add');
+        expect(pathname()).toBe('/edit');
         expect(lanternBanner()).not.toBeNull();
         expect(picked('Drama')).toBe('true');
         expect(titleField().value).toBe('The Lantern Keeper');
@@ -3783,7 +3709,7 @@ describe('MovieForm — the Import context', () => {
         expect(titleField().value).toBe('The Lantern Keeper');
         expect(directorField().value).toBe('Ana Sørensen');
         expect(screen.getByText('lantern.mp4')).toBeDefined();
-        expect(pathname()).toBe('/add');
+        expect(pathname()).toBe('/edit');
       });
 
       it('falls back the same way when there is no run at all', async () => {
@@ -3833,7 +3759,7 @@ describe('MovieForm — the Import context', () => {
       });
     });
 
-    describe('/add?movie= without ?problem=', () => {
+    describe('/edit?movie= without ?problem=', () => {
       it('is unchanged: reads no problem, draws no banner, wears Save changes and Cancel', async () => {
         await renderEdit();
 
@@ -3913,23 +3839,9 @@ describe('MovieForm — the landing, and leaving an edit', () => {
     return view;
   }
 
-  /**
-   * The form on its very first render — deep-linked, with every read still in
-   * flight and nothing settled behind it.
-   *
-   * This is the state the landing has to be right in: `editing` and
-   * `resolving` are both `null` here and will stay `null`, so a landing read
-   * off either of them can only be the add's.
-   */
-  function renderUnread(entry: string) {
-    answerPool = () => new Promise<Response>(() => undefined);
-    answerMovie = () => new Promise<Response>(() => undefined);
-    return mountAt([entry]);
-  }
-
   it('steps onto the movie’s page when Save changes lands', async () => {
     answerSave = () => Promise.resolve(okResponse(STORED));
-    await renderAt(['/movie/a1', '/add?movie=a1']);
+    await renderAt(['/movie/a1', '/edit?movie=a1']);
     fireEvent.change(titleField(), {
       target: { value: 'The Lantern Keeper (restored)' },
     });
@@ -3950,82 +3862,43 @@ describe('MovieForm — the landing, and leaving an edit', () => {
     // guard — the landing arrives on the same two controls, and a landing
     // *pushed* here instead of stepped would leave the same duplicate entry
     // _Save changes_ used to, with nothing else in this file noticing.
-    const { unmount } = await renderAt(['/movie/a1', '/add?movie=a1']);
+    const { unmount } = await renderAt(['/movie/a1', '/edit?movie=a1']);
     fireEvent.click(backPill());
     expect(pathname()).toBe('/movie/a1');
     expect(navigationType()).toBe('POP');
     unmount();
 
-    await renderAt(['/movie/a1', '/add?movie=a1']);
+    await renderAt(['/movie/a1', '/edit?movie=a1']);
     fireEvent.click(cancel());
     expect(pathname()).toBe('/movie/a1');
     expect(navigationType()).toBe('POP');
   });
 
-  it('lands a deep-linked edit on its movie’s page, though its record is gone', async () => {
-    // Since the **Form skeleton** (issue #659) nothing can be pressed while the
-    // record reads, so the guard is the other state `editing` stays `null`
-    // in: a record that turned out to be gone. The fields are empty and the
-    // screen wears the Add context's own labels; the URL is the whole of what
-    // the landing can be built from here.
-    answerMovie = () => Promise.resolve(notFoundResponse('Unknown movie: a1'));
-    await renderAt(['/add?movie=a1']);
+  it.each([
+    ['an edit', '/edit?movie=a1', '/movie/a1'],
+    ['a series edit', '/edit?series=harbor', '/series/harbor'],
+    ['a Resolve', '/edit?problem=p1', '/sync'],
+    ['a Series Resolve', '/edit?kind=series&problem=p5', '/sync'],
+  ])(
+    'steps to the Landing of %s whose record is gone',
+    async (_job, at, to) => {
+      answerMovie = () => Promise.resolve(notFoundResponse('Not here'));
+      answerProblem = answerMovie;
+      await renderAt([at]);
 
-    expect(titleField().value).toBe('');
-    fireEvent.click(backPill());
+      await waitFor(() => expect(pathname()).toBe(to));
+    }
+  );
 
-    expect(pathname()).toBe('/movie/a1');
-    // Pushed rather than stepped, as every **Landing** is: the page it lands on
-    // has history behind it, so its own Back is not a dead button in turn.
-    expect(navigationType()).toBe('PUSH');
-  });
+  it.each(['/edit', '/edit?kind=series'])(
+    'steps from %s, which names no job, to Settings',
+    async (at) => {
+      await renderAt([at]);
 
-  it('lands a deep-linked add on Settings', () => {
-    renderUnread('/add');
-
-    fireEvent.click(backPill());
-
-    // Where the ＋ is — the Library group's first row — rather than the
-    // library, which is where _Add to library_ goes and is a different
-    // journey's end.
-    expect(pathname()).toBe('/settings');
-    expect(navigationType()).toBe('PUSH');
-  });
-
-  it('lands a deep-linked Resolve on the Review step, though its problem is gone', async () => {
-    // The third arm of the same mapping, and — since 20 — Back navigation,
-    // Phase 5 (issue #175) took the last three pushes out of the Import
-    // context — the *only* way the form reaches `/import` without a history
-    // step. Green from the day it was written: the landing was #174's, and
-    // this press has always gone through it because `resolving` is still
-    // `null` here, now because the problem is gone (the **Form skeleton**
-    // leaves nothing to press while it reads). It stays as the guard on the
-    // deep-linked case, where there is no review entry to step onto and the
-    // URL is all there is to read.
-    answerMovie = () =>
-      Promise.resolve(notFoundResponse('No such problem: p1'));
-    await renderAt(['/add?problem=p1']);
-
-    fireEvent.click(backPill());
-
-    expect(pathname()).toBe('/sync');
-    expect(navigationType()).toBe('PUSH');
-  });
-
-  it('keeps Add to library a push onto a fresh browse home', async () => {
-    // The **Fresh home**, untouched and the only push the form has left: a new
-    // entry at the top of an unfiltered library, where the film just added is
-    // on its shelf. A step here would land on whatever screen the maintainer
-    // came from, which is the one thing this button is not.
-    await renderAt(['/settings', '/add']);
-    fireEvent.change(titleField(), { target: { value: 'Rear Window' } });
-    await pickVideo();
-
-    fireEvent.click(save());
-
-    await waitFor(() => expect(pathname()).toBe('/'));
-    expect(navigationType()).toBe('PUSH');
-  });
+      await waitFor(() => expect(pathname()).toBe('/settings'));
+      expect(saveRequests()).toEqual([]);
+    }
+  );
 });
 
 // --- 29 — Add a series, Phase 2 (issue #262): the Kind tabs ---------------------
@@ -4336,15 +4209,20 @@ describe('MovieForm — the Kind tabs', () => {
   });
 
   describe('the save gate on Series', () => {
+    const addToLibrary = () =>
+      screen.getByRole('button', {
+        name: /add to library/i,
+      }) as HTMLButtonElement;
+
     it('keeps Save closed on Series, with a title and the movie’s video held', async () => {
       await renderAt('/add');
       fireEvent.change(titleField(), { target: { value: 'Rear Window' } });
       await pickVideo();
-      expect(save().disabled).toBe(false);
+      expect(addToLibrary().disabled).toBe(false);
 
       press('Series');
 
-      expect(save().disabled).toBe(true);
+      expect(addToLibrary().disabled).toBe(true);
     });
   });
 
@@ -4410,14 +4288,11 @@ describe('MovieForm — a series saved with its episodes', () => {
   const episodeVideo = (name: string) =>
     new File(['video bytes'], name, { type: 'video/x-matroska' });
 
-  /** The series form at `/add?kind=series`, with Settings behind it, settled. */
-  async function renderSeries() {
+  /** The series form at `/edit?kind=series`, with Settings behind it, settled. */
+  async function renderSeries(at = '/edit?kind=series&problem=bare') {
     const view = render(
       <SyncAround>
-        <MemoryRouter
-          initialEntries={['/settings', '/add?kind=series']}
-          initialIndex={1}
-        >
+        <MemoryRouter initialEntries={['/sync', at]} initialIndex={1}>
           <ThemeProvider theme={theme}>
             <MovieForm />
             <LocationProbe />
@@ -4475,10 +4350,11 @@ describe('MovieForm — a series saved with its episodes', () => {
   const seriesSaves = () =>
     fetchMock.mock.calls.filter(
       ([input, init]) =>
-        String(input).includes('/api/series') && init?.method === 'POST'
+        String(input).endsWith('/resolve') && init?.method === 'POST'
     );
 
   beforeEach(() => {
+    answerProblem = () => Promise.resolve(okResponse(bareProblem('unplaced')));
     answerSave = () => Promise.resolve(createdResponse(SERIES_CREATED));
   });
 
@@ -4594,7 +4470,6 @@ describe('MovieForm — a series saved with its episodes', () => {
 
       const body = seriesSaves()[0][1]?.body as FormData;
       expect([...body.keys()]).toEqual([
-        'mode',
         'title',
         'year',
         'creator',
@@ -4625,7 +4500,7 @@ describe('MovieForm — a series saved with its episodes', () => {
       ).toBe(false);
     });
 
-    it('locks at once and takes no second press while the add is in flight', async () => {
+    it('locks at once and takes no second press while the save is in flight', async () => {
       let settle: (response: Response) => void = () => undefined;
       answerSave = () =>
         new Promise<Response>((resolve) => {
@@ -4636,25 +4511,24 @@ describe('MovieForm — a series saved with its episodes', () => {
 
       fireEvent.click(save());
 
-      // Locked at once. Its _Adding…_ on the **Loader timing** is
+      // Locked at once. Its _Saving…_ on the **Loader timing** is
       // `MovieForm.busySave`'s, on fake timers.
       expect(save().disabled).toBe(true);
       fireEvent.click(save());
       expect(seriesSaves()).toHaveLength(1);
 
       settle(createdResponse(SERIES_CREATED));
-      await waitFor(() => expect(pathname()).toBe('/'));
+      await waitFor(() => expect(pathname()).toBe('/sync'));
     });
 
-    it('lands on the Series tab with a push', async () => {
+    it('lands back on the review with a step', async () => {
       await renderSeries();
       await pickEpisodes();
 
       fireEvent.click(save());
 
-      await waitFor(() => expect(pathname()).toBe('/'));
-      expect(new URLSearchParams(search() ?? '').get('tab')).toBe('series');
-      expect(navigationType()).toBe('PUSH');
+      await waitFor(() => expect(pathname()).toBe('/sync'));
+      expect(navigationType()).toBe('POP');
     });
 
     it('keeps every field and row on a refused save, and offers Save again', async () => {
@@ -4674,7 +4548,7 @@ describe('MovieForm — a series saved with its episodes', () => {
       await waitFor(() => expect(seriesSaves()).toHaveLength(1));
       await waitFor(() => expect(save().disabled).toBe(false));
 
-      expect(pathname()).toBe('/add');
+      expect(pathname()).toBe('/edit');
       expect(seriesTitle().value).toBe('Harbor & Vine');
       expect(yearField().value).toBe('2019–2023');
       expect(castField().value).toBe('Ana Vega');
@@ -4689,7 +4563,7 @@ describe('MovieForm — a series saved with its episodes', () => {
 
   describe('a switch of kind', () => {
     it('keeps the episode rows across a switch to Movie and back', async () => {
-      await renderSeries();
+      await renderSeries('/add?kind=series');
       await pickEpisodes();
 
       pressKind('Movie');
@@ -4843,7 +4717,7 @@ describe('MovieForm — no TMDB placeholder on Your rating', () => {
     render(
       <DisplayPreferenceContext.Provider value={preference}>
         <SyncAround>
-          <MemoryRouter initialEntries={[`/add?movie=${STORED.id}`]}>
+          <MemoryRouter initialEntries={[`/edit?movie=${STORED.id}`]}>
             <ThemeProvider theme={theme}>
               <MovieForm />
             </ThemeProvider>

@@ -32,12 +32,21 @@ import { createLayoutFill } from '../import-export/createLayoutFill/createLayout
 import { createSqliteStorage, type LibraryStorage } from '../library';
 import { createMedia } from '../media/createMedia/createMedia';
 import { unfittedArt } from '../test-support/unfittedArt/unfittedArt';
+import { createSync } from '../sync/createSync/createSync';
 import { createPlayback } from '../playback/createPlayback/createPlayback';
 import type {
   PlaybackComponent,
   PlaybackProcess,
 } from '../playback/ffmpegComponent/ffmpegComponent';
 import type { MediaProbe } from '../playback/probe/probe';
+import {
+  copiedShow,
+  type Library,
+} from '../test-support/copiedTitle/copiedTitle';
+import {
+  filedToResolve,
+  postResolve,
+} from '../test-support/filedToResolve/filedToResolve';
 import { fixedSlot } from '../test-support/fixedSlot/fixedSlot';
 import { closeTracked, track } from '../test-support/freshStorage/freshStorage';
 import { idleLayoutFill } from '../test-support/idleLayoutFill/idleLayoutFill';
@@ -45,7 +54,6 @@ import { idleFrameFill } from '../test-support/idleFrameFill/idleFrameFill';
 import { idleClipSweep } from '../test-support/idleClipSweep/idleClipSweep';
 import { idleRelocate } from '../test-support/idleRelocate/idleRelocate';
 import { idleLibrarySheet } from '../test-support/idleLibrarySheet/idleLibrarySheet';
-import { idleSync } from '../test-support/idleSync/idleSync';
 import { offlineTmdb } from '../test-support/offlineTmdb/offlineTmdb';
 import { sandboxRoot } from '../test-support/sandboxRoot/sandboxRoot';
 import type { Episode, EpisodeRead, Series } from '@/types';
@@ -101,6 +109,7 @@ function fakeComponent(prober: Prober): PlaybackComponent {
 /** A fresh library behind a listening API, over a component (or none). */
 function freshApi(prober: Prober | 'none'): {
   storage: LibraryStorage;
+  media: string;
   db: SqliteDatabase;
   baseUrl: string;
 } {
@@ -118,6 +127,26 @@ function freshApi(prober: Prober | 'none'): {
     () => null
   );
 
+  const importer = createImporter({
+    storage,
+    media: mediaDomain,
+    playback,
+    librarySheet: idleLibrarySheet(),
+    layoutFill: idleLayoutFill(),
+    frameFill: idleFrameFill(),
+  });
+  const enrichment = createEnrichment({
+    storage,
+    client: offlineTmdb(),
+    media: mediaDomain,
+    playback,
+    layoutFill: createLayoutFill({
+      storage,
+      media: mediaDomain,
+      librarySheet: idleLibrarySheet(),
+    }),
+  });
+  filedToResolve(storage, 'unplaced');
   const app = express();
   app.use(
     '/api',
@@ -126,25 +155,8 @@ function freshApi(prober: Prober | 'none'): {
       media,
       playback,
       mediaDomain,
-      createImporter({
-        storage,
-        media: mediaDomain,
-        playback,
-        librarySheet: idleLibrarySheet(),
-        layoutFill: idleLayoutFill(),
-        frameFill: idleFrameFill(),
-      }),
-      createEnrichment({
-        storage,
-        client: offlineTmdb(),
-        media: mediaDomain,
-        playback,
-        layoutFill: createLayoutFill({
-          storage,
-          media: mediaDomain,
-          librarySheet: idleLibrarySheet(),
-        }),
-      }),
+      importer,
+      enrichment,
       createLayoutFill({
         storage,
         media: mediaDomain,
@@ -153,14 +165,14 @@ function freshApi(prober: Prober | 'none'): {
       idleFrameFill(),
       idleRelocate(),
       idleClipSweep(),
-      idleSync()
+      createSync({ storage, importer, enrichment })
     )
   );
   const server = app.listen(0);
   servers.push(server);
 
   const { port } = server.address() as AddressInfo;
-  return { storage, db, baseUrl: `http://127.0.0.1:${port}` };
+  return { storage, media, db, baseUrl: `http://127.0.0.1:${port}` };
 }
 
 /** An MP4 that reports its own length, so a runtime derives with no component. */
@@ -211,15 +223,42 @@ const SERIES_FIELDS: Part[] = [
   ['rating', ''],
 ];
 
-/** _Harbor and Vine_, added through the form's route: `S01E01` and `S01E02`. */
-async function addHarbor(baseUrl: string): Promise<Series> {
-  const response = await send('POST', `${baseUrl}/api/series`, [
-    ...SERIES_FIELDS,
-    ['episode', JSON.stringify({ season: 1, number: 1, title: 'Pilot' })],
-    ['episodeVideo', videoPart('S01E01.mp4')],
-    ['episode', JSON.stringify({ season: 1, number: 2, title: 'Low Tide' })],
-    ['episodeVideo', videoPart('S01E02.mp4')],
+/** _Harbor and Vine_, copied in: `S01E01` and `S01E02`. */
+const addHarbor = (library: Library): Promise<Series> =>
+  copiedShow(library, {}, { title: 'Harbor and Vine', year: 2019 }, [
+    { season: 1, number: 1, title: 'Pilot', videoQuality: '1080p' },
+    { season: 1, number: 2, title: 'Low Tide', videoQuality: '720p' },
   ]);
+
+/** The same show from a **Series Resolve**, both videos picked and measured. */
+async function resolvedHarbor(baseUrl: string): Promise<Series> {
+  const body = new FormData();
+  for (const [name, value] of [
+    ...SERIES_FIELDS,
+    [
+      'episode',
+      JSON.stringify({
+        season: 1,
+        number: 1,
+        title: 'Pilot',
+        videoQuality: '1080p',
+      }),
+    ],
+    ['episodeVideo', videoPart('S01E01.mp4')],
+    [
+      'episode',
+      JSON.stringify({
+        season: 1,
+        number: 2,
+        title: 'Low Tide',
+        videoQuality: '720p',
+      }),
+    ],
+    ['episodeVideo', videoPart('S01E02.mp4')],
+  ] as Part[]) {
+    body.append(name, value);
+  }
+  const response = await postResolve(baseUrl, body);
   expect(response.status).toBe(201);
   return (await response.json()) as Series;
 }
@@ -262,11 +301,11 @@ async function episodeOnTheWire(baseUrl: string, id: string): Promise<Episode> {
   return ((await response.json()) as EpisodeRead).episode;
 }
 
-describe('POST /api/series — each episode’s quality is measured', () => {
+describe('a Series Resolve — each episode’s quality is measured', () => {
   it('stores each episode’s rung', async () => {
     const { storage, db, baseUrl } = freshApi('frames');
 
-    const series = await addHarbor(baseUrl);
+    const series = await resolvedHarbor(baseUrl);
 
     const [pilot, lowTide] = storage.listEpisodes(series.id);
     expect(pilot.videoQuality).toBe('1080p');
@@ -277,7 +316,7 @@ describe('POST /api/series — each episode’s quality is measured', () => {
 
   it('hands each episode’s quality over the wire', async () => {
     const { storage, baseUrl } = freshApi('frames');
-    const series = await addHarbor(baseUrl);
+    const series = await resolvedHarbor(baseUrl);
     const [pilot, lowTide] = storage.listEpisodes(series.id);
 
     expect((await episodeOnTheWire(baseUrl, pilot.id)).videoQuality).toBe(
@@ -291,8 +330,8 @@ describe('POST /api/series — each episode’s quality is measured', () => {
 
 describe('PATCH /api/series/:id — a replaced episode video is measured again', () => {
   it('stores the replacement’s rung, and keeps the held episode’s', async () => {
-    const { storage, db, baseUrl } = freshApi('frames');
-    const series = await addHarbor(baseUrl);
+    const { media, storage, db, baseUrl } = freshApi('frames');
+    const series = await addHarbor({ storage, media });
     const [pilot, lowTide] = storage.listEpisodes(series.id);
 
     const response = await send(
@@ -316,8 +355,8 @@ describe('PATCH /api/series/:id — a replaced episode video is measured again',
   });
 
   it('measures an episode the edit adds', async () => {
-    const { storage, db, baseUrl } = freshApi('frames');
-    const series = await addHarbor(baseUrl);
+    const { media, storage, db, baseUrl } = freshApi('frames');
+    const series = await addHarbor({ storage, media });
     const [pilot, lowTide] = storage.listEpisodes(series.id);
 
     const response = await send(
@@ -349,7 +388,7 @@ describe('a series save nothing could probe', () => {
     async (_name, prober) => {
       const { storage, db, baseUrl } = freshApi(prober);
 
-      const series = await addHarbor(baseUrl);
+      const series = await resolvedHarbor(baseUrl);
 
       const episodes = storage.listEpisodes(series.id);
       expect(episodes).toHaveLength(2);

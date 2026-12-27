@@ -28,19 +28,23 @@ import { createLayoutFill } from '../import-export/createLayoutFill/createLayout
 import { createSqliteStorage, type LibraryStorage } from '../library';
 import { createMedia } from '../media/createMedia/createMedia';
 import { unfittedArt } from '../test-support/unfittedArt/unfittedArt';
+import { createSync } from '../sync/createSync/createSync';
 import { createPlayback } from '../playback/createPlayback/createPlayback';
 import type {
   PlaybackComponent,
   PlaybackProcess,
 } from '../playback/ffmpegComponent/ffmpegComponent';
 import type { MediaProbe } from '../playback/probe/probe';
+import {
+  filedToResolve,
+  postResolve,
+} from '../test-support/filedToResolve/filedToResolve';
 import { fixedSlot } from '../test-support/fixedSlot/fixedSlot';
 import { idleLayoutFill } from '../test-support/idleLayoutFill/idleLayoutFill';
 import { idleFrameFill } from '../test-support/idleFrameFill/idleFrameFill';
 import { idleClipSweep } from '../test-support/idleClipSweep/idleClipSweep';
 import { idleRelocate } from '../test-support/idleRelocate/idleRelocate';
 import { idleLibrarySheet } from '../test-support/idleLibrarySheet/idleLibrarySheet';
-import { idleSync } from '../test-support/idleSync/idleSync';
 import { offlineTmdb } from '../test-support/offlineTmdb/offlineTmdb';
 import { sandboxRoot } from '../test-support/sandboxRoot/sandboxRoot';
 import type { Movie } from '@/types';
@@ -125,6 +129,26 @@ function freshApi(component: PlaybackComponent): {
 
   const playback = createPlayback(media, fixedSlot(component), () => null);
   const mediaDomain = createMedia(media, unfittedArt());
+  const importer = createImporter({
+    storage,
+    media: mediaDomain,
+    playback,
+    librarySheet: idleLibrarySheet(),
+    layoutFill: idleLayoutFill(),
+    frameFill: idleFrameFill(),
+  });
+  const enrichment = createEnrichment({
+    storage,
+    client: offlineTmdb(),
+    media: mediaDomain,
+    playback,
+    layoutFill: createLayoutFill({
+      storage,
+      media: mediaDomain,
+      librarySheet: idleLibrarySheet(),
+    }),
+  });
+  filedToResolve(storage, 'no-video');
   const app = express();
   app.use(
     '/api',
@@ -133,25 +157,8 @@ function freshApi(component: PlaybackComponent): {
       media,
       playback,
       mediaDomain,
-      createImporter({
-        storage,
-        media: mediaDomain,
-        playback,
-        librarySheet: idleLibrarySheet(),
-        layoutFill: idleLayoutFill(),
-        frameFill: idleFrameFill(),
-      }),
-      createEnrichment({
-        storage,
-        client: offlineTmdb(),
-        media: mediaDomain,
-        playback,
-        layoutFill: createLayoutFill({
-          storage,
-          media: mediaDomain,
-          librarySheet: idleLibrarySheet(),
-        }),
-      }),
+      importer,
+      enrichment,
       createLayoutFill({
         storage,
         media: mediaDomain,
@@ -160,7 +167,7 @@ function freshApi(component: PlaybackComponent): {
       idleFrameFill(),
       idleRelocate(),
       idleClipSweep(),
-      idleSync()
+      createSync({ storage, importer, enrichment })
     )
   );
   const server = app.listen(0);
@@ -183,17 +190,13 @@ const KEEPER: Part[] = [
   ['year', '2019'],
 ];
 
-/** The movie the form's copy-mode add stored, having asserted its 201. */
+/** The movie a film Resolve stored, having asserted its 201. */
 async function added(baseUrl: string, video: File): Promise<Movie> {
   const body = new FormData();
-  body.append('mode', 'copy');
   for (const [name, value] of [...KEEPER, ['video', video] as Part]) {
     body.append(name, value);
   }
-  const response = await fetch(`${baseUrl}/api/movies`, {
-    method: 'POST',
-    body,
-  });
+  const response = await postResolve(baseUrl, body);
   expect(response.status).toBe(201);
   return (await response.json()) as Movie;
 }
@@ -227,7 +230,7 @@ async function edited(
   return (await response.json()) as Movie;
 }
 
-describe('POST /api/movies — the quality, measured', () => {
+describe('a film Resolve — the quality, measured', () => {
   it('stores the film’s rung and answers it as videoQuality', async () => {
     const { storage, baseUrl } = freshApi(changingComponent(mkvOf(1920, 800)));
 
