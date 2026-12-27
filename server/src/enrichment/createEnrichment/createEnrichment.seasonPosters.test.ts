@@ -44,7 +44,7 @@ import {
 } from '../../test-support/fakeTmdb/fakeTmdb';
 import type { TmdbSeason } from '../tmdbClient/tmdbClient';
 import { createEnrichment } from './createEnrichment';
-import { createLayoutFill } from '../../import-export/createLayoutFill/createLayoutFill';
+import { createLayoutFill } from '../../import-backup/createLayoutFill/createLayoutFill';
 import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrarySheet';
 import { framelessPlayback } from '../../test-support/framelessPlayback/framelessPlayback';
 

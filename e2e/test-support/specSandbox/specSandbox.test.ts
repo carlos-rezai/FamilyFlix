@@ -32,7 +32,7 @@ const fixtures = join(
   repoRoot,
   'server',
   'src',
-  'import-export',
+  'import-backup',
   'createImporter'
 );
 const movieFixture = join(fixtures, 'fixture', 'root');

@@ -55,8 +55,8 @@ import {
   createImporter,
   type Importer,
   type ReviewOutcome,
-} from '../../import-export/createImporter/createImporter';
-import { sheetHashOf } from '../../import-export/sheetHashOf/sheetHashOf';
+} from '../../import-backup/createImporter/createImporter';
+import { sheetHashOf } from '../../import-backup/sheetHashOf/sheetHashOf';
 import type { LibraryStorage } from '../../library';
 import { createMedia, type Media } from '../../media/createMedia/createMedia';
 import { createPlayback } from '../../playback/createPlayback/createPlayback';

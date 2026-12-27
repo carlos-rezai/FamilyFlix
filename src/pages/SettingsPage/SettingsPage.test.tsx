@@ -165,7 +165,7 @@ describe('SettingsPage', () => {
     expect(screen.getByText('Codecs')).toBeDefined();
     expect(importRow()).toBeDefined();
     expect(
-      screen.getByRole('button', { name: /export to csv/i })
+      screen.getByRole('button', { name: /back up library/i })
     ).toBeDefined();
   });
 
@@ -282,7 +282,7 @@ describe('SettingsPage', () => {
     expect(screen.queryByText(/software update/i)).toBeNull();
     expect(screen.queryByText(/up to date/i)).toBeNull();
     expect(screen.queryByRole('button', { name: /update/i })).toBeNull();
-    // Back, Import, Export — and the Preferred subtitle
+    // Back, Import, Backup — and the Preferred subtitle
     // and audio language pills once the settings land (issue #401), and the
     // Codecs row; Network adds Test connection; About adds none; the Linked
     // folders card (issue #921) adds How to arrange your folders and Add

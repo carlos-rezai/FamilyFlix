@@ -11,7 +11,7 @@ import styled, { ThemeProvider } from 'styled-components';
 import { MemoryRouter } from 'react-router-dom';
 
 // Imported through the category barrel, the way every consumer will import it
-// (MovieForm, SettingsPage, ImportFlow, ExportModal) — there is no per-unit
+// (MovieForm, SettingsPage, ImportFlow, BackupModal) — there is no per-unit
 // barrel, so this is the whole public surface.
 import { Button, type ButtonProps } from '@/primitives';
 import { theme } from '@/styles/theme';
@@ -61,9 +61,9 @@ describe('Button — the full spec surface', () => {
 
   it.each(variants)('stays a working button as the %s variant', (variant) => {
     const onClick = vi.fn();
-    renderButton({ label: 'Export', variant, onClick });
+    renderButton({ label: 'Backup', variant, onClick });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Export' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Backup' }));
 
     expect(onClick).toHaveBeenCalledTimes(1);
   });
@@ -278,7 +278,7 @@ describe('Button — hover, press and keyboard focus', () => {
 
   it.each(cases)('%s at %s hovers as prim.Button draws it', (variant, size) => {
     const button = face(
-      <Button label="Export" variant={variant} size={size} />
+      <Button label="Backup" variant={variant} size={size} />
     );
     const hover = resolvedStyle(button, HOVER);
 
@@ -293,7 +293,7 @@ describe('Button — hover, press and keyboard focus', () => {
     '%s at %s presses as prim.Button draws it, at scale(.98)',
     (variant, size) => {
       const press = resolvedStyle(
-        face(<Button label="Export" variant={variant} size={size} />),
+        face(<Button label="Backup" variant={variant} size={size} />),
         PRESS
       );
 
@@ -308,7 +308,7 @@ describe('Button — hover, press and keyboard focus', () => {
     '%s at %s presses faster than its hover eases in',
     (variant, size) => {
       const button = face(
-        <Button label="Export" variant={variant} size={size} />
+        <Button label="Backup" variant={variant} size={size} />
       );
 
       const press = ms(resolvedStyle(button, PRESS)['transition-duration']);
@@ -345,7 +345,7 @@ describe('Button — hover, press and keyboard focus', () => {
     '%s at %s draws the accent Focus ring under Tab, as a shadow that follows its corners',
     (variant, size) => {
       const focus = resolvedStyle(
-        face(<Button label="Export" variant={variant} size={size} />),
+        face(<Button label="Backup" variant={variant} size={size} />),
         KEYBOARD
       );
 
@@ -355,7 +355,7 @@ describe('Button — hover, press and keyboard focus', () => {
   );
 
   it('draws no ring for a click: nothing styles plain :focus', () => {
-    const button = face(<Button label="Export" />);
+    const button = face(<Button label="Backup" />);
 
     expect(resolvedStyle(button, { focus: true })).toEqual(
       resolvedStyle(button)
@@ -447,9 +447,9 @@ describe('Button: busy', () => {
     )(
       'keeps the %s face while %s, not the grey disabled face, under a progress cursor',
       (variant, busy) => {
-        const idle = drawn(<Button label="Export" variant={variant} />);
+        const idle = drawn(<Button label="Backup" variant={variant} />);
         const locked = drawn(
-          <Button label="Export" variant={variant} busy={busy} />
+          <Button label="Backup" variant={variant} busy={busy} />
         );
 
         for (const property of chrome) {

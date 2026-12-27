@@ -4,7 +4,7 @@
 //
 // The **Meta folder** is `_meta/` and the **Old Meta folder** `Meta/`. At a
 // **Library folder**'s root the walk passes either in silence and never
-// offers either as a title, and a folder holding either is an **Export
+// offers either as a title, and a folder holding either is a **Backup
 // folder**, passed in silence too. Its `sheet` comes from `_meta/` when that
 // holds one, else from `Meta/`, the `.csv` before the `.xlsx` in each, and is
 // `null` when neither holds a sheet. Against a real tree under `sandboxRoot`.
@@ -41,11 +41,11 @@ describe('walkLibraryFolder: either Meta folder passes in silence', () => {
     ['Meta/', 'Meta/familyflix-library.csv'],
     ['Meta/ holding a video', 'Meta/stray.mkv'],
     [
-      'an Export folder holding _meta/',
+      'a Backup folder holding _meta/',
       'FamilyFlix Export 2026-11-23/_meta/familyflix-library.csv',
     ],
     [
-      'an Export folder holding Meta/',
+      'a Backup folder holding Meta/',
       'FamilyFlix Export 2026-11-08/Meta/familyflix-library.csv',
     ],
   ])('passes %s in silence, never a title', async (_label, file) => {
@@ -57,7 +57,7 @@ describe('walkLibraryFolder: either Meta folder passes in silence', () => {
     expect(walk.warnings).toEqual([]);
   });
 
-  it('passes an Export folder holding _meta/ and its title folders in silence', async () => {
+  it('passes a Backup folder holding _meta/ and its title folders in silence', async () => {
     const root = libraryWith([
       FILM,
       'FamilyFlix Export 2026-11-23/_meta/familyflix-library.csv',

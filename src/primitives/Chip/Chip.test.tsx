@@ -3,7 +3,7 @@ import { cleanup, render, screen, fireEvent } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { ThemeProvider } from 'styled-components';
 
-// Through the category barrel — the import path MovieForm, ExportModal and the
+// Through the category barrel — the import path MovieForm, BackupModal and the
 // movie detail page's genre tags will all use.
 import { Chip, type ChipProps } from '@/primitives';
 import { theme } from '@/styles/theme';

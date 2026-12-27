@@ -35,14 +35,14 @@ import { createEnrichment } from '../../enrichment/createEnrichment/createEnrich
 import {
   createImporter,
   type Importer,
-} from '../../import-export/createImporter/createImporter';
+} from '../../import-backup/createImporter/createImporter';
 import {
   createLibrarySheet,
   LIBRARY_SHEET,
   type LibrarySheet,
-} from '../../import-export/createLibrarySheet/createLibrarySheet';
+} from '../../import-backup/createLibrarySheet/createLibrarySheet';
 import { createSqliteStorage, type LibraryStorage } from '../../library';
-import { sheetHashOf } from '../../import-export/sheetHashOf/sheetHashOf';
+import { sheetHashOf } from '../../import-backup/sheetHashOf/sheetHashOf';
 import { createMedia, type Media } from '../../media/createMedia/createMedia';
 import { createPlayback } from '../../playback/createPlayback/createPlayback';
 import { orderedShutdown } from '../../shell/orderedShutdown/orderedShutdown';

@@ -258,7 +258,7 @@ function cardFor(title: string) {
 /**
  * Whichever Back is on screen — one route renders at a time, so there is only
  * ever one. Named exactly: the Library rows carry their own descriptions, and
- * "…spreadsheet backup." answers to /back/i.
+ * "Back up library" answers to /back/i.
  */
 async function pressBack() {
   fireEvent.click(await screen.findByRole('button', { name: 'Back' }));

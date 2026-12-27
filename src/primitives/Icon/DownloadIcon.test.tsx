@@ -6,7 +6,7 @@ import { DownloadIcon } from '@/primitives';
 /**
  * 14 — Export, Phase 1: "the tracer bullet" (issue #137).
  *
- * The download glyph in the **Export dialog**'s accent tile — the prototype's
+ * The download glyph in the **Backup dialog**'s accent tile — the prototype's
  * path at stroke 1.9 in `currentColor`, from `feat.ExportModal.dc.html`. It
  * renders through `IconBase` like the other icons: the 24×24 frame at the size
  * it is given, decorative unless titled.

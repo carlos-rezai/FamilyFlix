@@ -34,7 +34,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createSync } from '../sync/createSync/createSync';
 import { createApiRouter } from '.';
 import { createEnrichment } from '../enrichment/createEnrichment/createEnrichment';
-import { createImporter } from '../import-export/createImporter/createImporter';
+import { createImporter } from '../import-backup/createImporter/createImporter';
 import { createSqliteStorage, type LibraryStorage } from '../library';
 import { createMedia } from '../media/createMedia/createMedia';
 import { unfittedArt } from '../test-support/unfittedArt/unfittedArt';
@@ -51,7 +51,7 @@ import { idleRelocate } from '../test-support/idleRelocate/idleRelocate';
 import { idleLibrarySheet } from '../test-support/idleLibrarySheet/idleLibrarySheet';
 import { syncToEnd } from '../test-support/syncToEnd/syncToEnd';
 import type { ImportProblem, CurrentSync, Series } from '@/types';
-import { createLayoutFill } from '../import-export/createLayoutFill/createLayoutFill';
+import { createLayoutFill } from '../import-backup/createLayoutFill/createLayoutFill';
 
 const storages: LibraryStorage[] = [];
 const servers: Server[] = [];

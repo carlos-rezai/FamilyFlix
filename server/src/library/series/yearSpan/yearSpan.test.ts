@@ -10,7 +10,7 @@
 // left exactly as they are, and still pass through it.
 //
 // 31 — Export options refactor (issue 283): `spellYearSpan`, its writer, beside
-// it on `spellEpisodeTag`'s precedent — `exportRows`' private `yearRange`
+// it on `spellEpisodeTag`'s precedent — `backupRows`' private `yearRange`
 // moved here — and the round trip: every spelling reads back as its span.
 
 import { describe, expect, it } from 'vitest';

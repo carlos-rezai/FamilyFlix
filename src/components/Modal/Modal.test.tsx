@@ -18,7 +18,7 @@ import {
  * Escape, the scrim), where focus lands on open, that Tab is held inside, and
  * where focus goes back to on close.
  *
- * The specimen is the prototype's own: the Export dialog's heading, the one
+ * The specimen is the prototype's own: the Backup dialog's heading, the one
  * `mol.Modal.dc.html` draws.
  */
 interface RenderModalOptions {
@@ -41,7 +41,7 @@ function renderModal({
       <div data-testid="parent">
         <Modal
           open={open}
-          title="Export library"
+          title="Back up library"
           subtitle={subtitle}
           icon={icon}
           onClose={onClose}
@@ -53,7 +53,7 @@ function renderModal({
   );
 }
 
-const dialog = () => screen.getByRole('dialog', { name: 'Export library' });
+const dialog = () => screen.getByRole('dialog', { name: 'Back up library' });
 
 /** The scrim is whatever the card sits directly on — reached through the DOM, not a class. */
 const scrim = () => dialog().parentElement as HTMLElement;
@@ -69,7 +69,7 @@ const press = (key: string, init: { shiftKey?: boolean } = {}) =>
  */
 function drawnBeforeTitle(): string[] {
   const card = dialog();
-  const title = within(card).getByRole('heading', { name: 'Export library' });
+  const title = within(card).getByRole('heading', { name: 'Back up library' });
 
   return Array.from(card.querySelectorAll('*'))
     .filter((element) => {
@@ -88,7 +88,7 @@ describe('Modal — mounting', () => {
     renderModal({ open: false });
 
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.queryByText('Export library')).toBeNull();
+    expect(screen.queryByText('Back up library')).toBeNull();
     expect(screen.queryByText('Every movie, as one sheet.')).toBeNull();
   });
 
@@ -107,7 +107,7 @@ describe('Modal — mounting', () => {
 
     const card = dialog();
     expect(
-      within(card).getByRole('heading', { name: 'Export library' })
+      within(card).getByRole('heading', { name: 'Back up library' })
     ).toBeTruthy();
     expect(
       within(card).getByText('Save your whole collection as a spreadsheet.')
@@ -124,7 +124,9 @@ describe('Modal — the ARIA dialog pattern', () => {
     // dialog *by* its title. The other half is that it says it is modal — a
     // screen reader treats what is behind the scrim as gone.
     const card = dialog();
-    const title = within(card).getByRole('heading', { name: 'Export library' });
+    const title = within(card).getByRole('heading', {
+      name: 'Back up library',
+    });
     expect(card.getAttribute('aria-modal')).toBe('true');
     expect(card.getAttribute('aria-labelledby')).toBe(title.id);
   });
@@ -148,7 +150,9 @@ describe('Modal — the icon tile', () => {
     renderModal({ icon: '⬇' });
 
     // Labelled by the title alone: the exact-name query is the assertion.
-    expect(screen.getByRole('dialog', { name: 'Export library' })).toBeTruthy();
+    expect(
+      screen.getByRole('dialog', { name: 'Back up library' })
+    ).toBeTruthy();
   });
 });
 
@@ -205,7 +209,7 @@ describe('Modal — the three ways out', () => {
 
 /**
  * A body with two buttons, so the card holds three focusables in reading
- * order — the ✕ first, then Export, then Cancel — and both where focus lands
+ * order — the ✕ first, then Backup, then Cancel — and both where focus lands
  * on open and the ends of the Tab ring are unambiguous.
  */
 function renderWithActions() {
@@ -213,7 +217,7 @@ function renderWithActions() {
     children: (
       <>
         <p>Every movie, as one sheet.</p>
-        <button type="button">Export</button>
+        <button type="button">Backup</button>
         <button type="button">Cancel</button>
       </>
     ),
@@ -276,11 +280,11 @@ function Host({ onClose }: { onClose: () => void }) {
   return (
     <ThemeProvider theme={theme}>
       <button type="button" onClick={() => setOpen(true)}>
-        Export library…
+        Back up library…
       </button>
       <Modal
         open={open}
-        title="Export library"
+        title="Back up library"
         subtitle="Save your whole collection as a spreadsheet."
         onClose={() => {
           onClose();
@@ -288,7 +292,7 @@ function Host({ onClose }: { onClose: () => void }) {
         }}
       >
         <p>Every movie, as one sheet.</p>
-        <button type="button">Export</button>
+        <button type="button">Backup</button>
         <button type="button">Cancel</button>
       </Modal>
     </ThemeProvider>
@@ -301,9 +305,9 @@ function renderHosted() {
   return onClose;
 }
 
-const trigger = () => screen.getByRole('button', { name: 'Export library…' });
+const trigger = () => screen.getByRole('button', { name: 'Back up library…' });
 const openDialog = () =>
-  screen.queryByRole('dialog', { name: 'Export library' });
+  screen.queryByRole('dialog', { name: 'Back up library' });
 
 /** Opens it the way a keyboard user does — focus the trigger, then act. */
 function openFromTrigger() {
@@ -386,7 +390,7 @@ describe('Modal — reopening', () => {
 //
 // `bare`: the card is the children — no header, no ✕, no body padding — and
 // `title` becomes the card's `aria-label` instead of the heading it labelled.
-// The **Export dialog**'s done face is the app's one **Bare modal**: it swaps
+// The **Backup dialog**'s done face is the app's one **Bare modal**: it swaps
 // its content inside the same card so the pop-in runs once, and the prototype
 // draws that face with no header at all. Everything else the Modal owns —
 // Escape, the scrim, focus in and back out, Tab held — is unchanged, and so is
@@ -396,7 +400,7 @@ function renderBare({
   onClose = () => undefined,
   children = (
     <>
-      <h2>Export ready</h2>
+      <h2>Backup ready</h2>
       <p>Saved family-library.csv with 3 movies to your computer.</p>
       <button type="button">Done</button>
     </>
@@ -404,14 +408,14 @@ function renderBare({
 }: { onClose?: () => void; children?: ReactNode } = {}) {
   return render(
     <ThemeProvider theme={theme}>
-      <Modal open bare title="Export ready" onClose={onClose}>
+      <Modal open bare title="Backup ready" onClose={onClose}>
         {children}
       </Modal>
     </ThemeProvider>
   );
 }
 
-const bareDialog = () => screen.getByRole('dialog', { name: 'Export ready' });
+const bareDialog = () => screen.getByRole('dialog', { name: 'Backup ready' });
 
 describe('Modal bare — the card is the children', () => {
   it('draws no heading of its own', () => {
@@ -421,7 +425,7 @@ describe('Modal bare — the card is the children', () => {
     // heading drawn above the done face would be the header the prototype
     // does not have.
     expect(within(bareDialog()).queryByRole('heading')).toBeNull();
-    expect(screen.queryByText('Export ready')).toBeNull();
+    expect(screen.queryByText('Backup ready')).toBeNull();
   });
 
   it('draws no ✕', () => {
@@ -438,7 +442,7 @@ describe('Modal bare — the card is the children', () => {
 
     const card = bareDialog();
     expect(
-      within(card).getByRole('heading', { name: 'Export ready' })
+      within(card).getByRole('heading', { name: 'Backup ready' })
     ).toBeTruthy();
     expect(
       within(card).getByText(
@@ -452,7 +456,7 @@ describe('Modal bare — the card is the children', () => {
     renderBare();
 
     const card = bareDialog();
-    expect(card.getAttribute('aria-label')).toBe('Export ready');
+    expect(card.getAttribute('aria-label')).toBe('Backup ready');
     expect(card.getAttribute('aria-labelledby')).toBeNull();
     expect(card.getAttribute('aria-modal')).toBe('true');
   });
@@ -499,28 +503,28 @@ describe('Modal bare — the ways out that remain', () => {
     const onClose = vi.fn();
     renderBare({ onClose });
 
-    fireEvent.click(within(bareDialog()).getByText('Export ready'));
+    fireEvent.click(within(bareDialog()).getByText('Backup ready'));
 
     expect(onClose).not.toHaveBeenCalled();
   });
 });
 
-/** A bare modal as the Export dialog holds it: opened from a row, shut by Done. */
+/** A bare modal as the Backup dialog holds it: opened from a row, shut by Done. */
 function BareHost() {
   const [open, setOpen] = useState(false);
 
   return (
     <ThemeProvider theme={theme}>
       <button type="button" onClick={() => setOpen(true)}>
-        Export to CSV
+        Back up library
       </button>
       <Modal
         open={open}
         bare
-        title="Export ready"
+        title="Backup ready"
         onClose={() => setOpen(false)}
       >
-        <h2>Export ready</h2>
+        <h2>Backup ready</h2>
         <button type="button" onClick={() => setOpen(false)}>
           Done
         </button>
@@ -532,7 +536,7 @@ function BareHost() {
 describe('Modal bare — focus', () => {
   it('moves focus onto the card when it opens', () => {
     render(<BareHost />);
-    const row = screen.getByRole('button', { name: 'Export to CSV' });
+    const row = screen.getByRole('button', { name: 'Back up library' });
     row.focus();
 
     fireEvent.click(row);
@@ -542,7 +546,7 @@ describe('Modal bare — focus', () => {
 
   it('moves focus back to the element that had it, after Done', () => {
     render(<BareHost />);
-    const row = screen.getByRole('button', { name: 'Export to CSV' });
+    const row = screen.getByRole('button', { name: 'Back up library' });
     row.focus();
     fireEvent.click(row);
 
@@ -556,7 +560,7 @@ describe('Modal bare — focus', () => {
 
   it('moves focus back after Escape', () => {
     render(<BareHost />);
-    const row = screen.getByRole('button', { name: 'Export to CSV' });
+    const row = screen.getByRole('button', { name: 'Back up library' });
     row.focus();
     fireEvent.click(row);
 
@@ -586,7 +590,7 @@ describe('Modal — a caller that does not ask for bare', () => {
 
     const card = dialog();
     expect(
-      within(card).getByRole('heading', { name: 'Export library' })
+      within(card).getByRole('heading', { name: 'Back up library' })
     ).toBeTruthy();
     expect(within(card).getByRole('button', { name: 'Close' })).toBeTruthy();
     expect(card.getAttribute('aria-labelledby')).toBeTruthy();
@@ -612,7 +616,7 @@ function LockHost({
       <Modal
         open
         locked={locked}
-        title="Export library"
+        title="Back up library"
         subtitle="Save your whole collection as a spreadsheet."
         onClose={onClose}
       >
@@ -655,7 +659,7 @@ describe('Modal locked: no way out', () => {
     render(<LockHost locked onClose={() => undefined} />);
 
     expect(
-      within(dialog()).getByRole('heading', { name: 'Export library' })
+      within(dialog()).getByRole('heading', { name: 'Back up library' })
     ).toBeDefined();
     expect(
       within(dialog()).getByText('Every movie, as one sheet.')

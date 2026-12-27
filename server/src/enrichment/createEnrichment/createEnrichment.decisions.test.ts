@@ -45,7 +45,7 @@ import type {
 } from '../tmdbClient/tmdbClient';
 import { createEnrichment } from './createEnrichment';
 import { framelessPlayback } from '../../test-support/framelessPlayback/framelessPlayback';
-import { createLayoutFill } from '../../import-export/createLayoutFill/createLayoutFill';
+import { createLayoutFill } from '../../import-backup/createLayoutFill/createLayoutFill';
 import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrarySheet';
 
 const ALL_FIELDS: EnrichField[] = [...ENRICH_FIELDS];

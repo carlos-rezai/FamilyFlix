@@ -36,12 +36,12 @@ import {
  * one **Codec row** per catalogued codec the report contains. A report rather
  * than a manager, as this phase left it: no _Add a codec pack_ zone and no ✕.
  * The spec's `{ summaryLabel, codecs, onBrowse }` props collapse the way
- * `ExportModal`'s did — the organism reads the wire itself.
+ * `BackupModal`'s did — the organism reads the wire itself.
  *
  * **Blank until it lands**: nothing at all while the report is `null`, and
  * nothing still on a refused read. No skeleton, no error face.
  *
- * Read through what is on screen, the `ExportModal` precedent, over a stubbed
+ * Read through what is on screen, the `BackupModal` precedent, over a stubbed
  * `fetch`.
  *
  * ---

@@ -16,7 +16,7 @@ import { makeSettings } from '@/test-support/makeSettings/makeSettings';
  * **Preferred subtitle language**, fetched once on mount — the one field of the
  * settings read this hook keeps; **Ultrawide margins** is
  * `DisplayPreferenceProvider`'s (log 27 Q13, refactor 252). **Blank until it
- * lands** — the Export summary's rule: `subtitleLanguage` is `null` until the
+ * lands** — the Backup summary's rule: `subtitleLanguage` is `null` until the
  * read lands and stays `null` if it never does; no skeleton, no error face, no
  * snackbar.
  *

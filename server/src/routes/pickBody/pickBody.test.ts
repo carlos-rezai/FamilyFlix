@@ -4,7 +4,7 @@
 // read off a request's body for a route, over `parseTitlePick`: an object of
 // `movieIds` and `seriesIds`, each a list of non-empty ids, together naming
 // one title at least, else the sentence a `400` says. Anything beyond the two
-// lists is left behind. `POST /api/export`'s `pick` and the bulk routes'
+// lists is left behind. `POST /api/backup`'s `pick` and the bulk routes'
 // bodies are read through it.
 
 import { describe, expect, it } from 'vitest';

@@ -3,7 +3,7 @@
 // 22 — Series (TV), Phase 1: "a Season-folder show imports as one series"
 // (issue #189).
 //
-// The series' slice of the router's tests, beside the import's, the export's
+// The series' slice of the router's tests, beside the import's, the backup's
 // and the settings' — a real listener, a real `fetch`, real status codes and
 // bodies, over a real `:memory:` library. This phase has one route:
 //
@@ -25,7 +25,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApiRouter } from '.';
 import { createEnrichment } from '../enrichment/createEnrichment/createEnrichment';
 import { offlineTmdb } from '../test-support/offlineTmdb/offlineTmdb';
-import { createImporter } from '../import-export/createImporter/createImporter';
+import { createImporter } from '../import-backup/createImporter/createImporter';
 import { createMedia } from '../media/createMedia/createMedia';
 import { unfittedArt } from '../test-support/unfittedArt/unfittedArt';
 import { createPlayback } from '../playback/createPlayback/createPlayback';
@@ -44,7 +44,7 @@ import type {
   SeriesDetail,
   SeriesHomePayload,
 } from '@/types';
-import { createLayoutFill } from '../import-export/createLayoutFill/createLayoutFill';
+import { createLayoutFill } from '../import-backup/createLayoutFill/createLayoutFill';
 
 const storages: LibraryStorage[] = [];
 const servers: Server[] = [];

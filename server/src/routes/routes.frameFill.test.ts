@@ -25,8 +25,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApiRouter } from '.';
 import { createEnrichment } from '../enrichment/createEnrichment/createEnrichment';
 import { createFrameFill } from '../enrichment/createFrameFill/createFrameFill';
-import { createImporter } from '../import-export/createImporter/createImporter';
-import { createLayoutFill } from '../import-export/createLayoutFill/createLayoutFill';
+import { createImporter } from '../import-backup/createImporter/createImporter';
+import { createLayoutFill } from '../import-backup/createLayoutFill/createLayoutFill';
 import { createSqliteStorage, type LibraryStorage } from '../library';
 import { createMedia } from '../media/createMedia/createMedia';
 import {

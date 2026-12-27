@@ -31,7 +31,7 @@ import { createApiRouter } from '.';
 import { createEnrichment } from '../enrichment/createEnrichment/createEnrichment';
 import { offlineTmdb } from '../test-support/offlineTmdb/offlineTmdb';
 import { openDatabase } from '../db';
-import { createImporter } from '../import-export/createImporter/createImporter';
+import { createImporter } from '../import-backup/createImporter/createImporter';
 import { createMedia } from '../media/createMedia/createMedia';
 import { unfittedArt } from '../test-support/unfittedArt/unfittedArt';
 import { createPlayback } from '../playback/createPlayback/createPlayback';
@@ -51,7 +51,7 @@ import { idleSync } from '../test-support/idleSync/idleSync';
 import { folderPathIn } from '../test-support/folderPathIn/folderPathIn';
 import { linkedRoot } from '../test-support/linkedRoot/linkedRoot';
 import type { EpisodeRead } from '@/types';
-import { createLayoutFill } from '../import-export/createLayoutFill/createLayoutFill';
+import { createLayoutFill } from '../import-backup/createLayoutFill/createLayoutFill';
 
 const storages: LibraryStorage[] = [];
 const servers: Server[] = [];

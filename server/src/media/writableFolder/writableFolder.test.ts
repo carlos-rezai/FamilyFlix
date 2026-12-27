@@ -4,12 +4,12 @@
 //
 // `writableFolder(path)` — the one reading of whether a folder can be written,
 // beside `readableFolder`'s reading of reach. It was spelled twice before:
-// `writeBack.check`'s `access(W_OK)` and `stat`, and `writeExport`'s own
+// `writeBack.check`'s `access(W_OK)` and `stat`, and `writeBackup`'s own
 // `access(W_OK)`. Both ask it now.
 //
 // Windows does not honour a directory's read-only bit, so a sandbox cannot be
 // made unwritable; `access` is the one seam stood in for, as
-// `writeExport.readOnly.test.ts` does, answering `EACCES` for a write check on
+// `writeBackup.readOnly.test.ts` does, answering `EACCES` for a write check on
 // the folders this suite names and the real answer for everything else.
 
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -48,7 +48,7 @@ vi.mock('node:fs/promises', async (importOriginal) => {
 
 describe('writableFolder', () => {
   it('answers true for a directory the process can write into', async () => {
-    const folder = join(sandboxRoot('familyflix-writable-'), 'Exports');
+    const folder = join(sandboxRoot('familyflix-writable-'), 'Backups');
     mkdirSync(folder);
 
     await expect(writableFolder(folder)).resolves.toBe(true);

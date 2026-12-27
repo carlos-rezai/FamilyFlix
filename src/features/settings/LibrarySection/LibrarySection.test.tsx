@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { ThemeProvider } from 'styled-components';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
@@ -13,6 +14,7 @@ import {
   pathname,
 } from '@/test-support/LocationProbe/LocationProbe';
 import { okResponse } from '@/test-support/fakeResponse/fakeResponse';
+import { resolvedStyle } from '@/test-support/resolvedStyle/resolvedStyle';
 
 /**
  * 13 — Bulk import, Phase 2: "the tracer bullet" (issue #125).
@@ -22,9 +24,8 @@ import { okResponse } from '@/test-support/fakeResponse/fakeResponse';
  * spreadsheet` rows.
  *
  * 14 — Export, Phase 1: "the tracer bullet" (issue #137) draws the third row
- * the prototype always had, `⬇ Export to CSV` — the label kept as drawn
- * though the dialog offers Excel — and it leads to an overlay rather than a
- * route: the section holds whether the **Export dialog** is open and mounts
+ * the prototype always had, `⬇ Export to CSV`, _Back up library_ since log 94, and it leads to an overlay rather than a
+ * route: the section holds whether the **Backup dialog** is open and mounts
  * it beside its rows, so closing it leaves the page where it was, with focus
  * back on the row. The app's first import of one feature's organism by
  * another: a section composing a dialog is fine; a feature importing another's
@@ -68,7 +69,7 @@ const answerTo = (path: string): unknown => {
 };
 
 beforeEach(() => {
-  // The dialog asks for the **Export summary** on open; the section's tests
+  // The dialog asks for the **Backup summary** on open; the section's tests
   // are not about the count, so every read answers a small library.
   fetchMock = vi
     .fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>()
@@ -114,9 +115,10 @@ const rows = () =>
 const manageRow = () => screen.getByRole('button', { name: /manage library/i });
 const importRow = () =>
   screen.getByRole('button', { name: /import from spreadsheet/i });
-const exportRow = () => screen.getByRole('button', { name: /export to csv/i });
-const exportDialog = () =>
-  screen.queryByRole('dialog', { name: 'Export library' });
+const backupRow = () =>
+  screen.getByRole('button', { name: /back up library/i });
+const backupDialog = () =>
+  screen.queryByRole('dialog', { name: 'Back up library' });
 
 describe('LibrarySection', () => {
   it('is headed Library', () => {
@@ -142,10 +144,10 @@ describe('LibrarySection', () => {
     expect(getComputedStyle(heading).textTransform).toBe('uppercase');
   });
 
-  it('draws exactly three rows: Manage library, Import from spreadsheet, Export to CSV', () => {
+  it('draws exactly three rows: Manage library, Import from spreadsheet, Back up library', () => {
     renderSection();
 
-    expect(rows()).toEqual([manageRow(), importRow(), exportRow()]);
+    expect(rows()).toEqual([manageRow(), importRow(), backupRow()]);
     // Titles come in by Sync library, and folders have their card.
     expect(screen.queryByRole('button', { name: /add a title/i })).toBeNull();
     expect(
@@ -164,22 +166,22 @@ describe('LibrarySection', () => {
     ).toBeDefined();
     expect(screen.getByText('⬇')).toBeDefined();
     expect(
-      screen.getByText('Save your whole library out as a spreadsheet backup.')
+      screen.getByText('Save your whole library out as a spreadsheet.')
     ).toBeDefined();
   });
 
-  it('labels the last row Export to CSV, as drawn, though the dialog offers Excel', () => {
+  it('labels the last row Back up library', () => {
     renderSection();
 
-    expect(screen.getByText('Export to CSV')).toBeDefined();
+    expect(screen.getByText('Back up library')).toBeDefined();
   });
 
-  it('keeps the Export dialog shut until the row is pressed', () => {
+  it('keeps the Backup dialog shut until the row is pressed', () => {
     renderSection();
 
-    expect(exportDialog()).toBeNull();
+    expect(backupDialog()).toBeNull();
     expect(
-      fetchMock.mock.calls.filter(([input]) => /export/.test(String(input)))
+      fetchMock.mock.calls.filter(([input]) => /backup/.test(String(input)))
     ).toEqual([]);
   });
 
@@ -212,16 +214,16 @@ describe('LibrarySection', () => {
   });
 });
 
-describe('LibrarySection — the Export row', () => {
-  it('opens the Export dialog over the page', () => {
+describe('LibrarySection — the Backup row', () => {
+  it('opens the Backup dialog over the page', () => {
     renderSection();
 
-    fireEvent.click(exportRow());
+    fireEvent.click(backupRow());
 
-    expect(exportDialog()).not.toBeNull();
+    expect(backupDialog()).not.toBeNull();
     expect(
-      within(exportDialog() as HTMLElement).getByRole('button', {
-        name: 'Export as CSV',
+      within(backupDialog() as HTMLElement).getByRole('button', {
+        name: 'Back up library',
       })
     ).toBeDefined();
   });
@@ -229,7 +231,7 @@ describe('LibrarySection — the Export row', () => {
   it('navigates nowhere — the row leads to an overlay, not a route', () => {
     renderSection();
 
-    fireEvent.click(exportRow());
+    fireEvent.click(backupRow());
 
     expect(pathname()).toBe('/settings');
     expect(screen.getByText('Library')).toBeDefined();
@@ -237,52 +239,69 @@ describe('LibrarySection — the Export row', () => {
 
   it('closes from Cancel and leaves the page where it was', () => {
     renderSection();
-    fireEvent.click(exportRow());
+    fireEvent.click(backupRow());
 
     fireEvent.click(
-      within(exportDialog() as HTMLElement).getByRole('button', {
+      within(backupDialog() as HTMLElement).getByRole('button', {
         name: 'Cancel',
       })
     );
 
-    expect(exportDialog()).toBeNull();
+    expect(backupDialog()).toBeNull();
     expect(pathname()).toBe('/settings');
     expect(rows()).toHaveLength(3);
   });
 
   it('closes from the ✕', () => {
     renderSection();
-    fireEvent.click(exportRow());
+    fireEvent.click(backupRow());
 
     fireEvent.click(
-      within(exportDialog() as HTMLElement).getByRole('button', {
+      within(backupDialog() as HTMLElement).getByRole('button', {
         name: 'Close',
       })
     );
 
-    expect(exportDialog()).toBeNull();
+    expect(backupDialog()).toBeNull();
   });
 
   it('closes from Escape', () => {
     renderSection();
-    fireEvent.click(exportRow());
+    fireEvent.click(backupRow());
 
     fireEvent.keyDown(document.activeElement ?? document.body, {
       key: 'Escape',
     });
 
-    expect(exportDialog()).toBeNull();
+    expect(backupDialog()).toBeNull();
+  });
+
+  // 94, Library sync, Phase 18 (issue #930): the row by keyboard alone.
+  it('is reached by Tab with the focus ring, and Enter opens the dialog', async () => {
+    renderSection();
+    const row = backupRow();
+
+    for (let step = 0; document.activeElement !== row; step += 1) {
+      if (step === 30) throw new Error('the row is never reached by Tab');
+      await userEvent.tab();
+    }
+    expect(resolvedStyle(row, { focusVisible: true })['box-shadow']).toContain(
+      '0 0 0 3px'
+    );
+    await userEvent.keyboard('{Enter}');
+
+    expect(backupDialog()).not.toBeNull();
   });
 
   it('returns focus to the row once the dialog is closed', () => {
     renderSection();
-    const row = exportRow();
+    const row = backupRow();
     row.focus();
     fireEvent.click(row);
-    expect(document.activeElement).toBe(exportDialog());
+    expect(document.activeElement).toBe(backupDialog());
 
     fireEvent.click(
-      within(exportDialog() as HTMLElement).getByRole('button', {
+      within(backupDialog() as HTMLElement).getByRole('button', {
         name: 'Cancel',
       })
     );
@@ -292,15 +311,15 @@ describe('LibrarySection — the Export row', () => {
 
   it('opens again after being closed', () => {
     renderSection();
-    fireEvent.click(exportRow());
+    fireEvent.click(backupRow());
     fireEvent.click(
-      within(exportDialog() as HTMLElement).getByRole('button', {
+      within(backupDialog() as HTMLElement).getByRole('button', {
         name: 'Cancel',
       })
     );
 
-    fireEvent.click(exportRow());
+    fireEvent.click(backupRow());
 
-    expect(exportDialog()).not.toBeNull();
+    expect(backupDialog()).not.toBeNull();
   });
 });

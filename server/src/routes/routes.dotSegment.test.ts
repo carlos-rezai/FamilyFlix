@@ -20,7 +20,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { createApiRouter } from '.';
 import { createEnrichment } from '../enrichment/createEnrichment/createEnrichment';
-import { createImporter } from '../import-export/createImporter/createImporter';
+import { createImporter } from '../import-backup/createImporter/createImporter';
 import { createSqliteStorage, type LibraryStorage } from '../library';
 import { createMedia } from '../media/createMedia/createMedia';
 import { unfittedArt } from '../test-support/unfittedArt/unfittedArt';
@@ -37,7 +37,7 @@ import { idleSync } from '../test-support/idleSync/idleSync';
 import { folderPathIn } from '../test-support/folderPathIn/folderPathIn';
 import { linkedRoot } from '../test-support/linkedRoot/linkedRoot';
 import type { Movie } from '@/types';
-import { createLayoutFill } from '../import-export/createLayoutFill/createLayoutFill';
+import { createLayoutFill } from '../import-backup/createLayoutFill/createLayoutFill';
 
 const storages: LibraryStorage[] = [];
 const servers: Server[] = [];

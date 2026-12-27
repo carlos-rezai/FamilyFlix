@@ -409,13 +409,13 @@ describe('Player — leaving', () => {
     expect(pathname()).toBe('/movie/m1');
   });
 
-  // 14 — Export (issue #137): the export is the maintainer's, behind the gear.
-  it('offers no export control', async () => {
+  // 14 — Export (issue #137): the backup is the maintainer's, behind the gear.
+  it('offers no backup control', async () => {
     await renderPlayer();
     await screen.findByRole('button', { name: 'Back' });
 
-    expect(screen.queryByRole('button', { name: /export/i })).toBeNull();
-    expect(screen.queryByText(/export/i)).toBeNull();
+    expect(screen.queryByRole('button', { name: /back ?up/i })).toBeNull();
+    expect(screen.queryByText(/back ?up/i)).toBeNull();
   });
 
   it('leaves the same way on Escape, which is the keyboard way out', async () => {

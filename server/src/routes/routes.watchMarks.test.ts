@@ -17,7 +17,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApiRouter } from '.';
 import { createEnrichment } from '../enrichment/createEnrichment/createEnrichment';
 import { offlineTmdb } from '../test-support/offlineTmdb/offlineTmdb';
-import { createImporter } from '../import-export/createImporter/createImporter';
+import { createImporter } from '../import-backup/createImporter/createImporter';
 import { createMedia } from '../media/createMedia/createMedia';
 import { unfittedArt } from '../test-support/unfittedArt/unfittedArt';
 import { createPlayback } from '../playback/createPlayback/createPlayback';
@@ -38,7 +38,7 @@ import type {
   SeriesHomePayload,
   WatchState,
 } from '@/types';
-import { createLayoutFill } from '../import-export/createLayoutFill/createLayoutFill';
+import { createLayoutFill } from '../import-backup/createLayoutFill/createLayoutFill';
 
 const storages: LibraryStorage[] = [];
 const servers: Server[] = [];

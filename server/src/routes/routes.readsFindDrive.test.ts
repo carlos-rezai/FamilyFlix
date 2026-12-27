@@ -20,9 +20,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createApiRouter } from '.';
 import { createEnrichment } from '../enrichment/createEnrichment/createEnrichment';
-import { createImporter } from '../import-export/createImporter/createImporter';
-import { createLayoutFill } from '../import-export/createLayoutFill/createLayoutFill';
-import { createRelocate } from '../import-export/createRelocate/createRelocate';
+import { createImporter } from '../import-backup/createImporter/createImporter';
+import { createLayoutFill } from '../import-backup/createLayoutFill/createLayoutFill';
+import { createRelocate } from '../import-backup/createRelocate/createRelocate';
 import { createSqliteStorage, type LibraryStorage } from '../library';
 import { createMedia, type Media } from '../media/createMedia/createMedia';
 import { createPlayback } from '../playback/createPlayback/createPlayback';

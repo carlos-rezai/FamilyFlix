@@ -12,7 +12,7 @@
 // Unchanged, and guarded here: the **Sync gap** counts `still_path IS NULL`
 // only, so a show whose every episode holds a still — frames included —
 // leaves a Library sync's gaps while a **Fetch details** still reaches it; and
-// an **Export** carries a frame as it carries any still, under `stills/`, named
+// a **Backup** carries a frame as it carries any still, under `stills/`, named
 // in the `Still` cell, the sheets at sixteen and nine columns.
 //
 // Composed over a real in-memory library, a real `Media` over a sandbox, a
@@ -35,7 +35,7 @@ import { fillEveryGap } from '../../test-support/fillEveryGap/fillEveryGap';
 import { everyTitle } from '../../test-support/everyTitle/everyTitle';
 import { unfittedArt } from '../../test-support/unfittedArt/unfittedArt';
 import type { Playback } from '../../playback/createPlayback/createPlayback';
-import { writeExport } from '../../import-export/writeExport/writeExport';
+import { writeBackup } from '../../import-backup/writeBackup/writeBackup';
 import { freshStorage } from '../../test-support/freshStorage/freshStorage';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
 import {
@@ -49,7 +49,7 @@ import {
   type FakeTmdb,
 } from '../../test-support/fakeTmdb/fakeTmdb';
 import { createEnrichment } from './createEnrichment';
-import { createLayoutFill } from '../../import-export/createLayoutFill/createLayoutFill';
+import { createLayoutFill } from '../../import-backup/createLayoutFill/createLayoutFill';
 import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrarySheet';
 import { framelessPlayback } from '../../test-support/framelessPlayback/framelessPlayback';
 
@@ -430,7 +430,7 @@ describe('createEnrichment: the Sync gap once every episode holds a still', () =
   });
 });
 
-describe('an Export of a show holding a frame', () => {
+describe('a Backup of a show holding a frame', () => {
   it('carries the frame under Images/Stills/, named in the Still cell of the one sheet', async () => {
     const { enrichment, storage, root, addShow } = world();
     const { id } = await addShow();
@@ -441,11 +441,11 @@ describe('an Export of a show holding a frame', () => {
       'frame'
     );
 
-    const destination = sandboxRoot('familyflix-frame-export-');
+    const destination = sandboxRoot('familyflix-frame-backup-');
     const name = 'familyflix-collection_16-10-2026';
     const detail = storage.getSeriesDetail(id);
     if (detail === null) throw new Error('no series detail');
-    const outcome = await writeExport(
+    const outcome = await writeBackup(
       createMedia(root, unfittedArt()),
       {
         format: 'csv',

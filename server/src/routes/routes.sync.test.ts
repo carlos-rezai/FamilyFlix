@@ -39,7 +39,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApiRouter } from '.';
 import { createEnrichment } from '../enrichment/createEnrichment/createEnrichment';
 import type { TmdbClient } from '../enrichment/tmdbClient/tmdbClient';
-import { createImporter } from '../import-export/createImporter/createImporter';
+import { createImporter } from '../import-backup/createImporter/createImporter';
 import { createSqliteStorage, type LibraryStorage } from '../library';
 import { createMedia, type Media } from '../media/createMedia/createMedia';
 import { createPlayback } from '../playback/createPlayback/createPlayback';
@@ -64,7 +64,7 @@ import { newMovie } from '../test-support/newMovie/newMovie';
 import { offlineTmdb } from '../test-support/offlineTmdb/offlineTmdb';
 import { sandboxRoot } from '../test-support/sandboxRoot/sandboxRoot';
 import { unfittedArt } from '../test-support/unfittedArt/unfittedArt';
-import type { Relocate } from '../import-export/createRelocate/createRelocate';
+import type { Relocate } from '../import-backup/createRelocate/createRelocate';
 import type { CurrentSync, ImportProblemDetail, ProblemKind } from '@/types';
 
 const storages: LibraryStorage[] = [];

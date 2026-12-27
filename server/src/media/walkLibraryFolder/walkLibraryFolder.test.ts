@@ -6,7 +6,7 @@
 // reads only the root's entries: each **Title folder** is read by
 // `readTitleFolder`, and each root entry left out of the **Folder layout** is
 // one **Layout warning**, its text as the run logs it; the root's loose videos
-// are one line for the whole folder. `Meta/`, an **Export folder** (a folder
+// are one line for the whole folder. `Meta/`, a **Backup folder** (a folder
 // holding `Meta/`) and system folders pass in silence, and nothing inside a
 // Title folder the layout doesn't name warns. It answers `LayoutWalk {
 // titles, warnings, sheet }`, `sheet` the `Meta/` sheet's path or `null`
@@ -198,7 +198,7 @@ describe('walkLibraryFolder: what passes in silence', () => {
   it.each([
     ['Meta/', 'Meta/familyflix-library.csv'],
     [
-      'an Export folder',
+      'a Backup folder',
       'FamilyFlix Export 2026-11-08/Meta/familyflix-library.csv',
     ],
     ['a dot folder', '.thumbnails/cache.db'],

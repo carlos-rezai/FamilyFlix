@@ -23,7 +23,7 @@ import {
 import { freshStorage } from '../../test-support/freshStorage/freshStorage';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
 import { createEnrichment } from './createEnrichment';
-import { createLayoutFill } from '../../import-export/createLayoutFill/createLayoutFill';
+import { createLayoutFill } from '../../import-backup/createLayoutFill/createLayoutFill';
 import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrarySheet';
 import { framelessPlayback } from '../../test-support/framelessPlayback/framelessPlayback';
 

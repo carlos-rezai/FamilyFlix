@@ -24,7 +24,7 @@ import {
   type EnrichmentRun,
   type EnrichScope,
 } from '@/types';
-import { searchQuery } from '../../import-export/titleKey/titleKey';
+import { searchQuery } from '../../import-backup/titleKey/titleKey';
 import { createMedia } from '../../media/createMedia/createMedia';
 import { everyTitle } from '../../test-support/everyTitle/everyTitle';
 import { fillEveryGap } from '../../test-support/fillEveryGap/fillEveryGap';
@@ -44,7 +44,7 @@ import {
 } from '../../test-support/fakeTmdb/fakeTmdb';
 import { createEnrichment } from './createEnrichment';
 import { framelessPlayback } from '../../test-support/framelessPlayback/framelessPlayback';
-import { createLayoutFill } from '../../import-export/createLayoutFill/createLayoutFill';
+import { createLayoutFill } from '../../import-backup/createLayoutFill/createLayoutFill';
 import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrarySheet';
 
 const ALL_FIELDS: EnrichField[] = [...ENRICH_FIELDS];

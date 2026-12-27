@@ -3,7 +3,7 @@
 // 15 — Settings hub (issues #143, #144, #146).
 //
 // The Settings hub's slice of the router's tests, beside the import's and the
-// export's — the seam `routes.test.ts`'s header names and that file is too
+// backup's — the seam `routes.test.ts`'s header names and that file is too
 // large to take: a real listener, a real `fetch`, real status codes and bodies,
 // over a real `:memory:` library and a real media directory under
 // `sandboxRoot`. Nothing new is injected: every route here reads what the
@@ -69,7 +69,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApiRouter } from '.';
 import { createEnrichment } from '../enrichment/createEnrichment/createEnrichment';
 import { offlineTmdb } from '../test-support/offlineTmdb/offlineTmdb';
-import { createImporter } from '../import-export/createImporter/createImporter';
+import { createImporter } from '../import-backup/createImporter/createImporter';
 import { createMedia } from '../media/createMedia/createMedia';
 import { unfittedArt } from '../test-support/unfittedArt/unfittedArt';
 import type {
@@ -104,7 +104,7 @@ import {
   type Settings,
   type StorageReport,
 } from '@/types';
-import { createLayoutFill } from '../import-export/createLayoutFill/createLayoutFill';
+import { createLayoutFill } from '../import-backup/createLayoutFill/createLayoutFill';
 
 // --- per-test resource tracking ------------------------------------------------
 

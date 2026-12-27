@@ -25,7 +25,7 @@ import {
 
 /**
  * 23 — Enrichment refactor (issue #214), Group 4: the enrichment `api/` has a
- * suite, the import-export one's precedent.
+ * suite, the import-backup one's precedent.
  *
  * The wire calls the run hook makes — one caller each, so they live with the
  * feature. What each sends, and what its caller is handed for each status the

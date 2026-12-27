@@ -13,7 +13,7 @@ import {
  *
  * `useCapabilities()` → `{ capabilities }`: the **Codec report** the
  * `CodecManager` draws, fetched once on mount. **Blank until it lands** — the
- * Export summary's rule, and the shape every read on the Settings page
+ * Backup summary's rule, and the shape every read on the Settings page
  * repeats: `null` until the read lands, the payload after, and `null` still if
  * it never does. No skeleton, no error face, no snackbar — the prototype draws
  * none, and a hook that did more would be a test suite written twice.

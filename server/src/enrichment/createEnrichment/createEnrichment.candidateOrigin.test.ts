@@ -12,7 +12,7 @@ import { Readable } from 'node:stream';
 import { describe, expect, it } from 'vitest';
 
 import { ENRICH_FIELDS, type Decision, type EnrichmentRun } from '@/types';
-import { createLayoutFill } from '../../import-export/createLayoutFill/createLayoutFill';
+import { createLayoutFill } from '../../import-backup/createLayoutFill/createLayoutFill';
 import { createMedia } from '../../media/createMedia/createMedia';
 import { everyTitle } from '../../test-support/everyTitle/everyTitle';
 import {

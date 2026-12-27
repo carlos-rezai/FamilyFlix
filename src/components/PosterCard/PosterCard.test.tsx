@@ -201,12 +201,12 @@ describe('PosterCard — what it deliberately does not offer', () => {
     expect(screen.queryAllByRole('button', { name: '' })).toHaveLength(0);
   });
 
-  // 14 — Export (issue #137): the export is the maintainer's, behind the gear.
-  it('offers no export control', () => {
+  // 14 — Export (issue #137): the backup is the maintainer's, behind the gear.
+  it('offers no backup control', () => {
     renderCard();
 
-    expect(screen.queryByRole('button', { name: /export/i })).toBeNull();
-    expect(screen.queryByText(/export/i)).toBeNull();
+    expect(screen.queryByRole('button', { name: /back ?up/i })).toBeNull();
+    expect(screen.queryByText(/back ?up/i)).toBeNull();
   });
 });
 

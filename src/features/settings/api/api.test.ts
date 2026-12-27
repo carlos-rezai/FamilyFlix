@@ -26,7 +26,7 @@ import {
  *
  * - `fetchCapabilities` reads the **Codec report** — `GET
  *   /api/playback/capabilities`, the raw `{ component, codecs }` — for
- *   `useCapabilities`. In `fetchExportSummary`'s style: what was asked for,
+ *   `useCapabilities`. In `fetchBackupSummary`'s style: what was asked for,
  *   what the caller is handed back, and a rejection on any status that is
  *   not OK — the hook keeps `null` on that and draws nothing, so the
  *   rejection is the whole of what the screen needs to know.

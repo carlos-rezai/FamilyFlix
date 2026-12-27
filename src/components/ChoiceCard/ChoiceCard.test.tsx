@@ -8,11 +8,11 @@ import { theme } from '@/styles/theme';
 /**
  * 14 — Export, Phase 1: "the tracer bullet" (issue #137).
  *
- * One selectable **Export format** in the **Export dialog**, from
+ * One selectable **Backup format** in the **Backup dialog**, from
  * `feat.ExportModal.dc.html`, on the `StatTile` pattern: a label, a line under
  * it and an 18px radio dot, on the accent-soft fill when selected. A
  * `role="radio"` button — the two sit in a `role="radiogroup"` named _Format_
- * that the dialog draws around them. The card knows nothing of the export: it
+ * that the dialog draws around them. The card knows nothing of the backup: it
  * draws a label, a line and whether it is the chosen one, and says when it is
  * pressed.
  *

@@ -30,7 +30,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createApiRouter } from '.';
 import { createEnrichment } from '../enrichment/createEnrichment/createEnrichment';
-import { createImporter } from '../import-export/createImporter/createImporter';
+import { createImporter } from '../import-backup/createImporter/createImporter';
 import type { LibraryStorage } from '../library';
 import { createMedia } from '../media/createMedia/createMedia';
 import type {
