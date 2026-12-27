@@ -107,7 +107,7 @@ const SCREENS: [entry: string, heading: string, rooms: number][] = [
   ['/settings', 'Settings', 1],
   ['/settings/codecs', 'Codecs', 1],
   ['/settings/library', 'Manage library', 1],
-  ['/import', 'Import library', 1],
+  ['/import', 'Import from spreadsheet', 1],
   ['/enrich', 'Sync with TMDB', 1],
   ['/sync', 'Sync library', 1],
 ];

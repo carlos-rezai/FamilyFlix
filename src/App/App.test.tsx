@@ -1139,7 +1139,10 @@ describe('App — the import flow behind the gear', () => {
     renderApp('/import');
 
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'Import library' })
+      await screen.findByRole('heading', {
+        level: 1,
+        name: 'Import from spreadsheet',
+      })
     ).toBeDefined();
     expect(screen.getByRole('textbox', { name: 'Spreadsheet' })).toBeDefined();
     expect(pathname()).toBe('/import');
@@ -1157,7 +1160,10 @@ describe('App — the import flow behind the gear', () => {
 
     expect(pathname()).toBe('/import');
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'Import library' })
+      await screen.findByRole('heading', {
+        level: 1,
+        name: 'Import from spreadsheet',
+      })
     ).toBeDefined();
   });
 
@@ -1169,7 +1175,10 @@ describe('App — the import flow behind the gear', () => {
     fireEvent.click(
       screen.getByRole('button', { name: /import from spreadsheet/i })
     );
-    await screen.findByRole('heading', { level: 1, name: 'Import library' });
+    await screen.findByRole('heading', {
+      level: 1,
+      name: 'Import from spreadsheet',
+    });
 
     fireEvent.click(screen.getByRole('button', { name: /back/i }));
 
@@ -1410,7 +1419,10 @@ describe('App — the Snackbar stack above the route table', () => {
     settings.unmount();
 
     renderApp('/import');
-    await screen.findByRole('heading', { level: 1, name: 'Import library' });
+    await screen.findByRole('heading', {
+      level: 1,
+      name: 'Import from spreadsheet',
+    });
     expect(snackbarStack()).toBeDefined();
   });
 });

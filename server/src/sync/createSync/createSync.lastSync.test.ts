@@ -12,6 +12,9 @@
 // Phase 9 (issue #920): a cancelled run is never stored, and one the app was
 // closed on leaves no cancelled face behind.
 //
+// Phase 12 (issue #924): an Import from spreadsheet is a Last sync as well, its
+// own kinds of Problem and the folders' settled after a restart too.
+//
 // The runs are real, over sandboxed Library folders; TMDB is scripted.
 
 import {
@@ -272,11 +275,11 @@ const CUT = ['Two Cuts (1994)', 'Cut A.mp4'];
 const BONUS = ['Lighthouse Keepers (2019)', 'Season 01', 'Bonus One.mp4'];
 
 /**
- * A finished sync with a Problem of each kind a press settles: a film and a
- * show gone, a film of two videos, a show whose video has no number, a sheet
- * that differs, a loose video, and a film TMDB answers with two.
+ * A folder whose next run finds a Problem of each kind a press settles: a film
+ * and a show gone, a film of two videos, a show whose video has no number, a
+ * sheet that differs, a loose video, and a film TMDB answers with two.
  */
-async function fullReview(seam?: Seam) {
+async function troubledFolder(seam?: Seam) {
   const world = freshWorld(seam);
   const folder = listFolder(world);
   for (const name of ['Heat (1995)', 'Ronin (1998)']) {
@@ -295,6 +298,12 @@ async function fullReview(seam?: Seam) {
   put(folder.path, 'Loose.mp4');
   putFilm(folder.path, 'Northwind (1990)');
   world.storage.setTmdbKey(TMDB_KEY);
+  return { world, folder };
+}
+
+/** That folder synced, each of its Problems filed. */
+async function fullReview(seam?: Seam) {
+  const { world, folder } = await troubledFolder(seam);
   const run = await syncOnce(world.sync);
   expect(run.problems.map(({ kind }) => kind).sort()).toEqual([
     'differs',
@@ -802,5 +811,105 @@ describe('createSync: the Library sheet of a folder that differs', () => {
     await now.writer.flush();
 
     expect(textOf(differs)).toContain('Mann');
+  });
+});
+
+/**
+ * The same folder read by an Import from spreadsheet, beside two more: a film
+ * in both of them, one with no row, and a row with no folder anywhere.
+ */
+async function sheetReview() {
+  const { world, folder } = await troubledFolder();
+  const one = listFolder(world, 'One');
+  const two = listFolder(world, 'Two');
+  const twin = putFilm(one.path, 'Twin Rivers (2000)');
+  putFilm(two.path, 'Twin Rivers (2000)');
+  putFilm(one.path, 'Harbor Lights (2003)');
+  const sheetPath = join(world.dir, 'library.csv');
+  writeFileSync(
+    sheetPath,
+    'Title,Year,Genres\nTwin Rivers,2000,Drama\nNowhere Fast,1984,Drama\n'
+  );
+  const outcome = await world.sync.start({ source: 'sheet', sheetPath });
+  expect(outcome.kind).toBe('started');
+  const run = await finished(world.sync);
+  return { world, folder, run, sheetPath, twin: join(twin, '..') };
+}
+
+describe('createSync: an Import from spreadsheet, kept', () => {
+  it('is the Last sync, with the spreadsheet’s kinds and the folders’ own, after a restart too', async () => {
+    const { world, run, sheetPath } = await sheetReview();
+
+    expect(run).toMatchObject({
+      source: 'sheet',
+      sheet: { path: sheetPath, rows: 2 },
+      raised: run.problems.length,
+    });
+    expect(run.problems.map(({ kind }) => kind).sort()).toEqual([
+      'ambiguous',
+      'differs',
+      'loose',
+      'missing',
+      'missing',
+      'no-folder',
+      'no-row',
+      'no-video',
+      'unplaced',
+    ]);
+    expect(lastOf(world)).toEqual(run);
+    expect(lastOf(restarted(world))).toEqual(run);
+  });
+
+  it('asks TMDB nothing, key or not, and says nothing of details', async () => {
+    const { world, run } = await sheetReview();
+
+    // Added by this run, with a Sync gap: a sync would have asked.
+    expect(filmsOf(world)).toContain('Northwind');
+    expect(world.tmdb.calls).toEqual([]);
+    expect(run.detailsSkipped).toBeNull();
+  });
+
+  it('settles every kind after a restart', async () => {
+    const { world, folder, twin } = await sheetReview();
+    const again = restarted(world);
+
+    for (const press of Object.values(PRESSES).slice(0, 5)) {
+      await press(again, folder);
+    }
+    const picked = await again.sync.pick(
+      problemOf(again, 'ambiguous').id,
+      twin
+    );
+    const guessed = await again.sync.importGuessed(
+      problemOf(again, 'no-row').id
+    );
+    const { id } = problemOf(again, 'no-folder');
+    expect(again.sync.problem(id)).toMatchObject({
+      row: { title: 'Nowhere Fast', year: 1984 },
+    });
+    const late = putFilm(folder.path, 'Nowhere Fast (1984)');
+    await again.sync.resolve(id, {
+      title: 'Nowhere Fast',
+      year: 1984,
+      director: null,
+      synopsis: null,
+      rating: null,
+      cast: [],
+      genres: ['Drama'],
+      video: { found: late },
+      poster: null,
+      backdrop: null,
+      subtitles: [],
+    });
+
+    expect([picked.kind, guessed.kind]).toEqual(['imported', 'imported']);
+    expect(filmsOf(again)).toEqual(
+      expect.arrayContaining(['Twin Rivers', 'Harbor Lights', 'Nowhere Fast'])
+    );
+    const left = ['loose'];
+    expect(lastOf(again).problems.map(({ kind }) => kind)).toEqual(left);
+    expect(lastOf(restarted(again)).problems.map(({ kind }) => kind)).toEqual(
+      left
+    );
   });
 });

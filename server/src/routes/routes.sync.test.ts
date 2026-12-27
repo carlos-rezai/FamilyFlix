@@ -24,7 +24,7 @@
 // A real listener over a real `:memory:` library, composed as `main.ts` does.
 
 import express from 'express';
-import { cpSync, mkdirSync, rmSync } from 'node:fs';
+import { cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
@@ -966,5 +966,136 @@ describe('the Library folders while a sync is live', () => {
     expect(leftOut).toBe(1);
     expect((await remove(api, `${id}/left-out`)).status).toBe(204);
     expect((await remove(api, id)).status).toBe(204);
+  });
+});
+
+// Phase 12 (issue #924): `{ source: 'sheet', sheetPath }` is an Import from
+// spreadsheet, on the sync's own routes.
+describe('POST /api/sync from a spreadsheet', () => {
+  const startSheet = (api: Api, sheetPath: unknown = api.sheet) =>
+    post(api, '/sync', { source: 'sheet', sheetPath });
+
+  it('answers 201 with the first snapshot, and ends as the Last sync', async () => {
+    const api = freshApi();
+    api.storage.addLibraryFolder(api.films);
+
+    const started = await startSheet(api);
+
+    expect(started.status).toBe(201);
+    expect(await started.json()).toMatchObject({
+      source: 'sheet',
+      phase: 'first',
+      sheet: { path: api.sheet },
+    });
+    await untilSynced(api);
+    expect(await read(api, '/sync/last')).toMatchObject({
+      source: 'sheet',
+      added: 2,
+    });
+  });
+
+  it.each<[string, (dir: string) => unknown, string]>([
+    ['no path', () => ' ', 'Choose a spreadsheet first.'],
+    ['no text', () => 7, 'Choose a spreadsheet first.'],
+    [
+      'a file not there',
+      (dir) => join(dir, 'gone.csv'),
+      'That spreadsheet could not be found.',
+    ],
+    [
+      'a file it cannot read',
+      (dir) => {
+        mkdirSync(join(dir, 'folder.csv'));
+        return join(dir, 'folder.csv');
+      },
+      'That spreadsheet could not be read.',
+    ],
+    [
+      'the wrong kind of file',
+      (dir) => join(dir, 'notes.txt'),
+      'That file isn’t a spreadsheet FamilyFlix can read. Choose an .xlsx or .csv file.',
+    ],
+    [
+      'one with no title column',
+      (dir) => {
+        writeFileSync(join(dir, 'years.csv'), 'Year,Genres\n1995,Drama\n');
+        return join(dir, 'years.csv');
+      },
+      'The spreadsheet has no title column.',
+    ],
+  ])(
+    'refuses %s in one sentence, starting nothing',
+    async (_what, pathIn, error) => {
+      const api = freshApi();
+      api.storage.addLibraryFolder(api.films);
+
+      const response = await startSheet(api, pathIn(join(api.films, '..')));
+
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({ error });
+      expect(await read(api, '/sync/current')).toBeNull();
+    }
+  );
+
+  it('answers 400 with a sentence when no folder is listed', async () => {
+    const api = freshApi();
+
+    const response = await startSheet(api);
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({
+      error: 'Link a folder first.',
+    });
+  });
+
+  it('is refused while a sync runs, in its sentence', async () => {
+    const hold = heldCopy('poster.png');
+    const api = freshApi(hold.seam);
+    api.storage.addLibraryFolder(api.films);
+    await startSync(api);
+    await hold.reached;
+
+    const response = await startSheet(api);
+
+    hold.release();
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({
+      error: 'A sync is running. Start the import when it finishes.',
+    });
+    await untilSynced(api);
+  });
+
+  it('refuses a sync, a press, a folder and a reset while it runs, each naming the import', async () => {
+    const hold = heldCopy('poster.png');
+    const api = freshApi(hold.seam);
+    api.storage.addLibraryFolder(api.films);
+    expect((await startSheet(api)).status).toBe(201);
+    await hold.reached;
+
+    const answers: Record<string, unknown> = {};
+    for (const [name, sent] of Object.entries({
+      sync: startSync(api),
+      import: startSheet(api),
+      press: post(api, '/sync/problems/dismiss', { ids: ['any'] }),
+      folder: post(api, '/library-folders', { path: join(api.films, '..') }),
+      reset: post(api, '/reset'),
+    })) {
+      const response = await sent;
+      answers[name] = [response.status, await response.json()];
+    }
+    hold.release();
+    await untilSynced(api);
+
+    const naming = (rest: string) => [
+      409,
+      { error: expect.stringMatching(new RegExp(`^An import is ${rest}`)) },
+    ];
+    expect(answers).toEqual({
+      sync: naming('already running\\.$'),
+      import: naming('already running\\.$'),
+      press: naming('running\\. Try again when it finishes\\.$'),
+      folder: naming('running\\. .* when it finishes\\.$'),
+      reset: naming('running\\. Stop it before erasing everything\\.$'),
+    });
   });
 });

@@ -1,4 +1,4 @@
-import { StrictMode } from 'react';
+import { StrictMode, useState } from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { ThemeProvider } from 'styled-components';
@@ -54,6 +54,7 @@ afterEach(() => {
 /** What the provider holds, as a consumer reads it, its start and cancel. */
 function Consumer() {
   const { current, last, loading, start, cancel } = useSync();
+  const [refusal, setRefusal] = useState('');
   return (
     <>
       <p data-testid="current">
@@ -66,6 +67,17 @@ function Consumer() {
       >
         start
       </button>
+      <button
+        type="button"
+        onClick={() =>
+          void start({ source: 'sheet', sheetPath: 'C:\\library.csv' }).catch(
+            (refused: Error) => setRefusal(refused.message)
+          )
+        }
+      >
+        import
+      </button>
+      <p data-testid="refusal">{refusal}</p>
       <button type="button" onClick={() => void cancel()}>
         cancel
       </button>
@@ -187,6 +199,22 @@ describe('SyncProvider: reading the run', () => {
     await advanceClock(0);
 
     expect(held()).toBe('first');
+  });
+
+  // Issue #924: a sync going on is not the import that was asked for.
+  it('hands back the sentence when an import is refused for a sync', async () => {
+    const error = 'A sync is running. Start the import when it finishes.';
+    serve({ refusal: { status: 409, error } });
+    await open('/');
+    api.state.current = LIVE;
+
+    fireEvent.click(screen.getByRole('button', { name: 'import' }));
+    await advanceClock(0);
+
+    expect(api.starts()).toEqual([
+      { source: 'sheet', sheetPath: 'C:\\library.csv' },
+    ]);
+    expect(screen.getByTestId('refusal').textContent).toBe(error);
   });
 
   it('keeps following a run through a read that fails', async () => {

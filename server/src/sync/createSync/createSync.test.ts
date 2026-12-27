@@ -25,6 +25,11 @@
 // stamped, and its sheet's hash recorded, as its last title settles, so the
 // next sync picks up exactly what was left.
 //
+// Phase 12 (issue #924): `start({ source: 'sheet', sheetPath })` is an Import
+// from spreadsheet, the same run: `first` counts the rows read, `second` the
+// titles to add, and no details are fetched. `sheet` holds the file and how many
+// rows it has.
+//
 // The runs are real: the film fixture and small shows in sandboxed Library
 // folders, a real library, a real importer, a real `Media`.
 
@@ -1511,5 +1516,131 @@ describe('createSync: the matches TMDB could not settle', () => {
 
     expect(filmNamed(storage, 'Northwind').tmdbId).toBe(701);
     expect(sync.current()?.problems).toEqual([]);
+  });
+});
+
+/**
+ * A listed folder of three films with a row each, the first held already.
+ * Every film has a poster, so an import can be held at its copy.
+ */
+async function sheetOfThree(box: Box) {
+  const path = join(box.disk, 'Movies');
+  const put = (name: string) => {
+    mkdirSync(join(path, name, 'Images'), { recursive: true });
+    cpSync(FIXTURE_VIDEO, join(path, name, `${name}.mp4`));
+    cpSync(
+      join(LIBRARY_FIXTURE, 'root', 'Amelie (2001)', 'Images', 'poster.png'),
+      join(path, name, 'Images', 'poster.png')
+    );
+  };
+  put('Arrival (2016)');
+  box.storage.addLibraryFolder(path);
+  await syncOnce(box.sync);
+  put('Heat (1995)');
+  put('Ronin (1998)');
+  const sheetPath = join(box.disk, 'library.csv');
+  writeFileSync(
+    sheetPath,
+    'Title,Year,Genres\nArrival,2016,Drama\nHeat,1995,Drama\nRonin,1998,Drama\n'
+  );
+  return sheetPath;
+}
+
+describe('createSync: an Import from spreadsheet', () => {
+  it('counts the rows as it reads them, then the titles as it adds them', async () => {
+    const hold = heldCopy(join('Ronin (1998)', 'Images', 'poster.png'));
+    const box = sandbox(hold.seam);
+    const sheetPath = await sheetOfThree(box);
+
+    const outcome = await box.sync.start({ source: 'sheet', sheetPath });
+    expect(outcome).toMatchObject({
+      kind: 'started',
+      run: {
+        source: 'sheet',
+        phase: 'first',
+        done: 0,
+        sheet: { path: sheetPath, rows: 3 },
+      },
+    });
+    const seen: CurrentSync[] = [];
+    const watching = untilFinished(box.sync).then((runs) => seen.push(...runs));
+    await hold.reached;
+    const adding = box.sync.current();
+    hold.release();
+    await watching;
+
+    // Arrival is held already: a row read, and no title to add.
+    expect(adding).toMatchObject({
+      phase: 'second',
+      done: 1,
+      total: 2,
+      currentItem: 'Ronin',
+    });
+    const reading = seen.filter((run) => run.phase === 'first');
+    expect(
+      reading.every(({ total, done }) =>
+        total === null ? done === 0 : total === 3 && done <= 3
+      )
+    ).toBe(true);
+    expect(seen[seen.length - 1]).toMatchObject({
+      phase: 'finished',
+      done: 2,
+      total: 2,
+      added: 2,
+      foldersChecked: 1,
+      raised: 0,
+    });
+  });
+
+  it('stops where it is, keeps what it added, and reads the same file again', async () => {
+    const hold = heldCopy(join('Ronin (1998)', 'Images', 'poster.png'));
+    const box = sandbox(hold.seam);
+    const sheetPath = await sheetOfThree(box);
+    const before = box.sync.last();
+    await box.sync.start({ source: 'sheet', sheetPath });
+    await hold.reached;
+
+    const stopped = box.sync.cancel();
+    hold.release();
+    await stopped;
+
+    const cancelled = box.sync.current();
+    expect(cancelled).toMatchObject({
+      source: 'sheet',
+      phase: 'cancelled',
+      cancelledIn: 'second',
+      sheet: { path: sheetPath },
+    });
+    expect(titlesOf(box.storage)).toEqual(['Arrival', 'Heat']);
+    expect(box.sync.last()).toEqual(before);
+
+    await box.sync.start({ source: 'sheet', sheetPath });
+    const runs = await untilFinished(box.sync);
+    expect(runs[runs.length - 1]).toMatchObject({ added: 1, raised: 0 });
+    expect(titlesOf(box.storage)).toEqual(['Arrival', 'Heat', 'Ronin']);
+  });
+
+  it('reads a backup as it was written, linking its videos where they lie', async () => {
+    const box = sandbox();
+    const folder = listFilms(box);
+
+    const outcome = await box.sync.start({
+      source: 'sheet',
+      sheetPath: join(LIBRARY_FIXTURE, 'library.csv'),
+    });
+    expect(outcome.kind).toBe('started');
+    await untilFinished(box.sync);
+
+    const films = box.storage.listMovies({ sort: 'a-z' });
+    expect(
+      films.map(({ title, watched, videoFolderId }) => ({
+        title,
+        watched,
+        videoFolderId,
+      }))
+    ).toEqual([
+      { title: 'Amélie', watched: false, videoFolderId: folder.id },
+      { title: 'Die Hard', watched: true, videoFolderId: folder.id },
+    ]);
   });
 });

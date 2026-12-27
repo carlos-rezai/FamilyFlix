@@ -49,6 +49,8 @@ import { visibleLabel } from '@/test-support/visibleLabel/visibleLabel';
  * Phase 7 (issue #918): the second section, _Matches on TMDB_: a card for each
  * match of a `several`, and _Search by title_ on a `none`.
  * Phase 9 (issue #920): _Cancel_, and the cancelled face, in each stage's words.
+ * Phase 12 (issue #924): the same screen for an Import from spreadsheet, in its
+ * own words, with one section and no word of details.
  * Reduced motion stopping its loader is `GlobalStyle.test`'s one rule.
  */
 
@@ -1135,5 +1137,165 @@ describe('SyncRun: the matches on TMDB', () => {
         'Done',
       ])
     );
+  });
+});
+
+const SHEET = 'C:\\Movies\\library.xlsx';
+
+const importing = (overrides: Parameters<typeof makeCurrentSync>[0] = {}) =>
+  makeCurrentSync({
+    source: 'sheet',
+    sheet: { path: SHEET, rows: 1240 },
+    ...overrides,
+  });
+
+const imported = (
+  problems: SyncProblem[] = [],
+  overrides: Parameters<typeof makeFinishedSync>[0] = {}
+) =>
+  reviewOf(problems, {
+    source: 'sheet',
+    sheet: { path: SHEET, rows: 1240 },
+    ...overrides,
+  });
+
+const politely = (words: string) =>
+  screen.getByText(words).closest('[aria-live="polite"]');
+
+describe('SyncRun: an Import from spreadsheet', () => {
+  it('reads the rows, then adds the titles, each with its count', async () => {
+    serve({ current: importing({ done: 310, total: 1240 }) });
+    await open();
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Import from spreadsheet' })
+    ).toBeDefined();
+    expect(
+      screen.getByText('Adding the titles in your spreadsheet to your library.')
+    ).toBeDefined();
+    const step = () =>
+      within(screen.getByRole('list', { name: 'Steps' }))
+        .getAllByRole('listitem')
+        .find((each) => each.getAttribute('aria-current') === 'step')
+        ?.textContent;
+    expect(step()).toContain('Reading the spreadsheet');
+    expect(screen.getByText('Reading your spreadsheet…')).toBeDefined();
+    expect(politely('Read 310 of 1,240 rows')).not.toBeNull();
+    expect(bar().getAttribute('aria-valuenow')).toBe('25');
+
+    api.state.current = importing({ phase: 'second', done: 300, total: 1200 });
+    await advanceClock(2_000);
+
+    expect(step()).toContain('Adding titles');
+    expect(screen.getByText('Adding titles…')).toBeDefined();
+    expect(politely('Added 300 of 1,200 titles')).not.toBeNull();
+    expect(screen.queryByText(/details/i)).toBeNull();
+  });
+
+  it('says in Settings what it is at, and when it was once finished', async () => {
+    serve({ current: importing() });
+    await open(['/settings']);
+    expect(politely('Reading the spreadsheet…')).not.toBeNull();
+
+    api.state.current = importing({ phase: 'second', done: 1, total: 4 });
+    await advanceClock(1_000);
+    expect(politely('Adding titles…')).not.toBeNull();
+
+    api.state.current = imported([NO_ROW], {
+      finishedAt: '2026-09-13T10:00:14.000Z',
+    });
+    await advanceClock(1_000);
+    expect(politely('Last synced just now')).not.toBeNull();
+    expect(
+      screen.getByRole('button', { name: '1 needs attention' })
+    ).toBeDefined();
+  });
+
+  it('says what it read and added once done', async () => {
+    serve({ current: imported([], { added: 4 }) });
+
+    await open();
+
+    expect(screen.getByText('4 titles added')).toBeDefined();
+    expect(screen.getByText(`Read 1,240 rows from ${SHEET}.`)).toBeDefined();
+    expect(screen.queryByText(/details|Checked/)).toBeNull();
+  });
+
+  it('draws one section, whatever the kind', async () => {
+    const noFolder: SyncProblem = {
+      id: 'no-folder-velvet',
+      kind: 'no-folder',
+      title: 'The Velvet Hour',
+      reason: 'No folder found matching this spreadsheet row.',
+    };
+    serve({ current: imported([noFolder, NO_ROW, DIFFERS, LOOSE, MISSING]) });
+
+    await open();
+
+    const section = screen.getByRole('region', {
+      name: 'In your spreadsheet and folders',
+    });
+    expect(within(section).getByText('5 items')).toBeDefined();
+    expect(
+      within(section).getByText(
+        'Rows and folders FamilyFlix could not place on its own.'
+      )
+    ).toBeDefined();
+    expect(within(section).getByText('The Velvet Hour')).toBeDefined();
+    expect(within(section).getByText('Heat.mkv')).toBeDefined();
+    expect(screen.queryByText('In your folders')).toBeNull();
+    expect(screen.queryByText('Matches on TMDB')).toBeNull();
+    // Its two bulk presses are on their kinds, as a sync's are.
+    await press('Not in sheet 1');
+    await pressAndSettle('Import all as guessed');
+    await press('Differs 1');
+    await pressAndSettle('Keep all mine');
+    expect(api.presses()).toEqual([
+      { press: 'import-guessed', body: { ids: [NO_ROW.id] } },
+      { press: 'dismiss', body: { ids: [DIFFERS.id] } },
+    ]);
+  });
+
+  it('has its own words once cancelled, and starts the same file again by keyboard', async () => {
+    serve({
+      current: importing({ phase: 'second', done: 3, total: 9 }),
+      next: importing({ id: 'next' }),
+    });
+    await open();
+    await press('Cancel');
+    await advanceClock(0);
+
+    expect(
+      screen.getByText('Import cancelled').closest('[role="status"]')
+    ).not.toBeNull();
+    expect(
+      screen.getByText(
+        'The titles added so far were kept. Start the import again to add the rest.'
+      )
+    ).toBeDefined();
+    screen.getAllByRole('button', { name: 'Back to Settings' })[0].focus();
+    const keyboard = user();
+    expect(await tabbed(keyboard, 1)).toEqual(['Start import']);
+    await keyboard.keyboard('{Enter}');
+    await advanceClock(1_000);
+
+    expect(api.starts()).toEqual([{ source: 'sheet', sheetPath: SHEET }]);
+    expect(pathname()).toBe('/sync');
+    expect(bar()).toBeDefined();
+  });
+
+  it('announces why the same file was refused, the face staying', async () => {
+    const error = 'That spreadsheet could not be found.';
+    serve({
+      current: importing({ phase: 'cancelled', cancelledIn: 'first' }),
+      refusal: { status: 400, error },
+    });
+    await open();
+
+    await press('Start import');
+    await advanceClock(1_000);
+
+    expect(screen.getByRole('alert').textContent).toBe(error);
+    expect(screen.getByText('Import cancelled')).toBeDefined();
   });
 });
