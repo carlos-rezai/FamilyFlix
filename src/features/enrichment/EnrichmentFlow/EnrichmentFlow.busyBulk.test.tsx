@@ -27,10 +27,6 @@ import { heldFetch } from '@/test-support/heldFetch/heldFetch';
  */
 
 const SUMMARY: EnrichmentSummary = {
-  total: 30,
-  complete: 18,
-  gaps: 12,
-  lastSyncedAt: null,
   keySet: true,
   online: true,
   libraryFolders: [],

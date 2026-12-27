@@ -44,10 +44,6 @@ type FetchFn = (
 let fetchMock: ReturnType<typeof vi.fn<FetchFn>>;
 
 const SUMMARY: EnrichmentSummary = {
-  total: 30,
-  complete: 18,
-  gaps: 12,
-  lastSyncedAt: null,
   keySet: true,
   online: true,
   libraryFolders: [],
@@ -95,7 +91,7 @@ function reviewRun(overrides: Partial<EnrichmentRun> = {}): EnrichmentRun {
   return {
     id: 'run-1',
     phase: 'review',
-    scope: 'missing',
+    scope: 'picked',
     startedAt: new Date(Date.now() - 12000).toISOString(),
     total: 6,
     done: 6,
@@ -103,7 +99,7 @@ function reviewRun(overrides: Partial<EnrichmentRun> = {}): EnrichmentRun {
     currentItem: null,
     log: [
       {
-        text: '✓ Sync complete: 4 enriched, 2 need a decision.',
+        text: '✓ Details fetched: 4 enriched, 2 need a decision.',
         kind: 'success',
       },
     ],

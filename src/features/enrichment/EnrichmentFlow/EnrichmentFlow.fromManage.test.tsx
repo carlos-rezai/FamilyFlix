@@ -22,7 +22,7 @@ import {
 } from '@/test-support/fakeResponse/fakeResponse';
 
 /**
- * 85, Library tree, Phase 5 (issue #798): a title's ⋯ → _Sync with TMDB_ on
+ * 85, Library tree, Phase 5 (issue #798): a title's ⋯ → _Fetch details_ on
  * Manage library opens the **Enrichment flow** at `enrichPath({ movie | series,
  * start: true, from: 'manage' })`: **Started on arrival**, as from a title's
  * page, but review's Finish reads _Back to Manage library_ and goes one step
@@ -44,10 +44,6 @@ type FetchFn = (
 let fetchMock: ReturnType<typeof vi.fn<FetchFn>>;
 
 const SUMMARY: EnrichmentSummary = {
-  total: 2,
-  complete: 0,
-  gaps: 2,
-  lastSyncedAt: null,
   keySet: true,
   online: true,
   libraryFolders: [],
@@ -105,7 +101,7 @@ function serve(kind: 'movie' | 'series') {
                 currentItem: null,
               })
             )
-          : notFoundResponse('No sync is running')
+          : notFoundResponse('No details are being fetched')
       );
     }
     if (p === '/api/enrichment' && method(init) === 'GET') {
@@ -167,7 +163,7 @@ const finish = () =>
     { timeout: 4000 }
   );
 
-describe('EnrichmentFlow — a one-movie Sync from Manage library', () => {
+describe('EnrichmentFlow — a one-movie Fetch details from Manage library', () => {
   it('starts on arrival, for this movie', async () => {
     serve('movie');
     renderFlow(`/enrich?movie=${MOVIE_ID}&start=1&from=manage`);
@@ -214,7 +210,7 @@ describe('EnrichmentFlow — a one-movie Sync from Manage library', () => {
   });
 });
 
-describe('EnrichmentFlow — a one-series Sync from Manage library', () => {
+describe('EnrichmentFlow — a one-series Fetch details from Manage library', () => {
   it('reads Back to Manage library on review’s Finish, not Back to the series', async () => {
     serve('series');
     renderFlow(`/enrich?series=${SHOW_ID}&start=1&from=manage`);

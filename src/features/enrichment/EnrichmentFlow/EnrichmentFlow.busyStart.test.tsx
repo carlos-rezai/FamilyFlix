@@ -5,8 +5,10 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 import { EnrichmentFlow } from './EnrichmentFlow';
 import { SnackbarProvider } from '@/App/SnackbarProvider/SnackbarProvider';
+import { DisplayPreferenceContext } from '@/App/useDisplayPreference/useDisplayPreference';
 import type { EnrichmentRun, EnrichmentSummary } from '@/types';
 import { theme } from '@/styles/theme';
+import { makeDisplayPreferenceApi } from '@/test-support/makeDisplayPreferenceApi/makeDisplayPreferenceApi';
 import { makeEnrichmentRun } from '@/test-support/makeEnrichmentRun/makeEnrichmentRun';
 import { makeMovie } from '@/test-support/makeMovie/makeMovie';
 import {
@@ -24,7 +26,7 @@ import { snackbarStack } from '@/test-support/snackbarStack/snackbarStack';
  * 69, Silent waits, Phase 3 (issue #655): the start buttons on the **Loader
  * timing**.
  *
- * With `POST /api/enrichment` held open, _Start sync_ and _Fetch details_
+ * With `POST /api/enrichment` held open, a **Pick**'s Start and one title's
  * lock at once, so a second press sends nothing, and read _Starting…_ and
  * _Fetching…_ past 300ms. **Started on arrival** shows the same button. A
  * refused start puts the button back, pressable, with the **busy notice**
@@ -34,13 +36,17 @@ import { snackbarStack } from '@/test-support/snackbarStack/snackbarStack';
  */
 
 const FILM = 'm1';
-const BUSY = 'A sync is already running.';
+const BUSY = 'Details are already being fetched.';
+const FAILED = 'Could not start fetching details. Try again.';
+
+/** The flow's entry over two picked films. */
+const PICKED_ENTRY = {
+  pathname: '/enrich',
+  state: { movieIds: ['m1', 'm2'], seriesIds: [] },
+};
+const START = 'Fetch details for 2 titles';
 
 const SUMMARY: EnrichmentSummary = {
-  total: 30,
-  complete: 18,
-  gaps: 12,
-  lastSyncedAt: null,
   keySet: true,
   online: true,
   libraryFolders: ['D:\\Movies'],
@@ -54,9 +60,9 @@ const OWN_RUNNING = makeEnrichmentRun({
   currentItem: 'The Lantern Keeper',
 });
 
-const LIBRARY_RUNNING = makeEnrichmentRun({
+const PICK_RUNNING = makeEnrichmentRun({
   id: 'library',
-  scope: 'all',
+  scope: 'picked',
   total: 30,
   done: 4,
   currentItem: 'Kettle Bay',
@@ -76,7 +82,7 @@ const { fetchMock, respond } = heldFetch((url, init) => {
   if (isStart(url, init)) return undefined;
   if (p === '/api/enrichment/current') {
     return current === null
-      ? notFoundResponse('No sync is running')
+      ? notFoundResponse('No details are being fetched')
       : okResponse(current);
   }
   if (p === '/api/enrichment') return okResponse(SUMMARY);
@@ -102,17 +108,19 @@ const starts = () =>
   fetchMock.mock.calls.filter(([input, init]) => isStart(String(input), init));
 
 /** The flow at `entry`, its reads landed on the faked clock. */
-async function renderFlow(entry: string) {
+async function renderFlow(entry: string | typeof PICKED_ENTRY) {
   render(
     <MemoryRouter initialEntries={['/settings', entry]} initialIndex={1}>
       <ThemeProvider theme={theme}>
-        <SnackbarProvider>
-          <Routes>
-            <Route path="/settings" element={<p>the settings hub</p>} />
-            <Route path="/movie/:id" element={<p>the movie page</p>} />
-            <Route path="/enrich" element={<EnrichmentFlow />} />
-          </Routes>
-        </SnackbarProvider>
+        <DisplayPreferenceContext.Provider value={makeDisplayPreferenceApi()}>
+          <SnackbarProvider>
+            <Routes>
+              <Route path="/settings" element={<p>the settings hub</p>} />
+              <Route path="/movie/:id" element={<p>the movie page</p>} />
+              <Route path="/enrich" element={<EnrichmentFlow />} />
+            </Routes>
+          </SnackbarProvider>
+        </DisplayPreferenceContext.Provider>
       </ThemeProvider>
     </MemoryRouter>
   );
@@ -129,34 +137,34 @@ function expectLocked(face: HTMLButtonElement) {
   expect(face.disabled).toBe(true);
 }
 
-describe('EnrichmentFlow: Start sync as a Busy button', () => {
+describe('EnrichmentFlow: a Pick’s Start as a Busy button', () => {
   it('locks at once, so a second press sends nothing', async () => {
-    await renderFlow('/enrich');
+    await renderFlow(PICKED_ENTRY);
 
-    fireEvent.click(button('Start sync'));
+    fireEvent.click(button(START));
     expect(starts()).toHaveLength(1);
-    expectLocked(button('Start sync'));
+    expectLocked(button(START));
 
-    fireEvent.click(button('Start sync'));
+    fireEvent.click(button(START));
     await advanceClock(0);
     expect(starts()).toHaveLength(1);
 
-    current = LIBRARY_RUNNING;
-    await respond(createdResponse(LIBRARY_RUNNING));
+    current = PICK_RUNNING;
+    await respond(createdResponse(PICK_RUNNING));
     await advanceClock(500);
   });
 
   it('reads Starting… past 300ms', async () => {
-    await renderFlow('/enrich');
+    await renderFlow(PICKED_ENTRY);
 
-    fireEvent.click(button('Start sync'));
+    fireEvent.click(button(START));
     await advanceClock(299);
     expect(screen.queryByRole('button', { name: 'Starting…' })).toBeNull();
     await advanceClock(1);
     expectLocked(button('Starting…'));
 
-    current = LIBRARY_RUNNING;
-    await respond(createdResponse(LIBRARY_RUNNING));
+    current = PICK_RUNNING;
+    await respond(createdResponse(PICK_RUNNING));
     await advanceClock(500);
   });
 });
@@ -203,7 +211,7 @@ describe('EnrichmentFlow: a refused start', () => {
 
     fireEvent.click(button('Fetch details'));
     await advanceClock(400);
-    current = LIBRARY_RUNNING;
+    current = PICK_RUNNING;
     await respond(conflictResponse());
     await advanceClock(399);
     expectLocked(button('Fetching…'));
@@ -218,20 +226,21 @@ describe('EnrichmentFlow: a refused start', () => {
     expect(starts()).toHaveLength(2);
   });
 
-  it('puts the button back, pressable, with no notice on a failure', async () => {
-    await renderFlow('/enrich');
+  it('puts the button back, pressable, saying so on a failure', async () => {
+    await renderFlow(PICKED_ENTRY);
 
-    fireEvent.click(button('Start sync'));
+    fireEvent.click(button(START));
     await advanceClock(400);
     await respond(serverErrorResponse());
     await advanceClock(399);
     expectLocked(button('Starting…'));
     await advanceClock(1);
 
-    const face = button('Start sync');
+    const face = button(START);
     expect(face.getAttribute('aria-busy')).toBeNull();
     expect(face.disabled).toBe(false);
     expect(within(snackbarStack()).queryByText(BUSY)).toBeNull();
+    expect(within(snackbarStack()).getByText(FAILED)).toBeDefined();
 
     fireEvent.click(face);
     expect(starts()).toHaveLength(2);

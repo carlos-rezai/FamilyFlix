@@ -120,10 +120,11 @@ export function marksResumePoint(
  * a series' year as its spelled **Year range**. A film's year never differs,
  * the title is never in play, and Watched only marks an unwatched film
  * ({@link marksWatched}). The TMDB id, TMDB rating and Runtime only fill where
- * none is held, and Favorite only hearts. The row's genres arrive already read onto the **Genre pool**. Each difference's
- * sheet side is also `proposed`, normalised exactly as a fill would be.
- * Every column a row carries plans here, so a title the **Round trip** scans
- * back from its sheet needs no second Sync.
+ * none is held, and Favorite only hearts. The row's genres arrive already read
+ * onto the **Genre pool**. Each difference's sheet side is also `proposed`,
+ * normalised exactly as a fill would be. Every column a row carries plans here,
+ * so a title the **Round trip** scans back from its sheet needs no second
+ * fetch.
  */
 export function planSheetFields(
   current: HeldValues,

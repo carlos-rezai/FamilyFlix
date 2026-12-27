@@ -92,8 +92,8 @@ describe('EditMenu', () => {
 /**
  * 23 — Enrichment, Phase 2: "the tracer — Just this movie" (issue #204).
  *
- * The menu's third way into a **Sync**: _⟳ Fetch details_, between _Edit
- * details_ and the **Danger row** (`page.MoviePage.dc.html`), pushing
+ * The menu's third way into a **Fetch details**: _⟳ Fetch details_, between
+ * _Edit details_ and the **Danger row** (`page.MoviePage.dc.html`), pushing
  * `/enrich?movie=<id>` — the single-title run, which returns to this movie.
  */
 describe('EditMenu — Fetch details', () => {
@@ -117,7 +117,7 @@ describe('EditMenu — Fetch details', () => {
     );
   });
 
-  it('opens the Sync for this movie alone', () => {
+  it('opens the Fetch details for this movie alone', () => {
     renderEditMenu('northwind-1994');
 
     openMenu();

@@ -4,8 +4,8 @@
 //
 // `tmdbGenres` — pure: TMDB's genre names → the **Genre pool**. A name the
 // pool already holds is kept, _Science Fiction_ is Sci-Fi, and everything
-// else is dropped: the pool is twelve names and a Sync never grows it. (The
-// TV compounds — _Action & Adventure_, _Sci-Fi & Fantasy_ — are the series
+// else is dropped: the pool is twelve names and a Fetch details never grows it.
+// (The TV compounds — _Action & Adventure_, _Sci-Fi & Fantasy_ — are the series
 // phase's.)
 
 import { describe, expect, it } from 'vitest';

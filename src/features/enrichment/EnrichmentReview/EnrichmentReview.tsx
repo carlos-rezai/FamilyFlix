@@ -62,7 +62,7 @@ export interface EnrichmentReviewProps {
 /**
  * The **Review step**: the two stat tiles, and — with nothing left to decide
  * — _All done_ over where it was saved, else one **Decision row** per
- * Decision; then Finish and _Sync again_.
+ * Decision; then Finish and _Fetch again_.
  *
  * A single-series run's **Season choices** are the Seasons section, under
  * the tiles and above both _All done_ and the rows.
@@ -173,7 +173,7 @@ export function EnrichmentReview({
 
       <Actions>
         <Button label={finishLabel} variant="primary" onClick={onFinish} />
-        <Button label="Sync again" variant="ghost" onClick={onAgain} />
+        <Button label="Fetch again" variant="ghost" onClick={onAgain} />
       </Actions>
     </Stack>
   );

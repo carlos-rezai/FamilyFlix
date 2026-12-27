@@ -3,10 +3,10 @@
 // 23 — Enrichment refactor (issue #214), Group 2: a plan becomes its columns
 // in one unit.
 //
-// `plannedEnrichment` is pure: `planFields`' fill → the columns a **Sync**
-// writes. A film's, a series' — its creator in the director's place, the end
-// of its **Year range** only under the Year chip and only when none is held —
-// and _Apply choices_', TMDB's side of each **Field conflict** chosen as
+// `plannedEnrichment` is pure: `planFields`' fill → the columns a **Fetch
+// details** writes. A film's, a series' — its creator in the director's place,
+// the end of its **Year range** only under the Year chip and only when none is
+// held — and _Apply choices_', TMDB's side of each **Field conflict** chosen as
 // `tmdb`. Images are the run's to add, once stored.
 
 import { describe, expect, it } from 'vitest';

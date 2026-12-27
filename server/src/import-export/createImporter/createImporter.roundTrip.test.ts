@@ -247,8 +247,8 @@ function libraryOf(box: Sandbox) {
 
 /**
  * The original library: the Library folder scanned, then every **Sheet
- * column** each title has filled as the family and a Sync would leave it.
- * Answers once its sheet is written.
+ * column** each title has filled as the family and a Fetch details would leave
+ * it. Answers once its sheet is written.
  */
 async function originalLibrary(box: Sandbox): Promise<void> {
   await scanAndClose(box);

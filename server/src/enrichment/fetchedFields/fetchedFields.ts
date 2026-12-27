@@ -24,7 +24,7 @@ export interface FetchedTvFields extends FetchedFields {
   endYear: number | null;
 }
 
-/** How many of the cast a Sync keeps, in billing order. */
+/** How many of the cast **Enrichment** keeps, in billing order. */
 const CAST_SIZE = 10;
 
 /** A blank string as `null`, never an empty string. */

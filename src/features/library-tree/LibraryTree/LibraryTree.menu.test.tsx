@@ -27,20 +27,21 @@ import {
 /**
  * 85, Library tree, Phase 5 (issue #798): `<LibraryTree mode="manage">` draws
  * one ⋯ per Title folder, _More actions for “Heat”_, holding _Edit details_,
- * _Sync with TMDB_, _Clear details_ and _Delete…_ in that order, each with its
+ * _Fetch details_, _Clear details_ and _Delete…_ in that order, each with its
  * hint; _Clear details_ is disabled for a title with _No details_. A Library
  * folder row has no menu; the toolbar's _Library folders_ link reaches
  * `onOpenFolders`.
  *
- * _Edit details_ and _Sync with TMDB_ hand the title to the host's `onEdit`
- * and `onSync`. _Clear details_ opens the **Clear dialog** and _Delete…_ the
- * **Delete dialog**, each reading exactly as today's. A Clear confirmed
- * posts a one-title **Pick** to `POST /api/library-tree/clear-details` and
- * redraws the tree from the answer, with _Details cleared for “Heat”._; a
- * Delete confirmed, since the refactor (issue #804), posts a one-title Pick to
- * `POST /api/library-tree/delete` and redraws the tree from the answer, with
- * _“Heat” was deleted._ (log 85 Q21: the tree sends one title through the
- * Pick's routes too). A refusal leaves the dialog open and the row as it was.
+ * _Edit details_ and _Fetch details_ hand the title to the host's `onEdit`
+ * and `onFetchDetails`. _Clear details_ opens the **Clear dialog** and
+ * _Delete…_ the **Delete dialog**, each reading exactly as today's. A Clear
+ * confirmed posts a one-title **Pick** to `POST
+ * /api/library-tree/clear-details` and redraws the tree from the answer, with
+ * _Details cleared for “Heat”._; a Delete confirmed, since the refactor (issue
+ * #804), posts a one-title Pick to `POST /api/library-tree/delete` and redraws
+ * the tree from the answer, with _“Heat” was deleted._ (log 85 Q21: the tree
+ * sends one title through the Pick's routes too). A refusal leaves the dialog
+ * open and the row as it was.
  *
  * The wire is a stubbed `fetch` answering by URL and method.
  */
@@ -57,7 +58,7 @@ const HEAT = makeLibraryMovie({
   id: 'm1',
   title: 'Heat',
   year: 1995,
-  details: 'synced',
+  details: 'matched',
   libraryFolderId: 'f1',
   folderName: 'heat-1995',
   path: 'C:\\FamilyFlix\\media\\heat-1995',
@@ -130,12 +131,12 @@ afterEach(() => {
 });
 
 const onEdit = vi.fn<(title: LibraryTitle) => void>();
-const onSync = vi.fn<(title: LibraryTitle) => void>();
+const onFetchDetails = vi.fn<(title: LibraryTitle) => void>();
 const onOpenFolders = vi.fn<() => void>();
 
 beforeEach(() => {
   onEdit.mockReset();
-  onSync.mockReset();
+  onFetchDetails.mockReset();
   onOpenFolders.mockReset();
 });
 
@@ -157,7 +158,7 @@ function renderTree() {
                   <LibraryTree
                     mode="manage"
                     onEdit={onEdit}
-                    onSync={onSync}
+                    onFetchDetails={onFetchDetails}
                     onOpenFolders={onOpenFolders}
                   />
                 }
@@ -264,7 +265,7 @@ describe('LibraryTree — the ⋯ menu', () => {
     ).toBeNull();
   });
 
-  it('holds Edit details, Sync with TMDB, Clear details and Delete…, in that order', async () => {
+  it('holds Edit details, Fetch details, Clear details and Delete…, in that order', async () => {
     renderTree();
     await loaded();
     await openMovies();
@@ -277,7 +278,7 @@ describe('LibraryTree — the ⋯ menu', () => {
         .map((entry) => entry.getAttribute('aria-labelledby'))
         .map((id) => (id === null ? null : document.getElementById(id)))
         .map((label) => label?.textContent)
-    ).toEqual(['Edit details', 'Sync with TMDB', 'Clear details', 'Delete…']);
+    ).toEqual(['Edit details', 'Fetch details', 'Clear details', 'Delete…']);
   });
 
   it('gives each item its hint', async () => {
@@ -290,8 +291,8 @@ describe('LibraryTree — the ⋯ menu', () => {
     expect(hintOf(item('Edit details'))).toBe(
       'Change the title, year and poster by hand'
     );
-    expect(hintOf(item('Sync with TMDB'))).toBe(
-      'Fetch details and artwork again'
+    expect(hintOf(item('Fetch details'))).toBe(
+      'Get details and artwork from TMDB again'
     );
     expect(hintOf(item('Clear details'))).toBe(
       'Back to its title, files and watch history'
@@ -341,7 +342,7 @@ describe('LibraryTree — the toolbar’s Library folders link', () => {
   });
 });
 
-describe('LibraryTree — Edit details and Sync with TMDB', () => {
+describe('LibraryTree — Edit details and Fetch details', () => {
   it('hands Edit details’ title to onEdit', async () => {
     renderTree();
     await loaded();
@@ -355,19 +356,19 @@ describe('LibraryTree — Edit details and Sync with TMDB', () => {
       kind: 'movie',
       id: 'm1',
     });
-    expect(onSync).not.toHaveBeenCalled();
+    expect(onFetchDetails).not.toHaveBeenCalled();
   });
 
-  it('hands Sync with TMDB’s title to onSync', async () => {
+  it('hands Fetch details’ title to onFetchDetails', async () => {
     renderTree();
     await loaded();
     await openSeries();
     openMenuOf('Bluey');
 
-    fireEvent.click(item('Sync with TMDB'));
+    fireEvent.click(item('Fetch details'));
 
-    expect(onSync).toHaveBeenCalledTimes(1);
-    expect(onSync.mock.calls[0]?.[0]).toMatchObject({
+    expect(onFetchDetails).toHaveBeenCalledTimes(1);
+    expect(onFetchDetails.mock.calls[0]?.[0]).toMatchObject({
       kind: 'series',
       id: 's1',
     });
@@ -399,7 +400,7 @@ describe('LibraryTree — one title’s Clear dialog, as today’s', () => {
     expect(within(dialog).getByText(HEAT.path)).toBeDefined();
     expect(
       within(dialog).getByText(
-        'The movie stays in your library under its title, with no details, until you edit it or sync it with TMDB.'
+        'The movie stays in your library under its title, with no details, until you edit it or fetch its details.'
       )
     ).toBeDefined();
     for (const line of [
@@ -477,7 +478,7 @@ describe('LibraryTree — one title’s Clear dialog, as today’s', () => {
   it('closes, and redraws the title from the answered tree', async () => {
     await openClear();
     expect(
-      within(titleRow('Heat') as HTMLElement).getByText('Synced with TMDB')
+      within(titleRow('Heat') as HTMLElement).getByText('Details from TMDB')
     ).toBeDefined();
 
     confirmClear();
@@ -523,7 +524,7 @@ describe('LibraryTree — one title’s Clear dialog, as today’s', () => {
       ).not.toBe('true')
     );
     expect(
-      within(titleRow('Heat') as HTMLElement).getByText('Synced with TMDB')
+      within(titleRow('Heat') as HTMLElement).getByText('Details from TMDB')
     ).toBeDefined();
     expect(screen.queryByText('Details cleared for “Heat”.')).toBeNull();
   });

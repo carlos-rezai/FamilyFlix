@@ -11,9 +11,9 @@ import { theme } from '@/styles/theme';
  * 40 — Import review, Phase 3: "Sheet differences" (issue #333).
  *
  * `mol.FieldDiff.dc.html`: the field-by-field diff, graduated from
- * `features/enrichment/` on its second caller — the Sync's `conflict` face and
- * the import's `differs` face. A soft-bordered frame holding one row per
- * `{ key, label, mine, theirs }` — the label in a 118px cell on `bg2`, then
+ * `features/enrichment/` on its second caller — the Fetch details' `conflict`
+ * face and the import's `differs` face. A soft-bordered frame holding one row
+ * per `{ key, label, mine, theirs }` — the label in a 118px cell on `bg2`, then
  * _Yours_ and the caller's `theirsLabel` (_TMDB_ or _Spreadsheet_) as two
  * buttons side by side, the chosen one on `accentSoft` with an inset
  * `accentLine` ring — and under it _Apply choices_ and _Keep all mine_.

@@ -17,7 +17,7 @@ export const HeadRow = styled.div`
   margin-bottom: 6px;
 `;
 
-/** _Fetching from TMDB…_ — serif, 22px. */
+/** _Fetching details…_ — serif, 22px. */
 export const Headline = styled.div`
   font-family: ${({ theme }) => theme.fonts.serif};
   font-size: 22px;

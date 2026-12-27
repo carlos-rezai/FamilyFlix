@@ -792,7 +792,7 @@ describe('SeriesGrid — Favorites', () => {
 });
 
 /**
- * 26 — TMDB ratings (issue #370): an unrated, synced series draws TMDB's
+ * 26 — TMDB ratings (issue #370): an unrated, matched series draws TMDB's
  * stars on its card while _Fill in ratings from TMDB_ is on — read off the
  * app-level display preference, so a flip in Settings redraws the loaded
  * cards. Off, or before the read lands, every card draws as it did before.
@@ -832,7 +832,7 @@ describe('SeriesGrid — TMDB ratings on the cards', () => {
     });
   }
 
-  it('draws the TMDB stars and tag on an unrated, synced series while on', async () => {
+  it('draws the TMDB stars and tag on an unrated, matched series while on', async () => {
     serveSynced();
 
     render(tree(true));

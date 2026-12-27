@@ -70,7 +70,7 @@ const { fetchMock, respond } = heldFetch((url, init) =>
   (init?.method ?? 'GET').toUpperCase() === 'GET' &&
   url.endsWith('/api/enrichment/current')
     ? current === null
-      ? notFoundResponse('No sync is running')
+      ? notFoundResponse('No details are being fetched')
       : okResponse(current)
     : undefined
 );
@@ -183,7 +183,7 @@ describe('useEnrichmentRun: starting across a held start', () => {
 
     let starting!: ReturnType<typeof watch>;
     act(() => {
-      starting = watch(result.current.start({ scope: 'missing', fields: [] }));
+      starting = watch(result.current.start({ scope: 'picked', fields: [] }));
     });
     expect(fetchMock.mock.calls.filter(isStart)).toHaveLength(1);
     expect(result.current.starting).toBe('waiting');
@@ -214,7 +214,7 @@ describe('useEnrichmentRun: starting across a held start', () => {
 
     let starting!: ReturnType<typeof watch>;
     act(() => {
-      starting = watch(result.current.start({ scope: 'missing', fields: [] }));
+      starting = watch(result.current.start({ scope: 'picked', fields: [] }));
     });
     await advanceClock(400);
     await respond(serverErrorResponse());

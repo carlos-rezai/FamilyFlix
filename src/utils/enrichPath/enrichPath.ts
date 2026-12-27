@@ -1,14 +1,14 @@
 /** The **Enrichment flow**'s entry, as the query that names it. */
 export interface EnrichQuery {
-  /** _Just this movie_: the single-title **Sync** from the ⋯ menu. */
+  /** _Just this movie_: over one film, from the ⋯ menu. */
   movie?: string;
-  /** _Just this series_: the single-title **Sync** from the series' ⋯ menu. */
+  /** _Just this series_: over one series, from the series' ⋯ menu. */
   series?: string;
   /** **Started on arrival**: the flow presses its own Start, once. */
   start?: boolean;
   /**
-   * _Pick titles_: the Bulk bar's Sync, its **Pick** travelling as location
-   * state, never in the URL.
+   * _Pick titles_: the Bulk bar's _Fetch details_, its **Pick** travelling as
+   * location state, never in the URL.
    */
   picked?: boolean;
   /** Opened from Manage library: its _Finish_ goes back onto the tree. */
@@ -19,9 +19,8 @@ export interface EnrichQuery {
  * The **Enrichment flow**, as a route: `/enrich`, `/enrich?movie=<id>` or
  * `/enrich?series=<id>`, the last two with `&start=1` when it is **Started on
  * arrival**, or `/enrich?picked=1` for a **Pick**, then `&from=manage` when
- * Manage library opened it. Its callers: Settings' _Sync metadata & posters_,
- * the movie and series pages' _⟳ Fetch from TMDB_, the Movie form's **Add and
- * sync**, and Manage library's _Sync with TMDB_, for one title and for a Pick.
+ * Manage library opened it. Its callers: the movie and series pages' and
+ * Manage library's _Fetch details_, for one title and for a Pick.
  * {@link parseEnrichQuery} reads it back.
  *
  * The id travels through `URLSearchParams`, `movieFormPath`'s precedent, so it

@@ -1354,7 +1354,7 @@ describe('MovieRows — a heart from a genre row reaches the shelf', () => {
 });
 
 /**
- * 26 — TMDB ratings (issue #370): on the Movies tab, an unrated, synced film
+ * 26 — TMDB ratings (issue #370): on the Movies tab, an unrated, matched film
  * draws TMDB's stars on every poster card — the genre rows and the Favorites
  * shelf — while the preference is on, and a flip redraws the loaded cards.
  * Off, or before the read lands, the cards draw as before. The Continue card

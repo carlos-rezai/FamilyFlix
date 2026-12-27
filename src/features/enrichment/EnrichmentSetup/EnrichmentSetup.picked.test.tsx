@@ -23,12 +23,12 @@ import {
 } from '@/test-support/makeLibraryTitle/makeLibraryTitle';
 
 /**
- * 85, Library tree, Phase 8 (issue #801): the **Setup step**'s fourth scope
- * card, _Pick titles_: _Choose them folder by folder_ with nothing picked, else
- * _N titles picked from your Library folders_. Chosen, it draws `<LibraryTree
- * mode="pick">` under the cards, scrolling within 440px, over the `pick` the
- * setup is handed, its ticks reaching `onPick`. Start reads _Sync N titles_ and
- * is disabled with none picked.
+ * 85, Library tree, Phase 8 (issue #801): the **Setup step**'s scope card
+ * over a **Pick**, _Pick titles_: _Choose them folder by folder_ with nothing
+ * picked, else _N titles picked from your library_. It draws `<LibraryTree
+ * mode="pick">` under the card, scrolling within 440px, over the `pick` the
+ * setup is handed, its ticks reaching `onPick`. Start reads _Fetch details for
+ * N titles_ and is disabled with none picked.
  *
  * Driven through its props; the tree's own read is a stubbed `fetch`.
  */
@@ -41,10 +41,6 @@ type FetchFn = (
 const MOVIES = 'D:\\Movies';
 
 const READY: EnrichmentSummary = {
-  total: 30,
-  complete: 18,
-  gaps: 15,
-  lastSyncedAt: null,
   keySet: true,
   online: true,
   libraryFolders: [MOVIES],
@@ -77,7 +73,6 @@ afterEach(() => {
 
 function renderSetup(props: Partial<EnrichmentSetupProps> = {}) {
   const handlers = {
-    onChooseScope: vi.fn<EnrichmentSetupProps['onChooseScope']>(),
     onToggleField: vi.fn<(field: EnrichField) => void>(),
     onStart: vi.fn(),
     onRetry: vi.fn(),
@@ -93,7 +88,7 @@ function renderSetup(props: Partial<EnrichmentSetupProps> = {}) {
           <SnackbarProvider>
             <EnrichmentSetup
               starting="idle"
-              scope="missing"
+              scope="picked"
               summary={READY}
               title={null}
               fields={ENRICH_FIELDS}
@@ -128,16 +123,12 @@ const treeLoaded = () =>
   waitFor(() => expect(screen.queryByText(MOVIES)).not.toBeNull());
 
 describe('EnrichmentSetup — the Pick titles card', () => {
-  it('draws Pick titles after the library scopes', () => {
+  it('is the one scope card', () => {
     renderSetup();
 
     expect(
       screen.getAllByRole('radio').map((card) => card.textContent)
-    ).toEqual([
-      expect.stringContaining('Only what’s missing'),
-      expect.stringContaining('Everything'),
-      expect.stringContaining('Pick titles'),
-    ]);
+    ).toEqual([expect.stringContaining('Pick titles')]);
   });
 
   it('asks to choose them folder by folder with nothing picked', () => {
@@ -150,16 +141,8 @@ describe('EnrichmentSetup — the Pick titles card', () => {
     renderSetup({ pick: TWO });
 
     expect(pickCard().textContent).toContain(
-      '2 titles picked from your Library folders'
+      '2 titles picked from your library'
     );
-  });
-
-  it('reports the scope chosen on its press', () => {
-    const { onChooseScope } = renderSetup();
-
-    fireEvent.click(pickCard());
-
-    expect(onChooseScope).toHaveBeenCalledWith('picked');
   });
 
   it('is chosen when the scope is picked', () => {
@@ -169,8 +152,8 @@ describe('EnrichmentSetup — the Pick titles card', () => {
   });
 });
 
-describe('EnrichmentSetup — the tree under the cards', () => {
-  it('draws the tree in pick mode once Pick titles is chosen', async () => {
+describe('EnrichmentSetup — the tree under the card', () => {
+  it('draws the tree in pick mode under Pick titles', async () => {
     renderSetup({ scope: 'picked' });
     await treeLoaded();
 
@@ -215,23 +198,30 @@ describe('EnrichmentSetup — the tree under the cards', () => {
 });
 
 describe('EnrichmentSetup — Start over a Pick', () => {
-  it('reads Sync N titles', () => {
+  it('reads Fetch details for N titles', () => {
     renderSetup({ scope: 'picked', pick: TWO });
 
-    expect(screen.getByRole('button', { name: 'Sync 2 titles' })).toBeDefined();
+    expect(
+      screen.getByRole('button', { name: 'Fetch details for 2 titles' })
+    ).toBeDefined();
     expect(screen.queryByRole('button', { name: 'Start sync' })).toBeNull();
+    expect(screen.getByText('About 1s for 2 titles')).toBeDefined();
   });
 
-  it('reads Sync 1 title in the singular', () => {
+  it('reads Fetch details for 1 title in the singular', () => {
     renderSetup({ scope: 'picked', pick: { movieIds: ['m1'], seriesIds: [] } });
 
-    expect(screen.getByRole('button', { name: 'Sync 1 title' })).toBeDefined();
+    expect(
+      screen.getByRole('button', { name: 'Fetch details for 1 title' })
+    ).toBeDefined();
   });
 
   it('is disabled with none picked, and reports no press', () => {
     const { onStart } = renderSetup({ scope: 'picked', pick: NONE });
 
-    const start = screen.getByRole('button', { name: 'Sync 0 titles' });
+    const start = screen.getByRole('button', {
+      name: 'Fetch details for 0 titles',
+    });
     fireEvent.click(start);
 
     expect((start as HTMLButtonElement).disabled).toBe(true);
@@ -241,7 +231,9 @@ describe('EnrichmentSetup — Start over a Pick', () => {
   it('is pressable with a title picked', () => {
     const { onStart } = renderSetup({ scope: 'picked', pick: TWO });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Sync 2 titles' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Fetch details for 2 titles' })
+    );
 
     expect(onStart).toHaveBeenCalledTimes(1);
   });

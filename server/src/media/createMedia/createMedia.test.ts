@@ -901,7 +901,7 @@ describe('createMedia — storeNamed over the Media folder', () => {
     expect(readdirSync(season).sort()).toEqual(['e01.mp4', 'e01.still.jpg']);
   });
 
-  it('replaces a file of that name, so a second Sync leaves one poster', async () => {
+  it('replaces a file of that name, so a second Fetch details leaves one poster', async () => {
     const { media, root } = sandbox();
     const reserved = media.reserveFolder('The Lantern Keeper', 2019);
     const folder = recorded(root, reserved);

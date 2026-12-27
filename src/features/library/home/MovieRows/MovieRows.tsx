@@ -47,9 +47,9 @@ function LoadingRows() {
  * The body of the browse home: what the family is part-way through, then what
  * they have starred, then every populated genre as its own row, and last the
  * **Other row**, _Other movies_, holding every film with no genre, so a folder
- * scanned with no Sync still shows. Every section comes from the one request,
- * so the screen paints at once. Owns every result state: skeleton rows, a
- * retryable failure, and the three ways of coming back with nothing.
+ * scanned with no details still shows. Every section comes from the one
+ * request, so the screen paints at once. Owns every result state: skeleton
+ * rows, a retryable failure, and the three ways of coming back with nothing.
  *
  * Those three are deliberately worded apart. "Your library is empty" is a shelf
  * with no film on it, or the **Empty home** with no title of either kind,

@@ -72,7 +72,7 @@ export function ResetDialog({ open, onClose }: ResetDialogProps) {
           ))}
         </List>
       </div>
-      {refusal === null ? null : <Refusal>{refusal}</Refusal>}
+      {refusal === null ? null : <Refusal role="alert">{refusal}</Refusal>}
       <Actions>
         <Button
           label="Erase everything"

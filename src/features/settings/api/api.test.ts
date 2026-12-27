@@ -553,9 +553,9 @@ describe('saveTmdbKey', () => {
  *
  * `factoryReset()` — `POST /api/reset`, no body. A `204` is `reset`; a `409`
  * carrying an `error` is `refused` with that sentence, the route's own words
- * for a running import or Sync. Anything else rejects — the `500` of an erase
- * the database would not take included — and the hook leaves the dialog as it
- * was.
+ * for a running import or Fetch details. Anything else rejects — the `500` of
+ * an erase the database would not take included — and the hook leaves the
+ * dialog as it was.
  */
 describe('factoryReset', () => {
   const IMPORT_RUNNING =

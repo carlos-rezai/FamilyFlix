@@ -42,8 +42,6 @@ const MOVIE_ROW_VIEW_KEY = 'movie-row-view';
 const SERIES_ROW_VIEW_KEY = 'series-row-view';
 /** The maintainer's TMDB key — beside the preferences, never one of them. */
 const TMDB_KEY = 'tmdb-api-key';
-/** When a Sync last reached review — the library's, not a preference. */
-const LAST_SYNCED_KEY = 'enrichment-last-synced-at';
 
 /**
  * The settings slice: the household's preferences, read as one `Settings` with
@@ -65,8 +63,6 @@ export interface SettingsRepository {
   setSeriesRowView(view: RowView): void;
   tmdbKey(): string | null;
   setTmdbKey(key: string): void;
-  enrichmentLastSyncedAt(): string | null;
-  setEnrichmentLastSyncedAt(at: string): void;
 }
 
 export function createSettings(db: SqliteDatabase): SettingsRepository {
@@ -189,14 +185,6 @@ export function createSettings(db: SqliteDatabase): SettingsRepository {
     upsertValue.run(TMDB_KEY, key);
   }
 
-  function enrichmentLastSyncedAt(): string | null {
-    return valueOf(LAST_SYNCED_KEY);
-  }
-
-  function setEnrichmentLastSyncedAt(at: string): void {
-    upsertValue.run(LAST_SYNCED_KEY, at);
-  }
-
   return {
     settings,
     setSubtitleLanguage,
@@ -212,7 +200,5 @@ export function createSettings(db: SqliteDatabase): SettingsRepository {
     setSeriesRowView,
     tmdbKey,
     setTmdbKey,
-    enrichmentLastSyncedAt,
-    setEnrichmentLastSyncedAt,
   };
 }

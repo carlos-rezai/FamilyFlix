@@ -1,7 +1,6 @@
 import styled from 'styled-components';
 
-import { NavigationRow } from '../NavigationRow/NavigationRow';
-import { Divider, ItemDesc } from '../section.styles';
+import { ItemDesc } from '../section.styles';
 
 /** The watched green's tint and line, the Codec row's _Installed_ pair. */
 const CONNECTED_TINT = 'rgba(138, 154, 107, 0.16)';
@@ -78,17 +77,4 @@ export const KeyHint = styled.div`
   font-family: ${({ theme }) => theme.fonts.sans};
   font-size: 13px;
   color: ${({ theme }) => theme.colors.textFaint};
-`;
-
-/** The hairline above the sync row, at the prototype's own margins. */
-export const SyncDivider = styled(Divider)`
-  margin: 20px 0 4px;
-`;
-
-/**
- * The sync row, placed: `page.SettingsPage.dc.html` draws it at
- * `15px 4px 4px`, under the divider at the card's end.
- */
-export const SyncRow = styled(NavigationRow)`
-  padding: 15px 4px 4px;
 `;

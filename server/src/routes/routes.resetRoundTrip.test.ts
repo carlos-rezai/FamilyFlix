@@ -2,13 +2,13 @@
 //
 // 78, Reset round trip, Phase 1 (issue #736): the pick fills.
 //
-// The **Reset round trip**: a library linked, scanned and Synced, its
-// **Decision** picked, then Factory reset, linked and scanned again, comes
+// The **Reset round trip**: a library linked, scanned and its details fetched,
+// its **Decision** picked, then Factory reset, linked and scanned again, comes
 // back the same library, art included. A pick's art reaches the Title folder
-// through the **Touched fill**: every storage write names the titles it
-// touched (the **Library change**), and the **Layout fill** fills each one
-// `LAYOUT_FILL_DELAY_MS` after the last touch. On the code before this step
-// a picked show's art never reached its folder, and it came back bare.
+// through the **Touched fill**: every storage write names the titles it touched
+// (the **Library change**), and the **Layout fill** fills each one
+// `LAYOUT_FILL_DELAY_MS` after the last touch. On the code before this step a
+// picked show's art never reached its folder, and it came back bare.
 //
 // Through the real router as `main.ts` composes it: Die Hard and Tidewater
 // from the importer's fixtures copied into a sandboxed Library folder, a real
@@ -65,6 +65,7 @@ import { syncToEnd } from '../test-support/syncToEnd/syncToEnd';
 import { LIBRARY_FIXTURE } from '../test-support/libraryFixture/libraryFixture';
 import { sandboxRoot } from '../test-support/sandboxRoot/sandboxRoot';
 import { SERIES_FIXTURE } from '../test-support/seriesFixture/seriesFixture';
+import { everyTitle } from '../test-support/everyTitle/everyTitle';
 import { unfittedArt } from '../test-support/unfittedArt/unfittedArt';
 import { ENRICH_FIELDS, type EnrichmentRun, type Subtitle } from '@/types';
 
@@ -144,15 +145,15 @@ interface Api {
   flushFill: () => Promise<void>;
   /** Every pending sheet written now, the fill left to its own. */
   flushSheet: () => Promise<void>;
-  /** The scripted TMDB, so a suite can hold a Sync in flight. */
+  /** The scripted TMDB, so a suite can hold a Fetch details in flight. */
   tmdb: ReturnType<typeof knowsTheLibrary>;
 }
 
 /**
  * Die Hard and Tidewater in a Library folder: Die Hard with its poster and
- * tracks but no backdrop, so the Sync's own fill has one to write; Tidewater
- * with its videos and track and no art at all, so all of its art is the
- * pick's. Behind a listening API composed as `main.ts` composes it.
+ * tracks but no backdrop, so the Fetch details' own fill has one to write;
+ * Tidewater with its videos and track and no art at all, so all of its art is
+ * the pick's. Behind a listening API composed as `main.ts` composes it.
  */
 function freshApi(): Api {
   const dir = sandboxRoot('familyflix-reset-round-trip-');
@@ -262,8 +263,8 @@ const post = (url: string, body?: unknown) =>
     body: body === undefined ? undefined : JSON.stringify(body),
   });
 
-/** The Current Sync once it reaches review. */
-async function syncReview(api: Api): Promise<EnrichmentRun> {
+/** The Current Fetch details once it reaches review. */
+async function fetchReview(api: Api): Promise<EnrichmentRun> {
   return vi.waitFor(
     async () => {
       const response = await fetch(`${api.baseUrl}/api/enrichment/current`);
@@ -285,13 +286,13 @@ async function linkAndScan(api: Api): Promise<void> {
   await syncToEnd(api.baseUrl);
 }
 
-/** Settles nothing: what the Sync wrote stays pending. */
+/** Settles nothing: what the Fetch details wrote stays pending. */
 const leftPending = (): Promise<void> => Promise.resolve();
 
 /**
- * The original library: linked and scanned, Synced, Tidewater's Decision
- * picked, the Sync closed and everything pending written. Answers the Sync's
- * review as it stood before the pick.
+ * The original library: linked and scanned, its details fetched, Tidewater's
+ * Decision picked, the Fetch details closed and everything pending written.
+ * Answers the Fetch details' review as it stood before the pick.
  */
 async function originalLibrary(
   api: Api,
@@ -303,12 +304,13 @@ async function originalLibrary(
   expect(
     (
       await post(`${api.baseUrl}/api/enrichment`, {
-        scope: 'all',
+        scope: 'picked',
+        ...everyTitle(api.storage),
         fields: [...ENRICH_FIELDS],
       })
     ).status
   ).toBe(201);
-  const review = await syncReview(api);
+  const review = await fetchReview(api);
   const decision = review.decisions.find((each) => each.title === 'Tidewater');
   expect(decision?.kind).toBe('ambiguous');
   if (decision === undefined) {
@@ -462,7 +464,7 @@ describe('POST /api/reset, then link and scan: the Reset round trip', () => {
     );
   });
 
-  it('still logs the Sync’s own fill as its ↓ lines', async () => {
+  it('still logs the Fetch details’ own fill as its ↓ lines', async () => {
     const api = freshApi();
 
     const review = await originalLibrary(api);
@@ -598,12 +600,12 @@ describe('POST /api/reset round trip: In progress comes back', () => {
 // the folder.
 //
 // The pick's fill wrote TMDB's first Season poster into Tidewater's Title
-// folder. The maintainer then chooses another in a single-series Sync. The
-// **Layout fill** wrote the first, its **Fill record** shows it unchanged
+// folder. The maintainer then chooses another in a single-series Fetch details.
+// The **Layout fill** wrote the first, its **Fill record** shows it unchanged
 // and its source has changed, so it is **Replaced art**: the folder holds the
 // re-chosen poster, and a Factory reset brings that one back. On the code
-// before this step the slot was occupied and passed over, and TMDB's first
-// came back.
+// before this step the slot was occupied and passed over, and TMDB's first came
+// back.
 describe('POST /api/reset round trip: a re-chosen Season poster comes back', () => {
   /** The original library, then Tidewater's Season 1 poster chosen again. */
   async function rechosen(api: Api): Promise<void> {
@@ -621,7 +623,7 @@ describe('POST /api/reset round trip: a re-chosen Season poster comes back', () 
         })
       ).status
     ).toBe(201);
-    await syncReview(api);
+    await fetchReview(api);
     const chosen = await post(
       `${api.baseUrl}/api/enrichment/current/seasons/1/poster`,
       { path: RECHOSEN_SEASON_POSTER }
@@ -722,7 +724,7 @@ describe('POST /api/reset round trip: the reset writes what is pending first', (
     expect(show?.seasons[0]?.poster).not.toBeNull();
   });
 
-  it('writes nothing pending when it refuses over a running Sync', async () => {
+  it('writes nothing pending when it refuses over a running Fetch details', async () => {
     const api = freshApi();
     await originalLibrary(api, leftPending);
     const dieHard = api.storage
@@ -758,7 +760,7 @@ describe('POST /api/reset round trip: the reset writes what is pending first', (
       expect(api.storage.libraryFolders()).toHaveLength(1);
     } finally {
       held.release();
-      await syncReview(api);
+      await fetchReview(api);
       await api.flush();
     }
   });

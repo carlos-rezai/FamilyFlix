@@ -26,7 +26,7 @@ import {
   Title,
 } from './DecisionRow.styles';
 
-/** The diff's `'theirs'` read back as the Sync's own `'tmdb'`. */
+/** The diff's `'theirs'` read back as the wire's own `'tmdb'`. */
 const tmdbChoices = (
   choices: Partial<Record<ConflictField, FieldDiffSide>>
 ): ConflictChoices =>

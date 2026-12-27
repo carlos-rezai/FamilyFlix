@@ -208,7 +208,7 @@ async function freshApi() {
   };
 }
 
-const startSync = (baseUrl: string, movieId: string) =>
+const startFetch = (baseUrl: string, movieId: string) =>
   fetch(`${baseUrl}/api/enrichment`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -231,7 +231,7 @@ async function reviewedRun(baseUrl: string): Promise<EnrichmentRun> {
 }
 
 describe('GET /api/enrichment/current', () => {
-  it('answers 404 when no Sync has been started', async () => {
+  it('answers 404 when no Fetch details has been started', async () => {
     const { baseUrl } = await freshApi();
 
     const response = await fetch(`${baseUrl}/api/enrichment/current`);
@@ -240,11 +240,11 @@ describe('GET /api/enrichment/current', () => {
   });
 });
 
-describe('POST /api/enrichment — a single-title Sync', () => {
+describe('POST /api/enrichment — a single-title Fetch details', () => {
   it('answers 201 with the run, its scope and total known up front', async () => {
     const { baseUrl, movieId } = await freshApi();
 
-    const response = await startSync(baseUrl, movieId);
+    const response = await startFetch(baseUrl, movieId);
 
     expect(response.status).toBe(201);
     const run = (await response.json()) as EnrichmentRun;
@@ -258,7 +258,7 @@ describe('POST /api/enrichment — a single-title Sync', () => {
     const { baseUrl, movieId } = await freshApi();
 
     const started = (await (
-      await startSync(baseUrl, movieId)
+      await startFetch(baseUrl, movieId)
     ).json()) as EnrichmentRun;
     const current = await fetch(`${baseUrl}/api/enrichment/current`);
 
@@ -269,7 +269,7 @@ describe('POST /api/enrichment — a single-title Sync', () => {
   it('reaches review with the film enriched, its art in its Movie folder', async () => {
     const { baseUrl, movieId, storage, media } = await freshApi();
 
-    await startSync(baseUrl, movieId);
+    await startFetch(baseUrl, movieId);
     const run = await reviewedRun(baseUrl);
 
     expect(run.enriched).toBe(1);
@@ -294,7 +294,7 @@ describe('POST /api/enrichment — a single-title Sync', () => {
   it('asks TMDB’s API for en-US on every request', async () => {
     const { baseUrl, movieId, tmdbFetch } = await freshApi();
 
-    await startSync(baseUrl, movieId);
+    await startFetch(baseUrl, movieId);
     await reviewedRun(baseUrl);
 
     const apiRequests = tmdbFetch.mock.calls
@@ -312,19 +312,21 @@ describe('POST /api/enrichment — a single-title Sync', () => {
 
 // 23 — Enrichment, Phase 3: "the whole library" (issue #205).
 //
-// - `POST /api/enrichment` takes the two library scopes, `missing` and `all`,
-//   with no `movieId`.
+// - `POST /api/enrichment` takes a **Pick**: the `picked` scope, with no
+//   `movieId`.
 // - A second start while one runs answers `409`.
 // - `POST /api/enrichment/current/cancel` → `204`: the run is dropped
 //   (`GET /api/enrichment/current` answers `404` after it), and every row it
 //   already wrote stays.
 
-const startLibrarySync = (baseUrl: string, scope: 'missing' | 'all') =>
+const startPicked = (baseUrl: string, movieId: string) =>
   fetch(`${baseUrl}/api/enrichment`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      scope,
+      scope: 'picked',
+      movieIds: [movieId],
+      seriesIds: [],
       fields: ALL_FIELDS,
     }),
   });
@@ -371,7 +373,7 @@ describe('POST /api/enrichment — a body it refuses', () => {
   it('answers 400 for a movie the library does not hold', async () => {
     const { baseUrl } = await freshApi();
 
-    const response = await startSync(baseUrl, 'no-such-id');
+    const response = await startFetch(baseUrl, 'no-such-id');
 
     expect(response.status).toBe(400);
     expect(await response.json()).toEqual({ error: 'No such title' });
@@ -379,26 +381,15 @@ describe('POST /api/enrichment — a body it refuses', () => {
   });
 });
 
-describe('POST /api/enrichment — the whole library', () => {
-  it('answers 201 for Only what’s missing, the film without details in it', async () => {
-    const { baseUrl } = await freshApi();
-
-    const response = await startLibrarySync(baseUrl, 'missing');
-
-    expect(response.status).toBe(201);
-    const run = (await response.json()) as EnrichmentRun;
-    expect(run.scope).toBe('missing');
-    expect(run.total).toBe(1);
-  });
-
-  it('answers 201 for Everything, and reaches review with the film enriched', async () => {
+describe('POST /api/enrichment — a Pick', () => {
+  it('answers 201 for a Pick, and reaches review with the film enriched', async () => {
     const { baseUrl, movieId, storage } = await freshApi();
 
-    const response = await startLibrarySync(baseUrl, 'all');
+    const response = await startPicked(baseUrl, movieId);
     const run = await reviewedRun(baseUrl);
 
     expect(response.status).toBe(201);
-    expect(run.scope).toBe('all');
+    expect(run.scope).toBe('picked');
     expect(run.enriched).toBe(1);
     expect(storage.getMovie(movieId)?.tmdbId).toBe(550123);
   });
@@ -407,8 +398,8 @@ describe('POST /api/enrichment — the whole library', () => {
     const { baseUrl, movieId, tmdbFetch } = await freshApi();
     const release = holdNextSearch(tmdbFetch);
 
-    const first = await startSync(baseUrl, movieId);
-    const second = await startSync(baseUrl, movieId);
+    const first = await startFetch(baseUrl, movieId);
+    const second = await startFetch(baseUrl, movieId);
     release();
 
     expect(first.status).toBe(201);
@@ -421,9 +412,9 @@ describe('POST /api/enrichment — the whole library', () => {
 
 describe('POST /api/enrichment/current/cancel', () => {
   it('answers 204 and drops the run', async () => {
-    const { baseUrl, tmdbFetch } = await freshApi();
+    const { baseUrl, movieId, tmdbFetch } = await freshApi();
     const release = holdNextSearch(tmdbFetch);
-    await startLibrarySync(baseUrl, 'all');
+    await startPicked(baseUrl, movieId);
 
     const response = await fetch(`${baseUrl}/api/enrichment/current/cancel`, {
       method: 'POST',
@@ -446,7 +437,7 @@ describe('POST /api/enrichment/current/cancel', () => {
 
   it('drops a finished run too, keeping what it wrote', async () => {
     const { baseUrl, movieId, storage } = await freshApi();
-    await startLibrarySync(baseUrl, 'all');
+    await startPicked(baseUrl, movieId);
     await reviewedRun(baseUrl);
 
     const response = await fetch(`${baseUrl}/api/enrichment/current/cancel`, {
@@ -459,24 +450,24 @@ describe('POST /api/enrichment/current/cancel', () => {
   });
 
   it('lets a new start begin after it', async () => {
-    const { baseUrl, tmdbFetch } = await freshApi();
+    const { baseUrl, movieId, tmdbFetch } = await freshApi();
     const release = holdNextSearch(tmdbFetch);
-    await startLibrarySync(baseUrl, 'all');
+    await startPicked(baseUrl, movieId);
 
     await fetch(`${baseUrl}/api/enrichment/current/cancel`, { method: 'POST' });
     release();
-    const again = await startLibrarySync(baseUrl, 'all');
+    const again = await startPicked(baseUrl, movieId);
 
     expect(again.status).toBe(201);
   });
 });
 
-// 38 — Title editing (issue #305): a single-title Sync for a series.
+// 38 — Title editing (issue #305): a single-title Fetch details for a series.
 // `POST /api/enrichment` takes `seriesId` beside `movieId`: a held series
 // answers `201` with a run carrying its `seriesId`; a series the library does
 // not hold is `400`, and a body naming both ids is `400` too — each starting
 // nothing.
-describe('POST /api/enrichment — a single-title Sync for a series', () => {
+describe('POST /api/enrichment — a single-title Fetch details for a series', () => {
   const post = (baseUrl: string, body: Record<string, unknown>) =>
     fetch(`${baseUrl}/api/enrichment`, {
       method: 'POST',

@@ -3,12 +3,11 @@
 // 42 — Review at scale, Slice 7: "choose a season's poster from TMDB" (issue
 // #364).
 //
-// A single-series Sync's snapshot carries `seasons?: SeasonChoice[]` — one
-// per Season on disk the Sync reads (season 0 is never read, so never
-// offered), each with its held Season poster through `imageUrl` and at most
-// ten choices: the season's own posters first (`seasonImages`), then the
-// series' (`seriesImages`, `source: 'series'`). A library-wide run carries
-// none.
+// A single-series Fetch details' snapshot carries `seasons?: SeasonChoice[]` —
+// one per Season on disk the Fetch details reads (season 0 is never read, so
+// never offered), each with its held Season poster through `imageUrl` and at
+// most ten choices: the season's own posters first (`seasonImages`), then the
+// series' (`seriesImages`, `source: 'series'`). A Pick's run carries none.
 //
 // Composed over a real in-memory SQLite library, a real `Media` over a
 // sandbox media root, and `fakeTmdb`: no test here goes online.
@@ -20,6 +19,7 @@ import { describe, expect, it } from 'vitest';
 
 import { ENRICH_FIELDS, type EnrichField } from '@/types';
 import { createMedia } from '../../media/createMedia/createMedia';
+import { everyTitle } from '../../test-support/everyTitle/everyTitle';
 import { unfittedArt } from '../../test-support/unfittedArt/unfittedArt';
 import { freshStorage } from '../../test-support/freshStorage/freshStorage';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
@@ -140,7 +140,7 @@ function world(client: FakeTmdb = knowsTheShow()) {
 
 type Enrichment = ReturnType<typeof world>['enrichment'];
 
-async function syncTheSeries(
+async function fetchTheSeries(
   enrichment: Enrichment,
   seriesId: string,
   fields: EnrichField[] = ALL_FIELDS
@@ -155,11 +155,11 @@ async function syncTheSeries(
 }
 
 describe('createEnrichment: a single-series run carries its Season choices', () => {
-  it('holds one Season choice per season the Sync reads, in season order', async () => {
+  it('holds one Season choice per season the Fetch details reads, in season order', async () => {
     const { enrichment, addShow } = world();
     const { id } = await addShow();
 
-    const run = await syncTheSeries(enrichment, id);
+    const run = await fetchTheSeries(enrichment, id);
 
     expect(run.seasons?.map((each) => each.season)).toEqual([1, 2]);
   });
@@ -168,7 +168,7 @@ describe('createEnrichment: a single-series run carries its Season choices', () 
     const { enrichment, addShow } = world();
     const { id } = await addShow();
 
-    const run = await syncTheSeries(enrichment, id);
+    const run = await fetchTheSeries(enrichment, id);
 
     const first = run.seasons?.find((each) => each.season === 1);
     expect(first?.choices).toHaveLength(10);
@@ -191,7 +191,7 @@ describe('createEnrichment: a single-series run carries its Season choices', () 
     const { enrichment, addShow } = world();
     const { id } = await addShow();
 
-    const run = await syncTheSeries(enrichment, id);
+    const run = await fetchTheSeries(enrichment, id);
 
     expect(run.seasons).toHaveLength(2);
     for (const season of run.seasons ?? []) {
@@ -208,7 +208,7 @@ describe('createEnrichment: a single-series run carries its Season choices', () 
     const { enrichment, addShow } = world();
     const { id, folder } = await addShow();
 
-    const run = await syncTheSeries(enrichment, id);
+    const run = await fetchTheSeries(enrichment, id);
 
     expect(
       run.seasons?.map(({ season, posterUrl }) => [season, posterUrl])
@@ -222,7 +222,7 @@ describe('createEnrichment: a single-series run carries its Season choices', () 
     const { enrichment, addShow } = world();
     const { id } = await addShow();
 
-    const run = await syncTheSeries(enrichment, id, NO_POSTER);
+    const run = await fetchTheSeries(enrichment, id, NO_POSTER);
 
     expect(run.seasons?.map(({ posterUrl }) => posterUrl)).toEqual([
       null,
@@ -235,7 +235,7 @@ describe('createEnrichment: a single-series run carries its Season choices', () 
     const { enrichment, client, addShow } = world();
     const { id } = await addShow();
 
-    await syncTheSeries(enrichment, id);
+    await fetchTheSeries(enrichment, id);
 
     expect(
       client.seriesImages.mock.calls.map(([key, show]) => [key, show])
@@ -250,13 +250,14 @@ describe('createEnrichment: a single-series run carries its Season choices', () 
   });
 });
 
-describe('createEnrichment: a library-wide run carries no Season choices', () => {
+describe('createEnrichment: a Pick’s run carries no Season choices', () => {
   it('holds no seasons, even over a series', async () => {
-    const { enrichment, client, addShow } = world();
+    const { enrichment, storage, client, addShow } = world();
     await addShow();
 
     await enrichment.start({
-      scope: 'all',
+      scope: 'picked',
+      ...everyTitle(storage),
       fields: ALL_FIELDS,
     });
     const run = await reviewed(enrichment);
@@ -271,7 +272,7 @@ describe('createEnrichment: a Season choice on a series gone since its review op
   it('answers not-found, and the media root holds no new folder', async () => {
     const { storage, enrichment, root, addShow } = world();
     const { id } = await addShow();
-    await syncTheSeries(enrichment, id);
+    await fetchTheSeries(enrichment, id);
     // Deleted from Manage library while its review is open.
     storage.deleteSeries(id);
     const before = readdirSync(root).sort();

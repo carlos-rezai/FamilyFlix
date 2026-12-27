@@ -7,7 +7,7 @@ export const Stack = styled.div`
   gap: 20px;
 `;
 
-/** A block's small uppercase heading — _What to sync_, _Fields to fill_. */
+/** A block's small uppercase heading — _What to fetch_, _Fields to fill_. */
 export const GroupLabel = styled.div`
   margin: 0 0 12px 2px;
   font-family: ${({ theme }) => theme.fonts.sans};

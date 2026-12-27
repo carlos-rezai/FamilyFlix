@@ -34,6 +34,7 @@ import { idleFrameFill } from '../test-support/idleFrameFill/idleFrameFill';
 import { idleClipSweep } from '../test-support/idleClipSweep/idleClipSweep';
 import { idleRelocate } from '../test-support/idleRelocate/idleRelocate';
 import { idleLibrarySheet } from '../test-support/idleLibrarySheet/idleLibrarySheet';
+import { everyTitle } from '../test-support/everyTitle/everyTitle';
 import { idleSync } from '../test-support/idleSync/idleSync';
 import { createLayoutFill } from '../import-export/createLayoutFill/createLayoutFill';
 
@@ -180,14 +181,15 @@ async function untilReview(baseUrl: string): Promise<EnrichmentRun> {
   );
 }
 
-/** A library Sync over both films, in review with its two Decisions. */
+/** A Pick's run over both films, in review with its two Decisions. */
 async function inReview() {
   const api = await freshApi();
   const started = await fetch(`${api.baseUrl}/api/enrichment`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      scope: 'all',
+      scope: 'picked',
+      ...everyTitle(api.storage),
       fields: [...ENRICH_FIELDS],
     }),
   });

@@ -335,7 +335,7 @@ describe('reviewed', () => {
   const run = (phase: EnrichmentRun['phase']): EnrichmentRun => ({
     id: 'run',
     phase,
-    scope: 'all',
+    scope: 'picked',
     startedAt: '2026-09-27T10:00:00.000Z',
     total: 0,
     done: 0,

@@ -163,10 +163,11 @@ describe('createImporter: Import from spreadsheet reads Season and Episode rows'
     const { storage } = await importSheet(SERIES_FIXTURE, HARBOR_SHEET);
 
     const held = storage
-      .seriesInScope('all')
-      .filter((series) => series.title === 'Harbor & Vine');
+      .libraryTitles()
+      .series.filter((series) => series.title === 'Harbor & Vine');
     expect(held).toHaveLength(1);
-    const [harbor] = held;
+    const harbor = storage.getSeries(held[0].id);
+    if (harbor === null) throw new Error('Harbor & Vine is held');
     expect(harbor.synopsis).toBe(
       'Three generations keep a harbourside restaurant afloat.'
     );

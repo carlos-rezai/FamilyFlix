@@ -220,9 +220,9 @@ export type FactoryResetOutcome =
 /**
  * **Factory reset** — `POST /api/reset`, no body. A `204` is `reset`, its
  * empty body never read. A `409` naming its reason is `refused` with the
- * route's own sentence — a running import or Sync. Anything else rejects, the
- * `500` of an erase the database would not take included, and its one caller,
- * `useFactoryReset`, leaves the dialog as it was.
+ * route's own sentence — a running sync, import or **Fetch details**. Anything
+ * else rejects, the `500` of an erase the database would not take included, and
+ * its one caller, `useFactoryReset`, leaves the dialog as it was.
  */
 export async function factoryReset(): Promise<FactoryResetOutcome> {
   const response = await fetch(RESET_ENDPOINT, { method: 'POST' });

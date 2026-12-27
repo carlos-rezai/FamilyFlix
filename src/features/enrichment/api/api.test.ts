@@ -118,7 +118,9 @@ describe('fetchCurrentEnrichment', () => {
   });
 
   it('resolves null on a 404 — no run is a state', async () => {
-    fetchMock.mockResolvedValue(notFoundResponse('No sync is running'));
+    fetchMock.mockResolvedValue(
+      notFoundResponse('No details are being fetched')
+    );
 
     await expect(fetchCurrentEnrichment()).resolves.toBeNull();
   });

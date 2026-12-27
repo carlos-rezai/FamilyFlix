@@ -29,10 +29,10 @@ import {
  * **Pick** of its _Pick titles_ scope. Opened at `enrichPath({ picked: true,
  * from: 'manage' })` with a `TitlePick` as React Router location state, the
  * **Bulk bar**'s hand-off, setup opens on _Pick titles_, chosen, its tree's
- * picks ticked from that state, and waits for Start: _Sync N titles_ posts
- * `scope: 'picked'` with the Pick's `movieIds` and `seriesIds`. On a library
- * Sync, choosing _Pick titles_ and ticking titles in its tree is the Pick Start
- * sends.
+ * picks ticked from that state, and waits for Start: _Fetch details for N
+ * titles_ posts `scope: 'picked'` with the Pick's `movieIds` and `seriesIds`.
+ * On a library Fetch details, choosing _Pick titles_ and ticking titles in its
+ * tree is the Pick Start sends.
  *
  * The seam is `fetch` and the router, `EnrichmentFlow`'s own suites' harness.
  */
@@ -46,10 +46,6 @@ const MOVIES = 'D:\\Movies';
 const SERIES = 'E:\\Series';
 
 const SUMMARY: EnrichmentSummary = {
-  total: 3,
-  complete: 0,
-  gaps: 3,
-  lastSyncedAt: null,
   keySet: true,
   online: true,
   libraryFolders: [MOVIES, SERIES],
@@ -105,7 +101,7 @@ beforeEach(() => {
       return Promise.resolve(createdResponse(RUN));
     }
     if (p === '/api/enrichment/current') {
-      return Promise.resolve(notFoundResponse('No sync is running'));
+      return Promise.resolve(notFoundResponse('No details are being fetched'));
     }
     if (p === '/api/enrichment' && method(init) === 'GET') {
       return Promise.resolve(okResponse(SUMMARY));
@@ -181,9 +177,7 @@ describe('EnrichmentFlow — a Pick from the Bulk bar', () => {
     const card = await pickCard();
 
     expect(card.getAttribute('aria-checked')).toBe('true');
-    expect(card.textContent).toContain(
-      '2 titles picked from your Library folders'
-    );
+    expect(card.textContent).toContain('2 titles picked from your library');
   });
 
   it('draws the tree with the picks ticked', async () => {
@@ -196,18 +190,22 @@ describe('EnrichmentFlow — a Pick from the Bulk bar', () => {
     expect(checked('Pick “Coco”')).toBe('false');
   });
 
-  it('reads Sync 2 titles on Start', async () => {
+  it('reads Fetch details for 2 titles on Start', async () => {
     renderFlow(FROM_BULK_BAR);
     await pickCard();
 
-    expect(screen.getByRole('button', { name: 'Sync 2 titles' })).toBeDefined();
+    expect(
+      screen.getByRole('button', { name: 'Fetch details for 2 titles' })
+    ).toBeDefined();
   });
 
   it('posts the picked scope with the Pick’s movies and series on Start', async () => {
     renderFlow(FROM_BULK_BAR);
     await pickCard();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Sync 2 titles' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Fetch details for 2 titles' })
+    );
 
     await waitFor(() =>
       expect(fetchMock.mock.calls.some(([i, n]) => isStart(i, n))).toBe(true)
@@ -220,7 +218,7 @@ describe('EnrichmentFlow — a Pick from the Bulk bar', () => {
   });
 });
 
-describe('EnrichmentFlow — Pick titles on a library Sync', () => {
+describe('EnrichmentFlow — Pick titles on a Pick’s run', () => {
   it('sends the titles ticked in its tree', async () => {
     renderFlow('/enrich');
     fireEvent.click(await pickCard());
@@ -229,7 +227,7 @@ describe('EnrichmentFlow — Pick titles on a library Sync', () => {
 
     fireEvent.click(screen.getByRole('checkbox', { name: 'Pick “Coco”' }));
     fireEvent.click(
-      await screen.findByRole('button', { name: 'Sync 1 title' })
+      await screen.findByRole('button', { name: 'Fetch details for 1 title' })
     );
 
     await waitFor(() =>
@@ -252,7 +250,7 @@ describe('EnrichmentFlow — Pick titles on a library Sync', () => {
 
     await waitFor(async () =>
       expect((await pickCard()).textContent).toContain(
-        '2 titles picked from your Library folders'
+        '2 titles picked from your library'
       )
     );
   });

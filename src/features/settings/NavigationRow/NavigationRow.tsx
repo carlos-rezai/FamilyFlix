@@ -21,15 +21,12 @@ export interface NavigationRowProps {
 /**
  * A Settings group's **navigation row**: the whole row one bare button — the
  * glyph in its accent tile, the label with its line under it, and a chevron.
- * Pressed, it pushes its destination. Written twice (the Network group's
- * _Sync metadata & posters_ row and the Playback group's **Codecs row**),
- * extracted once (log 26 Q14); it stays in `features/settings/` because both
- * callers are Settings groups.
+ * Pressed, it pushes its destination. The Playback group's **Codecs row** is
+ * drawn through it.
  *
- * The row owns what both draw — the 4px inset, the tile, the text, the
- * chevron — and not where it sits: each caller places it at its own
- * prototype's vertical padding through `styled(NavigationRow)`, as a screen
- * places `LoadMessage`.
+ * The row owns the 4px inset, the tile, the text and the chevron, and not
+ * where it sits: its caller places it at its own prototype's vertical padding
+ * through `styled(NavigationRow)`, as a screen places `LoadMessage`.
  */
 export function NavigationRow({
   glyph,

@@ -12,7 +12,7 @@ describe('the shared types', () => {
     expect(Object.keys(types)).not.toContain('IMPORT_MODES');
   });
 
-  it('name no scope of just what was added', () => {
-    expect(types.ENRICH_SCOPES).toEqual(['missing', 'all', 'single', 'picked']);
+  it('name the two scopes of a Fetch details, and no other', () => {
+    expect(types.ENRICH_SCOPES).toEqual(['single', 'picked']);
   });
 });

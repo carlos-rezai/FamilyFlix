@@ -27,7 +27,10 @@ export interface Series {
   isFavorite: boolean;
   posterPath: string | null;
   backdropPath: string | null;
-  /** The title in its own language, as TMDB has it; written only by a Sync. */
+  /**
+   * The title in its own language, as TMDB has it; written only by
+   * **Enrichment**.
+   */
   originalTitle: string | null;
   /** TMDB's score to one decimal — beside the household's rating, never over it. */
   tmdbScore: number | null;
@@ -60,7 +63,7 @@ export interface Episode extends StoredVideo {
   resumePositionSeconds: number;
   /** Derived from `watched` + `resumePositionSeconds`; never stored. */
   status: WatchStatus;
-  /** A Sync's **Still**, a stored path beside the video; `null` until one. */
+  /** A fetched **Still**, a stored path beside the video; `null` until one. */
   stillPath: string | null;
   /**
    * The **Source file**: the video's path relative to its series' Source

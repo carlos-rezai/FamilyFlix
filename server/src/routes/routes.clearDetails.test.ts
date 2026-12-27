@@ -122,8 +122,8 @@ function place(api: Api, relative: string): void {
 const held = (api: Api, relative: string) =>
   existsSync(join(api.media, relative));
 
-/** A copied film a Sync has filled, every file on disk. */
-function syncedFilm(api: Api) {
+/** A copied film a Fetch details has filled, every file on disk. */
+function matchedFilm(api: Api) {
   for (const file of [
     'coco-2017/coco.mkv',
     'coco-2017/coco.en.srt',
@@ -148,8 +148,11 @@ function syncedFilm(api: Api) {
   return film;
 }
 
-/** A copied show a Sync has filled: its art, a Season poster and a Still. */
-function syncedShow(api: Api) {
+/**
+ * A copied show a Fetch details has filled: its art, a Season poster and a
+ * Still.
+ */
+function matchedShow(api: Api) {
   for (const file of [
     'bluey/season-01/e01.mkv',
     'bluey/poster.jpg',
@@ -224,7 +227,7 @@ const readTree = async (api: Api) =>
 describe('POST /api/library-tree/clear-details — one film', () => {
   it('answers 200 with the Library tree, the film’s details none', async () => {
     const api = freshApi();
-    const film = syncedFilm(api);
+    const film = matchedFilm(api);
 
     const response = await clear(api, { movieIds: [film.id] });
 
@@ -242,8 +245,8 @@ describe('POST /api/library-tree/clear-details — one film', () => {
 
   it('answers the tree the read would draw now', async () => {
     const api = freshApi();
-    const film = syncedFilm(api);
-    syncedShow(api);
+    const film = matchedFilm(api);
+    matchedShow(api);
 
     const answer = (await (
       await clear(api, { movieIds: [film.id] })
@@ -254,7 +257,7 @@ describe('POST /api/library-tree/clear-details — one film', () => {
 
   it('clears the film’s row', async () => {
     const api = freshApi();
-    const film = syncedFilm(api);
+    const film = matchedFilm(api);
 
     await clear(api, { movieIds: [film.id] });
 
@@ -266,7 +269,7 @@ describe('POST /api/library-tree/clear-details — one film', () => {
 
   it('removes the let-go poster and backdrop from managed storage', async () => {
     const api = freshApi();
-    const film = syncedFilm(api);
+    const film = matchedFilm(api);
 
     await clear(api, { movieIds: [film.id] });
 
@@ -276,7 +279,7 @@ describe('POST /api/library-tree/clear-details — one film', () => {
 
   it('keeps the video and the subtitles on disk', async () => {
     const api = freshApi();
-    const film = syncedFilm(api);
+    const film = matchedFilm(api);
 
     await clear(api, { movieIds: [film.id] });
 
@@ -286,7 +289,7 @@ describe('POST /api/library-tree/clear-details — one film', () => {
 
   it('still answers 200 when a let-go file is already gone: best-effort', async () => {
     const api = freshApi();
-    const film = syncedFilm(api);
+    const film = matchedFilm(api);
     api.storage.enrichMovie(film.id, { posterPath: 'coco-2017/missing.jpg' });
 
     const response = await clear(api, { movieIds: [film.id] });
@@ -297,7 +300,7 @@ describe('POST /api/library-tree/clear-details — one film', () => {
 
   it('leaves a series named under movieIds as it was', async () => {
     const api = freshApi();
-    const show = syncedShow(api);
+    const show = matchedShow(api);
 
     await clear(api, { movieIds: [show.id] });
 
@@ -308,7 +311,7 @@ describe('POST /api/library-tree/clear-details — one film', () => {
 describe('POST /api/library-tree/clear-details — one series', () => {
   it('answers 200 with the Library tree, the show’s details none', async () => {
     const api = freshApi();
-    const show = syncedShow(api);
+    const show = matchedShow(api);
 
     const response = await clear(api, { seriesIds: [show.id] });
 
@@ -326,7 +329,7 @@ describe('POST /api/library-tree/clear-details — one series', () => {
 
   it('removes the show’s art, its Season poster and its Still from managed storage', async () => {
     const api = freshApi();
-    const show = syncedShow(api);
+    const show = matchedShow(api);
 
     await clear(api, { seriesIds: [show.id] });
 
@@ -342,7 +345,7 @@ describe('POST /api/library-tree/clear-details — one series', () => {
 
   it('keeps the episode’s video on disk', async () => {
     const api = freshApi();
-    const show = syncedShow(api);
+    const show = matchedShow(api);
 
     await clear(api, { seriesIds: [show.id] });
 
@@ -351,7 +354,7 @@ describe('POST /api/library-tree/clear-details — one series', () => {
 
   it('leaves a film named under seriesIds as it was', async () => {
     const api = freshApi();
-    const film = syncedFilm(api);
+    const film = matchedFilm(api);
 
     await clear(api, { seriesIds: [film.id] });
 
@@ -362,8 +365,8 @@ describe('POST /api/library-tree/clear-details — one series', () => {
 describe('POST /api/library-tree/clear-details — a pick of both kinds', () => {
   it('clears every picked title in one request', async () => {
     const api = freshApi();
-    const film = syncedFilm(api);
-    const show = syncedShow(api);
+    const film = matchedFilm(api);
+    const show = matchedShow(api);
 
     const response = await clear(api, {
       movieIds: [film.id],
@@ -382,7 +385,7 @@ describe('POST /api/library-tree/clear-details — a pick of both kinds', () => 
 describe('POST /api/library-tree/clear-details — a body that isn’t a Pick', () => {
   it('refuses an id list that isn’t one, clearing nothing', async () => {
     const api = freshApi();
-    const film = syncedFilm(api);
+    const film = matchedFilm(api);
 
     const response = await clearBody(api, { movieIds: film.id, seriesIds: 7 });
 
@@ -396,7 +399,7 @@ describe('POST /api/library-tree/clear-details — a body that isn’t a Pick', 
 
   it('refuses an empty Pick, clearing nothing', async () => {
     const api = freshApi();
-    const film = syncedFilm(api);
+    const film = matchedFilm(api);
 
     const response = await clear(api, {});
 
@@ -409,7 +412,7 @@ describe('POST /api/library-tree/clear-details — a body that isn’t a Pick', 
 describe('the per-id clear-details routes — retired', () => {
   it('POST /api/movies/:id/clear-details is gone: 404, the film untouched', async () => {
     const api = freshApi();
-    const film = syncedFilm(api);
+    const film = matchedFilm(api);
 
     const response = await retiredClear(api, 'movies', film.id);
 
@@ -420,7 +423,7 @@ describe('the per-id clear-details routes — retired', () => {
 
   it('POST /api/series/:id/clear-details is gone: 404, the show untouched', async () => {
     const api = freshApi();
-    const show = syncedShow(api);
+    const show = matchedShow(api);
 
     const response = await retiredClear(api, 'series', show.id);
 

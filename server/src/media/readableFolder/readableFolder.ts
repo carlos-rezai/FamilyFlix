@@ -29,7 +29,7 @@ const reached = (stats: Stats | null): FolderReading =>
  * Is this absolute path an existing directory the app can read? Answered as a
  * value, never a throw, so each caller words the answer its own way: the
  * folder add, the importer's root check, the per-folder `reachable` read, and
- * the Sync's write check and summary.
+ * the enrichment's summary.
  */
 export async function readableFolder(path: string): Promise<FolderReading> {
   return isAbsolute(path)

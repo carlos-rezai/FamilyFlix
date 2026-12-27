@@ -197,13 +197,20 @@ async function freshApi() {
   return { storage, movieId, baseUrl: `http://127.0.0.1:${port}` };
 }
 
-/** Sync everything and wait for the review; answers its one Decision. */
-async function reviewedDecision(baseUrl: string): Promise<Decision> {
+/**
+ * Fetch the film's details and wait for the review; answers its one Decision.
+ */
+async function reviewedDecision(
+  baseUrl: string,
+  movieId: string
+): Promise<Decision> {
   const started = await fetch(`${baseUrl}/api/enrichment`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      scope: 'all',
+      scope: 'picked',
+      movieIds: [movieId],
+      seriesIds: [],
       fields: ALL_FIELDS,
     }),
   });
@@ -235,8 +242,8 @@ const post = (url: string, body: unknown) =>
 
 describe('POST /api/enrichment/current/decisions/:id/search', () => {
   it('answers 200 with the Decision, its candidates the search’s', async () => {
-    const { baseUrl } = await freshApi();
-    const { id } = await reviewedDecision(baseUrl);
+    const { baseUrl, movieId } = await freshApi();
+    const { id } = await reviewedDecision(baseUrl, movieId);
 
     const response = await post(`${decisionUrl(baseUrl, id)}/search`, {
       query: 'Harbor Lights',
@@ -254,8 +261,8 @@ describe('POST /api/enrichment/current/decisions/:id/search', () => {
   });
 
   it('answers 200 with a missing Decision when nothing matched', async () => {
-    const { baseUrl } = await freshApi();
-    const { id } = await reviewedDecision(baseUrl);
+    const { baseUrl, movieId } = await freshApi();
+    const { id } = await reviewedDecision(baseUrl, movieId);
 
     const response = await post(`${decisionUrl(baseUrl, id)}/search`, {
       query: 'Harbour Lites',
@@ -276,7 +283,7 @@ describe('POST /api/enrichment/current/decisions/:id/search', () => {
 describe('POST /api/enrichment/current/decisions/:id/pick', () => {
   it('answers 204 and writes the picked film', async () => {
     const { baseUrl, storage, movieId } = await freshApi();
-    const { id } = await reviewedDecision(baseUrl);
+    const { id } = await reviewedDecision(baseUrl, movieId);
 
     const response = await post(`${decisionUrl(baseUrl, id)}/pick`, {
       tmdbId: 102,
@@ -290,8 +297,8 @@ describe('POST /api/enrichment/current/decisions/:id/pick', () => {
   });
 
   it('takes the row off the run and counts it as enriched', async () => {
-    const { baseUrl } = await freshApi();
-    const { id } = await reviewedDecision(baseUrl);
+    const { baseUrl, movieId } = await freshApi();
+    const { id } = await reviewedDecision(baseUrl, movieId);
 
     await post(`${decisionUrl(baseUrl, id)}/pick`, { tmdbId: 101 });
 
@@ -304,7 +311,7 @@ describe('POST /api/enrichment/current/decisions/:id/pick', () => {
 describe('DELETE /api/enrichment/current/decisions/:id — Skip', () => {
   it('answers 204 and takes the row off the run', async () => {
     const { baseUrl, storage, movieId } = await freshApi();
-    const { id } = await reviewedDecision(baseUrl);
+    const { id } = await reviewedDecision(baseUrl, movieId);
 
     const response = await fetch(decisionUrl(baseUrl, id), {
       method: 'DELETE',
@@ -318,8 +325,8 @@ describe('DELETE /api/enrichment/current/decisions/:id — Skip', () => {
   });
 
   it('answers 404 for a row already skipped', async () => {
-    const { baseUrl } = await freshApi();
-    const { id } = await reviewedDecision(baseUrl);
+    const { baseUrl, movieId } = await freshApi();
+    const { id } = await reviewedDecision(baseUrl, movieId);
     await fetch(decisionUrl(baseUrl, id), { method: 'DELETE' });
 
     const response = await fetch(decisionUrl(baseUrl, id), {

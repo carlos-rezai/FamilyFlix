@@ -197,10 +197,17 @@ async function currentRun(baseUrl: string): Promise<EnrichmentRun> {
   });
 }
 
-/** Sync everything and wait for the review; answers its one Decision. */
-async function reviewedConflict(baseUrl: string): Promise<Decision> {
+/**
+ * Fetch the film's details and wait for the review; answers its one Decision.
+ */
+async function reviewedConflict(
+  baseUrl: string,
+  movieId: string
+): Promise<Decision> {
   const started = await post(`${baseUrl}/api/enrichment`, {
-    scope: 'all',
+    scope: 'picked',
+    movieIds: [movieId],
+    seriesIds: [],
     fields: ALL_FIELDS,
   });
   expect(started.status).toBe(201);
@@ -216,7 +223,7 @@ const applyUrl = (baseUrl: string, id: string) =>
 describe('POST /api/enrichment/current/decisions/:id/apply', () => {
   it('answers 204 and writes the side chosen for each field', async () => {
     const { baseUrl, storage, movieId } = await freshApi();
-    const { id } = await reviewedConflict(baseUrl);
+    const { id } = await reviewedConflict(baseUrl, movieId);
 
     const response = await post(applyUrl(baseUrl, id), {
       choices: { synopsis: 'tmdb', year: 'mine', director: 'tmdb' },
@@ -230,8 +237,8 @@ describe('POST /api/enrichment/current/decisions/:id/apply', () => {
   });
 
   it('takes the row off the run and counts it as enriched', async () => {
-    const { baseUrl } = await freshApi();
-    const { id } = await reviewedConflict(baseUrl);
+    const { baseUrl, movieId } = await freshApi();
+    const { id } = await reviewedConflict(baseUrl, movieId);
 
     await post(applyUrl(baseUrl, id), {
       choices: { synopsis: 'tmdb', year: 'tmdb', director: 'tmdb' },

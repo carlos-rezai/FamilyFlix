@@ -26,6 +26,7 @@ import {
 } from '@/types';
 import { createSqliteStorage } from '../../library';
 import { createMedia } from '../../media/createMedia/createMedia';
+import { everyTitle } from '../../test-support/everyTitle/everyTitle';
 import { unfittedArt } from '../../test-support/unfittedArt/unfittedArt';
 import {
   closeTracked,
@@ -117,9 +118,13 @@ function world() {
 
 type Enrichment = ReturnType<typeof world>['enrichment'];
 
-async function syncEverything(enrichment: Enrichment): Promise<EnrichmentRun> {
+async function fetchEverything(
+  storage: Parameters<typeof everyTitle>[0],
+  enrichment: Enrichment
+): Promise<EnrichmentRun> {
   await enrichment.start({
-    scope: 'all',
+    scope: 'picked',
+    ...everyTitle(storage),
     fields: ALL_FIELDS,
   });
   return reviewed(enrichment);
@@ -137,14 +142,14 @@ const bare = (path: string | null) =>
 
 describe('createEnrichment: a Decision’s path — root + source folder', () => {
   it('is drawn on an ambiguous Decision', async () => {
-    const { enrichment, addFilm, recordSourceFolder } = world();
+    const { enrichment, storage, addFilm, recordSourceFolder } = world();
     recordSourceFolder(
       await addFilm('Harbor Lights', 1963),
       'Harbor.Lights.1080p'
     );
 
     const decision = decisionFor(
-      await syncEverything(enrichment),
+      await fetchEverything(storage, enrichment),
       'Harbor Lights'
     );
 
@@ -153,20 +158,23 @@ describe('createEnrichment: a Decision’s path — root + source folder', () =>
   });
 
   it('is drawn on a missing Decision, keeping the folders in between', async () => {
-    const { enrichment, addFilm, recordSourceFolder } = world();
+    const { enrichment, storage, addFilm, recordSourceFolder } = world();
     recordSourceFolder(
       await addFilm('Sundial', 2004),
       join('Drama', 'Sundial')
     );
 
-    const decision = decisionFor(await syncEverything(enrichment), 'Sundial');
+    const decision = decisionFor(
+      await fetchEverything(storage, enrichment),
+      'Sundial'
+    );
 
     expect(decision.kind).toBe('missing');
     expect(bare(decision.path)).toBe(join(ROOT, 'Drama', 'Sundial'));
   });
 
   it('is drawn on a conflict Decision', async () => {
-    const { enrichment, addFilm, recordSourceFolder } = world();
+    const { enrichment, storage, addFilm, recordSourceFolder } = world();
     recordSourceFolder(
       await addFilm('Lanternlight', 2011, {
         tmdbId: 501,
@@ -176,7 +184,7 @@ describe('createEnrichment: a Decision’s path — root + source folder', () =>
     );
 
     const decision = decisionFor(
-      await syncEverything(enrichment),
+      await fetchEverything(storage, enrichment),
       'Lanternlight'
     );
 
@@ -187,10 +195,13 @@ describe('createEnrichment: a Decision’s path — root + source folder', () =>
 
 describe('createEnrichment: a Decision’s path — none when not on record', () => {
   it('is null for a title with no source folder', async () => {
-    const { enrichment, addFilm } = world();
+    const { enrichment, storage, addFilm } = world();
     await addFilm('Sundial', 2004);
 
-    const decision = decisionFor(await syncEverything(enrichment), 'Sundial');
+    const decision = decisionFor(
+      await fetchEverything(storage, enrichment),
+      'Sundial'
+    );
 
     expect(decision.path).toBeNull();
   });
@@ -200,7 +211,10 @@ describe('createEnrichment: a Decision’s path — none when not on record', ()
     recordSourceFolder(await addFilm('Sundial', 2004), 'Sundial');
     storage.removeLibraryFolder(storage.libraryFolders()[0].id);
 
-    const decision = decisionFor(await syncEverything(enrichment), 'Sundial');
+    const decision = decisionFor(
+      await fetchEverything(storage, enrichment),
+      'Sundial'
+    );
 
     expect(decision.path).toBeNull();
   });

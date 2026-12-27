@@ -26,6 +26,8 @@ import {
 } from '@/types';
 import { searchQuery } from '../../import-export/titleKey/titleKey';
 import { createMedia } from '../../media/createMedia/createMedia';
+import { everyTitle } from '../../test-support/everyTitle/everyTitle';
+import { fillEveryGap } from '../../test-support/fillEveryGap/fillEveryGap';
 import { unfittedArt } from '../../test-support/unfittedArt/unfittedArt';
 import { freshStorage } from '../../test-support/freshStorage/freshStorage';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
@@ -50,7 +52,7 @@ const ALL_FIELDS: EnrichField[] = [...ENRICH_FIELDS];
 const NO_MATCH =
   'Nothing on TMDB matched this title, with or without its year.';
 const LOST_LINE =
-  'Lost the connection, so the sync stopped. Anything already fetched is kept.';
+  'Lost the connection, so fetching stopped. Anything already fetched is kept.';
 
 const SEASON_ONE = tmdbSeason(1, [
   {
@@ -143,12 +145,13 @@ function world(client: FakeTmdb = knowsTheLibrary()) {
 
 type Enrichment = ReturnType<typeof world>['enrichment'];
 
-async function sync(
-  enrichment: Enrichment,
-  scope: EnrichScope = 'missing'
+async function fetchEverything(
+  storage: Parameters<typeof everyTitle>[0],
+  enrichment: Enrichment
 ): Promise<EnrichmentRun> {
   await enrichment.start({
-    scope,
+    scope: 'picked',
+    ...everyTitle(storage),
     fields: ALL_FIELDS,
   });
   return reviewed(enrichment);
@@ -175,18 +178,17 @@ describe('createEnrichment: the Search ladder over a film', () => {
     const { enrichment, storage, addFilm } = world();
     const id = await addFilm('Heat', 1995);
 
-    const run = await sync(enrichment);
+    const { unsettled } = await fillEveryGap(storage, enrichment);
 
-    expect(run.decisions).toEqual([]);
-    expect(run.enriched).toBe(1);
+    expect(unsettled).toEqual([]);
     expect(storage.getMovie(id)?.tmdbId).toBe(701);
   });
 
   it('asks with the year, then without it', async () => {
-    const { enrichment, client, addFilm } = world();
+    const { enrichment, storage, client, addFilm } = world();
     await addFilm('Heat', 1995);
 
-    await sync(enrichment);
+    await fetchEverything(storage, enrichment);
 
     expect(filmSearches(client)).toEqual([
       ['Heat', 1995],
@@ -198,17 +200,17 @@ describe('createEnrichment: the Search ladder over a film', () => {
     const { enrichment, client, storage, addFilm } = world();
     const id = await addFilm('Collateral', 2004);
 
-    await sync(enrichment);
+    await fetchEverything(storage, enrichment);
 
     expect(filmSearches(client)).toEqual([['Collateral', 2004]]);
     expect(storage.getMovie(id)?.tmdbId).toBe(702);
   });
 
   it('searches a title with no year once, not twice', async () => {
-    const { enrichment, client, addFilm } = world();
+    const { enrichment, storage, client, addFilm } = world();
     await addFilm('Sundial', null);
 
-    await sync(enrichment);
+    await fetchEverything(storage, enrichment);
 
     expect(filmSearches(client)).toEqual([['Sundial', null]]);
   });
@@ -219,7 +221,7 @@ describe('createEnrichment: the Search ladder over a film', () => {
     const { enrichment, storage, addFilm } = world(client);
     const id = await addFilm('Heat', 1995);
 
-    const run = await sync(enrichment);
+    const run = await fetchEverything(storage, enrichment);
 
     expect(filmSearches(client)).toEqual([
       ['Heat', 1995],
@@ -232,10 +234,10 @@ describe('createEnrichment: the Search ladder over a film', () => {
   });
 
   it('reads a miss as nothing matched with or without its year', async () => {
-    const { enrichment, client, addFilm } = world();
+    const { enrichment, storage, client, addFilm } = world();
     await addFilm('Sundial', 2004);
 
-    const run = await sync(enrichment);
+    const run = await fetchEverything(storage, enrichment);
 
     expect(filmSearches(client)).toEqual([
       ['Sundial', 2004],
@@ -251,10 +253,10 @@ describe('createEnrichment: the Search ladder over a film', () => {
 
 describe('createEnrichment: the Activity log on a later rung', () => {
   it('shows ↳ found as “…” when a later rung answered', async () => {
-    const { enrichment, addFilm } = world();
+    const { enrichment, storage, addFilm } = world();
     await addFilm('Heat', 1995);
 
-    const run = await sync(enrichment);
+    const run = await fetchEverything(storage, enrichment);
 
     expect(run.log).toContainEqual({
       text: '↳ found as “Heat”',
@@ -263,10 +265,10 @@ describe('createEnrichment: the Activity log on a later rung', () => {
   });
 
   it('shows no such line when the first rung answered', async () => {
-    const { enrichment, addFilm } = world();
+    const { enrichment, storage, addFilm } = world();
     await addFilm('Collateral', 2004);
 
-    const run = await sync(enrichment);
+    const run = await fetchEverything(storage, enrichment);
 
     expect(run.log.map((line) => line.text)).not.toContainEqual(
       expect.stringContaining('↳ found as')
@@ -279,22 +281,25 @@ describe('createEnrichment: the Search ladder over a series', () => {
     const { enrichment, client, storage, addShow } = world();
     const id = await addShow('Harbor Watch', 2015);
 
-    const run = await sync(enrichment);
+    const { unsettled } = await fillEveryGap(storage, enrichment);
 
     expect(tvSearches(client)).toEqual([
       ['Harbor Watch', 2015],
       ['Harbor Watch', null],
     ]);
-    expect(run.decisions).toEqual([]);
+    expect(unsettled).toEqual([]);
     expect(storage.getSeriesDetail(id)?.series.tmdbId).toBe(81001);
   });
 });
 
 describe('createEnrichment: the review’s search box', () => {
   it('trims what was typed and climbs with no year', async () => {
-    const { enrichment, client, addFilm } = world();
+    const { enrichment, storage, client, addFilm } = world();
     await addFilm('Sundial', null);
-    const { id } = decisionFor(await sync(enrichment), 'Sundial');
+    const { id } = decisionFor(
+      await fetchEverything(storage, enrichment),
+      'Sundial'
+    );
     client.searchMovie.mockClear();
 
     await enrichment.search(id, '  Sundial 2004  ');
@@ -340,7 +345,7 @@ describe('createEnrichment: the Search query on rung 3', () => {
     const { enrichment, client, storage, addShow } = world(holdsMessyTitles());
     const id = await addShow(DELICIOUS, 2016);
 
-    const run = await sync(enrichment);
+    const run = await fetchEverything(storage, enrichment);
 
     expect(tvSearches(client)).toEqual([
       [DELICIOUS, 2016],
@@ -359,10 +364,10 @@ describe('createEnrichment: the Search query on rung 3', () => {
 
 describe('createEnrichment: the subtitle dropped on rung 4', () => {
   it('reaches Star Wars on the fourth rung', async () => {
-    const { enrichment, client, addFilm } = world(holdsMessyTitles());
+    const { enrichment, storage, client, addFilm } = world(holdsMessyTitles());
     await addFilm(FORCE_AWAKENS, 2015);
 
-    const run = await sync(enrichment);
+    const run = await fetchEverything(storage, enrichment);
 
     expect(filmSearches(client)).toEqual([
       [FORCE_AWAKENS, 2015],
@@ -380,7 +385,7 @@ describe('createEnrichment: the subtitle dropped on rung 4', () => {
     const { enrichment, storage, addFilm } = world(holdsMessyTitles());
     const id = await addFilm(FORCE_AWAKENS, 2015);
 
-    const run = await sync(enrichment);
+    const run = await fetchEverything(storage, enrichment);
 
     const decision = decisionFor(run, FORCE_AWAKENS);
     expect(decision.kind).toBe('ambiguous');

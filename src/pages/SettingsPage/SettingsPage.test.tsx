@@ -283,17 +283,18 @@ describe('SettingsPage', () => {
     expect(screen.queryByText(/up to date/i)).toBeNull();
     expect(screen.queryByRole('button', { name: /update/i })).toBeNull();
     // Back, Import, Export — and the Preferred subtitle
-    // and audio language pills once the settings land (issue #401), and the Codecs row; Network adds Test connection and Sync
-    // metadata & posters; About adds none; the Linked folders card (issue #921) adds
-    // How to arrange your folders and Add folder, the Sync card one; Storage adds Reset… (issue #299); and Manage library (issue #407)
-    // adds one; Display's Start on row (issue #430) adds a pill for each of
-    // the three Library tabs, Playlists since issue #837.
+    // and audio language pills once the settings land (issue #401), and the
+    // Codecs row; Network adds Test connection; About adds none; the Linked
+    // folders card (issue #921) adds How to arrange your folders and Add
+    // folder, the Sync card one; Storage adds Reset… (issue #299); and Manage
+    // library (issue #407) adds one; Display's Start on row (issue #430) adds a
+    // pill for each of the three Library tabs, Playlists since issue #837.
     await waitFor(() =>
       expect(
         screen.getByRole('button', { name: /^Preferred subtitle language: / })
       ).toBeDefined()
     );
-    await waitFor(() => expect(screen.getAllByRole('button')).toHaveLength(16));
+    await waitFor(() => expect(screen.getAllByRole('button')).toHaveLength(15));
     // Six Group headings, and only six — Display joined in log 27.
     const groupHeadings = [
       'Library',

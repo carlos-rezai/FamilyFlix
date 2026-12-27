@@ -23,7 +23,7 @@
            flat, windowed list of rows (role=tree), so a household with 20 linked folders of 500+
            titles each can find and manage one title without a long list. Three modes:
            manage (Settings → Manage library: row menus, Select, bulk bar), pick (a checkbox
-           on every row: Sync's Pick titles, Export's Choose titles) and peek (read-only:
+           on every row: Fetch details' Pick titles, Export's Choose titles) and peek (read-only:
            the Library folders page). The toolbar is the overview's search and filters. -->
       <div data-screen-label="Library tree" style="{{ rootStyle }}">
         <!-- toolbar -->
@@ -523,7 +523,7 @@
             <sc-if value="{{ isManage }}" hint-placeholder-val="{{ true }}">
               <button
                 type="button"
-                onClick="{{ onBulkSync }}"
+                onClick="{{ onBulkFetchDetails }}"
                 style="{{ smallBtn }}"
                 style-hover="border-color:var(--color-accent-line)"
                 style-active="transform:scale(.97);transition-duration:60ms"
@@ -753,7 +753,7 @@
     <script
       type="text/x-dc"
       data-dc-script
-      data-props='{"$preview":{"width":900,"height":780},"mode":{"editor":"enum","default":"manage","options":["manage","pick","peek","playlist"],"section":"Tree","tsType":"&apos;manage&apos; | &apos;pick&apos; | &apos;peek&apos; | &apos;playlist&apos;"},"preset":{"editor":"enum","default":"overview","options":["overview","open","search","attention","selecting","picked"],"section":"Tree","tsType":"string"},"height":{"editor":"int","default":0,"min":0,"max":900,"unit":"px","section":"Tree","tsType":"number"},"onSelection":{"editor":null,"tsType":"(count: number) =&gt; void"},"seed":{"editor":null,"tsType":"string"},"library":{"editor":null,"tsType":"LibraryTitle[]"},"folderList":{"editor":null,"tsType":"LibraryFolder[]"},"disabledIds":{"editor":null,"tsType":"string[]"},"onEdit":{"editor":null,"tsType":"(title: LibraryTitle) =&gt; void"},"onSync":{"editor":null,"tsType":"(title: LibraryTitle) =&gt; void"},"onSyncMany":{"editor":null,"tsType":"(ids: string[]) =&gt; void"},"onOpenFolders":{"editor":null,"tsType":"() =&gt; void"},"onOpenTitle":{"editor":null,"tsType":"(title: LibraryTitle) =&gt; void"}}'
+      data-props='{"$preview":{"width":900,"height":780},"mode":{"editor":"enum","default":"manage","options":["manage","pick","peek","playlist"],"section":"Tree","tsType":"&apos;manage&apos; | &apos;pick&apos; | &apos;peek&apos; | &apos;playlist&apos;"},"preset":{"editor":"enum","default":"overview","options":["overview","open","search","attention","selecting","picked"],"section":"Tree","tsType":"string"},"height":{"editor":"int","default":0,"min":0,"max":900,"unit":"px","section":"Tree","tsType":"number"},"onSelection":{"editor":null,"tsType":"(count: number) =&gt; void"},"seed":{"editor":null,"tsType":"string"},"library":{"editor":null,"tsType":"LibraryTitle[]"},"folderList":{"editor":null,"tsType":"LibraryFolder[]"},"disabledIds":{"editor":null,"tsType":"string[]"},"onEdit":{"editor":null,"tsType":"(title: LibraryTitle) =&gt; void"},"onFetchDetails":{"editor":null,"tsType":"(title: LibraryTitle) =&gt; void"},"onFetchDetailsMany":{"editor":null,"tsType":"(ids: string[]) =&gt; void"},"onOpenFolders":{"editor":null,"tsType":"() =&gt; void"},"onOpenTitle":{"editor":null,"tsType":"(title: LibraryTitle) =&gt; void"}}'
     >
       class Component extends DCLogic {
         state = {
@@ -802,9 +802,9 @@
           const B = ['Keeper','Garden','Express','Island','Orchestra','Harbor','Circus','Mountain','Kingdom','Library','Bakery','Voyage','Lighthouse','Carnival','Workshop','Parade'];
           const G = ['Animation','Family','Adventure','Comedy','Documentary','Fantasy','Drama','Music'];
           const head = {
-            f1: [['Coco',2017,'movie',0,false,'synced'],['Inside Out',2015,'movie',0,false,'synced'],['Paddington 2',2017,'movie',0,true,'synced'],['Spirited Away',2001,'movie',0,false,'synced'],['The Iron Giant',1999,'movie',0,false,'none'],['My Neighbor Totoro',1988,'movie',0,false,'own']],
-            f2: [['Bluey',2018,'series',[52,49,50],false,'synced'],['Planet Earth II',2016,'series',[6],false,'own'],['Hilda',2018,'series',[13,8],false,'none']],
-            f3: [['Avatar: The Last Airbender',2005,'series',[20,20,21],false,'synced']]
+            f1: [['Coco',2017,'movie',0,false,'matched'],['Inside Out',2015,'movie',0,false,'matched'],['Paddington 2',2017,'movie',0,true,'matched'],['Spirited Away',2001,'movie',0,false,'matched'],['The Iron Giant',1999,'movie',0,false,'none'],['My Neighbor Totoro',1988,'movie',0,false,'own']],
+            f2: [['Bluey',2018,'series',[52,49,50],false,'matched'],['Planet Earth II',2016,'series',[6],false,'own'],['Hilda',2018,'series',[13,8],false,'none']],
+            f3: [['Avatar: The Last Airbender',2005,'series',[20,20,21],false,'matched']]
           };
           const out = []; let n = 0;
           this.folders().forEach((f, fi)=>{
@@ -814,13 +814,13 @@
             const mk = (title, year, kind, seasons, copied, details)=>{
               n += 1;
               const lf = f.unreachable ? 'unreachable' : (f.managed || copied) ? null : (r() < 0.74 ? 'folder' : r() < 0.7 ? 'videos' : 'shared');
-              const synced = details === 'synced';
+              const matched = details === 'matched';
               const seasonList = kind === 'series' ? seasons.map((e, i)=>({ n:i + 1, episodes:e })) : [];
               out.push({
                 id:'t' + n, f:f.id, kind, title, year, endYear: kind === 'series' && r() < 0.4 ? year + 2 + Math.floor(r() * 6) : null,
                 folderName: title.replace(/[:*?"<>|]/g, '') + (year ? ' (' + year + ')' : ''),
                 linkedFiles: lf, details,
-                rating: synced ? 40 + Math.floor(r() * 56) : null,
+                rating: matched ? 40 + Math.floor(r() * 56) : null,
                 genres: details === 'none' ? [] : (r() < 0.5 ? [pick(G)] : [pick(G), pick(G)]),
                 files: kind === 'movie' ? (seasons || 1 + Math.floor(r() * 3)) : 0,
                 seasons: seasonList
@@ -834,7 +834,7 @@
               used[title] = true;
               const kind = f.mix === 'both' ? (r() < 0.62 ? 'movie' : 'series') : f.mix;
               const x = r();
-              const details = f.bare ? (x < 0.5 ? 'none' : x < 0.9 ? 'own' : 'synced') : (x < 0.84 ? 'synced' : x < 0.93 ? 'own' : 'none');
+              const details = f.bare ? (x < 0.5 ? 'none' : x < 0.9 ? 'own' : 'matched') : (x < 0.84 ? 'matched' : x < 0.93 ? 'own' : 'none');
               const year = kind === 'movie' ? 1978 + Math.floor(r() * 46) : 1992 + Math.floor(r() * 32);
               const seasons = kind === 'series' ? Array.from({ length: 1 + Math.floor(r() * 4) }, ()=>6 + Math.floor(r() * 21)) : 1 + Math.floor(r() * 4);
               mk(title, f.bare && details === 'none' ? null : year, kind, seasons, !f.managed && r() < 0.12, details);
@@ -926,7 +926,7 @@
           const by = {}; s.titles.forEach(t=>{ if (this.match(t, q)) (by[t.f] = by[t.f] || []).push(t); });
           const all = {}; s.titles.forEach(t=>{ all[t.f] = (all[t.f] || 0) + 1; });
           const rows = []; let matches = 0;
-          const dots = { synced:['Details from TMDB','var(--color-success)'], own:['Your own details','var(--color-info)'], none:['No details','var(--color-warning)'] };
+          const dots = { matched:['Details from TMDB','var(--color-success)'], own:['Your own details','var(--color-info)'], none:['No details','var(--color-warning)'] };
           this.folders().forEach((f, fi)=>{
             const list = by[f.id] || [];
             matches += list.length;
@@ -970,7 +970,7 @@
                   onCheck: ()=>this.toggleMany(ids),
                   menu: mode === 'manage' ? [
                     { label:'Edit details', hint:'Change the title, year and poster by hand', onSelect:()=>{ this.setState({ openMenu:null }); if (this.props.onEdit) this.props.onEdit(this.payload(t)); else this.toast('Opens the ' + (t.kind === 'movie' ? 'movie' : 'series') + ' form for “' + t.title + '”.'); } },
-                    { label:'Fetch details', hint:'Get details and artwork from TMDB again', onSelect:()=>{ this.setState({ openMenu:null }); if (this.props.onSync) this.props.onSync(this.payload(t)); else this.toast('Opens Fetch details for “' + t.title + '”, started on arrival.'); } },
+                    { label:'Fetch details', hint:'Get details and artwork from TMDB again', onSelect:()=>{ this.setState({ openMenu:null }); if (this.props.onFetchDetails) this.props.onFetchDetails(this.payload(t)); else this.toast('Opens Fetch details for “' + t.title + '”, started on arrival.'); } },
                     { label:'Clear details', hint:'Back to its title, files and watch history', disabled:t.details === 'none', onSelect:()=>this.setState({ openMenu:null, modal:{ kind:'clear', ids:[t.id], busy:false } }) },
                     { divider:true },
                     { label:'Delete…', hint:'Take it out of FamilyFlix', danger:true, onSelect:()=>this.setState({ openMenu:null, modal:{ kind:'delete', ids:[t.id], busy:false } }) }
@@ -1177,7 +1177,7 @@
             barCount: picked + (picked === 1 ? ' title picked' : ' titles picked'),
             barDetail: [fa.movies ? this.plural(fa.movies, 'movie') : '', fa.series ? fa.series + ' series' : ''].filter(Boolean).join(' · '),
             onClearSel:()=>this.setState({ sel:{} }, ()=>this.emitSel()),
-            onBulkSync:()=>{ if (this.props.onSyncMany) this.props.onSyncMany(Object.keys(s.sel)); else this.toast('Opens Fetch details for ' + this.plural(picked, 'picked title') + '.'); },
+            onBulkFetchDetails:()=>{ if (this.props.onFetchDetailsMany) this.props.onFetchDetailsMany(Object.keys(s.sel)); else this.toast('Opens Fetch details for ' + this.plural(picked, 'picked title') + '.'); },
             onOpenFolders:()=>{ if (this.props.onOpenFolders) this.props.onOpenFolders(); else this.toast('Opens Settings.'); },
             onBulkClear:()=>{ if (!noneAll) this.setState({ modal:{ kind:'clear', ids:selList.map(t=>t.id), busy:false } }); },
             onBulkDelete:()=>this.setState({ modal:{ kind:'delete', ids:selList.map(t=>t.id), busy:false } }),

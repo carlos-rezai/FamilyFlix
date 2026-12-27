@@ -11,10 +11,10 @@
 // files**, reach) is the route's and `media/linkedFiles`'.
 //
 // The Details state's boundaries:
-// - `synced` — a `tmdb_id`, and nothing else needed;
+// - `matched` — a `tmdb_id`, and nothing else needed;
 // - `none` — none of year, synopsis, director, cast, original title, poster,
 //   backdrop, genres and TMDB score held; a runtime is not a detail;
-// - `own` — anything else, one Sync field alone enough.
+// - `own` — anything else, one Fetch details field alone enough.
 //
 // A real in-memory SQLite library through the public `LibraryStorage`,
 // `fullDetails` and `syncGap`'s suites' precedent.
@@ -26,7 +26,7 @@ import { newMovie } from '../../test-support/newMovie/newMovie';
 import type { MovieEnrichment } from '../enrich/enrich';
 import type { SeriesEnrichment } from '../series/enrich/enrich';
 
-/** One Sync field each, the nine the `none` state reads. */
+/** One Fetch details field each, the nine the `none` state reads. */
 const MOVIE_FIELDS: [string, MovieEnrichment][] = [
   ['year', { year: 1995 }],
   ['synopsis', { synopsis: 'A heist.' }],
@@ -276,12 +276,12 @@ describe('library: libraryTitles — the Details state', () => {
     expect(movieTitled(storage, 'Heat')?.details).toBe('none');
   });
 
-  it('reads a film with a tmdb_id alone as synced', () => {
+  it('reads a film with a tmdb_id alone as matched', () => {
     const storage = freshStorage();
     const { id } = storage.addMovie(newMovie({ title: 'Heat' }));
     storage.enrichMovie(id, { tmdbId: 949 });
 
-    expect(movieTitled(storage, 'Heat')?.details).toBe('synced');
+    expect(movieTitled(storage, 'Heat')?.details).toBe('matched');
   });
 
   it.each(MOVIE_FIELDS)(
@@ -304,12 +304,12 @@ describe('library: libraryTitles — the Details state', () => {
     expect(seriesTitled(storage, 'Harbor and Vine')?.details).toBe('none');
   });
 
-  it('reads a show with a tmdb_id alone as synced', () => {
+  it('reads a show with a tmdb_id alone as matched', () => {
     const storage = freshStorage();
     const { id } = storage.addSeries({ title: 'Harbor and Vine' });
     storage.enrichSeries(id, { tmdbId: 1399 });
 
-    expect(seriesTitled(storage, 'Harbor and Vine')?.details).toBe('synced');
+    expect(seriesTitled(storage, 'Harbor and Vine')?.details).toBe('matched');
   });
 
   it.each(SERIES_FIELDS)(

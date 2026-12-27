@@ -38,7 +38,7 @@ export function EnrichmentProgress({ run, onStop }: EnrichmentProgressProps) {
         <Headline>{view.headline}</Headline>
         <Elapsed>{view.elapsed}</Elapsed>
       </HeadRow>
-      <StatLine>{view.statLine}</StatLine>
+      <StatLine aria-live="polite">{view.statLine}</StatLine>
       <ProgressBar percent={view.percent} />
       <ItemRow>
         <CurrentItem>{run.currentItem ?? ''}</CurrentItem>

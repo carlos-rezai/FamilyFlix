@@ -16,7 +16,6 @@ import {
   layoutLine,
   pickScopeLine,
   pickStartLabel,
-  scopeDescription,
   singleScopeLabel,
 } from '../enrichmentView/enrichmentView';
 import { SavedRow } from '../SavedRow/SavedRow';
@@ -39,30 +38,20 @@ import {
   Targets,
 } from './EnrichmentSetup.styles';
 
-/** The two library scopes, as the prototype's `scopeDefs` names them. */
-const LIBRARY_SCOPES: ReadonlyArray<{
-  scope: Exclude<EnrichScope, 'single' | 'picked'>;
-  label: string;
-}> = [
-  { scope: 'missing', label: 'Only what’s missing' },
-  { scope: 'all', label: 'Everything' },
-];
-
 export interface EnrichmentSetupProps {
-  /** The scope chosen — `single` draws _Just this movie_ alone. */
+  /** `single` draws _Just this movie_, `picked` _Pick titles_: one card. */
   scope: EnrichScope;
   /** What the library and the connection are, as the server read them. */
   summary: EnrichmentSummary;
   /** The title's name, once read — the _Just this …_ card's line. */
   title: string | null;
   /**
-   * What the one title of a `single` Sync is — _Just this movie_ or _Just
+   * What the one title of a `single` run is — _Just this movie_ or _Just
    * this series_. A film by default.
    */
   titleKind?: TitleReference['kind'];
   /** The chips that are on. */
   fields: readonly EnrichField[];
-  onChooseScope: (scope: EnrichScope) => void;
   onToggleField: (field: EnrichField) => void;
   onStart: () => void;
   /**
@@ -87,15 +76,14 @@ export interface EnrichmentSetupProps {
 
 /**
  * The **Setup step**, from `feat.EnrichmentFlow.dc.html`: the offline banner
- * and the key banner when either applies; the scope cards (_Only what's
- * missing_ and _Everything_ for the library, or _Just this movie_ or _Just
- * this series_ in their place for one title; then _Pick titles_, which draws
- * the **Library tree** in `pick` mode under the cards, scrolling
- * within 440px over the host's **Pick**); the field chips with the rating
+ * and the key banner when either applies; the one scope card (_Just this
+ * movie_ or _Just this series_ for one title, else _Pick titles_, which draws
+ * the **Library tree** in `pick` mode under it, scrolling within 440px over the
+ * host's **Pick**); the field chips with the rating
  * note; _Where it is saved_ with _Your library_ as Required and _Your library
- * folders_ as Always, the note under them; and Start: _Start sync_, _Fetch
- * details_ for one film, or _Sync N titles_ over a Pick (disabled with none
- * picked), with its estimate.
+ * folders_ as Always, the note under them; and Start: _Fetch
+ * details_ for one title, or _Fetch details for N titles_ over a Pick (disabled
+ * with none picked), with its estimate.
  */
 export function EnrichmentSetup({
   scope,
@@ -103,7 +91,6 @@ export function EnrichmentSetup({
   title,
   titleKind = 'movie',
   fields,
-  onChooseScope,
   onToggleField,
   onStart,
   starting,
@@ -114,7 +101,6 @@ export function EnrichmentSetup({
   onOpenKeySettings,
 }: EnrichmentSetupProps) {
   const single = scope === 'single';
-  const picking = scope === 'picked';
   const picked = pickSize(pick);
   const ready = summary.keySet && summary.online;
   return (
@@ -139,8 +125,8 @@ export function EnrichmentSetup({
       )}
 
       <div>
-        <GroupLabel>What to sync</GroupLabel>
-        <Scopes role="radiogroup" aria-label="What to sync">
+        <GroupLabel>What to fetch</GroupLabel>
+        <Scopes role="radiogroup" aria-label="What to fetch">
           {single ? (
             <ScopeCard
               label={singleScopeLabel(titleKind)}
@@ -148,32 +134,20 @@ export function EnrichmentSetup({
               selected
             />
           ) : (
-            <>
-              {LIBRARY_SCOPES.map((each) => (
-                <ScopeCard
-                  key={each.scope}
-                  label={each.label}
-                  description={scopeDescription(summary, each.scope)}
-                  selected={each.scope === scope}
-                  onSelect={() => onChooseScope(each.scope)}
-                />
-              ))}
-              <ScopeCard
-                label="Pick titles"
-                description={pickScopeLine(picked)}
-                selected={picking}
-                onSelect={() => onChooseScope('picked')}
-              />
-            </>
+            <ScopeCard
+              label="Pick titles"
+              description={pickScopeLine(picked)}
+              selected
+            />
           )}
         </Scopes>
       </div>
 
-      {picking ? (
+      {single ? null : (
         <div>
           <LibraryTree mode="pick" height={440} pick={pick} onPick={onPick} />
         </div>
-      ) : null}
+      )}
 
       <div>
         <GroupLabel>Fields to fill</GroupLabel>
@@ -229,17 +203,11 @@ export function EnrichmentSetup({
 
       <StartRow>
         <Button
-          label={
-            single
-              ? 'Fetch details'
-              : picking
-                ? pickStartLabel(picked)
-                : 'Start sync'
-          }
+          label={single ? 'Fetch details' : pickStartLabel(picked)}
           variant={ready ? 'primary' : 'secondary'}
           size="md"
           onClick={onStart}
-          disabled={picking && picked === 0}
+          disabled={!single && picked === 0}
           busy={starting}
           busyLabel={single ? 'Fetching…' : 'Starting…'}
         />

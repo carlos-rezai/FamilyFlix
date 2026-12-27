@@ -22,6 +22,7 @@ import {
   type EnrichmentRun,
 } from '@/types';
 import { createMedia } from '../../media/createMedia/createMedia';
+import { everyTitle } from '../../test-support/everyTitle/everyTitle';
 import { unfittedArt } from '../../test-support/unfittedArt/unfittedArt';
 import { freshStorage } from '../../test-support/freshStorage/freshStorage';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
@@ -167,9 +168,13 @@ function world() {
 
 type Enrichment = ReturnType<typeof world>['enrichment'];
 
-async function syncEverything(enrichment: Enrichment): Promise<EnrichmentRun> {
+async function fetchEverything(
+  storage: Parameters<typeof everyTitle>[0],
+  enrichment: Enrichment
+): Promise<EnrichmentRun> {
   await enrichment.start({
-    scope: 'all',
+    scope: 'picked',
+    ...everyTitle(storage),
     fields: ALL_FIELDS,
   });
   return reviewed(enrichment);
@@ -186,7 +191,7 @@ describe('the Title fix: a pick on a film', () => {
     const { enrichment, storage, addFilm } = world();
     const movieId = await addFilm('Harbour Lights', { year: 1963 });
     const { id } = decisionFor(
-      await syncEverything(enrichment),
+      await fetchEverything(storage, enrichment),
       'Harbour Lights'
     );
 
@@ -200,7 +205,10 @@ describe('the Title fix: a pick on a film', () => {
   it('from a missing row writes the Candidate’s title, and its year when ours is blank', async () => {
     const { enrichment, storage, addFilm } = world();
     const movieId = await addFilm('Sundial');
-    const { id } = decisionFor(await syncEverything(enrichment), 'Sundial');
+    const { id } = decisionFor(
+      await fetchEverything(storage, enrichment),
+      'Sundial'
+    );
 
     await enrichment.search(id, 'Sundial 2004');
     expect(await enrichment.pick(id, 601)).toEqual({ kind: 'picked' });
@@ -213,10 +221,10 @@ describe('the Title fix: a pick on a film', () => {
 
 describe('the Title fix: a pick on a series', () => {
   it('from an ambiguous row writes the Candidate’s name and keeps a year we hold', async () => {
-    const { enrichment, addShow, seriesOf } = world();
+    const { enrichment, storage, addShow, seriesOf } = world();
     const seriesId = await addShow('Harbour Watch', { year: 1994 });
     const { id } = decisionFor(
-      await syncEverything(enrichment),
+      await fetchEverything(storage, enrichment),
       'Harbour Watch'
     );
 
@@ -228,9 +236,12 @@ describe('the Title fix: a pick on a series', () => {
   });
 
   it('from a missing row writes the Candidate’s name, and its first year when ours is blank', async () => {
-    const { enrichment, addShow, seriesOf } = world();
+    const { enrichment, storage, addShow, seriesOf } = world();
     const seriesId = await addShow('Tidewater');
-    const { id } = decisionFor(await syncEverything(enrichment), 'Tidewater');
+    const { id } = decisionFor(
+      await fetchEverything(storage, enrichment),
+      'Tidewater'
+    );
 
     await enrichment.search(id, 'Tidewater 2016');
     expect(await enrichment.pick(id, 82001)).toEqual({ kind: 'picked' });
@@ -246,7 +257,7 @@ describe('the Title fix: never on a Confident match, never by apply', () => {
     const { enrichment, storage, addFilm } = world();
     const movieId = await addFilm('Lanternlight', { year: 2011, tmdbId: 701 });
 
-    await syncEverything(enrichment);
+    await fetchEverything(storage, enrichment);
 
     const movie = storage.getMovie(movieId);
     expect(movie?.synopsis).toBe('TMDB’s words.');
@@ -261,7 +272,7 @@ describe('the Title fix: never on a Confident match, never by apply', () => {
       synopsis: 'Our words.',
     });
     const decision = decisionFor(
-      await syncEverything(enrichment),
+      await fetchEverything(storage, enrichment),
       'Lanternlight'
     );
     if (decision.kind !== 'conflict') throw new Error('not a conflict');
@@ -275,13 +286,13 @@ describe('the Title fix: never on a Confident match, never by apply', () => {
   });
 
   it('leaves a series’ title as it is on a match by its held id', async () => {
-    const { enrichment, addShow, seriesOf } = world();
+    const { enrichment, storage, addShow, seriesOf } = world();
     const seriesId = await addShow('The Hollow Coast', {
       year: 2018,
       tmdbId: 71001,
     });
 
-    await syncEverything(enrichment);
+    await fetchEverything(storage, enrichment);
 
     const series = seriesOf(seriesId);
     expect(series.synopsis).toBe('TMDB’s words.');
@@ -289,14 +300,14 @@ describe('the Title fix: never on a Confident match, never by apply', () => {
   });
 
   it('raises no conflict on a series’ title, and apply never writes it', async () => {
-    const { enrichment, addShow, seriesOf } = world();
+    const { enrichment, storage, addShow, seriesOf } = world();
     const seriesId = await addShow('The Hollow Coast', {
       year: 2018,
       tmdbId: 71001,
       synopsis: 'Our words.',
     });
     const decision = decisionFor(
-      await syncEverything(enrichment),
+      await fetchEverything(storage, enrichment),
       'The Hollow Coast'
     );
     if (decision.kind !== 'conflict') throw new Error('not a conflict');

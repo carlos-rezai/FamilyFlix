@@ -12,7 +12,7 @@ import type {
  */
 export class EnrichmentBusyError extends Error {
   constructor() {
-    super('A sync is already running.');
+    super('Details are already being fetched.');
     this.name = 'EnrichmentBusyError';
   }
 }
@@ -21,9 +21,9 @@ const ENRICHMENT_ENDPOINT = '/api/enrichment';
 const CURRENT_ENDPOINT = '/api/enrichment/current';
 
 /**
- * Start a **Sync** and resolve the snapshot the route answered its `201`
- * with. A `409` rejects with {@link EnrichmentBusyError}; anything else that
- * is not a `201` with a plain `Error`.
+ * Start a **Fetch details** and resolve the snapshot the route answered its
+ * `201` with. A `409` rejects with {@link EnrichmentBusyError}; anything else
+ * that is not a `201` with a plain `Error`.
  */
 export async function startEnrichment(
   options: StartEnrichment
@@ -64,7 +64,7 @@ export async function fetchCurrentEnrichment(): Promise<EnrichmentRun | null> {
 const CANCEL_ENDPOINT = '/api/enrichment/current/cancel';
 
 /**
- * _Stop_ and _Sync again_: drop the **Current enrichment run**, aborting its
+ * _Stop_ and _Fetch again_: drop the **Current enrichment run**, aborting its
  * requests in flight. The route answers `204` whether or not one was held.
  */
 export async function cancelEnrichment(): Promise<void> {

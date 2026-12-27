@@ -5,11 +5,12 @@
 // `POST /api/reset`, composed in the route over the five domains it touches —
 // `DELETE /movies/:id`'s precedent — and answered over a real listener, a real
 // `:memory:` library and a real managed media directory. Its order is the
-// point: the two `409`s first, so a running import or Sync erases nothing; then
-// what is pending written, the **Clip sweep** stopped and the `409`s asked again
-// (`routes.makingWay.test`); then the Sync in review let go, the transaction,
-// the media root emptied, the uploaded component taken back with its outcome
-// ignored; and last the import in review let go. Then `204`.
+// point: the two `409`s first, so a running import or Fetch details erases
+// nothing; then what is pending written, the **Clip sweep** stopped and the
+// `409`s asked again (`routes.makingWay.test`); then the Fetch details in
+// review let go, the transaction, the media root emptied, the uploaded
+// component taken back with its outcome ignored; and last the import in review
+// let go. Then `204`.
 
 import express from 'express';
 import {
@@ -263,7 +264,7 @@ const startImport = (baseUrl: string, sheet: string) =>
     body: JSON.stringify({ source: 'sheet', sheetPath: sheet }),
   });
 
-const startSync = (baseUrl: string, movieId: string) =>
+const startFetch = (baseUrl: string, movieId: string) =>
   fetch(`${baseUrl}/api/enrichment`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -409,7 +410,7 @@ describe('POST /api/reset: a running Fetch details', () => {
     const api = await filledApi();
     const held = api.tmdb.hold('searchMovie');
     try {
-      expect((await startSync(api.baseUrl, api.movieId)).status).toBe(201);
+      expect((await startFetch(api.baseUrl, api.movieId)).status).toBe(201);
       await held.reached;
 
       const response = await postReset(api.baseUrl);
@@ -453,9 +454,9 @@ describe('POST /api/reset — runs in review', () => {
     expect(storage.countMovies()).toBe(0);
   });
 
-  it('lets a Sync in review go and erases everything', async () => {
+  it('lets a Fetch details in review go and erases everything', async () => {
     const { baseUrl, movieId, storage } = await filledApi();
-    expect((await startSync(baseUrl, movieId)).status).toBe(201);
+    expect((await startFetch(baseUrl, movieId)).status).toBe(201);
     await syncReviewed(baseUrl);
 
     const response = await postReset(baseUrl);

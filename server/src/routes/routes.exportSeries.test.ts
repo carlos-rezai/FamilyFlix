@@ -43,6 +43,7 @@ import { idleFrameFill } from '../test-support/idleFrameFill/idleFrameFill';
 import { idleClipSweep } from '../test-support/idleClipSweep/idleClipSweep';
 import { idleRelocate } from '../test-support/idleRelocate/idleRelocate';
 import { idleLibrarySheet } from '../test-support/idleLibrarySheet/idleLibrarySheet';
+import { everyTitle } from '../test-support/everyTitle/everyTitle';
 import { syncToEnd } from '../test-support/syncToEnd/syncToEnd';
 import { SHEET_COLUMNS, EXPORT_FORMATS } from '@/types';
 import type { ExportFormat, ExportResult, CurrentSync } from '@/types';
@@ -293,13 +294,17 @@ async function importSheet(
   return syncToEnd(baseUrl, sheetPath);
 }
 
+/** Every series the library holds, whole. */
+const everySeries = (storage: LibraryStorage) =>
+  everyTitle(storage).seriesIds.flatMap((id) => storage.getSeries(id) ?? []);
+
 describe.each(FORMATS)(
   'POST /api/export (%s) — an untouched export of series re-imported adds nothing',
   (format) => {
     it('holds the same series and episodes, and adds no film', async () => {
       const api = freshApi();
       await importSheet(api.baseUrl, api.sheet, api.root);
-      const series = api.storage.seriesInScope('all');
+      const series = everySeries(api.storage);
       expect(series.map((held) => held.synopsis)).toEqual(
         expect.arrayContaining([
           'Three generations keep a harbourside restaurant afloat.',
@@ -328,7 +333,7 @@ describe.each(FORMATS)(
       const run = await importSheet(api.baseUrl, sheetPath, api.root);
 
       expect(run).toMatchObject({ added: 0, problems: [] });
-      expect(api.storage.seriesInScope('all')).toEqual(series);
+      expect(everySeries(api.storage)).toEqual(series);
       expect(series.map((held) => api.storage.listEpisodes(held.id))).toEqual(
         episodes
       );

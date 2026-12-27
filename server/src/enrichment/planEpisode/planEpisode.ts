@@ -54,10 +54,10 @@ function planStill(
 /**
  * Pure: an **Episode** on disk × TMDB's episode of the same number — absent
  * when TMDB does not list it — × the chips × its held **Still source** → what
- * a **Sync** writes on it. Title and air date are filled when empty, whatever
- * the chips; the runtime only under Runtime and only when empty — all three
- * only when TMDB lists the episode. The still follows `planStill`. Never a
- * **Decision**, never the watch state.
+ * **Enrichment** writes on it. Title and air date are filled when empty,
+ * whatever the chips; the runtime only under Runtime and only when empty — all
+ * three only when TMDB lists the episode. The still follows `planStill`. Never
+ * a **Decision**, never the watch state.
  */
 export function planEpisode(
   episode: Episode,

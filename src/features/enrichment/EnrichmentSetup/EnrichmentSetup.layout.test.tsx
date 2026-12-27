@@ -18,10 +18,6 @@ import { EnrichmentSetup } from './EnrichmentSetup';
  */
 
 const READY: EnrichmentSummary = {
-  total: 30,
-  complete: 18,
-  gaps: 15,
-  lastSyncedAt: null,
   keySet: true,
   online: true,
   libraryFolders: [],
@@ -38,14 +34,13 @@ function renderSetup(libraryFolders: string[]) {
     <ThemeProvider theme={theme}>
       <EnrichmentSetup
         starting="idle"
-        scope="missing"
+        scope="single"
         summary={{ ...READY, libraryFolders }}
-        title={null}
+        title="The Lantern Keeper"
         fields={ENRICH_FIELDS}
         letGo={null}
         pick={{ movieIds: [], seriesIds: [] }}
         onPick={vi.fn()}
-        onChooseScope={vi.fn()}
         onToggleField={vi.fn()}
         onStart={vi.fn()}
         onRetry={vi.fn()}

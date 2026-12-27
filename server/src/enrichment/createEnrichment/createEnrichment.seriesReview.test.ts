@@ -1,14 +1,14 @@
 // @vitest-environment node
 //
-// 38 — Title editing (issue #306): series in the Sync review.
+// 38 — Title editing (issue #306): series in the Fetch details review.
 //
-// A series TMDB cannot settle alone is no longer left for a later Sync: it is
-// a **Decision** exactly as a film's is — `ambiguous` with the top three
-// **Candidates** off `searchTv`, or `missing` — and the review's writes reach
-// it: `search` asks TMDB's TV search, `pick` writes the picked show, _Skip_
-// takes the row off. An _Everything_ Sync raises series **Field conflicts**,
-// _Only what's missing_ none, and _Apply choices_ / _Keep all mine_ settle
-// them. The wire `Decision` carries no kind of title: a series row reads
+// A series TMDB cannot settle alone is no longer left for a later Fetch
+// details: it is a **Decision** exactly as a film's is — `ambiguous` with the
+// top three **Candidates** off `searchTv`, or `missing` — and the review's
+// writes reach it: `search` asks TMDB's TV search, `pick` writes the picked
+// show, _Skip_ takes the row off. A Fetch details raises series **Field
+// conflicts**, a **Library sync** none, and _Apply choices_ / _Keep all mine_
+// settle them. The wire `Decision` carries no kind of title: a series row reads
 // exactly like a film's.
 //
 // Composed over a real in-memory SQLite library, a real `Media` over a
@@ -25,6 +25,8 @@ import {
   type EnrichScope,
 } from '@/types';
 import { createMedia } from '../../media/createMedia/createMedia';
+import { fillEveryGap } from '../../test-support/fillEveryGap/fillEveryGap';
+import { everyTitle } from '../../test-support/everyTitle/everyTitle';
 import { unfittedArt } from '../../test-support/unfittedArt/unfittedArt';
 import { freshStorage } from '../../test-support/freshStorage/freshStorage';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
@@ -148,12 +150,13 @@ function world() {
 type Enrichment = ReturnType<typeof world>['enrichment'];
 type Storage = ReturnType<typeof world>['storage'];
 
-async function sync(
-  enrichment: Enrichment,
-  scope: Exclude<EnrichScope, 'single'> = 'all'
+async function fetchEverything(
+  storage: Parameters<typeof everyTitle>[0],
+  enrichment: Enrichment
 ): Promise<EnrichmentRun> {
   await enrichment.start({
-    scope,
+    scope: 'picked',
+    ...everyTitle(storage),
     fields: ALL_FIELDS,
   });
   return reviewed(enrichment);
@@ -173,10 +176,10 @@ function seriesOf(storage: Storage, id: string) {
 
 describe('createEnrichment: a series’ ambiguous Decision', () => {
   it('is made by a TV search with several candidates', async () => {
-    const { enrichment, addShow } = world();
+    const { enrichment, storage, addShow } = world();
     await addShow('Harbor Watch', { year: 1994 });
 
-    const run = await sync(enrichment);
+    const run = await fetchEverything(storage, enrichment);
 
     const decision = decisionFor(run, 'Harbor Watch');
     expect(decision).toMatchObject({
@@ -189,10 +192,13 @@ describe('createEnrichment: a series’ ambiguous Decision', () => {
   });
 
   it('carries TMDB’s name, first air year and pool genre on each candidate, best three', async () => {
-    const { enrichment, addShow } = world();
+    const { enrichment, storage, addShow } = world();
     await addShow('Harbor Watch', { year: 1994 });
 
-    const decision = decisionFor(await sync(enrichment), 'Harbor Watch');
+    const decision = decisionFor(
+      await fetchEverything(storage, enrichment),
+      'Harbor Watch'
+    );
 
     if (decision.kind !== 'ambiguous') throw new Error('not ambiguous');
     expect(decision.candidates).toHaveLength(3);
@@ -209,23 +215,26 @@ describe('createEnrichment: a series’ ambiguous Decision', () => {
   });
 
   it('is counted in the sync-complete line', async () => {
-    const { enrichment, addShow } = world();
+    const { enrichment, storage, addShow } = world();
     await addShow('Harbor Watch', { year: 1994 });
 
-    const run = await sync(enrichment);
+    const run = await fetchEverything(storage, enrichment);
 
     expect(run.log.map((each) => each.text)).toContain(
-      '✓ Sync complete: 0 enriched, 1 need a decision.'
+      '✓ Details fetched: 0 enriched, 1 need a decision.'
     );
   });
 });
 
 describe('createEnrichment: a series’ missing Decision', () => {
   it('is made by a TV search with no candidate, its reason the film’s', async () => {
-    const { enrichment, addShow } = world();
+    const { enrichment, storage, addShow } = world();
     await addShow('Tidewater');
 
-    const decision = decisionFor(await sync(enrichment), 'Tidewater');
+    const decision = decisionFor(
+      await fetchEverything(storage, enrichment),
+      'Tidewater'
+    );
 
     expect(decision).toMatchObject({
       kind: 'missing',
@@ -235,9 +244,12 @@ describe('createEnrichment: a series’ missing Decision', () => {
   });
 
   it('answers TV candidates to a search, asking TMDB’s TV search', async () => {
-    const { enrichment, client, addShow } = world();
+    const { enrichment, storage, client, addShow } = world();
     await addShow('Tidewater');
-    const { id } = decisionFor(await sync(enrichment), 'Tidewater');
+    const { id } = decisionFor(
+      await fetchEverything(storage, enrichment),
+      'Tidewater'
+    );
 
     const outcome = await enrichment.search(id, 'Tidewater 2016');
 
@@ -266,7 +278,10 @@ describe('createEnrichment: pick on a series row', () => {
   it('writes the picked show as a Confident one would, off TMDB’s TV detail', async () => {
     const { enrichment, storage, client, addShow } = world();
     const seriesId = await addShow('Harbor Watch', { year: 1994 });
-    const { id } = decisionFor(await sync(enrichment), 'Harbor Watch');
+    const { id } = decisionFor(
+      await fetchEverything(storage, enrichment),
+      'Harbor Watch'
+    );
 
     const outcome = await enrichment.pick(id, 81002);
 
@@ -279,10 +294,13 @@ describe('createEnrichment: pick on a series row', () => {
   });
 
   it('takes the row off the list and counts it as enriched', async () => {
-    const { enrichment, addShow, addFilm } = world();
+    const { enrichment, storage, addShow, addFilm } = world();
     await addShow('Harbor Watch', { year: 1994 });
     await addFilm('Harbor Lights', 1963);
-    const { id } = decisionFor(await sync(enrichment), 'Harbor Watch');
+    const { id } = decisionFor(
+      await fetchEverything(storage, enrichment),
+      'Harbor Watch'
+    );
 
     await enrichment.pick(id, 81001);
 
@@ -294,7 +312,10 @@ describe('createEnrichment: pick on a series row', () => {
   it('settles a missing row after a search found it', async () => {
     const { enrichment, storage, addShow } = world();
     const seriesId = await addShow('Tidewater');
-    const { id } = decisionFor(await sync(enrichment), 'Tidewater');
+    const { id } = decisionFor(
+      await fetchEverything(storage, enrichment),
+      'Tidewater'
+    );
 
     await enrichment.search(id, 'Tidewater 2016');
     await enrichment.pick(id, 82001);
@@ -307,7 +328,10 @@ describe('createEnrichment: pick on a series row', () => {
     const { enrichment, storage, addShow, addFilm } = world();
     await addShow('Harbor Watch', { year: 1994 });
     const movieId = await addFilm('Harbor Lights', 1963);
-    const { id } = decisionFor(await sync(enrichment), 'Harbor Lights');
+    const { id } = decisionFor(
+      await fetchEverything(storage, enrichment),
+      'Harbor Lights'
+    );
 
     expect(await enrichment.pick(id, 101)).toEqual({ kind: 'picked' });
 
@@ -316,7 +340,7 @@ describe('createEnrichment: pick on a series row', () => {
 });
 
 describe('createEnrichment: series Field conflicts', () => {
-  it('are raised by an Everything Sync, as a film’s are', async () => {
+  it('are raised by a Fetch details, as a film’s are', async () => {
     const { enrichment, storage, addShow } = world();
     const seriesId = await addShow('The Hollow Coast', {
       year: 2018,
@@ -324,7 +348,7 @@ describe('createEnrichment: series Field conflicts', () => {
       synopsis: OURS,
     });
 
-    const run = await sync(enrichment, 'all');
+    const run = await fetchEverything(storage, enrichment);
 
     const decision = decisionFor(run, 'The Hollow Coast');
     expect(decision).toMatchObject({
@@ -348,7 +372,7 @@ describe('createEnrichment: series Field conflicts', () => {
       synopsis: OURS,
     });
 
-    const run = await sync(enrichment, 'all');
+    const run = await fetchEverything(storage, enrichment);
 
     decisionFor(run, 'The Hollow Coast');
     const series = seriesOf(storage, seriesId);
@@ -359,7 +383,7 @@ describe('createEnrichment: series Field conflicts', () => {
     expect(series.synopsis).toBe(OURS);
   });
 
-  it('are never raised by an Only what’s missing Sync', async () => {
+  it('are never raised by a Library sync’s fill', async () => {
     const { enrichment, storage, addShow } = world();
     const seriesId = await addShow('The Hollow Coast', {
       year: 2018,
@@ -367,9 +391,9 @@ describe('createEnrichment: series Field conflicts', () => {
       synopsis: OURS,
     });
 
-    const run = await sync(enrichment, 'missing');
+    const { unsettled } = await fillEveryGap(storage, enrichment);
 
-    expect(run.decisions).toEqual([]);
+    expect(unsettled).toEqual([]);
     expect(seriesOf(storage, seriesId).synopsis).toBe(OURS);
   });
 
@@ -380,7 +404,10 @@ describe('createEnrichment: series Field conflicts', () => {
       tmdbId: 71001,
       synopsis: OURS,
     });
-    const { id } = decisionFor(await sync(enrichment), 'The Hollow Coast');
+    const { id } = decisionFor(
+      await fetchEverything(storage, enrichment),
+      'The Hollow Coast'
+    );
 
     const outcome = await enrichment.apply(id, { synopsis: 'tmdb' });
 
@@ -397,7 +424,10 @@ describe('createEnrichment: series Field conflicts', () => {
       tmdbId: 71001,
       synopsis: OURS,
     });
-    const { id } = decisionFor(await sync(enrichment), 'The Hollow Coast');
+    const { id } = decisionFor(
+      await fetchEverything(storage, enrichment),
+      'The Hollow Coast'
+    );
 
     expect(enrichment.dismiss(id)).toBe(true);
 
@@ -414,7 +444,10 @@ describe('createEnrichment: Skip on every series row', () => {
       tmdbId: 71001,
       synopsis: OURS,
     });
-    const decision = decisionFor(await sync(enrichment), 'The Hollow Coast');
+    const decision = decisionFor(
+      await fetchEverything(storage, enrichment),
+      'The Hollow Coast'
+    );
     expect(decision.kind).toBe('conflict');
     const before = seriesOf(storage, seriesId);
 
@@ -436,7 +469,10 @@ describe('createEnrichment: Skip on every series row', () => {
       const { enrichment, storage, addShow } = world();
       const seriesId = await addShow(title, values);
       const before = seriesOf(storage, seriesId);
-      const decision = decisionFor(await sync(enrichment), title);
+      const decision = decisionFor(
+        await fetchEverything(storage, enrichment),
+        title
+      );
       expect(decision.kind).toBe(kind);
 
       expect(enrichment.dismiss(decision.id)).toBe(true);
@@ -450,11 +486,11 @@ describe('createEnrichment: Skip on every series row', () => {
 
 describe('createEnrichment: a series row reads exactly like a film’s', () => {
   it('carries the same keys as a film’s row of its kind, and no kind of title', async () => {
-    const { enrichment, addShow, addFilm } = world();
+    const { enrichment, storage, addShow, addFilm } = world();
     await addShow('Harbor Watch', { year: 1994 });
     await addFilm('Harbor Lights', 1963);
 
-    const run = await sync(enrichment);
+    const run = await fetchEverything(storage, enrichment);
 
     const show = decisionFor(run, 'Harbor Watch');
     const film = decisionFor(run, 'Harbor Lights');
@@ -465,13 +501,15 @@ describe('createEnrichment: a series row reads exactly like a film’s', () => {
     expect(show.kind).toBe('ambiguous');
   });
 
-  it('logs no “later Sync” for a series it could not settle', async () => {
-    const { enrichment, addShow } = world();
+  it('logs no “later Fetch details” for a series it could not settle', async () => {
+    const { enrichment, storage, addShow } = world();
     await addShow('Tidewater');
 
-    const run = await sync(enrichment);
+    const run = await fetchEverything(storage, enrichment);
 
     expect(run.decisions).toHaveLength(1);
-    expect(run.log.some((each) => /later Sync/i.test(each.text))).toBe(false);
+    expect(run.log.some((each) => /later Fetch details/i.test(each.text))).toBe(
+      false
+    );
   });
 });

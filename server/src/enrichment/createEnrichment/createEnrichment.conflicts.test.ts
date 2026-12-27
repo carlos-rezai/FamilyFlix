@@ -7,11 +7,11 @@
 // real in-memory SQLite library, a real `Media` over a sandbox media root,
 // and a **fake TMDB client**: no test here goes online.
 //
-// - Outside _Only what's missing_, a filled Synopsis, Year, Genres, Director
+// - Outside a **Library sync**, a filled Synopsis, Year, Genres, Director
 //   or Cast that TMDB answers differently is a **Field conflict**; the title
 //   waits as a `conflict` Decision carrying them, and its empty fields are
 //   written during the run all the same.
-// - _Only what's missing_ never produces a conflict.
+// - A **Library sync** never produces a conflict.
 // - `apply(id, choices)` — _Apply choices_ — writes the side chosen for each
 //   field, counts the title into `enriched`, and takes the row off.
 // - _Keep all mine_ is **Dismiss**: nothing on the title changes, the row goes.
@@ -28,6 +28,8 @@ import {
   type FieldConflict,
 } from '@/types';
 import { createMedia } from '../../media/createMedia/createMedia';
+import { fillEveryGap } from '../../test-support/fillEveryGap/fillEveryGap';
+import { everyTitle } from '../../test-support/everyTitle/everyTitle';
 import { unfittedArt } from '../../test-support/unfittedArt/unfittedArt';
 import { freshStorage } from '../../test-support/freshStorage/freshStorage';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
@@ -157,12 +159,13 @@ function world() {
 
 type Enrichment = ReturnType<typeof world>['enrichment'];
 
-async function sync(
-  enrichment: Enrichment,
-  scope: EnrichScope = 'all'
+async function fetchEverything(
+  storage: Parameters<typeof everyTitle>[0],
+  enrichment: Enrichment
 ): Promise<EnrichmentRun> {
   await enrichment.start({
-    scope,
+    scope: 'picked',
+    ...everyTitle(storage),
     fields: ALL_FIELDS,
   });
   return reviewed(enrichment);
@@ -183,10 +186,10 @@ const byField = (fields: FieldConflict[]) =>
 
 describe('createEnrichment: a conflict Decision', () => {
   it('is made by filled fields TMDB answers differently', async () => {
-    const { enrichment, addLantern } = world();
+    const { enrichment, storage, addLantern } = world();
     await addLantern();
 
-    const run = await sync(enrichment);
+    const run = await fetchEverything(storage, enrichment);
 
     const decision = conflictFor(run, 'The Lantern Keeper');
     expect(decision.reason).toBe(
@@ -205,22 +208,22 @@ describe('createEnrichment: a conflict Decision', () => {
   });
 
   it('counts under need a decision, not under enriched', async () => {
-    const { enrichment, addLantern } = world();
+    const { enrichment, storage, addLantern } = world();
     await addLantern();
 
-    const run = await sync(enrichment);
+    const run = await fetchEverything(storage, enrichment);
 
     expect(run.enriched).toBe(0);
     expect(run.log.map((line) => line.text)).toContain(
-      '✓ Sync complete: 0 enriched, 1 need a decision.'
+      '✓ Details fetched: 0 enriched, 1 need a decision.'
     );
   });
 
   it('logs the title as differing from what you filled in', async () => {
-    const { enrichment, addLantern } = world();
+    const { enrichment, storage, addLantern } = world();
     await addLantern();
 
-    const run = await sync(enrichment);
+    const run = await fetchEverything(storage, enrichment);
 
     expect(run.log).toContainEqual({
       text: '⚠ The Lantern Keeper: differs from what you filled in',
@@ -233,7 +236,7 @@ describe('createEnrichment: a conflict Decision', () => {
     await addLantern();
     const harborId = await addHarbor();
 
-    const run = await sync(enrichment);
+    const run = await fetchEverything(storage, enrichment);
 
     expect(run.decisions.map((each) => each.title)).toEqual([
       'The Lantern Keeper',
@@ -248,7 +251,7 @@ describe('createEnrichment: a conflicting title’s empty fields', () => {
     const { enrichment, storage, addLantern } = world();
     const movieId = await addLantern();
 
-    const run = await sync(enrichment);
+    const run = await fetchEverything(storage, enrichment);
 
     conflictFor(run, 'The Lantern Keeper');
     const movie = storage.getMovie(movieId);
@@ -262,19 +265,22 @@ describe('createEnrichment: a conflicting title’s empty fields', () => {
   });
 });
 
-describe('createEnrichment: Only what’s missing never conflicts', () => {
-  it('fills the gaps of a title Everything would ask about, and asks nothing', async () => {
+describe('createEnrichment: filling a Library sync’s gaps never conflicts', () => {
+  it('fills the gaps of a title a Fetch details would ask about, and asks nothing', async () => {
     const everything = world();
     await everything.addLantern();
-    conflictFor(await sync(everything.enrichment), 'The Lantern Keeper');
+    conflictFor(
+      await fetchEverything(everything.storage, everything.enrichment),
+      'The Lantern Keeper'
+    );
 
     const { enrichment, storage, addLantern } = world();
     const movieId = await addLantern();
 
-    const run = await sync(enrichment, 'missing');
+    const { filled, unsettled } = await fillEveryGap(storage, enrichment);
 
-    expect(run.decisions).toEqual([]);
-    expect(run.enriched).toBe(1);
+    expect(filled).toHaveLength(1);
+    expect(unsettled).toEqual([]);
     const movie = storage.getMovie(movieId);
     expect(movie?.cast).toEqual(['Mara Quill', 'Tobias Lund']);
     expect(movie?.synopsis).toBe(OURS);
@@ -286,7 +292,10 @@ describe('createEnrichment: apply — Apply choices', () => {
   it('writes the side chosen for each field', async () => {
     const { enrichment, storage, addLantern } = world();
     const movieId = await addLantern();
-    const { id } = conflictFor(await sync(enrichment), 'The Lantern Keeper');
+    const { id } = conflictFor(
+      await fetchEverything(storage, enrichment),
+      'The Lantern Keeper'
+    );
 
     await enrichment.apply(id, {
       synopsis: 'tmdb',
@@ -303,7 +312,10 @@ describe('createEnrichment: apply — Apply choices', () => {
   it('keeps every field chosen as mine', async () => {
     const { enrichment, storage, addLantern } = world();
     const movieId = await addLantern();
-    const { id } = conflictFor(await sync(enrichment), 'The Lantern Keeper');
+    const { id } = conflictFor(
+      await fetchEverything(storage, enrichment),
+      'The Lantern Keeper'
+    );
 
     await enrichment.apply(id, {
       synopsis: 'mine',
@@ -323,7 +335,10 @@ describe('createEnrichment: apply — Apply choices', () => {
     storage.setRating(movieId, 9);
     storage.setResumePosition(movieId, 1234);
     const before = storage.getMovie(movieId);
-    const { id } = conflictFor(await sync(enrichment), 'The Lantern Keeper');
+    const { id } = conflictFor(
+      await fetchEverything(storage, enrichment),
+      'The Lantern Keeper'
+    );
 
     await enrichment.apply(id, {
       synopsis: 'tmdb',
@@ -338,9 +353,12 @@ describe('createEnrichment: apply — Apply choices', () => {
   });
 
   it('takes the row off the list and counts it as enriched', async () => {
-    const { enrichment, addLantern } = world();
+    const { enrichment, storage, addLantern } = world();
     await addLantern();
-    const { id } = conflictFor(await sync(enrichment), 'The Lantern Keeper');
+    const { id } = conflictFor(
+      await fetchEverything(storage, enrichment),
+      'The Lantern Keeper'
+    );
 
     await enrichment.apply(id, {
       synopsis: 'tmdb',
@@ -357,7 +375,10 @@ describe('createEnrichment: Keep all mine', () => {
   it('changes nothing on the title and takes the row off', async () => {
     const { enrichment, storage, addLantern } = world();
     const movieId = await addLantern();
-    const { id } = conflictFor(await sync(enrichment), 'The Lantern Keeper');
+    const { id } = conflictFor(
+      await fetchEverything(storage, enrichment),
+      'The Lantern Keeper'
+    );
     const before = storage.getMovie(movieId);
 
     enrichment.dismiss(id);

@@ -295,7 +295,7 @@ describe('ManageLibrary — a Title folder row', () => {
         folderName: 'Heat (1995)',
         linkedFiles: 'folder',
         files: 2,
-        details: 'synced',
+        details: 'matched',
       })
     );
     renderPage();
@@ -308,7 +308,7 @@ describe('ManageLibrary — a Title folder row', () => {
     expect(screen.getByText('Heat (1995)')).toBeDefined();
     expect(screen.getByText('Linked')).toBeDefined();
     expect(screen.getByText('2 files')).toBeDefined();
-    expect(screen.getByText('Synced with TMDB')).toBeDefined();
+    expect(screen.getByText('Details from TMDB')).toBeDefined();
   });
 
   it('draws a show’s Year range, Copied, and its season and episode counts', async () => {

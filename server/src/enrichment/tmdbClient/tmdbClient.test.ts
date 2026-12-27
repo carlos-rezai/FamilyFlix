@@ -139,12 +139,13 @@ describe('tmdbClient: authenticate — the three answers, as values', () => {
 
 // 23 — Enrichment, Phase 2: "the tracer — Just this movie" (issue #204).
 //
-// The client learns what a Sync asks of TMDB for one movie: `searchMovie(key,
-// title, year)` → `/3/search/movie`, `movie(key, id)` → `/3/movie/{id}` with
-// `append_to_response=credits`, and `image(path)` → the image's bytes as a
-// stream. Each answers `{ kind: 'ok', value }`, or **refused** / **unreachable**
-// as values — never a throw. Every API request asks for `en-US`: the answers
-// are fixed to one language, whatever machine asks.
+// The client learns what a Fetch details asks of TMDB for one movie:
+// `searchMovie(key, title, year)` → `/3/search/movie`, `movie(key, id)` →
+// `/3/movie/{id}` with `append_to_response=credits`, and `image(path)` → the
+// image's bytes as a stream. Each answers `{ kind: 'ok', value }`, or
+// **refused** / **unreachable** as values — never a throw. Every API request
+// asks for `en-US`: the answers are fixed to one language, whatever machine
+// asks.
 
 /** A fake `fetch` answering every request with `body` under `status`. */
 function answeringWith(body: unknown, status = 200) {

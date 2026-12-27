@@ -1,9 +1,7 @@
 import { expect, type ElectronApplication, type Page } from '@playwright/test';
 
+import { saveTmdbKey } from '../saveTmdbKey/saveTmdbKey';
 import { stubFolderDialog } from '../stubFolderDialog/stubFolderDialog';
-
-/** A key of TMDB's shape: 32 hex digits. */
-const TMDB_KEY = '0123456789abcdef0123456789abcdef';
 
 export interface SyncLibraryOptions {
   /** How many titles the run is to add. */
@@ -32,7 +30,7 @@ export async function syncLibrary(
 ): Promise<void> {
   const headline = added === 1 ? '1 title added' : `${added} titles added`;
   await window.getByRole('button', { name: 'Settings' }).click();
-  if (withDetails) await saveKey(window);
+  if (withDetails) await saveTmdbKey(window);
 
   if (link !== undefined) {
     await stubFolderDialog(link.electronApp, link.folders);
@@ -67,12 +65,4 @@ export async function syncLibrary(
     window.getByRole('heading', { level: 1, name: 'Settings' })
   ).toBeVisible();
   await window.getByRole('button', { name: /^Back/ }).click();
-}
-
-/** Settings → Network: the key accepted, and TMDB reachable. */
-async function saveKey(window: Page): Promise<void> {
-  await window.getByLabel('TMDB API key').fill(TMDB_KEY);
-  await window.getByRole('button', { name: 'Test connection' }).click();
-  await expect(window.getByText('Connected to TMDB.')).toBeVisible();
-  await expect(window.getByText('Connected', { exact: true })).toBeVisible();
 }

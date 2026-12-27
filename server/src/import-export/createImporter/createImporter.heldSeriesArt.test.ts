@@ -7,8 +7,8 @@
 // 41, which dropped it) is scanned again: its empty **Poster**, **Backdrop**,
 // **Season posters** and its held episodes' **Stills** are taken from the
 // folder and copied in as a first scan copies them, never replacing art the
-// series already has (a **Sync**'s or a hand pick), and the fill files no
-// **Problem**: it adds no review row.
+// series already has (a **Fetch details**' or a hand pick), and the fill files
+// no **Problem**: it adds no review row.
 //
 // Composed as Phase 1's suite is: the series fixture copied into a sandbox,
 // Tidewater's own art stripped for the first scan and laid back before the
@@ -176,8 +176,8 @@ function heldPaths(box: Sandbox): Record<Piece, string | null> {
 }
 
 /**
- * Give held Tidewater art of its own for `piece`, as a Sync or a hand pick
- * would: a file in the Managed media directory, its Stored path recorded.
+ * Give held Tidewater art of its own for `piece`, as a Fetch details or a hand
+ * pick would: a file in the Managed media directory, its Stored path recorded.
  */
 function holdArt(box: Sandbox, piece: Piece): string {
   const path = join('held-art', `${piece}.jpg`);

@@ -11,8 +11,10 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 import { EnrichmentFlow } from './EnrichmentFlow';
 import { SnackbarProvider } from '@/App/SnackbarProvider/SnackbarProvider';
-import type { EnrichmentRun, EnrichmentSummary } from '@/types';
+import { DisplayPreferenceContext } from '@/App/useDisplayPreference/useDisplayPreference';
+import type { EnrichmentRun, EnrichmentSummary, TitlePick } from '@/types';
 import { theme } from '@/styles/theme';
+import { makeDisplayPreferenceApi } from '@/test-support/makeDisplayPreferenceApi/makeDisplayPreferenceApi';
 import {
   LocationProbe,
   navigationType,
@@ -32,16 +34,13 @@ import { snackbarStack } from '@/test-support/snackbarStack/snackbarStack';
  * through the shared `fetchEnrichmentSummary`, `GET /api/enrichment` — and
  * draws nothing of itself until that read lands:
  *
- * - the header's key badge beside _Sync with TMDB_: _TMDB connected_ with a
+ * - the header's key badge beside _Fetch details_: _TMDB connected_ with a
  *   key, _No key yet_ without;
  * - the offline banner, _No internet connection_, in a danger tint with
  *   _Retry_ (which reads the summary again), when the server's probe did not
  *   answer;
  * - the key banner, _A TMDB API key is needed first_, with _Open Network
  *   settings_ — a push to `/settings` — when no key is set;
- * - the counts on both scope cards: `N titles have no synopsis or artwork`
- *   (the titles without **Full details**) and `M titles — re-checks ones
- *   already filled in`;
  * - the estimate beside Start, in its three faces.
  *
  * Start's three behaviours, the prototype's `startEnrich`: with a key and
@@ -57,13 +56,20 @@ type FetchFn = (
   init?: RequestInit
 ) => Promise<Response>;
 
+/** Twelve films, ticked before the flow opened. */
+const PICK: TitlePick = {
+  movieIds: Array.from({ length: 12 }, (_, i) => `m${i + 1}`),
+  seriesIds: [],
+};
+
+/** The flow's entry with the Pick as its state. */
+const PICKED_ENTRY = { pathname: '/enrich', state: PICK };
+
+const START = 'Fetch details for 12 titles';
+
 let fetchMock: ReturnType<typeof vi.fn<FetchFn>>;
 
 const READY: EnrichmentSummary = {
-  total: 30,
-  complete: 18,
-  gaps: 12,
-  lastSyncedAt: null,
   keySet: true,
   online: true,
   libraryFolders: [],
@@ -75,7 +81,7 @@ const NO_KEY: EnrichmentSummary = { ...READY, keySet: false };
 const STARTED: EnrichmentRun = {
   id: 'run-1',
   phase: 'running',
-  scope: 'missing',
+  scope: 'picked',
   startedAt: new Date().toISOString(),
   total: 12,
   done: 0,
@@ -117,7 +123,7 @@ function serve(
     if (path(input) === '/api/enrichment/current') {
       return Promise.resolve(
         held === null
-          ? notFoundResponse('No sync is running')
+          ? notFoundResponse('No details are being fetched')
           : okResponse(held)
       );
     }
@@ -138,23 +144,27 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function renderFlow(history: string[] = ['/enrich']) {
+function renderFlow(
+  history: Array<string | typeof PICKED_ENTRY> = [PICKED_ENTRY]
+) {
   return render(
     <MemoryRouter initialEntries={history} initialIndex={history.length - 1}>
       <ThemeProvider theme={theme}>
-        <SnackbarProvider>
-          <Routes>
-            <Route path="/settings" element={<p>the settings hub</p>} />
-            <Route path="/enrich" element={<EnrichmentFlow />} />
-          </Routes>
-          <LocationProbe />
-        </SnackbarProvider>
+        <DisplayPreferenceContext.Provider value={makeDisplayPreferenceApi()}>
+          <SnackbarProvider>
+            <Routes>
+              <Route path="/settings" element={<p>the settings hub</p>} />
+              <Route path="/enrich" element={<EnrichmentFlow />} />
+            </Routes>
+            <LocationProbe />
+          </SnackbarProvider>
+        </DisplayPreferenceContext.Provider>
       </ThemeProvider>
     </MemoryRouter>
   );
 }
 
-const startButton = () => screen.findByRole('button', { name: 'Start sync' });
+const startButton = () => screen.findByRole('button', { name: START });
 const summaryReads = () =>
   fetchMock.mock.calls.filter(([i, n]) => isSummaryRead(i, n)).length;
 const startsSent = () =>
@@ -176,9 +186,9 @@ describe('EnrichmentFlow — nothing is drawn until the summary lands', () => {
     renderFlow();
 
     await waitFor(() => expect(summaryReads()).toBeGreaterThan(0));
-    expect(screen.getByText('Sync with TMDB')).toBeDefined();
+    expect(screen.getByText('Fetch details')).toBeDefined();
     expect(screen.queryAllByRole('radio')).toHaveLength(0);
-    expect(screen.queryByRole('button', { name: 'Start sync' })).toBeNull();
+    expect(screen.queryByRole('button', { name: START })).toBeNull();
     expect(screen.queryByText('TMDB connected')).toBeNull();
     expect(screen.queryByText('No key yet')).toBeNull();
     expect(screen.queryByText('No internet connection')).toBeNull();
@@ -187,7 +197,7 @@ describe('EnrichmentFlow — nothing is drawn until the summary lands', () => {
     summary.release(READY);
 
     expect(await startButton()).toBeDefined();
-    expect(screen.getAllByRole('radio')).toHaveLength(3);
+    expect(screen.getAllByRole('radio')).toHaveLength(1);
   });
 
   it('asks the summary of GET /api/enrichment', async () => {
@@ -203,7 +213,7 @@ describe('EnrichmentFlow — the header', () => {
     renderFlow();
 
     expect(await screen.findByText('TMDB connected')).toBeDefined();
-    expect(screen.getByText('Sync with TMDB')).toBeDefined();
+    expect(screen.getByText('Fetch details')).toBeDefined();
     expect(
       screen.getByText(
         'Fetch synopses, artwork, and credits for movies already in your library. Your own ratings and watched marks are never touched.'
@@ -269,18 +279,10 @@ describe('EnrichmentFlow — the key banner', () => {
 });
 
 describe('EnrichmentFlow — the estimate', () => {
-  it('estimates Only what’s missing to begin with', async () => {
+  it('estimates the Pick', async () => {
     renderFlow();
 
     expect(await screen.findByText('About 5s for 12 titles')).toBeDefined();
-  });
-
-  it('estimates Everything once it is chosen', async () => {
-    renderFlow();
-
-    fireEvent.click(await screen.findByRole('radio', { name: /Everything/ }));
-
-    expect(await screen.findByText('About 12s for 30 titles')).toBeDefined();
   });
 });
 

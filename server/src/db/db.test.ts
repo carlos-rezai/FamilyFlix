@@ -49,8 +49,9 @@ const EXPECTED_GENRES = [
 // migration moves one number rather than ten.
 const LATEST_VERSION = 23;
 
-// What migration #5 adds, by table: the three columns a Sync writes on a movie
-// and a series, and the episode's still. Additive, nullable, nothing seeded.
+// What migration #5 adds, by table: the three columns a Fetch details writes on
+// a movie and a series, and the episode's still. Additive, nullable, nothing
+// seeded.
 const MIGRATION_5_COLUMNS = {
   movies: ['original_title', 'tmdb_score', 'source_folder'],
   series: ['original_title', 'tmdb_score', 'source_folder'],
@@ -938,11 +939,12 @@ describe('db: migration #4 — series', () => {
 });
 
 // 23 — Enrichment, Phase 2: "the tracer — Just this movie" (issue #204) adds
-// migration #5: what a **Sync** writes and where a title came from —
+// migration #5: what a **Fetch details** writes and where a title came from —
 // `original_title`, `tmdb_score` and `source_folder` on `movies` and on
 // `series`, and `still_path` on `episodes`. Additive and nullable: nothing is
 // seeded and nothing is backfilled, so every title a library already holds
-// reads back with none of them until a Sync or an import says otherwise.
+// reads back with none of them until a Fetch details or an import says
+// otherwise.
 
 describe('db: migration #5 — enrichment columns', () => {
   it.each(Object.entries(MIGRATION_5_COLUMNS))(
@@ -1757,7 +1759,7 @@ describe('db: migration #12 — the Linked video', () => {
   });
 });
 
-// Issue #374: a TMDB `vote_average` of 0 means nobody voted, yet past Syncs
+// Issue #374: a TMDB `vote_average` of 0 means nobody voted, yet past fetches
 // stored it as a score of 0 — which the Shown rating reads as zero TMDB stars.
 // Migration #13 turns every stored 0 back into NULL, on films and on series,
 // and touches no other score.
@@ -1770,8 +1772,8 @@ describe('db: migration #13 — a score of 0 is no score', () => {
 
   /**
    * A library written at the latest version, its scores set by hand as a past
-   * Sync stored them, then wound back to before #13. Nothing in the schema
-   * moved, so the wind-back is the version alone.
+   * Fetch details stored them, then wound back to before #13. Nothing in the
+   * schema moved, so the wind-back is the version alone.
    */
   function writtenAtV12(
     path: string,

@@ -14,7 +14,7 @@ export interface SavedRowProps {
 }
 
 /**
- * One row of the Sync's _Where it is saved_ card: the glyph tile, the title
+ * One row of the setup's _Where it is saved_ card: the glyph tile, the title
  * and one line, and the badge. The card and the divider between rows are the
  * setup's.
  */

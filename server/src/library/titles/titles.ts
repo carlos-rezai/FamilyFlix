@@ -53,7 +53,7 @@ const filled = (column: string) =>
 
 /**
  * The **Details state** as SQL over a `movies` or `series` row under `alias`:
- * `synced` with a `tmdb_id`; `none` with none of year, synopsis, director
+ * `matched` with a `tmdb_id`; `none` with none of year, synopsis, director
  * (a show's creator), cast, original title, poster, backdrop, genres and TMDB
  * score held — a runtime is not a detail; `own` for anything else.
  */
@@ -78,7 +78,7 @@ export function detailsStateSql(
     genres,
     `${at}tmdb_score IS NOT NULL`,
   ].join(' OR ');
-  return `CASE WHEN ${at}tmdb_id IS NOT NULL THEN 'synced'
+  return `CASE WHEN ${at}tmdb_id IS NOT NULL THEN 'matched'
     WHEN ${held} THEN 'own' ELSE 'none' END`;
 }
 
@@ -119,9 +119,10 @@ export interface Titles {
   /** How many titles are held, films and series together. */
   titleCount(): number;
   /**
-   * **Clear details** on a film, in one transaction: its match, every field a
-   * Sync writes but the runtime, its genres and its art emptied. Answers the
-   * **Stored paths** let go, or `null` for an id not held as a film.
+   * **Clear details** on a film, in one transaction: its match, every field
+   * **Enrichment** writes but the runtime, its genres and its art emptied.
+   * Answers the **Stored paths** let go, or `null` for an id not held as a
+   * film.
    */
   clearMovieDetails(id: string): string[] | null;
   /**

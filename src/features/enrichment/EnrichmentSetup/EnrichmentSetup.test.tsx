@@ -17,7 +17,7 @@ import { drawnStars, starFilled } from '@/test-support/drawnStars/drawnStars';
  *
  * The **Setup step** driven through its props alone, the leaves that asserted
  * only its pixels moved down from `EnrichmentFlow`'s suites: the banners by
- * summary, the scope cards by scope — _Just this movie_ in place of the two —
+ * summary, the one scope card for a single film —
  * the chips, the notes, _Where it is saved_ over no, one and several **Library
  * folders** (issue #271; its rows in the layout suite since 58), the source note, and Start's label, variant and estimate. What the
  * organism decides — which scope, what Start sends, where Back goes — stays in
@@ -25,10 +25,6 @@ import { drawnStars, starFilled } from '@/test-support/drawnStars/drawnStars';
  */
 
 const READY: EnrichmentSummary = {
-  total: 30,
-  complete: 18,
-  gaps: 15,
-  lastSyncedAt: null,
   keySet: true,
   online: true,
   libraryFolders: [],
@@ -36,7 +32,6 @@ const READY: EnrichmentSummary = {
 
 function renderSetup(props: Partial<EnrichmentSetupProps> = {}) {
   const handlers = {
-    onChooseScope: vi.fn<EnrichmentSetupProps['onChooseScope']>(),
     onToggleField: vi.fn<(field: EnrichField) => void>(),
     onStart: vi.fn(),
     onRetry: vi.fn(),
@@ -46,9 +41,9 @@ function renderSetup(props: Partial<EnrichmentSetupProps> = {}) {
     <ThemeProvider theme={theme}>
       <EnrichmentSetup
         starting="idle"
-        scope="missing"
+        scope="single"
         summary={READY}
-        title={null}
+        title="The Lantern Keeper"
         fields={ENRICH_FIELDS}
         letGo={null}
         pick={{ movieIds: [], seriesIds: [] }}
@@ -135,49 +130,7 @@ describe('EnrichmentSetup — the banners', () => {
   });
 });
 
-describe('EnrichmentSetup — the scope cards', () => {
-  it('offers Only what’s missing, Everything and Pick titles, and not Just this movie', () => {
-    renderSetup();
-
-    expect(screen.getAllByRole('radio')).toHaveLength(3);
-    expect(scopeCard(/Only what.s missing/)).toBeDefined();
-    expect(scopeCard(/Everything/)).toBeDefined();
-    expect(scopeCard(/Pick titles/)).toBeDefined();
-    expect(screen.queryByText('Just this movie')).toBeNull();
-  });
-
-  it('checks the scope it is given', () => {
-    renderSetup({ scope: 'all' });
-
-    expect(scopeCard(/Everything/).getAttribute('aria-checked')).toBe('true');
-    expect(scopeCard(/Only what.s missing/).getAttribute('aria-checked')).toBe(
-      'false'
-    );
-  });
-
-  it('counts each scope’s titles off the summary — Only what’s missing its Sync gaps', () => {
-    renderSetup();
-
-    expect(
-      within(scopeCard(/Only what.s missing/)).getByText(
-        '15 titles have no synopsis or artwork'
-      )
-    ).toBeDefined();
-    expect(
-      within(scopeCard(/Everything/)).getByText(
-        '30 titles, re-checking ones already filled in'
-      )
-    ).toBeDefined();
-  });
-
-  it('reports the scope chosen', () => {
-    const { onChooseScope } = renderSetup();
-
-    fireEvent.click(scopeCard(/Everything/));
-
-    expect(onChooseScope).toHaveBeenCalledWith('all');
-  });
-
+describe('EnrichmentSetup — the scope card', () => {
   it('draws Just this movie alone for one film, naming it', () => {
     renderSetup({ scope: 'single', title: 'The Lantern Keeper' });
 
@@ -308,18 +261,12 @@ describe('EnrichmentSetup — Where it is saved', () => {
 });
 
 describe('EnrichmentSetup — Start', () => {
-  it('is Start sync for the library, primary when ready', () => {
+  it('is Fetch details for one film, primary when ready', () => {
     renderSetup();
 
-    const start = screen.getByRole('button', { name: 'Start sync' });
+    const start = screen.getByRole('button', { name: 'Fetch details' });
     expect(getComputedStyle(start).backgroundColor).toBe('rgb(217, 122, 78)');
-    expect(screen.queryByRole('button', { name: 'Fetch details' })).toBeNull();
-  });
-
-  it('is Fetch details for one film', () => {
-    renderSetup({ scope: 'single', title: 'The Lantern Keeper' });
-
-    expect(screen.getByRole('button', { name: 'Fetch details' })).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Start sync' })).toBeNull();
     expect(screen.getByText('About 1s for 1 title')).toBeDefined();
   });
 
@@ -327,15 +274,9 @@ describe('EnrichmentSetup — Start', () => {
     renderSetup({ summary: { ...READY, keySet: false } });
 
     expect(
-      getComputedStyle(screen.getByRole('button', { name: 'Start sync' }))
+      getComputedStyle(screen.getByRole('button', { name: 'Fetch details' }))
         .backgroundColor
     ).not.toBe('rgb(217, 122, 78)');
-  });
-
-  it('estimates the scope it is given', () => {
-    renderSetup({ scope: 'all' });
-
-    expect(screen.getByText('About 12s for 30 titles')).toBeDefined();
   });
 
   it('waits for a connection offline', () => {
@@ -353,7 +294,7 @@ describe('EnrichmentSetup — Start', () => {
   it('reports Start', () => {
     const { onStart } = renderSetup();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Start sync' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Fetch details' }));
 
     expect(onStart).toHaveBeenCalledTimes(1);
   });
@@ -365,7 +306,8 @@ describe('EnrichmentSetup — Start', () => {
  * there when the flow passes `null`.
  */
 describe('EnrichmentSetup — the let-go line', () => {
-  const LINE = 'Starting lets go of the library sync waiting for review.';
+  const LINE =
+    "Starting lets go of the picked titles' details waiting for review.";
 
   it('draws the line under Start when given one', () => {
     renderSetup({ scope: 'single', title: 'The Lantern Keeper', letGo: LINE });

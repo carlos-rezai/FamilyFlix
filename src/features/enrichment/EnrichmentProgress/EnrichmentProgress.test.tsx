@@ -53,7 +53,7 @@ describe('EnrichmentProgress', () => {
   it('shows the headline and the time elapsed since the start', () => {
     renderProgress();
 
-    expect(screen.getByText('Fetching from TMDB…')).toBeDefined();
+    expect(screen.getByText('Fetching details…')).toBeDefined();
     expect(screen.getByText('Elapsed 1:00')).toBeDefined();
   });
 

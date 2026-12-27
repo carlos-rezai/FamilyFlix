@@ -209,7 +209,7 @@ async function untilReview(baseUrl: string): Promise<EnrichmentRun> {
   );
 }
 
-async function startSync(api: Api, body: Record<string, unknown>) {
+async function startFetch(api: Api, body: Record<string, unknown>) {
   const started = await fetch(`${api.baseUrl}/api/enrichment`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -219,13 +219,13 @@ async function startSync(api: Api, body: Record<string, unknown>) {
   return untilReview(api.baseUrl);
 }
 
-/** A single-series Sync over the show, in review. */
+/** A single-series Fetch details over the show, in review. */
 async function inReview({
   fields = ALL_FIELDS,
   client,
 }: { fields?: EnrichField[]; client?: FakeTmdb } = {}) {
   const api = await freshApi(client);
-  const run = await startSync(api, {
+  const run = await startFetch(api, {
     scope: 'single',
     seriesId: api.seriesId,
     fields,
@@ -355,9 +355,14 @@ describe('POST /api/enrichment/current/seasons/:season/poster — 404', () => {
     await errorOf(response);
   });
 
-  it('answers 404 for a library-wide run, which offers no seasons', async () => {
+  it('answers 404 for a Pick’s run, which offers no seasons', async () => {
     const api = await freshApi();
-    const run = await startSync(api, { scope: 'all', fields: ALL_FIELDS });
+    const run = await startFetch(api, {
+      scope: 'picked',
+      movieIds: [],
+      seriesIds: [api.seriesId],
+      fields: ALL_FIELDS,
+    });
     expect(run.seasons).toBeUndefined();
 
     const response = await postPoster(api.baseUrl, 2, { path: '/s02-a.jpg' });

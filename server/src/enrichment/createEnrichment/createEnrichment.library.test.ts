@@ -2,32 +2,27 @@
 //
 // 23 — Enrichment, Phase 3: "the whole library" (issue #205).
 //
-// `createEnrichment` running a library-wide **Sync**: the `missing` scope
-// (_Only what's missing_ — every film without **Full details**, a synopsis
-// and a poster) and the `all` scope (_Everything_). Composed over a real
-// in-memory SQLite library, a real `Media` over a sandbox media root, and a
-// **fake TMDB client**: no test here goes online.
+// `createEnrichment` running a **Fetch details** over every title a **Pick**
+// names, and a **Library sync**'s own pass over the titles with a **Sync gap**.
+// Composed over a real in-memory SQLite library, a real `Media` over a sandbox
+// media root, and a **fake TMDB client**: no test here goes online.
 //
 // - The run snapshots its titles, so `total` is known in the start's own
 //   answer, and works one title at a time, writing the prototype's log lines.
-// - _Only what's missing_ fills empty fields and never questions a filled one.
+// - A Library sync's pass fills empty fields and never questions a filled one.
 // - A chip switched off means that column is never written.
 // - `cancel()` aborts the request in flight and drops the run; every row
 //   already written stays.
 // - A dropped connection, or a `401`, ends the run into review with its line.
 // - A second start while one runs is refused as busy.
-// - Reaching review stamps `enrichment-last-synced-at`.
 
 import { Readable } from 'node:stream';
 import { describe, expect, it, vi } from 'vitest';
 
-import {
-  ENRICH_FIELDS,
-  type EnrichField,
-  type EnrichmentRun,
-  type EnrichScope,
-} from '@/types';
+import { ENRICH_FIELDS, type EnrichField, type EnrichmentRun } from '@/types';
 import { createMedia } from '../../media/createMedia/createMedia';
+import { fillEveryGap } from '../../test-support/fillEveryGap/fillEveryGap';
+import { everyTitle } from '../../test-support/everyTitle/everyTitle';
 import { unfittedArt } from '../../test-support/unfittedArt/unfittedArt';
 import { freshStorage } from '../../test-support/freshStorage/freshStorage';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
@@ -51,7 +46,7 @@ import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrar
 const ALL_FIELDS: EnrichField[] = [...ENRICH_FIELDS];
 
 const LOST_LINE =
-  'Lost the connection, so the sync stopped. Anything already fetched is kept.';
+  'Lost the connection, so fetching stopped. Anything already fetched is kept.';
 const REFUSED_LINE = 'TMDB refused the key.';
 
 interface Film {
@@ -153,13 +148,14 @@ function world(client: FakeTmdb = knowsBoth()) {
 
 type Enrichment = ReturnType<typeof world>['enrichment'];
 
-function startSync(
+function startEverything(
+  storage: Parameters<typeof everyTitle>[0],
   enrichment: Enrichment,
-  scope: Exclude<EnrichScope, 'single'>,
   fields: EnrichField[] = ALL_FIELDS
 ) {
   return enrichment.start({
-    scope,
+    scope: 'picked',
+    ...everyTitle(storage),
     fields,
   });
 }
@@ -169,8 +165,8 @@ const lines = (run: EnrichmentRun) => run.log.map((line) => line.text);
 const searchedTitles = (client: FakeTmdb) =>
   client.searchMovie.mock.calls.map(([, title]) => title).sort();
 
-describe('createEnrichment: Only what’s missing', () => {
-  it('covers the films with no synopsis or no poster, and no matched other', async () => {
+describe('createEnrichment: a Library sync’s gaps', () => {
+  it('are the films with no synopsis or no poster, and no matched other', async () => {
     const { enrichment, client, storage, addFilm } = world();
     await addFilm(LANTERN);
     const matched = await addFilm(HARBOR, {
@@ -179,53 +175,47 @@ describe('createEnrichment: Only what’s missing', () => {
     });
     storage.enrichMovie(matched, { tmdbId: 550099 });
 
-    const outcome = await startSync(enrichment, 'missing');
-    await reviewed(enrichment);
+    const { filled } = await fillEveryGap(storage, enrichment);
 
-    expect(outcome.kind).toBe('started');
-    if (outcome.kind !== 'started') return;
-    expect(outcome.run.scope).toBe('missing');
-    expect(outcome.run.total).toBe(1);
+    expect(filled).toHaveLength(1);
     expect(searchedTitles(client)).toEqual(['The Lantern Keeper']);
   });
 
-  it('covers a film with a synopsis but no poster', async () => {
-    const { enrichment, client, addFilm } = world();
+  it('hold a film with a synopsis but no poster', async () => {
+    const { enrichment, storage, client, addFilm } = world();
     await addFilm(HARBOR, { synopsis: 'Our own words.' });
 
-    const outcome = await startSync(enrichment, 'missing');
-    await reviewed(enrichment);
+    const { filled } = await fillEveryGap(storage, enrichment);
 
-    expect(outcome.kind === 'started' && outcome.run.total).toBe(1);
+    expect(filled).toHaveLength(1);
     expect(searchedTitles(client)).toEqual(['Harbor Lights']);
   });
 
-  it('fills the empty fields and never questions a filled one', async () => {
+  it('are filled, and a filled field never questioned', async () => {
     const { enrichment, storage, addFilm } = world();
     const id = await addFilm(HARBOR, { synopsis: 'Our own words.' });
 
-    await startSync(enrichment, 'missing');
-    const run = await reviewed(enrichment);
+    const { unsettled } = await fillEveryGap(storage, enrichment);
 
     const movie = storage.getMovie(id);
     expect(movie?.synopsis).toBe('Our own words.');
     expect(movie?.posterPath).toBe('harbor-lights-1963/poster.jpg');
     expect(movie?.director).toBe('Paul Verhoek');
-    expect(run.decisions).toEqual([]);
-    expect(run.enriched).toBe(1);
+    expect(movie?.tmdbId).toBe(660001);
+    expect(unsettled).toEqual([]);
   });
 });
 
-describe('createEnrichment: Everything', () => {
+describe('createEnrichment: a Pick of every film', () => {
   it('covers every film, complete or not', async () => {
-    const { enrichment, client, addFilm } = world();
+    const { enrichment, storage, client, addFilm } = world();
     await addFilm(LANTERN);
     await addFilm(HARBOR, {
       synopsis: 'Our own words.',
       posterPath: 'harbor-lights-1963/poster.jpg',
     });
 
-    const outcome = await startSync(enrichment, 'all');
+    const outcome = await startEverything(storage, enrichment);
     const run = await reviewed(enrichment);
 
     expect(outcome.kind === 'started' && outcome.run.total).toBe(2);
@@ -241,7 +231,7 @@ describe('createEnrichment: Everything', () => {
     const lantern = await addFilm(LANTERN);
     const harbor = await addFilm(HARBOR);
 
-    await startSync(enrichment, 'all');
+    await startEverything(storage, enrichment);
     const run = await reviewed(enrichment);
 
     expect(run.enriched).toBe(2);
@@ -256,9 +246,9 @@ describe('createEnrichment: a chip off', () => {
     const lantern = await addFilm(LANTERN);
     const harbor = await addFilm(HARBOR);
 
-    await startSync(
+    await startEverything(
+      storage,
       enrichment,
-      'all',
       ALL_FIELDS.filter((field) => field !== 'synopsis' && field !== 'poster')
     );
     await reviewed(enrichment);
@@ -272,30 +262,15 @@ describe('createEnrichment: a chip off', () => {
     const images = client.image.mock.calls.map(([path]) => path);
     expect(images.some((path) => path.endsWith('-poster.jpg'))).toBe(false);
   });
-
-  it('is never written in Only what’s missing either', async () => {
-    const { enrichment, storage, addFilm } = world();
-    const id = await addFilm(LANTERN);
-
-    await startSync(
-      enrichment,
-      'missing',
-      ALL_FIELDS.filter((field) => field !== 'cast')
-    );
-    await reviewed(enrichment);
-
-    expect(storage.getMovie(id)?.cast).toEqual([]);
-    expect(storage.getMovie(id)?.synopsis).toBe(LANTERN.detail.overview);
-  });
 });
 
 describe('createEnrichment: the log', () => {
   it('opens with the prototype’s two lines, before any request', async () => {
-    const { enrichment, addFilm } = world();
+    const { enrichment, storage, addFilm } = world();
     await addFilm(LANTERN);
     await addFilm(HARBOR);
 
-    const outcome = await startSync(enrichment, 'all');
+    const outcome = await startEverything(storage, enrichment);
 
     expect(outcome.kind).toBe('started');
     if (outcome.kind !== 'started') return;
@@ -306,11 +281,11 @@ describe('createEnrichment: the log', () => {
   });
 
   it('writes a Matched line naming each film and its year', async () => {
-    const { enrichment, addFilm } = world();
+    const { enrichment, storage, addFilm } = world();
     await addFilm(LANTERN);
     await addFilm(HARBOR);
 
-    await startSync(enrichment, 'all');
+    await startEverything(storage, enrichment);
     const run = await reviewed(enrichment);
 
     const text = lines(run);
@@ -324,16 +299,16 @@ describe('createEnrichment: the log', () => {
     ).toBe(true);
   });
 
-  it('ends with the sync-complete line', async () => {
-    const { enrichment, addFilm } = world();
+  it('ends with the details-fetched line', async () => {
+    const { enrichment, storage, addFilm } = world();
     await addFilm(LANTERN);
     await addFilm(HARBOR);
 
-    await startSync(enrichment, 'all');
+    await startEverything(storage, enrichment);
     const run = await reviewed(enrichment);
 
     expect(lines(run).at(-1)).toBe(
-      '✓ Sync complete: 2 enriched, 0 need a decision.'
+      '✓ Details fetched: 2 enriched, 0 need a decision.'
     );
   });
 });
@@ -342,11 +317,11 @@ describe('createEnrichment: one title at a time', () => {
   it('does not ask about the next film while one is in flight', async () => {
     const client = knowsBoth();
     client.hold('movie');
-    const { enrichment, addFilm } = world(client);
+    const { enrichment, storage, addFilm } = world(client);
     await addFilm(LANTERN);
     await addFilm(HARBOR);
 
-    await startSync(enrichment, 'all');
+    await startEverything(storage, enrichment);
     await vi.waitFor(() => {
       expect(client.movie).toHaveBeenCalledTimes(1);
     });
@@ -363,7 +338,7 @@ describe('createEnrichment: cancel — Stop', () => {
     const second = client.hold('movie', 2);
     const w = world(client);
     const ids = [await w.addFilm(LANTERN), await w.addFilm(HARBOR)];
-    await startSync(w.enrichment, 'all');
+    await startEverything(w.storage, w.enrichment);
     await vi.waitFor(() => {
       expect(client.movie).toHaveBeenCalledTimes(2);
     });
@@ -417,10 +392,10 @@ describe('createEnrichment: cancel — Stop', () => {
   });
 
   it('leaves the way clear for a new start', async () => {
-    const { enrichment } = await heldOnSecond();
+    const { enrichment, storage } = await heldOnSecond();
 
     enrichment.cancel();
-    const outcome = await startSync(enrichment, 'all');
+    const outcome = await startEverything(storage, enrichment);
 
     expect(outcome.kind).toBe('started');
   });
@@ -442,11 +417,13 @@ describe('createEnrichment: the run ending early, into review', () => {
   }
 
   it('ends a lost connection into review, with its line', async () => {
-    const { enrichment, addFilm } = world(failingSecondSearch('unreachable'));
+    const { enrichment, storage, addFilm } = world(
+      failingSecondSearch('unreachable')
+    );
     await addFilm(LANTERN);
     await addFilm(HARBOR);
 
-    await startSync(enrichment, 'all');
+    await startEverything(storage, enrichment);
     const run = await reviewed(enrichment);
 
     expect(lines(run)).toContain(LOST_LINE);
@@ -458,7 +435,7 @@ describe('createEnrichment: the run ending early, into review', () => {
     );
     const ids = [await addFilm(LANTERN), await addFilm(HARBOR)];
 
-    await startSync(enrichment, 'all');
+    await startEverything(storage, enrichment);
     const run = await reviewed(enrichment);
 
     expect(run.enriched).toBe(1);
@@ -472,7 +449,7 @@ describe('createEnrichment: the run ending early, into review', () => {
     );
     const ids = [await addFilm(LANTERN), await addFilm(HARBOR)];
 
-    await startSync(enrichment, 'all');
+    await startEverything(storage, enrichment);
     const run = await reviewed(enrichment);
 
     expect(lines(run)).toContain(REFUSED_LINE);
@@ -486,65 +463,34 @@ describe('createEnrichment: a second start while one runs', () => {
   it('is refused as busy, the first run untouched', async () => {
     const client = knowsBoth();
     client.hold('searchMovie');
-    const { enrichment, addFilm } = world(client);
+    const { enrichment, storage, addFilm } = world(client);
     await addFilm(LANTERN);
 
-    const started = await startSync(enrichment, 'all');
-    const again = await startSync(enrichment, 'missing');
+    const started = await startEverything(storage, enrichment);
+    const again = await startEverything(storage, enrichment);
 
     expect(again.kind).toBe('busy');
     expect(started.kind === 'started' && enrichment.current()?.id).toBe(
       started.kind === 'started' ? started.run.id : undefined
     );
-    expect(enrichment.current()?.scope).toBe('all');
+    expect(enrichment.current()?.scope).toBe('picked');
   });
 });
 
-describe('createEnrichment: reaching review', () => {
-  it('stamps enrichment-last-synced-at as an ISO string', async () => {
+// 33 — Single-title Sync (issue #286): a Pick's run belongs to no one film,
+// so neither its snapshot nor a read of it carries a `movieId`.
+describe('createEnrichment: a Pick’s run records no film', () => {
+  it('carries no movieId, started or read', async () => {
     const { enrichment, storage, addFilm } = world();
     await addFilm(LANTERN);
-    const before = Date.now();
 
-    await startSync(enrichment, 'all');
-    await reviewed(enrichment);
+    const outcome = await startEverything(storage, enrichment);
 
-    const stamp = storage.enrichmentLastSyncedAt();
-    expect(stamp).not.toBeNull();
-    expect(new Date(stamp ?? '').toISOString()).toBe(stamp);
-    expect(Date.parse(stamp ?? '')).toBeGreaterThanOrEqual(before);
-    expect(Date.parse(stamp ?? '')).toBeLessThanOrEqual(Date.now());
+    expect(outcome.kind).toBe('started');
+    if (outcome.kind !== 'started') return;
+    expect('movieId' in outcome.run).toBe(false);
+    expect(enrichment.current()).not.toHaveProperty('movieId');
+    const run = await reviewed(enrichment);
+    expect(run).not.toHaveProperty('movieId');
   });
-
-  it('stamps nothing while the run is still going', async () => {
-    const client = knowsBoth();
-    client.hold('searchMovie');
-    const { enrichment, storage, addFilm } = world(client);
-    await addFilm(LANTERN);
-
-    await startSync(enrichment, 'all');
-
-    expect(storage.enrichmentLastSyncedAt()).toBeNull();
-  });
-});
-
-// 33 — Single-title Sync (issue #286): a library run belongs to no one film,
-// so neither its snapshot nor a read of it carries a `movieId`.
-describe('createEnrichment: a library run records no film', () => {
-  it.each(['missing', 'all'] as const)(
-    'carries no movieId on a %s run, started or read',
-    async (scope) => {
-      const { enrichment, addFilm } = world();
-      await addFilm(LANTERN);
-
-      const outcome = await startSync(enrichment, scope);
-
-      expect(outcome.kind).toBe('started');
-      if (outcome.kind !== 'started') return;
-      expect('movieId' in outcome.run).toBe(false);
-      expect(enrichment.current()).not.toHaveProperty('movieId');
-      const run = await reviewed(enrichment);
-      expect(run).not.toHaveProperty('movieId');
-    }
-  );
 });

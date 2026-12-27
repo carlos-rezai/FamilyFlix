@@ -31,7 +31,7 @@ import {
  *   `/edit?series=<id>`, and the form's Save (`useGoBack`, a **History
  *   step**) returns to the tree as it was left: the same folder open, from
  *   the **Tree memory**.
- * - _Sync with TMDB_ pushes the **Enrichment flow** **Started on arrival**,
+ * - _Fetch details_ pushes the **Enrichment flow** **Started on arrival**,
  *   `enrichPath({ movie | series, start: true, from: 'manage' })`, with no
  *   title page between it and the tree.
  * - The toolbar's _Library folders_ opens Settings.
@@ -159,13 +159,13 @@ describe('ManageLibrary — Edit details', () => {
   });
 });
 
-describe('ManageLibrary — Sync with TMDB', () => {
+describe('ManageLibrary — Fetch details', () => {
   it('pushes the flow started on arrival for a film, from Manage library', async () => {
     renderPage();
     await loaded();
     await openFolder(MOVIES, 'Heat');
 
-    choose('Heat', 'Sync with TMDB');
+    choose('Heat', 'Fetch details');
 
     expect(url()).toBe('/enrich?movie=m1&start=1&from=manage');
     expect(navigationType()).toBe('PUSH');
@@ -177,7 +177,7 @@ describe('ManageLibrary — Sync with TMDB', () => {
     await loaded();
     await openFolder(SERIES, 'Bluey');
 
-    choose('Bluey', 'Sync with TMDB');
+    choose('Bluey', 'Fetch details');
 
     expect(url()).toBe('/enrich?series=s1&start=1&from=manage');
   });
@@ -186,7 +186,7 @@ describe('ManageLibrary — Sync with TMDB', () => {
     renderPage();
     await loaded();
     await openFolder(MOVIES, 'Heat');
-    choose('Heat', 'Sync with TMDB');
+    choose('Heat', 'Fetch details');
 
     // The probe's own Back: one history step, as the flow's Finish takes.
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));

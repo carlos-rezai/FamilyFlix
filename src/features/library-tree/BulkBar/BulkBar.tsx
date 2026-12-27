@@ -4,8 +4,8 @@ import { Bar, Count, Detail } from './BulkBar.styles';
 
 /** The **Bulk bar**'s actions over the **Pick**, `manage` mode's. */
 export interface BulkActions {
-  /** _Sync with TMDB_ over the Pick. */
-  onSync: () => void;
+  /** _Fetch details_ over the Pick. */
+  onFetchDetails: () => void;
   /** _Clear details_ over the Pick. */
   onClear: () => void;
   /** _Delete…_ over the Pick. */
@@ -23,8 +23,8 @@ export interface BulkBarProps {
 
 /**
  * The **Bulk bar** under the **Library tree** once a title is picked: the
- * count, the kinds, _Clear selection_, then with its actions _Sync with
- * TMDB_, _Clear details_ (disabled when every pick has _No details_) and
+ * count, the kinds, _Clear selection_, then with its actions _Fetch
+ * details_, _Clear details_ (disabled when every pick has _No details_) and
  * _Delete…_. Presentational, the region _Selection_.
  */
 export function BulkBar({ view, onClearPick, actions }: BulkBarProps) {
@@ -41,10 +41,10 @@ export function BulkBar({ view, onClearPick, actions }: BulkBarProps) {
       {actions === undefined ? null : (
         <>
           <Button
-            label="Sync with TMDB"
+            label="Fetch details"
             variant="secondary"
             size="sm"
-            onClick={actions.onSync}
+            onClick={actions.onFetchDetails}
           />
           <Button
             label="Clear details"

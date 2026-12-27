@@ -9,11 +9,11 @@
 // seam. Its stdout is collected and answered as `{ kind: 'frame', picture }`.
 //
 // Issue #390: every case with no picture answers `{ kind: 'none', reason }`
-// rather than a bare `null`, so the Sync can log why — `no-component`, a
-// `missing` or `unreachable` video, `no-duration`, `timed-out` at the **Frame
-// budget** (20 s), `aborted`, and `failed` for a grab that ran and gave
-// nothing (an empty stdout, a spawn or stdout error) — killing the process
-// wherever one runs. It never rejects (`derivedVideoFacts`'s rule).
+// rather than a bare `null`, so the Fetch details can log why — `no-component`,
+// a `missing` or `unreachable` video, `no-duration`, `timed-out` at the **Frame
+// budget** (20 s), `aborted`, and `failed` for a grab that ran and gave nothing
+// (an empty stdout, a spawn or stdout error) — killing the process wherever one
+// runs. It never rejects (`derivedVideoFacts`'s rule).
 //
 // The last block runs real ffmpeg — the Default component, else one on PATH —
 // over a multi-frame video it makes itself, and skips on a machine with none.

@@ -52,7 +52,7 @@ const COMPOUNDS: Readonly<Record<string, readonly string[]>> = {
  * Pure: TMDB's genre names → the **Genre pool**, in TMDB's order. A name the
  * pool holds is kept, _Science Fiction_ is Sci-Fi, a TV compound is split
  * (_Action & Adventure_ → Action + Adventure), and everything else is
- * dropped — a Sync never grows the pool.
+ * dropped — **Enrichment** never grows the pool.
  */
 export function tmdbGenres(names: readonly string[]): string[] {
   const mapped: string[] = [];

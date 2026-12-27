@@ -7,7 +7,7 @@
 // folder's sheet; a folder with neither scans as the layout alone names it.
 //
 // - A new title imports with every field and art the sheet and its folder
-//   hold, Rating, Favorite and Status included, with no Sync; so a **Factory
+//   hold, Rating, Favorite and Status included, with no Fetch details; so a **Factory
 //   reset** then a scan gives every title back, offline. An `In progress`
 //   title starts at its start: no resume position.
 // - A held title's empty fields are filled; its differing values are one

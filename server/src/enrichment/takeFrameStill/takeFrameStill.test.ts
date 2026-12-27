@@ -5,12 +5,12 @@
 // `takeFrameStill` is the one place a **Frame still** is named: it asks
 // `playback.frame` for a picture of the episode's own video and stores it as
 // `<stem>.frame.jpg` in the **Series folder**'s `season-NN/`. It is lifted
-// out of the Sync's episode writer, so the Sync and the **Frame fill** share
-// it. It answers what became of the take: `stored` with the name and the
-// **Stored path**, `none` with the reason no picture came (or `aborted` once
-// the signal is), or `unstored` when the picture could not be written. The
-// Series folder is asked for only once a picture is in hand, so a take that
-// gets none reserves nothing.
+// out of the Fetch details' episode writer, so the Fetch details and the
+// **Frame fill** share it. It answers what became of the take: `stored` with
+// the name and the **Stored path**, `none` with the reason no picture came (or
+// `aborted` once the signal is), or `unstored` when the picture could not be
+// written. The Series folder is asked for only once a picture is in hand, so a
+// take that gets none reserves nothing.
 //
 // Over a real `Media` on a sandbox root and a scripted `frame`.
 

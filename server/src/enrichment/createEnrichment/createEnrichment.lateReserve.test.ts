@@ -3,21 +3,22 @@
 // 75 — Poster pick, phase 1 (issue #708): a linked show's art lands.
 //
 // A show a **Folder scan** adds links its videos where they lie,
-// so it has no **Media folder** to write art into. A Sync gives it one late:
-// the **Late reserve** reserves a folder by title and year the first time an
-// image has arrived to store, records it on the series, and every poster,
+// so it has no **Media folder** to write art into. A Fetch details gives it one
+// late: the **Late reserve** reserves a folder by title and year the first time
+// an image has arrived to store, records it on the series, and every poster,
 // backdrop, **Season poster** and **Still** (a **Frame still** included) of
 // that pass lands in it. A **Season choice** taken on such a series reserves
 // the same way and answers `chosen`. A series whose folder still opens keeps
-// it; a Sync with Poster and Backdrop off stores nothing and so reserves
-// nothing; a refused reserve is an image not stored, and the Sync goes on.
+// it; a Fetch details with Poster and Backdrop off stores nothing and so
+// reserves nothing; a refused reserve is an image not stored, and the Fetch
+// details goes on.
 //
 // Composed over a real in-memory library, a real `Media` over a sandbox, a
 // fake TMDB and a Playback whose `frame` is scripted: no test goes online.
 //
 // Phase 2 (issue #709): a linked film's art lands. A film added with its video
-// linked where it lies has no Media folder either; its Sync makes one Late
-// reserve for its poster and backdrop, so both land in one new folder,
+// linked where it lies has no Media folder either; its Fetch details makes one
+// Late reserve for its poster and backdrop, so both land in one new folder,
 // recorded on the film, and its video path stays as it was.
 
 import {
@@ -199,7 +200,7 @@ function world({ media }: Options = {}) {
 
 type World = ReturnType<typeof world>;
 
-async function syncTheSeries(
+async function fetchTheSeries(
   enrichment: World['enrichment'],
   seriesId: string,
   fields: EnrichField[] = ALL_FIELDS
@@ -209,7 +210,7 @@ async function syncTheSeries(
   return reviewed(enrichment);
 }
 
-async function syncTheFilm(
+async function fetchTheFilm(
   enrichment: World['enrichment'],
   movieId: string,
   fields: EnrichField[] = ALL_FIELDS
@@ -237,12 +238,12 @@ function filesUnder(dir: string): string[] {
 const episodes = (storage: World['storage'], id: string) =>
   [...storage.listEpisodes(id)].sort((a, b) => a.number - b.number);
 
-describe('createEnrichment: a series with no Media folder, synced', () => {
+describe('createEnrichment: a series with no Media folder, its details fetched', () => {
   it('lands its poster, backdrop, Season poster and Stills in one new folder, recorded on the series', async () => {
     const { storage, enrichment, root, addShow } = world();
     const id = addShow();
 
-    await syncTheSeries(enrichment, id);
+    await fetchTheSeries(enrichment, id);
 
     expect(storage.mediaFolderOf('series', id)).toBe(RESERVED);
     expect(readdirSync(root)).toEqual([RESERVED]);
@@ -272,9 +273,10 @@ describe('createEnrichment: a series with no Media folder, synced', () => {
     const { storage, enrichment, libraryFolder, addShow } = world();
     const id = addShow();
 
-    await syncTheSeries(enrichment, id);
+    await fetchTheSeries(enrichment, id);
 
-    // The pass did store its art, so this is not a Sync that wrote nothing.
+    // The pass did store its art, so this is not a Fetch details that wrote
+    // nothing.
     expect(storage.mediaFolderOf('series', id)).toBe(RESERVED);
     expect(filesUnder(libraryFolder)).toEqual(LINKED);
     expect(episodes(storage, id).map((each) => each.videoPath)).toEqual(LINKED);
@@ -289,7 +291,7 @@ describe('createEnrichment: a series whose Media folder opens', () => {
       .join('/');
     const id = addShow(held);
 
-    await syncTheSeries(enrichment, id);
+    await fetchTheSeries(enrichment, id);
 
     expect(storage.mediaFolderOf('series', id)).toBe(held);
     expect(readdirSync(root)).toEqual([held]);
@@ -306,7 +308,7 @@ describe('createEnrichment: a folder-less series with Poster and Backdrop off', 
     const { storage, enrichment, root, addShow } = world();
     const id = addShow();
 
-    await syncTheSeries(enrichment, id, NO_ART);
+    await fetchTheSeries(enrichment, id, NO_ART);
 
     expect(readdirSync(root)).toEqual([]);
     expect(storage.mediaFolderOf('series', id)).toBeNull();
@@ -318,7 +320,7 @@ describe('createEnrichment: a Season choice on a folder-less series', () => {
     const { storage, enrichment, root, addShow } = world();
     const id = addShow();
     // Poster and Backdrop off: the pass stores nothing, so the series is still folder-less.
-    await syncTheSeries(enrichment, id, NO_ART);
+    await fetchTheSeries(enrichment, id, NO_ART);
 
     const outcome = await enrichment.chooseSeasonPoster(1, '/s01-a.jpg');
 
@@ -349,7 +351,7 @@ describe('createEnrichment: a Season choice on a folder-less series', () => {
 });
 
 describe('createEnrichment: a refused reserve', () => {
-  it('reads as an image not stored, and the Sync goes on', async () => {
+  it('reads as an image not stored, and the Fetch details goes on', async () => {
     const reserveFolder = vi.fn<Media['reserveFolder']>(() => {
       throw new Error('disk full');
     });
@@ -358,7 +360,7 @@ describe('createEnrichment: a refused reserve', () => {
     });
     const id = addShow();
 
-    const run = await syncTheSeries(enrichment, id);
+    const run = await fetchTheSeries(enrichment, id);
 
     // It was asked for, once an image had arrived, and refused.
     expect(reserveFolder).toHaveBeenCalledWith(TITLE, 2018);
@@ -375,12 +377,12 @@ describe('createEnrichment: a refused reserve', () => {
   });
 });
 
-describe('createEnrichment: a film with no Media folder, synced', () => {
+describe('createEnrichment: a film with no Media folder, its details fetched', () => {
   it('lands its poster and backdrop in one new folder, recorded on the film', async () => {
     const { storage, enrichment, root, addFilm } = world();
     const id = addFilm();
 
-    await syncTheFilm(enrichment, id);
+    await fetchTheFilm(enrichment, id);
 
     expect(storage.mediaFolderOf('movie', id)).toBe(FILM_RESERVED);
     expect(readdirSync(root)).toEqual([FILM_RESERVED]);
@@ -400,9 +402,10 @@ describe('createEnrichment: a film with no Media folder, synced', () => {
     const before = filesUnder(libraryFolder);
     expect(before).toContain(FILM_VIDEO);
 
-    await syncTheFilm(enrichment, id);
+    await fetchTheFilm(enrichment, id);
 
-    // The pass did store its art, so this is not a Sync that wrote nothing.
+    // The pass did store its art, so this is not a Fetch details that wrote
+    // nothing.
     expect(storage.mediaFolderOf('movie', id)).toBe(FILM_RESERVED);
     expect(storage.getMovie(id)?.videoPath).toBe(FILM_VIDEO);
     expect(filesUnder(libraryFolder)).toEqual(before);
@@ -417,7 +420,7 @@ describe('createEnrichment: a film whose Media folder opens', () => {
       .join('/');
     const id = addFilm(held);
 
-    await syncTheFilm(enrichment, id);
+    await fetchTheFilm(enrichment, id);
 
     expect(storage.mediaFolderOf('movie', id)).toBe(held);
     expect(readdirSync(root)).toEqual([held]);
@@ -432,7 +435,7 @@ describe('createEnrichment: a folder-less film with Poster and Backdrop off', ()
     const { storage, enrichment, root, addFilm } = world();
     const id = addFilm();
 
-    await syncTheFilm(enrichment, id, NO_ART);
+    await fetchTheFilm(enrichment, id, NO_ART);
 
     expect(readdirSync(root)).toEqual([]);
     expect(storage.mediaFolderOf('movie', id)).toBeNull();

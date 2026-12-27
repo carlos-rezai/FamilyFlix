@@ -4,8 +4,6 @@ export interface ScopeCardProps {
   label: string;
   description: string;
   selected: boolean;
-  /** Absent for _Just this movie_, the one card with nothing to choose. */
-  onSelect?: () => void;
 }
 
 /**
@@ -15,19 +13,13 @@ export interface ScopeCardProps {
  * radiogroup. Not `ChoiceCard` — its dot is on the right and its label 16px
  * (log 23 Q40).
  */
-export function ScopeCard({
-  label,
-  description,
-  selected,
-  onSelect,
-}: ScopeCardProps) {
+export function ScopeCard({ label, description, selected }: ScopeCardProps) {
   return (
     <Card
       type="button"
       role="radio"
       aria-checked={selected}
       $selected={selected}
-      onClick={onSelect}
     >
       <Title>
         <Dot aria-hidden="true" $selected={selected} />

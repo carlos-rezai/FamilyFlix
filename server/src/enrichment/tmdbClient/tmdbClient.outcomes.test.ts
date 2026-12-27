@@ -1,6 +1,6 @@
 // @vitest-environment node
 //
-// Issue #389 — a library Sync stopped at the first TMDB 404 or 429.
+// Issue #389 — a Pick's run stopped at the first TMDB 404 or 429.
 //
 // The client tells TMDB's answers apart: a `404` is **not-found** — TMDB
 // answered, it just holds no such thing — never **unreachable**; a `429` is

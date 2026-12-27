@@ -2,8 +2,8 @@
 //
 // 23 — Enrichment, Phase 6: "series and episodes" (issue #209).
 //
-// The client learns what a Sync asks of TMDB for a series: `searchTv(key,
-// title, year)` → `/3/search/tv` with the first year as
+// The client learns what a Fetch details asks of TMDB for a series:
+// `searchTv(key, title, year)` → `/3/search/tv` with the first year as
 // `first_air_date_year`, `tv(key, id)` → `/3/tv/{id}` with
 // `append_to_response=credits`, and `season(key, id, n)` →
 // `/3/tv/{id}/season/{n}`. Each asks for `en-US`, sends the key the way its

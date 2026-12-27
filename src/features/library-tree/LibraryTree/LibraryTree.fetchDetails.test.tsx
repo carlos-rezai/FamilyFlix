@@ -32,7 +32,7 @@ const LIBRARY: LibraryTreeRead = {
   folders: [{ id: 'f1', path: MOVIES, reachable: true, scanned: true }],
   titles: ['Coco', 'Heat'].map((title) => {
     // Matched on TMDB, whatever the wire calls that state.
-    const matched = { details: 'synced' } as const;
+    const matched = { details: 'matched' } as const;
     return makeLibraryMovie({
       id: title,
       title,

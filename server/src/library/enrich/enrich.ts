@@ -1,12 +1,12 @@
 import { join } from 'node:path';
 
 import type { SqliteDatabase } from '../../db';
-import type { EnrichScope, Movie } from '@/types';
+import type { Movie } from '@/types';
 import type { MovieReader, MovieRow } from '../read/read';
 
 /**
- * What a **Sync** may write on a **Movie**, and nothing else: no `rating`, no
- * `watched`, no resume position, no `last_watched_at` — those are the
+ * What **Enrichment** may write on a **Movie**, and nothing else: no `rating`,
+ * no `watched`, no resume position, no `last_watched_at` — those are the
  * household's own signals, and not a key this shape has.
  */
 export interface MovieEnrichment {
@@ -81,13 +81,6 @@ export function assignmentsOf<K extends string>(
   return { assignments, params };
 }
 
-/** The summary's counts over every Movie and Series. */
-export interface EnrichmentCounts {
-  total: number;
-  complete: number;
-  gaps: number;
-}
-
 export interface Enrich {
   /**
    * Write the columns `fields` names, and only those, in one transaction. A
@@ -96,18 +89,8 @@ export interface Enrich {
    * is narrower.
    */
   enrichMovie(id: string, fields: MovieEnrichment): void;
-  /**
-   * The titles a library-wide Sync snapshots, with their current values:
-   * `missing` is every film with a **Sync gap** (`syncGap`), `all` every
-   * film.
-   */
-  moviesInScope(scope: Exclude<EnrichScope, 'single' | 'picked'>): Movie[];
-  /**
-   * Every **Movie** and **Series** in the library, and those of them with
-   * **Full details** — a synopsis and a poster both — and those with a
-   * **Sync gap**, what _Only what's missing_ will sync. Zeros when empty.
-   */
-  enrichmentCounts(): EnrichmentCounts;
+  /** Every film with a **Sync gap** (`syncGap`), with its current values. */
+  moviesInScope(scope: 'missing'): Movie[];
   /**
    * Record where a **Movie** or **Series** came from, both columns in one
    * call: the **Library folder** it was found under and its Source folder
@@ -159,19 +142,17 @@ export interface Enrich {
 const DETAIL_COLUMNS = ['synopsis', 'poster_path'] as const;
 
 /**
- * **Full details** as SQL over a `movies` or `series` row, under `alias` when
- * the query names one: every detail column filled — or, `missing`, any empty.
+ * Short of **Full details**, as SQL over a `movies` or `series` row, under
+ * `alias` when the query names one: any detail column empty.
  */
-export function fullDetails(missing: boolean, alias = ''): string {
+function lacksDetails(alias = ''): string {
   const at = alias === '' ? '' : `${alias}.`;
-  return DETAIL_COLUMNS.map((column) =>
-    missing
-      ? `${at}${column} IS NULL OR ${at}${column} = ''`
-      : `${at}${column} IS NOT NULL AND ${at}${column} <> ''`
-  ).join(missing ? ' OR ' : ' AND ');
+  return DETAIL_COLUMNS.map(
+    (column) => `${at}${column} IS NULL OR ${at}${column} = ''`
+  ).join(' OR ');
 }
 
-/** An episode column a Sync fills, each empty one a **Sync gap**. */
+/** An episode column **Enrichment** fills, each empty one a **Sync gap**. */
 const EPISODE_COLUMNS = ['title', 'air_date', 'still_path'] as const;
 
 /**
@@ -179,14 +160,14 @@ const EPISODE_COLUMNS = ['title', 'air_date', 'still_path'] as const;
  * the query names one: not **Full details**, or **Unmatched** (no `tmdb_id`).
  * For a `series` row, also an **Episode** on disk without its title, air date
  * or **Still**, or a **Season** on disk without its **Season poster** —
- * season 0 never, since no Sync reads it.
+ * season 0 never, since **Enrichment** never reads it.
  */
 export function syncGap(
   alias = '',
   kind: 'movies' | 'series' = 'movies'
 ): string {
   const at = alias === '' ? '' : `${alias}.`;
-  const own = `${fullDetails(true, alias)} OR ${at}tmdb_id IS NULL`;
+  const own = `${lacksDetails(alias)} OR ${at}tmdb_id IS NULL`;
   if (kind === 'movies') return own;
   const seriesId = alias === '' ? 'series.id' : `${alias}.id`;
   const emptyEpisode = EPISODE_COLUMNS.map(
@@ -242,29 +223,14 @@ export function createEnrich(db: SqliteDatabase, reader: MovieReader): Enrich {
     }
   });
 
-  function moviesInScope(
-    scope: Exclude<EnrichScope, 'single' | 'picked'>
-  ): Movie[] {
-    const where = scope === 'missing' ? `WHERE ${syncGap('m')}` : '';
+  function moviesInScope(): Movie[] {
+    const where = `WHERE ${syncGap('m')}`;
     const rows = db
       .prepare(
         `SELECT m.* FROM movies m ${where} ORDER BY m.title COLLATE NOCASE, m.id`
       )
       .all() as MovieRow[];
     return reader.assembleMany(rows, where, []);
-  }
-
-  const countTitles = db.prepare(
-    `SELECT
-       (SELECT COUNT(*) FROM movies) + (SELECT COUNT(*) FROM series) AS total,
-       (SELECT COUNT(*) FROM movies WHERE ${fullDetails(false)})
-         + (SELECT COUNT(*) FROM series WHERE ${fullDetails(false)}) AS complete,
-       (SELECT COUNT(*) FROM movies WHERE ${syncGap()})
-         + (SELECT COUNT(*) FROM series WHERE ${syncGap('', 'series')}) AS gaps`
-  );
-
-  function enrichmentCounts(): EnrichmentCounts {
-    return countTitles.get() as EnrichmentCounts;
   }
 
   const updateMovieSource = db.prepare(
@@ -388,6 +354,5 @@ export function createEnrich(db: SqliteDatabase, reader: MovieReader): Enrich {
     titleAt,
     enrichMovie,
     moviesInScope,
-    enrichmentCounts,
   };
 }

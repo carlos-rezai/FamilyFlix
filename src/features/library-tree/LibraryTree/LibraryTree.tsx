@@ -20,10 +20,10 @@ export interface LibraryTreeProps {
   mode: TreeMode;
   /** A title's _Edit details_, `manage` mode's. */
   onEdit?: (title: LibraryTitle) => void;
-  /** A title's _Sync with TMDB_, `manage` mode's. */
-  onSync?: (title: LibraryTitle) => void;
-  /** The **Bulk bar**'s _Sync with TMDB_ over the picked titles. */
-  onSyncMany?: (titles: LibraryTitle[]) => void;
+  /** A title's _Fetch details_, `manage` mode's. */
+  onFetchDetails?: (title: LibraryTitle) => void;
+  /** The **Bulk bar**'s _Fetch details_ over the picked titles. */
+  onFetchDetailsMany?: (titles: LibraryTitle[]) => void;
   /** The toolbar's _Library folders_, `manage` mode's. */
   onOpenFolders?: () => void;
   /** Above 0, the tree scrolls within this many pixels. */
@@ -49,8 +49,8 @@ const named = (titles: readonly LibraryTitle[]) =>
  * `libraryTreeView`'s, its state `useLibraryTree`'s, its one Tab stop and
  * keys `useTreeFocus`'s.
  *
- * In `manage` mode each Title folder ends in its ⋯: _Edit details_ and _Sync
- * with TMDB_ hand the title to the host; _Clear details_ opens the **Clear
+ * In `manage` mode each Title folder ends in its ⋯: _Edit details_ and _Fetch
+ * details_ hand the title to the host; _Clear details_ opens the **Clear
  * dialog** and _Delete…_ the **Delete dialog**. **Select** ticks Library folder
  * and Title folder rows; once one title is picked the **Bulk bar** opens the
  * same two dialogs over the **Pick**. A write that lands closes its dialog with
@@ -66,8 +66,8 @@ const named = (titles: readonly LibraryTitle[]) =>
 export function LibraryTree({
   mode,
   onEdit,
-  onSync,
-  onSyncMany,
+  onFetchDetails,
+  onFetchDetailsMany,
   onOpenFolders,
   height = 0,
   pick,
@@ -138,7 +138,7 @@ export function LibraryTree({
     mode === 'manage'
       ? {
           onEdit: (title) => onEdit?.(title),
-          onSync: (title) => onSync?.(title),
+          onFetchDetails: (title) => onFetchDetails?.(title),
           onClear: (title) => setAsked([title]),
           onDelete: (title) => setDoomed([title]),
         }
@@ -209,7 +209,7 @@ export function LibraryTree({
           actions={
             mode === 'manage'
               ? {
-                  onSync: () => onSyncMany?.(picked),
+                  onFetchDetails: () => onFetchDetailsMany?.(picked),
                   onClear: () => setAsked(picked),
                   onDelete: () => setDoomed(picked),
                 }

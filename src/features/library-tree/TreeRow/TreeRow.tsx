@@ -88,7 +88,7 @@ export interface TreeRowProps {
 /** What a Title folder row's ⋯ hands its title to. */
 export interface TitleMenu {
   onEdit: (title: LibraryTitle) => void;
-  onSync: (title: LibraryTitle) => void;
+  onFetchDetails: (title: LibraryTitle) => void;
   onClear: (title: LibraryTitle) => void;
   onDelete: (title: LibraryTitle) => void;
 }
@@ -103,7 +103,7 @@ export interface TitleMenu {
  * Season folder row (its folder's name, _N episodes_) that opens onto its
  * episodes; a file row, its icon what it is on disk; _Show 50 more_ with _N
  * left_; or a note. A Title folder row in `manage` mode ends in its ⋯: _Edit
- * details_, _Sync with TMDB_, _Clear details_ (disabled at _No details_), then,
+ * details_, _Fetch details_, _Clear details_ (disabled at _No details_), then,
  * below a divider, _Delete…_, each with its hint. In `playlist`
  * mode a Title folder row is a leaf, its chevron's place kept, whose press
  * hands its title to `onPressTitle`. Under **Select** a Library folder or Title
@@ -290,10 +290,10 @@ function TitleMenuSlot({
           Edit details
         </MenuItem>
         <MenuItem
-          hint="Fetch details and artwork again"
-          onSelect={() => menu.onSync(title)}
+          hint="Get details and artwork from TMDB again"
+          onSelect={() => menu.onFetchDetails(title)}
         >
-          Sync with TMDB
+          Fetch details
         </MenuItem>
         <MenuItem
           hint="Back to its title, files and watch history"

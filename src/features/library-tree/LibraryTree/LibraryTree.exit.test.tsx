@@ -26,14 +26,14 @@ const MOVIES = 'D:\\Movies';
 const HEAT = makeLibraryMovie({
   id: 'm1',
   title: 'Heat',
-  details: 'synced',
+  details: 'matched',
   libraryFolderId: 'f1',
   path: 'D:\\Movies\\Heat (1995)',
 });
 const COCO = makeLibraryMovie({
   id: 'm2',
   title: 'Coco',
-  details: 'synced',
+  details: 'matched',
   libraryFolderId: 'f1',
   path: 'D:\\Movies\\Coco (2017)',
 });

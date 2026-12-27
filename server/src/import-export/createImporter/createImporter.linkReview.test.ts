@@ -391,7 +391,8 @@ describe('createImporter.resolveSeries — a Series Resolve’s Found files', ()
 //
 // A Linked video sits in no managed folder, so the folder a Resolve reserved
 // for its art and subtitles is the only one the title has — and it must be the
-// one recorded, or a Sync stores nothing and a Delete strands the folder.
+// one recorded, or a Fetch details stores nothing and a Delete strands the
+// folder.
 
 const NEW_SHOW = 'Lighthouse Keepers (2020)/Season 01';
 

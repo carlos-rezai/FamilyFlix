@@ -86,7 +86,7 @@ export function episodeTag(
  * reason and in the set of tags a held show already carries.
  *
  * With no `episode`, the season alone — `S02` — the tag's season form, the
- * client's `formatEpisodeTag` precedent: a Sync's Season poster file,
+ * client's `formatEpisodeTag` precedent: **Enrichment**'s Season poster file,
  * `S02-poster.jpg`, and an Export's `seasons/S02`.
  */
 export function spellEpisodeTag(season: number, episode?: number): string {

@@ -51,7 +51,7 @@ import {
 } from '../currentFields/currentFields';
 import { lateReserve } from '../../media/lateReserve/lateReserve';
 import { planEpisode, type StillKind } from '../planEpisode/planEpisode';
-import { planFields } from '../planFields/planFields';
+import { planFields, type RunScope } from '../planFields/planFields';
 import { planSeason, wantsSeasonPoster } from '../planSeason/planSeason';
 import {
   chosenEnrichment,
@@ -72,10 +72,16 @@ import type {
   TmdbTvDetail,
 } from '../tmdbClient/tmdbClient';
 
-/** One title a Sync snapshots: a film, or a show with its episodes. */
+/** One title a run snapshots: a film, or a show with its episodes. */
 type Title =
   | { kind: 'movie'; movie: Movie }
   | { kind: 'series'; series: Series };
+
+/**
+ * The run held here: a **Fetch details**', or the one that fills what is
+ * `missing` for a **Library sync**.
+ */
+type HeldRun = Omit<EnrichmentRun, 'scope'> & { scope: RunScope };
 
 /** What saving a key came to, as a value the route maps to a status. */
 export type SaveKeyOutcome =
@@ -120,7 +126,10 @@ export type SeasonPosterOutcome =
   | { kind: 'unreachable' }
   | { kind: 'failed' };
 
-/** What starting a **Sync** came to, as a value the route maps to a status. */
+/**
+ * What starting a **Fetch details** came to, as a value the route maps to a
+ * status.
+ */
 export type StartEnrichmentOutcome =
   | { kind: 'started'; run: EnrichmentRun }
   | { kind: 'busy' }
@@ -141,10 +150,9 @@ export interface Enrichment {
    */
   saveKey(key: unknown): Promise<SaveKeyOutcome>;
   /**
-   * Start a Sync over the titles in scope, snapshotted so `total` is known
-   * before the first request. Answers at once; the run goes on behind it;
-   * `no-title` for a single-title Sync the library holds no such film or
-   * series for.
+   * Start a **Fetch details** over the titles in scope, snapshotted so `total`
+   * is known before the first request. Answers at once; the run goes on behind
+   * it; `no-title` for a title the library does not hold.
    */
   start(options: StartEnrichment): Promise<StartEnrichmentOutcome>;
   /**
@@ -192,9 +200,8 @@ export interface Enrichment {
    */
   cancel(): void;
   /**
-   * The setup's read: the library's titles and those with **Full details**,
-   * when a Sync last reached review, whether a key is stored, whether TMDB
-   * answered the server's own probe, and the **Library folders**.
+   * What the setup and the Sync card read: whether a key is stored, whether
+   * TMDB answered the server's own probe, and the **Library folders**.
    */
   summary(): Promise<EnrichmentSummary>;
   /**
@@ -238,7 +245,7 @@ export interface EnrichmentDeps {
   /** What takes a **Frame still** off an episode's own video. */
   playback: Playback;
   /**
-   * The **Layout fill** run after each title's Sync: the one the composition
+   * The **Layout fill** run after each title's fetch: the one the composition
    * root makes, the routes' own.
    */
   layoutFill: LayoutFill;
@@ -312,7 +319,7 @@ const SKIPPED_BY: Readonly<Record<Stop, DetailsSkipped>> = {
 };
 
 /**
- * The chips that write nothing over a held value: a Sync refreshes the
+ * The chips that write nothing over a held value: a run refreshes the
  * Original title and the TMDB score whatever its scope, so each is off for a
  * title that holds one.
  */
@@ -327,7 +334,7 @@ function gapFields(title: Movie | Series): EnrichField[] {
 const STOP_LINES: Readonly<Record<Stop, string>> = {
   refused: 'TMDB refused the key.',
   unreachable:
-    'Lost the connection, so the sync stopped. Anything already fetched is kept.',
+    'Lost the connection, so fetching stopped. Anything already fetched is kept.',
 };
 
 /** Each kind of Still's mark on its log line. */
@@ -343,7 +350,7 @@ export function createEnrichment({
   playback,
   layoutFill,
 }: EnrichmentDeps): Enrichment {
-  let run: EnrichmentRun | null = null;
+  let run: HeldRun | null = null;
   /** Where a Decision's candidate thumbnails load from: the client's origin. */
   const posterBase = candidatePosterBase(client.origin);
   /** Aborts the Current run's requests in flight — _Stop_'s handle. */
@@ -375,7 +382,7 @@ export function createEnrichment({
     return { kind: 'saved', key: trimmed };
   }
 
-  function log(current: EnrichmentRun, text: string, kind: LogKind): void {
+  function log(current: HeldRun, text: string, kind: LogKind): void {
     current.log.push({ text, kind });
     if (current.log.length > LOG_CAP) {
       current.log.splice(0, current.log.length - LOG_CAP);
@@ -436,7 +443,7 @@ export function createEnrichment({
   }
 
   /** `↳ found as “…”` when a rung past the first answered. */
-  function logFoundAs<T>(current: EnrichmentRun, climbed: Climbed<T>): void {
+  function logFoundAs<T>(current: HeldRun, climbed: Climbed<T>): void {
     if (climbed.kind === 'ok' && climbed.later && climbed.value.length > 0) {
       log(current, `↳ found as “${climbed.rung.query}”`, 'info');
     }
@@ -444,7 +451,7 @@ export function createEnrichment({
 
   /** TMDB's detail for a movie: by its `tmdb_id`, else a Confident search. */
   async function lookUp(
-    current: EnrichmentRun,
+    current: HeldRun,
     apiKey: string,
     movie: Movie,
     signal: AbortSignal
@@ -507,7 +514,7 @@ export function createEnrichment({
    * image that never came; a folder it cannot give is an image not stored.
    */
   async function storeImage(
-    current: EnrichmentRun,
+    current: HeldRun,
     folder: () => string,
     path: string,
     name: string,
@@ -527,19 +534,16 @@ export function createEnrichment({
   }
 
   /**
-   * The **Layout fill** after a title's Sync: each file it wrote logged as
+   * The **Layout fill** after a title's fetch: each file it wrote logged as
    * `↓ poster.jpg  →  <path>`, a folder it could not write as a Warning. It
    * never fails the run, whatever the disk answers.
    */
-  async function fillTitle(
-    current: EnrichmentRun,
-    titleId: string
-  ): Promise<void> {
+  async function fillTitle(current: HeldRun, titleId: string): Promise<void> {
     try {
       const outcome = await layoutFill.fill(titleId);
       for (const line of outcome.lines) log(current, line.text, line.kind);
     } catch {
-      // A title folder that cannot be filled never keeps a Sync from going on.
+      // A title folder that cannot be filled never keeps a run from going on.
     }
   }
 
@@ -548,7 +552,7 @@ export function createEnrichment({
    * the **Field conflicts** the plan left for the review, and what TMDB said.
    */
   async function write(
-    current: EnrichmentRun,
+    current: HeldRun,
     movie: Movie,
     detail: TmdbMovieDetail,
     fields: readonly EnrichField[],
@@ -595,7 +599,7 @@ export function createEnrichment({
 
   /** TMDB's detail for a series: by its `tmdb_id`, else a Confident search. */
   async function lookUpSeries(
-    current: EnrichmentRun,
+    current: HeldRun,
     apiKey: string,
     series: Series,
     signal: AbortSignal
@@ -659,7 +663,7 @@ export function createEnrichment({
    * Its images go into `seriesFolder`, the show's **Late reserve**.
    */
   async function writeSeries(
-    current: EnrichmentRun,
+    current: HeldRun,
     series: Series,
     seriesFolder: () => string,
     episodes: readonly Episode[],
@@ -716,7 +720,7 @@ export function createEnrichment({
    * Never a Decision, never the watch state.
    */
   async function writeEpisodes(
-    current: EnrichmentRun,
+    current: HeldRun,
     seriesFolder: () => string,
     seasonNumber: number,
     episodes: readonly Episode[],
@@ -809,7 +813,7 @@ export function createEnrichment({
    * all land in the one Media folder it reserves when the first image arrives.
    */
   async function writeShow(
-    current: EnrichmentRun,
+    current: HeldRun,
     apiKey: string,
     series: Series,
     detail: TmdbTvDetail,
@@ -1016,8 +1020,8 @@ export function createEnrichment({
   }
 
   /** One series through: looked up, then written as `writeShow` writes it. */
-  async function syncSeries(
-    current: EnrichmentRun,
+  async function fetchSeries(
+    current: HeldRun,
     apiKey: string,
     series: Series,
     fields: readonly EnrichField[],
@@ -1035,7 +1039,7 @@ export function createEnrichment({
    * what TMDB answered held for _Apply choices_.
    */
   function raiseConflict(
-    current: EnrichmentRun,
+    current: HeldRun,
     reference: TitleReference,
     title: Movie | Series,
     conflicts: FieldConflict[],
@@ -1066,15 +1070,10 @@ export function createEnrichment({
     return movie.year === null ? movie.title : `${movie.title} (${movie.year})`;
   }
 
-  /** The run ends into review, and the library remembers when it synced. */
-  function reachReview(current: EnrichmentRun): void {
+  /** The run ends into review. */
+  function reachReview(current: HeldRun): void {
     current.currentItem = null;
     current.phase = 'review';
-    try {
-      storage.setEnrichmentLastSyncedAt(new Date().toISOString());
-    } catch {
-      // A stamp that cannot be written never keeps a run from its review.
-    }
   }
 
   /**
@@ -1082,7 +1081,7 @@ export function createEnrichment({
    * Answers what stopped it short, or `null`.
    */
   async function go(
-    current: EnrichmentRun,
+    current: HeldRun,
     apiKey: string,
     titles: readonly Title[],
     fieldsOf: (title: Movie | Series) => readonly EnrichField[],
@@ -1102,9 +1101,9 @@ export function createEnrichment({
       if (title.kind === 'series') {
         const { series } = title;
         current.currentItem = series.title;
-        let outcome: Awaited<ReturnType<typeof syncSeries>> | null;
+        let outcome: Awaited<ReturnType<typeof fetchSeries>> | null;
         try {
-          outcome = await syncSeries(current, apiKey, series, fields, signal);
+          outcome = await fetchSeries(current, apiKey, series, fields, signal);
         } catch {
           outcome = null;
         }
@@ -1184,7 +1183,7 @@ export function createEnrichment({
     if (stopped === null) {
       log(
         current,
-        `✓ Sync complete: ${current.enriched} enriched, ${current.decisions.length} need a decision.`,
+        `✓ Details fetched: ${current.enriched} enriched, ${current.decisions.length} need a decision.`,
         'success'
       );
     }
@@ -1212,16 +1211,6 @@ export function createEnrichment({
         ...shows.flatMap((series): Title[] =>
           series === null ? [] : [{ kind: 'series', series }]
         ),
-      ];
-    }
-    if (options.scope !== 'single') {
-      return [
-        ...storage
-          .moviesInScope(options.scope)
-          .map((movie): Title => ({ kind: 'movie', movie })),
-        ...storage
-          .seriesInScope(options.scope)
-          .map((series): Title => ({ kind: 'series', series })),
       ];
     }
     if (options.seriesId !== undefined) {
@@ -1263,14 +1252,17 @@ export function createEnrichment({
       options.fields,
       () => options.fields
     );
-    return { kind: 'started', run: structuredClone(current) };
+    return {
+      kind: 'started',
+      run: { ...structuredClone(current), scope: options.scope },
+    };
   }
 
   /** A run that has just started, held by nobody yet. */
   function freshRun(
-    about: Pick<EnrichmentRun, 'scope' | 'movieId' | 'seriesId'>,
+    about: Pick<HeldRun, 'scope' | 'movieId' | 'seriesId'>,
     total: number
-  ): EnrichmentRun {
+  ): HeldRun {
     return {
       id: randomUUID(),
       phase: 'running',
@@ -1290,12 +1282,12 @@ export function createEnrichment({
   function begin(
     apiKey: string,
     titles: readonly Title[],
-    about: Pick<EnrichmentRun, 'scope' | 'movieId' | 'seriesId'>,
+    about: Pick<HeldRun, 'scope' | 'movieId' | 'seriesId'>,
     fields: readonly EnrichField[],
     fieldsOf: (title: Movie | Series) => readonly EnrichField[],
     fetching?: (title: string, done: number) => void,
     unsettled?: (title: TitleReference, decision: Decision) => void
-  ): { current: EnrichmentRun; over: Promise<Stop | null> } {
+  ): { current: HeldRun; over: Promise<Stop | null> } {
     const current = freshRun(about, titles.length);
     log(current, 'Contacting api.themoviedb.org …', 'info');
     log(
@@ -1374,7 +1366,9 @@ export function createEnrichment({
   }
 
   function current(): EnrichmentRun | null {
-    return run === null ? null : structuredClone(run);
+    // A **Library sync**'s own run is read through what it tells the sync.
+    if (run === null || run.scope === 'missing') return null;
+    return { ...structuredClone(run), scope: run.scope };
   }
 
   function cancel(): void {
@@ -1395,7 +1389,7 @@ export function createEnrichment({
   /** The Current run's Decision `id` and the title it is about, or `null`. */
   function held(
     id: string
-  ): { current: EnrichmentRun; decision: Decision; title: Title } | null {
+  ): { current: HeldRun; decision: Decision; title: Title } | null {
     const current = run;
     const reference = decided.get(id);
     const decision = current?.decisions.find((each) => each.id === id);
@@ -1422,7 +1416,7 @@ export function createEnrichment({
   }
 
   /** The Decision off the list, and its movie forgotten. */
-  function settle(current: EnrichmentRun, id: string): void {
+  function settle(current: HeldRun, id: string): void {
     current.decisions = current.decisions.filter((each) => each.id !== id);
     decided.delete(id);
     disputed.delete(id);
@@ -1496,7 +1490,7 @@ export function createEnrichment({
    * answered, before anything is written.
    */
   async function writePicked(
-    current: EnrichmentRun,
+    current: HeldRun,
     apiKey: string,
     title: Title,
     tmdbId: number,
@@ -1660,8 +1654,6 @@ export function createEnrichment({
   async function summary(): Promise<EnrichmentSummary> {
     const online = await client.reachable();
     return {
-      ...storage.enrichmentCounts(),
-      lastSyncedAt: storage.enrichmentLastSyncedAt(),
       keySet: storage.tmdbKey() !== null,
       online,
       libraryFolders: (await reachableFolders(storage)).map(

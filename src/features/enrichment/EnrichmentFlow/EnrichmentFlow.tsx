@@ -36,22 +36,24 @@ const ALL_FIELDS: EnrichField[] = [...ENRICH_FIELDS];
 
 /**
  * The **Enrichment flow** organism, from `feat.EnrichmentFlow.dc.html`: the
- * header row — Back, _Sync with TMDB_, the lede — over one of three steps.
+ * header row — Back, _Fetch details_, the lede — over one of three steps.
  *
- * Opened with no movie it is a library-wide Sync: setup offers _Only what's
- * missing_ (the default) and _Everything_, Start reads _Start sync_, and Back
- * lands on Settings. _Stop_ and _Sync again_ both drop the run and show setup.
+ * Opened with no title it is over a **Pick**: setup offers _Pick titles_ alone,
+ * its tree ticked from the Pick the location's state carries, the **Bulk
+ * bar**'s; the flow holds the Pick, _Fetch details for N titles_ posts
+ * `scope: 'picked'` with its `movieIds` and `seriesIds`, and Back lands on
+ * Settings. _Stop_ and _Fetch again_ both drop the run and show setup.
  *
  * Opened with `?movie=<id>` it is the `single` **Enrichment scope**: setup
  * names the film under _Just this movie_, Start reads _Fetch details_, and
  * review's Finish is _Back to the movie_. It re-attaches only to that film's
  * own run: another's in review is the **Waiting run**, named by the let-go
- * line under Start, and a `409` over another's running Sync raises the
+ * line under Start, and a `409` over another's running one raises the
  * **busy notice**. Back and Finish both follow the **Back rule**, the movie
  * as the **Landing** — a **History step** when the movie is behind the
  * screen, the movie pushed on a deep link.
  *
- * Opened with `?series=<id>` it is the same `single` Sync over one series:
+ * Opened with `?series=<id>` it is the same `single` scope over one series:
  * _Just this series_ names the show, Start posts its `seriesId`, review's
  * Finish is _Back to the series_, and the series page is the **Landing** —
  * the film's rules, read for a series.
@@ -68,11 +70,6 @@ const ALL_FIELDS: EnrichField[] = [...ENRICH_FIELDS];
  * without `start` first, so a Settings push lands on top of the clean URL and
  * a step back or a reload starts nothing.
  *
- * Opened with `picked=1`, the **Bulk bar**'s _Sync with TMDB_, setup opens
- * on _Pick titles_, chosen, its tree ticked from the **Pick** the location's
- * state carries; the flow holds the Pick, and _Sync N titles_ posts
- * `scope: 'picked'` with its `movieIds` and `seriesIds`.
- *
  * With `from=manage`, opened from a title's ⋯ or the Bulk bar on Manage
  * library, Back and review's Finish, _Back to Manage library_, go one step
  * back onto the tree.
@@ -83,8 +80,8 @@ export function EnrichmentFlow() {
   const query = useMemo(() => parseEnrichQuery(params), [params]);
   const movieId = query.movie ?? null;
   const seriesId = query.series ?? null;
-  // The one title a `single` Sync is over, read once: `?movie=` before
-  // `?series=`, and `null` for a library Sync.
+  // The one title a `single` run is over, read once: `?movie=` before
+  // `?series=`, and `null` for a **Pick**'s.
   const single = useMemo<TitleReference | null>(
     () =>
       movieId !== null
@@ -127,15 +124,12 @@ export function EnrichmentFlow() {
 
   const [title, setTitle] = useState<string | null>(null);
   const [fields, setFields] = useState<EnrichField[]>(ALL_FIELDS);
-  const [libraryScope, setLibraryScope] = useState<EnrichScope>(() =>
-    query.picked === true ? 'picked' : 'missing'
-  );
   // The **Pick** of _Pick titles_, seeded once from the Bulk bar's state.
   const { state } = useLocation();
   const [titlePick, setTitlePick] = useState<TitlePick>(
     () => parseTitlePick(state) ?? NO_PICK
   );
-  const scope: EnrichScope = single === null ? libraryScope : 'single';
+  const scope: EnrichScope = single === null ? 'picked' : 'single';
 
   useEffect(() => {
     if (single === null) {
@@ -254,18 +248,22 @@ export function EnrichmentFlow() {
     void start({
       scope,
       ...(single === null
-        ? {}
+        ? titlePick
         : single.kind === 'movie'
           ? { movieId: single.id }
           : { seriesId: single.id }),
-      ...(scope === 'picked' ? titlePick : {}),
       fields,
     }).catch((error: unknown) => {
-      // A refused start leaves the setup where it is, to press again; one
-      // refused over another's running Sync says so — the **busy notice**.
-      if (error instanceof EnrichmentBusyError) {
-        notify({ variant: 'warning', message: 'A sync is already running.' });
-      }
+      // A refused start leaves the setup where it is, to press again, and
+      // says so: over another's run the **busy notice**, else that it failed.
+      notify(
+        error instanceof EnrichmentBusyError
+          ? { variant: 'warning', message: error.message }
+          : {
+              variant: 'error',
+              message: 'Could not start fetching details. Try again.',
+            }
+      );
     });
   }, [summary, openSettings, notify, start, scope, single, titlePick, fields]);
 
@@ -295,7 +293,7 @@ export function EnrichmentFlow() {
     <>
       <PageHeader
         onBack={goBack}
-        heading="Sync with TMDB"
+        heading="Fetch details"
         end={
           summary === null ? null : (
             <KeyBadge $connected={summary.keySet}>
@@ -314,7 +312,6 @@ export function EnrichmentFlow() {
             title={title}
             titleKind={single?.kind}
             fields={fields}
-            onChooseScope={setLibraryScope}
             onToggleField={onToggleField}
             onStart={onStart}
             starting={starting}

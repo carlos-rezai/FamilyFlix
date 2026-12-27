@@ -23,7 +23,6 @@ import { createMedia } from '../media/createMedia/createMedia';
 import { unfittedArt } from '../test-support/unfittedArt/unfittedArt';
 import { createPlayback } from '../playback/createPlayback/createPlayback';
 import { fixedSlot } from '../test-support/fixedSlot/fixedSlot';
-import { newMovie } from '../test-support/newMovie/newMovie';
 import { sandboxRoot } from '../test-support/sandboxRoot/sandboxRoot';
 import { idleLayoutFill } from '../test-support/idleLayoutFill/idleLayoutFill';
 import { idleFrameFill } from '../test-support/idleFrameFill/idleFrameFill';
@@ -136,33 +135,11 @@ describe('GET /api/enrichment — the summary', () => {
     });
   });
 
-  it('counts movies and series, and those with Full details', async () => {
-    const { storage, baseUrl } = await freshApi();
-    storage.addMovie(
-      newMovie({
-        title: 'Complete',
-        synopsis: 'Has everything.',
-        posterPath: 'complete/poster.jpg',
-      })
-    );
-    storage.addMovie(newMovie({ title: 'Bare' }));
-    storage.addSeries({ title: 'Bare Show' });
-
-    expect(await readSummary(baseUrl)).toMatchObject({
-      total: 3,
-      complete: 1,
-    });
-  });
-
-  it('says a key is set, and when a Sync last reached review', async () => {
+  it('says a key is set', async () => {
     const { storage, baseUrl } = await freshApi();
     storage.setTmdbKey(KEY);
-    storage.setEnrichmentLastSyncedAt('2026-09-26T09:30:00.000Z');
 
-    expect(await readSummary(baseUrl)).toMatchObject({
-      keySet: true,
-      lastSyncedAt: '2026-09-26T09:30:00.000Z',
-    });
+    expect(await readSummary(baseUrl)).toMatchObject({ keySet: true });
   });
 
   it('is offline when the server’s probe of TMDB goes unanswered', async () => {

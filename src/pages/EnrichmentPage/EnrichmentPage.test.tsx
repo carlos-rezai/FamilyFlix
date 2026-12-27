@@ -29,9 +29,6 @@ beforeEach(() => {
       if (p === '/api/enrichment') {
         return Promise.resolve(
           okResponse({
-            total: 1,
-            complete: 0,
-            lastSyncedAt: null,
             keySet: true,
             online: true,
             libraryFolders: [],
@@ -71,7 +68,7 @@ describe('EnrichmentPage', () => {
     );
 
     expect(
-      screen.getByRole('heading', { level: 1, name: 'Sync with TMDB' })
+      screen.getByRole('heading', { level: 1, name: 'Fetch details' })
     ).toBeDefined();
     expect(await screen.findByText('Just this movie')).toBeDefined();
   });

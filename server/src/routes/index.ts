@@ -673,12 +673,12 @@ const KEY_REFUSALS: Record<
   unreachable: { status: 503, error: "Couldn't reach TMDB" },
 };
 
-/** A Sync's start refusals, each to its status. */
+/** A **Fetch details**' start refusals, each to its status. */
 const START_REFUSALS: Record<
   Exclude<StartEnrichmentOutcome['kind'], 'started'>,
   { status: number; error: string }
 > = {
-  busy: { status: 409, error: 'A sync is already running' },
+  busy: { status: 409, error: 'Details are already being fetched' },
   'no-key': { status: 412, error: 'Add your TMDB key first' },
   'no-title': { status: 400, error: 'No such title' },
 };
@@ -694,7 +694,7 @@ const SEASON_POSTER_REFUSALS: Readonly<
     status: 400,
     error: 'That poster is not one this season was offered.',
   },
-  'not-found': { status: 404, error: 'No sync holds that season.' },
+  'not-found': { status: 404, error: 'No Fetch details holds that season.' },
   unreachable: { status: 503, error: 'Couldn’t reach TMDB.' },
   failed: { status: 500, error: 'The poster could not be saved.' },
 };
@@ -826,11 +826,12 @@ const EXPORT_REFUSALS: Record<
 };
 
 /**
- * How `POST /api/reset` refuses: a running import or Sync `409`, an erase the
+ * How `POST /api/reset` refuses: a running sync, import or **Fetch details**
+ * `409`, an erase the
  * database would not take `500` — each a status and its one sentence.
  */
 const RESET_REFUSALS: Record<
-  'import' | 'sync' | 'failed',
+  LiveRun | 'details' | 'failed',
   { status: number; error: string }
 > = {
   import: {
@@ -840,6 +841,10 @@ const RESET_REFUSALS: Record<
   sync: {
     status: 409,
     error: 'A sync is running. Stop it before erasing everything.',
+  },
+  details: {
+    status: 409,
+    error: 'Details are being fetched. Stop it before erasing everything.',
   },
   failed: {
     status: 500,
@@ -877,7 +882,8 @@ const RESET_REFUSALS: Record<
  *
  * `layoutFill` is the **Layout fill** an edit runs after a save,
  * injected so the router writes into a Library folder through the one the
- * Sync runs too, made by the composition root like every other writer.
+ * **Fetch details** runs too, made by the composition root like every other
+ * writer.
  *
  * `frameFill` is the **Frame fill** a series edit starts after the
  * Layout fill, and a **Series Resolve** after its save, neither waiting
@@ -985,10 +991,11 @@ export function createApiRouter(
     return true;
   }
 
-  /** The running import or Sync a **Factory reset** is refused for, if any. */
-  function runBeforeReset(): LiveRun | null {
+  /** What is running that a **Factory reset** is refused for, if anything. */
+  function runBeforeReset(): LiveRun | 'details' | null {
     return (
-      sync.live() ?? (enrichment.current()?.phase === 'running' ? 'sync' : null)
+      sync.live() ??
+      (enrichment.current()?.phase === 'running' ? 'details' : null)
     );
   }
 
@@ -2751,15 +2758,15 @@ export function createApiRouter(
     res.status(refused.status).json({ error: refused.error });
   });
 
-  // The setup's and the Settings row's read: the **EnrichmentSummary**. An
-  // empty library answers zeros; offline means the server's own probe of
+  // The setup's and the Sync card's read: the **EnrichmentSummary**. Offline
+  // means the server's own probe of
   // TMDB went unanswered.
   router.get('/enrichment', async (_req: Request, res: Response) => {
     res.json(await enrichment.summary());
   });
 
-  // A **Sync**: `201` with the **Current enrichment run** it started, which
-  // goes on behind the answer; the screen polls `current` from there.
+  // A **Fetch details**: `201` with the **Current enrichment run** it started,
+  // which goes on behind the answer; the screen polls `current` from there.
   router.post('/enrichment', async (req: Request, res: Response) => {
     const body = startEnrichmentBody(req.body);
     if (!body.ok) {
@@ -2778,7 +2785,7 @@ export function createApiRouter(
   router.get('/enrichment/current', (_req: Request, res: Response) => {
     const run = enrichment.current();
     if (run === null) {
-      res.status(404).json({ error: 'No sync is running' });
+      res.status(404).json({ error: 'No details are being fetched' });
       return;
     }
     res.json(run);
@@ -2865,7 +2872,7 @@ export function createApiRouter(
         return;
       }
       if (enrichment.current() === null) {
-        res.status(404).json({ error: 'No sync is running' });
+        res.status(404).json({ error: 'No details are being fetched' });
         return;
       }
       for (const id of read.value) {
@@ -2937,14 +2944,14 @@ export function createApiRouter(
 
   // **Factory reset**: everything FamilyFlix made, erased. Composed here over
   // the five domains it touches (`DELETE /movies/:id`'s precedent) rather than
-  // as a unit of its own. The order is the point. The two `409`s come first,
-  // so a running import or Sync erases nothing and writes nothing. Then what
-  // is pending is written: the **Layout fill** first, then the **Library
-  // sheet**, so the sheet sees what the fill wrote and a Decision settled
-  // just before the reset comes back on the round trip. Then the **Clip
-  // sweep** is stopped, and the two `409`s are asked again: a run can have
+  // as a unit of its own. The order is the point. The `409`s come first,
+  // so a running sync, import or **Fetch details** erases nothing and writes
+  // nothing. Then what is pending is written: the **Layout fill** first, then
+  // the **Library sheet**, so the sheet sees what the fill wrote and a Decision
+  // settled just before the reset comes back on the round trip. Then the **Clip
+  // sweep** is stopped, and the `409`s are asked again: a run can have
   // started during the waits. From there to the erase nothing is awaited, so
-  // neither a run nor a cut gets in between. The Sync in review is let go,
+  // neither a run nor a cut gets in between. The details in review are let go,
   // the library's rows go in one transaction, the media root is emptied and
   // kept, and the uploaded component is taken back with its outcome ignored:
   // a component in use is no reason to refuse a reset already done. The import

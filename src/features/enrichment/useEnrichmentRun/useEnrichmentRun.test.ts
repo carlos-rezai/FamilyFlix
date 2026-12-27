@@ -62,7 +62,7 @@ const isDecision =
     method(init) === verb;
 
 const OPTIONS: StartEnrichment = {
-  scope: 'all',
+  scope: 'picked',
   fields: ['synopsis'],
 };
 
@@ -114,7 +114,7 @@ function serve({
     if (isCurrent(call)) {
       return Promise.resolve(
         held === null
-          ? notFoundResponse('No sync is running')
+          ? notFoundResponse('No details are being fetched')
           : okResponse(held)
       );
     }
@@ -399,15 +399,15 @@ const OTHER_FILM_RUNNING = makeEnrichmentRun({
   movieId: 'movie-9',
   total: 1,
 });
-const LIBRARY_REVIEW = makeEnrichmentRun({
+const PICK_REVIEW = makeEnrichmentRun({
   id: 'library',
   phase: 'review',
-  scope: 'all',
+  scope: 'picked',
   decisions: [MISSING, OTHER],
 });
-const LIBRARY_RUNNING = makeEnrichmentRun({
+const PICK_RUNNING = makeEnrichmentRun({
   id: 'library',
-  scope: 'all',
+  scope: 'picked',
   total: 40,
   done: 3,
 });
@@ -426,7 +426,7 @@ describe('useEnrichmentRun — on mount, opened for a film', () => {
 
   it.each([
     ['another film’s', OTHER_FILM_REVIEW],
-    ['a library', LIBRARY_REVIEW],
+    ['a Pick’s', PICK_REVIEW],
   ] as const)(
     'makes %s run in review the Waiting run, holding none',
     async (_name, held) => {
@@ -440,7 +440,7 @@ describe('useEnrichmentRun — on mount, opened for a film', () => {
 
   it.each([
     ['another film’s', OTHER_FILM_RUNNING],
-    ['a library', LIBRARY_RUNNING],
+    ['a Pick’s', PICK_RUNNING],
   ] as const)(
     'ignores %s run that is running: no run, no Waiting run, no polling',
     async (_name, held) => {
@@ -459,7 +459,7 @@ describe('useEnrichmentRun — on mount, opened for a film', () => {
 describe('useEnrichmentRun — on mount, opened with no film', () => {
   it.each([
     ['a single film’s', OTHER_FILM_REVIEW],
-    ['a library', LIBRARY_REVIEW],
+    ['a Pick’s', PICK_REVIEW],
     ['a running single film’s', OTHER_FILM_RUNNING],
   ] as const)('holds %s run, as today', async (_name, held) => {
     serve({ held });
@@ -472,7 +472,7 @@ describe('useEnrichmentRun — on mount, opened with no film', () => {
 
 describe('useEnrichmentRun — a 409 at Start, opened for a film', () => {
   it('holds that film’s own running run, and clears the Waiting run', async () => {
-    serve({ held: LIBRARY_REVIEW });
+    serve({ held: PICK_REVIEW });
     const { result } = await mounted(FILM);
     serve({ held: OWN_RUNNING, started: conflictResponse() });
 
@@ -484,7 +484,7 @@ describe('useEnrichmentRun — a 409 at Start, opened for a film', () => {
 
   it.each([
     ['another film’s', OTHER_FILM_RUNNING],
-    ['a library', LIBRARY_RUNNING],
+    ['a Pick’s', PICK_RUNNING],
   ] as const)(
     'rejects with EnrichmentBusyError over %s run, holding none',
     async (_name, held) => {
@@ -513,7 +513,7 @@ describe('useEnrichmentRun — a 409 at Start, opened for a film', () => {
 
 describe('useEnrichmentRun — the Waiting run let go', () => {
   it('is cleared by a successful start, the film’s run held', async () => {
-    serve({ held: LIBRARY_REVIEW, started: createdResponse(OWN_RUNNING) });
+    serve({ held: PICK_REVIEW, started: createdResponse(OWN_RUNNING) });
     const { result } = await mounted(FILM);
 
     await act(() => result.current.start(SINGLE));
@@ -536,7 +536,7 @@ describe('useEnrichmentRun — the Waiting run let go', () => {
     serve({ started: createdResponse(OWN_RUNNING) });
 
     await act(() => result.current.start(SINGLE));
-    answer(okResponse(LIBRARY_REVIEW));
+    answer(okResponse(PICK_REVIEW));
     await elapse(0);
 
     expect(result.current.run).toEqual(OWN_RUNNING);
@@ -566,12 +566,12 @@ describe('useEnrichmentRun — the Waiting run let go', () => {
 });
 
 /**
- * 38 — Title editing (issue #305): a series' own Sync. Opened for a series —
- * `useEnrichmentRun({ kind: 'series', id })` — the hook holds only a `single` run
- * whose `seriesId` matches. A film's run, another series' run or a library
- * run is not held: in review it is the **Waiting run**, running it is ignored,
- * and a `409` over it rejects with `EnrichmentBusyError` — the film's rules,
- * read for a series.
+ * 38 — Title editing (issue #305): a series' own Fetch details. Opened for a
+ * series — `useEnrichmentRun({ kind: 'series', id })` — the hook holds only a
+ * `single` run whose `seriesId` matches. A film's run, another series' run or a
+ * library run is not held: in review it is the **Waiting run**, running it is
+ * ignored, and a `409` over it rejects with `EnrichmentBusyError` — the film's
+ * rules, read for a series.
  */
 const SHOW = 'series-3';
 
@@ -647,7 +647,7 @@ describe('useEnrichmentRun — on mount, opened for a series', () => {
     ['another series’', OTHER_SHOW_REVIEW],
     ['a film’s', OTHER_FILM_REVIEW],
     ['a film’s, its id the same string,', FILM_NAMED_LIKE_THE_SHOW],
-    ['a library', LIBRARY_REVIEW],
+    ['a Pick’s', PICK_REVIEW],
   ] as const)(
     'makes %s run in review the Waiting run, holding none',
     async (_name, held) => {
@@ -662,7 +662,7 @@ describe('useEnrichmentRun — on mount, opened for a series', () => {
   it.each([
     ['another series’', OTHER_SHOW_RUNNING],
     ['a film’s', OTHER_FILM_RUNNING],
-    ['a library', LIBRARY_RUNNING],
+    ['a Pick’s', PICK_RUNNING],
   ] as const)(
     'ignores %s run that is running: no run, no Waiting run, no polling',
     async (_name, held) => {
@@ -688,7 +688,7 @@ describe('useEnrichmentRun — on mount, opened for a series', () => {
 
 describe('useEnrichmentRun — Start, opened for a series', () => {
   it('lets the Waiting run go, the series’ run held', async () => {
-    serve({ held: LIBRARY_REVIEW, started: createdResponse(SHOW_RUNNING) });
+    serve({ held: PICK_REVIEW, started: createdResponse(SHOW_RUNNING) });
     const { result } = await mountedForSeries();
 
     await act(() => result.current.start(SINGLE_SERIES));
@@ -710,7 +710,7 @@ describe('useEnrichmentRun — Start, opened for a series', () => {
   it.each([
     ['another series’', OTHER_SHOW_RUNNING],
     ['a film’s', OTHER_FILM_RUNNING],
-    ['a library', LIBRARY_RUNNING],
+    ['a Pick’s', PICK_RUNNING],
   ] as const)(
     'rejects with EnrichmentBusyError over %s running run, holding none',
     async (_name, held) => {

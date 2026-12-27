@@ -82,7 +82,7 @@ describe('useEnrichmentRun — attaching', () => {
   });
 
   it('is no longer attaching once the read answers with a Waiting run', async () => {
-    const other = makeEnrichmentRun({ phase: 'review', scope: 'all' });
+    const other = makeEnrichmentRun({ phase: 'review', scope: 'picked' });
     serve(() => Promise.resolve(okResponse(other)));
 
     const { result } = renderHook(() =>
@@ -95,7 +95,9 @@ describe('useEnrichmentRun — attaching', () => {
   });
 
   it('is no longer attaching once the read answers 404', async () => {
-    serve(() => Promise.resolve(notFoundResponse('No sync is running')));
+    serve(() =>
+      Promise.resolve(notFoundResponse('No details are being fetched'))
+    );
 
     const { result } = renderHook(() => useEnrichmentRun(null));
     await elapse(0);

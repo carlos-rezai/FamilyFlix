@@ -1494,14 +1494,14 @@ describe('App — the season page', () => {
 
 /**
  * `/enrich` is a real route with the real screen behind it: the ⋯ menu's
- * _⟳ Fetch from TMDB_ pushes `/enrich?movie=<id>`, and this is where it lands.
+ * _⟳ Fetch details_ pushes `/enrich?movie=<id>`, and this is where it lands.
  */
 describe('App — the enrichment screen', () => {
   it('renders the enrichment screen at /enrich', async () => {
     renderApp('/enrich?movie=m1');
 
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'Sync with TMDB' })
+      await screen.findByRole('heading', { level: 1, name: 'Fetch details' })
     ).toBeDefined();
     expect(pathname()).toBe('/enrich');
   });

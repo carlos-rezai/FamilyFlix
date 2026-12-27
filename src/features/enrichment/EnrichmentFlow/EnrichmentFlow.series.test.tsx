@@ -33,25 +33,27 @@ import {
  * 38 — Title editing (issue #305): fetch a series from TMDB.
  *
  * The **Enrichment flow** opened from a series' ⋯ menu,
- * `/enrich?series=<id>`, is a `single` **Sync** over that one series: the
- * scope card reads _Just this series_ and names the show, Start posts its
- * `seriesId`, and _Back_ and the review's Finish land on the series page by
- * the **Back rule**. It re-attaches only to a `single` run carrying that
+ * `/enrich?series=<id>`, is a `single` **Fetch details** over that one series:
+ * the scope card reads _Just this series_ and names the show, Start posts its
+ * `seriesId`, and _Back_ and the review's Finish land on the series page by the
+ * **Back rule**. It re-attaches only to a `single` run carrying that
  * `seriesId`; another title's run in review is the **Waiting run**, named by
  * the **Let-go line** and let go by Start, and Start's `409` over another
- * title's running Sync raises the **Busy notice** — the film's rules, read for
- * a series. The seam is `fetch` and the router: what the maintainer sees.
+ * title's running Fetch details raises the **Busy notice** — the film's rules,
+ * read for a series. The seam is `fetch` and the router: what the maintainer
+ * sees.
  */
 
 const SHOW = 's1';
 const TITLE = 'The Hollow Coast';
 
-const LIBRARY_LINE = 'Starting lets go of the library sync waiting for review.';
+const PICK_LINE =
+  "Starting lets go of the picked titles' details waiting for review.";
 const OTHER_FILM_LINE =
-  "Starting lets go of another movie's sync waiting for review.";
+  "Starting lets go of another movie's details waiting for review.";
 const OTHER_SHOW_LINE =
-  "Starting lets go of another series' sync waiting for review.";
-const BUSY = 'A sync is already running.';
+  "Starting lets go of another series' details waiting for review.";
+const BUSY = 'Details are already being fetched.';
 
 type FetchFn = (
   input: RequestInfo | URL,
@@ -61,10 +63,6 @@ type FetchFn = (
 let fetchMock: ReturnType<typeof vi.fn<FetchFn>>;
 
 const SUMMARY: EnrichmentSummary = {
-  total: 30,
-  complete: 18,
-  gaps: 12,
-  lastSyncedAt: null,
   keySet: true,
   online: true,
   libraryFolders: [],
@@ -79,17 +77,17 @@ const DECISION: Decision = {
   query: 'Sundial',
 };
 
-const LIBRARY_REVIEW = makeEnrichmentRun({
+const PICK_REVIEW = makeEnrichmentRun({
   id: 'library',
   phase: 'review',
-  scope: 'all',
+  scope: 'picked',
   total: 30,
   done: 30,
   decisions: [DECISION],
 });
-const LIBRARY_RUNNING = makeEnrichmentRun({
+const PICK_RUNNING = makeEnrichmentRun({
   id: 'library',
-  scope: 'all',
+  scope: 'picked',
   total: 30,
   done: 4,
   currentItem: 'Kettle Bay',
@@ -178,7 +176,7 @@ function serve({
     if (p === '/api/enrichment/current' && method(init) === 'GET') {
       return Promise.resolve(
         current === null
-          ? notFoundResponse('No sync is running')
+          ? notFoundResponse('No details are being fetched')
           : okResponse(current)
       );
     }
@@ -347,7 +345,7 @@ describe('EnrichmentFlow — the series’ own run', () => {
     renderFlow();
 
     expect(
-      await screen.findByRole('button', { name: 'Sync again' })
+      await screen.findByRole('button', { name: 'Fetch again' })
     ).toBeDefined();
     expect(screen.getByText('Sundial')).toBeDefined();
     expect(
@@ -358,7 +356,7 @@ describe('EnrichmentFlow — the series’ own run', () => {
 
 describe('EnrichmentFlow — over a run that is not the series’', () => {
   it.each([
-    ['a library run', LIBRARY_REVIEW, LIBRARY_LINE],
+    ['a Pick’s run', PICK_REVIEW, PICK_LINE],
     ['a film’s run', OTHER_FILM_REVIEW, OTHER_FILM_LINE],
     [
       'a film’s run whose id spells the series’',
@@ -377,7 +375,7 @@ describe('EnrichmentFlow — over a run that is not the series’', () => {
         screen.getByRole('button', { name: 'Fetch details' })
       ).toBeDefined();
       expect(screen.getByText('Just this series')).toBeDefined();
-      expect(screen.queryByRole('button', { name: 'Sync again' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Fetch again' })).toBeNull();
     }
   );
 
@@ -393,8 +391,8 @@ describe('EnrichmentFlow — over a run that is not the series’', () => {
     expect(screen.queryByText(OTHER_SHOW_LINE)).toBeNull();
   });
 
-  it('raises the Busy notice over another title’s running Sync, the setup kept', async () => {
-    serve({ held: LIBRARY_RUNNING, answer: 'busy' });
+  it('raises the Busy notice over another title’s running Fetch details, the setup kept', async () => {
+    serve({ held: PICK_RUNNING, answer: 'busy' });
     renderFlow();
     await seriesSetup();
 

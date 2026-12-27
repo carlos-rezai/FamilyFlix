@@ -9,7 +9,6 @@ import {
   layoutLine,
   letGoLine,
   singleScopeLabel,
-  scopeDescription,
   writtenSummary,
 } from './enrichmentView';
 import type { Decision, EnrichmentRun, EnrichmentSummary } from '@/types';
@@ -25,7 +24,7 @@ import { makeEnrichmentRun } from '@/test-support/makeEnrichmentRun/makeEnrichme
  * place elapsed, percent and the ETA are worked out — the way the prototype's
  * container works them out (`FamilyFlix.dc.html`, `enrichModel`).
  *
- * Copy is the prototype's verbatim: "Fetching from TMDB…"; "N of M looked up"
+ * Copy is the prototype's verbatim: "Fetching details…"; "N of M looked up"
  * with `toLocaleString()`'s separators; "Elapsed m:ss"; and "About m:ss left"
  * once more than two are done — the pace so far over what is left — and not
  * before, nor once nothing is left. The bar is determinate: the count is
@@ -41,7 +40,7 @@ function running(done: number, total: number): EnrichmentRun {
   return {
     id: 'run-1',
     phase: 'running',
-    scope: 'all',
+    scope: 'picked',
     startedAt: STARTED,
     total,
     done,
@@ -56,7 +55,7 @@ function running(done: number, total: number): EnrichmentRun {
 describe('enrichmentView — the headline and the stat line', () => {
   it('says it is fetching from TMDB', () => {
     expect(enrichmentView(running(3, 30), secondsIn(1)).headline).toBe(
-      'Fetching from TMDB…'
+      'Fetching details…'
     );
   });
 
@@ -140,29 +139,21 @@ describe('enrichmentView — the ETA', () => {
  * The estimate beside Start, from the summary and the scope chosen — the
  * prototype's `estimateLabel`, three faces: offline first, _Waiting for a
  * connection_; then with no key, _A key is needed before this can run_; and
- * otherwise `About {⌈n × 0.4⌉}s for N titles`, where N is the scope's count —
- * the titles with a **Sync gap** for _Only what's missing_ (issue #356; once
- * the titles without **Full details**), every title for _Everything_, one for
- * _Just this movie_.
+ * otherwise `About {⌈n × 0.4⌉}s for N titles`, where N is the **Pick**'s
+ * count, or one for _Just this movie_.
  */
 
 const READY: EnrichmentSummary = {
-  total: 30,
-  complete: 18,
-  gaps: 15,
-  lastSyncedAt: null,
   keySet: true,
   online: true,
   libraryFolders: [],
 };
 
 describe('enrichmentEstimate — ready to run', () => {
-  it('estimates Everything over every title', () => {
-    expect(enrichmentEstimate(READY, 'all')).toBe('About 12s for 30 titles');
-  });
-
-  it('estimates Only what’s missing over the titles with a Sync gap', () => {
-    expect(enrichmentEstimate(READY, 'missing')).toBe('About 6s for 15 titles');
+  it('estimates a Pick over its titles', () => {
+    expect(enrichmentEstimate(READY, 'picked', 30)).toBe(
+      'About 12s for 30 titles'
+    );
   });
 
   it('estimates Just this movie as one title, in the singular', () => {
@@ -172,46 +163,25 @@ describe('enrichmentEstimate — ready to run', () => {
 
 describe('enrichmentEstimate — not ready', () => {
   it('waits for a connection when TMDB did not answer', () => {
-    expect(enrichmentEstimate({ ...READY, online: false }, 'all')).toBe(
+    expect(enrichmentEstimate({ ...READY, online: false }, 'picked', 30)).toBe(
       'Waiting for a connection'
     );
   });
 
   it('asks for a key when none is set', () => {
-    expect(enrichmentEstimate({ ...READY, keySet: false }, 'all')).toBe(
+    expect(enrichmentEstimate({ ...READY, keySet: false }, 'picked', 30)).toBe(
       'A key is needed before this can run'
     );
   });
 
   it('waits for a connection first when there is neither', () => {
     expect(
-      enrichmentEstimate({ ...READY, online: false, keySet: false }, 'missing')
+      enrichmentEstimate(
+        { ...READY, online: false, keySet: false },
+        'picked',
+        30
+      )
     ).toBe('Waiting for a connection');
-  });
-});
-
-describe('scopeDescription — the library scope cards’ lines', () => {
-  it('counts the titles with a Sync gap for Only what’s missing — the titles the run will sync', () => {
-    expect(scopeDescription(READY, 'missing')).toBe(
-      '15 titles have no synopsis or artwork'
-    );
-  });
-
-  it('counts every title for Everything', () => {
-    expect(scopeDescription(READY, 'all')).toBe(
-      '30 titles, re-checking ones already filled in'
-    );
-  });
-
-  it('reads an empty library as none of either', () => {
-    const empty = { ...READY, total: 0, complete: 0, gaps: 0 };
-
-    expect(scopeDescription(empty, 'missing')).toBe(
-      '0 titles have no synopsis or artwork'
-    );
-    expect(scopeDescription(empty, 'all')).toBe(
-      '0 titles, re-checking ones already filled in'
-    );
   });
 });
 
@@ -259,8 +229,8 @@ describe('writtenSummary — All done’s line', () => {
 
 /**
  * 33 — Single-title Sync (issue #286): the **let-go line**. The **Waiting
- * run** a film's setup would let go of on Start, worded by whose it is — the
- * library's (`missing` / `all`) or another film's (`single`) — and nothing at
+ * run** a film's setup would let go of on Start, worded by whose it is — a
+ * **Pick**'s (`picked`) or another film's (`single`) — and nothing at
  * all while there is no Waiting run or it has no Decisions left.
  */
 describe('letGoLine', () => {
@@ -273,22 +243,19 @@ describe('letGoLine', () => {
     query: 'Sundial',
   };
 
-  it.each(['missing', 'all'] as const)(
-    'names the library sync for a %s run with Decisions',
-    (scope) => {
-      const waiting = makeEnrichmentRun({
-        phase: 'review',
-        scope,
-        decisions: [DECISION],
-      });
+  it('names the picked titles’ details for a Pick’s run with Decisions', () => {
+    const waiting = makeEnrichmentRun({
+      phase: 'review',
+      scope: 'picked',
+      decisions: [DECISION],
+    });
 
-      expect(letGoLine(waiting)).toBe(
-        'Starting lets go of the library sync waiting for review.'
-      );
-    }
-  );
+    expect(letGoLine(waiting)).toBe(
+      "Starting lets go of the picked titles' details waiting for review."
+    );
+  });
 
-  it("names another movie's sync for a single run with Decisions", () => {
+  it("names another movie's details for a single run with Decisions", () => {
     const waiting = makeEnrichmentRun({
       phase: 'review',
       scope: 'single',
@@ -297,7 +264,7 @@ describe('letGoLine', () => {
     });
 
     expect(letGoLine(waiting)).toBe(
-      "Starting lets go of another movie's sync waiting for review."
+      "Starting lets go of another movie's details waiting for review."
     );
   });
 
@@ -326,7 +293,7 @@ describe('letGoLine — another title’s sync', () => {
     query: 'Sundial',
   };
 
-  it('names another series’ sync for a single series run with Decisions', () => {
+  it('names another series’ details for a single series run with Decisions', () => {
     const waiting = makeEnrichmentRun({
       phase: 'review',
       scope: 'single',
@@ -335,11 +302,11 @@ describe('letGoLine — another title’s sync', () => {
     });
 
     expect(letGoLine(waiting)).toBe(
-      "Starting lets go of another series' sync waiting for review."
+      "Starting lets go of another series' details waiting for review."
     );
   });
 
-  it('still names another movie’s sync for a single film run', () => {
+  it('still names another movie’s details for a single film run', () => {
     const waiting = makeEnrichmentRun({
       phase: 'review',
       scope: 'single',
@@ -348,7 +315,7 @@ describe('letGoLine — another title’s sync', () => {
     });
 
     expect(letGoLine(waiting)).toBe(
-      "Starting lets go of another movie's sync waiting for review."
+      "Starting lets go of another movie's details waiting for review."
     );
   });
 });
@@ -374,14 +341,14 @@ describe('finishLabel — review’s Finish', () => {
     );
   });
 
-  it('is Done for a library Sync', () => {
+  it('is Done for a Pick’s run', () => {
     expect(finishLabel(null)).toBe('Done');
   });
 });
 
-// 85, Library tree, Phase 5 (issue #798): a one-title Sync opened from
+// 85, Library tree, Phase 5 (issue #798): a one-title Fetch details opened from
 // Manage library (`from: 'manage'`) returns to the tree, not to the title.
-describe('finishLabel — a Sync opened from Manage library', () => {
+describe('finishLabel — a Fetch details opened from Manage library', () => {
   it('reads Back to Manage library for a movie', () => {
     expect(finishLabel({ kind: 'movie', id: 'm1' }, 'manage')).toBe(
       'Back to Manage library'
@@ -402,8 +369,8 @@ describe('finishLabel — a Sync opened from Manage library', () => {
 });
 
 // 42 — Review at scale refactor (issue #366): the Kind filter graduated to
-// `utils/kindFilter`; the Sync review keeps its own words and order.
-describe('the Sync review’s Kind filter — its words and order', () => {
+// `utils/kindFilter`; the Fetch details review keeps its own words and order.
+describe('the Fetch details review’s Kind filter — its words and order', () => {
   it('words each kind as the prototype does, in the glossary’s order', () => {
     const decisions = [...DECISION_KINDS].reverse().map((kind) => ({ kind }));
 

@@ -5,7 +5,7 @@ import type { EnrichmentRun } from '@/types';
  * that test cares about.
  *
  * The default is the **Current enrichment run** as `POST /api/enrichment`
- * first answers it: a library-wide run over _Only what's missing_ that has
+ * first answers it: a run over a **Pick** that has
  * just started, nothing looked up, nothing to decide, nothing written into the
  * root. A test about the running card or the **Review step** passes the phase
  * and the counts at its call site.
@@ -16,7 +16,7 @@ export function makeEnrichmentRun(
   return {
     id: 'run-1',
     phase: 'running',
-    scope: 'missing',
+    scope: 'picked',
     startedAt: '2026-09-27T10:00:00.000Z',
     total: 0,
     done: 0,

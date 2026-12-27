@@ -13,8 +13,8 @@ import {
 } from '@/test-support/fakeResponse/fakeResponse';
 
 /**
- * 69, Silent waits, Phase 2 (issue #654): the Sync review's other row presses
- * on the **Loader timing**.
+ * 69, Silent waits, Phase 2 (issue #654): the Fetch details review's other row
+ * presses on the **Loader timing**.
  *
  * _Apply choices_ (`apply`), _Skip_ and _Keep all mine_ (both `dismiss`) and
  * _Search_ (`search`) each run inside the hook's keyed timing, as the pick

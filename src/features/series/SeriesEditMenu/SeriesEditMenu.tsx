@@ -18,8 +18,8 @@ export interface SeriesEditMenuProps {
 /**
  * The series page's ⋯ menu, `EditMenu`'s twin in the hero's corner. It holds
  * _✎ Edit details_, pushing `/edit?series=<id>` — the **Series edit job** —
- * then _⟳ Fetch from TMDB_, pushing `/enrich?series=<id>` — the single-title
- * **Sync** — then the **Danger row**, _🗑 Delete series_, which opens the
+ * then _⟳ Fetch details_, pushing `/enrich?series=<id>` — over this series
+ * alone — then the **Danger row**, _🗑 Delete series_, which opens the
  * Delete dialog: this menu owns the row, so it owns the dialog's open state.
  * Opening, closing and focus return are `mol.Menu`'s, and the corner and its
  * ⋯ are `CornerMenu`'s.
@@ -45,7 +45,7 @@ export function SeriesEditMenu({
           glyph="⟳"
           onSelect={() => navigate(enrichPath({ series: seriesId }))}
         >
-          Fetch from TMDB
+          Fetch details
         </MenuItem>
         <MenuItem glyph="🗑" danger onSelect={() => setDeleteOpen(true)}>
           Delete series

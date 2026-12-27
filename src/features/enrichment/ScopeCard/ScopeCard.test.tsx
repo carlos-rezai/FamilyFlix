@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { ThemeProvider } from 'styled-components';
 
@@ -20,10 +20,10 @@ import { ScopeCard, type ScopeCardProps } from './ScopeCard';
 function renderCard(props: Partial<ScopeCardProps> = {}) {
   return render(
     <ThemeProvider theme={theme}>
-      <div role="radiogroup" aria-label="What to sync">
+      <div role="radiogroup" aria-label="What to fetch">
         <ScopeCard
-          label="Everything"
-          description="30 titles, re-checking ones already filled in"
+          label="Pick titles"
+          description="30 titles picked from your library"
           selected={false}
           {...props}
         />
@@ -32,7 +32,7 @@ function renderCard(props: Partial<ScopeCardProps> = {}) {
   );
 }
 
-const radio = () => screen.getByRole('radio', { name: /Everything/ });
+const radio = () => screen.getByRole('radio', { name: /Pick titles/ });
 const style = (element: Element, property: string) =>
   normCss(resolvedStyle(element)[property] ?? '');
 const dot = () => {
@@ -48,7 +48,7 @@ describe('ScopeCard — what it is', () => {
     expect(radio().tagName).toBe('BUTTON');
     expect(radio().getAttribute('type')).toBe('button');
     expect(
-      screen.getByText('30 titles, re-checking ones already filled in')
+      screen.getByText('30 titles picked from your library')
     ).toBeDefined();
   });
 
@@ -62,17 +62,8 @@ describe('ScopeCard — what it is', () => {
     expect(radio().getAttribute('aria-checked')).toBe('false');
   });
 
-  it('calls onSelect on press', () => {
-    const onSelect = vi.fn();
-    renderCard({ onSelect });
-
-    fireEvent.click(radio());
-
-    expect(onSelect).toHaveBeenCalledTimes(1);
-  });
-
-  it('presses harmlessly with nothing to choose', () => {
-    renderCard({ selected: true, onSelect: undefined });
+  it('presses harmlessly: there is nothing else to choose', () => {
+    renderCard({ selected: true });
 
     expect(() => fireEvent.click(radio())).not.toThrow();
   });
@@ -126,12 +117,18 @@ describe('ScopeCard — the dot, the label, the line', () => {
   it('sets the label at 15px and indents the line 28px', () => {
     renderCard();
 
-    expect(style(screen.getByText('Everything'), 'font-size')).toBe('15px');
+    expect(style(screen.getByText('Pick titles'), 'font-size')).toBe('15px');
     expect(
-      style(
-        screen.getByText('30 titles, re-checking ones already filled in'),
-        'margin'
-      )
+      style(screen.getByText('30 titles picked from your library'), 'margin')
     ).toBe('6px 0 0 28px');
+  });
+
+  it('wears the focus ring from the keyboard', () => {
+    renderCard({ selected: true });
+
+    const focused = resolvedStyle(radio(), { focusVisible: true });
+    expect(focused['box-shadow']).toBe(
+      normCss(`0 0 0 3px ${theme.colors.focusRing}`)
+    );
   });
 });

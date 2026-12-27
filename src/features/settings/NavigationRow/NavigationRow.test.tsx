@@ -18,11 +18,9 @@ import { withoutComments } from '@/test-support/shippingSources/shippingSources'
 /**
  * 26 — Codecs page, Phase 3: "the navigation-row graduation" (issue #246).
  *
- * The Network group's _Sync metadata & posters_ row and the Playback group's
- * **Codecs row**, written twice, extracted once (log 26 Q14): one button whose
- * tile holds a glyph, then a label, a line under it, and a chevron. Pressed,
- * it pushes its destination. It stays in `features/settings/`, because both
- * callers are Settings groups.
+ * The Playback group's **Codecs row**, on its own (log 26 Q14): one button
+ * whose tile holds a glyph, then a label, a line under it, and a chevron.
+ * Pressed, it pushes its destination.
  */
 
 function renderRow(props: Partial<NavigationRowProps> = {}) {
@@ -142,17 +140,16 @@ describe('NavigationRow', () => {
   });
 });
 
-describe('NavigationRow — the two rows it replaced', () => {
+describe('NavigationRow — the row it replaced', () => {
   const read = (path: string) => withoutComments(readFileSync(path, 'utf8'));
 
-  // Each section declares its own `…Row` — a placement, not a copy — so the
+  // The section declares its own `…Row` (a placement, not a copy), so the
   // guard is on the five inner parts, and on the row being an extension.
-  it.each([
-    ['NetworkSection', /\bSync(Tile|Text|Label|Desc|Chevron)\b/],
-    ['PlaybackSection', /\bCodecs(Tile|Text|Label|Desc|Chevron)\b/],
-  ])('%s draws through it, keeping no copy of its styles', (name, copy) => {
-    const section = read(`src/features/settings/${name}/${name}.tsx`);
-    const styles = read(`src/features/settings/${name}/${name}.styles.ts`);
+  it('PlaybackSection draws through it, keeping no copy of its styles', () => {
+    const copy = /\bCodecs(Tile|Text|Label|Desc|Chevron)\b/;
+    const folder = 'src/features/settings/PlaybackSection/PlaybackSection';
+    const section = read(`${folder}.tsx`);
+    const styles = read(`${folder}.styles.ts`);
 
     expect(styles).toMatch(/\bstyled\(NavigationRow\)/);
     expect(styles).not.toMatch(/\bstyled\.button\b/);

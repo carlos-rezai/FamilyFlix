@@ -4,9 +4,9 @@
 // shape for the household's relaxed names.
 //
 // A title held from a yearless folder, `Heat/`, has that folder's own name in
-// its `Folder` cell and a blank `Year` until a **Sync** fills it. A show held
-// from `Death Note/Season 1/` has path cells naming `Death Note/Season 1/...`,
-// as its **Layout read** of disk finds them.
+// its `Folder` cell and a blank `Year` until a **Fetch details** fills it. A
+// show held from `Death Note/Season 1/` has path cells naming `Death
+// Note/Season 1/...`, as its **Layout read** of disk finds them.
 //
 // Real in-memory SQLite, a real temporary Library folder, the sheet read back
 // through the **Sheet reader**; only `setTimeout` is faked.
@@ -105,7 +105,7 @@ describe('createLibrarySheet: a yearless Title folder', () => {
     expect(text).not.toContain('Heat ()');
   });
 
-  it('leaves its Year blank until a Sync fills it', async () => {
+  it('leaves its Year blank until a Fetch details fills it', async () => {
     const { rows } = await written();
 
     expect(rows.find((row) => row.type === 'Movie')).toMatchObject({

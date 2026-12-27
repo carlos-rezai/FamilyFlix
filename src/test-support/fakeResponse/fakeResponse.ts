@@ -70,15 +70,15 @@ export function notFoundResponse(error = 'Movie not found'): Response {
 
 /**
  * A 409 carrying the server's own sentence — what a route answers when the
- * thing asked for is already going: a Sync, an import, a Folder scan.
+ * thing asked for is already going: a **Fetch details**, a sync, an import.
  *
  * `notFoundResponse`'s precedent: the sentence is the one axis that varies,
  * each route sending its own. The default is the enrichment route's, the
- * newest caller, so a Sync's suite with nothing to say about the body says
+ * newest caller, so its suites with nothing to say about the body says
  * nothing.
  */
 export function conflictResponse(
-  error = 'A sync is already running'
+  error = 'Details are already being fetched'
 ): Response {
   return {
     ok: false,

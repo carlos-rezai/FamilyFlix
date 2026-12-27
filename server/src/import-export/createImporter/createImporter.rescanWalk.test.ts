@@ -8,7 +8,7 @@
 // `Death Note/Season 1/`. Then, in order:
 //
 // - _Scan all folders_ imports both, each with a null year;
-// - a **Sync** through `fakeTmdb` fills both years, renames no folder and
+// - a **Fetch details** through `fakeTmdb` fills both years, renames no folder and
 //   writes the show's Season poster into `Death Note/Season 1/Images/`,
 //   making no `Season 01/`;
 // - an **Export** lays out `Heat/` and `Death Note/Season 1/`;
@@ -68,6 +68,7 @@ import {
 } from '../../test-support/freshStorage/freshStorage';
 import { idleFrameFill } from '../../test-support/idleFrameFill/idleFrameFill';
 import { LIBRARY_FIXTURE } from '../../test-support/libraryFixture/libraryFixture';
+import { everyTitle } from '../../test-support/everyTitle/everyTitle';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
 import { ENRICH_FIELDS, type ImportRun } from '@/types';
 
@@ -206,10 +207,11 @@ async function scanAll(box: Sandbox): Promise<ImportRun> {
   return run;
 }
 
-/** A library Sync of every field, to its review. */
-async function sync(box: Sandbox): Promise<void> {
+/** A Pick's run of every field, to its review. */
+async function fetchEverything(box: Sandbox): Promise<void> {
   const started = await box.enrichment.start({
-    scope: 'all',
+    scope: 'picked',
+    ...everyTitle(box.storage),
     fields: [...ENRICH_FIELDS],
   });
   expect(started).toMatchObject({ kind: 'started' });
@@ -280,12 +282,12 @@ describe('createImporter: log 64 walked, Heat/ and Death Note/Season 1/ dropped 
     expect(detail?.seasons.map((season) => season.number)).toEqual([1]);
   });
 
-  it('has the Sync fill both years and rename no folder', async () => {
+  it('has the Fetch details fill both years and rename no folder', async () => {
     const box = sandbox();
     await scanAll(box);
     const before = foldersIn(box.root);
 
-    await sync(box);
+    await fetchEverything(box);
 
     expect(held(box.storage)).toMatchObject({
       movies: expect.arrayContaining([{ title: 'Heat', year: HEAT.year }]),
@@ -305,11 +307,11 @@ describe('createImporter: log 64 walked, Heat/ and Death Note/Season 1/ dropped 
     ]);
   });
 
-  it('has the Sync write the Season poster into Death Note/Season 1/Images', async () => {
+  it('has the Fetch details write the Season poster into Death Note/Season 1/Images', async () => {
     const box = sandbox();
     await scanAll(box);
 
-    await sync(box);
+    await fetchEverything(box);
 
     const poster = join(
       box.root,
@@ -325,7 +327,7 @@ describe('createImporter: log 64 walked, Heat/ and Death Note/Season 1/ dropped 
   it('lays the Export out as Heat/ and Death Note/Season 1/', async () => {
     const box = sandbox();
     await scanAll(box);
-    await sync(box);
+    await fetchEverything(box);
 
     const exported = await exportLibrary(box);
 
@@ -345,7 +347,7 @@ describe('createImporter: log 64 walked, Heat/ and Death Note/Season 1/ dropped 
   it('raises no new warning on a second scan', async () => {
     const box = sandbox();
     await scanAll(box);
-    await sync(box);
+    await fetchEverything(box);
 
     const second = await scanAll(box);
     expect(second.problems).toEqual([]);

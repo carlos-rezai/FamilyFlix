@@ -28,13 +28,12 @@ import {
  * 26 — Codecs page, Phase 2: "the Settings card" (issue #245).
  *
  * In the Playback card, the _Codecs_ title, its lede and the **Codec report**
- * give way to one **Codecs row**, drawn through `NavigationRow` as the Network
- * group's _Sync metadata & posters_ row is. This suite proves what the section
- * hands the molecule — the microchip, _Codecs_, the **Codec summary** of
- * `GET /api/playback/capabilities` as its line (blank until the read lands,
- * blank still after a refusal), and `/settings/codecs` — and leaves what every
- * row is (a button, its chevron, its keys) to `NavigationRow.test.tsx`. The
- * language rows stay under it.
+ * give way to one **Codecs row**, drawn through `NavigationRow`. This suite
+ * proves what the section hands the molecule — the microchip, _Codecs_, the
+ * **Codec summary** of `GET /api/playback/capabilities` as its line (blank
+ * until the read lands, blank still after a refusal), and `/settings/codecs` —
+ * and leaves what every row is (a button, its chevron, its keys) to
+ * `NavigationRow.test.tsx`. The language rows stay under it.
  *
  * The round trip — an upload on the **Codecs page**, Back, and the new summary
  * in this row — is the App suite's, because it crosses two screens.

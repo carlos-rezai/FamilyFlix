@@ -18,43 +18,50 @@ import {
   startEnrichmentBody,
 } from './enrichmentBody';
 
-const LIBRARY: StartEnrichment = {
-  scope: 'all',
+const SINGLE: StartEnrichment = {
+  scope: 'single',
+  movieId: 'm1',
+  fields: [...ENRICH_FIELDS],
+};
+
+const PICKED: StartEnrichment = {
+  scope: 'picked',
+  movieIds: ['m1'],
+  seriesIds: ['s1'],
   fields: [...ENRICH_FIELDS],
 };
 
 describe('startEnrichmentBody: what it reads', () => {
-  it('reads a library Sync', () => {
-    expect(startEnrichmentBody(LIBRARY)).toEqual({ ok: true, value: LIBRARY });
+  it('reads a Pick’s run', () => {
+    expect(startEnrichmentBody(PICKED)).toEqual({ ok: true, value: PICKED });
   });
 
-  it('reads a single-title Sync with its movie', () => {
-    const body = { ...LIBRARY, scope: 'single', movieId: 'm1' };
+  it('reads a single-title Fetch details with its movie', () => {
+    expect(startEnrichmentBody(SINGLE)).toEqual({ ok: true, value: SINGLE });
+  });
+
+  // 38 — Title editing (issue #305): a single-title Fetch details may name a
+  // series.
+  it('reads a single-title Fetch details with its series', () => {
+    const { movieId: _movieId, ...rest } = SINGLE;
+    const body = { ...rest, seriesId: 's1' };
 
     expect(startEnrichmentBody(body)).toEqual({ ok: true, value: body });
   });
 
-  // 38 — Title editing (issue #305): a single-title Sync may name a series.
-  it('reads a single-title Sync with its series', () => {
-    const body = { ...LIBRARY, scope: 'single', seriesId: 's1' };
-
-    expect(startEnrichmentBody(body)).toEqual({ ok: true, value: body });
-  });
-
-  it('reads Only what’s missing with no chip on', () => {
-    expect(
-      startEnrichmentBody({ ...LIBRARY, scope: 'missing', fields: [] })
-    ).toEqual({
+  it('reads a run with no chip on', () => {
+    expect(startEnrichmentBody({ ...SINGLE, fields: [] })).toEqual({
       ok: true,
-      value: { ...LIBRARY, scope: 'missing', fields: [] },
+      value: { ...SINGLE, fields: [] },
     });
   });
 
   it('carries nothing the body said beyond the options', () => {
-    const read = startEnrichmentBody({ ...LIBRARY, extra: 1 });
+    const read = startEnrichmentBody({ ...SINGLE, extra: 1 });
 
     expect(read.ok && Object.keys(read.value).sort()).toEqual([
       'fields',
+      'movieId',
       'scope',
     ]);
   });
@@ -64,47 +71,47 @@ describe('startEnrichmentBody: each refusal keeps its sentence', () => {
   it.each([
     ['no body', undefined, 'Body must be an object'],
     ['a null body', null, 'Body must be an object'],
-    ['a string body', 'all', 'Body must be an object'],
-    ['an unknown scope', { ...LIBRARY, scope: 'some' }, 'Unknown scope'],
-    ['no scope', { ...LIBRARY, scope: undefined }, 'Unknown scope'],
+    ['a string body', 'single', 'Body must be an object'],
+    ['an unknown scope', { ...SINGLE, scope: 'some' }, 'Unknown scope'],
+    ['no scope', { ...SINGLE, scope: undefined }, 'Unknown scope'],
     [
-      'a single Sync with no movie',
-      { ...LIBRARY, scope: 'single' },
-      'A single-title Sync names its movie or series',
+      'a single Fetch details with no movie',
+      { ...SINGLE, movieId: undefined },
+      'A single-title Fetch details names its movie or series',
     ],
     [
-      'a single Sync with an empty movie id',
-      { ...LIBRARY, scope: 'single', movieId: '' },
-      'A single-title Sync names its movie or series',
+      'a single Fetch details with an empty movie id',
+      { ...SINGLE, movieId: '' },
+      'A single-title Fetch details names its movie or series',
     ],
     [
-      'a library Sync naming a movie',
-      { ...LIBRARY, movieId: 'm1' },
-      'Only a single-title Sync names a movie',
+      'a Pick’s run naming a movie',
+      { ...PICKED, movieId: 'm1' },
+      'Only a single-title Fetch details names a movie',
     ],
     [
-      'a single Sync with an empty series id',
-      { ...LIBRARY, scope: 'single', seriesId: '' },
-      'A single-title Sync names its movie or series',
+      'a single Fetch details with an empty series id',
+      { ...SINGLE, movieId: undefined, seriesId: '' },
+      'A single-title Fetch details names its movie or series',
     ],
     [
-      'a single Sync naming both a movie and a series',
-      { ...LIBRARY, scope: 'single', movieId: 'm1', seriesId: 's1' },
-      'A single-title Sync names one title',
+      'a single Fetch details naming both a movie and a series',
+      { ...SINGLE, seriesId: 's1' },
+      'A single-title Fetch details names one title',
     ],
     [
-      'a library Sync naming a series',
-      { ...LIBRARY, seriesId: 's1' },
-      'Only a single-title Sync names a series',
+      'a Pick’s run naming a series',
+      { ...PICKED, seriesId: 's1' },
+      'Only a single-title Fetch details names a series',
     ],
     [
       'fields that are not a list',
-      { ...LIBRARY, fields: 'synopsis' },
+      { ...SINGLE, fields: 'synopsis' },
       'Unknown field',
     ],
     [
       'an unknown field',
-      { ...LIBRARY, fields: ['synopsis', 'trailer'] },
+      { ...SINGLE, fields: ['synopsis', 'trailer'] },
       'Unknown field',
     ],
   ])('refuses %s', (_name, body, error) => {
@@ -116,7 +123,7 @@ describe('startEnrichmentBody: each refusal keeps its sentence', () => {
       startEnrichmentBody({ scope: 'single', fields: ['trailer'] })
     ).toEqual({
       ok: false,
-      error: 'A single-title Sync names its movie or series',
+      error: 'A single-title Fetch details names its movie or series',
     });
   });
 });
@@ -126,8 +133,8 @@ describe('startEnrichmentBody: the retired added scope', () => {
   it('is refused as any scope it doesn’t know, whatever its since', () => {
     const since = '2026-10-28T09:00:00.000Z';
 
-    expect(startEnrichmentBody({ ...LIBRARY, scope: 'added', since })).toEqual(
-      startEnrichmentBody({ ...LIBRARY, scope: 'elsewhere' })
+    expect(startEnrichmentBody({ ...SINGLE, scope: 'added', since })).toEqual(
+      startEnrichmentBody({ ...SINGLE, scope: 'elsewhere' })
     );
   });
 });

@@ -11,20 +11,21 @@ import { describe, expect, it } from 'vitest';
 import { ENRICH_FIELDS, type StartEnrichment } from '@/types';
 import { startEnrichmentBody } from './enrichmentBody';
 
-const LIBRARY: StartEnrichment = {
-  scope: 'all',
+const SINGLE: StartEnrichment = {
+  scope: 'single',
+  movieId: 'm1',
   fields: [...ENRICH_FIELDS],
 };
 
 const PICKED = {
-  ...LIBRARY,
+  fields: [...ENRICH_FIELDS],
   scope: 'picked',
   movieIds: ['m1', 'm2'],
   seriesIds: ['s1'],
 };
 
-describe('startEnrichmentBody: a picked Sync', () => {
-  it('reads a picked Sync with its movies and series', () => {
+describe('startEnrichmentBody: a picked Fetch details', () => {
+  it('reads a picked Fetch details with its movies and series', () => {
     expect(startEnrichmentBody(PICKED)).toEqual({ ok: true, value: PICKED });
   });
 
@@ -42,44 +43,39 @@ describe('startEnrichmentBody: a picked Sync', () => {
 
   it.each([
     [
-      'a picked Sync with no lists',
-      { ...LIBRARY, scope: 'picked' },
-      'A picked Sync names its movies and series',
+      'a picked Fetch details with no lists',
+      { scope: 'picked', fields: [...ENRICH_FIELDS] },
+      'A picked Fetch details names its movies and series',
     ],
     [
-      'a picked Sync whose movies are not a list',
+      'a picked Fetch details whose movies are not a list',
       { ...PICKED, movieIds: 'm1' },
-      'A picked Sync names its movies and series',
+      'A picked Fetch details names its movies and series',
     ],
     [
-      'a picked Sync with an empty id',
+      'a picked Fetch details with an empty id',
       { ...PICKED, seriesIds: [''] },
-      'A picked Sync names its movies and series',
+      'A picked Fetch details names its movies and series',
     ],
     [
-      'a picked Sync over nothing',
+      'a picked Fetch details over nothing',
       { ...PICKED, movieIds: [], seriesIds: [] },
-      'A picked Sync names a title',
+      'A picked Fetch details names a title',
     ],
     [
-      'a picked Sync naming one movie',
+      'a picked Fetch details naming one movie',
       { ...PICKED, movieId: 'm1' },
-      'Only a single-title Sync names a movie',
+      'Only a single-title Fetch details names a movie',
     ],
     [
-      'a library Sync naming movies',
-      { ...LIBRARY, movieIds: ['m1'] },
-      'Only a picked Sync names movies',
+      'a single-title Fetch details naming movies',
+      { ...SINGLE, movieIds: ['m1'] },
+      'Only a picked Fetch details names movies',
     ],
     [
-      'a library Sync naming series',
-      { ...LIBRARY, seriesIds: ['s1'] },
-      'Only a picked Sync names series',
-    ],
-    [
-      'a single-title Sync naming movies',
-      { ...LIBRARY, scope: 'single', movieId: 'm1', movieIds: ['m1'] },
-      'Only a picked Sync names movies',
+      'a single-title Fetch details naming series',
+      { ...SINGLE, seriesIds: ['s1'] },
+      'Only a picked Fetch details names series',
     ],
   ])('refuses %s', (_name, body, error) => {
     expect(startEnrichmentBody(body)).toEqual({ ok: false, error });

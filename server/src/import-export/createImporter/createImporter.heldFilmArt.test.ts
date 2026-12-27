@@ -5,9 +5,9 @@
 // A film scanned before its art lay in its **Title folder** is scanned again:
 // its empty **Poster** and **Backdrop** are taken from the folder's read, its
 // **Path cells** filling an empty place first as a new film's do, and copied
-// in as a first scan copies them. Art the film already has (a **Sync**'s or a
-// hand pick) is never replaced, and the fill files no **Problem**: it adds no
-// review row.
+// in as a first scan copies them. Art the film already has (a **Fetch
+// details**' or a hand pick) is never replaced, and the fill files no
+// **Problem**: it adds no review row.
 //
 // Composed as the held series' art suite is: the film fixture copied into a
 // sandboxed Library folder, Die Hard's art taken away for the first scan and
@@ -213,8 +213,8 @@ function stored(box: Sandbox, path: string | null): Buffer {
 }
 
 /**
- * Give held Die Hard art of its own for `piece`, as a Sync or a hand pick
- * would: a file in the Managed media directory, its Stored path recorded.
+ * Give held Die Hard art of its own for `piece`, as a Fetch details or a hand
+ * pick would: a file in the Managed media directory, its Stored path recorded.
  */
 function holdArt(box: Sandbox, piece: Piece): string {
   const path = join('held-art', `${piece}.jpg`);

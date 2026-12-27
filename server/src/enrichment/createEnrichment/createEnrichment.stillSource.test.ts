@@ -2,9 +2,9 @@
 //
 // 44 — Episode stills, Phase 1 (issue #382): the **Still source**.
 //
-// A Sync's TMDB still is written with its source, `'tmdb'`, beside its path —
-// never one without the other. The source is server side only, so this suite
-// reads the column itself: the library is an on-disk database, read back
+// A Fetch details' TMDB still is written with its source, `'tmdb'`, beside its
+// path — never one without the other. The source is server side only, so this
+// suite reads the column itself: the library is an on-disk database, read back
 // through a second connection.
 
 import { join } from 'node:path';
@@ -15,6 +15,7 @@ import { ENRICH_FIELDS } from '@/types';
 import { openDatabase } from '../../db';
 import { createSqliteStorage } from '../../library';
 import { createMedia } from '../../media/createMedia/createMedia';
+import { everyTitle } from '../../test-support/everyTitle/everyTitle';
 import { unfittedArt } from '../../test-support/unfittedArt/unfittedArt';
 import {
   fakeTmdb,
@@ -62,7 +63,7 @@ function stillsOf(
   }
 }
 
-describe('a Sync writes the Still source', () => {
+describe('a Fetch details writes the Still source', () => {
   it('stores a TMDB still with source tmdb', async () => {
     const sandbox = sandboxRoot('familyflix-still-source-');
     const dbPath = join(sandbox, 'library.db');
@@ -108,7 +109,8 @@ describe('a Sync writes the Still source', () => {
     storage.addEpisode(series.id, { season: 1, number: 1, videoPath });
 
     await enrichment.start({
-      scope: 'all',
+      scope: 'picked',
+      ...everyTitle(storage),
       fields: [...ENRICH_FIELDS],
     });
     await reviewed(enrichment);

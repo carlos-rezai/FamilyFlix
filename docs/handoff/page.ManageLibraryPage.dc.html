@@ -81,8 +81,8 @@
               mode="manage"
               preset="{{ preset }}"
               on-edit="{{ onEdit }}"
-              on-sync="{{ onSync }}"
-              on-sync-many="{{ onSyncMany }}"
+              on-fetch-details="{{ onFetchDetails }}"
+              on-fetch-details-many="{{ onFetchDetailsMany }}"
               on-open-folders="{{ onOpenFolders }}"
               hint-size="100%,720px"
             ></dc-import>
@@ -102,7 +102,7 @@
     <script
       type="text/x-dc"
       data-dc-script
-      data-props='{"$preview":{"width":1000,"height":860},"preset":{"editor":"enum","default":"overview","options":["overview","open","search","attention","selecting"],"tsType":"string"},"onBack":{"editor":null,"tsType":"() =&gt; void"},"onEdit":{"editor":null,"tsType":"(title: LibraryTitle) =&gt; void"},"onSync":{"editor":null,"tsType":"(title: LibraryTitle) =&gt; void"},"onSyncMany":{"editor":null,"tsType":"(ids: string[]) =&gt; void"},"onOpenFolders":{"editor":null,"tsType":"() =&gt; void"}}'
+      data-props='{"$preview":{"width":1000,"height":860},"preset":{"editor":"enum","default":"overview","options":["overview","open","search","attention","selecting"],"tsType":"string"},"onBack":{"editor":null,"tsType":"() =&gt; void"},"onEdit":{"editor":null,"tsType":"(title: LibraryTitle) =&gt; void"},"onFetchDetails":{"editor":null,"tsType":"(title: LibraryTitle) =&gt; void"},"onFetchDetailsMany":{"editor":null,"tsType":"(ids: string[]) =&gt; void"},"onOpenFolders":{"editor":null,"tsType":"() =&gt; void"}}'
     >
       class Component extends DCLogic {
         state = { showTop: false };
@@ -115,7 +115,7 @@
         renderVals(){
           const on = this.state.showTop;
           return {
-            preset: this.props.preset ?? 'overview', onBack: this.props.onBack, onEdit: this.props.onEdit, onSync: this.props.onSync, onSyncMany: this.props.onSyncMany, onOpenFolders: this.props.onOpenFolders,
+            preset: this.props.preset ?? 'overview', onBack: this.props.onBack, onEdit: this.props.onEdit, onFetchDetails: this.props.onFetchDetails, onFetchDetailsMany: this.props.onFetchDetailsMany, onOpenFolders: this.props.onOpenFolders,
             scrollRef: this.scrollRef, onScroll: this.onScroll, toTop: this.toTop, showTop: on
           };
         }

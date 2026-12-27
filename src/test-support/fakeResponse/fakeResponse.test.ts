@@ -78,7 +78,7 @@ describe('conflictResponse', () => {
 
   it('defaults to the enrichment route’s sentence', async () => {
     await expect(conflictResponse().json()).resolves.toEqual({
-      error: 'A sync is already running',
+      error: 'Details are already being fetched',
     });
   });
 });

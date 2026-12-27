@@ -2,7 +2,7 @@
 //
 // 30 — Library folders, Phase 4: "the Sync over folders" (issue #271).
 //
-// A **Sync** over a library whose titles came from several **Library
+// A **Fetch details** over a library whose titles came from several **Library
 // folders** (the **Write targets** retired in 58, issue #543):
 //
 // - A title's **Title folder** is its own Library folder joined to its
@@ -23,6 +23,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { ENRICH_FIELDS, type EnrichmentRun } from '@/types';
 import { createSqliteStorage } from '../../library';
 import { createMedia } from '../../media/createMedia/createMedia';
+import { everyTitle } from '../../test-support/everyTitle/everyTitle';
 import { unfittedArt } from '../../test-support/unfittedArt/unfittedArt';
 import {
   closeTracked,
@@ -132,9 +133,13 @@ function world() {
 
 type Enrichment = ReturnType<typeof world>['enrichment'];
 
-async function syncAll(enrichment: Enrichment): Promise<EnrichmentRun> {
+async function fetchEverything(
+  storage: Parameters<typeof everyTitle>[0],
+  enrichment: Enrichment
+): Promise<EnrichmentRun> {
   const started = await enrichment.start({
-    scope: 'all',
+    scope: 'picked',
+    ...everyTitle(storage),
     fields: [...ENRICH_FIELDS],
   });
   expect(started).toMatchObject({ kind: 'started' });
@@ -148,10 +153,10 @@ const posterOf = (paths: Record<Home, string>, film: Film) =>
 
 describe('createEnrichment over Library folders: posters', () => {
   it('lands each poster.jpg in its own Title folder’s Images', async () => {
-    const { enrichment, paths, addAll } = world();
+    const { enrichment, storage, paths, addAll } = world();
     await addAll();
 
-    await syncAll(enrichment);
+    await fetchEverything(storage, enrichment);
 
     for (const film of FILMS.filter((each) => each.home !== 'gone')) {
       expect(readFileSync(posterOf(paths, film), 'utf8')).toBe(
@@ -166,7 +171,7 @@ describe('createEnrichment over Library folders: a folder that is gone', () => {
     const { storage, enrichment, paths, addAll } = world();
     await addAll();
 
-    const run = await syncAll(enrichment);
+    const run = await fetchEverything(storage, enrichment);
 
     expect(texts(run).some((text) => text.includes(paths.gone))).toBe(false);
     expect(existsSync(paths.gone)).toBe(false);

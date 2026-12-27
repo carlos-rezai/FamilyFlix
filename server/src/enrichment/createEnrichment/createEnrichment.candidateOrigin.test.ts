@@ -2,8 +2,8 @@
 //
 // 84, End-to-end tests, Phase 2 (issue #786): a **Decision**'s **Candidate**
 // thumbnails follow the client's **TMDB origin**: `<origin>/t/p/w185`, in a
-// Sync and in a search typed in the review. On TMDB's own origin, which the
-// fake answers, they stay on its image host, as
+// Fetch details and in a search typed in the review. On TMDB's own origin,
+// which the fake answers, they stay on its image host, as
 // `createEnrichment.decisions.test.ts` already proves. Composed as that suite
 // is: a real in-memory library, a real `Media` over a sandbox, and the fake
 // TMDB client, here carrying the origin a real one is built with.
@@ -14,6 +14,7 @@ import { describe, expect, it } from 'vitest';
 import { ENRICH_FIELDS, type Decision, type EnrichmentRun } from '@/types';
 import { createLayoutFill } from '../../import-export/createLayoutFill/createLayoutFill';
 import { createMedia } from '../../media/createMedia/createMedia';
+import { everyTitle } from '../../test-support/everyTitle/everyTitle';
 import {
   fakeTmdb,
   reviewed,
@@ -76,13 +77,20 @@ function world() {
     return storage.addMovie({ title, year, videoPath }).id;
   }
 
-  return { enrichment, addFilm };
+  return { storage, enrichment, addFilm };
 }
 
 type Enrichment = ReturnType<typeof world>['enrichment'];
 
-async function syncEverything(enrichment: Enrichment): Promise<EnrichmentRun> {
-  await enrichment.start({ scope: 'all', fields: [...ENRICH_FIELDS] });
+async function fetchEverything(
+  storage: Parameters<typeof everyTitle>[0],
+  enrichment: Enrichment
+): Promise<EnrichmentRun> {
+  await enrichment.start({
+    scope: 'picked',
+    ...everyTitle(storage),
+    fields: [...ENRICH_FIELDS],
+  });
   return reviewed(enrichment);
 }
 
@@ -98,11 +106,11 @@ function posterUrls(decision: Decision): (string | null)[] {
 }
 
 describe("createEnrichment: a Decision's candidates follow the client's origin", () => {
-  it('carries thumbnails on the origin, under /t/p/w185, after a Sync', async () => {
-    const { enrichment, addFilm } = world();
+  it('carries thumbnails on the origin, under /t/p/w185, after a Fetch details', async () => {
+    const { enrichment, storage, addFilm } = world();
     await addFilm('Harbor Lights', 1963);
 
-    const run = await syncEverything(enrichment);
+    const run = await fetchEverything(storage, enrichment);
 
     expect(posterUrls(decisionFor(run, 'Harbor Lights'))).toEqual([
       `${LOOPBACK}/t/p/w185/poster-101.jpg`,
@@ -111,9 +119,12 @@ describe("createEnrichment: a Decision's candidates follow the client's origin",
   });
 
   it('carries thumbnails on the origin after a search typed in the review', async () => {
-    const { enrichment, addFilm } = world();
+    const { enrichment, storage, addFilm } = world();
     await addFilm('Sundial', null);
-    const { id } = decisionFor(await syncEverything(enrichment), 'Sundial');
+    const { id } = decisionFor(
+      await fetchEverything(storage, enrichment),
+      'Sundial'
+    );
 
     await enrichment.search(id, 'Sundial 2004');
 

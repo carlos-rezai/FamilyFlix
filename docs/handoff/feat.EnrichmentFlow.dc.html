@@ -178,9 +178,8 @@
                 </div>
               </sc-if>
 
-              <!-- scope — a single-title run draws one card alone: Just this movie from a
-                   film's ⋯ menu, Just this series from a series', its line the title. Arriving
-                   from a run (?added=), a third card, Just what was added, chosen (log 54). -->
+              <!-- scope: one card, always chosen. Just this movie from a film's ⋯ menu, Just
+                   this series from a series', its line the title; Pick titles otherwise. -->
               <div>
                 <div
                   style="
@@ -204,6 +203,7 @@
                     <button
                       onClick="{{ sp.onSelect }}"
                       style="{{ sp.cardStyle }}"
+                      style-focus-visible="outline:none;box-shadow:0 0 0 3px var(--color-focus-ring)"
                     >
                       <span
                         style="display: flex; align-items: center; gap: 10px"
@@ -234,9 +234,8 @@
                 </div>
               </div>
 
-              <!-- Pick titles (step 67): the Library tree in pick mode, under the cards. Mounted only
-                   with the scope chosen; its pick is held by the run model, so it survives a
-                   switch of scope and a trip to Manage library. -->
+              <!-- Pick titles (step 67): the Library tree in pick mode, under the card. Its pick is
+                   held by the run model, so it survives a trip to Manage library. -->
               <sc-if
                 value="{{ en.pickScope }}"
                 hint-placeholder-val="{{ false }}"
@@ -606,6 +605,7 @@
                 </div>
               </div>
               <div
+                aria-live="polite"
                 style="
                   font-family: var(--font-sans);
                   font-size: 14px;
@@ -753,7 +753,7 @@
                 </div>
               </div>
 
-              <!-- The Seasons section: a single-series Sync only, above the Decision rows and on
+              <!-- The Seasons section: a single-series Fetch details only, above the Decision rows and on
                    All done too. One Season choice per Season on disk — S02 over its held Season
                    poster, else the gradient — then up to ten TMDB posters beside it, the season's own
                    and then the series' marked Series poster: CandidatePicker's face with no score. A
@@ -935,7 +935,7 @@
               >
                 <!-- The Kind filter, as the Import review's: All N, then ambiguous, missing and
                      conflict with their counts, drawn only with two kinds or more; Skip all beside a
-                     chosen kind. Filtered, never grouped: a Sync raises one Decision per title. -->
+                     chosen kind. Filtered, never grouped: a Fetch details raises one Decision per title. -->
                 <sc-if
                   value="{{ en.hasKindFilter }}"
                   hint-placeholder-val="{{ true }}"

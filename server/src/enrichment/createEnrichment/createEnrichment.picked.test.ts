@@ -1,13 +1,13 @@
 // @vitest-environment node
 //
 // 85, Library tree, Phase 8 (issue #801): the `picked` **Enrichment scope**: a
-// **Sync** over exactly the movies and series a **Pick** names, by their own
-// ids, the films then the series, and nothing else in the library. A Pick
-// naming a title the library does not hold is refused `no-title`, starting
-// nothing, as a single-title Sync's is today. Composed over a real in-memory
-// SQLite library, a real `Media` over a sandbox media root, and a fake TMDB
-// client that knows no title, so every search answers empty: no test here goes
-// online.
+// **Fetch details** over exactly the movies and series a **Pick** names, by
+// their own ids, the films then the series, and nothing else in the library. A
+// Pick naming a title the library does not hold is refused `no-title`, starting
+// nothing, as a single-title Fetch details' is today. Composed over a real
+// in-memory SQLite library, a real `Media` over a sandbox media root, and a
+// fake TMDB client that knows no title, so every search answers empty: no test
+// here goes online.
 
 import { describe, expect, it } from 'vitest';
 
@@ -81,7 +81,7 @@ const filmsSearched = (client: FakeTmdb) =>
 const showsSearched = (client: FakeTmdb) =>
   [...new Set(client.searchTv.mock.calls.map(([, title]) => title))].sort();
 
-describe('createEnrichment: a picked Sync', () => {
+describe('createEnrichment: a picked Fetch details', () => {
   it('starts a run over the picked titles, its total their count', async () => {
     const { enrichment, ids } = world();
 
@@ -125,7 +125,7 @@ describe('createEnrichment: a picked Sync', () => {
     ]);
   });
 
-  it('syncs a Pick of series alone, searching no film', async () => {
+  it('fetches a Pick of series alone, searching no film', async () => {
     const { enrichment, client, ids } = world();
 
     await startPicked(enrichment, {

@@ -311,9 +311,9 @@ describe('DecisionRow — the conflict face, the field diff', () => {
  *
  * `FieldDiff` graduates to `components/` on its second caller and becomes
  * generic: rows of `{ key, label, mine, theirs }`, a `theirsLabel`, and
- * choices keyed by `'mine' | 'theirs'`. The Sync's face is unchanged pixel for
- * pixel: the row labels the theirs side _TMDB_, draws it chosen by default,
- * and maps `'theirs'` back to `'tmdb'` before it reports.
+ * choices keyed by `'mine' | 'theirs'`. The Fetch details' face is unchanged
+ * pixel for pixel: the row labels the theirs side _TMDB_, draws it chosen by
+ * default, and maps `'theirs'` back to `'tmdb'` before it reports.
  */
 describe('DecisionRow — the conflict face over the graduated FieldDiff', () => {
   it('composes the shared molecule, and the feature keeps no copy of it', () => {

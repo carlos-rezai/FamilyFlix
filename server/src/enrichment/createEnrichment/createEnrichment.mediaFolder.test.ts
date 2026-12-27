@@ -2,10 +2,10 @@
 //
 // 41 — Link or copy, Slice 2: "the recorded folder" (issue #341).
 //
-// A **Sync** writes a title's art into its recorded **Media folder** — the one
-// `storage.mediaFolderOf(kind, id)` answers — and never into a folder it reads
-// off the title's video. A film's `poster.jpg` and `backdrop.jpg`, a series'
-// pair, each **Season poster** as `S01-poster.jpg`, and each episode's
+// A **Fetch details** writes a title's art into its recorded **Media folder** —
+// the one `storage.mediaFolderOf(kind, id)` answers — and never into a folder
+// it reads off the title's video. A film's `poster.jpg` and `backdrop.jpg`, a
+// series' pair, each **Season poster** as `S01-poster.jpg`, and each episode's
 // **Still** in `seasonFolder(mediaFolder, n)` all land there.
 //
 // The video is stored in a different managed folder from the recorded one on
@@ -126,7 +126,7 @@ function world() {
   return { storage, root, enrichment, addFilm, addShow };
 }
 
-describe('createEnrichment: a Sync writes into the recorded Media folder', () => {
+describe('createEnrichment: a Fetch details writes into the recorded Media folder', () => {
   it('stores a film’s poster and backdrop in its recorded folder', async () => {
     const { storage, root, enrichment, addFilm } = world();
     const { id } = await addFilm();

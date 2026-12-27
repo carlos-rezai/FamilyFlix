@@ -14,13 +14,13 @@ import { idListBody } from '../idListBody/idListBody';
 export type BodyRead<T> = { ok: true; value: T } | { ok: false; error: string };
 
 /**
- * `POST /api/enrichment`'s body → the **Sync**'s options: a known scope, a
- * movie or series id (exactly one) for `single` and only for `single`, a
- * Pick's `movieIds` and `seriesIds` (one title at least) for `picked` and only
- * for `picked`, and known fields; the retired **Write target** switches an old
- * client still sends are dropped. The refusals are checked in that order, so a
- * body wrong in two ways earns the first sentence. Whether the library holds
- * the movie is the domain's to say.
+ * `POST /api/enrichment`'s body → the **Fetch details**' options: a known
+ * scope, a movie or series id (exactly one) for `single` and only for `single`,
+ * a Pick's `movieIds` and `seriesIds` (one title at least) for `picked` and
+ * only for `picked`, and known fields; the retired **Write target** switches an
+ * old client still sends are dropped. The refusals are checked in that order,
+ * so a body wrong in two ways earns the first sentence. Whether the library
+ * holds the movie is the domain's to say.
  */
 export function startEnrichmentBody(body: unknown): BodyRead<StartEnrichment> {
   if (typeof body !== 'object' || body === null) {
@@ -34,32 +34,41 @@ export function startEnrichmentBody(body: unknown): BodyRead<StartEnrichment> {
   const names = (id: unknown): id is string =>
     typeof id === 'string' && id.length > 0;
   if (scope === 'single' && movieId !== undefined && seriesId !== undefined) {
-    return { ok: false, error: 'A single-title Sync names one title' };
+    return { ok: false, error: 'A single-title Fetch details names one title' };
   }
   if (scope === 'single' && !names(movieId) && !names(seriesId)) {
     return {
       ok: false,
-      error: 'A single-title Sync names its movie or series',
+      error: 'A single-title Fetch details names its movie or series',
     };
   }
   if (scope !== 'single' && movieId !== undefined) {
-    return { ok: false, error: 'Only a single-title Sync names a movie' };
+    return {
+      ok: false,
+      error: 'Only a single-title Fetch details names a movie',
+    };
   }
   if (scope !== 'single' && seriesId !== undefined) {
-    return { ok: false, error: 'Only a single-title Sync names a series' };
+    return {
+      ok: false,
+      error: 'Only a single-title Fetch details names a series',
+    };
   }
   const pick = parseTitlePick(body);
   if (scope === 'picked' && pick === null) {
-    return { ok: false, error: 'A picked Sync names its movies and series' };
+    return {
+      ok: false,
+      error: 'A picked Fetch details names its movies and series',
+    };
   }
   if (scope === 'picked' && pick !== null && pickSize(pick) === 0) {
-    return { ok: false, error: 'A picked Sync names a title' };
+    return { ok: false, error: 'A picked Fetch details names a title' };
   }
   if (scope !== 'picked' && movieIds !== undefined) {
-    return { ok: false, error: 'Only a picked Sync names movies' };
+    return { ok: false, error: 'Only a picked Fetch details names movies' };
   }
   if (scope !== 'picked' && seriesIds !== undefined) {
-    return { ok: false, error: 'Only a picked Sync names series' };
+    return { ok: false, error: 'Only a picked Fetch details names series' };
   }
   if (
     !Array.isArray(fields) ||

@@ -181,8 +181,8 @@ describe('SeriesEditMenu — the Delete dialog', () => {
  * 38 — Title editing, Slice 2: "fetch a series from TMDB" (issue #305).
  *
  * The menu's second item, _⟳ Fetch details_, above the **Danger row** as on
- * the movie page, pushing `/enrich?series=<id>` — a single-title **Sync** over
- * this series alone, which returns to it.
+ * the movie page, pushing `/enrich?series=<id>` — a single-title **Fetch
+ * details** over this series alone, which returns to it.
  */
 describe('SeriesEditMenu — Fetch details', () => {
   const selectFetch = () =>
@@ -204,7 +204,7 @@ describe('SeriesEditMenu — Fetch details', () => {
     );
   });
 
-  it('opens the Sync for this series alone', () => {
+  it('opens the Fetch details for this series alone', () => {
     renderMenu('harbor');
 
     openMenu();

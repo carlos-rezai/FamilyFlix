@@ -11,8 +11,8 @@ import {
  * 23 — Enrichment, Phase 3: "setup's readiness" (issue #206).
  *
  * The `EnrichmentSummary`, read off `GET /api/enrichment`. It lives on this
- * rung because two features call it: the Settings hub's _Sync metadata &
- * posters_ row, and the Enrichment setup. `fetchSettings`' style: what was
+ * rung because two features call it: the **Sync card** and
+ * the Enrichment setup. `fetchSettings`' style: what was
  * asked for, what the caller is handed, and a rejection on any status that is
  * not OK.
  */
@@ -36,10 +36,6 @@ afterEach(() => {
 });
 
 const SUMMARY: EnrichmentSummary = {
-  total: 30,
-  complete: 18,
-  gaps: 12,
-  lastSyncedAt: '2026-09-26T09:30:00.000Z',
   keySet: true,
   online: false,
   libraryFolders: [],

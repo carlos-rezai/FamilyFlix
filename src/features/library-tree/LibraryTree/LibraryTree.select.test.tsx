@@ -30,7 +30,7 @@ import {
  *
  * Once one title is picked the **Bulk bar** (the region _Selection_) is
  * drawn under the tree: _2 titles picked_, _1 movie · 1 series_, _Clear
- * selection_, _Sync with TMDB_, _Clear details_ (disabled when every pick
+ * selection_, _Fetch details_, _Clear details_ (disabled when every pick
  * has _No details_) and _Delete…_. Its _Clear details_ opens _Clear details
  * of 2 titles?_, posting the Pick to `POST /api/library-tree/clear-details`;
  * its _Delete…_ opens _Delete 2 titles?_, posting the Pick to
@@ -59,7 +59,7 @@ const COCO = makeLibraryMovie({
 const HEAT = makeLibraryMovie({
   id: 'm1',
   title: 'Heat',
-  details: 'synced',
+  details: 'matched',
   libraryFolderId: 'f1',
 });
 
@@ -375,12 +375,12 @@ describe('LibraryTree — the Bulk bar', () => {
     expect(within(region).getByText('1 movie · 1 series')).toBeDefined();
   });
 
-  it('holds Clear selection, Sync with TMDB, Clear details and Delete…', async () => {
+  it('holds Clear selection, Fetch details, Clear details and Delete…', async () => {
     await pickedHeats();
 
     for (const name of [
       'Clear selection',
-      'Sync with TMDB',
+      'Fetch details',
       'Clear details',
       'Delete…',
     ]) {
@@ -438,7 +438,7 @@ describe('LibraryTree — the bulk Clear dialog', () => {
     const dialog = clearDialog() as HTMLElement;
     expect(dialog).not.toBeNull();
     for (const line of [
-      'They stay in your library under their titles, with no details, until you edit them or sync them with TMDB.',
+      'They stay in your library under their titles, with no details, until you edit them or fetch their details.',
       'Their titles and files',
       'Watch history, rating and heart',
     ]) {

@@ -51,10 +51,6 @@ type FetchFn = (
 let fetchMock: ReturnType<typeof vi.fn<FetchFn>>;
 
 const SUMMARY: EnrichmentSummary = {
-  total: 1,
-  complete: 0,
-  gaps: 1,
-  lastSyncedAt: null,
   keySet: true,
   online: true,
   libraryFolders: [],
@@ -109,7 +105,7 @@ function serve() {
                 currentItem: null,
               })
             )
-          : notFoundResponse('No sync is running')
+          : notFoundResponse('No details are being fetched')
       );
     }
     if (p === '/api/enrichment' && method(init) === 'GET') {
@@ -175,11 +171,11 @@ async function reachReview() {
 }
 
 describe('EnrichmentFlow — setup for one movie', () => {
-  it('heads the screen Sync with TMDB', () => {
+  it('heads the screen Fetch details', () => {
     renderFlow();
 
     expect(
-      screen.getByRole('heading', { level: 1, name: 'Sync with TMDB' })
+      screen.getByRole('heading', { level: 1, name: 'Fetch details' })
     ).toBeDefined();
   });
 
@@ -209,7 +205,7 @@ describe('EnrichmentFlow — setup for one movie', () => {
   });
 });
 
-describe('EnrichmentFlow — the single-title Sync', () => {
+describe('EnrichmentFlow — the single-title Fetch details', () => {
   it('starts a single-scope run for this movie', async () => {
     renderFlow();
 

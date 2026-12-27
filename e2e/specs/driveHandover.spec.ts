@@ -131,8 +131,8 @@ const currentTime = (window: Page): Promise<number> =>
     .evaluate((video: HTMLVideoElement) => video.currentTime);
 
 /**
- * The drive Synced on the maintainer's PC, imported on the parents', taken
- * back, topped up with Heat and Synced again: it lies at the maintainer's path,
+ * The drive synced on the maintainer's PC, imported on the parents', taken
+ * back, topped up with Heat and synced again: it lies at the maintainer's path,
  * both apps closed. Answers the parents' PC's environment, to launch it again.
  */
 async function toppedUpDrive(
@@ -173,11 +173,11 @@ async function toppedUpDrive(
 }
 
 /**
- * The **Drive handover**: a drive Synced on the maintainer's PC, which is
- * closed the moment the Sync is done, opened on a second PC with a library of
+ * The **Drive handover**: a drive synced on the maintainer's PC, which is
+ * closed the moment the sync is done, opened on a second PC with a library of
  * its own, under another path and with TMDB out of reach.
  */
-test('a Synced drive gives a PC with no internet every title and picture', async ({
+test('a synced drive gives a PC with no internet every title and picture', async ({
   launch,
   quit,
   sandbox,
@@ -260,7 +260,7 @@ test('a Synced drive gives a PC with no internet every title and picture', async
 });
 
 /**
- * The drive taken back, a film added and Synced, and handed over again: the
+ * The drive taken back, a film added and synced, and handed over again: the
  * parents' _Sync library_ brings in that film alone, its poster with it.
  */
 test('a drive topped up later brings only the new film', async ({
@@ -336,7 +336,7 @@ test('two movie folders import from either sheet, nothing asked and nothing twic
 });
 
 /**
- * The drive topped up and Synced while it was away, and a film hearted on the
+ * The drive topped up and synced while it was away, and a film hearted on the
  * parents' PC before they sync it: the drive's **Foreign sheet** outlives the
  * heart, and the sync still brings the new film in with its details.
  */

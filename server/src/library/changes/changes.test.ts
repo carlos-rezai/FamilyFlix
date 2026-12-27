@@ -5,8 +5,8 @@
 //
 // `LibraryStorage.onChange(listener) => unsubscribe` calls its listener with
 // the **Library folders** touched by every write that changes a cell of a
-// **Library sheet**: an add, an edit, a delete, Clear details, a Sync, an
-// import or a scan (the Source folder recorded), a rating, a heart, a Status
+// **Library sheet**: an add, an edit, a delete, Clear details, a Fetch details,
+// an import or a scan (the Source folder recorded), a rating, a heart, a Status
 // crossing. A **Watch tick** that crosses no Status calls nothing.
 //
 // Real in-memory SQLite through the public seam; each write is made against
@@ -170,7 +170,7 @@ describe('LibraryStorage.onChange: a write that changes a sheet cell', () => {
     ).toContain(folderId);
   });
 
-  it('a Sync of a film, a series, an episode and a Season poster touches their folder', () => {
+  it('a Fetch details of a film, a series, an episode and a Season poster touches their folder', () => {
     const { storage, folderId, film, series, episode } = world();
 
     expect(

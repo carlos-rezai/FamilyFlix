@@ -1,16 +1,16 @@
 /**
- * The **Enrichment** contracts both build targets read: what a **Sync** is
- * asked to do, the **Current enrichment run**'s snapshot as
+ * The **Enrichment** contracts both build targets read: what a **Fetch
+ * details** is asked to do, the **Current enrichment run**'s snapshot as
  * `GET /api/enrichment/current` answers it, and the setup's summary. See
  * `docs/PRDs/23-enrichment.md` and `docs/design-logs/23-enrichment.md`.
  */
 import type { LogLine } from './import';
 
 /**
- * The ten **Enrichment field** chips — what a Sync may fill — in the
- * prototype's chip order. An `as const` list its union is derived from, on
- * `EXPORT_COLUMNS`' precedent: the server validates a start against it and
- * the setup draws its chips off it.
+ * The ten **Enrichment field** chips — what a **Fetch details** may fill — in
+ * the prototype's chip order. An `as const` list its union is derived from, on
+ * `EXPORT_COLUMNS`' precedent: the server validates a start against it and the
+ * setup draws its chips off it.
  */
 export const ENRICH_FIELDS = [
   'synopsis',
@@ -42,26 +42,16 @@ export const ENRICH_FIELD_LABELS: Readonly<Record<EnrichField, string>> = {
   tmdbScore: 'TMDB score',
 };
 
-/**
- * The **Enrichment scopes**: the library's gaps, all of it, one film, or the
- * titles a **Pick** names.
- */
-export const ENRICH_SCOPES = ['missing', 'all', 'single', 'picked'] as const;
+/** The **Enrichment scopes**: one title, or those a **Pick** names. */
+export const ENRICH_SCOPES = ['single', 'picked'] as const;
 
 /** One of the scopes in {@link ENRICH_SCOPES}. */
 export type EnrichScope = (typeof ENRICH_SCOPES)[number];
 
 /**
- * The setup's read: the library's counts, the key, the connection, the
- * folders.
+ * What the setup and the Sync card read: the key, the connection, the folders.
  */
 export interface EnrichmentSummary {
-  total: number;
-  /** Titles holding both a synopsis and a poster. */
-  complete: number;
-  /** Titles with a **Sync gap** — what _Only what's missing_ will sync. */
-  gaps: number;
-  lastSyncedAt: string | null;
   keySet: boolean;
   online: boolean;
   /** The reachable **Library folders**' paths, in the order added. */
@@ -123,7 +113,7 @@ export type Decision = {
 /** The kind of a **Decision**: `ambiguous`, `missing` or `conflict`. */
 export type DecisionKind = Decision['kind'];
 
-/** Where a Sync is: fetching, or waiting on review. */
+/** Where a run is: fetching, or waiting on review. */
 export type EnrichmentPhase = 'running' | 'review';
 
 /** The **Current enrichment run**'s snapshot. */
@@ -131,9 +121,9 @@ export interface EnrichmentRun {
   id: string;
   phase: EnrichmentPhase;
   scope: EnrichScope;
-  /** The film a `single` run belongs to; absent on a library run. */
+  /** The film a `single` run belongs to; absent on a `picked` one. */
   movieId?: string;
-  /** The series a `single` run belongs to; absent on a library run. */
+  /** The series a `single` run belongs to; absent on a `picked` one. */
   seriesId?: string;
   startedAt: string;
   /** Known up front: the titles in scope, snapshotted at start. */
@@ -145,7 +135,7 @@ export interface EnrichmentRun {
   decisions: Decision[];
   written: { sheet: boolean; posters: boolean };
   /**
-   * A single-series run's **Season choices**, one per Season on disk the Sync
+   * A single-series run's **Season choices**, one per Season on disk the run
    * read, in season order; absent on any other run.
    */
   seasons?: SeasonChoice[];
@@ -186,11 +176,11 @@ export interface TitleReference {
 export interface StartEnrichment {
   scope: EnrichScope;
   movieId?: string;
-  /** A `single` Sync names exactly one of `movieId` and `seriesId`. */
+  /** A `single` run names exactly one of `movieId` and `seriesId`. */
   seriesId?: string;
-  /** A `picked` Sync names its **Pick**'s movies, and only it does. */
+  /** A `picked` run names its **Pick**'s movies, and only it does. */
   movieIds?: string[];
-  /** A `picked` Sync names its **Pick**'s series, and only it does. */
+  /** A `picked` run names its **Pick**'s series, and only it does. */
   seriesIds?: string[];
   fields: EnrichField[];
 }

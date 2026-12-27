@@ -2,7 +2,7 @@
 //
 // 23 — Enrichment, Phase 6: "series and episodes" (issue #209).
 //
-// `createEnrichment` running a **Sync** over a library that holds a
+// `createEnrichment` running a **Fetch details** over a library that holds a
 // **Series**. Composed over a real in-memory SQLite library, a real `Media`
 // over a sandbox media root, and a **fake TMDB client** that knows one show:
 // no test here goes online.
@@ -27,6 +27,8 @@ import { describe, expect, it } from 'vitest';
 
 import { ENRICH_FIELDS, type EnrichField, type EnrichScope } from '@/types';
 import { createMedia } from '../../media/createMedia/createMedia';
+import { fillEveryGap } from '../../test-support/fillEveryGap/fillEveryGap';
+import { everyTitle } from '../../test-support/everyTitle/everyTitle';
 import { unfittedArt } from '../../test-support/unfittedArt/unfittedArt';
 import { freshStorage } from '../../test-support/freshStorage/freshStorage';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
@@ -230,13 +232,14 @@ function world(client: FakeTmdb = knowsTheShow()) {
 
 type Enrichment = ReturnType<typeof world>['enrichment'];
 
-function startSync(
+function startEverything(
+  storage: Parameters<typeof everyTitle>[0],
   enrichment: Enrichment,
-  scope: Exclude<EnrichScope, 'single'> = 'all',
   fields: EnrichField[] = ALL_FIELDS
 ) {
   return enrichment.start({
-    scope,
+    scope: 'picked',
+    ...everyTitle(storage),
     fields,
   });
 }
@@ -269,10 +272,10 @@ const seasonsAsked = (client: FakeTmdb) =>
 
 describe('createEnrichment: a Confident series', () => {
   it('searches TV by the series’ title and first year', async () => {
-    const { enrichment, client, addShow } = world();
+    const { enrichment, storage, client, addShow } = world();
     await addShow();
 
-    await startSync(enrichment);
+    await startEverything(storage, enrichment);
     await reviewed(enrichment);
 
     expect(client.searchTv).toHaveBeenCalledTimes(1);
@@ -288,10 +291,10 @@ describe('createEnrichment: a Confident series', () => {
   });
 
   it('counts the series among the run’s titles', async () => {
-    const { enrichment, addShow } = world();
+    const { enrichment, storage, addShow } = world();
     await addShow();
 
-    const outcome = await startSync(enrichment);
+    const outcome = await startEverything(storage, enrichment);
     const run = await reviewed(enrichment);
 
     expect(outcome.kind === 'started' && outcome.run.total).toBe(1);
@@ -302,7 +305,7 @@ describe('createEnrichment: a Confident series', () => {
     const { enrichment, storage, addShow } = world();
     const id = await addShow();
 
-    await startSync(enrichment);
+    await startEverything(storage, enrichment);
     await reviewed(enrichment);
 
     const { series } = detailOf(storage, id);
@@ -319,7 +322,7 @@ describe('createEnrichment: a Confident series', () => {
     const { enrichment, storage, addShow } = world();
     const id = await addShow();
 
-    await startSync(enrichment);
+    await startEverything(storage, enrichment);
     await reviewed(enrichment);
 
     expect(detailOf(storage, id).series.creator).toBe('Mara Lind, Ole Brandt');
@@ -329,7 +332,7 @@ describe('createEnrichment: a Confident series', () => {
     const { enrichment, storage, addShow } = world();
     const id = await addShow();
 
-    await startSync(enrichment);
+    await startEverything(storage, enrichment);
     await reviewed(enrichment);
 
     const { series } = detailOf(storage, id);
@@ -341,7 +344,7 @@ describe('createEnrichment: a Confident series', () => {
     const { enrichment, storage, addShow } = world();
     const id = await addShow();
 
-    await startSync(enrichment);
+    await startEverything(storage, enrichment);
     await reviewed(enrichment);
 
     const names = detailOf(storage, id)
@@ -354,7 +357,7 @@ describe('createEnrichment: a Confident series', () => {
     const { enrichment, storage, addShow, root } = world();
     const id = await addShow();
 
-    await startSync(enrichment);
+    await startEverything(storage, enrichment);
     await reviewed(enrichment);
 
     const folder = seriesFolderOf(episodeOf(storage, id, 1, 1).videoPath);
@@ -373,7 +376,7 @@ describe('createEnrichment: a Confident series', () => {
     const { enrichment, storage, client, addShow } = world();
     const id = await addShow({ tmdbId: SHOW_ID });
 
-    await startSync(enrichment);
+    await startEverything(storage, enrichment);
     await reviewed(enrichment);
 
     expect(client.searchTv).not.toHaveBeenCalled();
@@ -381,12 +384,11 @@ describe('createEnrichment: a Confident series', () => {
     expect(detailOf(storage, id).series.creator).toBe('Mara Lind, Ole Brandt');
   });
 
-  it('covers a series without Full details under Only what’s missing', async () => {
+  it('fills a series without Full details for a Library sync', async () => {
     const { enrichment, storage, client, addShow } = world();
     const id = await addShow();
 
-    await startSync(enrichment, 'missing');
-    await reviewed(enrichment);
+    await fillEveryGap(storage, enrichment);
 
     expect(client.searchTv).toHaveBeenCalledTimes(1);
     expect(detailOf(storage, id).series.synopsis).toBe(
@@ -399,7 +401,7 @@ describe('createEnrichment: a Confident series', () => {
     const id = await addShow();
     storage.setSeriesFavorite(id, true);
 
-    await startSync(enrichment);
+    await startEverything(storage, enrichment);
     await reviewed(enrichment);
 
     const { series } = detailOf(storage, id);
@@ -411,10 +413,10 @@ describe('createEnrichment: a Confident series', () => {
 
 describe('createEnrichment: the episodes on disk', () => {
   it('reads every season the series has on disk, and never season 0', async () => {
-    const { enrichment, client, addShow } = world();
+    const { enrichment, storage, client, addShow } = world();
     await addShow();
 
-    await startSync(enrichment);
+    await startEverything(storage, enrichment);
     await reviewed(enrichment);
 
     expect(seasonsAsked(client)).toEqual([1, 2]);
@@ -428,7 +430,7 @@ describe('createEnrichment: the episodes on disk', () => {
     const id = await addShow();
     const before = episodeOf(storage, id, 0, 1);
 
-    await startSync(enrichment);
+    await startEverything(storage, enrichment);
     await reviewed(enrichment);
 
     expect(episodeOf(storage, id, 0, 1)).toEqual(before);
@@ -439,7 +441,7 @@ describe('createEnrichment: the episodes on disk', () => {
     const { enrichment, storage, addShow } = world();
     const id = await addShow();
 
-    await startSync(enrichment);
+    await startEverything(storage, enrichment);
     await reviewed(enrichment);
 
     expect(episodeOf(storage, id, 1, 2)).toMatchObject({
@@ -459,7 +461,7 @@ describe('createEnrichment: the episodes on disk', () => {
       { season: 1, number: 2, airDate: '2018-01-01' },
     ]);
 
-    await startSync(enrichment);
+    await startEverything(storage, enrichment);
     await reviewed(enrichment);
 
     expect(episodeOf(storage, id, 1, 1)).toMatchObject({
@@ -476,7 +478,7 @@ describe('createEnrichment: the episodes on disk', () => {
     const { enrichment, storage, addShow, root } = world();
     const id = await addShow();
 
-    await startSync(enrichment);
+    await startEverything(storage, enrichment);
     await reviewed(enrichment);
 
     for (const [season, number, still] of [
@@ -498,7 +500,7 @@ describe('createEnrichment: the episodes on disk', () => {
     const { enrichment, storage, addShow } = world();
     const id = await addShow();
 
-    await startSync(enrichment);
+    await startEverything(storage, enrichment);
     await reviewed(enrichment);
 
     expect(episodeOf(storage, id, 1, 1).runtimeMinutes).toBe(52);
@@ -510,9 +512,9 @@ describe('createEnrichment: the episodes on disk', () => {
     const { enrichment, storage, client, addShow, root } = world();
     const id = await addShow();
 
-    await startSync(
+    await startEverything(
+      storage,
       enrichment,
-      'all',
       ALL_FIELDS.filter((field) => field !== 'poster')
     );
     await reviewed(enrichment);
@@ -533,9 +535,9 @@ describe('createEnrichment: the episodes on disk', () => {
     const { enrichment, storage, addShow } = world();
     const id = await addShow();
 
-    await startSync(
+    await startEverything(
+      storage,
       enrichment,
-      'all',
       ALL_FIELDS.filter((field) => field !== 'runtime')
     );
     await reviewed(enrichment);
@@ -548,7 +550,7 @@ describe('createEnrichment: the episodes on disk', () => {
     const { enrichment, storage, addShow } = world();
     const id = await addShow();
 
-    await startSync(enrichment, 'all', ['tmdbScore']);
+    await startEverything(storage, enrichment, ['tmdbScore']);
     await reviewed(enrichment);
 
     expect(episodeOf(storage, id, 1, 2)).toMatchObject({
@@ -559,13 +561,13 @@ describe('createEnrichment: the episodes on disk', () => {
 });
 
 describe('createEnrichment: episodes never raise a Decision', () => {
-  it('keeps a differing episode title under Everything, raising nothing', async () => {
+  it('keeps a differing episode title, raising nothing', async () => {
     const { enrichment, storage, addShow } = world();
     const id = await addShow({}, [
       { season: 1, number: 1, title: 'Our Pilot Name', airDate: '2018-01-01' },
     ]);
 
-    await startSync(enrichment, 'all');
+    await startEverything(storage, enrichment);
     const run = await reviewed(enrichment);
 
     expect(run.decisions).toEqual([]);
@@ -587,7 +589,7 @@ describe('createEnrichment: episodes never raise a Decision', () => {
     const id = await addShow();
     const before = episodeOf(storage, id, 2, 1);
 
-    await startSync(enrichment);
+    await startEverything(storage, enrichment);
     const run = await reviewed(enrichment);
 
     expect(run.decisions).toEqual([]);
@@ -605,7 +607,7 @@ describe('createEnrichment: an episode’s watch state is the household’s', ()
     const watched = episodeOf(storage, id, 1, 1);
     const partWay = episodeOf(storage, id, 2, 1);
 
-    await startSync(enrichment);
+    await startEverything(storage, enrichment);
     await reviewed(enrichment);
 
     const after = episodeOf(storage, id, 1, 1);
@@ -617,18 +619,18 @@ describe('createEnrichment: an episode’s watch state is the household’s', ()
     expect(resumed.resumePositionSeconds).toBe(600);
     expect(resumed.status).toBe('in-progress');
     expect(resumed.lastWatchedAt).toBe(partWay.lastWatchedAt);
-    // …and the Sync did reach them.
+    // …and the Fetch details did reach them.
     expect(after.title).toBe('Low Tide');
     expect(resumed.title).toBe('Undertow');
   });
 });
 
-// 38 — Title editing (issue #305): a single-title Sync for a series. A
+// 38 — Title editing (issue #305): a single-title Fetch details for a series. A
 // `single` start may name a `seriesId` in place of a `movieId`: the run is
 // over that one series, alone, and carries its `seriesId` so the series'
 // screen can tell its own run from another's. A series the library does not
 // hold is `no-title` — the film's `no-movie` reading, generalised.
-describe('createEnrichment: a single-title Sync for a series', () => {
+describe('createEnrichment: a single-title Fetch details for a series', () => {
   function startSeries(enrichment: Enrichment, seriesId: string) {
     return enrichment.start({
       scope: 'single',
@@ -699,7 +701,7 @@ describe('createEnrichment: a single-title Sync for a series', () => {
 // Review at scale: "Only what's missing retries every gap" (issue #356).
 //
 // A matched series with a **Sync gap** — an episode without its Still, a
-// season on disk without its Season poster — is in _Only what's missing_
+// season on disk without its Season poster — is among a Library sync's gaps
 // though it has **Full details**, and is re-read by its `tmdb_id`: its detail,
 // then one season request per season on disk. Never searched, never a
 // **Decision**. A matched, complete series is not in scope at all.
@@ -717,7 +719,7 @@ const MATCHED_WITH_DETAILS = {
   posterPath: 'the-hollow-coast-2018/poster.jpg',
 };
 
-/** Every episode of the series given a Still, as a past Sync would have. */
+/** Every episode of the series given a Still, as a past fetch would have. */
 function stillEvery(storage: ReturnType<typeof freshStorage>, id: string) {
   for (const each of storage.listEpisodes(id)) {
     storage.enrichEpisode(each.id, {
@@ -726,7 +728,7 @@ function stillEvery(storage: ReturnType<typeof freshStorage>, id: string) {
   }
 }
 
-/** Every season on disk given a Season poster, as a past Sync would have. */
+/** Every season on disk given a Season poster, as a past fetch would have. */
 function posterEverySeason(
   storage: ReturnType<typeof freshStorage>,
   id: string
@@ -740,37 +742,35 @@ function posterEverySeason(
   }
 }
 
-describe('createEnrichment: Only what’s missing over a matched series with a Sync gap', () => {
-  it('syncs a series whose episodes lack their Stills, re-read by its id with no search', async () => {
+describe('createEnrichment: a Library sync’s fill of a matched series with a Sync gap', () => {
+  it('fills a series whose episodes lack their Stills, re-read by its id with no search', async () => {
     const { enrichment, storage, client, addShow } = world();
     const id = await addShow(MATCHED_WITH_DETAILS, FILLED_ON_DISK);
     posterEverySeason(storage, id);
 
-    const outcome = await startSync(enrichment, 'missing');
-    const run = await reviewed(enrichment);
+    const { filled, unsettled } = await fillEveryGap(storage, enrichment);
 
-    expect(outcome.kind === 'started' && outcome.run.total).toBe(1);
+    expect(filled).toHaveLength(1);
     expect(client.searchTv).not.toHaveBeenCalled();
     expect(client.tv.mock.calls.map(([, asked]) => asked)).toEqual([SHOW_ID]);
     expect(seasonsAsked(client)).toEqual([1, 2]);
-    expect(run.decisions).toEqual([]);
+    expect(unsettled).toEqual([]);
     expect(episodeOf(storage, id, 1, 1).stillPath).not.toBeNull();
   });
 
-  it('syncs a series whose season lacks its Season poster, re-read by its id with no search', async () => {
+  it('fills a series whose season lacks its Season poster, re-read by its id with no search', async () => {
     const { enrichment, storage, client, addShow } = world();
     const id = await addShow(MATCHED_WITH_DETAILS, FILLED_ON_DISK);
     stillEvery(storage, id);
     storage.setSeasonPoster(id, 1, 'the-hollow-coast-2018/S01-poster.jpg');
 
-    const outcome = await startSync(enrichment, 'missing');
-    const run = await reviewed(enrichment);
+    const { filled, unsettled } = await fillEveryGap(storage, enrichment);
 
-    expect(outcome.kind === 'started' && outcome.run.total).toBe(1);
+    expect(filled).toHaveLength(1);
     expect(client.searchTv).not.toHaveBeenCalled();
     expect(client.tv.mock.calls.map(([, asked]) => asked)).toEqual([SHOW_ID]);
     expect(seasonsAsked(client)).toEqual([1, 2]);
-    expect(run.decisions).toEqual([]);
+    expect(unsettled).toEqual([]);
   });
 
   it('leaves a matched, complete series out of the run', async () => {
@@ -779,10 +779,9 @@ describe('createEnrichment: Only what’s missing over a matched series with a S
     stillEvery(storage, id);
     posterEverySeason(storage, id);
 
-    const outcome = await startSync(enrichment, 'missing');
-    await reviewed(enrichment);
+    const { filled } = await fillEveryGap(storage, enrichment);
 
-    expect(outcome.kind === 'started' && outcome.run.total).toBe(0);
+    expect(filled).toHaveLength(0);
     expect(client.tv).not.toHaveBeenCalled();
     expect(client.season).not.toHaveBeenCalled();
   });

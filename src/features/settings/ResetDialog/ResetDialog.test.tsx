@@ -215,7 +215,7 @@ describe('ResetDialog — an erase', () => {
     expect(String(fetchMock.mock.calls[0][0])).toBe('/api/reset');
   });
 
-  it('draws a refusal in danger ink above the buttons', async () => {
+  it('draws a refusal, an alert in danger ink, above the buttons', async () => {
     fetchMock.mockResolvedValue(conflictResponse(IMPORT_RUNNING));
     renderDialog();
 
@@ -224,6 +224,7 @@ describe('ResetDialog — an erase', () => {
     const line = await within(dialog()).findByText(IMPORT_RUNNING);
     expect(getComputedStyle(line).color).toBe(DANGER);
     expect(comesBefore(line, erase())).toBe(true);
+    expect(line.getAttribute('role')).toBe('alert');
     expect(location.assigned()).toEqual([]);
   });
 

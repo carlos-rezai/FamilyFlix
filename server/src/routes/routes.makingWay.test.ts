@@ -221,10 +221,10 @@ interface Api {
   baseUrl: string;
   /** Have an Import from spreadsheet running, or not. */
   importing(is: boolean): void;
-  /** The same for a Sync, as `GET /enrichment/current` would say. */
-  syncing(is: boolean): void;
-  /** Whether the Sync held was let go. */
-  syncLetGo(): boolean;
+  /** The same for a Fetch details, as `GET /enrichment/current` would say. */
+  fetching(is: boolean): void;
+  /** Whether the Fetch details held was let go. */
+  detailsLetGo(): boolean;
 }
 
 /**
@@ -315,13 +315,13 @@ function listeningApi(
     importing: (is) => {
       vi.spyOn(sync, 'live').mockReturnValue(is ? 'import' : null);
     },
-    syncing: (is) => {
+    fetching: (is) => {
       const run: Pick<EnrichmentRun, 'phase'> = { phase: 'running' };
       vi.spyOn(enrichment, 'current').mockReturnValue(
         is ? (run as EnrichmentRun) : null
       );
     },
-    syncLetGo: () => letGo.mock.calls.length > 0,
+    detailsLetGo: () => letGo.mock.calls.length > 0,
   };
 }
 
@@ -642,10 +642,16 @@ describe('a Factory reset and the Clip sweep', () => {
   });
 
   it.each([
-    ['import', 'An import is running. Stop it before erasing everything.'],
-    ['sync', 'A sync is running. Stop it before erasing everything.'],
+    [
+      'an Import from spreadsheet',
+      'An import is running. Stop it before erasing everything.',
+    ],
+    [
+      'a Fetch details',
+      'Details are being fetched. Stop it before erasing everything.',
+    ],
   ] as const)(
-    'erases nothing when an %s started while the sweep was being stopped',
+    'erases nothing when %s started while the sweep was being stopped',
     async (which, error) => {
       const on = machine();
       const sweep = recordingSweep(on);
@@ -653,8 +659,8 @@ describe('a Factory reset and the Clip sweep', () => {
         ...sweep,
         stop: async () => {
           await sweep.stop();
-          if (which === 'import') api.importing(true);
-          else api.syncing(true);
+          if (which === 'an Import from spreadsheet') api.importing(true);
+          else api.fetching(true);
         },
       });
 
@@ -669,7 +675,7 @@ describe('a Factory reset and the Clip sweep', () => {
         'stopped',
         'start',
       ]);
-      expect(api.syncLetGo()).toBe(false);
+      expect(api.detailsLetGo()).toBe(false);
     }
   );
 

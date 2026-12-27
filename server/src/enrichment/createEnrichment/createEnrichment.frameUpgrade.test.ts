@@ -3,16 +3,16 @@
 // 44 — Episode stills, Phase 4 (issue #385): TMDB replaces a frame.
 //
 // A **Frame still** is the fallback, never the last word. When an episode
-// holds a frame and TMDB now offers a **Still**, the Sync's show pass stores
-// `<stem>.still.jpg` with source `'tmdb'`, logs `↓`, and then removes the
-// frame's file through `media.removeFile`; a failed image leaves the frame as
-// it was. A held frame with TMDB offering none is not taken again, and a
+// holds a frame and TMDB now offers a **Still**, the Fetch details' show pass
+// stores `<stem>.still.jpg` with source `'tmdb'`, logs `↓`, and then removes
+// the frame's file through `media.removeFile`; a failed image leaves the frame
+// as it was. A held frame with TMDB offering none is not taken again, and a
 // `'tmdb'` or `'picked'` still is never touched.
 //
 // Unchanged, and guarded here: the **Sync gap** counts `still_path IS NULL`
 // only, so a show whose every episode holds a still — frames included —
-// leaves _Only what's missing_ while _Everything_ still reaches it; and an
-// **Export** carries a frame as it carries any still, under `stills/`, named
+// leaves a Library sync's gaps while a **Fetch details** still reaches it; and
+// an **Export** carries a frame as it carries any still, under `stills/`, named
 // in the `Still` cell, the sheets at sixteen and nine columns.
 //
 // Composed over a real in-memory library, a real `Media` over a sandbox, a
@@ -31,6 +31,8 @@ import {
 } from '@/types';
 import type { StillSource } from '../../library';
 import { createMedia, type Media } from '../../media/createMedia/createMedia';
+import { fillEveryGap } from '../../test-support/fillEveryGap/fillEveryGap';
+import { everyTitle } from '../../test-support/everyTitle/everyTitle';
 import { unfittedArt } from '../../test-support/unfittedArt/unfittedArt';
 import type { Playback } from '../../playback/createPlayback/createPlayback';
 import { writeExport } from '../../import-export/writeExport/writeExport';
@@ -96,9 +98,10 @@ function knowsTheShow(): FakeTmdb {
 }
 
 /**
- * A TMDB with everything a Sync can fill: the show's poster and backdrop, the
- * season's poster, and every episode listed with its title and air date — E02
- * alone with a still, so E01 and E03 can only close their gap with a frame.
+ * A TMDB with everything a Fetch details can fill: the show's poster and
+ * backdrop, the season's poster, and every episode listed with its title and
+ * air date — E02 alone with a still, so E01 and E03 can only close their gap
+ * with a frame.
  */
 function stocksTheShow(): FakeTmdb {
   return fakeTmdb({
@@ -232,12 +235,13 @@ function episodeOf(storage: Storage, id: string, number: number) {
   return found;
 }
 
-function sync(
-  enrichment: ReturnType<typeof world>['enrichment'],
-  scope: Exclude<EnrichScope, 'single'> = 'all'
+function startEverything(
+  storage: Parameters<typeof everyTitle>[0],
+  enrichment: ReturnType<typeof world>['enrichment']
 ) {
   return enrichment.start({
-    scope,
+    scope: 'picked',
+    ...everyTitle(storage),
     fields: ALL_FIELDS,
   });
 }
@@ -261,7 +265,7 @@ describe('createEnrichment: TMDB’s still replaces a held frame', () => {
     const { id, folder, hold } = await addShow();
     const frame = await hold(2, 'frame');
 
-    await sync(enrichment);
+    await startEverything(storage, enrichment);
     const run = await reviewed(enrichment);
 
     const episode = episodeOf(storage, id, 2);
@@ -291,7 +295,7 @@ describe('createEnrichment: TMDB’s still replaces a held frame', () => {
     const { id, hold } = await addShow();
     const frame = await hold(2, 'frame');
 
-    await sync(enrichment);
+    await startEverything(storage, enrichment);
     await reviewed(enrichment);
 
     expect(removed).toEqual([frame]);
@@ -308,7 +312,7 @@ describe('createEnrichment: a held frame whose TMDB image fails', () => {
     const { id, hold } = await addShow();
     const held = await hold(2, 'frame');
 
-    await sync(enrichment);
+    await startEverything(storage, enrichment);
     await reviewed(enrichment);
 
     const episode = episodeOf(storage, id, 2);
@@ -326,7 +330,7 @@ describe('createEnrichment: a held frame TMDB offers no still for', () => {
     const first = await hold(1, 'frame');
     const third = await hold(3, 'frame');
 
-    await sync(enrichment);
+    await startEverything(storage, enrichment);
     const run = await reviewed(enrichment);
 
     const e01 = episodeOf(storage, id, 1);
@@ -363,7 +367,7 @@ describe('createEnrichment: a tmdb or picked still', () => {
       const { id, hold } = await addShow();
       const held = await hold(2, source, name);
 
-      await sync(enrichment);
+      await startEverything(storage, enrichment);
       await reviewed(enrichment);
 
       const episode = episodeOf(storage, id, 2);
@@ -387,7 +391,7 @@ describe('createEnrichment: a tmdb or picked still', () => {
       const name = source === 'picked' ? 'S01E01-still.jpg' : undefined;
       const held = await hold(1, source, name);
 
-      await sync(enrichment);
+      await startEverything(storage, enrichment);
       await reviewed(enrichment);
 
       const episode = episodeOf(storage, id, 1);
@@ -400,12 +404,12 @@ describe('createEnrichment: a tmdb or picked still', () => {
 });
 
 describe('createEnrichment: the Sync gap once every episode holds a still', () => {
-  it('leaves Only what’s missing with frames among its stills; Everything still reaches it', async () => {
+  it('leaves a Library sync’s fill with frames among its stills; a Fetch details still reaches it', async () => {
     const client = stocksTheShow();
     const { enrichment, storage, addShow } = world({ client });
     const { id } = await addShow();
 
-    await sync(enrichment);
+    await startEverything(storage, enrichment);
     await reviewed(enrichment);
 
     const sources = storage.stillSourcesOf(id);
@@ -415,14 +419,12 @@ describe('createEnrichment: the Sync gap once every episode holds a still', () =
     expect(
       storage.seriesInScope('missing').map((each) => each.id)
     ).not.toContain(id);
-    expect(storage.seriesInScope('all').map((each) => each.id)).toContain(id);
 
     const before = showCalls(client);
-    await sync(enrichment, 'missing');
-    await reviewed(enrichment);
+    await fillEveryGap(storage, enrichment);
     expect(showCalls(client)).toBe(before);
 
-    await sync(enrichment, 'all');
+    await startEverything(storage, enrichment);
     await reviewed(enrichment);
     expect(showCalls(client)).toBeGreaterThan(before);
   });
@@ -433,7 +435,7 @@ describe('an Export of a show holding a frame', () => {
     const { enrichment, storage, root, addShow } = world();
     const { id } = await addShow();
 
-    await sync(enrichment);
+    await startEverything(storage, enrichment);
     await reviewed(enrichment);
     expect(storage.stillSourcesOf(id).get(episodeOf(storage, id, 1).id)).toBe(
       'frame'

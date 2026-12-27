@@ -97,9 +97,9 @@ export interface Media {
    * Write `source` as exactly `name` into a recorded **Media folder** — or,
    * given a `season`, into that season's `season-NN/` under it, made if it is
    * not there, the name {@link seasonFolder} spells — answering the **Stored
-   * path** of what it wrote: a **Sync**'s `poster.jpg` and `backdrop.jpg`, a
-   * Season poster, a Still. A file of that name is replaced, so a second Sync
-   * leaves one poster. Rejects, writing nothing, for a folder that is not
+   * path** of what it wrote: **Enrichment**'s `poster.jpg` and `backdrop.jpg`,
+   * a Season poster, a Still. A file of that name is replaced, so a second
+   * fetch leaves one poster. Rejects, writing nothing, for a folder that is not
    * there, is the media root, or lies outside it.
    *
    * The picture is read whole and fitted on its way in: one over its **Art

@@ -13,9 +13,9 @@ import { enrichPath, pickOf } from '@/utils';
  * lands**. A retired `?tab=` is read past.
  *
  * Where the tree's presses go, each a push: _Edit details_ the **Movie
- * form**'s edit, whose Save steps back onto the tree as left; _Sync with
- * TMDB_ the **Enrichment flow** **Started on arrival** with `from=manage`, no
- * title page between; the **Bulk bar**'s _Sync with TMDB_ the flow on _Pick
+ * form**'s edit, whose Save steps back onto the tree as left; _Fetch
+ * details_ the **Enrichment flow** **Started on arrival** with `from=manage`,
+ * no title page between; the **Bulk bar**'s _Fetch details_ the flow on _Pick
  * titles_, the **Pick** handed over as location state, nothing started;
  * _Library folders_ Settings, where the **Linked folders** are.
  */
@@ -33,8 +33,8 @@ export function ManageLibrary() {
       <LibraryTree
         mode="manage"
         onEdit={(title) => navigate(titlePaths(title).edit)}
-        onSync={(title) => navigate(titlePaths(title).sync)}
-        onSyncMany={(titles) =>
+        onFetchDetails={(title) => navigate(titlePaths(title).fetchDetails)}
+        onFetchDetailsMany={(titles) =>
           navigate(enrichPath({ picked: true, from: 'manage' }), {
             state: pickOf(titles),
           })

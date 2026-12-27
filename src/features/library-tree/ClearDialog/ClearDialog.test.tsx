@@ -41,7 +41,7 @@ const COCO = makeLibraryMovie({
   id: 'm1',
   title: 'Coco',
   path: 'E:\\Movies\\Coco (2017)',
-  details: 'synced',
+  details: 'matched',
 });
 
 function renderDialog({
@@ -95,12 +95,12 @@ describe('ClearDialog — the copy', () => {
     ).toBeDefined();
   });
 
-  it('says the movie stays, under its title, until it is edited or synced', () => {
+  it('says the movie stays, under its title, until it is edited or its details fetched', () => {
     renderDialog();
 
     expect(
       within(dialog()).getByText(
-        'The movie stays in your library under its title, with no details, until you edit it or sync it with TMDB.'
+        'The movie stays in your library under its title, with no details, until you edit it or fetch its details.'
       )
     ).toBeDefined();
   });
@@ -110,7 +110,7 @@ describe('ClearDialog — the copy', () => {
 
     expect(
       within(dialog()).getByText(
-        'The series stays in your library under its title, with no details, until you edit it or sync it with TMDB.'
+        'The series stays in your library under its title, with no details, until you edit it or fetch its details.'
       )
     ).toBeDefined();
   });

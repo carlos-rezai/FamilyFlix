@@ -8,8 +8,8 @@
 // box writes `fitArt`'s answer, under the name it always had. A picture within
 // its box, one whose header cannot be read, and one `fitArt` answers `none`
 // for are stored byte for byte. Because `storeNamed` is the funnel for a
-// **Sync**, a **Season poster** choice and a **Frame still**, all three land
-// fitted.
+// **Fetch details**, a **Season poster** choice and a **Frame still**, all
+// three land fitted.
 //
 // Against a real sandbox directory, `createMedia.test.ts`'s reason, with a
 // scripted `fitArt` that records what it was asked and answers fixed bytes.

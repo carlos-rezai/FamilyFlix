@@ -15,7 +15,7 @@ export type TmdbOutcome<T> =
   /** TMDB answered `404`: it holds no such thing — not a lost connection. */
   | { kind: 'not-found' };
 
-/** One result of `/3/search/movie`, the fields a Sync reads. */
+/** One result of `/3/search/movie`, the fields **Enrichment** reads. */
 export interface TmdbMovieResult {
   id: number;
   title: string;
@@ -27,7 +27,9 @@ export interface TmdbMovieResult {
   vote_average: number;
 }
 
-/** `/3/movie/{id}?append_to_response=credits`, the fields a Sync reads. */
+/**
+ * `/3/movie/{id}?append_to_response=credits`, the fields **Enrichment** reads.
+ */
 export interface TmdbMovieDetail {
   id: number;
   title: string;
@@ -45,7 +47,7 @@ export interface TmdbMovieDetail {
   };
 }
 
-/** One result of `/3/search/tv`, the fields a Sync reads. */
+/** One result of `/3/search/tv`, the fields **Enrichment** reads. */
 export interface TmdbTvResult {
   id: number;
   name: string;
@@ -57,7 +59,7 @@ export interface TmdbTvResult {
   vote_average: number;
 }
 
-/** `/3/tv/{id}?append_to_response=credits`, the fields a Sync reads. */
+/** `/3/tv/{id}?append_to_response=credits`, the fields **Enrichment** reads. */
 export interface TmdbTvDetail {
   id: number;
   name: string;
@@ -76,7 +78,7 @@ export interface TmdbTvDetail {
   };
 }
 
-/** One episode of `/3/tv/{id}/season/{n}`, the fields a Sync reads. */
+/** One episode of `/3/tv/{id}/season/{n}`, the fields **Enrichment** reads. */
 export interface TmdbSeasonEpisode {
   episode_number: number;
   name: string;
@@ -85,7 +87,7 @@ export interface TmdbSeasonEpisode {
   still_path: string | null;
 }
 
-/** `/3/tv/{id}/season/{n}`, the fields a Sync reads. */
+/** `/3/tv/{id}/season/{n}`, the fields **Enrichment** reads. */
 export interface TmdbSeason {
   season_number: number;
   /** The **Season poster**'s image path, or `null` when TMDB has none. */

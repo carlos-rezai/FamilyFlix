@@ -21,7 +21,7 @@ import {
  * _All done_ with _Saved to …_ when nothing is left to decide — its sentences
  * moved down from `EnrichmentFlow.writeBack.test.tsx`, their combinations now
  * `writtenSummary`'s — else one **Decision row** per Decision, reporting by
- * its id; then Finish under the label it is handed, and _Sync again_.
+ * its id; then Finish under the label it is handed, and _Fetch again_.
  */
 
 const MISSING: Decision = {
@@ -146,7 +146,7 @@ describe('EnrichmentReview — All done', () => {
   });
 });
 
-describe('EnrichmentReview — Finish and Sync again', () => {
+describe('EnrichmentReview — Finish and Fetch again', () => {
   it('names Finish as it is told', () => {
     renderReview({ finishLabel: 'Back to the movie' });
 
@@ -155,11 +155,11 @@ describe('EnrichmentReview — Finish and Sync again', () => {
     ).toBeDefined();
   });
 
-  it('reports Finish and Sync again', () => {
+  it('reports Finish and Fetch again', () => {
     const { onFinish, onAgain } = renderReview();
 
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Sync again' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Fetch again' }));
 
     expect(onFinish).toHaveBeenCalledTimes(1);
     expect(onAgain).toHaveBeenCalledTimes(1);
@@ -167,9 +167,10 @@ describe('EnrichmentReview — Finish and Sync again', () => {
 });
 
 /**
- * 42 — Review at scale (issue #358): the Sync's review stays ungrouped. Only
- * the Import review draws **Review groups**; a Sync raises at most one
- * Decision per title, and its list stays a plain one even when two share one.
+ * 42 — Review at scale (issue #358): the Fetch details' review stays ungrouped.
+ * Only the Import review draws **Review groups**; a Fetch details raises at
+ * most one Decision per title, and its list stays a plain one even when two
+ * share one.
  */
 describe('EnrichmentReview — no Review groups', () => {
   it('draws two Decisions sharing a title as two plain rows, nothing to open', () => {
@@ -201,11 +202,11 @@ describe('EnrichmentReview — no Review groups', () => {
 /**
  * 42 — Review at scale (issue #359): the **Kind filter**.
  *
- * The Import review's filter over the Sync's Decisions — `PillTabs` labelled
- * _Decision kinds_: _All N_, then _Ambiguous_, _Missing_, _Conflict_ each with
- * its count, only those present, drawn with two kinds or more. Filtered, never
- * grouped. A pill whose kind empties goes and the filter falls back to _All_;
- * the URL never moves.
+ * The Import review's filter over the Fetch details' Decisions — `PillTabs`
+ * labelled _Decision kinds_: _All N_, then _Ambiguous_, _Missing_, _Conflict_
+ * each with its count, only those present, drawn with two kinds or more.
+ * Filtered, never grouped. A pill whose kind empties goes and the filter falls
+ * back to _All_; the URL never moves.
  */
 describe('EnrichmentReview — the Kind filter', () => {
   const decision = (id: string, kind: Decision['kind']): Decision => {
@@ -392,9 +393,9 @@ describe('EnrichmentReview — the Kind filter', () => {
  *
  * From `feat.EnrichmentFlow.dc.html` as amended: _Skip all_ (`ghost`) at the
  * end of the **Kind filter**'s row while a kind is chosen, for every kind —
- * the Sync has no _Keep all mine_. A press is reported at once, no confirm,
- * with the ids of the Decisions shown, in the run's order; the step takes
- * nothing off itself — the run hook does, and the next `run` shows it.
+ * the Fetch details has no _Keep all mine_. A press is reported at once, no
+ * confirm, with the ids of the Decisions shown, in the run's order; the step
+ * takes nothing off itself — the run hook does, and the next `run` shows it.
  */
 describe('EnrichmentReview — Skip all beside a chosen kind', () => {
   const decision = (id: string, kind: Decision['kind']): Decision => {

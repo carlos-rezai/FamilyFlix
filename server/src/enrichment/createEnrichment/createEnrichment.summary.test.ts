@@ -2,13 +2,11 @@
 //
 // 23 — Enrichment, Phase 3: "setup's readiness" (issue #206).
 //
-// `summary()` — the `EnrichmentSummary` the setup and the Settings sync row
-// both read: the library's titles (every **Movie** and **Series**) and how
-// many have **Full details**, when a **Sync** last reached review, whether a
-// key is stored, whether TMDB answered the client's reachability probe —
-// asked by the server, so a Wi-Fi with no internet behind it is offline —
-// and the reachable **Library folders** (none on a fresh library). An
-// empty library answers zeros, not an error.
+// `summary()` — the `EnrichmentSummary` the setup and the **Sync card**
+// both read: whether a key is stored, whether TMDB answered the client's
+// reachability probe — asked by the server, so a Wi-Fi with no internet behind
+// it is offline — and the reachable **Library folders** (none on a fresh
+// library).
 //
 // A real in-memory SQLite library and a fake TMDB client, the
 // `createEnrichment` suites' precedent. Nothing here goes online.
@@ -23,7 +21,6 @@ import {
   TMDB_KEY as KEY,
 } from '../../test-support/fakeTmdb/fakeTmdb';
 import { freshStorage } from '../../test-support/freshStorage/freshStorage';
-import { newMovie } from '../../test-support/newMovie/newMovie';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
 import { createEnrichment } from './createEnrichment';
 import { createLayoutFill } from '../../import-export/createLayoutFill/createLayoutFill';
@@ -51,74 +48,14 @@ function world({ reachable = true } = {}) {
   return { storage, client, enrichment };
 }
 
-describe('createEnrichment: summary — the counts', () => {
-  it('answers zeros for an empty library, not an error', async () => {
-    const { enrichment } = world();
-
-    const summary = await enrichment.summary();
-
-    expect(summary).toMatchObject({ total: 0, complete: 0 });
-  });
-
-  it('counts movies and series, and those with Full details', async () => {
-    const { storage, enrichment } = world();
-    storage.addMovie(
-      newMovie({
-        title: 'Complete',
-        synopsis: 'Has everything.',
-        posterPath: 'complete/poster.jpg',
-      })
-    );
-    storage.addMovie(newMovie({ title: 'Bare' }));
-    storage.addSeries({
-      title: 'Complete Show',
-      synopsis: 'Has everything.',
-      posterPath: 'complete-show/poster.jpg',
-    });
-    storage.addSeries({ title: 'Bare Show' });
-
-    const summary = await enrichment.summary();
-
-    expect(summary).toMatchObject({ total: 4, complete: 2 });
-  });
-
-  // Review at scale (issue #356): `gaps`, the titles with a **Sync gap** —
-  // what _Only what's missing_ will sync — beside the Full details count,
-  // which is unchanged.
-  it('counts the titles with a Sync gap, an Unmatched one with Full details among them', async () => {
-    const { storage, enrichment } = world();
-    storage.addMovie(
-      newMovie({
-        title: 'Unmatched Complete',
-        synopsis: 'Has everything.',
-        posterPath: 'unmatched/poster.jpg',
-      })
-    );
-    const matched = storage.addMovie(
-      newMovie({
-        title: 'Matched Complete',
-        synopsis: 'Has everything.',
-        posterPath: 'matched/poster.jpg',
-      })
-    );
-    storage.enrichMovie(matched.id, { tmdbId: 550010 });
-    storage.addMovie(newMovie({ title: 'Bare' }));
-
-    const summary = await enrichment.summary();
-
-    expect(summary).toMatchObject({ total: 3, complete: 2, gaps: 2 });
-  });
-});
-
-describe('createEnrichment: summary — the key, the last sync, the root', () => {
-  it('says no key is set on a fresh library, and never synced', async () => {
+describe('createEnrichment: summary — the key and the folders', () => {
+  it('says no key is set on a fresh library', async () => {
     const { enrichment } = world();
 
     const summary = await enrichment.summary();
 
     expect(summary).toMatchObject({
       keySet: false,
-      lastSyncedAt: null,
       libraryFolders: [],
     });
   });
@@ -131,7 +68,7 @@ describe('createEnrichment: summary — the key, the last sync, the root', () =>
   });
 
   // Issue #271: the summary answers the reachable Library folders, in the
-  // order added — the folders a Sync can write back into.
+  // order added — the folders a Fetch details can write back into.
   it('answers the reachable Library folders in the order added', async () => {
     const { storage, enrichment } = world();
     const first = sandboxRoot('familyflix-enrich-folder-a-');
@@ -152,15 +89,6 @@ describe('createEnrichment: summary — the key, the last sync, the root', () =>
     storage.addLibraryFolder(here);
 
     expect((await enrichment.summary()).libraryFolders).toEqual([here]);
-  });
-
-  it('answers when a Sync last reached review', async () => {
-    const { storage, enrichment } = world();
-    storage.setEnrichmentLastSyncedAt('2026-09-26T09:30:00.000Z');
-
-    expect((await enrichment.summary()).lastSyncedAt).toBe(
-      '2026-09-26T09:30:00.000Z'
-    );
   });
 });
 

@@ -18,8 +18,8 @@ import {
  *   _Everything else in your Library folders_; the confirm _Delete 3
  *   titles_ and the **Dialog loader** _Deleting 3 titles_.
  * - Clear: _Clear details of 3 titles?_ over _They stay in your library
- *   under their titles, with no details, until you edit them or sync them
- *   with TMDB._; the same **What goes**, and **What stays** _Their titles and
+ *   under their titles, with no details, until you edit them or fetch
+ *   their details._; the same **What goes**, and **What stays** _Their titles and
  *   files_, _Watch history, rating and heart_. One title's heading stays
  *   _Clear details?_.
  */
@@ -143,7 +143,7 @@ describe('clearView — several titles', () => {
 
   it('says they stay under their titles, in the plural', () => {
     expect(clearView(SEVERAL).subtitle).toBe(
-      'They stay in your library under their titles, with no details, until you edit them or sync them with TMDB.'
+      'They stay in your library under their titles, with no details, until you edit them or fetch their details.'
     );
   });
 

@@ -536,7 +536,7 @@ describe('createImporter — refusing to start', () => {
 /**
  * A run in review has nothing left to copy or roll back, and only _Finish_
  * lets it go from the screen — so a run left in review by Back, or by leaving
- * for the Sync from Settings, would otherwise stay the **Current run** until
+ * for the Sync card in Settings, would otherwise stay the **Current run** until
  * the app restarts, and every later start would be refused onto its stale
  * review. The next start lets it go, as _Finish_ would have.
  */

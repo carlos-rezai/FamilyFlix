@@ -31,7 +31,7 @@ import {
 } from '@/test-support/makeLibraryTitle/makeLibraryTitle';
 
 /**
- * 85, Library tree, Phase 8 (issue #801): the **Bulk bar**'s _Sync with TMDB_
+ * 85, Library tree, Phase 8 (issue #801): the **Bulk bar**'s _Fetch details_
  * on Manage library pushes `enrichPath({ picked: true, from: 'manage' })` with
  * the **Pick** as React Router location state, the app's first use of it: the
  * **Enrichment flow** opens on _Pick titles_ with the picks already ticked,
@@ -64,10 +64,6 @@ const LIBRARY: LibraryTree = {
 };
 
 const SUMMARY: EnrichmentSummary = {
-  total: 3,
-  complete: 0,
-  gaps: 3,
-  lastSyncedAt: null,
   keySet: true,
   online: true,
   libraryFolders: [MOVIES, SERIES],
@@ -160,11 +156,11 @@ async function pickHeatAndBluey() {
   await waitFor(() => expect(bar()).not.toBeNull());
 }
 
-/** The Bulk bar's _Sync with TMDB_ pressed. */
-function syncThePick() {
+/** The Bulk bar's _Fetch details_ pressed. */
+function fetchThePick() {
   fireEvent.click(
     within(bar() as HTMLElement).getByRole('button', {
-      name: 'Sync with TMDB',
+      name: 'Fetch details',
     })
   );
 }
@@ -172,11 +168,11 @@ function syncThePick() {
 const pickCard = () =>
   screen.findByRole('radio', { name: /^Pick titles/ }, { timeout: 2000 });
 
-describe('ManageLibrary — the Bulk bar’s Sync with TMDB', () => {
+describe('ManageLibrary — the Bulk bar’s Fetch details', () => {
   it('pushes the flow on picked, from Manage library', async () => {
     await pickHeatAndBluey();
 
-    syncThePick();
+    fetchThePick();
 
     expect(url()).toBe('/enrich?picked=1&from=manage');
     expect(navigationType()).toBe('PUSH');
@@ -185,19 +181,21 @@ describe('ManageLibrary — the Bulk bar’s Sync with TMDB', () => {
   it('hands the Pick over as location state, never in the URL', async () => {
     await pickHeatAndBluey();
 
-    syncThePick();
+    fetchThePick();
 
     expect(locationState()).toEqual({ movieIds: ['m1'], seriesIds: ['s1'] });
   });
 
-  it('opens Sync on Pick titles, chosen, with the picks ticked', async () => {
+  it('opens Fetch details on Pick titles, chosen, with the picks ticked', async () => {
     await pickHeatAndBluey();
 
-    syncThePick();
+    fetchThePick();
     const card = await pickCard();
 
     expect(card.getAttribute('aria-checked')).toBe('true');
-    expect(screen.getByRole('button', { name: 'Sync 2 titles' })).toBeDefined();
+    expect(
+      screen.getByRole('button', { name: 'Fetch details for 2 titles' })
+    ).toBeDefined();
     await treeLoaded();
     await open(MOVIES, 'Heat');
     expect(checked('Pick “Heat”')).toBe('true');
@@ -207,7 +205,7 @@ describe('ManageLibrary — the Bulk bar’s Sync with TMDB', () => {
   it('starts nothing on arrival', async () => {
     await pickHeatAndBluey();
 
-    syncThePick();
+    fetchThePick();
     await pickCard();
 
     expect(
@@ -219,10 +217,10 @@ describe('ManageLibrary — the Bulk bar’s Sync with TMDB', () => {
   });
 });
 
-describe('ManageLibrary — Back from the picked Sync', () => {
+describe('ManageLibrary — Back from the picked Fetch details', () => {
   it('steps back onto Manage library', async () => {
     await pickHeatAndBluey();
-    syncThePick();
+    fetchThePick();
     await pickCard();
 
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
@@ -233,7 +231,7 @@ describe('ManageLibrary — Back from the picked Sync', () => {
 
   it('finds the tree as it was left, picks and all', async () => {
     await pickHeatAndBluey();
-    syncThePick();
+    fetchThePick();
     await pickCard();
 
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));

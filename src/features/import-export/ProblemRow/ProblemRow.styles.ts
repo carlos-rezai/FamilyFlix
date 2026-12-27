@@ -6,11 +6,14 @@ import type { BusyPhase, ProblemKind } from '@/types';
 
 /**
  * The inks a dot can take: what the kind's colour is named after, and `gold`,
- * the Sync's `conflict` hue that no token names.
+ * the Decision row's `conflict` hue that no token names.
  */
 export type DotTone = 'danger' | 'accent' | 'textFaint' | 'gold';
 
-/** The prototype's gold for a `differs` dot — the Sync's `conflict` gold. */
+/**
+ * The prototype's gold for a `differs` dot — the Decision row's `conflict`
+ * gold.
+ */
 const GOLD = '#c9a86a';
 
 /**
@@ -18,9 +21,9 @@ const GOLD = '#c9a86a';
  * be got without a hand — `no-folder`, `no-video`, `failed`, and the episode
  * that is `unplaced`, and the held film gone `missing`; `accent` for
  * `ambiguous` and `several`, a choice to make; `text-faint` for `no-row` and
- * the soft `none` and `missing-meta`, which the library can live with; and the Sync's gold for
- * `differs`, a comparison to settle on the row, and `loose`, a video to put in
- * a folder of its own.
+ * the soft `none` and `missing-meta`, which the library can live with; and that
+ * gold for `differs`, a comparison to settle on the row, and `loose`, a video
+ * to put in a folder of its own.
  */
 export const DOT_TONE: Record<ProblemKind, DotTone> = {
   'no-folder': 'danger',

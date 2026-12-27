@@ -62,7 +62,10 @@ const skipButton = () => screen.getByRole('button', { name: 'Skip' });
 const DANGER = 'rgb(201, 122, 106)';
 const ACCENT = 'rgb(217, 122, 78)';
 const TEXT_FAINT = 'rgb(133, 122, 104)';
-/** The Sync's conflict gold, `#c9a86a` — the `differs` dot in the prototype. */
+/**
+ * The Fetch details' conflict gold, `#c9a86a` — the `differs` dot in the
+ * prototype.
+ */
 const GOLD = 'rgb(201, 168, 106)';
 
 /** The token each kind's dot is filled with, as jsdom reports the hex. */

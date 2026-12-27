@@ -1,21 +1,22 @@
 // @vitest-environment node
 //
-// 44 — Episode stills, Phase 3 (issue #384): the Sync falls back to a frame.
+// 44 — Episode stills, Phase 3 (issue #384): the Fetch details falls back to a
+// frame.
 //
-// A Sync's show pass takes a **Frame still** where TMDB has no **Still**:
-// for an episode TMDB lists without one, and for an episode TMDB does not list
-// at all. `createEnrichment` takes a `Playback`, and a `frame` plan asks it
-// for a picture of the episode's own video — stored as `<stem>.frame.jpg` in
-// the Series folder's `season-NN/` with source `'frame'`, and logged
-// `▣ <name>  →  <stored>`. A failed store is silent and leaves the gradient;
-// a failed TMDB image never falls back to a frame.
+// A Fetch details' show pass takes a **Frame still** where TMDB has no
+// **Still**: for an episode TMDB lists without one, and for an episode TMDB
+// does not list at all. `createEnrichment` takes a `Playback`, and a `frame`
+// plan asks it for a picture of the episode's own video — stored as
+// `<stem>.frame.jpg` in the Series folder's `season-NN/` with source `'frame'`,
+// and logged `▣ <name>  →  <stored>`. A failed store is silent and leaves the
+// gradient; a failed TMDB image never falls back to a frame.
 //
 // Issue #390: a frame that does not come still leaves the gradient, but is no
-// longer silent. `frame` answers `{ kind: 'none', reason }`, and the Sync logs
-// one scan line per such episode naming it and the reason in words —
-// `▣ S01E01  no frame: no component` — save `aborted`, which is a Stop and
-// logs nothing. A series picked in the review takes its frames as a
-// confident match does, through the same show pass.
+// longer silent. `frame` answers `{ kind: 'none', reason }`, and the Fetch
+// details logs one scan line per such episode naming it and the reason in words
+// — `▣ S01E01  no frame: no component` — save `aborted`, which is a Stop and
+// logs nothing. A series picked in the review takes its frames as a confident
+// match does, through the same show pass.
 //
 // Composed over a real in-memory library, a real `Media` over a sandbox, a
 // fake TMDB, and a Playback whose `frame` is scripted — no real ffmpeg runs.
@@ -34,6 +35,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { ENRICH_FIELDS, type EnrichField, type StoredVideo } from '@/types';
 import { createMedia, type Media } from '../../media/createMedia/createMedia';
+import { everyTitle } from '../../test-support/everyTitle/everyTitle';
 import { unfittedArt } from '../../test-support/unfittedArt/unfittedArt';
 import type { Playback } from '../../playback/createPlayback/createPlayback';
 import { freshStorage } from '../../test-support/freshStorage/freshStorage';
@@ -187,12 +189,14 @@ function episodeOf(
   return found;
 }
 
-function sync(
+function startEverything(
+  storage: Parameters<typeof everyTitle>[0],
   enrichment: ReturnType<typeof world>['enrichment'],
   fields: EnrichField[] = ALL_FIELDS
 ) {
   return enrichment.start({
-    scope: 'all',
+    scope: 'picked',
+    ...everyTitle(storage),
     fields,
   });
 }
@@ -225,7 +229,7 @@ describe('createEnrichment: a frame where TMDB has no still', () => {
     const { enrichment, storage, frame, root, addShow } = world();
     const { id, folder } = await addShow();
 
-    await sync(enrichment);
+    await startEverything(storage, enrichment);
     await reviewed(enrichment);
 
     const episode = episodeOf(storage, id, 1, 1);
@@ -241,7 +245,7 @@ describe('createEnrichment: a frame where TMDB has no still', () => {
     const { enrichment, storage, frame, root, addShow } = world();
     const { id, folder } = await addShow();
 
-    await sync(enrichment);
+    await startEverything(storage, enrichment);
     await reviewed(enrichment);
 
     const episode = episodeOf(storage, id, 1, 3);
@@ -257,7 +261,7 @@ describe('createEnrichment: a frame where TMDB has no still', () => {
     const { enrichment, storage, frame, addShow } = world();
     const { id } = await addShow([[1, 1]]);
 
-    await sync(enrichment);
+    await startEverything(storage, enrichment);
     await reviewed(enrichment);
 
     const episode = episodeOf(storage, id, 1, 1);
@@ -274,7 +278,7 @@ describe('createEnrichment: a frame where TMDB has no still', () => {
     const { enrichment, storage, frame, addShow } = world();
     const { id, folder } = await addShow();
 
-    await sync(enrichment);
+    await startEverything(storage, enrichment);
     await reviewed(enrichment);
 
     const episode = episodeOf(storage, id, 1, 2);
@@ -287,7 +291,7 @@ describe('createEnrichment: a frame where TMDB has no still', () => {
     const { enrichment, storage, addShow } = world();
     const { id } = await addShow();
 
-    await sync(enrichment);
+    await startEverything(storage, enrichment);
     const run = await reviewed(enrichment);
 
     const first = episodeOf(storage, id, 1, 1).stillPath;
@@ -304,7 +308,8 @@ describe('createEnrichment: when no frame is taken', () => {
     const { enrichment, storage, frame, addShow } = world();
     const { id } = await addShow();
 
-    await sync(
+    await startEverything(
+      storage,
       enrichment,
       ALL_FIELDS.filter((field) => field !== 'poster')
     );
@@ -326,7 +331,7 @@ describe('createEnrichment: when no frame is taken', () => {
     const { enrichment, storage, frame, addShow } = world({ client });
     const { id } = await addShow();
 
-    await sync(enrichment);
+    await startEverything(storage, enrichment);
     await reviewed(enrichment);
 
     const episode = episodeOf(storage, id, 1, 2);
@@ -345,7 +350,7 @@ describe('createEnrichment: when no frame is taken', () => {
       [1, 1],
     ]);
 
-    await sync(enrichment);
+    await startEverything(storage, enrichment);
     await reviewed(enrichment);
 
     const special = episodeOf(storage, id, 0, 1);
@@ -359,7 +364,7 @@ describe('createEnrichment: when no frame is taken', () => {
     });
     const { id } = await addShow();
 
-    await sync(enrichment);
+    await startEverything(storage, enrichment);
     await reviewed(enrichment);
 
     expect(frame).not.toHaveBeenCalled();
@@ -387,7 +392,7 @@ describe('createEnrichment: a frame that does not land', () => {
       });
       const { id } = await addShow([[1, 1]]);
 
-      await sync(enrichment);
+      await startEverything(storage, enrichment);
       const run = await reviewed(enrichment);
 
       expect(frame).toHaveBeenCalledTimes(1);
@@ -410,7 +415,7 @@ describe('createEnrichment: a frame that does not land', () => {
     });
     const { id } = await addShow();
 
-    await sync(enrichment);
+    await startEverything(storage, enrichment);
     const run = await reviewed(enrichment);
 
     const first = episodeOf(storage, id, 1, 1).stillPath;
@@ -432,7 +437,7 @@ describe('createEnrichment: a frame that does not land', () => {
     });
     const { id } = await addShow([[1, 1]]);
 
-    await sync(enrichment);
+    await startEverything(storage, enrichment);
     const run = await reviewed(enrichment);
 
     expect(frame).toHaveBeenCalledTimes(1);
@@ -461,7 +466,7 @@ describe('createEnrichment: Stop aborts a frame in flight', () => {
       [1, 3],
     ]);
 
-    await sync(enrichment);
+    await startEverything(storage, enrichment);
     await vi.waitFor(() => {
       expect(frame).toHaveBeenCalledTimes(1);
     });
@@ -507,7 +512,7 @@ describe('createEnrichment: a frame of a Linked video', () => {
       videoFolderId: listed.id,
     });
 
-    await sync(enrichment);
+    await startEverything(storage, enrichment);
     await reviewed(enrichment);
 
     expect(frame.mock.calls[0]?.[0]).toMatchObject({
@@ -538,7 +543,7 @@ describe('createEnrichment: a series picked in the review', () => {
     });
     const { id, folder } = await addShow();
 
-    await sync(enrichment);
+    await startEverything(storage, enrichment);
     const run = await reviewed(enrichment);
     expect(run.decisions).toHaveLength(1);
     expect(frame).not.toHaveBeenCalled();
@@ -566,7 +571,7 @@ describe('createEnrichment: a series picked in the review', () => {
     });
     const { id } = await addShow();
 
-    await sync(enrichment);
+    await startEverything(storage, enrichment);
     const [decision] = (await reviewed(enrichment)).decisions;
     await enrichment.pick(decision.id, SHOW_ID);
 

@@ -5,8 +5,8 @@
 //
 // The importer's **Already in library** runs three rules in order: the
 // folder on record, then the **Held video** rule, then the title key. The
-// Held video rule (`storage.titleHolding`) is what catches a title a Sync
-// renamed and that has no folder on record:
+// Held video rule (`storage.titleHolding`) is what catches a title a Fetch
+// details renamed and that has no folder on record:
 //
 // - a found film whose video is a held title's **Linked video** is _Already
 //   in library_, and its folder is recorded with `setSourceFolder`;
@@ -160,7 +160,10 @@ const idOf = (
   return found.id;
 };
 
-/** Rename a title and forget its folder, as a Sync's rename over an old library would leave it. */
+/**
+ * Rename a title and forget its folder, as a Fetch details' rename over an old
+ * library would leave it.
+ */
 function renameWithNoFolder(
   db: SqliteDatabase,
   table: 'movies' | 'series',

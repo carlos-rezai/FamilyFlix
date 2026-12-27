@@ -14,7 +14,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { EnrichField } from '@/types';
 import type { FetchedFields } from '../fetchedFields/fetchedFields';
-import { planFields } from './planFields';
+import { planFields, type RunScope } from './planFields';
 
 /** The ten chips, every one on — the setup's default. */
 const ALL_FIELDS: EnrichField[] = [
@@ -163,7 +163,7 @@ describe('planFields: Original title and TMDB score', () => {
 
 // 23 — Enrichment, Phase 5: "conflict Decisions" (issue #208).
 //
-// Planning learns **Field conflicts**. Outside _Only what's missing_,
+// Planning learns **Field conflicts**. Outside a **Library sync**,
 // Synopsis, Year, Genres, Director and Cast conflict when TMDB's value
 // differs from a filled one after trimming and case-folding — genres and cast
 // compared as sets. Poster, Backdrop and Runtime are never diffed; TMDB's
@@ -171,7 +171,7 @@ describe('planFields: Original title and TMDB score', () => {
 // fields are still filled; only the disagreements wait.
 
 const planIn = (
-  scope: 'missing' | 'all' | 'single',
+  scope: RunScope,
   current: Partial<FetchedFields>,
   fields: EnrichField[] = ALL_FIELDS
 ) =>
@@ -245,7 +245,7 @@ describe('planFields: a filled field TMDB answers differently is a conflict', ()
       },
     ],
   ] as const)('raises %s, ours beside TMDB’s', (_field, current, conflict) => {
-    expect(planIn('all', current).conflicts).toEqual([conflict]);
+    expect(planIn('picked', current).conflicts).toEqual([conflict]);
   });
 
   it('raises all five in the Just this movie scope too, and writes none of them', () => {
@@ -259,7 +259,7 @@ describe('planFields: a filled field TMDB answers differently is a conflict', ()
 
   it('raises nothing for a field whose chip is off', () => {
     const plan = planIn(
-      'all',
+      'picked',
       DISAGREEING,
       ALL_FIELDS.filter((field) => field !== 'director')
     );
@@ -272,7 +272,7 @@ describe('planFields: a filled field TMDB answers differently is a conflict', ()
 
 describe('planFields: only the five fields ever conflict', () => {
   it('never diffs Poster, Backdrop or Runtime', () => {
-    const plan = planIn('all', {
+    const plan = planIn('picked', {
       synopsis: 'Our own words about it.',
       poster: 'the-lantern-keeper-2019/poster.jpg',
       backdrop: 'the-lantern-keeper-2019/backdrop.jpg',
@@ -283,7 +283,7 @@ describe('planFields: only the five fields ever conflict', () => {
   });
 
   it('never raises Original title or TMDB score, and writes both', () => {
-    const plan = planIn('all', {
+    const plan = planIn('picked', {
       synopsis: 'Our own words about it.',
       originalTitle: 'Old guess',
       tmdbScore: 6.1,
@@ -297,7 +297,7 @@ describe('planFields: only the five fields ever conflict', () => {
 
 describe('planFields: case, spacing and order do not count', () => {
   it('ignores case and surrounding spaces in the text fields', () => {
-    const plan = planIn('all', {
+    const plan = planIn('picked', {
       synopsis: '  a keeper TENDS a light nobody needs any more.  ',
       director: 'paul VERHOEK ',
       year: 2018,
@@ -307,13 +307,13 @@ describe('planFields: case, spacing and order do not count', () => {
   });
 
   it('compares genres as a set, ignoring case and order', () => {
-    const plan = planIn('all', { genres: ['sci-fi', ' DRAMA'], year: 2018 });
+    const plan = planIn('picked', { genres: ['sci-fi', ' DRAMA'], year: 2018 });
 
     expect(conflictsIn(plan)).toEqual(['year']);
   });
 
   it('compares cast as a set, ignoring case and order', () => {
-    const plan = planIn('all', {
+    const plan = planIn('picked', {
       cast: ['tomas ekholm', 'Ada Brennan '],
       year: 2018,
     });
@@ -322,28 +322,28 @@ describe('planFields: case, spacing and order do not count', () => {
   });
 
   it('still raises genres that differ by one member', () => {
-    const plan = planIn('all', { genres: ['Drama', 'Sci-Fi', 'Family'] });
+    const plan = planIn('picked', { genres: ['Drama', 'Sci-Fi', 'Family'] });
 
     expect(conflictsIn(plan)).toEqual(['genres']);
   });
 
   it('still raises a cast missing one member', () => {
-    expect(conflictsIn(planIn('all', { cast: ['Ada Brennan'] }))).toEqual([
+    expect(conflictsIn(planIn('picked', { cast: ['Ada Brennan'] }))).toEqual([
       'cast',
     ]);
   });
 });
 
 describe('planFields: Only what’s missing never conflicts', () => {
-  it('raises nothing where Everything raises all five', () => {
-    expect(conflictsIn(planIn('all', DISAGREEING))).toEqual(FIVE);
+  it('raises nothing where a Pick raises all five', () => {
+    expect(conflictsIn(planIn('picked', DISAGREEING))).toEqual(FIVE);
     expect(planIn('missing', DISAGREEING).conflicts).toEqual([]);
   });
 });
 
 describe('planFields: a conflicting title’s empty fields', () => {
   it('are filled beside the conflicts', () => {
-    const plan = planIn('all', { synopsis: 'Our own words about it.' });
+    const plan = planIn('picked', { synopsis: 'Our own words about it.' });
 
     expect(conflictsIn(plan)).toEqual(['synopsis']);
     expect(plan.fill.cast).toEqual(FETCHED.cast);

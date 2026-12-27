@@ -16,11 +16,11 @@ export interface EnrichmentSummaryState {
 
 /**
  * The `EnrichmentSummary` off `GET /api/enrichment`, read on mount — the
- * Enrichment setup and the Settings hub's _Sync metadata & posters_ row both
- * draw from it, so it sits on the global rung. A refused read is a summary
- * that never arrived; one that lands after the screen has gone redraws
- * nothing. A key stored meanwhile reads it again, so no card goes on saying
- * there is none. A retry keeps what is drawn until the fresh read lands.
+ * Enrichment setup and the **Sync card** both draw from it, so it sits on the
+ * global rung. A refused read is a summary that never arrived; one that lands
+ * after the screen has gone redraws nothing. A key stored meanwhile reads it
+ * again, so no card goes on saying there is none. A retry keeps what is drawn
+ * until the fresh read lands.
  */
 export function useEnrichmentSummary(): EnrichmentSummaryState {
   const [summary, setSummary] = useState<EnrichmentSummary | null>(null);

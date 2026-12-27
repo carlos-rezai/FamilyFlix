@@ -70,7 +70,7 @@ export const Decisions = styled.div`
   gap: 14px;
 `;
 
-/** Finish and _Sync again_. */
+/** Finish and _Fetch again_. */
 export const Actions = styled.div`
   display: flex;
   align-items: center;

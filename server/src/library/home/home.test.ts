@@ -1068,7 +1068,7 @@ describe('library: getHome pins the continue section’s order', () => {
 // --- the Other row -------------------------------------------------------------
 //
 // library-audit, issue #459: every film with no Genre earns the Other row, so a
-// folder scanned with no Sync still shows on the home.
+// folder scanned with no Fetch details still shows on the home.
 
 describe('library: getHome Other row', () => {
   /** `count` genre-less movies, oldest first, titled `Loose 01`…`Loose NN`. */

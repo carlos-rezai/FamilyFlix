@@ -4,9 +4,11 @@ import { ThemeProvider } from 'styled-components';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 import { SnackbarProvider } from '@/App/SnackbarProvider/SnackbarProvider';
+import { DisplayPreferenceContext } from '@/App/useDisplayPreference/useDisplayPreference';
 import { EnrichmentFlow } from './EnrichmentFlow';
 import type { EnrichmentRun, EnrichmentSummary } from '@/types';
 import { theme } from '@/styles/theme';
+import { makeDisplayPreferenceApi } from '@/test-support/makeDisplayPreferenceApi/makeDisplayPreferenceApi';
 import {
   createdResponse,
   notFoundResponse,
@@ -20,10 +22,6 @@ import {
  */
 
 const SUMMARY: EnrichmentSummary = {
-  total: 30,
-  complete: 18,
-  gaps: 12,
-  lastSyncedAt: null,
   keySet: true,
   online: true,
   libraryFolders: [],
@@ -36,7 +34,7 @@ const ADDED_ROUTE = `/enrich?added=${encodeURIComponent(SINCE)}`;
 const RUN: EnrichmentRun = {
   id: 'run-1',
   phase: 'running',
-  scope: 'all',
+  scope: 'picked',
   startedAt: new Date().toISOString(),
   total: 30,
   done: 0,
@@ -83,7 +81,7 @@ beforeEach(() => {
     if (p === '/api/enrichment/current' && method(init) === 'GET') {
       return Promise.resolve(
         (held ?? arriving) === null
-          ? notFoundResponse('No sync is running')
+          ? notFoundResponse('No details are being fetched')
           : okResponse(held ?? arriving)
       );
     }
@@ -111,13 +109,15 @@ function renderFlow(history: string[] = ['/', '/settings', ADDED_ROUTE]) {
   return render(
     <MemoryRouter initialEntries={history} initialIndex={history.length - 1}>
       <ThemeProvider theme={theme}>
-        <SnackbarProvider>
-          <Routes>
-            <Route path="/" element={<p>the browse home</p>} />
-            <Route path="/settings" element={<p>the settings hub</p>} />
-            <Route path="/enrich" element={<EnrichmentFlow />} />
-          </Routes>
-        </SnackbarProvider>
+        <DisplayPreferenceContext.Provider value={makeDisplayPreferenceApi()}>
+          <SnackbarProvider>
+            <Routes>
+              <Route path="/" element={<p>the browse home</p>} />
+              <Route path="/settings" element={<p>the settings hub</p>} />
+              <Route path="/enrich" element={<EnrichmentFlow />} />
+            </Routes>
+          </SnackbarProvider>
+        </DisplayPreferenceContext.Provider>
       </ThemeProvider>
     </MemoryRouter>
   );
@@ -128,12 +128,12 @@ const scopeCard = (name: RegExp) => screen.findByRole('radio', { name });
 const ADDED = /Just what was added/;
 
 describe('EnrichmentFlow: an old ?added= link', () => {
-  it('draws the library’s cards alone, Only what’s missing chosen', async () => {
+  it('draws Pick titles, chosen, and no added card', async () => {
     renderFlow();
 
-    expect(
-      (await scopeCard(/Only what.s missing/)).getAttribute('aria-checked')
-    ).toBe('true');
+    expect((await scopeCard(/Pick titles/)).getAttribute('aria-checked')).toBe(
+      'true'
+    );
     expect(screen.queryByRole('radio', { name: ADDED })).toBeNull();
   });
 
@@ -150,20 +150,19 @@ describe('EnrichmentFlow: an old ?added= link', () => {
 });
 
 describe('EnrichmentFlow: arriving any other way', () => {
-  it('draws the library’s cards, Only what’s missing chosen, from Settings', async () => {
+  it('draws Pick titles alone, chosen, from Settings', async () => {
     renderFlow(['/', '/settings', '/enrich']);
 
-    expect(
-      (await scopeCard(/Only what.s missing/)).getAttribute('aria-checked')
-    ).toBe('true');
-    // The library's two, then Pick titles.
-    expect(screen.getAllByRole('radio')).toHaveLength(3);
+    expect((await scopeCard(/Pick titles/)).getAttribute('aria-checked')).toBe(
+      'true'
+    );
+    expect(screen.getAllByRole('radio')).toHaveLength(1);
     expect(screen.queryByRole('radio', { name: ADDED })).toBeNull();
   });
 
   it('reads the summary without since', async () => {
     renderFlow(['/', '/settings', '/enrich']);
-    await scopeCard(/Only what.s missing/);
+    await scopeCard(/Pick titles/);
 
     expect(
       fetchMock.mock.calls.some(
@@ -175,14 +174,13 @@ describe('EnrichmentFlow: arriving any other way', () => {
   it('no longer reads the retired ?scope=all', async () => {
     renderFlow(['/', '/settings', '/enrich?scope=all']);
 
-    expect(
-      (await scopeCard(/Only what.s missing/)).getAttribute('aria-checked')
-    ).toBe('true');
-    // The library's two, then Pick titles.
-    expect(screen.getAllByRole('radio')).toHaveLength(3);
+    expect((await scopeCard(/Pick titles/)).getAttribute('aria-checked')).toBe(
+      'true'
+    );
+    expect(screen.getAllByRole('radio')).toHaveLength(1);
   });
 
-  it('draws a single-title Sync’s one card, not the added card', async () => {
+  it('draws a single-title Fetch details’ one card, not the added card', async () => {
     renderFlow(['/', '/movie/m1', '/enrich?movie=m1']);
 
     expect(await scopeCard(/Just this movie/)).toBeDefined();

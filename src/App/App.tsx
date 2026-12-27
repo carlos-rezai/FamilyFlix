@@ -43,7 +43,7 @@ import { SoftwareUpdateNotice } from '@/features/software-update/SoftwareUpdateN
  * `/series/:id/season/:n`, the **Playlist page** at `/playlist/:id`, the
  * Settings hub at `/settings` and the **Codecs page** at `/settings/codecs`,
  * the **Manage library page** at `/settings/library`, the bulk importer at
- * `/import` and the TMDB **Sync** at `/enrich`, and the **Library sync**'s run
+ * `/import` and **Fetch details** at `/enrich`, and the **Library sync**'s run
  * at `/sync`, whose `SyncProvider` sits above the routes so a run outlives its
  * screen. The URLs were the stable part all along: each screen landed behind
  * the link already pointed at it, without any link changing, which is how every

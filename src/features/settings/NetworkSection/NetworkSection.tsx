@@ -1,8 +1,5 @@
-import { useEnrichmentSummary } from '@/hooks/useEnrichmentSummary/useEnrichmentSummary';
-import { Button, SyncIcon } from '@/primitives';
-import { enrichPath } from '@/utils';
+import { Button } from '@/primitives';
 
-import { syncLine } from '../syncLine/syncLine';
 import { useTmdbKey } from '../useTmdbKey/useTmdbKey';
 import { Card, GroupHeading, ItemTitle } from '../section.styles';
 import {
@@ -12,8 +9,6 @@ import {
   KeyRow,
   Lede,
   StatusPill,
-  SyncDivider,
-  SyncRow,
   TitleRow,
 } from './NetworkSection.styles';
 
@@ -28,14 +23,9 @@ import {
  * moment it is edited, and _Test connection_ tests and saves in one: it
  * locks from the press and reads _Testing…_ once the test has run 300ms, on
  * the **Loader timing**.
- *
- * Under a divider, _Sync metadata & posters_, a `NavigationRow`, pushes
- * `/enrich`; its line is `syncLine` over the `EnrichmentSummary`, blank until
- * the read lands.
  */
 export function NetworkSection() {
   const { key, connected, testing, onKey, test } = useTmdbKey();
-  const { summary } = useEnrichmentSummary();
 
   return (
     <>
@@ -75,13 +65,6 @@ export function NetworkSection() {
             ? 'Key saved on this machine. It is never shared or uploaded anywhere else.'
             : 'Get a free key at themoviedb.org → Settings → API.'}
         </KeyHint>
-        <SyncDivider />
-        <SyncRow
-          glyph={<SyncIcon size={19} />}
-          label="Sync metadata & posters"
-          line={summary === null ? '' : syncLine(summary, new Date())}
-          to={enrichPath()}
-        />
       </Card>
     </>
   );

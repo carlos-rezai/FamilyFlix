@@ -9,7 +9,7 @@
 // and Runtime. Runtime comes from the probe, the sheet's only when the probe
 // answers none; only `Watched` marks watched, `In progress` takes the
 // **Sheet resume point** (issue #740). A title imported with a TMDB id has
-// the **Details state** `synced`.
+// the **Details state** `matched`.
 //
 // The runs are real: the film and series fixtures copied into one sandboxed
 // **Library folder**, a real `Media`, the absent Playback component with the
@@ -314,15 +314,15 @@ describe.each([
     ).toBe(47);
   });
 
-  it('answers the Details state synced for a title imported with a TMDB id', async () => {
+  it('answers the Details state matched for a title imported with a TMDB id', async () => {
     const storage = await run();
 
     const titles = storage.libraryTitles();
     expect(
       titles.movies.find((movie) => movie.title === 'Die Hard')?.details
-    ).toBe('synced');
+    ).toBe('matched');
     expect(
       titles.series.find((series) => series.title === 'Harbor & Vine')?.details
-    ).toBe('synced');
+    ).toBe('matched');
   });
 });

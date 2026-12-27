@@ -2,11 +2,11 @@
 //
 // 72 — Seamless art, Phase 1: "one backdrop, end to end" (issue #686).
 //
-// TMDB stays at `original` and a Sync's art is fitted on arrival, in the media
-// domain: `storeNamed` is the funnel, so a 3840-wide backdrop lands 1920 wide
-// and its poster 600 wide (77, issue #730), under the names they always had;
-// with no component both are stored as given. The Decision row's `w185`
-// candidates are untouched: a link to TMDB's own small poster, never
+// TMDB stays at `original` and a Fetch details' art is fitted on arrival, in
+// the media domain: `storeNamed` is the funnel, so a 3840-wide backdrop lands
+// 1920 wide and its poster 600 wide (77, issue #730), under the names they
+// always had; with no component both are stored as given. The Decision row's
+// `w185` candidates are untouched: a link to TMDB's own small poster, never
 // downloaded, never fitted.
 //
 // Over a real in-memory library, a real `Media` whose `fitArt` is scripted,
@@ -19,6 +19,7 @@ import { describe, expect, it } from 'vitest';
 
 import { ENRICH_FIELDS, type EnrichmentRun } from '@/types';
 import { createLayoutFill } from '../../import-export/createLayoutFill/createLayoutFill';
+import { everyTitle } from '../../test-support/everyTitle/everyTitle';
 import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrarySheet';
 import { createMedia } from '../../media/createMedia/createMedia';
 import type { Playback } from '../../playback/createPlayback/createPlayback';
@@ -96,20 +97,24 @@ function world(fitArt?: Playback['fitArt']) {
     return storage.addMovie({ title, year, videoPath }).id;
   }
 
-  async function syncEverything(): Promise<EnrichmentRun> {
-    await enrichment.start({ scope: 'all', fields: [...ENRICH_FIELDS] });
+  async function fetchEverything(): Promise<EnrichmentRun> {
+    await enrichment.start({
+      scope: 'picked',
+      ...everyTitle(storage),
+      fields: [...ENRICH_FIELDS],
+    });
     return reviewed(enrichment);
   }
 
-  return { storage, mediaRoot, addFilm, syncEverything };
+  return { storage, mediaRoot, addFilm, fetchEverything };
 }
 
-describe('createEnrichment: a Sync stores its art fitted', () => {
+describe('createEnrichment: a Fetch details stores its art fitted', () => {
   it('stores a 3840-wide backdrop at 1920 wide and its poster at 600, under the same names', async () => {
-    const { storage, mediaRoot, addFilm, syncEverything } = world(fitting);
+    const { storage, mediaRoot, addFilm, fetchEverything } = world(fitting);
     const id = await addFilm('The Lantern Keeper', 2019);
 
-    await syncEverything();
+    await fetchEverything();
 
     const movie = storage.getMovie(id);
     expect(movie?.backdropPath).toBe('the-lantern-keeper-2019/backdrop.jpg');
@@ -123,10 +128,10 @@ describe('createEnrichment: a Sync stores its art fitted', () => {
   });
 
   it('stores both as given with no component', async () => {
-    const { storage, mediaRoot, addFilm, syncEverything } = world();
+    const { storage, mediaRoot, addFilm, fetchEverything } = world();
     const id = await addFilm('The Lantern Keeper', 2019);
 
-    await syncEverything();
+    await fetchEverything();
 
     const movie = storage.getMovie(id);
     expect(readFileSync(join(mediaRoot, movie?.backdropPath ?? ''))).toEqual(
@@ -141,7 +146,7 @@ describe('createEnrichment: a Sync stores its art fitted', () => {
 describe("createEnrichment: the Decision row's candidates", () => {
   it('still link to w185 posters, nothing fitted for them', async () => {
     const asked: number[] = [];
-    const { addFilm, syncEverything } = world(
+    const { addFilm, fetchEverything } = world(
       async (picture, width, format) => {
         asked.push(width);
         return fitting(picture, width, format);
@@ -149,7 +154,7 @@ describe("createEnrichment: the Decision row's candidates", () => {
     );
     await addFilm('Harbor Lights', 1963);
 
-    const run = await syncEverything();
+    const run = await fetchEverything();
 
     const decision = run.decisions.find(
       (each) => each.title === 'Harbor Lights'

@@ -8,8 +8,8 @@ export interface KindFilter<K extends string> {
 
 /**
  * The **Kind filter** both reviews draw — the Import review's over its
- * Problems, the Sync's over its Decisions: _All N_, then one pill per kind
- * held, in `order`, worded by `labels` and followed by its count — none at
+ * Problems, **Enrichment**'s over its Decisions: _All N_, then one pill per
+ * kind held, in `order`, worded by `labels` and followed by its count — none at
  * all under two kinds. A chosen kind the list no longer holds falls back to
  * `'all'`.
  */

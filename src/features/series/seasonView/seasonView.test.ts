@@ -248,7 +248,7 @@ describe('seasonView — the episode rows', () => {
     ]);
   });
 
-  // Issue #209: a Sync's still, served the way a poster is.
+  // Issue #209: a Fetch details' still, served the way a poster is.
   it('carries the still as an image URL, and null when there is none', () => {
     const episodes = [
       makeEpisode(1, 1, {

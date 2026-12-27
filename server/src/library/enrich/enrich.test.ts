@@ -4,9 +4,9 @@
 //
 // The library's enrich write for a **Movie**: `enrichMovie(id, fields)` writes
 // the columns it names and **only** those — never `rating`, `watched`,
-// `resume_position_seconds` or `last_watched_at`, which no **Sync** reads or
-// writes. It is not `updateMovie`: that is the general edit path, and the
-// promise here is narrower — a key left out is a column left alone, and the
+// `resume_position_seconds` or `last_watched_at`, which no **Fetch details**
+// reads or writes. It is not `updateMovie`: that is the general edit path, and
+// the promise here is narrower — a key left out is a column left alone, and the
 // household's own signals are not a key it has.
 //
 // A real in-memory SQLite library through the public `LibraryStorage`
@@ -103,7 +103,7 @@ describe('library: enrichMovie — the columns it names', () => {
 });
 
 describe('library: enrichMovie — the household’s own signals', () => {
-  /** The four columns no Sync reads or writes, off the Movie. */
+  /** The four columns no Fetch details reads or writes, off the Movie. */
   const signals = (
     movie: ReturnType<ReturnType<typeof freshStorage>['getMovie']>
   ) => ({
@@ -148,18 +148,14 @@ describe('library: enrichMovie — the household’s own signals', () => {
 
 // 23 — Enrichment, Phase 3: "the whole library" (issue #205).
 //
-// `moviesInScope(scope)` — the titles a library-wide **Sync** snapshots, with
-// their current values: _Only what's missing_ (`missing`) is every film
-// without **Full details** — no synopsis, or no poster — and _Everything_
-// (`all`) is every film in the library.
+// `moviesInScope('missing')`: the films a **Library sync** asks TMDB about,
+// with their current values, which is every film without **Full details**: no
+// synopsis, or no poster.
 
-/** The titles a scope answers, sorted, so order is no part of the promise. */
-const titlesIn = (
-  storage: ReturnType<typeof freshStorage>,
-  scope: 'missing' | 'all'
-) =>
+/** The titles the scope answers, sorted, so order is no part of the promise. */
+const titlesInScope = (storage: ReturnType<typeof freshStorage>) =>
   storage
-    .moviesInScope(scope)
+    .moviesInScope('missing')
     .map((movie) => movie.title)
     .sort();
 
@@ -187,11 +183,11 @@ function fourFilms() {
   return storage;
 }
 
-describe('library: moviesInScope — Only what’s missing', () => {
+describe('library: moviesInScope — a film without Full details', () => {
   it('answers every film without a synopsis or without a poster', () => {
     const storage = fourFilms();
 
-    expect(titlesIn(storage, 'missing')).toEqual([
+    expect(titlesInScope(storage)).toEqual([
       'Bare',
       'No Poster',
       'No Synopsis',
@@ -201,7 +197,7 @@ describe('library: moviesInScope — Only what’s missing', () => {
   it('leaves out a film with Full details', () => {
     const storage = fourFilms();
 
-    expect(titlesIn(storage, 'missing')).not.toContain('Complete');
+    expect(titlesInScope(storage)).not.toContain('Complete');
   });
 
   it('answers nothing when every film is matched and has Full details', () => {
@@ -221,11 +217,10 @@ describe('library: moviesInScope — Only what’s missing', () => {
 
 // Review at scale: "Only what's missing retries every gap" (issue #356).
 //
-// _Only what's missing_ is every title with a **Sync gap**: not **Full
-// details**, or **Unmatched** — no `tmdb_id`, never written by a Sync —
-// whatever details it holds. `syncGap(alias)` spells it once as SQL beside
-// `fullDetails`. Full details itself, and the Settings count over it, are
-// unchanged.
+// A **Library sync** asks about every title with a **Sync gap**: not **Full
+// details**, or **Unmatched** — no `tmdb_id`, never written by a Fetch details
+// — whatever details it holds. `syncGap(alias)` spells it once as SQL beside
+// `syncGap`. Full details itself is unchanged.
 
 describe('library: moviesInScope — an Unmatched film has a Sync gap', () => {
   it('answers an Unmatched film with a synopsis and a poster', () => {
@@ -238,10 +233,10 @@ describe('library: moviesInScope — an Unmatched film has a Sync gap', () => {
       })
     );
 
-    expect(titlesIn(storage, 'missing')).toEqual(['Unmatched']);
+    expect(titlesInScope(storage)).toEqual(['Unmatched']);
   });
 
-  it('leaves the film out once a Sync has matched it', () => {
+  it('leaves the film out once a Fetch details has matched it', () => {
     const storage = freshStorage();
     const { id } = storage.addMovie(
       newMovie({
@@ -253,7 +248,7 @@ describe('library: moviesInScope — an Unmatched film has a Sync gap', () => {
 
     storage.enrichMovie(id, { tmdbId: 550002 });
 
-    expect(titlesIn(storage, 'missing')).toEqual([]);
+    expect(titlesInScope(storage)).toEqual([]);
   });
 
   it('answers a matched film still without Full details', () => {
@@ -262,7 +257,7 @@ describe('library: moviesInScope — an Unmatched film has a Sync gap', () => {
 
     storage.enrichMovie(id, { tmdbId: 550003 });
 
-    expect(titlesIn(storage, 'missing')).toEqual(['Matched Bare']);
+    expect(titlesInScope(storage)).toEqual(['Matched Bare']);
   });
 });
 
@@ -274,147 +269,5 @@ describe('syncGap — the SQL spelled once', () => {
   it('reads a row with no alias when none is named', () => {
     expect(syncGap()).toContain('tmdb_id IS NULL');
     expect(syncGap()).not.toContain('.tmdb_id');
-  });
-});
-
-describe('library: moviesInScope — Everything', () => {
-  it('answers every film in the library', () => {
-    const storage = fourFilms();
-
-    expect(titlesIn(storage, 'all')).toEqual([
-      'Bare',
-      'Complete',
-      'No Poster',
-      'No Synopsis',
-    ]);
-  });
-
-  it('answers each film with its current values', () => {
-    const storage = freshStorage();
-    const { id } = storage.addMovie(
-      newMovie({
-        title: 'Complete',
-        year: 2019,
-        synopsis: 'Has everything.',
-        posterPath: 'complete/poster.jpg',
-        director: 'Paul Verhoek',
-      })
-    );
-
-    expect(storage.moviesInScope('all')).toEqual([storage.getMovie(id)]);
-  });
-});
-
-// 23 — Enrichment, Phase 3: "setup's readiness" (issue #206).
-//
-// `enrichmentCounts()` — the counts `GET /api/enrichment` answers the setup
-// and the Settings row with: `total`, every **Movie** and every **Series** in
-// the library, and `complete`, those of them with **Full details** — a
-// synopsis and a poster both. An empty library answers zeros.
-
-describe('library: enrichmentCounts — the summary’s counts', () => {
-  it('answers zeros for an empty library', () => {
-    const storage = freshStorage();
-
-    expect(storage.enrichmentCounts()).toEqual({
-      total: 0,
-      complete: 0,
-      gaps: 0,
-    });
-  });
-
-  it('counts every film, and those with Full details', () => {
-    const storage = fourFilms();
-
-    expect(storage.enrichmentCounts()).toEqual({
-      total: 4,
-      complete: 1,
-      gaps: 3,
-    });
-  });
-
-  it('counts every series beside the films, and those with Full details', () => {
-    const storage = fourFilms();
-    storage.addSeries({
-      title: 'Complete Show',
-      synopsis: 'Has everything.',
-      posterPath: 'complete-show/poster.jpg',
-    });
-    storage.addSeries({ title: 'Show Without A Poster', synopsis: 'Words.' });
-    storage.addSeries({
-      title: 'Show Without A Synopsis',
-      posterPath: 'show-without-a-synopsis/poster.jpg',
-    });
-
-    expect(storage.enrichmentCounts()).toEqual({
-      total: 7,
-      complete: 2,
-      gaps: 6,
-    });
-  });
-
-  it('counts an empty synopsis as none', () => {
-    const storage = freshStorage();
-    storage.addMovie(
-      newMovie({ title: 'Blank', synopsis: '', posterPath: 'blank/poster.jpg' })
-    );
-
-    expect(storage.enrichmentCounts()).toEqual({
-      total: 1,
-      complete: 0,
-      gaps: 1,
-    });
-  });
-});
-
-describe('library: enrichmentCounts — the Sync gap beside Full details', () => {
-  it('counts an Unmatched film with a synopsis and a poster as complete, as before', () => {
-    const storage = freshStorage();
-    storage.addMovie(
-      newMovie({
-        title: 'Unmatched',
-        synopsis: 'Our own words.',
-        posterPath: 'unmatched/poster.jpg',
-      })
-    );
-
-    expect(storage.enrichmentCounts()).toMatchObject({
-      total: 1,
-      complete: 1,
-    });
-  });
-
-  it('counts that film among the titles with a Sync gap', () => {
-    const storage = freshStorage();
-    storage.addMovie(
-      newMovie({
-        title: 'Unmatched',
-        synopsis: 'Our own words.',
-        posterPath: 'unmatched/poster.jpg',
-      })
-    );
-
-    expect(storage.enrichmentCounts().gaps).toBe(1);
-  });
-
-  it('counts exactly the titles Only what’s missing answers, films and series alike', () => {
-    const storage = fourFilms();
-    const show = storage.addSeries({
-      title: 'Matched Show',
-      synopsis: 'Has everything.',
-      posterPath: 'matched-show/poster.jpg',
-    });
-    storage.enrichSeries(show.id, { tmdbId: 71002 });
-    storage.addSeries({
-      title: 'Unmatched Show',
-      synopsis: 'Has everything.',
-      posterPath: 'unmatched-show/poster.jpg',
-    });
-
-    expect(storage.enrichmentCounts().gaps).toBe(
-      storage.moviesInScope('missing').length +
-        storage.seriesInScope('missing').length
-    );
-    expect(storage.enrichmentCounts().gaps).toBe(4);
   });
 });

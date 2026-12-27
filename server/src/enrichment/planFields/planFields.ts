@@ -7,19 +7,25 @@ import {
 } from '@/types';
 import type { FetchedFields } from '../fetchedFields/fetchedFields';
 
+/**
+ * What a run is over: a **Fetch details**' own scope, or the `missing` a
+ * **Library sync** fills on the titles it names.
+ */
+export type RunScope = EnrichScope | 'missing';
+
 export interface PlanInput {
   /** The title's values now, in the fetched shape. */
   current: FetchedFields;
   fetched: FetchedFields;
   /** The chips that are on. */
   fields: readonly EnrichField[];
-  scope: EnrichScope;
+  scope: RunScope;
 }
 
 export interface FieldPlan {
   /** What to write, by chip. */
   fill: Partial<FetchedFields>;
-  /** Filled fields that differ from TMDB, outside _Only what's missing_. */
+  /** Filled fields that differ from TMDB, outside `missing`. */
   conflicts: FieldConflict[];
 }
 
@@ -75,8 +81,8 @@ function same(
 /**
  * Pure: a title's current values × what TMDB answered × the chips on × the
  * scope → what to write and what to ask. Every empty field whose chip is on is
- * filled; a filled one is never quietly overwritten — outside _Only what's
- * missing_, one of the five TMDB answers differently is a **Field conflict**;
+ * filled; a filled one is never quietly overwritten — outside `missing`,
+ * one of the five TMDB answers differently is a **Field conflict**;
  * Original title and TMDB score are always written when their chip is on.
  * Nothing TMDB left blank is written.
  */

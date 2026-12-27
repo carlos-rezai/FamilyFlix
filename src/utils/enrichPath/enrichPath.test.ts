@@ -14,7 +14,7 @@ describe('enrichPath', () => {
     expect(enrichPath(asked)).toBe('/enrich');
   });
 
-  it('names the one movie of a single-title Sync', () => {
+  it('names the one movie of a single-title Fetch details', () => {
     expect(enrichPath({ movie: 'm1' })).toBe('/enrich?movie=m1');
   });
 
@@ -26,7 +26,7 @@ describe('enrichPath', () => {
   });
 
   // 38 — Title editing (issue #305): _Just this series_.
-  it('names the one series of a single-title Sync', () => {
+  it('names the one series of a single-title Fetch details', () => {
     expect(enrichPath({ series: 's1' })).toBe('/enrich?series=s1');
   });
 
@@ -105,17 +105,18 @@ describe('parseEnrichQuery', () => {
 
 /**
  * 85, Library tree, Phase 5 (issue #798): `enrichPath` carries `from:
- * 'manage'`, the Sync opened from Manage library: written `from=manage` after
- * the rest, and read back by `parseEnrichQuery`, any other `from` ignored.
+ * 'manage'`, the Fetch details opened from Manage library: written
+ * `from=manage` after the rest, and read back by `parseEnrichQuery`, any other
+ * `from` ignored.
  */
 describe('enrichPath with from', () => {
-  it('writes from=manage after a one-movie Sync started on arrival', () => {
+  it('writes from=manage after a one-movie Fetch details started on arrival', () => {
     expect(enrichPath({ movie: 'm1', start: true, from: 'manage' })).toBe(
       '/enrich?movie=m1&start=1&from=manage'
     );
   });
 
-  it('writes from=manage after a one-series Sync started on arrival', () => {
+  it('writes from=manage after a one-series Fetch details started on arrival', () => {
     expect(enrichPath({ series: 's1', start: true, from: 'manage' })).toBe(
       '/enrich?series=s1&start=1&from=manage'
     );
@@ -147,9 +148,9 @@ describe('enrichPath with from', () => {
 
 /**
  * 85, Library tree, Phase 8 (issue #801): `enrichPath` carries `picked`, the
- * Sync the **Bulk bar**'s _Sync with TMDB_ opens on _Pick titles_: written
- * `picked=1` before `from`, its **Pick** travelling as location state, never in
- * the URL. `parseEnrichQuery` reads it back only when it is `1`.
+ * Fetch details the **Bulk bar**'s _Fetch details_ opens on _Pick titles_:
+ * written `picked=1` before `from`, its **Pick** travelling as location state,
+ * never in the URL. `parseEnrichQuery` reads it back only when it is `1`.
  */
 describe('enrichPath with picked', () => {
   it('writes picked=1 alone', () => {

@@ -49,7 +49,7 @@ import {
  * every field chip, and the **Write targets** as setup offers them. That
  * `onStart` answers no key, offline and the **Busy notice** as a press does.
  * In every case the URL is then replaced without `start`, so a step back or a
- * reload starts no second Sync. Without `start` nothing changes.
+ * reload starts no second Fetch details. Without `start` nothing changes.
  *
  * The seam is `fetch` and the router: what the maintainer sees.
  */
@@ -58,8 +58,9 @@ const FILM = 'm1';
 const SHOW = 's1';
 const TITLE = 'The Lantern Keeper';
 
-const LIBRARY_LINE = 'Starting lets go of the library sync waiting for review.';
-const BUSY = 'A sync is already running.';
+const PICK_LINE =
+  "Starting lets go of the picked titles' details waiting for review.";
+const BUSY = 'Details are already being fetched.';
 const NO_KEY = 'Add your TMDB key here first.';
 const OFFLINE_LINE =
   'FamilyFlix works fine offline. This is the one feature that needs the network. Everything already in your library stays available.';
@@ -72,10 +73,6 @@ type FetchFn = (
 let fetchMock: ReturnType<typeof vi.fn<FetchFn>>;
 
 const SUMMARY: EnrichmentSummary = {
-  total: 30,
-  complete: 18,
-  gaps: 12,
-  lastSyncedAt: null,
   keySet: true,
   online: true,
   libraryFolders: ['D:\\Movies'],
@@ -90,17 +87,17 @@ const DECISION: Decision = {
   query: 'Sundial',
 };
 
-const LIBRARY_REVIEW = makeEnrichmentRun({
+const PICK_REVIEW = makeEnrichmentRun({
   id: 'library',
   phase: 'review',
-  scope: 'all',
+  scope: 'picked',
   total: 30,
   done: 30,
   decisions: [DECISION],
 });
-const LIBRARY_RUNNING = makeEnrichmentRun({
+const PICK_RUNNING = makeEnrichmentRun({
   id: 'library',
-  scope: 'all',
+  scope: 'picked',
   total: 30,
   done: 4,
   currentItem: 'Kettle Bay',
@@ -183,7 +180,7 @@ function serve({
       }
       return Promise.resolve(
         held === null
-          ? notFoundResponse('No sync is running')
+          ? notFoundResponse('No details are being fetched')
           : okResponse(held)
       );
     }
@@ -274,7 +271,7 @@ function probeBack(): HTMLElement {
 }
 
 describe('EnrichmentFlow — Started on arrival, no run held', () => {
-  it('posts one single-scope Sync over the film with setup’s defaults', async () => {
+  it('posts one single-scope Fetch details over the film with setup’s defaults', async () => {
     serve();
     renderFlow();
 
@@ -296,7 +293,7 @@ describe('EnrichmentFlow — Started on arrival, no run held', () => {
     expect(navigationType()).toBe('REPLACE');
   });
 
-  it('posts one single-scope Sync over the series, the URL replaced', async () => {
+  it('posts one single-scope Fetch details over the series, the URL replaced', async () => {
     serve({ started: SHOW_RUNNING });
     renderFlow(`/enrich?series=${SHOW}&start=1`, `/series/${SHOW}`);
 
@@ -326,10 +323,10 @@ describe('EnrichmentFlow — Started on arrival over a run already held', () => 
   });
 
   it('presses nothing over a Waiting run with Decisions, its Let-go line drawn, the URL replaced', async () => {
-    serve({ current: LIBRARY_REVIEW });
+    serve({ current: PICK_REVIEW });
     renderFlow();
 
-    expect(await screen.findByText(LIBRARY_LINE)).toBeDefined();
+    expect(await screen.findByText(PICK_LINE)).toBeDefined();
     await waitFor(() => expect(url()).toBe(`/enrich?movie=${FILM}`));
     await settle();
 
@@ -338,8 +335,8 @@ describe('EnrichmentFlow — Started on arrival over a run already held', () => 
     expect(screen.getByRole('button', { name: 'Fetch details' })).toBeDefined();
   });
 
-  it('posts one Sync over a Waiting run with no Decisions', async () => {
-    serve({ current: { ...LIBRARY_REVIEW, decisions: [] } });
+  it('posts one Fetch details over a Waiting run with no Decisions', async () => {
+    serve({ current: { ...PICK_REVIEW, decisions: [] } });
     renderFlow();
 
     await waitFor(() => expect(starts()).toHaveLength(1));
@@ -387,7 +384,7 @@ describe('EnrichmentFlow — Started on arrival, answered as a press is', () => 
   });
 
   it('draws the Busy notice when Start is answered 409', async () => {
-    serve({ current: LIBRARY_RUNNING, answer: 'busy' });
+    serve({ current: PICK_RUNNING, answer: 'busy' });
     renderFlow();
 
     const notice = await within(snackbarStack()).findByRole('alert');
@@ -427,7 +424,7 @@ describe('EnrichmentFlow — Started on arrival, once and only once', () => {
     expect(starts()).toHaveLength(0);
 
     await act(async () => {
-      arrival.release(notFoundResponse('No sync is running'));
+      arrival.release(notFoundResponse('No details are being fetched'));
     });
 
     await waitFor(() => expect(starts()).toHaveLength(1));
@@ -447,7 +444,7 @@ describe('EnrichmentFlow — Started on arrival, once and only once', () => {
     expect(starts()).toHaveLength(1);
   });
 
-  it('starts no second Sync on stepping back onto the flow', async () => {
+  it('starts no second Fetch details on stepping back onto the flow', async () => {
     serve();
     renderFlow();
     await waitFor(() => expect(url()).toBe(`/enrich?movie=${FILM}`));
@@ -465,7 +462,7 @@ describe('EnrichmentFlow — Started on arrival, once and only once', () => {
     expect(starts()).toHaveLength(1);
   });
 
-  it('starts no second Sync on a reload', async () => {
+  it('starts no second Fetch details on a reload', async () => {
     serve();
     renderFlow();
     await waitFor(() => expect(url()).toBe(`/enrich?movie=${FILM}`));

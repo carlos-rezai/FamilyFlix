@@ -32,11 +32,11 @@ import { snackbarStack } from '@/test-support/snackbarStack/snackbarStack';
  * 42 — Review at scale, Slice 7: "choose a season's poster from TMDB" (issue
  * #364).
  *
- * A single-series Sync's review draws the **Seasons** section —
+ * A single-series Fetch details' review draws the **Seasons** section —
  * `SeasonChoices` over the run's `seasons` — under the tiles and above the
  * Decision rows, and on _All done_ too. A press posts
  * `POST /api/enrichment/current/seasons/<n>/poster { path }` and the section
- * redraws from the route's echo. A library-wide Sync, which carries no
+ * redraws from the route's echo. A Pick's run, which carries no
  * `seasons`, draws no Seasons section. The seam is `fetch`.
  */
 
@@ -60,10 +60,6 @@ const SHOW = 's1';
 const TITLE = 'The Hollow Coast';
 
 const SUMMARY: EnrichmentSummary = {
-  total: 30,
-  complete: 18,
-  gaps: 12,
-  lastSyncedAt: null,
   keySet: true,
   online: true,
   libraryFolders: [],
@@ -111,10 +107,10 @@ const seriesReview = (decisions: Decision[]): EnrichmentRun =>
     seasons: SEASONS,
   });
 
-const LIBRARY_REVIEW = makeEnrichmentRun({
+const PICK_REVIEW = makeEnrichmentRun({
   id: 'library',
   phase: 'review',
-  scope: 'all',
+  scope: 'picked',
   total: 30,
   done: 30,
   enriched: 29,
@@ -230,9 +226,9 @@ describe('EnrichmentFlow — the Seasons section of a single-series review', () 
   });
 });
 
-describe('EnrichmentFlow — a library-wide review', () => {
+describe('EnrichmentFlow — a Pick’s review', () => {
   it('draws no Seasons section', async () => {
-    serve(LIBRARY_REVIEW);
+    serve(PICK_REVIEW);
     renderFlow('/enrich');
 
     expect(await screen.findByText('Sundial')).toBeTruthy();

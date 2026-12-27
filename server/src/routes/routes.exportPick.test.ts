@@ -40,6 +40,7 @@ import { idleFrameFill } from '../test-support/idleFrameFill/idleFrameFill';
 import { idleClipSweep } from '../test-support/idleClipSweep/idleClipSweep';
 import { idleRelocate } from '../test-support/idleRelocate/idleRelocate';
 import { idleLibrarySheet } from '../test-support/idleLibrarySheet/idleLibrarySheet';
+import { everyTitle } from '../test-support/everyTitle/everyTitle';
 import { syncToEnd } from '../test-support/syncToEnd/syncToEnd';
 import { createLayoutFill } from '../import-export/createLayoutFill/createLayoutFill';
 import { SHEET_COLUMNS } from '@/types';
@@ -344,11 +345,15 @@ async function importSheet(
   return syncToEnd(baseUrl, sheetPath);
 }
 
+/** Every series the library holds, whole. */
+const everySeries = (storage: LibraryStorage) =>
+  everyTitle(storage).seriesIds.flatMap((id) => storage.getSeries(id) ?? []);
+
 describe('POST /api/export — a sheet of a Pick imported back', () => {
   it('holds only the picked show, and adds nothing: Already in library settles it', async () => {
     const api = freshApi();
     await importSheet(api.baseUrl, api.sheet, api.root);
-    const series = api.storage.seriesInScope('all');
+    const series = everySeries(api.storage);
     const episodes = series.map((show) => api.storage.listEpisodes(show.id));
     const tidewater = series.find((show) => show.title === 'Tidewater');
     expect(tidewater).toBeDefined();
@@ -366,7 +371,7 @@ describe('POST /api/export — a sheet of a Pick imported back', () => {
     const run = await importSheet(api.baseUrl, sheetPath, api.root);
 
     expect(run).toMatchObject({ added: 0, problems: [] });
-    expect(api.storage.seriesInScope('all')).toEqual(series);
+    expect(everySeries(api.storage)).toEqual(series);
     expect(series.map((show) => api.storage.listEpisodes(show.id))).toEqual(
       episodes
     );

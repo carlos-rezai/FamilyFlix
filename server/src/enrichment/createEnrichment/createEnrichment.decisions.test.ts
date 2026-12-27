@@ -28,6 +28,7 @@ import {
   type EnrichmentRun,
 } from '@/types';
 import { createMedia } from '../../media/createMedia/createMedia';
+import { everyTitle } from '../../test-support/everyTitle/everyTitle';
 import { unfittedArt } from '../../test-support/unfittedArt/unfittedArt';
 import { freshStorage } from '../../test-support/freshStorage/freshStorage';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
@@ -120,9 +121,13 @@ function world() {
 
 type Enrichment = ReturnType<typeof world>['enrichment'];
 
-async function syncEverything(enrichment: Enrichment): Promise<EnrichmentRun> {
+async function fetchEverything(
+  storage: Parameters<typeof everyTitle>[0],
+  enrichment: Enrichment
+): Promise<EnrichmentRun> {
   await enrichment.start({
-    scope: 'all',
+    scope: 'picked',
+    ...everyTitle(storage),
     fields: ALL_FIELDS,
   });
   return reviewed(enrichment);
@@ -139,7 +144,7 @@ describe('createEnrichment: an ambiguous Decision', () => {
     const { enrichment, storage, addFilm } = world();
     const id = await addFilm('Harbor Lights', 1963);
 
-    const run = await syncEverything(enrichment);
+    const run = await fetchEverything(storage, enrichment);
 
     const decision = decisionFor(run, 'Harbor Lights');
     expect(decision.kind).toBe('ambiguous');
@@ -151,10 +156,10 @@ describe('createEnrichment: an ambiguous Decision', () => {
   });
 
   it('carries each candidate’s id, title, year, pool genre, language, poster and % match', async () => {
-    const { enrichment, addFilm } = world();
+    const { enrichment, storage, addFilm } = world();
     await addFilm('Harbor Lights', 1963);
 
-    const run = await syncEverything(enrichment);
+    const run = await fetchEverything(storage, enrichment);
 
     const decision = decisionFor(run, 'Harbor Lights');
     if (decision.kind !== 'ambiguous') throw new Error('not ambiguous');
@@ -180,10 +185,10 @@ describe('createEnrichment: an ambiguous Decision', () => {
   });
 
   it('carries at most three candidates, the best three by score', async () => {
-    const { enrichment, addFilm } = world();
+    const { enrichment, storage, addFilm } = world();
     await addFilm('The Quiet Coast', 2004);
 
-    const run = await syncEverything(enrichment);
+    const run = await fetchEverything(storage, enrichment);
 
     const decision = decisionFor(run, 'The Quiet Coast');
     if (decision.kind !== 'ambiguous') throw new Error('not ambiguous');
@@ -196,7 +201,7 @@ describe('createEnrichment: an ambiguous Decision', () => {
     const { enrichment, storage, addFilm } = world();
     const id = await addFilm('Driftwood', 2000);
 
-    const run = await syncEverything(enrichment);
+    const run = await fetchEverything(storage, enrichment);
 
     const decision = decisionFor(run, 'Driftwood');
     expect(decision.kind).toBe('ambiguous');
@@ -210,7 +215,7 @@ describe('createEnrichment: an ambiguous Decision', () => {
     const { enrichment, storage, addFilm } = world();
     const id = await addFilm('Lanternlight', null);
 
-    const run = await syncEverything(enrichment);
+    const run = await fetchEverything(storage, enrichment);
 
     expect(run.decisions).toEqual([]);
     expect(storage.getMovie(id)?.tmdbId).toBe(501);
@@ -220,10 +225,10 @@ describe('createEnrichment: an ambiguous Decision', () => {
 
 describe('createEnrichment: a missing Decision', () => {
   it('is made by a search with no candidate', async () => {
-    const { enrichment, addFilm } = world();
+    const { enrichment, storage, addFilm } = world();
     await addFilm('Sundial', null);
 
-    const run = await syncEverything(enrichment);
+    const run = await fetchEverything(storage, enrichment);
 
     const decision = decisionFor(run, 'Sundial');
     expect(decision).toEqual(
@@ -237,12 +242,12 @@ describe('createEnrichment: a missing Decision', () => {
   });
 
   it('is counted in the log’s last line', async () => {
-    const { enrichment, addFilm } = world();
+    const { enrichment, storage, addFilm } = world();
     await addFilm('Sundial', null);
     await addFilm('Harbor Lights', 1963);
     await addFilm('Lanternlight', null);
 
-    const run = await syncEverything(enrichment);
+    const run = await fetchEverything(storage, enrichment);
 
     expect(run.log.map((line) => line.text)).toContain(
       '✓ Details fetched: 1 enriched, 2 need a decision.'
@@ -252,9 +257,12 @@ describe('createEnrichment: a missing Decision', () => {
 
 describe('createEnrichment: search', () => {
   it('answers candidates onto a missing Decision, as an ambiguous one', async () => {
-    const { enrichment, addFilm } = world();
+    const { enrichment, storage, addFilm } = world();
     await addFilm('Sundial', null);
-    const { id } = decisionFor(await syncEverything(enrichment), 'Sundial');
+    const { id } = decisionFor(
+      await fetchEverything(storage, enrichment),
+      'Sundial'
+    );
 
     await enrichment.search(id, 'Sundial 2004');
 
@@ -266,9 +274,12 @@ describe('createEnrichment: search', () => {
   });
 
   it('asks TMDB for the query as typed', async () => {
-    const { enrichment, client, addFilm } = world();
+    const { enrichment, storage, client, addFilm } = world();
     await addFilm('Sundial', null);
-    const { id } = decisionFor(await syncEverything(enrichment), 'Sundial');
+    const { id } = decisionFor(
+      await fetchEverything(storage, enrichment),
+      'Sundial'
+    );
 
     await enrichment.search(id, 'Sundial 2004');
 
@@ -278,10 +289,10 @@ describe('createEnrichment: search', () => {
   });
 
   it('keeps the box, with its line, when nothing matched', async () => {
-    const { enrichment, addFilm } = world();
+    const { enrichment, storage, addFilm } = world();
     await addFilm('Harbor Lights', 1963);
     const { id } = decisionFor(
-      await syncEverything(enrichment),
+      await fetchEverything(storage, enrichment),
       'Harbor Lights'
     );
 
@@ -298,9 +309,12 @@ describe('createEnrichment: search', () => {
   });
 
   it('keeps the row on the list and counts nothing', async () => {
-    const { enrichment, addFilm } = world();
+    const { enrichment, storage, addFilm } = world();
     await addFilm('Sundial', null);
-    const { id } = decisionFor(await syncEverything(enrichment), 'Sundial');
+    const { id } = decisionFor(
+      await fetchEverything(storage, enrichment),
+      'Sundial'
+    );
 
     await enrichment.search(id, 'Sundial 2004');
 
@@ -314,7 +328,7 @@ describe('createEnrichment: pick', () => {
     const { enrichment, storage, addFilm } = world();
     const movieId = await addFilm('Harbor Lights', 1963);
     const { id } = decisionFor(
-      await syncEverything(enrichment),
+      await fetchEverything(storage, enrichment),
       'Harbor Lights'
     );
 
@@ -336,7 +350,7 @@ describe('createEnrichment: pick', () => {
     storage.setResumePosition(movieId, 1234);
     const before = storage.getMovie(movieId);
     const { id } = decisionFor(
-      await syncEverything(enrichment),
+      await fetchEverything(storage, enrichment),
       'Harbor Lights'
     );
 
@@ -349,11 +363,11 @@ describe('createEnrichment: pick', () => {
   });
 
   it('takes the row off the list and counts it as enriched', async () => {
-    const { enrichment, addFilm } = world();
+    const { enrichment, storage, addFilm } = world();
     await addFilm('Harbor Lights', 1963);
     await addFilm('Sundial', null);
     const { id } = decisionFor(
-      await syncEverything(enrichment),
+      await fetchEverything(storage, enrichment),
       'Harbor Lights'
     );
 
@@ -367,7 +381,10 @@ describe('createEnrichment: pick', () => {
   it('settles a missing Decision after a search found it', async () => {
     const { enrichment, storage, addFilm } = world();
     const movieId = await addFilm('Sundial', null);
-    const { id } = decisionFor(await syncEverything(enrichment), 'Sundial');
+    const { id } = decisionFor(
+      await fetchEverything(storage, enrichment),
+      'Sundial'
+    );
 
     await enrichment.search(id, 'Sundial 2004');
     await enrichment.pick(id, 601);
@@ -383,7 +400,7 @@ describe('createEnrichment: dismiss — Skip', () => {
     const { enrichment, storage, addFilm } = world();
     const movieId = await addFilm('Harbor Lights', 1963);
     const { id } = decisionFor(
-      await syncEverything(enrichment),
+      await fetchEverything(storage, enrichment),
       'Harbor Lights'
     );
 

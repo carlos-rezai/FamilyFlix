@@ -13,7 +13,7 @@ import type {
 import type { FieldPlan } from '../planFields/planFields';
 
 /**
- * Pure: a film's plan → the columns a **Sync** writes on it, with its
+ * Pure: a film's plan → the columns **Enrichment** writes on it, with its
  * `tmdb_id`. Images are not here: the run adds `posterPath` and
  * `backdropPath` once it has stored them.
  */

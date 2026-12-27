@@ -24,7 +24,8 @@ import { makeSeriesDetail } from '@/test-support/makeSeriesDetail/makeSeriesDeta
 import { snackbarStack } from '@/test-support/snackbarStack/snackbarStack';
 
 /**
- * 69, Silent waits, Phase 2 (issue #654): the Sync review's other row presses.
+ * 69, Silent waits, Phase 2 (issue #654): the Fetch details review's other row
+ * presses.
  *
  * With its route held open, each of _Apply choices_, _Skip_, _Keep all mine_
  * and _Search_ locks its own **Decision row** at once, so a second press
@@ -38,10 +39,6 @@ import { snackbarStack } from '@/test-support/snackbarStack/snackbarStack';
  */
 
 const SUMMARY: EnrichmentSummary = {
-  total: 30,
-  complete: 18,
-  gaps: 12,
-  lastSyncedAt: null,
   keySet: true,
   online: true,
   libraryFolders: [],

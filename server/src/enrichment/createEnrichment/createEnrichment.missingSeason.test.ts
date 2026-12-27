@@ -1,6 +1,6 @@
 // @vitest-environment node
 //
-// Issue #389 — a library Sync stopped at the first TMDB 404 or 429.
+// Issue #389 — a Pick's run stopped at the first TMDB 404 or 429.
 //
 // A season the folder has but TMDB does not list answers **not-found**, and
 // that is not a Stop: `writeShow` skips its TMDB half with one log line,
@@ -19,6 +19,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { ENRICH_FIELDS, type EnrichField } from '@/types';
 import { createMedia } from '../../media/createMedia/createMedia';
+import { everyTitle } from '../../test-support/everyTitle/everyTitle';
 import { unfittedArt } from '../../test-support/unfittedArt/unfittedArt';
 import type { Playback } from '../../playback/createPlayback/createPlayback';
 import { freshStorage } from '../../test-support/freshStorage/freshStorage';
@@ -160,9 +161,13 @@ function episodeOf(
   return found;
 }
 
-function sync(enrichment: Awaited<ReturnType<typeof world>>['enrichment']) {
+function startEverything(
+  storage: Parameters<typeof everyTitle>[0],
+  enrichment: Awaited<ReturnType<typeof world>>['enrichment']
+) {
   return enrichment.start({
-    scope: 'all',
+    scope: 'picked',
+    ...everyTitle(storage),
     fields: ALL_FIELDS,
   });
 }
@@ -176,10 +181,10 @@ const LOST_CONNECTION = 'Lost the connection';
 
 describe('createEnrichment: a season TMDB does not list', () => {
   it('logs one warning naming the show and the season', async () => {
-    const { enrichment, client } = await world();
+    const { enrichment, storage, client } = await world();
     seasonTwoAnswers(client, 'not-found');
 
-    await sync(enrichment);
+    await startEverything(storage, enrichment);
     const run = await reviewed(enrichment);
 
     const warning = `⚠ ${FIRST.title}: TMDB has no season 2`;
@@ -189,10 +194,10 @@ describe('createEnrichment: a season TMDB does not list', () => {
   });
 
   it('does not stop the run, nor log a lost connection', async () => {
-    const { enrichment, client } = await world();
+    const { enrichment, storage, client } = await world();
     seasonTwoAnswers(client, 'not-found');
 
-    await sync(enrichment);
+    await startEverything(storage, enrichment);
     const run = await reviewed(enrichment);
 
     expect(run.log.map((line) => line.text)).not.toContainEqual(
@@ -205,7 +210,7 @@ describe('createEnrichment: a season TMDB does not list', () => {
     const { enrichment, client, storage, first } = await world();
     seasonTwoAnswers(client, 'not-found');
 
-    await sync(enrichment);
+    await startEverything(storage, enrichment);
     const run = await reviewed(enrichment);
 
     expect(run.enriched).toBe(2);
@@ -218,7 +223,7 @@ describe('createEnrichment: a season TMDB does not list', () => {
     const { enrichment, client, storage, frame, root, first } = await world();
     seasonTwoAnswers(client, 'not-found');
 
-    await sync(enrichment);
+    await startEverything(storage, enrichment);
     await reviewed(enrichment);
 
     const unlisted = episodeOf(storage, first.id, 2, 1);
@@ -238,7 +243,7 @@ describe('createEnrichment: a season TMDB does not list', () => {
     const { enrichment, client, storage, first } = await world();
     seasonTwoAnswers(client, 'not-found');
 
-    await sync(enrichment);
+    await startEverything(storage, enrichment);
     await reviewed(enrichment);
 
     expect(episodeOf(storage, first.id, 3, 1).title).toBe('Third Light');
@@ -248,7 +253,7 @@ describe('createEnrichment: a season TMDB does not list', () => {
     const { enrichment, client, storage, next } = await world();
     seasonTwoAnswers(client, 'not-found');
 
-    await sync(enrichment);
+    await startEverything(storage, enrichment);
     await reviewed(enrichment);
 
     expect(client.tv).toHaveBeenCalledWith(
@@ -265,10 +270,10 @@ describe('createEnrichment: a season TMDB does not list', () => {
 
 describe('createEnrichment: only a lost connection or a 401 stops the run', () => {
   it('stops at an unreachable season, logging the lost connection', async () => {
-    const { enrichment, client } = await world();
+    const { enrichment, storage, client } = await world();
     seasonTwoAnswers(client, 'unreachable');
 
-    await sync(enrichment);
+    await startEverything(storage, enrichment);
     const run = await reviewed(enrichment);
 
     expect(run.log.some((line) => line.text.includes(LOST_CONNECTION))).toBe(
@@ -282,10 +287,10 @@ describe('createEnrichment: only a lost connection or a 401 stops the run', () =
   });
 
   it('stops at a refused season, logging the refused key', async () => {
-    const { enrichment, client } = await world();
+    const { enrichment, storage, client } = await world();
     seasonTwoAnswers(client, 'refused');
 
-    await sync(enrichment);
+    await startEverything(storage, enrichment);
     const run = await reviewed(enrichment);
 
     expect(run.log.some((line) => line.text === 'TMDB refused the key.')).toBe(

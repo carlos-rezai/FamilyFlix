@@ -3,10 +3,10 @@
 // 23 — Enrichment, Phase 2: "the tracer — Just this movie" (issue #204).
 //
 // `createEnrichment` — the fifth server domain — starting a `single`-scope
-// **Sync** over one **Movie**, the **Current enrichment run** held in memory
-// and read through `current()`. Composed over a real in-memory SQLite library,
-// a real `Media` over a sandbox media root, and a **fake TMDB client** whose
-// image streams are fakes too: no test here goes online.
+// **Fetch details** over one **Movie**, the **Current enrichment run** held in
+// memory and read through `current()`. Composed over a real in-memory SQLite
+// library, a real `Media` over a sandbox media root, and a **fake TMDB client**
+// whose image streams are fakes too: no test here goes online.
 //
 // The run, for one movie: a movie holding a `tmdb_id` is fetched by that id
 // and never searched; any other is searched by title and year, and a
@@ -133,7 +133,7 @@ function world(
 
 type Enrichment = ReturnType<typeof world>['enrichment'];
 
-/** Start a `single` Sync over `movieId`, with the chips given. */
+/** Start a `single` Fetch details over `movieId`, with the chips given. */
 function startSingle(
   enrichment: Enrichment,
   movieId: string,
@@ -150,7 +150,7 @@ function startSingle(
 const imagesAskedFor = (client: FakeTmdb) =>
   client.image.mock.calls.map(([path]) => path);
 
-describe('createEnrichment: starting a single-title Sync', () => {
+describe('createEnrichment: starting a single-title Fetch details', () => {
   it('holds no run before one is started', () => {
     const { enrichment } = world();
 
@@ -286,7 +286,7 @@ describe('createEnrichment: a movie holding a tmdb_id', () => {
 });
 
 describe('createEnrichment: the household’s own signals', () => {
-  /** The columns no Sync reads or writes, off the Movie. */
+  /** The columns no Fetch details reads or writes, off the Movie. */
   function signals(storage: LibraryStorage, id: string) {
     const movie = storage.getMovie(id);
     return {

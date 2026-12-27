@@ -19,19 +19,15 @@ import { snackbarStack } from '@/test-support/snackbarStack/snackbarStack';
 /**
  * 69, Silent waits, Phase 1 (issue #653): one row, end to end.
  *
- * On the Sync review, with the pick route held open: the picked **Decision
- * row** locks at once, so a second press on it sends nothing, while every
- * other row stays pressable; past 300ms it reads _Saving match…_; and it
+ * On the Fetch details review, with the pick route held open: the picked
+ * **Decision row** locks at once, so a second press on it sends nothing, while
+ * every other row stays pressable; past 300ms it reads _Saving match…_; and it
  * leaves, with _Match saved._, only once the 500ms hold is out.
  *
  * The review is read on real timers; the clock is faked from the press on.
  */
 
 const SUMMARY: EnrichmentSummary = {
-  total: 30,
-  complete: 18,
-  gaps: 12,
-  lastSyncedAt: null,
   keySet: true,
   online: true,
   libraryFolders: [],
@@ -78,7 +74,7 @@ const MISSING: Decision = {
 const REVIEW: EnrichmentRun = {
   id: 'run-1',
   phase: 'review',
-  scope: 'missing',
+  scope: 'picked',
   startedAt: '2026-11-19T10:00:00.000Z',
   total: 6,
   done: 6,
@@ -86,7 +82,7 @@ const REVIEW: EnrichmentRun = {
   currentItem: null,
   log: [
     {
-      text: '✓ Sync complete: 4 enriched, 2 need a decision.',
+      text: '✓ Details fetched: 4 enriched, 2 need a decision.',
       kind: 'success',
     },
   ],

@@ -1,14 +1,15 @@
 // @vitest-environment node
 //
-// 58, Folder layout, Phase 10 (issue #543): the Sync fills the layout.
+// 58, Folder layout, Phase 10 (issue #543): the Fetch details fills the layout.
 //
-// A **Sync** over a real SQLite library and a real **Library folder** in a
-// sandbox, with a fake TMDB client: the `createEnrichment` suites' precedent.
-// The **Write targets** are gone: the Sync takes no options for them and
-// writes no `familyflix-metadata.csv`. After each title's Sync it runs the
-// **Layout fill** for a title with a **Source folder** in a reachable Library
-// folder, and logs each file it wrote as `↓ poster.jpg  →  <path>`. An image
-// already in the role's place is left, and no line is logged for it.
+// A **Fetch details** over a real SQLite library and a real **Library folder**
+// in a sandbox, with a fake TMDB client: the `createEnrichment` suites'
+// precedent. The **Write targets** are gone: the Fetch details takes no options
+// for them and writes no `familyflix-metadata.csv`. After each title's Fetch
+// details it runs the **Layout fill** for a title with a **Source folder** in a
+// reachable Library folder, and logs each file it wrote as `↓ poster.jpg  →
+// <path>`. An image already in the role's place is left, and no line is logged
+// for it.
 
 import { Readable } from 'node:stream';
 import {
@@ -29,6 +30,7 @@ import {
 } from '@/types';
 import { createSqliteStorage } from '../../library';
 import { createMedia } from '../../media/createMedia/createMedia';
+import { everyTitle } from '../../test-support/everyTitle/everyTitle';
 import { unfittedArt } from '../../test-support/unfittedArt/unfittedArt';
 import {
   closeTracked,
@@ -114,15 +116,23 @@ async function world() {
     }),
   });
 
-  return { enrichment, root, titleFolder, images: join(titleFolder, 'Images') };
+  return {
+    storage,
+    enrichment,
+    root,
+    titleFolder,
+    images: join(titleFolder, 'Images'),
+  };
 }
 
-/** A library Sync of every field, no Write target options, to its review. */
-async function sync(
+/** A Pick's run of every field, no Write target options, to its review. */
+async function fetchEverything(
+  storage: Parameters<typeof everyTitle>[0],
   enrichment: Awaited<ReturnType<typeof world>>['enrichment']
 ): Promise<EnrichmentRun> {
   const started = await enrichment.start({
-    scope: 'all',
+    scope: 'picked',
+    ...everyTitle(storage),
     fields: [...ENRICH_FIELDS],
   });
   expect(started).toMatchObject({ kind: 'started' });
@@ -133,11 +143,12 @@ const texts = (run: EnrichmentRun) => run.log.map((line) => line.text);
 
 describe('createEnrichment: no Write targets', () => {
   it('writes no familyflix-metadata.csv, even asked by the retired options', async () => {
-    const { enrichment, root } = await world();
+    const { enrichment, storage, root } = await world();
 
     // A caller still sending the retired switches, as an old client would.
     const retired = {
-      scope: 'all',
+      scope: 'picked',
+      ...everyTitle(storage),
       fields: [...ENRICH_FIELDS],
       writeSheet: true,
       writePosters: true,
@@ -153,10 +164,10 @@ describe('createEnrichment: no Write targets', () => {
   });
 
   it('adds only the Layout fill’s art to the Title folder, and nothing beside it', async () => {
-    const { enrichment, root } = await world();
+    const { enrichment, storage, root } = await world();
     const before = filesUnder(root);
 
-    await sync(enrichment);
+    await fetchEverything(storage, enrichment);
 
     expect(filesUnder(root)).toEqual(
       [
@@ -168,11 +179,11 @@ describe('createEnrichment: no Write targets', () => {
   });
 });
 
-describe('createEnrichment: the Layout fill after a title’s Sync', () => {
+describe('createEnrichment: the Layout fill after a title’s Fetch details', () => {
   it('writes the fetched poster and backdrop into an empty Images folder', async () => {
-    const { enrichment, images } = await world();
+    const { enrichment, storage, images } = await world();
 
-    await sync(enrichment);
+    await fetchEverything(storage, enrichment);
 
     expect(readFileSync(join(images, 'poster.jpg'), 'utf8')).toBe(
       tmdbImageBytes('/poster-501.jpg')
@@ -183,9 +194,9 @@ describe('createEnrichment: the Layout fill after a title’s Sync', () => {
   });
 
   it('logs a ↓ line for each file the Layout fill wrote', async () => {
-    const { enrichment, images } = await world();
+    const { enrichment, storage, images } = await world();
 
-    const run = await sync(enrichment);
+    const run = await fetchEverything(storage, enrichment);
 
     expect(texts(run)).toContain(
       `↓ poster.jpg  →  ${join(images, 'poster.jpg')}`
@@ -196,11 +207,11 @@ describe('createEnrichment: the Layout fill after a title’s Sync', () => {
   });
 
   it('leaves a poster already in Images byte-identical and writes none beside it', async () => {
-    const { enrichment, images } = await world();
+    const { enrichment, storage, images } = await world();
     const ours = Buffer.from([0x89, 0x50, 0x4e, 0x47, 7, 7, 7]);
     writeFileSync(join(images, 'heat-poster.png'), ours);
 
-    await sync(enrichment);
+    await fetchEverything(storage, enrichment);
 
     expect(readFileSync(join(images, 'heat-poster.png')).equals(ours)).toBe(
       true
@@ -212,13 +223,13 @@ describe('createEnrichment: the Layout fill after a title’s Sync', () => {
   });
 
   it('logs no line for the role image it left', async () => {
-    const { enrichment, images } = await world();
+    const { enrichment, storage, images } = await world();
     writeFileSync(join(images, 'heat-poster.png'), 'our poster');
 
-    const run = await sync(enrichment);
+    const run = await fetchEverything(storage, enrichment);
 
-    // The Sync's own `↓ poster.jpg  →  <media path>` line stores into the
-    // Managed media directory; none may point into the Title folder.
+    // The Fetch details' own `↓ poster.jpg  →  <media path>` line stores into
+    // the Managed media directory; none may point into the Title folder.
     expect(
       texts(run).filter(
         (text) =>

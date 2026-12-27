@@ -24,7 +24,7 @@ import {
  *   _Copied_, the **Import mode**'s words;
  * - `files` — _N files_ for a film (_1 file_), _N seasons · N episodes_ for
  *   a show, `SeriesMetaLine`'s counts;
- * - `dot` — the **Details state**'s tone and words: _Synced with TMDB_
+ * - `dot` — the **Details state**'s tone and words: _Details from TMDB_
  *   `success`, _Your own details_ `info`, _No details_ `warning`;
  * - `unreachable` — _Can’t be reached right now_ when the
  *   Linked files are `unreachable`, else `null`.
@@ -105,12 +105,12 @@ describe('titleFolderView — the files', () => {
 });
 
 describe('titleFolderView — the dot', () => {
-  it('reads synced as Synced with TMDB, in success', () => {
+  it('reads matched as Details from TMDB, in success', () => {
     expect(
-      titleFolderView(makeLibraryMovie({ details: 'synced' })).dot
+      titleFolderView(makeLibraryMovie({ details: 'matched' })).dot
     ).toEqual({
       tone: 'success',
-      label: 'Synced with TMDB',
+      label: 'Details from TMDB',
     });
   });
 
@@ -382,13 +382,13 @@ describe('deleteView: no callout', () => {
 describe('clearView', () => {
   it('names a film in its sentence', () => {
     expect(clearView(makeLibraryMovie()).subtitle).toBe(
-      'The movie stays in your library under its title, with no details, until you edit it or sync it with TMDB.'
+      'The movie stays in your library under its title, with no details, until you edit it or fetch its details.'
     );
   });
 
   it('names a show in its sentence', () => {
     expect(clearView(makeLibrarySeries()).subtitle).toBe(
-      'The series stays in your library under its title, with no details, until you edit it or sync it with TMDB.'
+      'The series stays in your library under its title, with no details, until you edit it or fetch its details.'
     );
   });
 
@@ -410,21 +410,22 @@ describe('clearView', () => {
 
 /**
  * 85, Library tree, the refactor (issue #804): `titlePaths` is where the
- * tree's presses go: `edit` the **Movie form**'s edit, `sync` the Sync from the tree, **Started on
- * arrival** with `from=manage`, so its _Finish_ goes back onto the tree.
+ * tree's presses go: `edit` the **Movie form**'s edit, `fetchDetails` its Fetch
+ * details from the tree, **Started on arrival** with `from=manage`, so its
+ * _Finish_ goes back onto the tree.
  */
 describe('titlePaths', () => {
-  it('answers a film’s edit and Sync from the tree', () => {
+  it('answers a film’s edit and Fetch details from the tree', () => {
     expect(titlePaths(makeLibraryMovie({ id: 'm 7' }))).toEqual({
       edit: '/edit?movie=m+7',
-      sync: '/enrich?movie=m+7&start=1&from=manage',
+      fetchDetails: '/enrich?movie=m+7&start=1&from=manage',
     });
   });
 
-  it('answers a show’s edit and Sync from the tree', () => {
+  it('answers a show’s edit and Fetch details from the tree', () => {
     expect(titlePaths(makeLibrarySeries({ id: 's1' }))).toEqual({
       edit: '/edit?series=s1',
-      sync: '/enrich?series=s1&start=1&from=manage',
+      fetchDetails: '/enrich?series=s1&start=1&from=manage',
     });
   });
 });

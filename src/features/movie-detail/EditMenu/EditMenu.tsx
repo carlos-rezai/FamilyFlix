@@ -20,7 +20,7 @@ export interface EditMenuProps {
  * pill.
  *
  * Three rows. Edit navigates to `/edit?movie=<id>`, the **Movie form**'s edit job.
- * _Fetch from TMDB_ pushes `/enrich?movie=<id>`, the single-title **Sync**.
+ * _Fetch details_ pushes `/enrich?movie=<id>`, over this film alone.
  * Delete is the **Danger row**, and it opens the **Delete dialog** rather than
  * deleting: this menu owns the row, so it owns the dialog's open state too, and
  * renders the dialog beside the corner slot — the portal takes it out of the
@@ -48,7 +48,7 @@ export function EditMenu({ movieId, title, deleteFacts }: EditMenuProps) {
           glyph="⟳"
           onSelect={() => navigate(enrichPath({ movie: movieId }))}
         >
-          Fetch from TMDB
+          Fetch details
         </MenuItem>
         <MenuItem glyph="🗑" danger onSelect={() => setDeleteOpen(true)}>
           Delete movie

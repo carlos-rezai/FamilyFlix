@@ -70,8 +70,8 @@ const clear = (at: Fresh, pick: Partial<TitlePick>) =>
     ...pick,
   });
 
-/** A copied film a Sync has filled, every file on disk. */
-function syncedFilm(at: Fresh, title = 'Coco', folder = 'coco-2017') {
+/** A copied film a Fetch details has filled, every file on disk. */
+function matchedFilm(at: Fresh, title = 'Coco', folder = 'coco-2017') {
   for (const file of [
     'film.mkv',
     'film.en.srt',
@@ -96,8 +96,11 @@ function syncedFilm(at: Fresh, title = 'Coco', folder = 'coco-2017') {
   return film;
 }
 
-/** A copied show a Sync has filled: its art, a Season poster and a Still. */
-function syncedShow(at: Fresh) {
+/**
+ * A copied show a Fetch details has filled: its art, a Season poster and a
+ * Still.
+ */
+function matchedShow(at: Fresh) {
   for (const file of [
     'bluey/season-01/e01.mkv',
     'bluey/poster.jpg',
@@ -149,7 +152,7 @@ function linkedFilm(at: Fresh) {
 describe('clearPickedDetails — the rows', () => {
   it('clears a one-title pick’s film', async () => {
     const at = fresh();
-    const film = syncedFilm(at);
+    const film = matchedFilm(at);
 
     await clear(at, { movieIds: [film.id] });
 
@@ -161,8 +164,8 @@ describe('clearPickedDetails — the rows', () => {
 
   it('clears every title of a pick, both kinds', async () => {
     const at = fresh();
-    const film = syncedFilm(at);
-    const show = syncedShow(at);
+    const film = matchedFilm(at);
+    const show = matchedShow(at);
 
     await clear(at, { movieIds: [film.id], seriesIds: [show.id] });
 
@@ -172,8 +175,8 @@ describe('clearPickedDetails — the rows', () => {
 
   it('leaves a title the pick does not name as it was', async () => {
     const at = fresh();
-    const coco = syncedFilm(at, 'Coco', 'coco-2017');
-    const up = syncedFilm(at, 'Up', 'up-2009');
+    const coco = matchedFilm(at, 'Coco', 'coco-2017');
+    const up = matchedFilm(at, 'Up', 'up-2009');
 
     await clear(at, { movieIds: [coco.id] });
 
@@ -183,8 +186,8 @@ describe('clearPickedDetails — the rows', () => {
 
   it('reads a film’s id under movieIds only, a show’s under seriesIds only', async () => {
     const at = fresh();
-    const film = syncedFilm(at);
-    const show = syncedShow(at);
+    const film = matchedFilm(at);
+    const show = matchedShow(at);
 
     await clear(at, { movieIds: [show.id], seriesIds: [film.id] });
 
@@ -196,7 +199,7 @@ describe('clearPickedDetails — the rows', () => {
 describe('clearPickedDetails — then the bytes', () => {
   it('removes a film’s let-go poster and backdrop, keeping its video and subtitles', async () => {
     const at = fresh();
-    const film = syncedFilm(at);
+    const film = matchedFilm(at);
 
     await clear(at, { movieIds: [film.id] });
 
@@ -208,7 +211,7 @@ describe('clearPickedDetails — then the bytes', () => {
 
   it('removes a show’s art, Season poster and Still, keeping its episode’s video', async () => {
     const at = fresh();
-    const show = syncedShow(at);
+    const show = matchedShow(at);
 
     await clear(at, { seriesIds: [show.id] });
 
@@ -237,8 +240,8 @@ describe('clearPickedDetails — then the bytes', () => {
 describe('clearPickedDetails — best-effort', () => {
   it('still clears a row whose let-go file is already gone, and the rest of the pick', async () => {
     const at = fresh();
-    const coco = syncedFilm(at, 'Coco', 'coco-2017');
-    const up = syncedFilm(at, 'Up', 'up-2009');
+    const coco = matchedFilm(at, 'Coco', 'coco-2017');
+    const up = matchedFilm(at, 'Up', 'up-2009');
     at.storage.enrichMovie(coco.id, { posterPath: 'coco-2017/missing.jpg' });
 
     await expect(
@@ -252,7 +255,7 @@ describe('clearPickedDetails — best-effort', () => {
 
   it('clears the row first: one whose let-go file can’t be removed is still cleared', async () => {
     const at = fresh();
-    const film = syncedFilm(at);
+    const film = matchedFilm(at);
     // A directory where the poster should be: an unlink that fails.
     mkdirSync(join(at.media, 'coco-2017/stuck.jpg'));
     place(at.media, 'coco-2017/stuck.jpg/inside');
@@ -281,21 +284,21 @@ describe('clearPickedDetails — best-effort', () => {
 describe('clearPickedDetails — the answer', () => {
   it('answers the Library tree as it now stands', async () => {
     const at = fresh();
-    const film = syncedFilm(at);
-    syncedShow(at);
+    const film = matchedFilm(at);
+    matchedShow(at);
 
     const answer = await clear(at, { movieIds: [film.id] });
 
     expect(answer).toEqual(await libraryTree(at.storage, at.media));
     expect(answer.titles.map((title) => [title.title, title.details])).toEqual([
-      ['Bluey', 'synced'],
+      ['Bluey', 'matched'],
       ['Coco', 'none'],
     ]);
   });
 
   it('answers the tree with an empty pick, clearing nothing', async () => {
     const at = fresh();
-    const film = syncedFilm(at);
+    const film = matchedFilm(at);
 
     const answer = await clear(at, {});
 

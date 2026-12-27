@@ -3,9 +3,9 @@
 // 23 — Enrichment, Phase 7: "remember the library root and source folders"
 // (issue #210).
 //
-// A **Sync** writing back into the collection needs to know where each title
-// came from, and the app used to forget it the moment the copy finished. So
-// the importer now remembers:
+// A **Fetch details** writing back into the collection needs to know where each
+// title came from, and the app used to forget it the moment the copy finished.
+// So the importer now remembers:
 //
 // - nothing of the folder itself: since issue #331 a sheet run reads the
 //   listed **Library folders**, and the sandbox lists its tree as one;

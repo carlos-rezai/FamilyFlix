@@ -35,11 +35,11 @@ import {
  *
  * The **Enrichment flow** opened from a film's ⋯ menu, `/enrich?movie=<id>`,
  * re-attaches only to a **Current enrichment run** that belongs to that film —
- * a `single` run carrying its `movieId`. Another film's run or a library run
+ * a `single` run carrying its `movieId`. Another film's run or a **Pick**'s run
  * in review is the **Waiting run**: the film's setup is drawn, with the
  * **let-go line** under Start while it has Decisions. A running one is not
- * held either, and Start's `409` over it raises the **busy notice**, _A sync
- * is already running._, as a warning, the setup and its choices kept.
+ * held either, and Start's `409` over it raises the **busy notice**, _Details
+ * are already being fetched._, as a warning, the setup and its choices kept.
  *
  * Opened with no film — `/enrich`, `/enrich?scope=all` — every run is held,
  * as before. The seam is `fetch` and the router: what the maintainer sees.
@@ -48,10 +48,11 @@ import {
 const FILM = 'm1';
 const TITLE = 'The Lantern Keeper';
 
-const LIBRARY_LINE = 'Starting lets go of the library sync waiting for review.';
+const PICK_LINE =
+  "Starting lets go of the picked titles' details waiting for review.";
 const OTHER_FILM_LINE =
-  "Starting lets go of another movie's sync waiting for review.";
-const BUSY = 'A sync is already running.';
+  "Starting lets go of another movie's details waiting for review.";
+const BUSY = 'Details are already being fetched.';
 
 type FetchFn = (
   input: RequestInfo | URL,
@@ -61,10 +62,6 @@ type FetchFn = (
 let fetchMock: ReturnType<typeof vi.fn<FetchFn>>;
 
 const SUMMARY: EnrichmentSummary = {
-  total: 30,
-  complete: 18,
-  gaps: 12,
-  lastSyncedAt: null,
   keySet: true,
   online: true,
   libraryFolders: [],
@@ -79,17 +76,17 @@ const DECISION: Decision = {
   query: 'Sundial',
 };
 
-const LIBRARY_REVIEW = makeEnrichmentRun({
+const PICK_REVIEW = makeEnrichmentRun({
   id: 'library',
   phase: 'review',
-  scope: 'all',
+  scope: 'picked',
   total: 30,
   done: 30,
   decisions: [DECISION],
 });
-const LIBRARY_RUNNING = makeEnrichmentRun({
+const PICK_RUNNING = makeEnrichmentRun({
   id: 'library',
-  scope: 'all',
+  scope: 'picked',
   total: 30,
   done: 4,
   currentItem: 'Kettle Bay',
@@ -156,7 +153,7 @@ function serve({
     if (p === '/api/enrichment/current' && method(init) === 'GET') {
       return Promise.resolve(
         current === null
-          ? notFoundResponse('No sync is running')
+          ? notFoundResponse('No details are being fetched')
           : okResponse(current)
       );
     }
@@ -222,14 +219,14 @@ async function filmSetup(): Promise<HTMLElement> {
 const starts = () => fetchMock.mock.calls.filter(([i, n]) => isStart(i, n));
 
 describe('EnrichmentFlow — over a run that is not the film’s', () => {
-  it('shows the film’s setup over a library run in review, with the library line', async () => {
-    serve({ held: LIBRARY_REVIEW });
+  it('shows the film’s setup over a Pick’s run in review, with its line', async () => {
+    serve({ held: PICK_REVIEW });
     renderFlow();
 
-    expect(await screen.findByText(LIBRARY_LINE)).toBeDefined();
+    expect(await screen.findByText(PICK_LINE)).toBeDefined();
     expect(screen.getByRole('button', { name: 'Fetch details' })).toBeDefined();
     expect(screen.getByText('Just this movie')).toBeDefined();
-    expect(screen.queryByRole('button', { name: 'Sync again' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Fetch again' })).toBeNull();
   });
 
   it('shows the film’s setup over another film’s run in review, with its line', async () => {
@@ -238,11 +235,11 @@ describe('EnrichmentFlow — over a run that is not the film’s', () => {
 
     expect(await screen.findByText(OTHER_FILM_LINE)).toBeDefined();
     expect(screen.getByRole('button', { name: 'Fetch details' })).toBeDefined();
-    expect(screen.queryByRole('button', { name: 'Sync again' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Fetch again' })).toBeNull();
   });
 
   it('draws no line over a run in review with no Decisions', async () => {
-    serve({ held: { ...LIBRARY_REVIEW, decisions: [] } });
+    serve({ held: { ...PICK_REVIEW, decisions: [] } });
     renderFlow();
 
     await filmSetup();
@@ -251,8 +248,8 @@ describe('EnrichmentFlow — over a run that is not the film’s', () => {
     expect(screen.queryByText('All done')).toBeNull();
   });
 
-  it('shows the film’s setup, and no line, over a library run still running', async () => {
-    serve({ held: LIBRARY_RUNNING });
+  it('shows the film’s setup, and no line, over a Pick’s run still running', async () => {
+    serve({ held: PICK_RUNNING });
     renderFlow();
 
     await filmSetup();
@@ -263,21 +260,21 @@ describe('EnrichmentFlow — over a run that is not the film’s', () => {
   });
 
   it('lets the Waiting run go on Start, the line gone once the film’s run is held', async () => {
-    serve({ held: LIBRARY_REVIEW, started: OWN_RUNNING });
+    serve({ held: PICK_REVIEW, started: OWN_RUNNING });
     renderFlow();
-    await screen.findByText(LIBRARY_LINE);
+    await screen.findByText(PICK_LINE);
 
     fireEvent.click(screen.getByRole('button', { name: 'Fetch details' }));
 
     expect(await screen.findByRole('button', { name: 'Stop' })).toBeDefined();
     expect(starts()).toHaveLength(1);
-    expect(screen.queryByText(LIBRARY_LINE)).toBeNull();
+    expect(screen.queryByText(PICK_LINE)).toBeNull();
   });
 
   it('steps Back to the film from the setup over a Waiting run', async () => {
-    serve({ held: LIBRARY_REVIEW });
+    serve({ held: PICK_REVIEW });
     renderFlow();
-    await screen.findByText(LIBRARY_LINE);
+    await screen.findByText(PICK_LINE);
 
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
 
@@ -295,11 +292,11 @@ describe('EnrichmentFlow — the film’s own run', () => {
     expect(screen.queryByRole('button', { name: 'Fetch details' })).toBeNull();
   });
 
-  it('re-attaches to the film’s own run in review, until Sync again', async () => {
+  it('re-attaches to the film’s own run in review, until Fetch again', async () => {
     serve({ held: OWN_REVIEW });
     renderFlow();
 
-    const again = await screen.findByRole('button', { name: 'Sync again' });
+    const again = await screen.findByRole('button', { name: 'Fetch again' });
     expect(screen.getByText('Sundial')).toBeDefined();
     expect(
       screen.getByRole('button', { name: 'Back to the movie' })
@@ -315,8 +312,8 @@ describe('EnrichmentFlow — the film’s own run', () => {
 });
 
 describe('EnrichmentFlow — Start answered 409', () => {
-  it('raises the busy notice as a warning over a running library Sync, the setup and its choices kept', async () => {
-    serve({ held: LIBRARY_RUNNING, answer: 'busy' });
+  it('raises the busy notice as a warning over a running Pick’s run, the setup and its choices kept', async () => {
+    serve({ held: PICK_RUNNING, answer: 'busy' });
     renderFlow();
     await filmSetup();
     fireEvent.click(screen.getByRole('button', { name: 'Synopsis' }));
@@ -334,11 +331,12 @@ describe('EnrichmentFlow — Start answered 409', () => {
     ).toBe('false');
   });
 
-  it('holds the film’s own running Sync, with no notice', async () => {
+  it('holds the film’s own running Fetch details, with no notice', async () => {
     serve({ answer: 'busy' });
     renderFlow();
     await filmSetup();
-    // The film's own Sync was started elsewhere since the screen mounted.
+    // The film's own Fetch details was started elsewhere since the screen
+    // mounted.
     serve({ held: OWN_RUNNING, answer: 'busy' });
 
     fireEvent.click(screen.getByRole('button', { name: 'Fetch details' }));
@@ -347,17 +345,18 @@ describe('EnrichmentFlow — Start answered 409', () => {
     expect(within(snackbarStack()).queryByText(BUSY)).toBeNull();
   });
 
-  it('raises nothing new for any other failure at Start', async () => {
+  it('says so in an alert for any other failure at Start, the setup kept', async () => {
     serve({ answer: 'fails' });
     renderFlow();
     await filmSetup();
 
     fireEvent.click(screen.getByRole('button', { name: 'Fetch details' }));
     await waitFor(() => expect(starts()).toHaveLength(1));
-    await new Promise((resolve) => setTimeout(resolve, 0));
 
-    expect(within(snackbarStack()).queryByRole('alert')).toBeNull();
-    expect(within(snackbarStack()).queryByRole('status')).toBeNull();
+    const notice = await within(snackbarStack()).findByRole('alert');
+    expect(
+      within(notice).getByText('Could not start fetching details. Try again.')
+    ).toBeDefined();
     expect(screen.getByRole('button', { name: 'Fetch details' })).toBeDefined();
   });
 });
@@ -370,7 +369,7 @@ describe('EnrichmentFlow — no film, every run re-attaches', () => {
       renderFlow(entry);
 
       expect(
-        await screen.findByRole('button', { name: 'Sync again' })
+        await screen.findByRole('button', { name: 'Fetch again' })
       ).toBeDefined();
       expect(screen.queryByText(/Starting lets go of/)).toBeNull();
     }

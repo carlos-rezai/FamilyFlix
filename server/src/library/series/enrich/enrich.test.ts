@@ -8,7 +8,7 @@
 // tables. A series' rating and favorite, and an episode's `watched`,
 // `resume_position_seconds` and `last_watched_at`, are the household's own
 // signals and not keys either shape has. An episode reads its `stillPath`
-// back, `null` until a Sync stores one.
+// back, `null` until a Fetch details stores one.
 //
 // A real in-memory SQLite library through the public `LibraryStorage`
 // interface, the series storage suites' precedent.
@@ -309,12 +309,12 @@ describe('library: setSeasonPoster — the Season poster', () => {
 // `seriesInScope('missing')` is every series with a **Sync gap**: not **Full
 // details**; or **Unmatched** (no `tmdb_id`); or an **Episode** on disk
 // without its title, its air date or its **Still**; or a **Season** on disk
-// without its **Season poster**. Season 0 is never read by a Sync, so its
-// episodes and its poster are no gap — or no series with a special could
+// without its **Season poster**. Season 0 is never read by a Fetch details, so
+// its episodes and its poster are no gap — or no series with a special could
 // ever leave the scope.
 
 /**
- * A series a Sync has made complete: matched, synopsis and poster, two
+ * A series a Fetch details has made complete: matched, synopsis and poster, two
  * seasons each with a Season poster, every episode titled, dated and stilled
  * — each overridable to open one gap.
  */
@@ -428,28 +428,6 @@ describe('library: seriesInScope — a series with a Sync gap', () => {
   });
 });
 
-describe('library: enrichmentCounts — a series’ Sync gap leaves Full details alone', () => {
-  it('counts a matched series with an episode lacking its Still as complete, and as a gap', () => {
-    const storage = completeShow({ unstilled: true });
-
-    expect(storage.enrichmentCounts()).toEqual({
-      total: 1,
-      complete: 1,
-      gaps: 1,
-    });
-  });
-
-  it('counts a matched, complete series as no gap', () => {
-    expect(completeShow().enrichmentCounts()).toEqual({
-      total: 1,
-      complete: 1,
-      gaps: 0,
-    });
-  });
-});
-
-// 44 — Episode stills, Phase 3 (issue #384): the show pass reads each
-// episode's **Still source** once per show, by episode id.
 describe('library: stillSourcesOf — each episode’s Still source', () => {
   it('answers each held still’s source by episode id', () => {
     const { storage, seriesId, first, second } = showWithEpisodes();

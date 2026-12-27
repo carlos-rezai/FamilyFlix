@@ -15,6 +15,11 @@ export const Card = styled.button<{ $selected: boolean }>`
       $selected ? theme.colors.accentLine : theme.colors.borderSoft};
   border-radius: ${({ theme }) => theme.radius.md};
   cursor: pointer;
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px ${({ theme }) => theme.colors.focusRing};
+  }
 `;
 
 /** The dot and the label on one line. */

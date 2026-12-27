@@ -200,7 +200,7 @@ export const migrations: readonly Migration[] = [
     },
   },
   {
-    // Enrichment: what a Sync writes and where a title came from — the
+    // Enrichment: the columns it writes and where a title came from — the
     // original title, TMDB's score and the source folder on a movie and a
     // series, and an episode's still. Additive and nullable: nothing is
     // seeded and nothing is backfilled.
@@ -365,7 +365,7 @@ export const migrations: readonly Migration[] = [
   },
   {
     // A score of 0 is no score: TMDB answers `vote_average: 0` for a title
-    // nobody has voted on, and past Syncs stored it. Each zero goes back to
+    // nobody has voted on, and past fetches stored it. Each zero goes back to
     // `NULL`, so the title draws Unrated and sorts as one with no score.
     version: 13,
     up(db) {

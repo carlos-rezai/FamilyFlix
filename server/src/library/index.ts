@@ -6,7 +6,6 @@ import type {
   GenreListPayload,
   GenrePayload,
   GenreQuery,
-  EnrichScope,
   Episode,
   EpisodeRead,
   EpisodeWatchState,
@@ -54,7 +53,6 @@ import {
 } from './folders/folders';
 import {
   createEnrich,
-  type EnrichmentCounts,
   type MovieEnrichment,
   type TitleSource,
 } from './enrich/enrich';
@@ -165,7 +163,7 @@ export interface LibraryStorage {
   /** {@link addMovieSubtitles} over one **Episode**. */
   addEpisodeSubtitles(id: string, subtitles: readonly NewSubtitle[]): void;
   /**
-   * A **Sync**'s write: the columns `fields` names and only those — never
+   * **Enrichment**'s write: the columns `fields` names and only those — never
    * `rating`, `watched`, `resume_position_seconds` or `last_watched_at`.
    */
   enrichMovie(id: string, fields: MovieEnrichment): void;
@@ -177,7 +175,7 @@ export interface LibraryStorage {
    */
   enrichEpisode(id: string, fields: EpisodeEnrichment): void;
   /**
-   * A **Sync**'s write of one season's **Season poster** — an upsert over
+   * **Enrichment**'s write of one season's **Season poster** — an upsert over
    * `(seriesId, season)`, refusing a series the library does not hold.
    */
   setSeasonPoster(seriesId: string, season: number, posterPath: string): void;
@@ -187,21 +185,13 @@ export interface LibraryStorage {
    */
   stillSourcesOf(seriesId: string): ReadonlyMap<string, StillSource>;
   /**
-   * {@link moviesInScope} over the series: those without a synopsis or a
-   * poster, or all of them.
+   * {@link moviesInScope} over the series.
    */
-  seriesInScope(scope: Exclude<EnrichScope, 'single' | 'picked'>): Series[];
+  seriesInScope(scope: 'missing'): Series[];
   /**
-   * The titles a library-wide **Sync** snapshots, with their current values:
-   * `missing` — every film without a synopsis or without a poster — or `all`.
+   * Every film with a **Sync gap**, with its current values.
    */
-  moviesInScope(scope: Exclude<EnrichScope, 'single' | 'picked'>): Movie[];
-  /**
-   * Every **Movie** and **Series** in the library, and those of them with
-   * **Full details** — a synopsis and a poster both — and those with a
-   * **Sync gap**, what _Only what's missing_ will sync. Zeros when empty.
-   */
-  enrichmentCounts(): EnrichmentCounts;
+  moviesInScope(scope: 'missing'): Movie[];
   /**
    * Delete a movie, cascading to its `movie_genres` and `subtitles` rows so no
    * orphans remain. A silent, idempotent no-op for an unknown id.
@@ -446,10 +436,6 @@ export interface LibraryStorage {
   tmdbKey(): string | null;
   /** Store the TMDB key — an upsert, so the second write replaces the first. */
   setTmdbKey(key: string): void;
-  /** When a Sync last reached review, as an ISO string; `null` for never. */
-  enrichmentLastSyncedAt(): string | null;
-  /** Stamp when a Sync reached review — an upsert, like the key. */
-  setEnrichmentLastSyncedAt(at: string): void;
   /**
    * Record where a **Movie** or **Series** came from, both columns in one
    * call: the **Library folder** it was found under and its Source folder
@@ -719,12 +705,12 @@ export interface LibraryStorage {
   reset(): void;
   /**
    * Subscribe to every write that changes a cell of a **Library sheet**: an
-   * add, an edit, a delete, Clear details, a Sync, an import or a scan, a
-   * rating, a heart, a Status crossing. The listener is handed the **Library
-   * change**: the **Library folders** the write touched, then the titles it
-   * touched (an episode's write names its series; a scan stamp names none).
-   * A write under no folder, and a **Watch tick** that crosses no Status,
-   * call nothing. Answers the unsubscribe.
+   * add, an edit, a delete, Clear details, a **Fetch details**, an import or a
+   * scan, a rating, a heart, a Status crossing. The listener is handed the
+   * **Library change**: the **Library folders** the write touched, then the
+   * titles it touched (an episode's write names its series; a scan stamp names
+   * none). A write under no folder, and a **Watch tick** that crosses no
+   * Status, call nothing. Answers the unsubscribe.
    */
   onChange(listener: ChangeListener): () => void;
   /**
@@ -841,7 +827,6 @@ export function createSqliteStorage(dbPath: string): LibraryStorage {
     stillSourcesOf: seriesEnrich.stillSourcesOf,
     moviesInScope: enrich.moviesInScope,
     seriesInScope: seriesEnrich.seriesInScope,
-    enrichmentCounts: enrich.enrichmentCounts,
     deleteMovie: beforeTitle(write.deleteMovie),
     getMovie: reader.getMovie,
     getSeries: seriesReader.getSeries,
@@ -888,8 +873,6 @@ export function createSqliteStorage(dbPath: string): LibraryStorage {
     setSeriesRowView: settingsRepository.setSeriesRowView,
     tmdbKey: settingsRepository.tmdbKey,
     setTmdbKey: settingsRepository.setTmdbKey,
-    enrichmentLastSyncedAt: settingsRepository.enrichmentLastSyncedAt,
-    setEnrichmentLastSyncedAt: settingsRepository.setEnrichmentLastSyncedAt,
     setSourceFolder(id, folderId, sourceFolder, sourceFile) {
       const before = folderOfTitle(id);
       const held = enrich.setSourceFolder(

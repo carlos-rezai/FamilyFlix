@@ -18,7 +18,7 @@ import { waitOutIntro } from '../test-support/waitOutIntro/waitOutIntro';
  * Library folders linked and synced again from their **Library sheets**.
  * Every title comes back with its poster, and Tidewater its Season poster.
  */
-test('a Synced library comes back whole after a Factory reset', async ({
+test('a synced library comes back whole after a Factory reset', async ({
   launch,
   sandbox,
 }) => {
@@ -66,7 +66,7 @@ test('a Synced library comes back whole after a Factory reset', async ({
     ).toBeVisible();
     await expectArtLoaded(window.getByRole('button', { name: /Season 1/ }));
 
-    // The Sync asked the fake, never TMDB itself.
+    // The Fetch details asked the fake, never TMDB itself.
     expect(server.calls).toEqual(
       expect.arrayContaining([
         '/3/authentication',

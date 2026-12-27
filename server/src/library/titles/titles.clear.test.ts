@@ -4,14 +4,14 @@
 //
 // `clearMovieDetails(id)` and `clearSeriesDetails(id)` in `library/titles/`,
 // reached through `LibraryStorage`: **Clear details**, the undo of a wrong
-// match. Each runs one transaction that empties everything a **Sync** can
-// write but the runtime — `tmdb_id`, year (a show's end year too), synopsis,
-// director (a show's creator), cast, original title, TMDB score, genres,
-// poster and backdrop; for a show also its **Season posters** and each
+// match. Each runs one transaction that empties everything a **Fetch details**
+// can write but the runtime — `tmdb_id`, year (a show's end year too),
+// synopsis, director (a show's creator), cast, original title, TMDB score,
+// genres, poster and backdrop; for a show also its **Season posters** and each
 // episode's title, air date, **Still** and **Still source** — and keeps the
-// title, the files, the runtime, the watch state, the **Rating** and the
-// heart. So a cleared title reads `none`, is **Unmatched**, and is in an
-// _Only what's missing_ Sync's scope.
+// title, the files, the runtime, the watch state, the **Rating** and the heart.
+// So a cleared title reads `none`, is **Unmatched**, and is in a **Library
+// sync**'s scope.
 //
 // Each answers the **Stored paths** it let go — the route removes them from
 // managed storage after — or `null` for an id that kind does not hold.
@@ -26,8 +26,8 @@ import { newMovie } from '../../test-support/newMovie/newMovie';
 
 type Storage = ReturnType<typeof freshStorage>;
 
-/** A film a Sync has filled, watched part-way, rated and hearted. */
-function syncedFilm(storage: Storage) {
+/** A film a Fetch details has filled, watched part-way, rated and hearted. */
+function matchedFilm(storage: Storage) {
   const film = storage.addMovie(
     newMovie({
       title: 'Coco',
@@ -54,8 +54,11 @@ function syncedFilm(storage: Storage) {
   return film;
 }
 
-/** A show a Sync has filled: two seasons, posters, stills, watched in part. */
-function syncedShow(storage: Storage) {
+/**
+ * A show a Fetch details has filled: two seasons, posters, stills, watched in
+ * part.
+ */
+function matchedShow(storage: Storage) {
   const show = storage.addSeries({ title: 'Bluey', mediaFolder: 'bluey' }, [
     { season: 1, number: 1, videoPath: 'bluey/season-01/e01.mkv' },
     { season: 1, number: 2, videoPath: 'bluey/season-01/e02.mkv' },
@@ -108,9 +111,9 @@ const detailsOf = (storage: Storage, title: string) =>
   )?.details;
 
 describe('library: clearMovieDetails — what goes', () => {
-  it('empties the match, every field a Sync writes, the genres and the art', () => {
+  it('empties the match, every field a Fetch details writes, the genres and the art', () => {
     const storage = freshStorage();
-    const film = syncedFilm(storage);
+    const film = matchedFilm(storage);
 
     storage.clearMovieDetails(film.id);
 
@@ -129,7 +132,7 @@ describe('library: clearMovieDetails — what goes', () => {
 
   it('answers the poster and backdrop it let go', () => {
     const storage = freshStorage();
-    const film = syncedFilm(storage);
+    const film = matchedFilm(storage);
 
     expect([...(storage.clearMovieDetails(film.id) ?? [])].sort()).toEqual([
       'coco-2017/backdrop.jpg',
@@ -154,7 +157,7 @@ describe('library: clearMovieDetails — what goes', () => {
 
   it('leaves every other film as it was', () => {
     const storage = freshStorage();
-    const film = syncedFilm(storage);
+    const film = matchedFilm(storage);
     const other = storage.addMovie(newMovie({ title: 'Heat' }));
     storage.enrichMovie(other.id, { tmdbId: 949, synopsis: 'A heist.' });
 
@@ -168,7 +171,7 @@ describe('library: clearMovieDetails — what goes', () => {
 describe('library: clearMovieDetails — what stays', () => {
   it('keeps the title, the files and the runtime', () => {
     const storage = freshStorage();
-    const film = syncedFilm(storage);
+    const film = matchedFilm(storage);
 
     storage.clearMovieDetails(film.id);
 
@@ -183,7 +186,7 @@ describe('library: clearMovieDetails — what stays', () => {
 
   it('keeps the watch state, the Rating and the heart', () => {
     const storage = freshStorage();
-    const film = syncedFilm(storage);
+    const film = matchedFilm(storage);
 
     storage.clearMovieDetails(film.id);
 
@@ -196,7 +199,7 @@ describe('library: clearMovieDetails — what stays', () => {
 
   it('keeps a watched film watched', () => {
     const storage = freshStorage();
-    const film = syncedFilm(storage);
+    const film = matchedFilm(storage);
     storage.markWatched(film.id);
 
     storage.clearMovieDetails(film.id);
@@ -208,17 +211,17 @@ describe('library: clearMovieDetails — what stays', () => {
 describe('library: clearMovieDetails — Unmatched', () => {
   it('reads the cleared film as none', () => {
     const storage = freshStorage();
-    const film = syncedFilm(storage);
-    expect(detailsOf(storage, 'Coco')).toBe('synced');
+    const film = matchedFilm(storage);
+    expect(detailsOf(storage, 'Coco')).toBe('matched');
 
     storage.clearMovieDetails(film.id);
 
     expect(detailsOf(storage, 'Coco')).toBe('none');
   });
 
-  it('puts the cleared film in an Only what’s missing Sync’s scope', () => {
+  it('puts the cleared film in a Library sync’s scope', () => {
     const storage = freshStorage();
-    const film = syncedFilm(storage);
+    const film = matchedFilm(storage);
     storage.clearMovieDetails(film.id);
 
     expect(storage.moviesInScope('missing').map((movie) => movie.id)).toEqual([
@@ -228,9 +231,9 @@ describe('library: clearMovieDetails — Unmatched', () => {
 });
 
 describe('library: clearSeriesDetails — what goes', () => {
-  it('empties the match, every field a Sync writes, the genres and the art', () => {
+  it('empties the match, every field a Fetch details writes, the genres and the art', () => {
     const storage = freshStorage();
-    const show = syncedShow(storage);
+    const show = matchedShow(storage);
 
     storage.clearSeriesDetails(show.id);
 
@@ -250,7 +253,7 @@ describe('library: clearSeriesDetails — what goes', () => {
 
   it('empties every Season poster', () => {
     const storage = freshStorage();
-    const show = syncedShow(storage);
+    const show = matchedShow(storage);
 
     storage.clearSeriesDetails(show.id);
 
@@ -263,7 +266,7 @@ describe('library: clearSeriesDetails — what goes', () => {
 
   it('empties each episode’s title, air date and Still, of any Still source', () => {
     const storage = freshStorage();
-    const show = syncedShow(storage);
+    const show = matchedShow(storage);
 
     storage.clearSeriesDetails(show.id);
 
@@ -277,7 +280,7 @@ describe('library: clearSeriesDetails — what goes', () => {
 
   it('answers every art path it let go: the show’s, the seasons’ and the stills', () => {
     const storage = freshStorage();
-    const show = syncedShow(storage);
+    const show = matchedShow(storage);
 
     expect([...(storage.clearSeriesDetails(show.id) ?? [])].sort()).toEqual([
       'bluey/S01-poster.jpg',
@@ -300,7 +303,7 @@ describe('library: clearSeriesDetails — what goes', () => {
 
   it('leaves every other series as it was', () => {
     const storage = freshStorage();
-    const show = syncedShow(storage);
+    const show = matchedShow(storage);
     const other = storage.addSeries({ title: 'Wanderers' }, [
       { season: 1, number: 1, videoPath: 'wanderers/e01.mkv' },
     ]);
@@ -319,7 +322,7 @@ describe('library: clearSeriesDetails — what goes', () => {
 describe('library: clearSeriesDetails — what stays', () => {
   it('keeps the title, every episode and its file, and each runtime', () => {
     const storage = freshStorage();
-    const show = syncedShow(storage);
+    const show = matchedShow(storage);
 
     storage.clearSeriesDetails(show.id);
 
@@ -341,7 +344,7 @@ describe('library: clearSeriesDetails — what stays', () => {
 
   it('keeps each episode’s watch state, the Rating and the heart', () => {
     const storage = freshStorage();
-    const show = syncedShow(storage);
+    const show = matchedShow(storage);
 
     storage.clearSeriesDetails(show.id);
 
@@ -357,17 +360,17 @@ describe('library: clearSeriesDetails — what stays', () => {
 describe('library: clearSeriesDetails — Unmatched', () => {
   it('reads the cleared show as none', () => {
     const storage = freshStorage();
-    const show = syncedShow(storage);
-    expect(detailsOf(storage, 'Bluey')).toBe('synced');
+    const show = matchedShow(storage);
+    expect(detailsOf(storage, 'Bluey')).toBe('matched');
 
     storage.clearSeriesDetails(show.id);
 
     expect(detailsOf(storage, 'Bluey')).toBe('none');
   });
 
-  it('puts the cleared show in an Only what’s missing Sync’s scope', () => {
+  it('puts the cleared show in a Library sync’s scope', () => {
     const storage = freshStorage();
-    const show = syncedShow(storage);
+    const show = matchedShow(storage);
     storage.clearSeriesDetails(show.id);
 
     expect(storage.seriesInScope('missing').map((series) => series.id)).toEqual(

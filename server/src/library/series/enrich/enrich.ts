@@ -1,5 +1,5 @@
 import type { SqliteDatabase } from '../../../db';
-import type { EnrichScope, Series } from '@/types';
+import type { Series } from '@/types';
 import {
   asJson,
   assignmentsOf,
@@ -10,9 +10,9 @@ import {
 import type { SeriesReader, SeriesRow } from '../read/read';
 
 /**
- * What a **Sync** may write on a **Series**: the movie's fields at show level,
- * the creator where a film has its director, and the year range. No `rating`
- * and no favorite — the household's own.
+ * What **Enrichment** may write on a **Series**: the movie's fields at show
+ * level, the creator where a film has its director, and the year range. No
+ * `rating` and no favorite — the household's own.
  */
 export interface SeriesEnrichment {
   /** Written only by a pick from the review — the **Title fix**. */
@@ -32,14 +32,14 @@ export interface SeriesEnrichment {
 }
 
 /**
- * Where an episode's **Still** came from — a Sync's TMDB still, a frame off
+ * Where an episode's **Still** came from — a TMDB still, a frame off
  * its own video, or one picked in the series form. Server side only: the
  * assembled `Episode` does not carry it.
  */
 export type StillSource = 'tmdb' | 'frame' | 'picked';
 
 /**
- * What a **Sync** may write on an **Episode**: no `watched`, no resume
+ * What **Enrichment** may write on an **Episode**: no `watched`, no resume
  * position, no `last_watched_at` — the household's own.
  */
 export interface EpisodeEnrichment {
@@ -83,11 +83,9 @@ export interface SeriesEnrich {
   /** `enrichMovie` over one **Episode**; never its watch state. */
   enrichEpisode(id: string, fields: EpisodeEnrichment): void;
   /**
-   * The series a library-wide Sync snapshots, with their current values:
-   * `missing` is every series with a **Sync gap** (`syncGap`), `all` every
-   * series.
+   * Every series with a **Sync gap** (`syncGap`), with its current values.
    */
-  seriesInScope(scope: Exclude<EnrichScope, 'single' | 'picked'>): Series[];
+  seriesInScope(scope: 'missing'): Series[];
   /**
    * Store one season's **Season poster**, a Stored path: an upsert over
    * `(seriesId, season)`. Refuses a series the library does not hold.
@@ -95,7 +93,7 @@ export interface SeriesEnrich {
   setSeasonPoster(seriesId: string, season: number, posterPath: string): void;
   /**
    * Each episode's **Still source** by episode id, for one series — read once
-   * per show by a Sync's pass. An episode with no still is absent.
+   * per show by a run's pass. An episode with no still is absent.
    */
   stillSourcesOf(seriesId: string): ReadonlyMap<string, StillSource>;
 }
@@ -143,13 +141,10 @@ export function createSeriesEnrich(
     ).run(params);
   }
 
-  function seriesInScope(
-    scope: Exclude<EnrichScope, 'single' | 'picked'>
-  ): Series[] {
-    const where = scope === 'missing' ? `WHERE ${syncGap('', 'series')}` : '';
+  function seriesInScope(): Series[] {
     const rows = db
       .prepare(
-        `SELECT * FROM series ${where} ORDER BY title COLLATE NOCASE, id`
+        `SELECT * FROM series WHERE ${syncGap('', 'series')} ORDER BY title COLLATE NOCASE, id`
       )
       .all() as SeriesRow[];
     return seriesReader.assembleMany(rows);

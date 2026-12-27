@@ -56,7 +56,6 @@ export { UploadIcon } from './Icon/UploadIcon';
 export { InfoCircleIcon } from './Icon/InfoCircleIcon';
 export { InfoRingIcon } from './Icon/InfoRingIcon';
 export { BangRingIcon } from './Icon/BangRingIcon';
-export { SyncIcon } from './Icon/SyncIcon';
 export { DatabaseIcon } from './Icon/DatabaseIcon';
 export { TableIcon } from './Icon/TableIcon';
 export { LandscapeIcon } from './Icon/LandscapeIcon';

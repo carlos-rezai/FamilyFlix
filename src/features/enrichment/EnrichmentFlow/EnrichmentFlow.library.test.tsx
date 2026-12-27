@@ -4,9 +4,16 @@ import { ThemeProvider } from 'styled-components';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 import { SnackbarProvider } from '@/App/SnackbarProvider/SnackbarProvider';
+import { DisplayPreferenceContext } from '@/App/useDisplayPreference/useDisplayPreference';
 import { EnrichmentFlow } from './EnrichmentFlow';
-import type { EnrichField, EnrichmentRun, EnrichmentSummary } from '@/types';
+import type {
+  EnrichField,
+  EnrichmentRun,
+  EnrichmentSummary,
+  TitlePick,
+} from '@/types';
 import { theme } from '@/styles/theme';
+import { makeDisplayPreferenceApi } from '@/test-support/makeDisplayPreferenceApi/makeDisplayPreferenceApi';
 import {
   LocationProbe,
   navigationType,
@@ -20,21 +27,21 @@ import {
 } from '@/test-support/fakeResponse/fakeResponse';
 
 /**
- * 23 — Enrichment, Phase 3: "the whole library" (issue #205).
+ * 23 — Enrichment, Phase 3: "the whole library" (issue #205), over a
+ * **Pick** since issue #929 took the whole-library scopes away.
  *
- * The **Enrichment flow** opened at `/enrich` with no movie — a library-wide
- * **Sync**. The seam is `fetch` and the router.
+ * The **Enrichment flow** opened at `/enrich` with a Pick as location state: a
+ * **Fetch details** over many titles. The seam is `fetch` and the router.
  *
- * - **Setup** offers the two scope cards, _Only what's missing_ (the default)
- *   and _Everything_, in place of _Just this movie_; the ten field chips, a
- *   chip switched off leaving its field out of the start; and the line that
- *   ★ ratings are never touched. Start reads _Start sync_.
+ * - **Setup** offers _Pick titles_, in place of _Just this movie_; the ten
+ *   field chips, a chip switched off leaving its field out of the start; and
+ *   the line that ★ ratings are never touched. Start counts the Pick.
  * - **The running card** draws the headline, elapsed, the stat line, the
  *   determinate bar, the current item, the ETA, the Activity log and _Stop_
  *   with _Anything already fetched is kept._ beside it — polled every 500 ms,
  *   and re-attached when the screen is opened on a run already going.
  * - _Stop_ sends `POST /api/enrichment/current/cancel` and shows setup.
- * - _Sync again_ drops the finished run the same way and shows setup.
+ * - _Fetch again_ drops the finished run the same way and shows setup.
  * - Back with nothing behind `/enrich` lands on Settings, its **Landing**.
  *
  * Polling is real time, 500 ms a poll.
@@ -44,6 +51,17 @@ type FetchFn = (
   input: RequestInfo | URL,
   init?: RequestInit
 ) => Promise<Response>;
+
+/** Thirty films, ticked before the flow opened. */
+const PICK: TitlePick = {
+  movieIds: Array.from({ length: 30 }, (_, i) => `m${i + 1}`),
+  seriesIds: [],
+};
+
+/** The flow's entry with the Pick as its state. */
+const PICKED_ENTRY = { pathname: '/enrich', state: PICK };
+
+const START = 'Fetch details for 30 titles';
 
 let fetchMock: ReturnType<typeof vi.fn<FetchFn>>;
 
@@ -61,10 +79,6 @@ const ALL_FIELDS: EnrichField[] = [
 ];
 
 const SUMMARY: EnrichmentSummary = {
-  total: 30,
-  complete: 18,
-  gaps: 12,
-  lastSyncedAt: null,
   keySet: true,
   online: true,
   libraryFolders: [],
@@ -75,7 +89,7 @@ function makeRun(overrides: Partial<EnrichmentRun> = {}): EnrichmentRun {
   return {
     id: 'run-1',
     phase: 'running',
-    scope: 'missing',
+    scope: 'picked',
     startedAt: new Date(Date.now() - 6000).toISOString(),
     total: 30,
     done: 3,
@@ -128,7 +142,9 @@ function serve({
     }
     if (p === '/api/enrichment/current' && method(init) === 'GET') {
       if (held === null) {
-        return Promise.resolve(notFoundResponse('No sync is running'));
+        return Promise.resolve(
+          notFoundResponse('No details are being fetched')
+        );
       }
       held = next(held);
       return Promise.resolve(okResponse(held));
@@ -153,28 +169,31 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function renderFlow(history: string[] = ['/settings', '/enrich']) {
+function renderFlow(
+  history: Array<string | typeof PICKED_ENTRY> = ['/settings', PICKED_ENTRY]
+) {
   return render(
     <MemoryRouter initialEntries={history} initialIndex={history.length - 1}>
       <ThemeProvider theme={theme}>
-        <SnackbarProvider>
-          <Routes>
-            <Route path="/" element={<p>the browse home</p>} />
-            <Route path="/settings" element={<p>the settings hub</p>} />
-            <Route path="/enrich" element={<EnrichmentFlow />} />
-          </Routes>
-          <LocationProbe />
-        </SnackbarProvider>
+        <DisplayPreferenceContext.Provider value={makeDisplayPreferenceApi()}>
+          <SnackbarProvider>
+            <Routes>
+              <Route path="/" element={<p>the browse home</p>} />
+              <Route path="/settings" element={<p>the settings hub</p>} />
+              <Route path="/enrich" element={<EnrichmentFlow />} />
+            </Routes>
+            <LocationProbe />
+          </SnackbarProvider>
+        </DisplayPreferenceContext.Provider>
       </ThemeProvider>
     </MemoryRouter>
   );
 }
 
-const scopeCard = (name: RegExp | string) =>
-  screen.findByRole('radio', { name });
+const pickCard = () => screen.findByRole('radio', { name: /^Pick titles/ });
 
 async function pressStart() {
-  const start = await screen.findByRole('button', { name: 'Start sync' });
+  const start = await screen.findByRole('button', { name: START });
   await waitFor(() => {
     expect((start as HTMLButtonElement).disabled).toBe(false);
     expect(start.getAttribute('aria-disabled')).not.toBe('true');
@@ -194,64 +213,32 @@ async function startBody(): Promise<Record<string, unknown>> {
 const cancelsSent = () =>
   fetchMock.mock.calls.filter(([i, n]) => isCancel(i, n)).length;
 
-describe('EnrichmentFlow — setup for the whole library', () => {
-  it('offers Only what’s missing and Everything, and not Just this movie', async () => {
+describe('EnrichmentFlow — setup over a Pick', () => {
+  it('offers Pick titles alone, chosen, and not Just this movie', async () => {
     renderFlow();
 
-    expect(await scopeCard(/Only what.s missing/)).toBeDefined();
-    expect(await scopeCard(/Everything/)).toBeDefined();
+    expect((await pickCard()).getAttribute('aria-checked')).toBe('true');
+    expect(screen.getAllByRole('radio')).toHaveLength(1);
     expect(screen.queryByText('Just this movie')).toBeNull();
-  });
-
-  it('selects Only what’s missing to begin with', async () => {
-    renderFlow();
-
-    expect(
-      (await scopeCard(/Only what.s missing/)).getAttribute('aria-checked')
-    ).toBe('true');
-    expect((await scopeCard(/Everything/)).getAttribute('aria-checked')).toBe(
-      'false'
-    );
-  });
-
-  it('moves the selection to Everything when it is pressed', async () => {
-    renderFlow();
-
-    fireEvent.click(await scopeCard(/Everything/));
-
-    expect((await scopeCard(/Everything/)).getAttribute('aria-checked')).toBe(
-      'true'
-    );
-    expect(
-      (await scopeCard(/Only what.s missing/)).getAttribute('aria-checked')
-    ).toBe('false');
   });
 });
 
 describe('EnrichmentFlow — what Start sends', () => {
-  it('starts Only what’s missing with every chip, naming no movie', async () => {
+  it('starts the Pick with every chip, naming no movie', async () => {
     renderFlow();
 
     await pressStart();
 
     const body = await startBody();
-    expect(body.scope).toBe('missing');
+    expect(body.scope).toBe('picked');
+    expect(body.movieIds).toEqual(PICK.movieIds);
     expect(body.fields).toEqual(ALL_FIELDS);
     expect(body.movieId).toBeUndefined();
   });
 
-  it('starts Everything when Everything is chosen', async () => {
-    renderFlow();
-    fireEvent.click(await scopeCard(/Everything/));
-
-    await pressStart();
-
-    expect((await startBody()).scope).toBe('all');
-  });
-
   it('leaves a chip switched off out of the fields', async () => {
     renderFlow();
-    await scopeCard(/Everything/);
+    await pickCard();
     fireEvent.click(screen.getByRole('button', { name: 'Synopsis' }));
     fireEvent.click(screen.getByRole('button', { name: 'TMDB score' }));
 
@@ -313,10 +300,8 @@ describe('EnrichmentFlow — re-attaching', () => {
   it('shows setup when no run is held', async () => {
     renderFlow();
 
-    expect(
-      await screen.findByRole('button', { name: 'Start sync' })
-    ).toBeDefined();
-    expect(screen.queryByText('Fetching from TMDB…')).toBeNull();
+    expect(await screen.findByRole('button', { name: START })).toBeDefined();
+    expect(screen.queryByText('Fetching details…')).toBeNull();
   });
 });
 
@@ -330,25 +315,23 @@ describe('EnrichmentFlow — Stop', () => {
     await waitFor(() => {
       expect(cancelsSent()).toBe(1);
     });
-    expect(
-      await screen.findByRole('button', { name: 'Start sync' })
-    ).toBeDefined();
-    expect(screen.queryByText('Fetching from TMDB…')).toBeNull();
+    expect(await screen.findByRole('button', { name: START })).toBeDefined();
+    expect(screen.queryByText('Fetching details…')).toBeNull();
   });
 
   it('does not bring the stopped run back on the next poll', async () => {
     renderFlow();
     await pressStart();
     fireEvent.click(await screen.findByRole('button', { name: 'Stop' }));
-    await screen.findByRole('button', { name: 'Start sync' });
+    await screen.findByRole('button', { name: START });
 
     await new Promise((resolve) => setTimeout(resolve, 1200));
 
-    expect(screen.queryByText('Fetching from TMDB…')).toBeNull();
+    expect(screen.queryByText('Fetching details…')).toBeNull();
   });
 });
 
-describe('EnrichmentFlow — review and Sync again', () => {
+describe('EnrichmentFlow — review and Fetch again', () => {
   const inReview = () =>
     serve({
       next: (run) => ({
@@ -383,7 +366,7 @@ describe('EnrichmentFlow — review and Sync again', () => {
     expect(pathname()).toBe('/settings');
   });
 
-  it('drops the finished run and shows setup on Sync again', async () => {
+  it('drops the finished run and shows setup on Fetch again', async () => {
     inReview();
     renderFlow();
     await pressStart();
@@ -391,7 +374,7 @@ describe('EnrichmentFlow — review and Sync again', () => {
     fireEvent.click(
       await screen.findByRole(
         'button',
-        { name: 'Sync again' },
+        { name: 'Fetch again' },
         { timeout: 3000 }
       )
     );
@@ -399,9 +382,7 @@ describe('EnrichmentFlow — review and Sync again', () => {
     await waitFor(() => {
       expect(cancelsSent()).toBe(1);
     });
-    expect(
-      await screen.findByRole('button', { name: 'Start sync' })
-    ).toBeDefined();
+    expect(await screen.findByRole('button', { name: START })).toBeDefined();
   });
 });
 

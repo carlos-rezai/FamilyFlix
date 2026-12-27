@@ -119,7 +119,7 @@ describe('fetchedFields: a TMDB movie → our columns', () => {
   });
 
   // Issue #374: a `vote_average` of 0 is TMDB saying nobody has voted — no
-  // score, so no Sync stores a 0 that would draw as zero stars.
+  // score, so no Fetch details stores a 0 that would draw as zero stars.
   it('answers a null score for a vote_average of 0, and 7.4 still for 7.44', () => {
     expect(fetchedFields(detail({ vote_average: 0 })).tmdbScore).toBeNull();
     expect(fetchedFields(detail({ vote_average: 7.44 })).tmdbScore).toBe(7.4);

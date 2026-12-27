@@ -76,9 +76,10 @@ export interface EnrichmentRunState {
    */
   attaching: boolean;
   /**
-   * Start a Sync and hold the snapshot it answered. A `409` is answered by
-   * holding the run already going instead when it belongs here, and by
-   * rejecting with `EnrichmentBusyError` when it does not. Rejects otherwise.
+   * Start a **Fetch details** and hold the snapshot it answered. A `409` is
+   * answered by holding the run already going instead when it belongs here, and
+   * by rejecting with `EnrichmentBusyError` when it does not. Rejects
+   * otherwise.
    */
   start: (options: StartEnrichment) => Promise<void>;
   /**
@@ -87,7 +88,7 @@ export interface EnrichmentRunState {
    */
   starting: BusyPhase;
   /**
-   * _Stop_ and _Sync again_: drop the run — running or finished — on the
+   * _Stop_ and _Fetch again_: drop the run — running or finished — on the
    * server and from the screen, back to setup. Every row written stays.
    */
   cancel: () => void;

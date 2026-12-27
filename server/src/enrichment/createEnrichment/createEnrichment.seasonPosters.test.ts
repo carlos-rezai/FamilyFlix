@@ -3,12 +3,13 @@
 // 39 — Season posters, Slice 3: "a Sync fetches season posters" (issue #323).
 //
 // `createEnrichment` keeping the season poster TMDB already sends on the
-// `/3/tv/{id}/season/{n}` request a Sync makes for every season on disk. The
-// Still's rule, reused whole through `planSeason`: fetched only under the
-// Poster chip, only when the season has none (its `posterPath` on the series
-// page's read), never replaced, never a review row, and a failure leaves the gradient. Stored with
-// `storeNamed` in the Series folder as `S02-poster.jpg`, recorded with `setSeasonPoster`,
-// logged `↓ S02-poster.jpg  →  <stored>` as a `scan` line.
+// `/3/tv/{id}/season/{n}` request a Fetch details makes for every season on
+// disk. The Still's rule, reused whole through `planSeason`: fetched only under
+// the Poster chip, only when the season has none (its `posterPath` on the
+// series page's read), never replaced, never a review row, and a failure leaves
+// the gradient. Stored with `storeNamed` in the Series folder as
+// `S02-poster.jpg`, recorded with `setSeasonPoster`, logged `↓ S02-poster.jpg
+// →  <stored>` as a `scan` line.
 //
 // Composed over a real in-memory SQLite library, a real `Media` over a sandbox
 // media root, and a fake TMDB client that knows one show: no test here goes
@@ -27,6 +28,7 @@ import { describe, expect, it } from 'vitest';
 
 import { ENRICH_FIELDS, type EnrichField, type EnrichScope } from '@/types';
 import { createMedia } from '../../media/createMedia/createMedia';
+import { everyTitle } from '../../test-support/everyTitle/everyTitle';
 import { unfittedArt } from '../../test-support/unfittedArt/unfittedArt';
 import { freshStorage } from '../../test-support/freshStorage/freshStorage';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
@@ -155,13 +157,14 @@ function world({
 type Enrichment = ReturnType<typeof world>['enrichment'];
 type Storage = ReturnType<typeof world>['storage'];
 
-function startSync(
+function startEverything(
+  storage: Parameters<typeof everyTitle>[0],
   enrichment: Enrichment,
-  scope: Exclude<EnrichScope, 'single'> = 'all',
   fields: EnrichField[] = ALL_FIELDS
 ) {
   return enrichment.start({
-    scope,
+    scope: 'picked',
+    ...everyTitle(storage),
     fields,
   });
 }
@@ -184,12 +187,12 @@ const seasonPostersAsked = (client: FakeTmdb) =>
 const seasonsAsked = (client: FakeTmdb) =>
   client.season.mock.calls.map(([, , n]) => n).sort();
 
-describe('createEnrichment: a Sync stores each season’s poster', () => {
+describe('createEnrichment: a Fetch details stores each season’s poster', () => {
   it('stores S02-poster.jpg in the Series folder, records it and the series page reads it', async () => {
     const { enrichment, storage, addShow, root } = world();
     const { id, folder } = await addShow();
 
-    await startSync(enrichment);
+    await startEverything(storage, enrichment);
     await reviewed(enrichment);
 
     for (const [season, path] of [
@@ -206,10 +209,10 @@ describe('createEnrichment: a Sync stores each season’s poster', () => {
   });
 
   it('logs each season poster as a scan line', async () => {
-    const { enrichment, addShow } = world();
+    const { enrichment, storage, addShow } = world();
     const { folder } = await addShow();
 
-    await startSync(enrichment);
+    await startEverything(storage, enrichment);
     const run = await reviewed(enrichment);
 
     expect(run.log).toContainEqual({
@@ -226,7 +229,7 @@ describe('createEnrichment: a Sync stores each season’s poster', () => {
     const { enrichment, client, storage, addShow } = world();
     const { id } = await addShow();
 
-    await startSync(enrichment);
+    await startEverything(storage, enrichment);
     await reviewed(enrichment);
 
     expect(seasonsAsked(client)).toEqual([1, 2]);
@@ -237,16 +240,16 @@ describe('createEnrichment: a Sync stores each season’s poster', () => {
 });
 
 describe('createEnrichment: a season poster is never replaced', () => {
-  it('fetches no season image on a second Sync, even under Everything, and raises nothing', async () => {
+  it('fetches no season image on a second Fetch details, and raises nothing', async () => {
     const { enrichment, client, storage, addShow } = world();
     const { id, folder } = await addShow();
-    await startSync(enrichment);
+    await startEverything(storage, enrichment);
     await reviewed(enrichment);
     expect(seasonPosterRead(storage, id, 2)).toBe(`${folder}/S02-poster.jpg`);
     enrichment.cancel();
     client.image.mockClear();
 
-    await startSync(enrichment, 'all');
+    await startEverything(storage, enrichment);
     const run = await reviewed(enrichment);
 
     expect(seasonPostersAsked(client)).toEqual([]);
@@ -259,7 +262,7 @@ describe('createEnrichment: a season poster is never replaced', () => {
     const { id } = await addShow();
     storage.setSeasonPoster(id, 1, 'ours/S01-poster.png');
 
-    await startSync(enrichment, 'all');
+    await startEverything(storage, enrichment);
     await reviewed(enrichment);
 
     expect(seasonPosterRead(storage, id, 1)).toBe('ours/S01-poster.png');
@@ -272,13 +275,13 @@ describe('createEnrichment: the Poster chip', () => {
     const { enrichment, client, storage, addShow } = world();
     const { id } = await addShow();
 
-    await startSync(enrichment, 'all', NO_POSTER);
+    await startEverything(storage, enrichment, NO_POSTER);
     const run = await reviewed(enrichment);
 
     expect(seasonPostersAsked(client)).toEqual([]);
     expect(seasonPosterRead(storage, id, 1)).toBeNull();
     expect(seasonPosterRead(storage, id, 2)).toBeNull();
-    // The Sync did reach the seasons.
+    // The Fetch details did reach the seasons.
     expect(seasonsAsked(client)).toEqual([1, 2]);
     expect(run.enriched).toBe(1);
   });
@@ -297,7 +300,7 @@ describe('createEnrichment: a season poster that fails leaves the gradient', () 
     const { enrichment, storage, addShow } = world({ client });
     const { id } = await addShow();
 
-    await startSync(enrichment);
+    await startEverything(storage, enrichment);
     const run = await reviewed(enrichment);
 
     expect(seasonPosterRead(storage, id, 1)).toBeNull();
@@ -318,7 +321,7 @@ describe('createEnrichment: a season poster that fails leaves the gradient', () 
     });
     const { id } = await addShow();
 
-    await startSync(enrichment);
+    await startEverything(storage, enrichment);
     const run = await reviewed(enrichment);
 
     expect(seasonPosterRead(storage, id, 1)).toBeNull();
@@ -361,7 +364,7 @@ describe('createEnrichment: every way into a show stores its season posters', ()
     });
     const { enrichment, storage, addShow } = world({ client });
     const { id, folder } = await addShow('Harbor Watch', { year: 1994 });
-    await startSync(enrichment);
+    await startEverything(storage, enrichment);
     const run = await reviewed(enrichment);
     const decision = run.decisions.find(
       (each) => each.title === 'Harbor Watch'
@@ -384,7 +387,7 @@ describe('createEnrichment: Stop', () => {
     const { enrichment, storage, addShow } = world({ client });
     const { id, folder } = await addShow();
 
-    await startSync(enrichment);
+    await startEverything(storage, enrichment);
     await second.reached;
     expect(seasonPosterRead(storage, id, 1)).toBe(`${folder}/S01-poster.jpg`);
 
@@ -428,7 +431,7 @@ describe('createEnrichment: what a season poster leaves alone', () => {
       TITLE
     );
 
-    await startSync(enrichment, 'all', ALL_FIELDS);
+    await startEverything(storage, enrichment, ALL_FIELDS);
     await reviewed(enrichment);
 
     expect(seasonPosterRead(storage, id, 2)).toBe(`${folder}/S02-poster.jpg`);
@@ -447,7 +450,7 @@ describe('createEnrichment: what a season poster leaves alone', () => {
     const { enrichment, storage, addShow } = world({ client });
     const { id } = await addShow();
 
-    await startSync(enrichment);
+    await startEverything(storage, enrichment);
     await reviewed(enrichment);
 
     expect(seasonPosterRead(storage, id, 2)).not.toBeNull();
@@ -509,7 +512,7 @@ describe('createEnrichment: a season with no English default gets one in any lan
     });
     const { id, folder } = await addShow();
 
-    await startSync(enrichment);
+    await startEverything(storage, enrichment);
     const run = await reviewed(enrichment);
 
     const stored = `${folder}/S01-poster.jpg`;
@@ -525,7 +528,7 @@ describe('createEnrichment: a season with no English default gets one in any lan
     const { enrichment, storage, addShow } = world({ client });
     const { id, folder } = await addShow();
 
-    await startSync(enrichment);
+    await startEverything(storage, enrichment);
     await reviewed(enrichment);
 
     expect(seasonImagesAsked(client)).toEqual([[KEY, SHOW_ID, 1]]);
@@ -538,7 +541,7 @@ describe('createEnrichment: a season with no English default gets one in any lan
     const { id } = await addShow();
     storage.setSeasonPoster(id, 1, 'ours/S01-poster.png');
 
-    await startSync(enrichment, 'all');
+    await startEverything(storage, enrichment);
     const run = await reviewed(enrichment);
 
     expect(seasonPosterRead(storage, id, 1)).toBe('ours/S01-poster.png');
@@ -554,7 +557,7 @@ describe('createEnrichment: a season with no English default gets one in any lan
     const { enrichment, storage, addShow } = world({ client });
     const { id } = await addShow();
 
-    await startSync(enrichment, 'all', NO_POSTER);
+    await startEverything(storage, enrichment, NO_POSTER);
     await reviewed(enrichment);
 
     expect(seasonImagesAsked(client)).toEqual([]);
@@ -566,7 +569,7 @@ describe('createEnrichment: a season with no English default gets one in any lan
     const { enrichment, storage, addShow } = world({ client });
     const { id } = await addShow();
 
-    await startSync(enrichment);
+    await startEverything(storage, enrichment);
     const run = await reviewed(enrichment);
 
     expect(seasonImagesAsked(client)).toEqual([[KEY, SHOW_ID, 1]]);
