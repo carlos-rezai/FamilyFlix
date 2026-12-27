@@ -20,7 +20,7 @@ import express from 'express';
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { dirname, join } from 'node:path';
+import { dirname, join, sep } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createApiRouter } from '.';
@@ -844,5 +844,35 @@ describe('the Movie form sets an episode’s Still', () => {
       error: 'Each still must follow its episode field',
     });
     expect(filesUnder(media)).toEqual(files);
+  });
+});
+
+describe('the names a show’s art and tracks arrive under', () => {
+  it('stay inside its folder, however they are crafted', async () => {
+    const { storage, baseUrl, media } = freshApi();
+    const series = await addHarbor({ storage, media });
+    const [pilot, lowTide] = storage.listEpisodes(series.id);
+    const folder = dirname(series.posterPath ?? '');
+    const root = dirname(media);
+    const before = filesUnder(root);
+
+    const response = await patchSeries(baseUrl, series.id, [
+      ['title', series.title],
+      ['year', '2019–2023'],
+      ['poster', posterPart('../../evil-poster.jpg')],
+      ['backdrop', posterPart('..\\..\\evil-backdrop.jpg')],
+      heldEpisode(pilot, { subtitleLanguages: ['English'] }),
+      ['episodeStill', posterPart('../../evil-still.jpg')],
+      ['episodeSubtitle', subtitlePart('../../../evil-track.srt')],
+      heldEpisode(lowTide),
+      ['seasonPoster', JSON.stringify({ season: 1 })],
+      ['seasonPosterFile', posterPart('../../evil-season.jpg')],
+    ]);
+
+    expect(response.status).toBe(200);
+    const added = filesUnder(root).filter((file) => !before.includes(file));
+    expect(added).toHaveLength(5);
+    const inside = join(media, folder) + sep;
+    expect(added.filter((file) => !file.startsWith(inside))).toEqual([]);
   });
 });

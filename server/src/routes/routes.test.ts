@@ -5182,6 +5182,26 @@ describe('a film Resolve — a subtitle filename this route did not write', () =
   });
 });
 
+describe('a film Resolve — art and tracks under an unusable title', () => {
+  it('gives them a usable folder', async () => {
+    const { baseUrl, media } = freshApi();
+
+    const movie = await createdFromParts(baseUrl, [
+      ['title', '!!!'],
+      ['year', '2019'],
+      ['video', filePart()],
+      ['poster', posterPart()],
+      ['subtitle', subtitlePart('track.srt')],
+      ['subtitleLanguage', 'English'],
+    ]);
+
+    expect(folders(media)).toEqual(['movie-2019']);
+    expect(movie.posterPath).toMatch(/^movie-2019\//);
+    expect(existsSync(storedFile(media, movie.posterPath ?? ''))).toBe(true);
+    expect(movie.subtitles[0].path).toBe('movie-2019/track.srt');
+  });
+});
+
 describe('a film Resolve — the added subtitles reach the player', () => {
   it('answers the cue list on the cue route that already existed', async () => {
     const { baseUrl } = freshApi();

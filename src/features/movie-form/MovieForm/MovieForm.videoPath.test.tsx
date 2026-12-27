@@ -336,6 +336,41 @@ describe('MovieForm: a show’s episode files, in the shell', () => {
   });
 });
 
+describe('MovieForm: a video the server refuses with a 400', () => {
+  readPaths(fakeFolderBridge());
+
+  const refusedWith = (error: string) => () =>
+    ({
+      ok: false,
+      status: 400,
+      json: () => Promise.resolve({ error }),
+    }) as unknown as Response;
+
+  it('draws its sentence as an alert on a film’s edit, the form standing', async () => {
+    const sentence = `Not a video file: "${BETTER}"`;
+    answerSave = refusedWith(sentence);
+    await renderEdit('movie=heat');
+    await pickOver(BETTER);
+
+    fireEvent.click(save());
+
+    expect((await screen.findByRole('alert')).textContent).toBe(sentence);
+    expect(screen.getByText(BETTER)).toBeDefined();
+  });
+
+  it('draws its sentence as an alert on a show’s edit, the form standing', async () => {
+    const sentence = 'That video is not in a linked folder.';
+    answerSave = refusedWith(sentence);
+    await renderEdit('series=harbor');
+    await pick(episodePicker(), NEAP);
+
+    fireEvent.click(save());
+
+    expect((await screen.findByRole('alert')).textContent).toBe(sentence);
+    expect(episodeRows()).toHaveLength(2);
+  });
+});
+
 describe('MovieForm: a pick whose check is overtaken', () => {
   readPaths(fakeFolderBridge());
 
