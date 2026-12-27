@@ -86,7 +86,7 @@ export type ButtonProps =
  *
  * Built to the full COMPONENT-SPEC surface rather than to its first caller.
  * MovieForm (Save/Cancel), MoviePage (Play), SettingsPage (Update/Check),
- * ImportFlow (Start/Cancel/Finish) and ExportModal (Export/Cancel/Done) between
+ * ImportFlow (Start/Cancel/Finish) and BackupModal (Back up/Cancel/Done) between
  * them use every variant, size, and boolean here.
  */
 export function Button({

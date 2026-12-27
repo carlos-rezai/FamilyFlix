@@ -5,7 +5,7 @@ import { access, stat } from 'node:fs/promises';
  * Is this path a directory this process can write into? `readableFolder`'s
  * twin for the other question about the disk, answered as a value and never
  * a throw: `false` for a file, a path nothing is at, or a folder the write
- * check refuses. An **Export** asks it, and words a `false` its own way.
+ * check refuses. A **Backup** asks it, and words a `false` its own way.
  */
 export async function writableFolder(path: string): Promise<boolean> {
   try {

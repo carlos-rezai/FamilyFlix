@@ -27,7 +27,7 @@ import {
 import {
   admitFolder,
   type FolderRefusal,
-} from '../import-export/admitFolder/admitFolder';
+} from '../import-backup/admitFolder/admitFolder';
 import {
   ImportBusyError,
   ImportPathError,
@@ -38,25 +38,25 @@ import {
   type ResolveFile,
   type ResolveForm,
   type ReviewOutcome,
-} from '../import-export/createImporter/createImporter';
-import type { LayoutFill } from '../import-export/createLayoutFill/createLayoutFill';
+} from '../import-backup/createImporter/createImporter';
+import type { LayoutFill } from '../import-backup/createLayoutFill/createLayoutFill';
 import {
   runningWords,
   SyncRunningError,
   type LiveRun,
   type Sync,
 } from '../sync/createSync/createSync';
-import type { Relocate } from '../import-export/createRelocate/createRelocate';
-import { exportSummary } from '../import-export/exportSummary/exportSummary';
-import { listedFolderOf } from '../import-export/listedFolderOf/listedFolderOf';
-import { placeFoundVideo } from '../import-export/placeFoundVideo/placeFoundVideo';
+import type { Relocate } from '../import-backup/createRelocate/createRelocate';
+import { backupSummary } from '../import-backup/backupSummary/backupSummary';
+import { listedFolderOf } from '../import-backup/listedFolderOf/listedFolderOf';
+import { placeFoundVideo } from '../import-backup/placeFoundVideo/placeFoundVideo';
 import { editedVideo, type EditedVideo } from './editedVideo/editedVideo';
 import { heldVideoRefusal } from './heldVideoRefusal/heldVideoRefusal';
 import {
-  writeExport,
-  type ExportRefusal,
-} from '../import-export/writeExport/writeExport';
-import { exportContent } from '../import-export/exportContent/exportContent';
+  writeBackup,
+  type BackupRefusal,
+} from '../import-backup/writeBackup/writeBackup';
+import { backupContent } from '../import-backup/backupContent/backupContent';
 import type { Media } from '../media/createMedia/createMedia';
 import { libraryTree } from '../media/libraryTree/libraryTree';
 import { clearPickedDetails } from '../media/clearPickedDetails/clearPickedDetails';
@@ -75,7 +75,7 @@ import type { Playback } from '../playback/createPlayback/createPlayback';
 import { derivedVideoFacts } from '../playback/derivedVideoFacts/derivedVideoFacts';
 import { genreChain } from '@/utils/genreChain/genreChain';
 import { opensSeriesResolve } from '@/utils/movieFormPath/movieFormPath';
-import { exportBody } from './exportBody/exportBody';
+import { backupBody } from './backupBody/backupBody';
 import { pickBody } from './pickBody/pickBody';
 import { playlistBody } from './playlistBody/playlistBody';
 import { playlistCursorBody } from './playlistCursorBody/playlistCursorBody';
@@ -123,8 +123,8 @@ import {
   ROW_VIEWS,
   type DeleteFacts,
   type EpisodeRead,
-  type ExportField,
-  type ExportResult,
+  type BackupField,
+  type BackupResult,
   type GenreListPayload,
   type GenrePoolPayload,
   type GenreQuery,
@@ -776,12 +776,12 @@ const FOLDER_REFUSALS: Record<
 };
 
 /**
- * How each refused export destination or name is answered: a status, the
+ * How each refused backup destination or name is answered: a status, the
  * field the dialog draws it under, and its one sentence.
  */
-const EXPORT_REFUSALS: Record<
-  ExportRefusal,
-  { status: number; field: ExportField; error: string }
+const BACKUP_REFUSALS: Record<
+  BackupRefusal,
+  { status: number; field: BackupField; error: string }
 > = {
   relative: {
     status: 400,
@@ -801,7 +801,7 @@ const EXPORT_REFUSALS: Record<
   unnamed: {
     status: 400,
     field: 'name',
-    error: 'Give the export folder a name.',
+    error: 'Give the backup folder a name.',
   },
   'too-long': {
     status: 400,
@@ -3747,44 +3747,44 @@ export function createApiRouter(
     }
   );
 
-  // The **Export summary**, read on the **Export dialog**'s open — its rule
-  // is `exportSummary`'s, handed the home folder and the clock. Nothing is
-  // injected for the export — there is no run, no state and no cancel — so
-  // the summary and the export sit on `storage` and `media` directly.
-  router.get('/export', async (_req: Request, res: Response) => {
-    res.json(await exportSummary(storage, homedir(), new Date()));
+  // The **Backup summary**, read on the **Backup dialog**'s open — its rule
+  // is `backupSummary`'s, handed the home folder and the clock. Nothing is
+  // injected for the backup — there is no run, no state and no cancel — so
+  // the summary and the backup sit on `storage` and `media` directly.
+  router.get('/backup', async (_req: Request, res: Response) => {
+    res.json(await backupSummary(storage, homedir(), new Date()));
   });
 
-  // The **Export** itself: the body read by `exportBody`, then what it writes
-  // (every title, or only the **Pick**'s) chosen by `exportContent` and handed
-  // to `writeExport`, which makes the **Export folder** under the requested
+  // The **Backup** itself: the body read by `backupBody`, then what it writes
+  // (every title, or only the **Pick**'s) chosen by `backupContent` and handed
+  // to `writeBackup`, which makes the **Backup folder** under the requested
   // name inside the destination. `201` with the folder it wrote, `400 { error }`
   // for a malformed body, `400 { error, field }` for a refused destination or
-  // name — each worded through `EXPORT_REFUSALS` — and `500` with the
+  // name — each worded through `BACKUP_REFUSALS` — and `500` with the
   // stopped-partway sentence around the writer's reason for anything else.
-  router.post('/export', async (req: Request, res: Response) => {
-    const read = exportBody(req.body);
+  router.post('/backup', async (req: Request, res: Response) => {
+    const read = backupBody(req.body);
     if (!read.ok) {
       res.status(400).json({ error: read.error });
       return;
     }
-    const outcome = await writeExport(
+    const outcome = await writeBackup(
       media,
       read.value,
-      exportContent(storage, read.value.pick)
+      backupContent(storage, read.value.pick)
     );
     if (outcome.kind === 'refused') {
-      const { status, field, error } = EXPORT_REFUSALS[outcome.refusal];
+      const { status, field, error } = BACKUP_REFUSALS[outcome.refusal];
       res.status(status).json({ error, field });
       return;
     }
     if (outcome.kind === 'failed') {
       res.status(500).json({
-        error: `The export stopped partway: ${outcome.reason}. Nothing was left behind.`,
+        error: `The backup stopped partway: ${outcome.reason}. Nothing was left behind.`,
       });
       return;
     }
-    const result: ExportResult = {
+    const result: BackupResult = {
       folder: outcome.folder,
       movieCount: outcome.movieCount,
       seriesCount: outcome.seriesCount,

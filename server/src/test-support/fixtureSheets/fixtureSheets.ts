@@ -5,7 +5,7 @@
  *
  *   node_modules/.bin/tsx server/src/test-support/fixtureSheets/fixtureSheets.ts
  *
- * A cell of digits alone is written as a number, as an Export writes a year
+ * A cell of digits alone is written as a number, as a Backup writes a year
  * or a rating; every other cell as its text.
  */
 import ExcelJS from 'exceljs';
@@ -15,33 +15,33 @@ import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 
 import type {
-  ExportCell,
-  ExportTable,
-} from '../../import-export/exportRows/exportRows';
-import { writeSheet } from '../../import-export/writeSheet/writeSheet';
+  BackupCell,
+  BackupTable,
+} from '../../import-backup/backupRows/backupRows';
+import { writeSheet } from '../../import-backup/writeSheet/writeSheet';
 
 /** The fixture folders holding a `library.csv` and `library.xlsx` pair. */
 const FIXTURES = ['fixture', 'seriesFixture'].map((name) =>
   fileURLToPath(
-    new URL(`../../import-export/createImporter/${name}/`, import.meta.url)
+    new URL(`../../import-backup/createImporter/${name}/`, import.meta.url)
   )
 );
 
-/** A CSV cell as an Export would have written it. */
-const cellOf = (text: string): ExportCell =>
+/** A CSV cell as a Backup would have written it. */
+const cellOf = (text: string): BackupCell =>
   text === '' ? null : /^\d+$/.test(text) ? Number(text) : text;
 
 /** A fixture's CSV read into the table the Sheet writer takes. */
-async function tableOf(csvPath: string): Promise<ExportTable> {
+async function tableOf(csvPath: string): Promise<BackupTable> {
   const workbook = new ExcelJS.Workbook();
   const sheet = await workbook.csv.read(
     Readable.from([readFileSync(csvPath)]),
     { map: (value: string) => value }
   );
   const width = sheet.getRow(1).cellCount;
-  const table: ExportTable = [];
+  const table: BackupTable = [];
   sheet.eachRow({ includeEmpty: false }, (row) => {
-    const cells: ExportCell[] = [];
+    const cells: BackupCell[] = [];
     for (let column = 1; column <= width; column += 1) {
       cells.push(cellOf(String(row.getCell(column).value ?? '')));
     }

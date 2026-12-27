@@ -1,6 +1,6 @@
 import { IconBase, type IconProps } from './IconBase';
 
-/** Tick — the watched toggle, export success, and the import's "All done". */
+/** Tick — the watched toggle, backup success, and the import's "All done". */
 export const CheckIcon = (props: IconProps) => (
   <IconBase {...props}>
     <path

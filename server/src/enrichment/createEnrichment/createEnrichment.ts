@@ -25,7 +25,7 @@ import type { Media } from '../../media/createMedia/createMedia';
 import type { Playback } from '../../playback/createPlayback/createPlayback';
 import { spellEpisodeTag } from '../../media/episodeTag/episodeTag';
 import { readableFolder } from '../../media/readableFolder/readableFolder';
-import type { LayoutFill } from '../../import-export/createLayoutFill/createLayoutFill';
+import type { LayoutFill } from '../../import-backup/createLayoutFill/createLayoutFill';
 import {
   fetchedFields,
   fetchedTvFields,

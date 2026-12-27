@@ -97,7 +97,7 @@ const isSystemFolder = (name: string): boolean =>
   name === 'System Volume Information';
 
 /**
- * Whether a folder holds a `_meta/` or `Meta/` folder: an **Export folder**.
+ * Whether a folder holds a `_meta/` or `Meta/` folder: a **Backup folder**.
  */
 async function holdsMeta(dir: string): Promise<boolean> {
   try {
@@ -146,8 +146,8 @@ async function sheetIn(root: string): Promise<string | null> {
  * importer files as an `off-layout` **Problem**; the root's loose videos one
  * line for the whole folder, and one `loose` entry each. Each **Doubled place** a Title folder's read
  * reports, a doubled season (`Death Note holds 2 Season 1 folders, Season 01
- * read`) among them, is one Layout warning too. `_meta/` and `Meta/`, an
- * **Export folder** (a folder holding either) and system folders pass in
+ * read`) among them, is one Layout warning too. `_meta/` and `Meta/`, a
+ * **Backup folder** (a folder holding either) and system folders pass in
  * silence; nothing else inside a Title folder warns.
  *
  * `onFound` is told of each Title folder as it is read. A Title folder that

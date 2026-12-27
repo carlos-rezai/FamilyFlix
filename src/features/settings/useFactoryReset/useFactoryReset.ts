@@ -25,7 +25,7 @@ export interface FactoryReset {
  * once the library is gone, and a full reload is what drops them all. Not
  * `replace` either: the reset is a step the maintainer took.
  *
- * A refusal is held until the next press is answered, the Export's rule: the
+ * A refusal is held until the next press is answered, the Backup's rule: the
  * next press's own outcome replaces it. Any other failure leaves the state as
  * it was with the button live again, the Delete dialog's rule, and swallowed
  * here, so the caller has nothing to catch.

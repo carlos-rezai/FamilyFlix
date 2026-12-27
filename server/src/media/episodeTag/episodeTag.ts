@@ -87,7 +87,7 @@ export function episodeTag(
  *
  * With no `episode`, the season alone — `S02` — the tag's season form, the
  * client's `formatEpisodeTag` precedent: **Enrichment**'s Season poster file,
- * `S02-poster.jpg`, and an Export's `seasons/S02`.
+ * `S02-poster.jpg`, and a Backup's `seasons/S02`.
  */
 export function spellEpisodeTag(season: number, episode?: number): string {
   const twoDigits = (n: number): string => String(n).padStart(2, '0');

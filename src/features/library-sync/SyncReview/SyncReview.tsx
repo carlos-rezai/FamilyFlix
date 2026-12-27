@@ -4,10 +4,10 @@ import { Accordion, PillTabs } from '@/components';
 import {
   PROBLEM_KIND_LABELS,
   reviewGroups,
-} from '@/features/import-export/importView/importView';
-import { ProblemRow } from '@/features/import-export/ProblemRow/ProblemRow';
-import { DOT_TONE } from '@/features/import-export/ProblemRow/ProblemRow.styles';
-import { StatTile } from '@/features/import-export/StatTile/StatTile';
+} from '@/features/import-backup/importView/importView';
+import { ProblemRow } from '@/features/import-backup/ProblemRow/ProblemRow';
+import { DOT_TONE } from '@/features/import-backup/ProblemRow/ProblemRow.styles';
+import { StatTile } from '@/features/import-backup/StatTile/StatTile';
 import { Button } from '@/primitives';
 import {
   PROBLEM_KINDS,

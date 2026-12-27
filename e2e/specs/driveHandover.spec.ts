@@ -462,7 +462,7 @@ test('a moved drive added again keeps its films and where they were left', async
     await expect(window.getByText(join(mine, name))).toHaveCount(0);
   }
 
-  await window.getByRole('button', { name: /^Back/ }).click();
+  await window.getByRole('button', { name: 'Back', exact: true }).click();
   await posterCard(window, 'Die Hard').click();
   await window.getByRole('button', { name: /^Resume/ }).click();
   await expect

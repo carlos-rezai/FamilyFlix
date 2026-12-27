@@ -4,11 +4,11 @@ import { createEnrichment } from './enrichment/createEnrichment/createEnrichment
 import { createFrameFill } from './enrichment/createFrameFill/createFrameFill';
 import { createTmdbClient } from './enrichment/tmdbClient/tmdbClient';
 import { tmdbOrigin } from './enrichment/tmdbOrigin/tmdbOrigin';
-import { createImporter } from './import-export/createImporter/createImporter';
-import { createLayoutFill } from './import-export/createLayoutFill/createLayoutFill';
-import { createLibrarySheet } from './import-export/createLibrarySheet/createLibrarySheet';
-import { createRelocate } from './import-export/createRelocate/createRelocate';
-import { drivePaths } from './import-export/drivePaths/drivePaths';
+import { createImporter } from './import-backup/createImporter/createImporter';
+import { createLayoutFill } from './import-backup/createLayoutFill/createLayoutFill';
+import { createLibrarySheet } from './import-backup/createLibrarySheet/createLibrarySheet';
+import { createRelocate } from './import-backup/createRelocate/createRelocate';
+import { drivePaths } from './import-backup/drivePaths/drivePaths';
 import { createSqliteStorage } from './library';
 import { createArtSweep } from './media/createArtSweep/createArtSweep';
 import { createMedia } from './media/createMedia/createMedia';

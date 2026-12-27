@@ -67,7 +67,7 @@ function useHeldLanguage(
  * `DisplayPreferenceProvider`'s to hold (log 27 Q13), so no screen holds a
  * copy that never updates.
  *
- * **Blank until it lands** — the Export summary's rule, and the shape every
+ * **Blank until it lands** — the Backup summary's rule, and the shape every
  * read on the Settings page repeats: no skeleton, no error face, no snackbar.
  * A refused read shows no default the server never confirmed.
  *

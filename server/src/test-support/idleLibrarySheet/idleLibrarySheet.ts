@@ -1,4 +1,4 @@
-import type { LibrarySheet } from '../../import-export/createLibrarySheet/createLibrarySheet';
+import type { LibrarySheet } from '../../import-backup/createLibrarySheet/createLibrarySheet';
 
 /**
  * A **Library sheet writer** that writes nothing: every touch, hold and

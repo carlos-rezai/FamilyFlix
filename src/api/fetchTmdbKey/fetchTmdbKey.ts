@@ -6,7 +6,7 @@ const TMDB_KEY_ENDPOINT = '/api/tmdb/key';
  * status that is not OK rejects.
  *
  * It lives on this rung because two features read it: the Settings hub's
- * `useTmdbKey` fills the Network group's field with it, and import-export's
+ * `useTmdbKey` fills the Network group's field with it, and import-backup's
  * `useKeyStored` chooses the _Also fetch from TMDB_ card's hint by it —
  * treating a rejection as no key.
  */

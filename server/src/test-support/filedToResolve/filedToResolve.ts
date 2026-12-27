@@ -1,4 +1,4 @@
-import type { ProblemSource } from '../../import-export/createImporter/createImporter';
+import type { ProblemSource } from '../../import-backup/createImporter/createImporter';
 import type { LibraryStorage } from '../../library';
 import { writeLastSync } from '../../sync/lastSyncRow/lastSyncRow';
 import type { CurrentSync, ImportProblem } from '@/types';

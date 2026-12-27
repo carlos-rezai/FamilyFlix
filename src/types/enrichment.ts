@@ -9,7 +9,7 @@ import type { LogLine } from './import';
 /**
  * The ten **Enrichment field** chips — what a **Fetch details** may fill — in
  * the prototype's chip order. An `as const` list its union is derived from, on
- * `EXPORT_COLUMNS`' precedent: the server validates a start against it and the
+ * `SHEET_COLUMNS`' precedent: the server validates a start against it and the
  * setup draws its chips off it.
  */
 export const ENRICH_FIELDS = [

@@ -61,7 +61,7 @@ function reasonFor(refusal: unknown, action: 'install' | 'remove'): string {
  * changes it — the read and the write in one hook, on the `useSettings`
  * precedent, so the state the write echoes is the state the read holds.
  *
- * **Blank until it lands** — the Export summary's rule, and the shape every
+ * **Blank until it lands** — the Backup summary's rule, and the shape every
  * read on the Settings page repeats: no skeleton, no error face, no snackbar.
  * A refused read is a report that never arrived.
  *

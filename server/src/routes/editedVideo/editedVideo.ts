@@ -1,6 +1,6 @@
 import { basename, isAbsolute } from 'node:path';
 
-import { placeFoundVideo } from '../../import-export/placeFoundVideo/placeFoundVideo';
+import { placeFoundVideo } from '../../import-backup/placeFoundVideo/placeFoundVideo';
 import type { StoredLibraryFolder } from '../../library';
 import { isVideoFilename } from '../../media/fileKinds/fileKinds';
 import type { Playback } from '../../playback/createPlayback/createPlayback';

@@ -13,7 +13,7 @@ const importerFixtures = join(
   repoRoot,
   'server',
   'src',
-  'import-export',
+  'import-backup',
   'createImporter'
 );
 

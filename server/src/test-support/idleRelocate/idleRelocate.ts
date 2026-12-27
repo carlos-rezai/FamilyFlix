@@ -1,4 +1,4 @@
-import type { Relocate } from '../../import-export/createRelocate/createRelocate';
+import type { Relocate } from '../../import-backup/createRelocate/createRelocate';
 
 /**
  * A **Relocate** that looks nowhere: every look is done at once and no folder

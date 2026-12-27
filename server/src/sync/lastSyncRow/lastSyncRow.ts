@@ -1,7 +1,7 @@
 import type {
   FiledProblems,
   ProblemSource,
-} from '../../import-export/createImporter/createImporter';
+} from '../../import-backup/createImporter/createImporter';
 import type { CurrentSync, SyncProblem } from '@/types';
 
 /** The **Last sync**: the run, and what the importer needs to settle it. */

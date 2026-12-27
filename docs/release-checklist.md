@@ -58,7 +58,7 @@ electron/.ffmpeg/ffmpeg.exe -i release/smoke.mp4 -c:v libx265 -c:a copy release/
 - [ ] Have the Installer, `release/smoke.mp4`, `release/smoke.mkv`,
       `release/smoke-hevc.mkv`, and the
       importer's fixture to hand: `library.xlsx` and its `root/` folder from
-      `server/src/import-export/createImporter/fixture/`.
+      `server/src/import-backup/createImporter/fixture/`.
 
 ## 3. Install
 
@@ -397,19 +397,19 @@ Quit the app. Open a Command Prompt in the install directory,
       `familyflix-library.csv` and `notes.txt`. _Import setup_ and a group's
       _Scan_ draw the Sheet note, and the Factory reset dialog lists four
       items under _What stays_, the sheet second.
-- [ ] Export round trip, over the sandbox Library folder in the shell: rename
-      one title in the app and rate it, then _Export_ to a folder outside the
+- [ ] Backup round trip, over the sandbox Library folder in the shell: rename
+      one title in the app and rate it, then _Back up library_ to a folder outside the
       sandbox. Settings → _Factory reset_, list the sandbox again, then
-      _Import from spreadsheet_ with the Export's
+      _Import from spreadsheet_ with the backup's
       `_meta\familyflix-library.csv`: the title comes back under its new
       name with its rating, and review lists no Problem.
-- [ ] Export paths, over a sandbox holding a copy of the
-      `server/src/import-export/createImporter/v0.16.1-export/` fixture and
+- [ ] Backup paths, over a sandbox holding a copy of the
+      `server/src/import-backup/createImporter/v0.16.1-export/` fixture and
       the dev library's Title folders under one inner folder: list that
       inner folder and _Import from spreadsheet_ with the fixture's
       `Meta\familyflix-library.csv`. Every title comes back with its poster,
       backdrop, Season poster, Still and tracks, and review lists no
-      Problem. A new _Export_ is flat, one folder per title beside `_meta/`.
+      Problem. A new backup is flat, one folder per title beside `_meta/`.
 
 ## 9. Back on the dev machine
 

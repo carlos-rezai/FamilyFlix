@@ -364,7 +364,7 @@ if (!app.requestSingleInstanceLock()) {
       )
     );
 
-    // The Export dialog's _Browse…_: one destination folder, a cancel
+    // The Backup dialog's _Browse…_: one destination folder, a cancel
     // answered as `null`.
     ipcMain.handle(FOLDER_CHANNELS.pickOne, async () =>
       pickOneFolder(

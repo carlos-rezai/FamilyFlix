@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
  * suites' counts over the two-film library never move when shows arrive.
  */
 export const SERIES_FIXTURE = fileURLToPath(
-  new URL('../../import-export/createImporter/seriesFixture/', import.meta.url)
+  new URL('../../import-backup/createImporter/seriesFixture/', import.meta.url)
 );
 
 /**

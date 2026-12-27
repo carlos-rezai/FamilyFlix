@@ -1,4 +1,4 @@
-import { ProblemNotFoundError } from '../../import-export/createImporter/createImporter';
+import { ProblemNotFoundError } from '../../import-backup/createImporter/createImporter';
 import type { Sync } from '../../sync/createSync/createSync';
 
 /**

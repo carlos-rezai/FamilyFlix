@@ -1,7 +1,7 @@
 import { IconBase, type IconProps } from './IconBase';
 
 /**
- * An arrow down onto a line — the glyph in the **Export dialog**'s accent
+ * An arrow down onto a line — the glyph in the **Backup dialog**'s accent
  * tile, from `feat.ExportModal.dc.html`: the prototype's path at stroke 1.9,
  * in `currentColor` so the tile's ink is the accent.
  */

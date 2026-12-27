@@ -11,7 +11,7 @@ export const STILLS_FOLDER = 'Stills';
 /** The **Subtitles folder**: `Subtitles/` in a Title folder or a Season folder. */
 export const SUBTITLES_FOLDER = 'Subtitles';
 
-/** The **Meta folder**: `_meta/` in a Library folder's or an Export's root. */
+/** The **Meta folder**: `_meta/` in a Library folder's or a Backup's root. */
 export const META_FOLDER = '_meta';
 
 /** The **Old Meta folder**: `Meta/`, the Meta folder's name before `_meta/`. */
@@ -26,7 +26,7 @@ export const isMetaFolder = (name: string): boolean =>
 
 /**
  * The **Library sheet**'s name before its extension, in a Library folder's
- * **Meta folder** and an Export's alike.
+ * **Meta folder** and a Backup's alike.
  */
 export const LIBRARY_SHEET_STEM = 'familyflix-library';
 

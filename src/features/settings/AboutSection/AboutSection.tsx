@@ -16,7 +16,7 @@ import {
  * local-only · no account_ pushed to the far end.
  *
  * Under the **Desktop shell** the card's first row is _Software update_, the
- * `LibrarySection` → `ExportModal` precedent: a section mounting another
+ * `LibrarySection` → `BackupModal` precedent: a section mounting another
  * feature's organism. In a browser that row draws nothing and the card is
  * exactly today's. The version is `__APP_VERSION__`, `package.json`'s
  * `version` baked in at build by Vite's `define`, so the card and the

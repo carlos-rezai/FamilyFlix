@@ -47,8 +47,8 @@ export interface ModalProps {
   /**
    * The card is the children: no header, no ✕, no body padding, and `title`
    * becomes the card's `aria-label` rather than a heading on screen. For a
-   * face the prototype draws with no header at all — the **Export dialog**'s
-   * **Export ready** — swapped inside the same card so the pop-in runs once.
+   * face the prototype draws with no header at all — the **Backup dialog**'s
+   * **Backup ready** — swapped inside the same card so the pop-in runs once.
    * Escape and the scrim still ask `onClose`, and focus still moves in and
    * back out.
    */
@@ -69,7 +69,7 @@ export interface ModalProps {
   loader?: string;
   /**
    * The card's width: `narrow` 440px, `default` 520px, `wide` the 640px one
-   * that scrolls within the viewport (the **Export dialog**), or `picker`, 640
+   * that scrolls within the viewport (the **Backup dialog**), or `picker`, 640
    * by 620px.
    */
   size?: ModalSize;
@@ -103,7 +103,7 @@ const focusablesIn = (card: HTMLElement) =>
 
 /**
  * The scrimmed, centred card every dialog in the app is drawn on — the Delete
- * dialog first, the Export dialog after it.
+ * dialog first, the Backup dialog after it.
  *
  * Rendered through a portal to the document body rather than in place: a scrim
  * inside the detail page's scroll container would scroll with it, and the

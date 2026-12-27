@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
  * are the importer's — and, since the seed went, how a dev library is filled.
  */
 export const LIBRARY_FIXTURE = fileURLToPath(
-  new URL('../../import-export/createImporter/fixture/', import.meta.url)
+  new URL('../../import-backup/createImporter/fixture/', import.meta.url)
 );
 
 /**

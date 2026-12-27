@@ -16,8 +16,8 @@ import {
   type ReviewOutcome,
   type ScanEnd,
   type ScanWatch,
-} from '../../import-export/createImporter/createImporter';
-import { problemIdOf } from '../../import-export/problemIdOf/problemIdOf';
+} from '../../import-backup/createImporter/createImporter';
+import { problemIdOf } from '../../import-backup/problemIdOf/problemIdOf';
 import type { LibraryStorage } from '../../library';
 import {
   readLastSync,

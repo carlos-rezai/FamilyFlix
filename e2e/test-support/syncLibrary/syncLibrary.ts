@@ -64,5 +64,5 @@ export async function syncLibrary(
   await expect(
     window.getByRole('heading', { level: 1, name: 'Settings' })
   ).toBeVisible();
-  await window.getByRole('button', { name: /^Back/ }).click();
+  await window.getByRole('button', { name: 'Back', exact: true }).click();
 }

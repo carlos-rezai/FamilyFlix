@@ -139,7 +139,7 @@ test('Fetch details over a picked title brings its details from TMDB', async ({
     });
     await window.getByRole('button', { name: 'Settings' }).click();
     await saveTmdbKey(window);
-    await window.getByRole('button', { name: /^Back/ }).click();
+    await window.getByRole('button', { name: 'Back', exact: true }).click();
 
     await openManageLibrary(window);
     await root(window, movies).getByText(movies).click();

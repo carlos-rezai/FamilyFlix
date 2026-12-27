@@ -15,7 +15,7 @@ FamilyFlix is a desktop app for Windows and Linux (an AppImage, run on a Steam D
 - **Import a whole collection** from your folders, with or without your old spreadsheet. Matches go in as the run goes; the review at the end lists only what it couldn't settle.
 - **Add a title by hand**: a movie, or a show by its folder, from the normal file dialog.
 - **Fill in the gaps from TMDB**: synopses, posters, cast and ratings, only when you start a Sync. It is the one thing FamilyFlix does online.
-- **Your files stay yours**: a video is played where it lies (or copied, if you choose), and FamilyFlix never moves, renames or deletes a file of yours. It only adds missing art and subtitles beside it, and an Export writes the whole library back out as a sheet and folders.
+- **Your files stay yours**: a video is played where it lies (or copied, if you choose), and FamilyFlix never moves, renames or deletes a file of yours. It only adds missing art and subtitles beside it, and a backup writes the whole library back out as a sheet and folders.
 
 ---
 
@@ -90,7 +90,7 @@ familyflix/
 │   ├── routes/        # HTTP only: parse, call a domain, respond
 │   ├── library/       # titles, series, watch state, settings, Library folders
 │   ├── media/         # every file FamilyFlix touches: scans, copies, art, subtitles
-│   ├── import-export/ # bulk import, the Library sheet, the Layout fill, Export
+│   ├── import-backup/ # bulk import, the Library sheet, the Layout fill, Backup
 │   ├── playback/      # FFmpeg: probing, streaming, remux and transcode, art fitting
 │   ├── enrichment/    # TMDB, the only network client
 │   ├── db/            # SQLite connection and migrations

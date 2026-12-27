@@ -8,8 +8,8 @@
  * `docs/design-logs/01-library-core.md`.
  *
  * Almost everything here is a type. The exceptions are the vocabularies: the
- * sorts, the export's formats, columns, path separator and filenames, the
- * fields an import's and an export's refusal can name, the import's modes and
+ * sorts, the backup's formats, columns, path separator and filenames, the
+ * fields an import's and a backup's refusal can name, the import's modes and
  * its Problem kinds, the subtitle languages with their default, the
  * enrichment's fields and scopes, and the **Watch marks**. Each is an
  * `as const` list that its own union is derived from, so that the names a sort
@@ -23,13 +23,13 @@ export {
   ROW_VIEWS,
 } from './browse';
 export {
-  EXPORT_FORMATS,
+  BACKUP_FORMATS,
   SHEET_COLUMNS,
   SHEET_PATH_SEPARATOR,
   ROW_TYPES,
-  EXPORT_NAME_PREFIX,
-  EXPORT_FIELDS,
-} from './export';
+  BACKUP_NAME_PREFIX,
+  BACKUP_FIELDS,
+} from './backup';
 export { PROBLEM_KINDS, SHEET_FIELDS } from './import';
 export {
   LANGUAGE_POOL,
@@ -151,14 +151,14 @@ export type {
   SyncSource,
 } from './sync';
 export type {
-  ExportFormat,
+  BackupFormat,
   SheetColumn,
   RowType,
-  ExportSummary,
-  ExportField,
-  StartExport,
-  ExportResult,
-} from './export';
+  BackupSummary,
+  BackupField,
+  StartBackup,
+  BackupResult,
+} from './backup';
 export type { PoolLanguage, Settings, StorageReport } from './settings';
 export type {
   EnrichField,
