@@ -8,5 +8,5 @@ import { waitOutOpening } from '../waitOutOpening/waitOutOpening';
  */
 export async function waitOutIntro(window: Page): Promise<void> {
   await waitOutOpening(window);
-  await expect(window.getByText('Your library is empty')).toBeVisible();
+  await expect(window.getByText('Your shelves are empty')).toBeVisible();
 }

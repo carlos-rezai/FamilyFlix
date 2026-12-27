@@ -46,7 +46,7 @@ test('a Synced library comes back whole after a Factory reset', async ({
     ).toBeVisible();
     await window.getByRole('button', { name: 'Reset…' }).click();
     await window.getByRole('button', { name: 'Erase everything' }).click();
-    await expect(window.getByText('Your library is empty')).toBeVisible();
+    await expect(window.getByText('Your shelves are empty')).toBeVisible();
 
     // The same folders linked again; their sheets bring the library back.
     await syncLibrary(window, { added: 4, link });
