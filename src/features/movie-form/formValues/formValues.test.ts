@@ -4,6 +4,7 @@ import type {
   Movie,
   MovieFormFile,
   MovieFormValues,
+  MovieFormVideo,
   SeasonPosterSlot,
 } from '@/types';
 import { makeMovie } from '@/test-support/makeMovie/makeMovie';
@@ -13,7 +14,6 @@ import {
   movieFormData,
   pickedFile,
   seriesFormData,
-  withFoundVideo,
 } from './formValues';
 
 /**
@@ -303,19 +303,6 @@ describe('movieFormData', () => {
     expect(sent(body, 'video')).toEqual([]);
   });
 
-  it('sends a picked film as bytes and no path', () => {
-    const file = someFile();
-    const body = movieFormData({
-      ...prefilled(),
-      video: { kind: 'picked', file, filename: file.name },
-    });
-
-    // The other arm of the same union: a browser gives a name and bytes and
-    // never a path, so the bytes are the only thing there is to send.
-    expect(sent(body, 'video')).toEqual([file]);
-    expect(field(body, 'videoPath')).toBeNull();
-  });
-
   it('sends a stored poster as its path, and a picked one as bytes', () => {
     const stored = movieFormData(prefilled());
     expect(field(stored, 'posterPath')).toBe(
@@ -415,7 +402,7 @@ describe('movieFormData — the found file', () => {
   const ROOT = 'C:\\Movies\\Die.Hard.1988.1080p';
 
   /** A slot filled by Resolve from the folder the run matched. */
-  const found = (filename: string): MovieFormFile => ({
+  const found = (filename: string): MovieFormVideo => ({
     kind: 'found',
     path: `${ROOT}\\${filename}`,
     filename,
@@ -575,40 +562,5 @@ describe('seriesFormData — the Season posters', () => {
 
     expect(sent(body, 'seasonPoster')).toEqual([]);
     expect(sent(body, 'seasonPosterFile')).toEqual([]);
-  });
-});
-
-describe('withFoundVideo', () => {
-  const PATH = 'D:/Films/new-lantern.mp4';
-
-  it('turns a pick with a path into a found file of it, its name kept', () => {
-    const values = {
-      ...movieFormValues(STORED),
-      video: pickedFile(someFile()),
-    };
-
-    expect(withFoundVideo(values, PATH)).toEqual({
-      ...values,
-      video: {
-        kind: 'found',
-        path: PATH,
-        filename: values.video.filename,
-      },
-    });
-  });
-
-  it('leaves a pick the Path bridge read no path for as it is', () => {
-    const values = {
-      ...movieFormValues(STORED),
-      video: pickedFile(someFile()),
-    };
-
-    expect(withFoundVideo(values, '')).toBe(values);
-  });
-
-  it('leaves a held file as it is', () => {
-    const values = movieFormValues(STORED);
-
-    expect(withFoundVideo(values, PATH)).toBe(values);
   });
 });

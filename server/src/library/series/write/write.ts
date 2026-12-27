@@ -69,6 +69,12 @@ export interface EpisodeEdit {
   number: number;
   title?: string | null;
   videoPath: string;
+  /**
+   * Set only when the video was replaced: the **Library folder** `videoPath`
+   * is under. With none given, a held episode keeps its own while its path
+   * stays.
+   */
+  videoFolderId?: string | null;
   /** Set only when the video was replaced; an omitted key keeps the column. */
   runtimeMinutes?: number | null;
   /** Set only when the video was replaced; an omitted key keeps the column. */
@@ -342,8 +348,12 @@ export function createSeriesWrite(
     UPDATE episodes SET
       season_number = @season_number, episode_number = @episode_number,
       title = @title,
-      source_file = CASE WHEN video_path = @video_path THEN source_file END,
-      video_folder_id = CASE WHEN video_path = @video_path THEN video_folder_id END,
+      source_file = CASE
+        WHEN @video_folder_id IS NULL AND video_path = @video_path
+        THEN source_file END,
+      video_folder_id = CASE
+        WHEN @video_folder_id IS NULL AND video_path = @video_path
+        THEN video_folder_id ELSE @video_folder_id END,
       video_path = @video_path, updated_at = @updated_at
     WHERE id = @id
   `);
@@ -491,6 +501,7 @@ export function createSeriesWrite(
           episode_number: episode.number,
           title: episode.title ?? null,
           video_path: episode.videoPath,
+          video_folder_id: episode.videoFolderId ?? null,
           updated_at: now,
         });
         if (episode.runtimeMinutes !== undefined) {
@@ -524,6 +535,9 @@ export function createSeriesWrite(
             season: episode.season,
             number: episode.number,
             videoPath: episode.videoPath,
+            ...(episode.videoFolderId == null
+              ? {}
+              : { videoFolderId: episode.videoFolderId }),
             ...(episode.title == null ? {} : { title: episode.title }),
             ...(episode.runtimeMinutes == null
               ? {}

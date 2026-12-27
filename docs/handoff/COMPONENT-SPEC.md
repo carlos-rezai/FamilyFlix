@@ -933,7 +933,7 @@ Props: `path`, `titleCount`, `reachable`, `scanned`, `busy`, `leftOut`, `refusal
 
 ### VideoRefusal: `mol.VideoRefusal.dc.html`
 
-Target: `features/movie-form/VideoRefusal/` · the notice under a video field whose pick lies in
+Target: `components/VideoRefusal/` · the notice under a video field whose pick lies in
 no **Linked folder** (step 76, log 94): `role="alert"`, a `danger` border over an 8% `danger`
 fill, 10px radius. _That video isn't in a linked folder._ (13px 600 `danger`), then _FamilyFlix
 plays videos from where they are, so a new video has to be inside a folder you have linked._ and

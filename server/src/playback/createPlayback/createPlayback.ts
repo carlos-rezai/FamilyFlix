@@ -42,8 +42,8 @@ import { qualityOf } from '../qualityOf/qualityOf';
 
 /**
  * The file behind a {@link StoredVideo}, or why there is none: `missing` for a
- * path that escaped its root, a file not there or a folder the library does not
- * list; `unreachable` for a Library folder that is listed but does not read as
+ * path that escaped its root, a file not there, a folder the library does not
+ * list or a video in none; `unreachable` for a Library folder that is listed but does not read as
  * `readable` — the route's `503`, read afresh on every call.
  */
 export type VideoFile =
@@ -85,10 +85,9 @@ export type StreamPlan =
  */
 export interface Playback {
   /**
-   * The absolute file behind a row's {@link StoredVideo} — under the managed
-   * media directory for a Stored path, under its Library folder for a Linked
-   * video — or why there is nothing to send. A value, never a throw, and no
-   * caller learns there are two roots.
+   * The absolute file behind a row's {@link StoredVideo}, under its Library
+   * folder, or why there is nothing to send. A video an older version copied
+   * in, one with no Library folder, is `missing`. A value, never a throw.
    */
   videoFile(video: StoredVideo): VideoFile;
 
@@ -582,21 +581,20 @@ export function createPlayback(
   };
 
   /**
-   * A row's video → its file: under the media root, or a **Linked video**
-   * under its Library folder, whose reach is read afresh on every call. Read
-   * by its member and by `openVideo`.
+   * A row's video → its file: a **Linked video** under its Library folder,
+   * whose reach is read afresh on every call. Read by its member and by
+   * `openVideo`.
    */
   const videoFile: Playback['videoFile'] = ({ videoPath, videoFolderId }) => {
-    let file: string | null;
-    if (videoFolderId === null) {
-      file = mediaFilePath(mediaPath, videoPath);
-    } else {
-      const folder = libraryFolderPath(videoFolderId);
-      if (folder !== null && readableFolderSync(folder) !== 'readable') {
-        return { kind: 'unreachable' };
-      }
-      file = folder === null ? null : linkedVideoPath(folder, videoPath);
+    const folder =
+      videoFolderId === null ? null : libraryFolderPath(videoFolderId);
+    if (folder === null) {
+      return { kind: 'missing' };
     }
+    if (readableFolderSync(folder) !== 'readable') {
+      return { kind: 'unreachable' };
+    }
+    const file = linkedVideoPath(folder, videoPath);
     return file === null ? { kind: 'missing' } : { kind: 'file', file };
   };
 

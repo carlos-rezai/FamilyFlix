@@ -32,7 +32,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
-import { isAbsolute, join, resolve } from 'node:path';
+import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { Readable } from 'node:stream';
 
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
@@ -1107,5 +1107,70 @@ describe('createMedia: storedStamp', () => {
     expect(
       await media.storedStamp('the-lantern-keeper-2019/poster.jpg')
     ).toBeNull();
+  });
+});
+
+describe('createMedia, removeTitleArt', () => {
+  /** Writes `paths` under `root`, each its own bytes. */
+  function lay(root: string, ...paths: string[]) {
+    for (const path of paths) {
+      mkdirSync(dirname(join(root, path)), { recursive: true });
+      writeFileSync(join(root, path), path);
+    }
+  }
+
+  it('removes the art, the tracks and the Backdrop clip, and keeps a copied video', () => {
+    const { media, root } = sandbox();
+    lay(
+      root,
+      'heat-1995/Heat.mkv',
+      'heat-1995/poster.jpg',
+      'heat-1995/Heat.en.srt',
+      'heat-1995/backdrop.clip.mp4'
+    );
+
+    media.removeTitleArt('heat-1995');
+
+    expect(readdirSync(join(root, 'heat-1995'))).toEqual(['Heat.mkv']);
+  });
+
+  it('keeps every season’s copied videos, and removes a season without one', () => {
+    const { media, root } = sandbox();
+    lay(
+      root,
+      'harbor/poster.jpg',
+      'harbor/season-01/S01E01.mkv',
+      'harbor/season-01/S01E01.jpg',
+      'harbor/season-02/S02E01.jpg'
+    );
+
+    media.removeTitleArt('harbor');
+
+    expect(readdirSync(join(root, 'harbor'))).toEqual(['season-01']);
+    expect(readdirSync(join(root, 'harbor', 'season-01'))).toEqual([
+      'S01E01.mkv',
+    ]);
+  });
+
+  it('removes the folder itself when no video is in it', () => {
+    const { media, root } = sandbox();
+    lay(root, 'heat-1995/poster.jpg');
+
+    media.removeTitleArt('heat-1995');
+
+    expect(readdirSync(root)).toEqual([]);
+  });
+
+  it('touches nothing outside the media root, nor the root itself', () => {
+    const { media, root, outside } = sandbox();
+    lay(root, 'poster.jpg');
+    lay(outside, 'poster.jpg');
+
+    media.removeTitleArt('');
+    media.removeTitleArt(outside);
+    media.removeTitleArt('../elsewhere');
+
+    expect(readdirSync(root)).toEqual(['poster.jpg']);
+    expect(readdirSync(outside)).toEqual(['poster.jpg']);
   });
 });

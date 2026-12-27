@@ -1,4 +1,9 @@
-import { EpisodeFileRow, FileField, SubtitleRow } from '@/components';
+import {
+  EpisodeFileRow,
+  FileField,
+  SubtitleRow,
+  VideoRefusal,
+} from '@/components';
 import { FilePicker, ImageIcon } from '@/primitives';
 import {
   LANGUAGE_POOL,
@@ -86,6 +91,13 @@ export interface SeriesFormFilesProps {
   episodes: readonly EpisodeFormRow[];
   /** Each row the **Save gate** refuses, by its key, with why. */
   refusals: Readonly<Record<string, EpisodeRefusal>>;
+  /**
+   * Whether episode files can be picked: a browser, which reads no path, draws
+   * no _＋ Add episode files_.
+   */
+  videoPicks: boolean;
+  /** The last pick held a video in no linked folder: draws the refusal. */
+  episodeRefused: boolean;
   /** Reports every video picked in one dialog of _＋ Add episode files_. */
   onAddEpisodeFiles: (files: File[]) => void;
   onSeasonChange: (key: string, season: string) => void;
@@ -132,6 +144,8 @@ export function SeriesFormFiles({
   onRemoveSeasonPoster,
   episodes,
   refusals,
+  videoPicks,
+  episodeRefused,
   onAddEpisodeFiles,
   onSeasonChange,
   onNumberChange,
@@ -243,12 +257,15 @@ export function SeriesFormFiles({
               />
             </EpisodeFileRow>
           ))}
-          <FilePicker
-            label={EPISODES_ADD}
-            accept={VIDEO_ACCEPT}
-            multiple
-            onPickFiles={onAddEpisodeFiles}
-          />
+          {videoPicks && (
+            <FilePicker
+              label={EPISODES_ADD}
+              accept={VIDEO_ACCEPT}
+              multiple
+              onPickFiles={onAddEpisodeFiles}
+            />
+          )}
+          {episodeRefused && <VideoRefusal />}
         </EpisodeRows>
       </Episodes>
     </Card>

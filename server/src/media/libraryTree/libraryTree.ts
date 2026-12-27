@@ -12,14 +12,13 @@ import { compareTitles } from '@/utils/compareTitles/compareTitles';
 
 /**
  * The **Library tree**'s one read. Its roots: each listed **Library folder**
- * in the order added, its reach read afresh once and its `scanned` flag, then
- * _Added in FamilyFlix_ (the Managed media directory) only when it holds a
- * title. Then every **Library title** A to Z, both kinds together: its stored
+ * in the order added, its reach read afresh once and its `scanned` flag. Then
+ * every **Library title** A to Z, both kinds together: its stored
  * facts made absolute (a linked title's Source folder, a Collection folder
  * film's video, else its Media folder; a copied title's original in a Library
  * folder), its **Linked files** off `media/linkedFiles`, and where it sits:
- * `libraryFolderId ?? its first linked video's folder`, a folder no longer
- * listed falling to _Added in FamilyFlix_. Never throws.
+ * `libraryFolderId ?? its first linked video's folder`, `null` for a folder no
+ * longer listed or none. Never throws.
  */
 export async function libraryTree(
   storage: LibraryStorage,
@@ -33,9 +32,7 @@ export async function libraryTree(
       scanned: folder.scannedAt !== null,
     }))
   );
-  const folders = new Map(
-    roots.flatMap((root) => (root.id === null ? [] : [[root.id, root]]))
-  );
+  const folders = new Map(roots.map((root) => [root.id, root]));
   const { movies, series } = storage.libraryTitles();
 
   const videosOf = (title: StoredLibraryMovie | StoredLibrarySeries) =>
@@ -134,14 +131,6 @@ export async function libraryTree(
     })),
   ].sort((a, b) => compareTitles(a.title, b.title));
 
-  if (titles.some((title) => title.libraryFolderId === null)) {
-    roots.push({
-      id: null,
-      path: mediaPath,
-      reachable: (await readableFolder(mediaPath)) === 'readable',
-      scanned: true,
-    });
-  }
   return { folders: roots, titles };
 }
 

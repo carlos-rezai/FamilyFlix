@@ -34,16 +34,6 @@ export const BannerTitle = styled.span`
 `;
 
 /**
- * The one phrase in that line that names another screen. Lifted out of the
- * faint text around it, and deliberately not a link: **Library folders** is
- * named, not linked, as the prototype draws it.
- */
-export const Emphasis = styled.span`
-  color: ${({ theme }) => theme.colors.textDim};
-  font-weight: 500;
-`;
-
-/**
  * The stack of fields. `22px` is the prototype's own gap and is not a spacing
  * token; the values it does share with the scale are written as tokens above.
  * The gap above it is the lede's, as the prototype sets it, not this block's.

@@ -126,6 +126,7 @@ export type {
   MovieFormFile,
   MovieFormSubtitle,
   MovieFormValues,
+  MovieFormVideo,
   SeasonPosterSlot,
 } from './form';
 export type {

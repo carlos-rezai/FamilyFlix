@@ -31,7 +31,8 @@ interface LibraryTitleBase {
   details: DetailsState;
   /**
    * The **Library folder** it sits under in the **Library tree**: its own,
-   * else its first linked video's; `null` under _Added in FamilyFlix_.
+   * else its first linked video's; `null` for a title an older version copied
+   * in whose folder is not listed, which the tree does not draw.
    */
   libraryFolderId: string | null;
   /** Its Title folder's name, else its Media folder's. */
@@ -75,12 +76,9 @@ export type LibraryMovieTitle = Extract<LibraryTitle, { kind: 'movie' }>;
 /** A show **Library title**. */
 export type LibrarySeriesTitle = Extract<LibraryTitle, { kind: 'series' }>;
 
-/**
- * One root of the **Library tree**: a listed **Library folder**, or, with
- * `id: null`, _Added in FamilyFlix_ over the Managed media directory.
- */
+/** One root of the **Library tree**: a listed **Library folder**. */
 export interface LibraryTreeFolder {
-  id: string | null;
+  id: string;
   /** Absolute. */
   path: string;
   /** Whether it could be read right now. */
@@ -91,8 +89,7 @@ export interface LibraryTreeFolder {
 
 /**
  * The **Library tree**'s one read: its roots, the listed folders in the order
- * added then _Added in FamilyFlix_ when it holds a title; then every
- * **Library title** A to Z, both kinds together.
+ * added; then every **Library title** A to Z, both kinds together.
  */
 export interface LibraryTree {
   folders: LibraryTreeFolder[];

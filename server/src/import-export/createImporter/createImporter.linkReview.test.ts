@@ -11,8 +11,8 @@
 //   relative to its **Library folder** with forward slashes;
 // - the **Found files** of a film **Resolve** (`resolve`) and of a **Series
 //   Resolve** (`resolveSeries`) are linked the same way;
-// - a freshly picked file — a `{ stored }` slot the route already wrote into
-//   managed storage — is copied: it stays the Stored path it is.
+// - picked art or a picked track, a `{ stored }` slot the route already wrote
+//   into managed storage, stays the Stored path it is.
 //
 // The runs are real: the fixtures copied into a sandboxed Library folder, a
 // real `Media` over a sandbox managed directory, and a `Playback` reading each
@@ -290,15 +290,15 @@ async function twoVideoDieHard() {
   return { ...box, problem, form };
 }
 
-/** A video the route already stored from bytes, as its Stored path. */
-async function pickedVideo(
+/** A track the route already stored from bytes, as its Stored path. */
+async function pickedTrack(
   box: Sandbox,
   folder: string,
-  from = DIE_HARD
+  from: string
 ): Promise<string> {
   return box.mediaDomain.storeUpload(
     folder,
-    'picked.mp4',
+    'picked.srt',
     createReadStream(join(box.folder.path, from))
   );
 }
@@ -319,23 +319,6 @@ describe('createImporter.resolve — a film Resolve’s Found file', () => {
       expect(existsSync(join(box.media, track.path))).toBe(true);
     }
     expect(existsSync(join(box.media, DIE_HARD))).toBe(false);
-    expect(plays(box.playback, movie)).toBe('file');
-  });
-
-  it('a freshly picked video is copied', async () => {
-    const box = await twoVideoDieHard();
-    const stored = await pickedVideo(
-      box,
-      box.mediaDomain.reserveFolder('Die Hard', 1988)
-    );
-
-    const movie = await box.importer.resolve(box.problem.id, {
-      ...box.form,
-      video: { stored },
-    });
-
-    expect(movie).toMatchObject({ videoFolderId: null, videoPath: stored });
-    expect(existsSync(join(box.media, stored))).toBe(true);
     expect(plays(box.playback, movie)).toBe('file');
   });
 });
@@ -401,31 +384,6 @@ describe('createImporter.resolveSeries — a Series Resolve’s Found files', ()
     await box.importer.resolveSeries(box.problem.id, box.form);
 
     expect(tidewaterEpisodes(box.storage).slice(0, 2)).toEqual(held);
-  });
-
-  it('a freshly picked episode video is copied', async () => {
-    const box = await unplacedTidewater();
-    const seriesFolder = box.mediaDomain.openFolder(
-      box.storage.mediaFolderOf('series', box.problem.seriesId ?? '') ?? ''
-    );
-    if (seriesFolder === null) {
-      throw new Error('the held series has no Media folder');
-    }
-    const stored = await pickedVideo(
-      box,
-      box.mediaDomain.seasonFolder(seriesFolder, 1),
-      STRAY
-    );
-
-    await box.importer.resolveSeries(box.problem.id, {
-      ...box.form,
-      episodes: [{ ...box.form.episodes[0], video: { stored } }],
-    });
-
-    const episode = third(tidewaterEpisodes(box.storage));
-    expect(episode).toMatchObject({ videoFolderId: null, videoPath: stored });
-    expect(existsSync(join(box.media, stored))).toBe(true);
-    expect(plays(box.playback, episode)).toBe('file');
   });
 });
 
@@ -508,27 +466,38 @@ describe('createImporter — a Resolve in a Link run records its Media folder', 
 });
 
 describe('createImporter — a Resolve over picked bytes finds the title’s folder', () => {
-  it('a Series Resolve whose first picked file is an episode keeps the Series folder, not its season', async () => {
+  it('a Series Resolve whose first picked file is an episode’s track keeps the Series folder, not its season', async () => {
     const box = await unplacedNewShow();
     const reserved = box.mediaDomain.reserveFolder('Lighthouse Keepers', null);
-    const stored = await pickedVideo(
+    const stored = await pickedTrack(
       box,
       box.mediaDomain.seasonFolder(reserved, 1),
-      `${NEW_SHOW}/Bonus One.mp4`
+      `${NEW_SHOW}/Bonus One.en.srt`
     );
+    const [first] = box.form.episodes;
 
     const series = await box.importer.resolveSeries(box.problem.id, {
       ...box.form,
-      episodes: [{ ...box.form.episodes[0], video: { stored } }],
+      episodes: [
+        {
+          ...first,
+          subtitles: [
+            { file: { stored }, language: 'English' },
+            ...first.subtitles,
+          ],
+        },
+      ],
     });
 
     const [episode] = box.storage.listEpisodes(series.id);
-    expect(episode.videoPath).toBe(stored);
+    expect(episode.subtitles[0].path).toBe(stored);
     expect(box.storage.mediaFolderOf('series', series.id)).toBe(
       stored.split('/')[0]
     );
-    // The subtitle went into the same season, not a season under it.
-    expect(episode.subtitles[0].path.split('/')).toHaveLength(3);
+    // The found track went into the same season, not a season under it.
+    const found = episode.subtitles[1].path.split('/');
+    expect(found).toHaveLength(3);
+    expect(found[0]).toBe(stored.split('/')[0]);
   });
 });
 

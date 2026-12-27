@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { cleanup, render, screen, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ThemeProvider } from 'styled-components';
 
@@ -9,6 +9,7 @@ import {
   LANGUAGE_POOL as SHARED_LANGUAGE_POOL,
   type MovieFormFile,
   type MovieFormSubtitle,
+  type MovieFormVideo,
 } from '@/types';
 
 /** A film off the maintainer's own disk, as the browser hands it over. */
@@ -19,10 +20,10 @@ const ARTWORK = new File(['image bytes'], 'lantern-poster.jpg', {
   type: 'image/jpeg',
 });
 
-/** The video slot holding a **Picked file**. */
-const PICKED_VIDEO: MovieFormFile = {
-  kind: 'picked',
-  file: LANTERN,
+/** The video slot holding a **Found file**. */
+const FOUND_VIDEO: MovieFormVideo = {
+  kind: 'found',
+  path: 'E:/Films/lantern.mp4',
   filename: 'lantern.mp4',
 };
 
@@ -35,7 +36,10 @@ const PICKED_POSTER: MovieFormFile = {
 
 /** What is in the card's slots for one test — an empty one is the default. */
 interface Slots {
-  video?: MovieFormFile | null;
+  video?: MovieFormVideo | null;
+  /** Whether a video can be picked: not in a browser. */
+  videoPicks?: boolean;
+  videoRefused?: boolean;
   poster?: MovieFormFile | null;
   subtitles?: MovieFormSubtitle[];
 }
@@ -54,6 +58,8 @@ function renderFiles(slots: Slots = {}) {
     <ThemeProvider theme={theme}>
       <MovieFormFiles
         video={slots.video ?? null}
+        videoPicks={slots.videoPicks ?? true}
+        videoRefused={slots.videoRefused ?? false}
         poster={slots.poster ?? null}
         subtitles={slots.subtitles ?? []}
         onPickVideo={onPickVideo}
@@ -142,7 +148,7 @@ describe('MovieFormFiles', () => {
   });
 
   it('shows the filename of the film in the slot', () => {
-    renderFiles({ video: PICKED_VIDEO });
+    renderFiles({ video: FOUND_VIDEO });
 
     // Story 29: the filename is the only way to tell the right film from the
     // one beside it in the folder.
@@ -150,13 +156,13 @@ describe('MovieFormFiles', () => {
   });
 
   it('offers no picker while the slot is filled', () => {
-    renderFiles({ video: PICKED_VIDEO });
+    renderFiles({ video: FOUND_VIDEO });
 
     expect(screen.queryByLabelText(/choose video file/i)).toBeNull();
   });
 
   it('reports the removal without emptying the slot itself', () => {
-    const { onRemoveVideo } = renderFiles({ video: PICKED_VIDEO });
+    const { onRemoveVideo } = renderFiles({ video: FOUND_VIDEO });
 
     fireEvent.click(screen.getByRole('button', { name: /remove video/i }));
 
@@ -207,7 +213,7 @@ describe('MovieFormFiles', () => {
   });
 
   it('shows the filename of the poster in its own slot', () => {
-    renderFiles({ video: PICKED_VIDEO, poster: PICKED_POSTER });
+    renderFiles({ video: FOUND_VIDEO, poster: PICKED_POSTER });
 
     // Two filled slots, two filenames: a card that showed one of them would
     // leave the maintainer unable to tell which file went where.
@@ -217,7 +223,7 @@ describe('MovieFormFiles', () => {
 
   it('reports the poster’s removal and nothing about the film', () => {
     const { onRemovePoster, onRemoveVideo } = renderFiles({
-      video: PICKED_VIDEO,
+      video: FOUND_VIDEO,
       poster: PICKED_POSTER,
     });
 
@@ -451,7 +457,7 @@ describe('MovieFormFiles — the subtitle rows', () => {
  */
 describe('MovieFormFiles — the Found-file choice', () => {
   const FOLDER = 'E:\\Movies\\Paper Moons (2014)';
-  const FOUND: MovieFormFile[] = [
+  const FOUND: MovieFormVideo[] = [
     'paper.moons.2014.1080p.mkv',
     'paper.moons.2014.extras.mkv',
   ].map((filename) => ({
@@ -460,11 +466,13 @@ describe('MovieFormFiles — the Found-file choice', () => {
     filename,
   }));
 
-  function renderChoice(foundVideos: MovieFormFile[]) {
+  function renderChoice(foundVideos: MovieFormVideo[]) {
     render(
       <ThemeProvider theme={theme}>
         <MovieFormFiles
           video={foundVideos[0] ?? null}
+          videoPicks
+          videoRefused={false}
           foundVideos={foundVideos}
           onChooseVideo={() => undefined}
           poster={null}
@@ -499,5 +507,35 @@ describe('MovieFormFiles — the Found-file choice', () => {
     expect(choice()).toBeNull();
     expect(screen.queryAllByRole('radio')).toEqual([]);
     expect(screen.getByText('paper.moons.2014.1080p.mkv')).toBeDefined();
+  });
+});
+
+/**
+ * Issue #927: a browser reads no path, so it can pick no video, and a refused
+ * pick draws the **Video refusal** under the slot.
+ */
+describe('MovieFormFiles, the video that cannot be picked', () => {
+  it('shows a held video with no picker and no ✕ where none can be picked', () => {
+    renderFiles({ video: FOUND_VIDEO, videoPicks: false });
+
+    expect(screen.getByText('lantern.mp4')).toBeDefined();
+    expect(screen.queryByLabelText(/choose video file/i)).toBeNull();
+    expect(screen.queryByRole('button', { name: /remove video/i })).toBeNull();
+  });
+
+  it('draws no picker in an empty slot either, and keeps the poster’s', () => {
+    renderFiles({ videoPicks: false });
+
+    expect(screen.queryByLabelText(/choose video file/i)).toBeNull();
+    expect(screen.getByLabelText(/choose poster image/i)).toBeDefined();
+  });
+
+  it('draws the refusal only for a refused pick', () => {
+    renderFiles();
+    expect(screen.queryByRole('alert')).toBeNull();
+    cleanup();
+
+    renderFiles({ videoRefused: true });
+    expect(screen.getByRole('alert')).toBeDefined();
   });
 });

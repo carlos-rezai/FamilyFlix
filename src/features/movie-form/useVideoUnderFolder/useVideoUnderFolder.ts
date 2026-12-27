@@ -3,13 +3,20 @@ import { useCallback, useRef, useState } from 'react';
 import { folderBridge } from '@/api/folderBridge/folderBridge';
 import { containingFolder } from '../api/api';
 
-export interface UseVideoUnderFolderResult {
+/** Where the last pick stands. */
+interface PickAnswer {
   /**
    * The picked video's path, once the containing read answered that it lies
-   * under a **Library folder**, else `null`: a pick with one travels as its
-   * path, a **Found file**, and is linked; one without as its bytes.
+   * under a **Library folder**, else `null`.
    */
   pathUnderFolder: string | null;
+  /** The pick lies under none, or has no path to read: it is not taken. */
+  refused: boolean;
+  /** The containing read has not answered yet. */
+  checking: boolean;
+}
+
+export interface UseVideoUnderFolderResult extends PickAnswer {
   /**
    * A video was picked: read its path through the **Path bridge** and ask
    * whether it lies under a Library folder. A later pick's answer wins.
@@ -19,48 +26,52 @@ export interface UseVideoUnderFolderResult {
   forgetVideo: () => void;
 }
 
+const NO_PICK: PickAnswer = {
+  pathUnderFolder: null,
+  refused: false,
+  checking: false,
+};
+
 /**
- * Whether the video picked on a film **Resolve** in the shell can be linked
- * where it lies: under a listed **Library folder** it can, under none it is
- * uploaded and copied. A browser has no path to read, so it answers `null`,
- * and so does every job but a Resolve.
+ * Whether the video picked on a film's form can be taken: under a listed
+ * **Library folder** it is, as its path; under none it is refused. A browser
+ * has no path to read and draws no picker, so there it answers nothing.
  */
-export function useVideoUnderFolder(
-  /** The form is a **Resolve**, the one job whose pick may be linked. */
-  resolve: boolean
-): UseVideoUnderFolderResult {
-  const [pathUnderFolder, setPathUnderFolder] = useState<string | null>(null);
+export function useVideoUnderFolder(): UseVideoUnderFolderResult {
+  const [answer, setAnswer] = useState<PickAnswer>(NO_PICK);
   // Counts the picks, so an answer that lands after a later pick, or after the
   // slot was emptied, changes nothing.
   const videoPick = useRef(0);
 
-  const readVideo = useCallback(
-    (file: File) => {
-      const shell = folderBridge();
-      if (shell === null || !resolve) {
-        return;
-      }
-      const pick = ++videoPick.current;
-      setPathUnderFolder(null);
-      const path = shell.pathOf(file);
-      if (path === '') {
-        return;
-      }
-      void containingFolder(path)
-        .then((folderId) => {
-          if (pick === videoPick.current && folderId !== null) {
-            setPathUnderFolder(path);
-          }
-        })
-        .catch(() => undefined);
-    },
-    [resolve]
-  );
+  const readVideo = useCallback((file: File) => {
+    const shell = folderBridge();
+    if (shell === null) {
+      return;
+    }
+    const pick = ++videoPick.current;
+    const path = shell.pathOf(file);
+    if (path === '') {
+      setAnswer({ ...NO_PICK, refused: true });
+      return;
+    }
+    setAnswer({ ...NO_PICK, checking: true });
+    void containingFolder(path)
+      .catch(() => null)
+      .then((folderId) => {
+        if (pick === videoPick.current) {
+          setAnswer(
+            folderId === null
+              ? { ...NO_PICK, refused: true }
+              : { ...NO_PICK, pathUnderFolder: path }
+          );
+        }
+      });
+  }, []);
 
   const forgetVideo = useCallback(() => {
     videoPick.current += 1;
-    setPathUnderFolder(null);
+    setAnswer(NO_PICK);
   }, []);
 
-  return { pathUnderFolder, readVideo, forgetVideo };
+  return { ...answer, readVideo, forgetVideo };
 }

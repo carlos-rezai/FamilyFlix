@@ -18,8 +18,8 @@ import { useSeasonPosters } from './useSeasonPosters';
 const row = (season: string, key = `row-${season}`): EpisodeFormRow => ({
   key,
   file: {
-    kind: 'picked',
-    file: new File(['video'], `${key}.mkv`),
+    kind: 'found',
+    path: `E:/Shows/${key}.mkv`,
     filename: `${key}.mkv`,
   },
   season,

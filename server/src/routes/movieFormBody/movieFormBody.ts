@@ -38,9 +38,6 @@ export interface Uploads {
   /** The folder this request wrote into, or `null` if it wrote nothing. */
   folder: string | null;
 
-  /** The **Stored path** of the film this request wrote, if it wrote one. */
-  video?: string;
-
   /** The **Stored path** of the poster this request wrote, if it wrote one. */
   poster?: string;
 
@@ -64,6 +61,9 @@ export interface Uploads {
    */
   subtitles: (string | undefined)[];
 
+  /** Whether a video arrived as bytes, which no route takes. */
+  rejectedVideo?: true;
+
   /** The name of a poster part this route will not store, if one arrived. */
   rejectedPoster?: string;
 
@@ -79,7 +79,8 @@ export interface Uploads {
  * read identically.
  *
  * Both dispatch three ways, both drain a part they do not know about rather
- * than refusing over it, both re-check what a poster and a subtitle may be
+ * than refusing over it (but a `video` one: a video is taken by its path), both
+ * re-check what a poster and a subtitle may be
  * called, and both take a subtitle's slot at arrival. The one thing they
  * disagree about arrives as {@link ResolveFolder}.
  *
@@ -95,14 +96,16 @@ export function collectUploads(
   const uploads: Uploads = { folder: null, subtitles: [] };
 
   const onFile: OnFilePart = async (name, filename, part, before) => {
+    // A video travels as its path, never as bytes.
+    if (name === 'video') {
+      part.resume();
+      uploads.rejectedVideo = true;
+      return;
+    }
+
     // Every other part is drained rather than stored: a part these routes do
     // not know about is not a reason to refuse the save.
-    if (
-      name !== 'video' &&
-      name !== 'poster' &&
-      name !== 'backdrop' &&
-      name !== 'subtitle'
-    ) {
+    if (name !== 'poster' && name !== 'backdrop' && name !== 'subtitle') {
       part.resume();
       return;
     }
@@ -139,9 +142,7 @@ export function collectUploads(
       name === 'subtitle' ? uploads.subtitles.push(undefined) - 1 : -1;
     const stored = await media.storeUpload(uploads.folder, filename, part);
 
-    if (name === 'video') {
-      uploads.video = stored;
-    } else if (name === 'poster') {
+    if (name === 'poster') {
       uploads.poster = stored;
     } else if (name === 'backdrop') {
       uploads.backdrop = stored;
@@ -218,10 +219,9 @@ export type MovieFormRead =
  * a rejected file**, so a body that is wrong in two ways gets the same sentence
  * whichever save it was sent to.
  *
- * `uploads` is here for the two rejections, which are decided while the parts
- * are still arriving and carried out only once the whole body has been read:
- * the video part is appended before the poster, so a refusal over a poster
- * always runs against bytes that are already on disk. That is what the caller's
+ * `uploads` is here for the rejections, which are decided while the parts are
+ * still arriving and carried out only once the whole body has been read, so a
+ * refusal may run against bytes already on disk. That is what the caller's
  * rollback is for.
  *
  * `pool` is the **Genre pool**, as a set of the names it holds. Unreachable
@@ -249,6 +249,10 @@ export function readMovieFields(
     // corrupt row the cost of a client these routes did not write. The form's
     // own **Save gate** makes this unreachable from the app.
     return refuse('Body must carry a title');
+  }
+
+  if (uploads.rejectedVideo) {
+    return refuse('A video is taken by its path, not its bytes');
   }
 
   if (uploads.rejectedPoster !== undefined) {

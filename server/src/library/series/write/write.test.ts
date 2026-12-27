@@ -553,6 +553,46 @@ describe('series write: updateSeries', () => {
     });
   });
 
+  it('stores the Library folder of a replaced and of an added video, a renumbered one keeping its own', () => {
+    const storage = freshStorage();
+    const folder = storage.addLibraryFolder('E:/Shows');
+    const series = addHarbor(storage);
+    const linked = { videoFolderId: folder.id };
+    const first = unchangedEdit(storage, series.id);
+    storage.updateSeries(series.id, {
+      ...first,
+      episodes: [
+        { ...first.episodes[0], ...linked, videoPath: 'Harbor/S01E01.mkv' },
+        first.episodes[1],
+        {
+          ...linked,
+          season: 1,
+          number: 3,
+          videoPath: 'Harbor/S01E03.mkv',
+          subtitles: [],
+        },
+      ],
+    });
+    const videos = () =>
+      storage
+        .listEpisodes(series.id)
+        .map((episode) => [episode.videoPath, episode.videoFolderId]);
+    const lowTide = first.episodes[1].videoPath;
+    expect(videos()).toEqual([
+      ['Harbor/S01E01.mkv', folder.id],
+      [lowTide, null],
+      ['Harbor/S01E03.mkv', folder.id],
+    ]);
+
+    const second = unchangedEdit(storage, series.id);
+    storage.updateSeries(series.id, {
+      ...second,
+      episodes: [{ ...second.episodes[0], number: 7 }],
+    });
+
+    expect(videos()).toEqual([['Harbor/S01E01.mkv', folder.id]]);
+  });
+
   it('adds an episode the edit carries with no id, unwatched at zero', () => {
     const storage = freshStorage();
     const series = addHarbor(storage);

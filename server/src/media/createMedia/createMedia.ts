@@ -5,6 +5,7 @@ import {
   mkdirSync,
   readdirSync,
   realpathSync,
+  rmdirSync,
   rmSync,
   statSync,
   unlinkSync,
@@ -16,9 +17,10 @@ import type { Readable } from 'node:stream';
 
 import type { FileStamp } from '../../library';
 import type { Playback } from '../../playback/createPlayback/createPlayback';
+import { CLIP_NAME } from '../../playback/createClipSweep/createClipSweep';
 import { mediaFilePath } from '../../playback/mediaFilePath/mediaFilePath';
 import { artBox } from '../artBox/artBox';
-import { isImageFilename } from '../fileKinds/fileKinds';
+import { isImageFilename, isVideoFilename } from '../fileKinds/fileKinds';
 import { fileStamp } from '../fileStamp/fileStamp';
 import { movieFolder } from '../movieFolder/movieFolder';
 import { pictureFormat, pictureSize } from '../pictureSize/pictureSize';
@@ -189,6 +191,15 @@ export interface Media {
   removeTitleFolder(folder: string): void;
 
   /**
+   * Remove all of a title's recorded **Media folder** but the videos copied
+   * into it: what a **Take out** runs after the row has gone. Its **Backdrop
+   * clip** goes too, being cut from a video rather than one. With no copied
+   * video in it the folder itself goes. {@link removeTitleFolder}'s limits,
+   * and best-effort as it is.
+   */
+  removeTitleArt(folder: string): void;
+
+  /**
    * Empty the **Managed media directory** and keep it — **Factory reset**'s
    * removal. Each entry directly inside the root is removed on its own,
    * **best-effort**: one that will not go — a video the stream route still has
@@ -206,6 +217,33 @@ async function readWhole(source: Readable): Promise<Buffer> {
     chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as string));
   }
   return Buffer.concat(chunks);
+}
+
+/**
+ * Remove everything in a directory but its copied videos, then the directory
+ * itself when that leaves it empty. An entry that will not go is left, and the
+ * others still go; a link is removed as a link.
+ */
+function removeAllButVideos(folder: string): void {
+  const attempt = (remove: () => void): void => {
+    try {
+      remove();
+    } catch {
+      // Held open, or a folder a video is kept in: left where it is.
+    }
+  };
+
+  attempt(() => {
+    for (const entry of readdirSync(folder, { withFileTypes: true })) {
+      const path = join(folder, entry.name);
+      if (entry.isDirectory()) {
+        removeAllButVideos(path);
+      } else if (!isVideoFilename(entry.name) || entry.name === CLIP_NAME) {
+        attempt(() => rmSync(path, { recursive: true, force: true }));
+      }
+    }
+  });
+  attempt(() => rmdirSync(folder));
 }
 
 /**
@@ -478,6 +516,13 @@ export function createMedia(
       } catch {
         // A folder that will not go — a video the stream route still has open.
         // The row is already gone, and a stranded folder beats a ghost row.
+      }
+    },
+
+    removeTitleArt: (recorded) => {
+      const folder = recordedFolder(recorded);
+      if (folder !== null) {
+        removeAllButVideos(folder);
       }
     },
 

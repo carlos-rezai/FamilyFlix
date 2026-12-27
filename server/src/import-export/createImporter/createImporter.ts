@@ -150,18 +150,20 @@ export class ProblemNotFoundError extends Error {
   }
 }
 
+/** A **Found file**: its absolute path, under a Library folder. */
+export type FoundFile = { found: string };
+
 /**
- * One of the form's **File slots** as _Save & continue_ sends it back: a
- * **Found file** — the absolute path the scan found it at, under a Library
- * folder — or a file the route has already stored from bytes, as its
- * **Stored path**.
+ * One of the form's art or subtitle **File slots** as _Save & continue_ sends
+ * it back: a {@link FoundFile}, or a file the route has already stored from
+ * bytes, as its **Stored path**. A video is always a {@link FoundFile}.
  */
-export type ResolveFile = { found: string } | { stored: string };
+export type ResolveFile = FoundFile | { stored: string };
 
 /**
  * The **Movie form** as _Save & continue_ sends it: the fields as the maintainer
- * left them — not the sheet's, which only prefilled them — with every filled
- * slot a {@link ResolveFile}. The film is not optional: the form's own gate is
+ * left them — not the sheet's, which only prefilled them — with the video a
+ * {@link FoundFile} and every other filled slot a {@link ResolveFile}. The film is not optional: the form's own gate is
  * a title and a film, and the route refuses a body with neither before this
  * is built.
  */
@@ -173,7 +175,7 @@ export interface ResolveForm {
   rating: number | null;
   cast: string[];
   genres: string[];
-  video: ResolveFile;
+  video: FoundFile;
   poster: ResolveFile | null;
   backdrop: ResolveFile | null;
   subtitles: { file: ResolveFile; language: string }[];
@@ -196,7 +198,7 @@ export interface ResolveEpisode {
   season: number;
   number: number;
   title?: string;
-  video: ResolveFile;
+  video: FoundFile;
   subtitles: { file: ResolveFile; language: string }[];
 }
 
@@ -2343,9 +2345,10 @@ export function createImporter({
 
   /**
    * A **Take out** of a whole title: its recorded **Media folder** read
-   * first, then its rows deleted, then the folder removed best-effort. The
-   * movie and series `DELETE` routes' step, without their `leaveOut`, so a
-   * put-back file is imported by the next scan (log 66 Q9).
+   * first, then its rows deleted, then its art and subtitles removed
+   * best-effort. Unlike a Delete it records no **Left-out video**, so a
+   * put-back file is imported by the next scan (log 66 Q9), and leaves a
+   * copied video where it lies: it may be the only one.
    */
   const takeOutTitle = (kind: 'movie' | 'series', id: string): void => {
     const folder = storage.mediaFolderOf(kind, id);
@@ -2355,16 +2358,16 @@ export function createImporter({
       storage.deleteSeries(id);
     }
     if (folder !== null) {
-      media.removeTitleFolder(folder);
+      media.removeTitleArt(folder);
     }
   };
 
   /**
    * A `missing` show's _Take out_: its recorded gone episodes asked of
    * playback again, so one whose file came back is kept. With every held
-   * episode still gone, the show goes as the series Delete does; else only
+   * episode still gone, the whole show goes by {@link takeOutTitle}; else only
    * those rows go, and the managed files no row points at any more are
-   * unlinked. No **Left-out video** is recorded; a show deleted elsewhere is
+   * unlinked, a copied video apart. No **Left-out video** is recorded; a show deleted elsewhere is
    * passed over (**Gone is gone**).
    */
   const takeOutShow = (seriesId: string, recorded: string[]): void => {
@@ -2384,11 +2387,14 @@ export function createImporter({
       takeOutTitle('series', seriesId);
       return;
     }
+    const videos = new Set(gone.map((episode) => episode.videoPath));
     for (const path of storage.removeEpisodes(
       seriesId,
       gone.map((episode) => episode.id)
     )) {
-      media.removeFile(path);
+      if (!videos.has(path)) {
+        media.removeFile(path);
+      }
     }
   };
 
@@ -2926,17 +2932,14 @@ export function createImporter({
   };
 
   /**
-   * A Resolve's video as it is recorded: a Found one the **Linked video** it
-   * is in its listed **Library folder**, a picked one the file already stored.
-   * Rejects a Found one under no listed folder, as `refuseUnreadable` does.
+   * A Resolve's video as it is recorded: the **Linked video** it is in its
+   * listed **Library folder**. Rejects one under no listed folder, as
+   * `refuseUnreadable` does.
    */
-  const resolvedVideo = (slot: ResolveFile): StoredVideo => {
-    if ('stored' in slot) {
-      return { videoPath: slot.stored, videoFolderId: null };
-    }
-    const linked = placeFoundVideo(storage.libraryFolders(), slot.found);
+  const resolvedVideo = ({ found }: FoundFile): StoredVideo => {
+    const linked = placeFoundVideo(storage.libraryFolders(), found);
     if (linked === null) {
-      throw new ImportPathError(slot.found);
+      throw new ImportPathError(found);
     }
     return linked;
   };
@@ -3951,10 +3954,10 @@ export function createImporter({
         image,
         subtitle,
       });
-      const slots: ResolveFile[] = [form.video, ...image, ...subtitle];
+      const slots: ResolveFile[] = [...image, ...subtitle];
 
       // The folder is the one the route's bytes already went into, when there
-      // are any — a found film beside a picked poster is one movie in one
+      // are any — a picked poster beside a picked track is one movie in one
       // folder — and a fresh one otherwise, named as the run would have named
       // it.
       const stored = slots.find(
@@ -4053,15 +4056,14 @@ export function createImporter({
         ...(backdrop === null ? [] : [backdrop]),
       ];
 
-      // Every found path is checked before the first is copied, as the
-      // film's are.
       const slots: ResolveFile[] = [
         ...seriesArt,
-        ...form.episodes.flatMap((episode) => [
-          episode.video,
-          ...episode.subtitles.map((track) => track.file),
-        ]),
+        ...form.episodes.flatMap((episode) =>
+          episode.subtitles.map((track) => track.file)
+        ),
       ];
+      // Every found path is checked before the first is copied, as the
+      // film's are.
       refuseUnreadable(filedOf(current), {
         video: form.episodes.map((episode) => episode.video),
         image: seriesArt,
@@ -4102,10 +4104,8 @@ export function createImporter({
         return path;
       };
       const showDir = source.folder?.dir ?? null;
-      const sourceFile = (slot: ResolveFile): string | undefined =>
-        'found' in slot && showDir !== null
-          ? sourceFileOf(showDir, slot.found)
-          : undefined;
+      const sourceFile = ({ found }: FoundFile): string | undefined =>
+        showDir === null ? undefined : sourceFileOf(showDir, found);
 
       try {
         const episodes = [];

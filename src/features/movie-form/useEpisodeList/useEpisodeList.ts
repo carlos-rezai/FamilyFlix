@@ -1,8 +1,13 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 
-import type { EpisodeFormRow, MovieFormSubtitle } from '@/types';
+import type {
+  EpisodeFormRow,
+  MovieFormSubtitle,
+  MovieFormVideo,
+} from '@/types';
 import { formatEpisodeTag } from '@/utils';
 import {
+  foundFile,
   pickedFile,
   pickedSubtitle,
   typedNumber,
@@ -32,10 +37,10 @@ export interface EpisodeList {
   /** The rows, in the order they landed — never re-sorted on an edit. */
   episodes: EpisodeFormRow[];
   /**
-   * Append a pick: its tagged files in tag order, prefilled from the tag, then
+   * Append a pick, by its files' paths: its tagged files in tag order, prefilled from the tag, then
    * its untagged ones, each the next free number in season 1.
    */
-  addEpisodeFiles: (files: readonly File[]) => void;
+  addEpisodeFiles: (paths: readonly string[]) => void;
   /**
    * Put a held series' rows in place of the list — the **Series edit job**'s
    * opening, each row under its episode's id with **Stored file** slots — or
@@ -89,19 +94,19 @@ export function useEpisodeList(): EpisodeList {
   const [taken, setTaken] = useState<ReadonlySet<string>>(() => new Set());
   const nextKey = useRef(0);
 
-  const addEpisodeFiles = useCallback((files: readonly File[]) => {
-    const keyed = files.map((file) => {
+  const addEpisodeFiles = useCallback((paths: readonly string[]) => {
+    const keyed = paths.map((path) => {
       nextKey.current += 1;
-      return { key: `episode-${nextKey.current}`, file };
+      return { key: `episode-${nextKey.current}`, file: foundFile(path) };
     });
 
     setEpisodes((current) => {
       const tagged: { row: EpisodeFormRow; season: number; number: number }[] =
         [];
-      const untagged: { key: string; file: File }[] = [];
+      const untagged: { key: string; file: MovieFormVideo }[] = [];
       for (const { key, file } of keyed) {
         // A pick is a Show folder's root, so the Episode word reads as season 1.
-        const tag = readEpisodeTag(file.name, 1);
+        const tag = readEpisodeTag(file.filename, 1);
         if (tag === null) {
           untagged.push({ key, file });
           continue;
@@ -111,7 +116,7 @@ export function useEpisodeList(): EpisodeList {
           number: tag.number,
           row: {
             key,
-            file: pickedFile(file),
+            file,
             season: String(tag.season),
             number: String(tag.number),
             title: tag.title ?? '',
@@ -135,7 +140,7 @@ export function useEpisodeList(): EpisodeList {
         seasonOne.add(number);
         added.push({
           key,
-          file: pickedFile(file),
+          file,
           season: '1',
           number: String(number),
           title: '',

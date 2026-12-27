@@ -14,6 +14,7 @@ import type {
   MovieFormFile,
   MovieFormSubtitle,
   MovieFormValues,
+  MovieFormVideo,
 } from '@/types';
 import { makeMovie } from '@/test-support/makeMovie/makeMovie';
 import { makeSeries } from '@/test-support/makeSeriesDetail/makeSeriesDetail';
@@ -438,43 +439,27 @@ describe('fetchGenrePool', () => {
 // reason this call has been `multipart/form-data` since the tracer slice rather
 // than JSON that would have had to be replaced here.
 
-/** A film off the maintainer's own disk, as the browser hands it over. */
-const LANTERN = new File(['video bytes'], 'lantern.mp4', { type: 'video/mp4' });
+/** A film inside a **Library folder**, by its path. */
+const LANTERN = 'E:/Films/The Lantern Keeper (2019)/lantern.mp4';
 
 /** The video slot holding that film. */
-const PICKED: MovieFormFile = {
-  kind: 'picked',
-  file: LANTERN,
+const FOUND: MovieFormVideo = {
+  kind: 'found',
+  path: LANTERN,
   filename: 'lantern.mp4',
 };
 
 describe('resolveProblem — the video', () => {
-  it('sends the picked file as the video part', async () => {
+  it('sends it as its path, one field and no bytes, whatever the film weighs', async () => {
     fetchMock.mockResolvedValue(createdResponse(CREATED));
 
     await resolveProblem(
       'p1',
-      typed({ title: 'The Lantern Keeper', video: PICKED })
+      typed({ title: 'The Lantern Keeper', video: FOUND })
     );
 
-    // The `File` itself: a browser gives a name and bytes and never a path, so
-    // the bytes are the only thing there is to send — and sending them is what
-    // makes the managed copy possible at all.
-    expect(sentFields().get('video')).toBe(LANTERN);
-  });
-
-  it('sends it as one part, whatever the film weighs', async () => {
-    fetchMock.mockResolvedValue(createdResponse(CREATED));
-
-    await resolveProblem(
-      'p1',
-      typed({ title: 'The Lantern Keeper', video: PICKED })
-    );
-
-    // One request per save. `FormData` streams the part rather than reading it
-    // into the body, which is what keeps a 12 GB film out of memory on both
-    // ends of the wire.
-    expect(sentFields().getAll('video')).toHaveLength(1);
+    expect(sentFields().getAll('videoPath')).toEqual([LANTERN]);
+    expect(sentFields().has('video')).toBe(false);
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
@@ -487,7 +472,7 @@ describe('resolveProblem — the video', () => {
         title: 'The Lantern Keeper',
         year: '2019',
         genres: ['Drama'],
-        video: PICKED,
+        video: FOUND,
       })
     );
 
@@ -495,24 +480,23 @@ describe('resolveProblem — the video', () => {
     expect(fields.get('title')).toBe('The Lantern Keeper');
     expect(fields.get('year')).toBe('2019');
     expect(fields.getAll('genre')).toEqual(['Drama']);
-    expect(fields.get('video')).toBe(LANTERN);
+    expect(fields.get('videoPath')).toBe(LANTERN);
   });
 
-  it('sends a video part only when there is a film in the slot', async () => {
+  it('sends a video path only when there is a film in the slot', async () => {
     fetchMock.mockResolvedValue(createdResponse(CREATED));
     await resolveProblem('p1', typed({ title: 'Rear Window', video: null }));
 
-    // The lists' rule rather than the fields': there is no file with no bytes,
-    // so an empty slot sends nothing rather than an empty part the server
-    // would have to refuse. The **Save gate** makes an empty one unreachable
+    // The lists' rule rather than the fields': an empty slot sends nothing
+    // rather than an empty path the server would have to refuse. The **Save gate** makes an empty one unreachable
     // from the form; a caller that is not the form can still ask for it, which
     // is why the two halves are asserted against each other.
-    expect(sentFields().has('video')).toBe(false);
+    expect(sentFields().has('videoPath')).toBe(false);
 
     fetchMock.mockClear();
-    await resolveProblem('p1', typed({ title: 'Rear Window', video: PICKED }));
+    await resolveProblem('p1', typed({ title: 'Rear Window', video: FOUND }));
 
-    expect(sentFields().has('video')).toBe(true);
+    expect(sentFields().has('videoPath')).toBe(true);
   });
 });
 
@@ -567,7 +551,7 @@ describe('resolveProblem — the poster', () => {
         title: 'The Lantern Keeper',
         year: '2019',
         genres: ['Drama'],
-        video: PICKED,
+        video: FOUND,
         poster: PICKED_POSTER,
       })
     );
@@ -575,7 +559,7 @@ describe('resolveProblem — the poster', () => {
     // Story 36 with two files in it. One request per save however many slots
     // are filled, and the fields still travel beside them.
     const fields = sentFields();
-    expect(fields.get('video')).toBe(LANTERN);
+    expect(fields.get('videoPath')).toBe(LANTERN);
     expect(fields.get('poster')).toBe(ARTWORK);
     expect(fields.get('title')).toBe('The Lantern Keeper');
     expect(fields.getAll('genre')).toEqual(['Drama']);
@@ -633,7 +617,7 @@ describe('resolveProblem — the subtitles', () => {
       'p1',
       typed({
         title: 'The Lantern Keeper',
-        video: PICKED,
+        video: FOUND,
         subtitles: [
           attached('s1', EN_SRT),
           attached('s2', PT_SRT, 'Portuguese'),
@@ -641,7 +625,7 @@ describe('resolveProblem — the subtitles', () => {
       })
     );
 
-    // The `File` itself, on the video part's own rule — and the order is the
+    // The `File` itself, as every picked file — and the order is the
     // track order the row will be stored in.
     expect(sentFields().getAll('subtitle')).toEqual([EN_SRT, PT_SRT]);
   });
@@ -653,7 +637,7 @@ describe('resolveProblem — the subtitles', () => {
       'p1',
       typed({
         title: 'The Lantern Keeper',
-        video: PICKED,
+        video: FOUND,
         subtitles: [
           attached('s1', EN_SRT),
           attached('s2', PT_SRT, 'Portuguese'),
@@ -676,7 +660,7 @@ describe('resolveProblem — the subtitles', () => {
       'p1',
       typed({
         title: 'The Lantern Keeper',
-        video: PICKED,
+        video: FOUND,
         subtitles: [attached('s1', PT_SRT, 'Portuguese')],
       })
     );
@@ -709,7 +693,7 @@ describe('resolveProblem — the subtitles', () => {
         title: 'The Lantern Keeper',
         year: '2019',
         genres: ['Drama'],
-        video: PICKED,
+        video: FOUND,
         poster: PICKED_POSTER,
         subtitles: [
           attached('s1', EN_SRT),
@@ -721,7 +705,7 @@ describe('resolveProblem — the subtitles', () => {
     // Story 36 with four files in it: one request per save, however many slots
     // are filled, and the fields still travel beside them.
     const fields = sentFields();
-    expect(fields.get('video')).toBe(LANTERN);
+    expect(fields.get('videoPath')).toBe(LANTERN);
     expect(fields.get('poster')).toBe(ARTWORK);
     expect(fields.getAll('subtitle')).toHaveLength(2);
     expect(fields.get('title')).toBe('The Lantern Keeper');
@@ -987,12 +971,14 @@ describe('resolveProblem', () => {
 //
 // The series kind's save: one `multipart/form-data` POST to `/api/series`,
 // its parts in the contract's order — the series fields, the poster, then
-// each episode as its `episode` JSON field followed by its `episodeVideo`.
-// The order is the contract: the route pairs the k-th video with the k-th
-// `episode` field and reserves the Series folder off a title and year it has
+// each episode as its `episode` JSON field, its video its `videoPath`. The
+// order is the contract: the route reserves the Series folder off a title and year it has
 // already read, so neither may arrive after a file.
 
 const SERIES_CREATED = makeSeries({ id: 'series-1', title: 'Harbor and Vine' });
+
+/** The show's folder, inside a **Library folder**. */
+const SHOW = 'E:/Shows/Harbor and Vine (2019)';
 
 function episodeRow(
   key: string,
@@ -1001,10 +987,9 @@ function episodeRow(
   number: string,
   title: string
 ): EpisodeFormRow {
-  const file = new File(['video bytes'], filename, { type: 'video/mp4' });
   return {
     key,
-    file: { kind: 'picked', file, filename },
+    file: { kind: 'found', path: `${SHOW}/${filename}`, filename },
     season,
     number,
     title,
@@ -1064,9 +1049,7 @@ describe('resolveSeriesProblem', () => {
       'rating',
       'poster',
       'episode',
-      'episodeVideo',
       'episode',
-      'episodeVideo',
     ]);
   });
 
@@ -1086,7 +1069,7 @@ describe('resolveSeriesProblem', () => {
     expect(fields.has('director')).toBe(false);
   });
 
-  it('sends each episode as its numbers and title, then its video', async () => {
+  it('sends each episode as its numbers, title and its video’s path', async () => {
     fetchMock.mockResolvedValue(createdResponse(SERIES_CREATED));
 
     await resolveSeriesProblem('p1', SERIES_VALUES, [PILOT, LOW_TIDE]);
@@ -1095,12 +1078,21 @@ describe('resolveSeriesProblem', () => {
     expect(
       fields.getAll('episode').map((part) => JSON.parse(String(part)))
     ).toEqual([
-      { season: 1, number: 1, title: 'Pilot', subtitleLanguages: [] },
-      { season: 1, number: 2, title: 'Low Tide', subtitleLanguages: [] },
+      {
+        season: 1,
+        number: 1,
+        title: 'Pilot',
+        subtitleLanguages: [],
+        videoPath: `${SHOW}/S01E01.Pilot.mp4`,
+      },
+      {
+        season: 1,
+        number: 2,
+        title: 'Low Tide',
+        subtitleLanguages: [],
+        videoPath: `${SHOW}/S01E02.Low.Tide.mp4`,
+      },
     ]);
-    expect(
-      fields.getAll('episodeVideo').map((part) => (part as File).name)
-    ).toEqual(['S01E01.Pilot.mp4', 'S01E02.Low.Tide.mp4']);
   });
 
   it('sends no poster part when the slot is empty', async () => {
@@ -1145,7 +1137,7 @@ describe('resolveSeriesProblem', () => {
 // 29 — Add a series, Phase 4 (issue #264): each episode's subtitles.
 //
 // A row's tracks travel as `episodeSubtitle` parts straight after its
-// `episodeVideo`, and their languages ride in its `episode` JSON as
+// `episode` field, and their languages ride in its `episode` JSON as
 // `subtitleLanguages`, in the same order — the route pairs them by order.
 
 describe('resolveSeriesProblem — each episode’s subtitles', () => {
@@ -1170,7 +1162,7 @@ describe('resolveSeriesProblem — each episode’s subtitles', () => {
     subtitles: [track('s3', 'S01E02.es.srt', 'Spanish')],
   };
 
-  it('sends each row’s subtitle parts straight after its video', async () => {
+  it('sends each row’s subtitle parts straight after its episode', async () => {
     fetchMock.mockResolvedValue(createdResponse(SERIES_CREATED));
 
     await resolveSeriesProblem('p1', { ...SERIES_VALUES, poster: null }, [
@@ -1185,11 +1177,9 @@ describe('resolveSeriesProblem — each episode’s subtitles', () => {
       );
     expect(parts).toEqual([
       'episode',
-      'episodeVideo:S01E01.Pilot.mp4',
       'episodeSubtitle:S01E01.en.srt',
       'episodeSubtitle:S01E01.pt.srt',
       'episode',
-      'episodeVideo:S01E02.Low.Tide.mp4',
       'episodeSubtitle:S01E02.es.srt',
     ]);
   });

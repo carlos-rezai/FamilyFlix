@@ -10,8 +10,7 @@ import { toolbarLabels, treeRows, type TreeRowView } from './libraryTreeView';
 /**
  * 85, Library tree, Phase 1 (issue #794): `treeRows(tree, view)`, pure: the
  * **Library tree** read → the rows drawn, top to bottom. Each root a folder row
- * at level 1 (its path, or _Added in FamilyFlix_ over the Managed media
- * directory's path; _N titles_ or _Not scanned yet_; _Can’t be reached right
+ * at level 1 (its path; _N titles_ or _Not scanned yet_; _Can’t be reached right
  * now_), each open root its Title folder rows at level 2 in the read's order (A
  * to Z): the first 25, then a _Show 50 more_ row with _N left_ while titles
  * remain. An open root with none is a note row, _Nothing in this folder._ or,
@@ -23,7 +22,7 @@ import { toolbarLabels, treeRows, type TreeRowView } from './libraryTreeView';
 
 const MOVIES = 'D:\\Movies';
 const SERIES = 'E:\\Series';
-const MEDIA = 'C:\\FamilyFlix\\media';
+const KIDS = 'F:\\Kids';
 
 function folder(overrides: Partial<LibraryTreeFolder> = {}): LibraryTreeFolder {
   return {
@@ -35,7 +34,7 @@ function folder(overrides: Partial<LibraryTreeFolder> = {}): LibraryTreeFolder {
   };
 }
 
-const ADDED = folder({ id: null, path: MEDIA });
+const KIDS_ROOT = folder({ id: 'f9', path: KIDS });
 
 /** `count` films under one folder, numbered so they stay A to Z. */
 function films(count: number, libraryFolderId: string | null): LibraryTitle[] {
@@ -67,8 +66,8 @@ const titleNames = (rows: TreeRowView[]) =>
 describe('treeRows — the roots', () => {
   it('draws one folder row per root, in the read’s order, at level 1', () => {
     const tree: LibraryTree = {
-      folders: [folder(), folder({ id: 'f2', path: SERIES }), ADDED],
-      titles: films(1, null),
+      folders: [folder(), folder({ id: 'f2', path: SERIES }), KIDS_ROOT],
+      titles: films(1, 'f9'),
     };
 
     const rows = treeRows(tree, CLOSED);
@@ -81,33 +80,18 @@ describe('treeRows — the roots', () => {
     expect(folderRows(rows).map((row) => row.name)).toEqual([
       MOVIES,
       SERIES,
-      'Added in FamilyFlix',
+      KIDS,
     ]);
-  });
-
-  it('draws Added in FamilyFlix over the Managed media directory’s path', () => {
-    const rows = treeRows({ folders: [ADDED], titles: films(1, null) }, CLOSED);
-
-    expect(folderRows(rows)[0]).toMatchObject({
-      name: 'Added in FamilyFlix',
-      sub: MEDIA,
-    });
-  });
-
-  it('draws a listed folder’s path with nothing under it', () => {
-    const rows = treeRows({ folders: [folder()], titles: [] }, CLOSED);
-
-    expect(folderRows(rows)[0]).toMatchObject({ name: MOVIES, sub: null });
   });
 
   it('counts each root’s titles, one in the singular', () => {
     const tree: LibraryTree = {
-      folders: [folder(), folder({ id: 'f2', path: SERIES }), ADDED],
+      folders: [folder(), folder({ id: 'f2', path: SERIES }), KIDS_ROOT],
       titles: [
         ...films(3, 'f1'),
         makeLibrarySeries({ id: 's1', libraryFolderId: 'f2' }),
-        makeLibraryMovie({ id: 'x1', libraryFolderId: null }),
-        makeLibraryMovie({ id: 'x2', libraryFolderId: null }),
+        makeLibraryMovie({ id: 'x1', libraryFolderId: 'f9' }),
+        makeLibraryMovie({ id: 'x2', libraryFolderId: 'f9' }),
       ],
     };
 
@@ -147,11 +131,11 @@ describe('treeRows — the roots', () => {
     ]);
   });
 
-  it('keys every root apart, Added in FamilyFlix included', () => {
+  it('keys every root apart', () => {
     const rows = treeRows(
       {
-        folders: [folder(), folder({ id: 'f2', path: SERIES }), ADDED],
-        titles: films(1, null),
+        folders: [folder(), folder({ id: 'f2', path: SERIES }), KIDS_ROOT],
+        titles: films(1, 'f9'),
       },
       CLOSED
     );
@@ -162,11 +146,11 @@ describe('treeRows — the roots', () => {
 
 describe('treeRows — open state and levels', () => {
   const TREE: LibraryTree = {
-    folders: [folder(), folder({ id: 'f2', path: SERIES }), ADDED],
+    folders: [folder(), folder({ id: 'f2', path: SERIES }), KIDS_ROOT],
     titles: [
       makeLibraryMovie({ id: 'm1', title: 'Alien', libraryFolderId: 'f1' }),
       makeLibrarySeries({ id: 's1', title: 'Bluey', libraryFolderId: 'f2' }),
-      makeLibraryMovie({ id: 'm2', title: 'Coco', libraryFolderId: null }),
+      makeLibraryMovie({ id: 'm2', title: 'Coco', libraryFolderId: 'f9' }),
       makeLibraryMovie({ id: 'm3', title: 'Heat', libraryFolderId: 'f1' }),
     ],
   };
@@ -201,18 +185,6 @@ describe('treeRows — open state and levels', () => {
     expect(titleNames(rows)).toEqual(['Alien', 'Heat']);
   });
 
-  it('places a title with no folder id under Added in FamilyFlix', () => {
-    const rows = opened(TREE);
-
-    const added = rows.findIndex(
-      (row) => row.kind === 'folder' && row.folder.id === null
-    );
-    expect(rows[added + 1]).toMatchObject({
-      kind: 'title',
-      title: expect.objectContaining({ title: 'Coco' }),
-    });
-  });
-
   it('draws each title under its own root, every root open', () => {
     const rows = opened(TREE);
 
@@ -222,15 +194,7 @@ describe('treeRows — open state and levels', () => {
           ? row.name
           : `  ${row.kind === 'title' ? row.title.title : row.kind}`
       )
-    ).toEqual([
-      MOVIES,
-      '  Alien',
-      '  Heat',
-      SERIES,
-      '  Bluey',
-      'Added in FamilyFlix',
-      '  Coco',
-    ]);
+    ).toEqual([MOVIES, '  Alien', '  Heat', SERIES, '  Bluey', KIDS, '  Coco']);
   });
 
   it('draws every title row closed', () => {

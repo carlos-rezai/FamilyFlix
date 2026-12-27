@@ -46,18 +46,17 @@ afterEach(() => {
 
 const MOVIES = 'D:\\Movies';
 const SERIES = 'E:\\Series';
-const MEDIA = 'C:\\FamilyFlix\\media';
-const ADDED = 'Added in FamilyFlix';
+const KIDS = 'F:\\Kids';
 
 const LIBRARY: LibraryTreeRead = {
   folders: [
     { id: 'f1', path: MOVIES, reachable: true, scanned: true },
     { id: 'f2', path: SERIES, reachable: true, scanned: true },
-    { id: null, path: MEDIA, reachable: true, scanned: true },
+    { id: 'f9', path: KIDS, reachable: true, scanned: true },
   ],
   titles: [
     makeLibrarySeries({ id: 's1', title: 'Bluey', libraryFolderId: 'f2' }),
-    makeLibraryMovie({ id: 'm1', title: 'Coco', libraryFolderId: null }),
+    makeLibraryMovie({ id: 'm1', title: 'Coco', libraryFolderId: 'f9' }),
     makeLibraryMovie({ id: 'm2', title: 'Die Hard', libraryFolderId: 'f1' }),
     makeLibraryMovie({ id: 'm3', title: 'Heat', libraryFolderId: 'f1' }),
   ],
@@ -171,9 +170,9 @@ describe('LibraryTree — the arrow keys', () => {
     await user.keyboard('{ArrowDown}');
     expectFocusOn(SERIES);
     await user.keyboard('{ArrowDown}');
-    expectFocusOn(ADDED);
+    expectFocusOn(KIDS);
     await user.keyboard('{ArrowDown}');
-    expectFocusOn(ADDED);
+    expectFocusOn(KIDS);
     await user.keyboard('{ArrowUp}');
     expectFocusOn(SERIES);
   });
@@ -224,7 +223,7 @@ describe('LibraryTree — the arrow keys', () => {
     await user.keyboard('{ArrowDown}');
 
     await user.keyboard('{End}');
-    expectFocusOn(ADDED);
+    expectFocusOn(KIDS);
 
     await user.keyboard('{Home}');
     expectFocusOn(MOVIES);

@@ -3,9 +3,8 @@ import type { LibraryMovieTitle, LibrarySeriesTitle } from '@/types';
 /**
  * A complete film **Library title** for a test, overriding only what that
  * test cares about — `makeEnrichmentRun`'s rule. The default is a copied film
- * the family added by hand: its Media folder as its path, no **Linked
- * files**, no original, its own details, one file; under _Added in
- * FamilyFlix_, named by its Media folder, unrated, with no genres.
+ * in no listed Library folder: its Media folder as its path, no **Linked
+ * files**, no original, its own details, one file; named by its Media folder, unrated, with no genres.
  */
 export function makeLibraryMovie(
   overrides: Partial<LibraryMovieTitle> = {}

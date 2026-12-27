@@ -67,16 +67,14 @@ export interface TreeCounts {
   unreachable: number;
 }
 
-/** A root: a listed **Library folder**, or _Added in FamilyFlix_. */
+/** A root: a listed **Library folder**. */
 export interface FolderTreeRow {
   kind: 'folder';
   key: string;
   level: 1;
   folder: LibraryTreeFolder;
-  /** Its path, or _Added in FamilyFlix_. */
+  /** Its path. */
   name: string;
-  /** _Added in FamilyFlix_'s Managed media directory; else `null`. */
-  sub: string | null;
   /** _N titles_, or _Not scanned yet_. */
   meta: string;
   /** _Can’t be reached right now_, else `null`. */
@@ -211,6 +209,15 @@ function titleHit(title: string, search: string): TitleHit | null {
   };
 }
 
+/**
+ * Pure: the read → the tree drawn, less the titles in no listed folder, which
+ * have no root to stand under: a count never tells of a title not drawn.
+ */
+export const placedTree = (tree: LibraryTree): LibraryTree => ({
+  ...tree,
+  titles: tree.titles.filter((title) => title.libraryFolderId !== null),
+});
+
 /** Pure: the pill's and the chips' counts, over the whole library. */
 export function treeCounts(tree: LibraryTree): TreeCounts {
   const counts: TreeCounts = {
@@ -271,7 +278,7 @@ export function treeGenres(tree: LibraryTree): string[] {
 
 /**
  * Pure: the toolbar's summary: _37 of 1,439 titles_ under a filter, else
- * _1,439 titles in 7 folders_, the listed Library folders alone.
+ * _1,439 titles in 7 folders_.
  */
 export function treeSummary(tree: LibraryTree, filter: TreeFilter): string {
   const total = tree.titles.length;
@@ -281,13 +288,12 @@ export function treeSummary(tree: LibraryTree, filter: TreeFilter): string {
     ).length;
     return `${matches.toLocaleString('en-US')} of ${spellCount(total, 'title')}`;
   }
-  const folders = tree.folders.filter((folder) => folder.id !== null).length;
-  return `${spellCount(total, 'title')} in ${spellCount(folders, 'folder')}`;
+  return `${spellCount(total, 'title')} in ${spellCount(tree.folders.length, 'folder')}`;
 }
 
-/** A root's key: its folder id, or _Added in FamilyFlix_'s own. */
+/** A root's key: its folder id. */
 export const folderKey = (folder: LibraryTreeFolder): string =>
-  folder.id === null ? 'f:added' : `f:${folder.id}`;
+  `f:${folder.id}`;
 
 /** A Title folder row's key: its kind and id. */
 export const titleRowKey = (title: LibraryTitle): string =>
@@ -393,8 +399,7 @@ export function treeRows(
       key,
       level: 1,
       folder,
-      name: folder.id === null ? 'Added in FamilyFlix' : folder.path,
-      sub: folder.id === null ? folder.path : null,
+      name: folder.path,
       meta: !folder.scanned
         ? 'Not scanned yet'
         : filtering

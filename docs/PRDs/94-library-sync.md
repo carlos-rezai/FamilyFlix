@@ -193,6 +193,7 @@ Cases the log doesn't rule on, or that the code makes awkward:
 - **A press on the Last sync's Problems is refused while a run is live**, with _A sync is running. Try again when it finishes._ A Resolve keeps its form open under that sentence. A Problem the new run no longer raises answers as gone, and the form returns to the review.
 - **A Resolve asks whether a held title already plays its video**, as the adds did: a stored row may be days old, and its video may have come in since.
 - **A video in a folder linked during an edit may be imported by the sync that link starts.** The save is then refused by today's sentence, _<Title> already plays this file._ The way out is to delete that title and save again, and taking a video on an edit forgets that it was left out.
+- **A Take out never deletes a copied video.** A title an older version copied in reads as missing though its file is still there, perhaps the only one: the row, the art and the subtitles go, and the video stays where it lies.
 - **A TMDB match is settled from what the Last sync stored**, not from an enrichment run in memory, so it works after a restart. One whose title has been deleted only drops its row.
 - **A found path is checked against the folders listed now**, not those of the run that filed it.
 - **A folder's sheet hash is recorded with its stamp.** Kept until the end as today, a cancelled run would leave a folder stamped and its sheet still Foreign.

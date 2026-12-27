@@ -235,30 +235,6 @@ describe('a Series Resolve: the happy path', () => {
     ]);
   });
 
-  it('copies each video into its season-NN/ under one Series folder', async () => {
-    const { storage, baseUrl, media } = freshApi();
-
-    const body = new FormData();
-    for (const [name, value] of SEASONS) {
-      body.append(name, value);
-    }
-    const response = await postResolve(baseUrl, body);
-    const series = (await response.json()) as Series;
-
-    const [pilot, lowTide, springTide] = storage.listEpisodes(series.id);
-    expect(pilot.videoPath).toMatch(/^harbor-and-vine-2019\/season-01\/[^/]+$/);
-    expect(lowTide.videoPath).toMatch(
-      /^harbor-and-vine-2019\/season-01\/[^/]+$/
-    );
-    expect(springTide.videoPath).toMatch(
-      /^harbor-and-vine-2019\/season-02\/[^/]+$/
-    );
-    for (const row of [pilot, lowTide, springTide]) {
-      expect(existsSync(join(media, row.videoPath))).toBe(true);
-    }
-    expect(readdirSync(media)).toEqual(['harbor-and-vine-2019']);
-  });
-
   it('stores the poster in the Series folder', async () => {
     const { baseUrl, media } = freshApi();
 

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
+import { folderBridge } from '@/api/folderBridge/folderBridge';
 import { useReadSyncAgain } from '@/App/useSync/useSync';
 import { dismissSyncProblems } from '@/api/dismissSyncProblems/dismissSyncProblems';
 import { useGoBack } from '@/hooks/useGoBack/useGoBack';
@@ -9,8 +10,8 @@ import type {
   BusyPhase,
   EpisodeFormRow,
   FormKind,
-  MovieFormFile,
   MovieFormValues,
+  MovieFormVideo,
   SeasonPosterSlot,
 } from '@/types';
 import { formJob, formLanding } from '../formJob/formJob';
@@ -23,6 +24,7 @@ import {
   useEpisodeList,
   type EpisodeRefusal,
 } from '../useEpisodeList/useEpisodeList';
+import { useEpisodesUnderFolder } from '../useEpisodesUnderFolder/useEpisodesUnderFolder';
 import { useSeasonPosters } from '../useSeasonPosters/useSeasonPosters';
 import { useVideoUnderFolder } from '../useVideoUnderFolder/useVideoUnderFolder';
 import {
@@ -34,9 +36,9 @@ import {
   updateSeries,
 } from '../api/api';
 import {
+  foundFile,
   pickedFile,
   pickedSubtitle,
-  withFoundVideo,
 } from '../formValues/formValues';
 
 /** The most digits a year can have. */
@@ -109,17 +111,27 @@ export interface UseMovieFormResult {
   toggleGenre: (name: string) => void;
   /** Score the movie, as a percent, or `null` to put it back to **Unrated**. */
   setRating: (rating: number | null) => void;
-  /** Put a film the maintainer chose off their own disk into the video slot. */
+  /**
+   * Whether a video can be picked at all: only the shell reads the path of a
+   * picked file, so a browser shows what the title holds.
+   */
+  videoPicks: boolean;
+  /**
+   * Take a film chosen off the disk into the video slot, by its path, when it
+   * lies under a **Library folder**; any other is refused.
+   */
   pickVideo: (file: File) => void;
+  /** The last video picked was refused; the slot is as it was before it. */
+  videoRefused: boolean;
   /** Empty the video slot again. */
   removeVideo: () => void;
   /**
    * A film Resolve's found videos, one slot each, when its folder holds two or
    * more — the **Found-file choice** — else none.
    */
-  foundVideos: MovieFormFile[];
+  foundVideos: MovieFormVideo[];
   /** Put the found video chosen into the video slot. */
-  chooseVideo: (video: MovieFormFile) => void;
+  chooseVideo: (video: MovieFormVideo) => void;
   /** Put artwork the maintainer chose off their own disk into the poster slot. */
   pickPoster: (file: File) => void;
   /** Empty the poster slot again. */
@@ -147,8 +159,13 @@ export interface UseMovieFormResult {
   episodes: EpisodeFormRow[];
   /** Each row the series' **Save gate** refuses, by its key, with why. */
   episodeRefusals: Readonly<Record<string, EpisodeRefusal>>;
-  /** Append a pick of episode videos; the first fills an empty title. */
+  /**
+   * Append those of a pick of episode videos that lie under a **Library
+   * folder**; the first of them fills an empty title.
+   */
   addEpisodeFiles: (files: readonly File[]) => void;
+  /** The last pick held an episode video that was refused. */
+  episodeRefused: boolean;
   /** The sentence the route refused the last save with, or `null`. */
   saveRefusal: string | null;
   /** The season of the row holding `key`, as typed. */
@@ -322,7 +339,8 @@ export interface UseMovieFormResult {
  * rules — the order rows land in, their numbers and the gate they make — are
  * `useEpisodeList`'s own suite's, because that hook is a unit of its own, and
  * its Season posters' slots are `useSeasonPosters`' for the same reason. So
- * is whether a picked video can be linked, `useVideoUnderFolder`'s.
+ * is whether a picked video can be linked, `useVideoUnderFolder`'s and, for a
+ * show's, `useEpisodesUnderFolder`'s.
  *
  * The testable halves of the four jobs have left for units of their own:
  * `formJob`, which reads the URL into a job and its Landing, and
@@ -348,7 +366,8 @@ export function useMovieForm(): UseMovieFormResult {
   const [saveRefusal, setSaveRefusal] = useState<string | null>(null);
   const episodeList = useEpisodeList();
   const { episodes, episodesComplete, holdEpisodes } = episodeList;
-  const addFiles = episodeList.addEpisodeFiles;
+  const addFound = episodeList.addEpisodeFiles;
+  const dropEpisode = episodeList.removeEpisode;
 
   /** The movie this screen is amending, once its record has been read back. */
   const [editing, setEditing] = useState<string | null>(null);
@@ -362,7 +381,7 @@ export function useMovieForm(): UseMovieFormResult {
   >(null);
 
   /** The film Resolve's found videos, for the **Found-file choice**. */
-  const [foundVideos, setFoundVideos] = useState<MovieFormFile[]>([]);
+  const [foundVideos, setFoundVideos] = useState<MovieFormVideo[]>([]);
 
   // The series' Season posters, one slot per season the rows hold. A Series
   // Resolve's save has no Season poster to send, so it draws none.
@@ -392,10 +411,17 @@ export function useMovieForm(): UseMovieFormResult {
   const kind: FormKind =
     job?.kind === 'seriesEdit' || resolvingSeries ? 'series' : 'movie';
 
-  // A Resolve's picked video travels as its path under a **Library folder**.
-  const { pathUnderFolder, readVideo, forgetVideo } = useVideoUnderFolder(
-    job?.kind === 'resolve'
-  );
+  // Every picked video travels as its path under a **Library folder**.
+  const {
+    pathUnderFolder,
+    refused: videoRefused,
+    checking: checkingVideo,
+    readVideo,
+    forgetVideo,
+  } = useVideoUnderFolder();
+
+  /** The video the ✕ last took out, which a refused pick puts back. */
+  const removedVideo = useRef<MovieFormVideo | null>(null);
 
   // The app's one **Back rule**, with this screen's own **Landing** behind it
   // for the deep-linked case. Built from the URL on the first render, before
@@ -460,6 +486,7 @@ export function useMovieForm(): UseMovieFormResult {
       }
       if (record.values !== null) {
         setValues(record.values);
+        removedVideo.current = null;
       }
       if (record.episodes !== null) {
         holdEpisodes(record.episodes.rows, record.episodes.taken);
@@ -517,39 +544,50 @@ export function useMovieForm(): UseMovieFormResult {
     setValues((current) => ({ ...current, rating }));
   }, []);
 
-  // A browser hands over a name and bytes and never a path, so the `File` is
-  // the whole of what there is to hold — and its own name is what the slot
-  // shows, because it is the only way to tell the right film from the one
-  // beside it in the folder.
+  // A pick the containing read took fills the slot as a **Found file**.
   //
-  // **The title prefill**: a video picked into an empty title fills it with
-  // its **Title guess** — a prefill, never a write, so a typed title stays.
-  //
-  // On a shell Resolve the picked video is read by `useVideoUnderFolder`, whose
-  // answer says whether it is linked.
-  const pickVideo = useCallback(
-    (file: File) => {
-      setValues((current) => ({
-        ...current,
-        title:
-          current.title.trim() === ''
-            ? titleFromFilename(file.name)
-            : current.title,
-        video: pickedFile(file),
-      }));
-      readVideo(file);
-    },
-    [readVideo]
-  );
+  // **The title prefill**: a video taken into an empty title fills it with
+  // its **Title guess**: a prefill, never a write, so a typed title stays.
+  useEffect(() => {
+    if (pathUnderFolder === null) {
+      return;
+    }
+    const video = foundFile(pathUnderFolder);
+    setValues((current) => ({
+      ...current,
+      title:
+        current.title.trim() === ''
+          ? titleFromFilename(video.filename)
+          : current.title,
+      video,
+    }));
+  }, [pathUnderFolder]);
+
+  // A refused pick changes nothing: the video removed to make room for it is
+  // back in its slot.
+  useEffect(() => {
+    if (videoRefused) {
+      setValues((current) =>
+        current.video === null
+          ? { ...current, video: removedVideo.current }
+          : current
+      );
+    }
+  }, [videoRefused]);
 
   const removeVideo = useCallback(() => {
     forgetVideo();
+    removedVideo.current = values.video;
     setValues((current) => ({ ...current, video: null }));
-  }, [forgetVideo]);
+  }, [forgetVideo, values.video]);
 
-  const chooseVideo = useCallback((video: MovieFormFile) => {
-    setValues((current) => ({ ...current, video }));
-  }, []);
+  const chooseVideo = useCallback(
+    (video: MovieFormVideo) => {
+      forgetVideo();
+      setValues((current) => ({ ...current, video }));
+    },
+    [forgetVideo]
+  );
 
   // The same two lines for the second slot, because a slot is a slot — what
   // differs between them is what the *route* does with the bytes, and neither
@@ -607,21 +645,35 @@ export function useMovieForm(): UseMovieFormResult {
     }));
   }, []);
 
-  const addEpisodeFiles = useCallback(
-    (files: readonly File[]) => {
-      // The **Title guess** off the first file picked, into an empty title
-      // only — the video slot's prefill, at the series' list.
-      const first = files[0];
-      if (first !== undefined) {
-        setValues((current) =>
-          current.title.trim() === ''
-            ? { ...current, title: titleFromFilename(first.name) }
-            : current
-        );
-      }
-      addFiles(files);
+  const takeEpisodes = useCallback(
+    (paths: readonly string[]) => {
+      // The **Title guess** off the first file taken, into an empty title
+      // only: the video slot's prefill, at the series' list.
+      setValues((current) =>
+        current.title.trim() === ''
+          ? {
+              ...current,
+              title: titleFromFilename(foundFile(paths[0]).filename),
+            }
+          : current
+      );
+      addFound(paths);
     },
-    [addFiles]
+    [addFound]
+  );
+  const {
+    readEpisodes: addEpisodeFiles,
+    refused: episodeRefused,
+    checking: checkingEpisodes,
+    forgetRefusal,
+  } = useEpisodesUnderFolder(takeEpisodes);
+
+  const removeEpisode = useCallback(
+    (key: string) => {
+      forgetRefusal();
+      dropEpisode(key);
+    },
+    [forgetRefusal, dropEpisode]
   );
 
   const toggleGenre = useCallback((name: string) => {
@@ -634,10 +686,13 @@ export function useMovieForm(): UseMovieFormResult {
   }, []);
 
   // The **Save gate**, per kind: a title, and then a film for a movie or a
-  // complete episode list for a series.
+  // complete episode list for a series, and no picked video still being
+  // checked, which a save would leave out.
   const canSave =
     values.title.trim() !== '' &&
-    (kind === 'series' ? episodesComplete : values.video !== null) &&
+    (kind === 'series'
+      ? episodesComplete && !checkingEpisodes
+      : values.video !== null && !checkingVideo) &&
     saving === 'idle';
 
   const save = useCallback(() => {
@@ -668,15 +723,10 @@ export function useMovieForm(): UseMovieFormResult {
           // opened from, and the row it fixed is gone from the list anyway,
           // because the list is the **Last sync**'s state rather than the
           // entry's.
-          // A shell pick under a **Library folder** travels as its path, a
-          // **Found file**, to be linked; any other pick travels as bytes,
-          // to be copied.
-          return resolveProblem(
-            problemId,
-            pathUnderFolder === null
-              ? values
-              : withFoundVideo(values, pathUnderFolder)
-          ).then(leaveToReview, leaveIfGone);
+          return resolveProblem(problemId, values).then(
+            leaveToReview,
+            leaveIfGone
+          );
         }
         // Over the **Edit job** it is the edit's own `PATCH` instead — the
         // film is in the library already, and a resolve would put it there
@@ -716,7 +766,6 @@ export function useMovieForm(): UseMovieFormResult {
     values,
     episodes,
     seasonPosters,
-    pathUnderFolder,
     goBack,
     leaveToReview,
     leaveIfGone,
@@ -751,7 +800,9 @@ export function useMovieForm(): UseMovieFormResult {
     setDescription,
     toggleGenre,
     setRating,
-    pickVideo,
+    videoPicks: folderBridge() !== null,
+    pickVideo: readVideo,
+    videoRefused,
     removeVideo,
     foundVideos,
     chooseVideo,
@@ -768,11 +819,12 @@ export function useMovieForm(): UseMovieFormResult {
     episodes,
     episodeRefusals: episodeList.refusals,
     addEpisodeFiles,
+    episodeRefused,
     saveRefusal,
     setSeason: episodeList.setSeason,
     setNumber: episodeList.setNumber,
     setEpisodeTitle: episodeList.setEpisodeTitle,
-    removeEpisode: episodeList.removeEpisode,
+    removeEpisode,
     // A Series Resolve's save has no Still to send, so it draws none.
     episodeStills: resolving === null,
     pickEpisodeStill: episodeList.pickEpisodeStill,

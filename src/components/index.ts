@@ -105,3 +105,4 @@ export { Accordion, type AccordionProps } from './Accordion/Accordion';
 export { ChoiceCard, type ChoiceCardProps } from './ChoiceCard/ChoiceCard';
 export { TitleSearch, type TitleSearchProps } from './TitleSearch/TitleSearch';
 export { BusyOverlay, type BusyOverlayProps } from './BusyOverlay/BusyOverlay';
+export { VideoRefusal } from './VideoRefusal/VideoRefusal';

@@ -5,7 +5,6 @@ import { spellEpisodeTag } from '../../media/episodeTag/episodeTag';
 import {
   isImageFilename,
   isSubtitleFilename,
-  isVideoFilename,
 } from '../../media/fileKinds/fileKinds';
 import type { SeasonPosterEdit } from '../../library';
 import { yearSpan } from '../../library/series/yearSpan/yearSpan';
@@ -22,11 +21,11 @@ import type { NewSubtitle } from '@/types';
 /**
  * One `episode` field of a series body, read: its numbers, its title, and the
  * languages its `episodeSubtitle` parts are paired with by order. An edit's
- * field may also carry the held episode's `id`, its held video as
- * `videoPath` (when no `episodeVideo` part follows), its held tracks as
+ * field may also carry the held episode's `id`, its held tracks as
  * `storedSubtitles`, and its held **Still** as `stillPath` — sent back
  * untouched, as a Season poster's `path` is; a held episode whose field
- * carries neither it nor an `episodeStill` part has its still taken away.
+ * carries neither it nor an `episodeStill` part has its still taken away. Its
+ * video is always `videoPath`: the held one's path, or a picked one's.
  */
 export interface EpisodeField {
   id?: string;
@@ -46,7 +45,6 @@ export interface EpisodeField {
  * in flight cannot swap places.
  */
 export interface EpisodeUpload {
-  video?: string;
   subtitles: (string | undefined)[];
   /** A picked **Still**, once its bytes have landed. */
   still?: string;
@@ -305,10 +303,9 @@ function isStoredTrack(track: unknown): track is NewSubtitle {
 }
 
 /**
- * The file half of a series body. Each `episodeVideo`, `episodeStill` and
- * `episodeSubtitle` belongs to the latest `episode` field before it, so a
- * video or a still before any episode, or a second of either after one, is
- * out of order; a still lands in its season's folder under `nameStill`'s
+ * The file half of a series body. Each `episodeStill` and `episodeSubtitle`
+ * belongs to the latest `episode` field before it, so a still before any
+ * episode, or a second one after one, is out of order; a still lands in its season's folder under `nameStill`'s
  * name; each subtitle pairs
  * with that episode's `subtitleLanguages`, and one beyond them is stray. A
  * refused part is drained and remembered, never thrown over.
@@ -331,8 +328,6 @@ export function collectEpisodeUploads(
     episodes: [],
     seasonPosters: [],
   };
-  /** The episode fields a video part has already arrived for. */
-  const videoArrived = new Set<number>();
   /** The `seasonPoster` fields a file part has already arrived for. */
   const seasonPosterArrived = new Set<number>();
   /** The episode fields a still part has already arrived for. */
@@ -410,28 +405,8 @@ export function collectEpisodeUploads(
       }
       art = name;
     } else if (name === 'episodeVideo') {
-      if (!isVideoFilename(filename)) {
-        refuse(`Not a video file: ${JSON.stringify(filename)}`);
-        return;
-      }
-      const index = episodeFields.length - 1;
-      if (index < 0 || videoArrived.has(index)) {
-        refuse('Each episode must be followed by its video');
-        return;
-      }
-      const field = readEpisodeField(episodeFields[index]);
-      if (field === null) {
-        refuse('Invalid episode field');
-        return;
-      }
-      videoArrived.add(index);
-      const upload = (uploads.episodes[index] ??= { subtitles: [] });
-      target = {
-        season: field.season,
-        slot: (path) => {
-          upload.video = path;
-        },
-      };
+      refuse('A video is taken by its path, not its bytes');
+      return;
     } else if (name === 'episodeSubtitle') {
       if (!isSubtitleFilename(filename)) {
         refuse(`Not a subtitle file: ${JSON.stringify(filename)}`);
@@ -480,14 +455,12 @@ export function collectEpisodeUploads(
 }
 
 /**
- * One episode of an edit, read whole: its video — the part that landed, else
- * the held path — whether that video is fresh bytes, and its tracks kept
- * apart: the held ones its `storedSubtitles` named, and each picked one that
+ * One episode of an edit, read whole: its video's path as the field named it,
+ * and its tracks kept apart: the held ones its `storedSubtitles` named, and each picked one that
  * landed, with its language.
  */
 export interface EditedEpisode extends EpisodeField {
   video: string;
-  freshVideo: boolean;
   heldTracks: NewSubtitle[];
   pickedTracks: NewSubtitle[];
   /**
@@ -517,9 +490,9 @@ export type SeriesEditRead =
 /**
  * Read the fields of a series body, having already read its parts, for the
  * **Series edit job** and the **Series Resolve**, whose body is the same: the
- * refusals as sentences, the missing title first, as the movie's are. An episode's video is the part that
- * landed or, without one, the `videoPath` it names — a held **Stored path**
- * on an edit, a **Found file** on a Resolve; its held tracks and its picked
+ * refusals as sentences, the missing title first, as the movie's are. An
+ * episode's video is the `videoPath` it names: a held video's or a picked
+ * one's on an edit, a **Found file** on a Resolve; its held tracks and its picked
  * ones are answered apart. Whether each `id` is the series' own is the
  * route's to ask — it holds the library.
  */
@@ -529,7 +502,7 @@ export function readSeriesEditFields(
   pool: ReadonlySet<string>
 ): SeriesEditRead {
   return readSeriesBody(fields, uploads, pool, (episode, upload, tag) => {
-    const video = upload?.video ?? episode.videoPath;
+    const video = episode.videoPath;
     if (video === undefined) {
       return `Episode ${tag} has no video`;
     }
@@ -540,7 +513,6 @@ export function readSeriesEditFields(
     return {
       ...episode,
       video,
-      freshVideo: upload?.video !== undefined,
       heldTracks: episode.storedSubtitles ?? [],
       pickedTracks: picked.map((path, track) => ({
         path,

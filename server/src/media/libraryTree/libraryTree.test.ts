@@ -2,12 +2,11 @@
 //
 // 85, Library tree, Phase 1 (issue #794): the **Library tree**'s one read out
 // of the route, `libraryTitleList` grown: the roots (each listed **Library
-// folder** in the order added, its reach read once and its `scanned` flag, then
-// _Added in FamilyFlix_, the Managed media directory, only when it holds a
-// title) and every **Library title** A to Z, both kinds together, each grown
+// folder** in the order added, its reach read once and its `scanned` flag) and
+// every **Library title** A to Z, both kinds together, each grown
 // by `libraryFolderId`, `folderName`, `genres`, `rating` and `tmdbScore`. A
 // title sits under `libraryFolderId ?? its first linked video's folder`; one
-// whose folder is no longer listed falls to _Added in FamilyFlix_. The paths
+// whose folder is no longer listed sits in none (`null`). The paths
 // and **Linked files** are `libraryTitleList`'s, carried over unchanged.
 //
 // Over a real `:memory:` library, a sandboxed media root and a sandboxed
@@ -141,20 +140,6 @@ describe('libraryTree — the roots', () => {
     );
   });
 
-  it('answers Added in FamilyFlix last, the Managed media directory, when it holds a title', async () => {
-    const at = fresh();
-    handAdded(at);
-
-    const tree = await libraryTree(at.storage, at.media);
-
-    expect(tree.folders).toHaveLength(2);
-    expect(tree.folders[1]).toMatchObject({
-      id: null,
-      path: at.media,
-      reachable: true,
-    });
-  });
-
   it('answers no root but the listed folders, a copied title in none of them still answered', async () => {
     const at = fresh();
     handAdded(at);
@@ -163,15 +148,6 @@ describe('libraryTree — the roots', () => {
 
     expect(tree.folders.map((folder) => folder.id)).toEqual([at.folderId]);
     expect(named(tree, 'Heat')).toMatchObject({ libraryFolderId: null });
-  });
-
-  it('answers no Added in FamilyFlix when every title has a listed folder', async () => {
-    const at = fresh();
-    linkedFilm(at, 'Heat', 'Heat (1995)/Heat.mkv', { folder: 'Heat (1995)' });
-
-    const tree = await libraryTree(at.storage, at.media);
-
-    expect(tree.folders.map((folder) => folder.id)).toEqual([at.folderId]);
   });
 
   it('answers no roots at all on a library with no folders and no titles', async () => {
@@ -205,16 +181,7 @@ describe('libraryTree — where each title sits', () => {
     expect(named(tree, 'Heat')?.libraryFolderId).toBe(at.folderId);
   });
 
-  it('places a hand-added title under Added in FamilyFlix', async () => {
-    const at = fresh();
-    handAdded(at);
-
-    const tree = await libraryTree(at.storage, at.media);
-
-    expect(named(tree, 'Heat')?.libraryFolderId).toBeNull();
-  });
-
-  it('places a title whose folder was taken off the list under Added in FamilyFlix', async () => {
+  it('places a title whose folder was taken off the list in none', async () => {
     const at = fresh();
     const series = secondFolder(at);
     const film = handAdded(at);
@@ -224,10 +191,7 @@ describe('libraryTree — where each title sits', () => {
     const tree = await libraryTree(at.storage, at.media);
 
     expect(named(tree, 'Heat')?.libraryFolderId).toBeNull();
-    expect(tree.folders.map((folder) => folder.id)).toEqual([
-      at.folderId,
-      null,
-    ]);
+    expect(tree.folders.map((folder) => folder.id)).toEqual([at.folderId]);
   });
 });
 

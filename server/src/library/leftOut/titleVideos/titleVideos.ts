@@ -2,7 +2,7 @@ import { posix } from 'node:path';
 
 import type { LibraryStorage, TitleSource } from '../..';
 import type { LeftOutVideo } from '../leftOut';
-import type { Episode } from '@/types';
+import type { Episode, StoredVideo } from '@/types';
 
 type Reads = Pick<LibraryStorage, 'getMovie' | 'listEpisodes' | 'titleSource'>;
 
@@ -23,8 +23,17 @@ const sourceVideo = (
 });
 
 /**
- * The **Left-out videos** a keep-files Delete of one title records, read
- * before its rows go: each **Linked video**, and for a copied video its
+ * The **Left-out videos** an edit forgets: the **Linked videos** it has just
+ * taken, spelled as their entries are.
+ */
+export const takenVideos = (taken: readonly StoredVideo[]): LeftOutVideo[] =>
+  taken.flatMap(({ videoFolderId, videoPath }) =>
+    videoFolderId === null ? [] : [{ folderId: videoFolderId, videoPath }]
+  );
+
+/**
+ * The **Left-out videos** a keep-files Delete of one title records, or a film's
+ * edit that replaces its video, read before its rows change: each **Linked video**, and for a copied video its
  * **Source folder**'s **Source file** where its Library folder is known (a
  * film's own Source file, else its video's name). `[]` for an id not held.
  */

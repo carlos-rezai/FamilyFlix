@@ -5,6 +5,7 @@ import type {
   MovieFormFile,
   MovieFormSubtitle,
   MovieFormValues,
+  MovieFormVideo,
   SeriesDetail,
   SeasonPosterSlot,
 } from '@/types';
@@ -78,7 +79,7 @@ const foundFilenameOf = (path: string): string =>
  * written with no film behind it carries the empty string, and a slot showing
  * one would offer to send a path that names nothing.
  */
-function storedFile(path: string | null): MovieFormFile | null {
+function storedFile(path: string | null): MovieFormVideo | null {
   return path === null || path === ''
     ? null
     : { kind: 'stored', path, filename: filenameOf(path) };
@@ -245,36 +246,15 @@ export function heldEpisodeRows({ seasons }: SeriesDetail): EpisodeFormRow[] {
 
 /**
  * The **File slot** a **Found file** fills: the absolute path the scan found
- * it at, and the name after its last separator — which is all the slot shows
+ * it at, or a picked video's inside a Library folder, and the name after its last separator — which is all the slot shows
  * of it, exactly as it shows a stored file. A Series Resolve hands the path
  * itself instead, so same-named episodes read apart.
  */
 export function foundFile(
   path: string,
   filename: string = foundFilenameOf(path)
-): MovieFormFile {
+): MovieFormVideo {
   return { kind: 'found', path, filename };
-}
-
-/**
- * The values with a picked video the **Path bridge** read a path for, as a
- * **Found file** of that path, its name kept; otherwise the values as they
- * are: a pick with no path, or a held file.
- */
-export function withFoundVideo(
-  values: MovieFormValues,
-  videoPath: string
-): MovieFormValues {
-  return values.video?.kind === 'picked' && videoPath !== ''
-    ? {
-        ...values,
-        video: {
-          kind: 'found',
-          path: videoPath,
-          filename: values.video.filename,
-        },
-      }
-    : values;
 }
 
 /**
@@ -340,8 +320,8 @@ export function otherCandidates(detail: ImportProblemDetail): string[] {
  * the path it already has, never as bytes, a **Picked file** as its bytes, and
  * an empty slot as nothing at all.
  *
- * The two names travel together because the slot is one thing — `video` and
- * `videoPath` are the same slot answering in the only two ways it can. A found
+ * The two names travel together because the slot is one thing — `poster` and
+ * `posterPath` are the same slot answering in the only two ways it can. A found
  * file answers the way a stored one does: what the path *means* — a file the
  * library holds, or one under a **Library folder** the resolve route may copy
  * from — is the route's to decide, and nothing about the encoding differs.
@@ -358,8 +338,7 @@ function appendFile(
     body.append(`${name}Path`, slot.path);
   } else {
     // The `File` itself, so the platform streams the part rather than reading
-    // it into the body — which is what keeps a 12 GB film out of memory on this
-    // end of the wire.
+    // it into the body.
     body.append(name, slot.file);
   }
 }
@@ -369,11 +348,9 @@ function appendFile(
  * record and the edit that amends one, because they are the same form.
  *
  * **The passthrough is the point.** A file the library already holds travels as
- * the relative path it already has — and a **Found file** travels as the
- * absolute path the scan found it at, in the same field — and only a file the
- * maintainer just picked travels as bytes. That is what makes an edit touching
- * only the title carry no bytes at all: on a 12 GB film, the difference
- * between instant and minutes.
+ * the relative path it already has, and a **Found file**, a picked video among
+ * them, as its absolute path in the same field; only art or a track the
+ * maintainer just picked travels as bytes.
  *
  * No `Content-Type` is decided here and none should be: a multipart body is
  * nothing without its boundary, and only the platform knows the boundary it
@@ -438,10 +415,11 @@ export function movieFormData(values: MovieFormValues): FormData {
 /**
  * The body of a series save, the edit's or a Series Resolve's, in the
  * contract's order: the series fields (the director's field travels as `creator`), the poster, then
- * each row as its `episode` JSON field followed by its `episodeVideo`, its
- * picked **Still** as `episodeStill`, and its `episodeSubtitle` parts. The order is load-bearing: the route pairs the k-th
- * video with the k-th `episode` field and names the Series folder off a title
- * and year it has already read.
+ * each row as its `episode` JSON field, its video its `videoPath`, followed by
+ * its picked **Still** as `episodeStill` and its `episodeSubtitle` parts. The
+ * order is load-bearing: the route pairs each part with the `episode` field
+ * before it and names the Series folder off a title and year it has already
+ * read.
  *
  * Then each **Season poster** slot as a `seasonPoster` field: a held poster as
  * its `path`, a picked one followed by its `seasonPosterFile` part, and a held
@@ -482,7 +460,6 @@ export function seriesFormData(
         ? {}
         : {
             id: row.id,
-            ...(row.file.kind === 'stored' ? { videoPath: row.file.path } : {}),
             ...(row.still?.kind === 'stored'
               ? { stillPath: row.still.path }
               : {}),
@@ -492,22 +469,17 @@ export function seriesFormData(
                 : []
             ),
           };
-    // A **Found file**, the **Series Resolve**'s, travels as its path.
-    const found = row.file.kind === 'found' ? { videoPath: row.file.path } : {};
     body.append(
       'episode',
       JSON.stringify({
         ...held,
-        ...found,
+        videoPath: row.file.path,
         season: Number(row.season),
         number: Number(row.number),
         title: row.title,
         subtitleLanguages: subtitles.map((subtitle) => subtitle.language),
       })
     );
-    if (row.file.kind === 'picked') {
-      body.append('episodeVideo', row.file.file);
-    }
     if (row.still?.kind === 'picked') {
       body.append('episodeStill', row.still.file);
     }

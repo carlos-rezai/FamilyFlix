@@ -25,7 +25,7 @@ import { treeKeyMove } from './treeKeyMove';
 const MOVIES = 'D:\\Movies';
 const EMPTY = 'D:\\Empty';
 const SERIES = 'E:\\Series';
-const MEDIA = 'C:\\FamilyFlix\\media';
+const KIDS = 'F:\\Kids';
 
 /** 27 films under Movies: 25 drawn, then _Show 2 more_. */
 const FILMS = Array.from({ length: 27 }, (_, index) => {
@@ -42,22 +42,22 @@ const LIBRARY: LibraryTree = {
     { id: 'f1', path: MOVIES, reachable: true, scanned: true },
     { id: 'f3', path: EMPTY, reachable: true, scanned: true },
     { id: 'f2', path: SERIES, reachable: true, scanned: true },
-    { id: null, path: MEDIA, reachable: true, scanned: true },
+    { id: 'f9', path: KIDS, reachable: true, scanned: true },
   ],
   titles: [
     ...FILMS,
     makeLibrarySeries({ id: 's1', title: 'Bluey', libraryFolderId: 'f2' }),
-    makeLibraryMovie({ id: 'c1', title: 'Coco', libraryFolderId: null }),
+    makeLibraryMovie({ id: 'c1', title: 'Coco', libraryFolderId: 'f9' }),
   ],
 };
 
 /**
- * Movies, Empty and Series open, _Added in FamilyFlix_ closed:
+ * Movies, Empty and Series open, Kids closed:
  *
  *   f:f1 · t:movie:m01 … t:movie:m25 · m:f:f1 ·
  *   f:f3 · n:f:f3 ·
  *   f:f2 · t:series:s1 ·
- *   f:added
+ *   f:f9
  */
 const ROWS: TreeRowView[] = treeRows(LIBRARY, {
   open: new Set(['f:f1', 'f:f3', 'f:f2']),
@@ -80,7 +80,7 @@ describe('the fixture', () => {
       NOTE,
       'f:f2',
       BLUEY,
-      'f:added',
+      'f:f9',
     ]);
   });
 });
@@ -114,18 +114,18 @@ describe('treeKeyMove — ArrowDown', () => {
 
   it('goes from a series’ row to the closed root below', () => {
     expect(treeKeyMove(ROWS, BLUEY, 'ArrowDown')).toEqual({
-      focus: 'f:added',
+      focus: 'f:f9',
     });
   });
 
   it('does nothing on the last visible row', () => {
-    expect(treeKeyMove(ROWS, 'f:added', 'ArrowDown')).toBeNull();
+    expect(treeKeyMove(ROWS, 'f:f9', 'ArrowDown')).toBeNull();
   });
 });
 
 describe('treeKeyMove — ArrowUp', () => {
   it('goes from a closed folder row to the row above', () => {
-    expect(treeKeyMove(ROWS, 'f:added', 'ArrowUp')).toEqual({ focus: BLUEY });
+    expect(treeKeyMove(ROWS, 'f:f9', 'ArrowUp')).toEqual({ focus: BLUEY });
   });
 
   it('goes from the first Title folder to its root', () => {
@@ -161,12 +161,12 @@ describe('treeKeyMove — Home and End', () => {
   });
 
   it('goes to the last visible row from a folder row', () => {
-    expect(treeKeyMove(ROWS, 'f:f1', 'End')).toEqual({ focus: 'f:added' });
+    expect(treeKeyMove(ROWS, 'f:f1', 'End')).toEqual({ focus: 'f:f9' });
   });
 
   it('goes to the last visible row from a Title folder', () => {
     expect(treeKeyMove(ROWS, FIRST_FILM, 'End')).toEqual({
-      focus: 'f:added',
+      focus: 'f:f9',
     });
   });
 
@@ -175,14 +175,14 @@ describe('treeKeyMove — Home and End', () => {
   });
 
   it('does nothing with End on the last row', () => {
-    expect(treeKeyMove(ROWS, 'f:added', 'End')).toBeNull();
+    expect(treeKeyMove(ROWS, 'f:f9', 'End')).toBeNull();
   });
 });
 
 describe('treeKeyMove — ArrowRight', () => {
   it('opens a closed folder row', () => {
-    expect(treeKeyMove(ROWS, 'f:added', 'ArrowRight')).toEqual({
-      toggle: 'f:added',
+    expect(treeKeyMove(ROWS, 'f:f9', 'ArrowRight')).toEqual({
+      toggle: 'f:f9',
     });
   });
 
@@ -219,7 +219,7 @@ describe('treeKeyMove — ArrowLeft', () => {
   });
 
   it('does nothing on a closed folder row, which has no parent', () => {
-    expect(treeKeyMove(ROWS, 'f:added', 'ArrowLeft')).toBeNull();
+    expect(treeKeyMove(ROWS, 'f:f9', 'ArrowLeft')).toBeNull();
   });
 
   it('goes from a Title folder to its root', () => {

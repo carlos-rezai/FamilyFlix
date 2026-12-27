@@ -95,7 +95,7 @@ export interface TitleMenu {
 
 /**
  * One row of the **Library tree**, a `treeitem` at its level: a Library folder
- * row (its path or _Added in FamilyFlix_, _N titles_ or _Not scanned yet_,
+ * row (its path, _N titles_ or _Not scanned yet_,
  * _Can’t be reached right now_) that opens on a press; a Title folder row (the
  * title, the search's hit marked, its year or **Year range**, `★ 7.4` by the
  * **Shown rating**, its folder name, the badge, its counts, its **Details
@@ -168,10 +168,9 @@ export function TreeRow({
           </Tile>
           <Text>
             <Heading>
-              <Name $mono={row.folder.id !== null}>{row.name}</Name>
+              <Name $mono>{row.name}</Name>
             </Heading>
             <Meta>
-              {row.sub === null ? null : <Sub>{row.sub}</Sub>}
               <span>{row.meta}</span>
               {row.warn === null ? null : <Warn>{row.warn}</Warn>}
             </Meta>

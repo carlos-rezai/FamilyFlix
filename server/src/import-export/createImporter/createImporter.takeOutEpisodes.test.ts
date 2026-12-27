@@ -12,6 +12,8 @@
 //   press time, so an episode whose file came back is kept. The rows go
 //   through `removeEpisodes`, and the managed files no row points at any more
 //   are unlinked; the show keeps the rest, its art and its watch history;
+// - never deletes a video an older version copied in, whole show or part: it
+//   may be the only one;
 // - records no **Left-out video**, so a put-back episode is imported by the
 //   next scan.
 //
@@ -39,6 +41,7 @@ import {
 import { createMedia } from '../../media/createMedia/createMedia';
 import { unfittedArt } from '../../test-support/unfittedArt/unfittedArt';
 import { createPlayback } from '../../playback/createPlayback/createPlayback';
+import { copiedIn } from '../../test-support/copiedIn/copiedIn';
 import { fixedSlot } from '../../test-support/fixedSlot/fixedSlot';
 import {
   closeTracked,
@@ -406,5 +409,66 @@ describe('createImporter: takeOutMissing on a show with every episode gone', () 
 
     expect(problemIds(box.importer)).not.toContain(problem.id);
     expect(heldSeriesId(box, 'Harbor & Vine')).toEqual(expect.any(String));
+  });
+});
+
+/**
+ * A show an older version copied in reads as missing though its files are still
+ * there, so a Take out takes the rows and leaves the videos (issue #927).
+ */
+describe('createImporter: takeOutMissing on a copied show', () => {
+  /** _Tidewater_ copied in by `tags`, a poster and a track beside them. */
+  function copiedTidewater(box: Sandbox, ...tags: string[]) {
+    const id = copiedIn(
+      box,
+      box.shows,
+      tags.map((tag) => `${TIDEWATER}/${TIDEWATER_FILES[tag] ?? ''}`)
+    );
+    const copies = box.storage
+      .listEpisodes(id)
+      .map((episode) => join(box.media, episode.videoPath));
+    const folder = join(
+      box.media,
+      box.storage.mediaFolderOf('series', id) ?? ''
+    );
+    const art = [
+      join(folder, 'poster.jpg'),
+      join(folder, 'Season 01', 'Tidewater.S01E01.en.srt'),
+    ];
+    art.forEach((file) => copyFileSync(copies[0] ?? '', file));
+    return { id, copies, art };
+  }
+
+  it('takes the whole show out, its art and tracks gone and every copy left', async () => {
+    const box = sandbox();
+    const { id, copies, art } = copiedTidewater(box, 'S01E01', 'S01E02');
+    deleteTidewater(box, 'S01E01', 'S01E02', 'S01E03', 'S01E04');
+    const problem = missingNamed(await scanOnce(box), 'Tidewater');
+    expect(problem.takeOut).toBe('Take out of library');
+
+    expect(box.importer.takeOutMissing(problem.id)).toBe(true);
+
+    expect(box.storage.getSeriesDetail(id)).toBeNull();
+    expect(copies.map((copy) => existsSync(copy))).toEqual([true, true]);
+    expect(art.map((file) => existsSync(file))).toEqual([false, false]);
+  });
+
+  it('takes the copied episodes out of a show that keeps others, every copy left', async () => {
+    const box = sandbox();
+    const { id, copies } = copiedTidewater(box, 'S01E01', 'S01E02');
+    box.storage.addEpisode(id, {
+      season: 1,
+      number: 3,
+      videoPath: `${TIDEWATER}/${TIDEWATER_FILES.S01E03 ?? ''}`,
+      videoFolderId: box.shows.id,
+    });
+    deleteTidewater(box, 'S01E01', 'S01E02', 'S01E04');
+    const problem = missingNamed(await scanOnce(box), 'Tidewater');
+    expect(problem.takeOut).toBe('Take out 2 episodes');
+
+    expect(box.importer.takeOutMissing(problem.id)).toBe(true);
+
+    expect(tagsOf(box, id)).toEqual(['S01E03']);
+    expect(copies.map((copy) => existsSync(copy))).toEqual([true, true]);
   });
 });

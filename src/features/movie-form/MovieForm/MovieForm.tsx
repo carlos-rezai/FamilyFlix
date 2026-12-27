@@ -10,7 +10,6 @@ import {
   Banner,
   BannerLead,
   BannerTitle,
-  Emphasis,
   Fields,
   FieldRow,
   Field,
@@ -47,7 +46,7 @@ const HEADING = {
  * What the form says that is the kind's own: the heading on a Resolve of a
  * title not yet held, the lede's opening sentence, the placeholders and the
  * credit field. Everything else is one record both kinds
- * draw, and both ledes end on _Library folders_.
+ * draw.
  */
 const WORDING = {
   movie: {
@@ -143,6 +142,9 @@ export function MovieForm() {
     episodes,
     episodeRefusals,
     addEpisodeFiles,
+    videoPicks,
+    videoRefused,
+    episodeRefused,
     saveRefusal,
     setSeason,
     setNumber,
@@ -189,16 +191,7 @@ export function MovieForm() {
         </Banner>
       )}
 
-      <PageHeader
-        onBack={back}
-        heading={heading}
-        lede={
-          <>
-            {wording.lede} To add many at once, use{' '}
-            <Emphasis>Library folders</Emphasis>.
-          </>
-        }
-      />
+      <PageHeader onBack={back} heading={heading} lede={wording.lede} />
 
       <Fields>
         <FieldRow>
@@ -307,6 +300,8 @@ export function MovieForm() {
             onRemoveSeasonPoster={removeSeasonPoster}
             episodes={episodes}
             refusals={episodeRefusals}
+            videoPicks={videoPicks}
+            episodeRefused={episodeRefused}
             onAddEpisodeFiles={addEpisodeFiles}
             onSeasonChange={setSeason}
             onNumberChange={setNumber}
@@ -322,8 +317,10 @@ export function MovieForm() {
         ) : (
           <MovieFormFiles
             video={values.video}
+            videoPicks={videoPicks}
             onPickVideo={pickVideo}
             onRemoveVideo={removeVideo}
+            videoRefused={videoRefused}
             foundVideos={foundVideos}
             onChooseVideo={chooseVideo}
             poster={values.poster}

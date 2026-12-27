@@ -34,10 +34,16 @@ export interface FileFieldProps {
    * needs a different one never widens this molecule.
    */
   icon: ReactNode;
-  /** Reports the file that was chosen — the `File` itself, never its name. */
-  onPick: (file: File) => void;
-  /** Reports that the ✕ was pressed. What that empties is the caller's business. */
-  onRemove: () => void;
+  /**
+   * Reports the file that was chosen, the `File` itself, never its name. A slot
+   * without it draws no picker.
+   */
+  onPick?: (file: File) => void;
+  /**
+   * Reports that the ✕ was pressed. What that empties is the caller's business.
+   * A slot without it draws no ✕.
+   */
+  onRemove?: () => void;
   /**
    * What the ✕ is named as removing, when the label alone would not tell
    * one slot from its neighbours — a column of slots all labelled alike.
@@ -88,10 +94,12 @@ export function FileField({
                 filename. */}
             <IconSlot>{icon}</IconSlot>
             <Filename>{filename}</Filename>
-            <RemoveButton removes={removes} onClick={onRemove} />
+            {onRemove && <RemoveButton removes={removes} onClick={onRemove} />}
           </Filled>
         ) : (
-          <FilePicker label={chooseLabel} accept={accept} onPick={onPick} />
+          onPick && (
+            <FilePicker label={chooseLabel} accept={accept} onPick={onPick} />
+          )
         )}
       </Control>
     </Row>

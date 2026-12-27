@@ -43,8 +43,7 @@ const named = (titles: readonly LibraryTitle[]) =>
     : spellCount(titles.length, 'title');
 
 /**
- * The **Library tree**: every **Library folder** a root, then _Added in
- * FamilyFlix_ when it holds a title, each opening onto its Title folders,
+ * The **Library tree**: every **Library folder** a root, each opening onto its Title folders,
  * 25 at first then 50 more a press. **Blank until it lands**; all collapsed
  * on arrival, under its toolbar's search and filters. Its rows are
  * `libraryTreeView`'s, its state `useLibraryTree`'s, its one Tab stop and

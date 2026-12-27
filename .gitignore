@@ -92,6 +92,9 @@ familyflix.db-wal
 # local dev managed media directory (default FAMILYFLIX_MEDIA_PATH)
 /media
 
+# the series seed's linked folder, beside it (npm run db:seed-series)
+/media-seed
+
 # Vite / Vitest timestamps
 vite.config.*.timestamp*
 vitest.config.*.timestamp*

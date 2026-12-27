@@ -4,6 +4,7 @@ import { dirname, join, resolve } from 'node:path';
 
 import { openDatabase, type SqliteDatabase } from '..';
 import type { VideoQuality } from '@/types';
+import { createFolders } from '../../library/folders/folders';
 import { createSeriesReader } from '../../library/series/read/read';
 import { createSeriesWrite } from '../../library/series/write/write';
 import { createSeriesWatch } from '../../library/series/watch/watch';
@@ -27,10 +28,9 @@ import type { NewSeries } from '@/types';
  */
 
 /**
- * The reserved video-path prefix that marks an episode — and so its series —
- * as the seed's. A series has no path of its own, so it belongs to the seed
- * when its episodes do; a series imported or added any other way stores its
- * episodes elsewhere and can never be reached by the delete pass.
+ * The reserved **Media folder** prefix that marks a series as the seed's. A
+ * series imported any other way has its art elsewhere and can never be reached
+ * by the delete pass.
  */
 export const SEED_SERIES_PREFIX = '__seed__/series/';
 
@@ -61,7 +61,7 @@ export interface SeedSeason {
 }
 
 export interface SeedSeries extends NewSeries {
-  /** The folder its episodes live under, below the prefix. */
+  /** Its **Media folder** below the prefix, and its videos' name. */
   slug: string;
   favorite?: boolean;
   seasons: SeedSeason[];
@@ -388,22 +388,33 @@ function airDateAfter(first: string, weeks: number): string {
   return date.toISOString().slice(0, 10);
 }
 
+/**
+ * The seed's one **Library folder**, beside the managed directory and its own
+ * whole: every run empties it.
+ */
+const seedFolderOf = (mediaPath: string): string =>
+  `${resolve(mediaPath)}-seed`;
+
+/** An episode's video in the seed's folder, laid out as a sync reads it. */
 function episodeVideoPath(
-  slug: string,
+  { slug, title, year }: Pick<SeedSeries, 'slug' | 'title' | 'year'>,
   season: number,
   number: number
 ): string {
-  const tag = `s${String(season).padStart(2, '0')}e${String(number).padStart(2, '0')}`;
-  return `${SEED_SERIES_PREFIX}${slug}/${slug}-${tag}.mp4`;
+  const two = (n: number): string => String(n).padStart(2, '0');
+  const folder = year === undefined ? title : `${title} (${year})`;
+  return `${folder}/Season ${two(season)}/${slug}-s${two(season)}e${two(number)}.mp4`;
 }
 
 /**
- * Replace the seed's series in `db` — and the files behind them under
- * `mediaPath` — with {@link SEED_SERIES}, leaving every other series alone.
+ * Replace the seed's series in `db`, and the files behind them in a folder of
+ * their own beside `mediaPath`, with {@link SEED_SERIES}, leaving every other
+ * series alone. Every video is a **Linked video** in that folder, listed by the
+ * first run.
  *
  * Idempotent the movie seed's way: the delete pass is scoped to the reserved
- * prefix in the database and to the directory of the same name on disk, so a
- * second run converges rather than doubling, and an edit to the set followed by
+ * prefix in the database, and on disk to the directory of the same name and the
+ * seed's own folder, so a second run converges rather than doubling, and an edit to the set followed by
  * a run lands the edit. Deleting a series row takes its episodes, genres and
  * subtitles with it by cascade.
  *
@@ -416,15 +427,21 @@ export function seedSeries(
   mediaPath: string
 ): SeriesSeedReport {
   const previous = db
-    .prepare(
-      'SELECT DISTINCT series_id AS id FROM episodes WHERE instr(video_path, ?) = 1'
-    )
+    .prepare('SELECT id FROM series WHERE instr(media_folder, ?) = 1')
     .all(SEED_SERIES_PREFIX) as { id: string }[];
   const deleteSeries = db.prepare('DELETE FROM series WHERE id = ?');
   for (const { id } of previous) {
     deleteSeries.run(id);
   }
-  rmSync(join(mediaPath, SEED_SERIES_PREFIX), { recursive: true, force: true });
+  const videos = seedFolderOf(mediaPath);
+  for (const written of [join(mediaPath, SEED_SERIES_PREFIX), videos]) {
+    rmSync(written, { recursive: true, force: true });
+  }
+  mkdirSync(videos, { recursive: true });
+  const folders = createFolders(db);
+  const { id: videoFolderId } =
+    folders.libraryFolders().find((folder) => folder.path === videos) ??
+    folders.addLibraryFolder(videos);
 
   const reader = createSeriesReader(db);
   const write = createSeriesWrite(db, reader);
@@ -450,11 +467,16 @@ export function seedSeries(
       const seasonNumber = index + 1;
       for (const [at, title] of season.titles.entries()) {
         const number = at + 1;
-        const videoPath = episodeVideoPath(slug, seasonNumber, number);
+        const videoPath = episodeVideoPath(
+          { slug, ...input },
+          seasonNumber,
+          number
+        );
         const episode = write.addEpisode(series.id, {
           season: seasonNumber,
           number,
           videoPath,
+          videoFolderId,
           title: title ?? undefined,
           airDate: season.firstAired && airDateAfter(season.firstAired, at),
           runtimeMinutes: season.runtimeMinutes,
@@ -462,7 +484,7 @@ export function seedSeries(
         });
         episodes += 1;
 
-        const file = join(mediaPath, videoPath);
+        const file = join(videos, videoPath);
         mkdirSync(dirname(file), { recursive: true });
         copyFileSync(FIXTURE_VIDEO, file);
 
@@ -494,7 +516,7 @@ export function runSeriesSeed(
     const report = db.transaction(() => seedSeries(db, mediaPath))();
     console.info(
       `Seeded ${report.series} series (${report.episodes} episodes) into ` +
-        `${dbPath}, with their video files under ${mediaPath} (removed ` +
+        `${dbPath}, linked in ${seedFolderOf(mediaPath)} (removed ` +
         `${report.removed} from a previous run).`
     );
     return report;

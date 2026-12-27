@@ -1,6 +1,11 @@
 import { fetchMovie } from '@/api/fetchMovie/fetchMovie';
 import { fetchSeriesDetail } from '@/api/fetchSeriesDetail/fetchSeriesDetail';
-import type { EpisodeFormRow, MovieFormFile, MovieFormValues } from '@/types';
+import type {
+  EpisodeFormRow,
+  MovieFormFile,
+  MovieFormValues,
+  MovieFormVideo,
+} from '@/types';
 import { opensSeriesResolve } from '@/utils';
 import { fetchProblem } from '../api/api';
 import type { FormJob } from '../formJob/formJob';
@@ -39,7 +44,7 @@ export interface FormRecord {
    */
   episodes: { rows: EpisodeFormRow[]; taken: string[] } | null;
   /** A film Resolve's videos for the **Found-file choice**: two or more, else none. */
-  foundVideos: MovieFormFile[];
+  foundVideos: MovieFormVideo[];
   /** The movie this screen amends, once its record has been read back. */
   editing: string | null;
   /** The series this screen amends, once its detail has been read back. */

@@ -27,6 +27,7 @@ import {
   bulkBarView,
   folderKey,
   isFiltering,
+  placedTree,
   rowTicks,
   tickFolder as tickedFolder,
   treeCounts,
@@ -177,7 +178,7 @@ export function useLibraryTree(held?: HeldPick): LibraryTreeState {
     fetchLibraryTree()
       .then((read) => {
         if (live) {
-          setTree(read);
+          setTree(placedTree(read));
         }
       })
       .catch(() => undefined);
@@ -338,10 +339,11 @@ export function useLibraryTree(held?: HeldPick): LibraryTreeState {
   /** The tree redrawn from an answer, the **Pick** kept to what it holds. */
   const redraw = useCallback(
     (answer: LibraryTree) => {
-      setTree(answer);
+      const drawn = placedTree(answer);
+      setTree(drawn);
       update((held) => ({
         ...held,
-        pick: pickOf(pickedTitles(answer, held.pick)),
+        pick: pickOf(pickedTitles(drawn, held.pick)),
       }));
     },
     [update]

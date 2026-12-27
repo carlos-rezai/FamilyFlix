@@ -2,8 +2,7 @@
 //
 // 85, Library tree, Phase 1 (issue #794): `GET /api/library-tree` →
 // `LibraryTree`, the **Library tree**'s one read: the roots (each listed
-// **Library folder** in the order added with its reach and `scanned`, then
-// _Added in FamilyFlix_ when it holds a title) and every **Library title** A to
+// **Library folder** in the order added with its reach and `scanned`) and every **Library title** A to
 // Z, grown. It replaces `GET /api/library-titles`, which is gone.
 //
 // Over a real listener, a real `:memory:` library, a sandboxed media root and
@@ -200,7 +199,6 @@ describe('GET /api/library-tree', () => {
 
     expect(tree.folders.map((folder) => [folder.id, folder.path])).toEqual([
       [api.folderId, api.library],
-      [null, api.media],
     ]);
     expect(tree.titles).toEqual([
       expect.objectContaining({

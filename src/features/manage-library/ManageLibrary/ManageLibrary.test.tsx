@@ -58,17 +58,17 @@ afterEach(() => {
 
 const MOVIES = 'D:\\Movies';
 const SERIES = 'E:\\Series';
-const MEDIA = 'C:\\FamilyFlix\\media';
+const KIDS = 'F:\\Kids';
 
 const LIBRARY: LibraryTree = {
   folders: [
     { id: 'f1', path: MOVIES, reachable: true, scanned: true },
     { id: 'f2', path: SERIES, reachable: true, scanned: true },
-    { id: null, path: MEDIA, reachable: true, scanned: true },
+    { id: 'f9', path: KIDS, reachable: true, scanned: true },
   ],
   titles: [
     makeLibrarySeries({ id: 's1', title: 'Bluey', libraryFolderId: 'f2' }),
-    makeLibraryMovie({ id: 'm1', title: 'Coco', libraryFolderId: null }),
+    makeLibraryMovie({ id: 'm1', title: 'Coco', libraryFolderId: 'f9' }),
     makeLibraryMovie({ id: 'm2', title: 'Heat', libraryFolderId: 'f1' }),
   ],
 };
@@ -195,21 +195,20 @@ describe('ManageLibrary — blank until it lands', () => {
 });
 
 describe('ManageLibrary — the roots, all collapsed on arrival', () => {
-  it('draws every Library folder row, then Added in FamilyFlix, in the read’s order', async () => {
+  it('draws every Library folder row, in the read’s order', async () => {
     serve();
     renderPage();
     await loaded();
 
     const movies = screen.getByText(MOVIES);
     const series = screen.getByText(SERIES);
-    const added = screen.getByText('Added in FamilyFlix');
+    const kids = screen.getByText(KIDS);
     expect(
       movies.compareDocumentPosition(series) & Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
     expect(
-      series.compareDocumentPosition(added) & Node.DOCUMENT_POSITION_FOLLOWING
+      series.compareDocumentPosition(kids) & Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
-    expect(screen.getByText(MEDIA)).toBeDefined();
   });
 
   it('draws no Title folder on arrival', async () => {

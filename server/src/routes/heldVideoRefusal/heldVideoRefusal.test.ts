@@ -95,4 +95,15 @@ describe('heldVideoRefusal', () => {
       ])
     ).toBe('Heat already plays this file.');
   });
+
+  it('is null for a video the title being edited plays itself', () => {
+    const heat = linked('Heat (1995)/Heat.1995.mp4');
+    const storage = fakeStorage();
+    const own = storage.titleHolding(heat.videoFolderId ?? '', heat.videoPath);
+
+    expect(heldVideoRefusal(storage, [heat], own?.id)).toBeNull();
+    expect(heldVideoRefusal(storage, [heat], 'another')).toBe(
+      'Heat already plays this file.'
+    );
+  });
 });

@@ -6,9 +6,10 @@ import { okResponse } from '@/test-support/fakeResponse/fakeResponse';
 import { useVideoUnderFolder } from './useVideoUnderFolder';
 
 /**
- * Whether a film **Resolve**'s picked video can be linked: the containing read
- * of the path the **Path bridge** read for it. An answer overtaken by a later
- * pick changes nothing; a browser and an edit ask nothing.
+ * Whether a film's picked video can be linked: the containing read of the path
+ * the **Path bridge** read for it. One under no Library folder, or with no
+ * path, is refused. An answer overtaken by a later pick changes nothing; a
+ * browser asks nothing.
  *
  * The containing read is a stubbed `fetch`; the bridge is `fakeFolderBridge`.
  */
@@ -42,8 +43,7 @@ afterEach(() => {
 const containing = (libraryFolderId: string | null) =>
   okResponse({ libraryFolderId });
 
-const render = (resolve = true) =>
-  renderHook(() => useVideoUnderFolder(resolve));
+const render = () => renderHook(() => useVideoUnderFolder());
 
 describe('useVideoUnderFolder, in the shell', () => {
   const bridge = fakeFolderBridge();
@@ -59,16 +59,21 @@ describe('useVideoUnderFolder, in the shell', () => {
     await waitFor(() => expect(result.current.pathUnderFolder).toBe(HEAT_PATH));
   });
 
-  it('answers none for a video under no Library folder', async () => {
+  it('refuses a video under no Library folder', async () => {
     bridge.setPathOf(LANTERN, LANTERN_PATH);
     fetchMock.mockResolvedValue(containing(null));
     const { result } = render();
 
     act(() => result.current.readVideo(video(LANTERN)));
+    expect(result.current).toMatchObject({ refused: false, checking: true });
     await act(async () => undefined);
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(result.current.pathUnderFolder).toBeNull();
+    expect(result.current).toMatchObject({
+      pathUnderFolder: null,
+      refused: true,
+      checking: false,
+    });
   });
 
   it('ignores an answer a later pick overtook', async () => {
@@ -91,13 +96,36 @@ describe('useVideoUnderFolder, in the shell', () => {
     expect(result.current.pathUnderFolder).toBeNull();
   });
 
-  it('asks nothing when the Path bridge reads no path', () => {
+  it('refuses a file the Path bridge reads no path for, asking nothing', () => {
     const { result } = render();
 
     act(() => result.current.readVideo(video('unknown.mp4')));
 
-    expect(result.current.pathUnderFolder).toBeNull();
+    expect(result.current).toMatchObject({
+      pathUnderFolder: null,
+      refused: true,
+    });
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('refuses a video whose containing read failed', async () => {
+    bridge.setPathOf(HEAT, HEAT_PATH);
+    fetchMock.mockRejectedValue(new Error('offline'));
+    const { result } = render();
+
+    act(() => result.current.readVideo(video(HEAT)));
+
+    await waitFor(() => expect(result.current.refused).toBe(true));
+    expect(result.current.checking).toBe(false);
+  });
+
+  it('forgets the refusal when the slot is emptied', () => {
+    const { result } = render();
+    act(() => result.current.readVideo(video('unknown.mp4')));
+
+    act(() => result.current.forgetVideo());
+
+    expect(result.current.refused).toBe(false);
   });
 
   it('forgets the path when the slot is emptied', async () => {
@@ -110,15 +138,6 @@ describe('useVideoUnderFolder, in the shell', () => {
     act(() => result.current.forgetVideo());
 
     expect(result.current.pathUnderFolder).toBeNull();
-  });
-
-  it('asks nothing on an edit', () => {
-    bridge.setPathOf(HEAT, HEAT_PATH);
-    const { result } = render(false);
-
-    act(() => result.current.readVideo(video(HEAT)));
-
-    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
 

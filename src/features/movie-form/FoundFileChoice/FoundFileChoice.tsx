@@ -1,5 +1,5 @@
 import { FilePicker } from '@/primitives';
-import type { MovieFormFile } from '@/types';
+import type { MovieFormVideo } from '@/types';
 
 import { VIDEO_ACCEPT, VIDEO_CHOOSE, VIDEO_LABEL } from '../filesCard';
 import {
@@ -13,17 +13,20 @@ import {
 
 export interface FoundFileChoiceProps {
   /** The folder's videos, one **Found file** slot each, in name order. */
-  videos: MovieFormFile[];
+  videos: MovieFormVideo[];
   /** What is in the video slot, or `null` while it is empty. */
-  video: MovieFormFile | null;
+  video: MovieFormVideo | null;
   /** Reports the found video chosen. */
-  onChoose: (video: MovieFormFile) => void;
-  /** Reports a film picked from somewhere else — the `File` itself. */
-  onPick: (file: File) => void;
+  onChoose: (video: MovieFormVideo) => void;
+  /**
+   * Reports a film picked from somewhere else, the `File` itself. Without it no
+   * picker is drawn.
+   */
+  onPick?: (file: File) => void;
 }
 
 /** Whether the slot holds this found video. */
-const holds = (video: MovieFormFile | null, found: MovieFormFile): boolean =>
+const holds = (video: MovieFormVideo | null, found: MovieFormVideo): boolean =>
   video?.kind === 'found' &&
   found.kind === 'found' &&
   video.path === found.path;
@@ -49,7 +52,7 @@ export function FoundFileChoice({
           const selected = holds(video, found);
           return (
             <Option
-              key={found.kind === 'picked' ? found.filename : found.path}
+              key={found.path}
               type="button"
               role="radio"
               aria-checked={selected}
@@ -61,17 +64,19 @@ export function FoundFileChoice({
             </Option>
           );
         })}
-        {video !== null && video.kind !== 'found' && (
+        {video !== null && !videos.some((found) => holds(video, found)) && (
           <Option type="button" role="radio" aria-checked $selected>
             <OptionDot $selected />
             <OptionName>{video.filename}</OptionName>
           </Option>
         )}
-        <FilePicker
-          label={VIDEO_CHOOSE}
-          accept={VIDEO_ACCEPT}
-          onPick={onPick}
-        />
+        {onPick && (
+          <FilePicker
+            label={VIDEO_CHOOSE}
+            accept={VIDEO_ACCEPT}
+            onPick={onPick}
+          />
+        )}
       </Options>
     </Choice>
   );

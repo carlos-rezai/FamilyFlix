@@ -34,6 +34,11 @@ export const Box = styled.label`
     border-color: ${({ theme }) => theme.colors.accentLine};
     color: ${({ theme }) => theme.colors.text};
   }
+
+  /* The keyboard's Focus ring: the focus is on the hidden input inside. */
+  &:has(:focus-visible) {
+    box-shadow: 0 0 0 3px ${({ theme }) => theme.colors.focusRing};
+  }
 `;
 
 /**

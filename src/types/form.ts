@@ -9,9 +9,10 @@
  */
 
 /**
- * What is in one of the form's **File slots**: nothing, a **Stored file** the
- * library already holds, or a **Picked file** the maintainer has just chosen off
- * their own disk.
+ * What is in one of the form's art or subtitle **File slots**: nothing, a
+ * **Stored file** the library already holds, or a **Picked file** the
+ * maintainer has just chosen off their own disk. A video slot's is
+ * {@link MovieFormVideo}.
  *
  * A discriminated union rather than one shape with optional halves, because the
  * two are genuinely different things on the way out: a stored file travels as
@@ -22,17 +23,22 @@
  * The `stored` arm is only ever reached from the **Edit context**; the slot's
  * own type is what the contexts share.
  *
- * The third arm, `found`, is the **Import context**'s: a **Found file** under
- * the **Source folder** the run matched, held as the absolute path the scan
- * found it at. On the wire it travels exactly as a stored file does — as its
- * path, in the same field — and the resolve route is the one place that reads
- * such a path off the wire and copies from it, and only from under the run's
- * root.
+ * The third arm, `found`, is a **Found file**, held as its absolute path: on
+ * the **Import context**, a file under the **Source folder** the run matched;
+ * in a video slot of any job, one picked inside a **Library folder**. On the
+ * wire it travels exactly as a stored file does: as its path, in the same
+ * field.
  */
 export type MovieFormFile =
   | { kind: 'stored'; path: string; filename: string }
   | { kind: 'picked'; file: File; filename: string }
   | { kind: 'found'; path: string; filename: string };
+
+/**
+ * What is in a video's **File slot**: a held one or a **Found file**, never
+ * bytes, since every video plays from where it lies.
+ */
+export type MovieFormVideo = Exclude<MovieFormFile, { kind: 'picked' }>;
 
 /**
  * Every field the form collects — the whole of the form's own surface, and the
@@ -73,7 +79,7 @@ export interface MovieFormValues {
    * `video_path` is `NOT NULL`: a row with nothing behind it is not one this
    * screen writes.
    */
-  video: MovieFormFile | null;
+  video: MovieFormVideo | null;
   /**
    * The artwork, or `null` for an empty **File slot** — and unlike the film, an
    * empty one is a complete answer. `poster_path` is nullable, a film the
@@ -134,7 +140,7 @@ export interface EpisodeFormRow {
   key: string;
   /** The held episode's id, on the **Series edit job**'s rows; none for a pick. */
   id?: string;
-  file: MovieFormFile;
+  file: MovieFormVideo;
   /** Digits only, at most two. */
   season: string;
   /** Digits only, at most three. */

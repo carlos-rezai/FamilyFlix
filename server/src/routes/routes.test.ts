@@ -4403,20 +4403,6 @@ async function postParts(
   return postResolve(baseUrl, await videosByPath(baseUrl, body));
 }
 
-/** The movie a body whose video travels as its bytes created. */
-async function createdFromBytes(
-  baseUrl: string,
-  parts: [name: string, value: string | File][]
-): Promise<Movie> {
-  const body = new FormData();
-  for (const [name, value] of parts) {
-    body.append(name, value);
-  }
-  const response = await postResolve(baseUrl, body);
-  expect(response.status).toBe(201);
-  return (await response.json()) as Movie;
-}
-
 /** The created movie, having asserted the status the route promises. */
 async function createdFromParts(
   baseUrl: string,
@@ -4440,171 +4426,7 @@ const folders = (media: string): string[] => readdirSync(media).sort();
 const storedFile = (media: string, stored: string): string =>
   join(media, stored);
 
-describe('a film Resolve — the video part', () => {
-  it('stores a relative path under the managed media directory', async () => {
-    const { baseUrl } = freshApi();
-
-    const movie = await createdFromBytes(baseUrl, [
-      ...KEEPER,
-      ['video', filePart()],
-    ]);
-
-    // The one rule every read route in the app already enforces, now produced
-    // rather than only consumed: relative, under the root, in the movie's own
-    // folder, named from its title and year.
-    expect(isAbsolute(movie.videoPath)).toBe(false);
-    expect(movie.videoPath).toBe('the-lantern-keeper-2019/lantern.mp4');
-  });
-
-  it('writes the bytes it was sent into that folder', async () => {
-    const { baseUrl, media } = freshApi();
-
-    const movie = await createdFromBytes(baseUrl, [
-      ...KEEPER,
-      ['video', filePart()],
-    ]);
-
-    expect(readFileSync(storedFile(media, movie.videoPath))).toEqual(
-      FIXTURE_BYTES
-    );
-  });
-
-  it('keeps the filename the maintainer picked', async () => {
-    const { baseUrl } = freshApi();
-
-    const movie = await createdFromBytes(baseUrl, [
-      ...KEEPER,
-      ['video', filePart('The Lantern Keeper (2019) 1080p.mp4')],
-    ]);
-
-    // The managed directory stays browsable by hand, which is the whole reason
-    // the file is not renamed to the slug on the way in.
-    expect(movie.videoPath).toBe(
-      'the-lantern-keeper-2019/The Lantern Keeper (2019) 1080p.mp4'
-    );
-  });
-
-  it('reads the stored path back through GET /api/movies/:id', async () => {
-    const { baseUrl } = freshApi();
-
-    const created = await createdFromBytes(baseUrl, [
-      ...KEEPER,
-      ['video', filePart()],
-    ]);
-
-    const response = await fetch(`${baseUrl}/api/movies/${created.id}`);
-
-    // The path the save answered with is the path the row holds — the same
-    // string the player will be handed, rather than one the write invented for
-    // its own reply.
-    const read = (await response.json()) as Movie;
-    expect(read.videoPath).toBe('the-lantern-keeper-2019/lantern.mp4');
-    expect(read.videoPath).toBe(created.videoPath);
-  });
-
-  it('carries the video alongside every field the form sends', async () => {
-    const { baseUrl } = freshApi();
-
-    const movie = await createdFromBytes(baseUrl, [
-      ...KEEPER,
-      ['director', 'Ana Sorensen'],
-      ['cast', 'Jane Doe'],
-      ['cast', 'John Roe'],
-      ['description', 'A lighthouse keeper takes in a runaway girl.'],
-      ['rating', '7'],
-      ['genre', 'Drama'],
-      ['video', filePart()],
-    ]);
-
-    // Fields and a part in one body: the parser reads both, and neither the
-    // repeated names nor the rating stop being what they were because a file
-    // arrived after them.
-    expect(movie.videoPath).toBe('the-lantern-keeper-2019/lantern.mp4');
-    expect(movie.director).toBe('Ana Sorensen');
-    expect(movie.cast).toEqual(['Jane Doe', 'John Roe']);
-    expect(movie.rating).toBe(7);
-    expect(movie.genres.map((genre) => genre.name)).toEqual(['Drama']);
-  });
-});
-
-describe('a film Resolve — a filename this route did not write', () => {
-  it('writes a crafted name inside the movie folder and nowhere else', async () => {
-    const { baseUrl, media } = freshApi();
-
-    const movie = await createdFromBytes(baseUrl, [
-      ...KEEPER,
-      ['video', filePart('../../evil.mp4')],
-    ]);
-
-    // Story 60. The client's filename is never trusted into a path: the walk
-    // is stripped, the file lands beside the movie's own, and the managed
-    // directory has exactly one thing in it.
-    expect(movie.videoPath).toBe('the-lantern-keeper-2019/evil.mp4');
-    expect(folders(media)).toEqual(['the-lantern-keeper-2019']);
-    expect(existsSync(join(media, '..', 'evil.mp4'))).toBe(false);
-  });
-
-  it('resolves that stored path back to the file it wrote', async () => {
-    const { baseUrl, media } = freshApi();
-
-    const movie = await createdFromBytes(baseUrl, [
-      ...KEEPER,
-      ['video', filePart('..\\..\\windows\\evil.mp4')],
-    ]);
-
-    // The sanitised path is still a path a read route can open — the point is
-    // that it opens the file inside the folder rather than refusing it.
-    expect(readFileSync(storedFile(media, movie.videoPath))).toEqual(
-      FIXTURE_BYTES
-    );
-  });
-
-  it('gives a film with an unusable title a usable folder', async () => {
-    const { baseUrl, media } = freshApi();
-
-    const movie = await createdFromBytes(baseUrl, [
-      ['title', '!!!'],
-      ['year', '2019'],
-      ['video', filePart()],
-    ]);
-
-    // Story 61, over the wire: a title of pure punctuation is a film that can
-    // be added, not a save that fails.
-    expect(movie.videoPath).toBe('movie-2019/lantern.mp4');
-    expect(readFileSync(storedFile(media, movie.videoPath))).toEqual(
-      FIXTURE_BYTES
-    );
-  });
-});
-
 describe('a film Resolve — a container this machine may not decode', () => {
-  it('accepts an .mkv rather than refusing it at the door', async () => {
-    const { baseUrl, media } = freshApi();
-
-    const movie = await createdFromBytes(baseUrl, [
-      ...KEEPER,
-      ['video', filePart('lantern.mkv', FIXTURE_BYTES, '')],
-    ]);
-
-    // Story 22. `cannot-play` is a designed `PlayerNotice` state and this
-    // machine has no FFmpeg on it, so refusing here would refuse most of the
-    // family folder to spare them a message the player already draws. Chromium
-    // gives an MKV no MIME type at all, which is why the part carries none.
-    expect(movie.videoPath).toBe('the-lantern-keeper-2019/lantern.mkv');
-    expect(existsSync(storedFile(media, movie.videoPath))).toBe(true);
-  });
-
-  it('accepts an .avi the same way', async () => {
-    const { baseUrl } = freshApi();
-
-    const movie = await createdFromBytes(baseUrl, [
-      ...KEEPER,
-      ['video', filePart('lantern.avi', FIXTURE_BYTES, '')],
-    ]);
-
-    expect(movie.videoPath).toBe('the-lantern-keeper-2019/lantern.avi');
-  });
-
   it('says so on /stream rather than pretending the file is missing', async () => {
     const { baseUrl } = freshApi();
 
@@ -4624,39 +4446,34 @@ describe('a film Resolve — a container this machine may not decode', () => {
 });
 
 describe('a film Resolve — two films with the same title and year', () => {
-  it('gives the second one a folder of its own', async () => {
-    const { baseUrl } = freshApi();
+  it('gives the second one’s art a folder of its own, the first’s left as it was', async () => {
+    const { baseUrl, media } = freshApi();
+    const poster = (bytes: string): [string, File] => [
+      'poster',
+      filePart('poster.jpg', Buffer.from(bytes), 'image/jpeg'),
+    ];
 
-    const first = await createdFromBytes(baseUrl, [
+    const first = await createdFromParts(baseUrl, [
       ...KEEPER,
       ['video', filePart()],
+      poster('the first film'),
     ]);
-    const second = await createdFromBytes(baseUrl, [
+    const second = await createdFromParts(baseUrl, [
       ...KEEPER,
       ['video', filePart()],
+      poster('the second film'),
     ]);
 
     // Story 59, over the wire: the same title, the same year and the same
     // filename, and the second save must not overwrite the first.
-    expect(first.videoPath).toBe('the-lantern-keeper-2019/lantern.mp4');
-    expect(second.videoPath).toBe('the-lantern-keeper-2019-2/lantern.mp4');
-  });
-
-  it('leaves the first film’s bytes where they were', async () => {
-    const { baseUrl, media } = freshApi();
-    const first = await createdFromBytes(baseUrl, [
-      ...KEEPER,
-      ['video', filePart('lantern.mp4', Buffer.from('the first film'))],
+    const paths = [first.posterPath ?? '', second.posterPath ?? ''];
+    expect(paths.map((path) => path.split('/')[0])).toEqual([
+      'the-lantern-keeper-2019',
+      'the-lantern-keeper-2019-2',
     ]);
-
-    await createdFromBytes(baseUrl, [
-      ...KEEPER,
-      ['video', filePart('lantern.mp4', Buffer.from('the second film'))],
-    ]);
-
-    expect(readFileSync(storedFile(media, first.videoPath), 'utf8')).toBe(
-      'the first film'
-    );
+    expect(
+      paths.map((path) => readFileSync(storedFile(media, path), 'utf8'))
+    ).toEqual(['the first film', 'the second film']);
   });
 });
 

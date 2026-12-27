@@ -9,6 +9,7 @@ import {
   NO_FILTER,
   isFiltering,
   matchesFilter,
+  placedTree,
   treeCounts,
   treeGenres,
   treeRows,
@@ -35,13 +36,12 @@ import {
  *
  * `treeCounts` counts the whole library for the pill and the chips;
  * `treeGenres` lists every held genre A to Z; `treeSummary` reads _37 of
- * 1,439 titles_ under a filter, else _1,439 titles in 7 folders_ (the listed
- * Library folders, not _Added in FamilyFlix_).
+ * 1,439 titles_ under a filter, else _1,439 titles in 7 folders_.
  */
 
 const MOVIES = 'D:\\Movies';
 const SERIES = 'E:\\Series';
-const MEDIA = 'C:\\FamilyFlix\\media';
+const KIDS = 'F:\\Kids';
 
 function folder(overrides: Partial<LibraryTreeFolder> = {}): LibraryTreeFolder {
   return {
@@ -53,7 +53,7 @@ function folder(overrides: Partial<LibraryTreeFolder> = {}): LibraryTreeFolder {
   };
 }
 
-const ADDED = folder({ id: null, path: MEDIA });
+const KIDS_ROOT = folder({ id: 'f9', path: KIDS });
 
 /** A filter with only `overrides` on. */
 const filter = (overrides: Partial<TreeFilter>): TreeFilter => ({
@@ -88,7 +88,7 @@ const titleNames = (rows: TreeRowView[]) =>
   titleRows(rows).map((row) => row.title.title);
 
 const LIBRARY: LibraryTree = {
-  folders: [folder(), folder({ id: 'f2', path: SERIES }), ADDED],
+  folders: [folder(), folder({ id: 'f2', path: SERIES }), KIDS_ROOT],
   titles: [
     makeLibrarySeries({
       id: 's1',
@@ -99,7 +99,7 @@ const LIBRARY: LibraryTree = {
     makeLibraryMovie({
       id: 'm1',
       title: 'Coco',
-      libraryFolderId: null,
+      libraryFolderId: 'f9',
       genres: ['Animation', 'Music'],
       details: 'none',
     }),
@@ -247,7 +247,7 @@ describe('matchesFilter — the chips', () => {
 describe('treeRows — under a filter', () => {
   it('draws every root and every title, marking nothing, under NO_FILTER', () => {
     const view = {
-      open: new Set(['f:f1', 'f:f2', 'f:added']),
+      open: new Set(['f:f1', 'f:f2', 'f:f9']),
       shown: {},
     };
 
@@ -274,7 +274,7 @@ describe('treeRows — under a filter', () => {
 
     expect(folderRows(rows).map((row) => [row.name, row.open])).toEqual([
       [MOVIES, true],
-      ['Added in FamilyFlix', true],
+      [KIDS, true],
     ]);
     expect(titleNames(rows)).toEqual(['Die Hard', 'Hardware', 'Heat', 'Coco']);
   });
@@ -288,7 +288,7 @@ describe('treeRows — under a filter', () => {
 
     expect(folderRows(rows).map((row) => [row.name, row.open])).toEqual([
       [MOVIES, false],
-      ['Added in FamilyFlix', true],
+      [KIDS, true],
     ]);
     expect(titleNames(rows)).toEqual(['Coco']);
 
@@ -374,6 +374,16 @@ describe('treeRows — the hit', () => {
   });
 });
 
+describe('placedTree', () => {
+  it('drops a title in no listed folder, which no root would draw', () => {
+    const copied = makeLibraryMovie({ id: 'x1', libraryFolderId: null });
+
+    expect(
+      placedTree({ ...LIBRARY, titles: [...LIBRARY.titles, copied] })
+    ).toEqual(LIBRARY);
+  });
+});
+
 describe('treeCounts', () => {
   it('counts the whole library for the pill and the chips', () => {
     expect(treeCounts(LIBRARY)).toEqual({
@@ -400,29 +410,26 @@ describe('treeGenres', () => {
   });
 
   it('lists none for a library without genres', () => {
-    expect(treeGenres({ folders: [ADDED], titles: films(2, null) })).toEqual(
-      []
-    );
+    expect(
+      treeGenres({ folders: [KIDS_ROOT], titles: films(2, 'f9') })
+    ).toEqual([]);
   });
 });
 
 describe('treeSummary', () => {
-  /** 1,439 titles over seven listed folders and Added in FamilyFlix. */
+  /** 1,439 titles over seven listed folders. */
   const HOUSEHOLD: LibraryTree = {
-    folders: [
-      ...Array.from({ length: 7 }, (_, index) =>
-        folder({ id: `f${index}`, path: `D:\\Folder ${index}` })
-      ),
-      ADDED,
-    ],
+    folders: Array.from({ length: 7 }, (_, index) =>
+      folder({ id: `f${index}`, path: `D:\\Folder ${index}` })
+    ),
     titles: [
       ...films(37, 'f0', 'Match'),
       ...films(1000, 'f1', 'Other'),
-      ...films(402, null, 'Added'),
+      ...films(402, 'f2', 'Added'),
     ],
   };
 
-  it('reads N titles in M folders, the listed folders alone, with no filter', () => {
+  it('reads N titles in M folders, with no filter', () => {
     expect(treeSummary(HOUSEHOLD, NO_FILTER)).toBe('1,439 titles in 7 folders');
   });
 

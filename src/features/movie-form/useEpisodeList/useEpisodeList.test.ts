@@ -19,8 +19,8 @@ import { useEpisodeList } from './useEpisodeList';
  * the gate refuses carries why, in `refusals`.
  */
 
-const video = (name: string) =>
-  new File(['video bytes'], name, { type: 'video/x-matroska' });
+/** A picked file's path inside a **Library folder**. */
+const video = (name: string) => `E:\\Shows\\${name}`;
 
 /** The rows as `[season, number, title, filename]`, in the order held. */
 function rows(result: { current: ReturnType<typeof useEpisodeList> }) {
@@ -71,17 +71,17 @@ describe('useEpisodeList — a pick', () => {
     ]);
   });
 
-  it('holds each pick as a picked file', () => {
+  it('holds each pick as its found path', () => {
     const { result } = renderHook(() => useEpisodeList());
-    const file = video('Harbor.and.Vine.S01E01.Pilot.mkv');
+    const path = video('Harbor.and.Vine.S01E01.Pilot.mkv');
 
     act(() => {
-      result.current.addEpisodeFiles([file]);
+      result.current.addEpisodeFiles([path]);
     });
 
     expect(result.current.episodes[0].file).toEqual({
-      kind: 'picked',
-      file,
+      kind: 'found',
+      path,
       filename: 'Harbor.and.Vine.S01E01.Pilot.mkv',
     });
   });

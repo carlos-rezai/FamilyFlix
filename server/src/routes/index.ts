@@ -19,7 +19,11 @@ import express, {
 import type { LibraryStorage, SeriesUpdate } from '../library';
 import { clashSentence } from '../library/folders/folderOverlap/folderOverlap';
 import { yearSpan } from '../library/series/yearSpan/yearSpan';
-import { episodeVideos } from '../library/leftOut/titleVideos/titleVideos';
+import {
+  episodeVideos,
+  takenVideos,
+  titleVideos,
+} from '../library/leftOut/titleVideos/titleVideos';
 import {
   admitFolder,
   type FolderRefusal,
@@ -30,6 +34,7 @@ import {
   ProblemNotFoundError,
   ResolveRefusedError,
   type Importer,
+  type FoundFile,
   type ResolveFile,
   type ResolveForm,
   type ReviewOutcome,
@@ -45,6 +50,7 @@ import type { Relocate } from '../import-export/createRelocate/createRelocate';
 import { exportSummary } from '../import-export/exportSummary/exportSummary';
 import { listedFolderOf } from '../import-export/listedFolderOf/listedFolderOf';
 import { placeFoundVideo } from '../import-export/placeFoundVideo/placeFoundVideo';
+import { editedVideo, type EditedVideo } from './editedVideo/editedVideo';
 import { heldVideoRefusal } from './heldVideoRefusal/heldVideoRefusal';
 import {
   writeExport,
@@ -643,7 +649,7 @@ function audioTrackQuery(value: unknown): number | null {
 }
 
 /**
- * A Resolve's slot, film or series: bytes this request stored, or a
+ * A Resolve's art slot, film or series: bytes this request stored, or a
  * non-empty path, which there is a **Found file** under a Library folder
  * rather than a file the library holds. Silence is an empty slot.
  */
@@ -1204,9 +1210,10 @@ export function createApiRouter(
   );
 
   // The **Series edit job**'s save: the form's series body, each `episode` field
-  // carrying an optional `id` — a held episode, its files as the **Stored
-  // paths** they have or a picked replacement — and none for a new one; a held
-  // id the body leaves out is removed. Fresh bytes land in the series' own
+  // carrying an optional `id` — a held episode, its files as the paths they
+  // have or a picked replacement — and none for a new one; a held id the body
+  // leaves out is removed. A picked video is a path inside a linked folder, an
+  // `editedVideo`, and is linked there. Fresh bytes land in the series' own
   // **Series folder**, so a retitle moves nothing. Every refusal takes back
   // the files this request wrote and nothing beside them; the files no row
   // points at once the edit has committed go after it, best-effort.
@@ -1265,9 +1272,7 @@ export function createApiRouter(
           uploads.backdrop,
           ...uploads.seasonPosters,
           ...uploads.episodes.flatMap((upload) =>
-            upload === undefined
-              ? []
-              : [upload.video, upload.still, ...upload.subtitles]
+            upload === undefined ? [] : [upload.still, ...upload.subtitles]
           ),
         ];
         for (const path of written) {
@@ -1314,11 +1319,43 @@ export function createApiRouter(
         return;
       }
 
+      // Each episode's video: the held one kept, or one picked and linked.
+      const folders = storage.libraryFolders();
+      const videos: Exclude<EditedVideo, { kind: 'refused' }>[] = [];
+      for (const episode of read.episodes) {
+        const video = editedVideo(
+          folders,
+          playback,
+          held.find((was) => was.id === episode.id) ?? null,
+          episode.video
+        );
+        if (video.kind === 'refused') {
+          rollback();
+          res.status(400).json({ error: video.error });
+          return;
+        }
+        videos.push(video);
+      }
+      const picked = videos.flatMap((video) =>
+        video.kind === 'picked' ? [video.video] : []
+      );
+      const refusal = heldVideoRefusal(storage, picked, existing.id);
+      if (refusal !== null) {
+        rollback();
+        res.status(409).json({ error: refusal });
+        return;
+      }
+
       const { title, year, endYear, creator, synopsis, rating, cast, genres } =
         read;
-      // Each removed episode's **Left-out video**, read before its row goes.
-      const keptIds = new Set(read.episodes.map((episode) => episode.id));
-      const removedVideos = episodeVideos(
+      // The **Left-out video** of each episode removed or given another video,
+      // read before the rows change.
+      const keptIds = new Set(
+        read.episodes
+          .filter((_, index) => videos[index].kind === 'held')
+          .map((episode) => episode.id)
+      );
+      const replacedVideos = episodeVideos(
         storage,
         existing.id,
         held.filter((episode) => !keptIds.has(episode.id))
@@ -1342,20 +1379,20 @@ export function createApiRouter(
           ...(title !== existing.title || (year ?? null) !== existing.year
             ? { tmdbId: null }
             : {}),
-          episodes: read.episodes.map((episode) => {
-            const facts = episode.freshVideo
-              ? derivedVideoFacts(playback, {
-                  videoPath: episode.video,
-                  videoFolderId: null,
-                })
-              : undefined;
+          episodes: read.episodes.map((episode, index) => {
+            const video = videos[index];
             return {
               ...(episode.id === undefined ? {} : { id: episode.id }),
               season: episode.season,
               number: episode.number,
               title: episode.title ?? null,
               videoPath: episode.video,
-              ...(facts === undefined ? {} : facts),
+              ...(video.kind === 'picked'
+                ? {
+                    ...video.video,
+                    ...derivedVideoFacts(playback, video.video),
+                  }
+                : {}),
               subtitles: [...episode.heldTracks, ...episode.pickedTracks],
               // A kept still leaves the column as it is; a held episode
               // sending none has had its still taken away.
@@ -1384,7 +1421,9 @@ export function createApiRouter(
         return;
       }
 
-      storage.leaveOut(removedVideos);
+      storage.leaveOut(replacedVideos);
+      // Taken here, a video is no longer left out, this edit's own among them.
+      storage.clearLeftOut(takenVideos(picked));
       await fillAfterSave(outcome.series.id);
       void frameFill.fill(outcome.series.id);
       res.json(outcome.series);
@@ -1570,9 +1609,10 @@ export function createApiRouter(
   //
   // **The passthrough is the point.** A file the library already holds arrives
   // as the relative path it already has — `videoPath`, `posterPath` and
-  // `subtitlePath` beside the `video`, `poster` and `subtitle` parts — and only
-  // a file the maintainer just picked arrives as bytes. That is what makes
-  // correcting a typo on a 12 GB film instant instead of minutes.
+  // `subtitlePath` — and only art or a track the maintainer just picked arrives
+  // as bytes, in the `poster`, `backdrop` or `subtitle` part. A picked video is
+  // its absolute path in `videoPath`, taken only from inside a linked folder:
+  // `editedVideo` checks it here, whatever the form asked first.
   //
   // **The folder is the movie's, never the title's.** An edit writes into the
   // folder the movie's current `videoPath` already lives in, so renaming a film
@@ -1583,7 +1623,7 @@ export function createApiRouter(
   // **The body describes the whole record**, because the form always sends its
   // whole state: an emptied field is `''` rather than an absent part, and a slot
   // that arrives with neither a path nor a part is a slot the maintainer
-  // emptied. A path that arrives is stored exactly as it arrived — every read of
+  // emptied. Any other path that arrives is stored exactly as it arrived — every read of
   // one goes back through `mediaFilePath` or `express.static`, so a path naming
   // nothing under the media root is a 404 later rather than a way out of the
   // tree now.
@@ -1641,7 +1681,6 @@ export function createApiRouter(
           return;
         }
         for (const written of [
-          uploads.video,
           uploads.poster,
           uploads.backdrop,
           ...uploads.subtitles,
@@ -1679,7 +1718,7 @@ export function createApiRouter(
       // A slot that said nothing at all is a slot the maintainer emptied — the
       // form sends one of the two for every filled slot, so silence is the only
       // way it can say "there is nothing here now".
-      const videoPath = uploads.video ?? onlyField(fields, 'videoPath') ?? '';
+      const videoPath = onlyField(fields, 'videoPath') ?? '';
       if (videoPath === '') {
         // The **Save gate** on the wire: an edit may keep the film or replace
         // it, never empty the slot.
@@ -1687,6 +1726,29 @@ export function createApiRouter(
         res.status(400).json({ error: 'Body must carry a video' });
         return;
       }
+      const video = editedVideo(
+        storage.libraryFolders(),
+        playback,
+        existing,
+        videoPath
+      );
+      if (video.kind === 'refused') {
+        rollback();
+        res.status(400).json({ error: video.error });
+        return;
+      }
+      const picked = video.kind === 'picked' ? [video.video] : [];
+      const refusal = heldVideoRefusal(storage, picked, existing.id);
+      if (refusal !== null) {
+        rollback();
+        res.status(409).json({ error: refusal });
+        return;
+      }
+      // The replaced video's **Left-out video**, read before the row changes.
+      const replacedVideos =
+        video.kind === 'picked'
+          ? titleVideos(storage, 'movie', existing.id)
+          : [];
       const posterPath =
         uploads.poster ?? onlyField(fields, 'posterPath') ?? null;
       const backdropPath =
@@ -1724,23 +1786,14 @@ export function createApiRouter(
           // film does not have; an unchanged film is a path travelling as a
           // field, and nothing about it is measured a second time to correct a
           // typo. An omitted key is what leaves that column alone.
-          ...(uploads.video === undefined
-            ? {}
-            : {
-                // A fresh video is a Stored path, so a linked one replaced
-                // stops being linked.
-                videoFolderId: null,
-                ...derivedVideoFacts(playback, {
-                  videoPath,
-                  videoFolderId: null,
-                }),
-              }),
+          ...(video.kind === 'picked'
+            ? { ...video.video, ...derivedVideoFacts(playback, video.video) }
+            : {}),
           director: director ?? null,
           synopsis: synopsis ?? null,
           rating: rating ?? null,
           cast,
           genres,
-          videoPath,
           posterPath,
           backdropPath,
           subtitles,
@@ -1755,6 +1808,8 @@ export function createApiRouter(
         return;
       }
 
+      storage.leaveOut(replacedVideos);
+      storage.clearLeftOut(takenVideos(picked));
       await fillAfterSave(saved.id);
       res.json(saved);
 
@@ -1769,7 +1824,7 @@ export function createApiRouter(
       // cannot take the film or the tracks with it. A path the saved row still
       // holds (kept, or written over in place by a file of the same name) is
       // never removed. A Linked video is never the app's to remove: only a
-      // Stored video counts.
+      // copied one counts.
       const held = new Set<string>([
         saved.videoPath,
         saved.posterPath ?? '',
@@ -3400,21 +3455,18 @@ export function createApiRouter(
     }
   );
   /** The **Held video** rule's sentence for the videos a Resolve links. */
-  const heldAmong = (videos: readonly ResolveFile[]): string | null => {
+  const heldAmong = (videos: readonly FoundFile[]): string | null => {
     const folders = storage.libraryFolders();
     return heldVideoRefusal(
       storage,
-      videos.map((slot) =>
-        'found' in slot ? placeFoundVideo(folders, slot.found) : null
-      )
+      videos.map(({ found }) => placeFoundVideo(folders, found))
     );
   };
 
   // The **Series Resolve**: the body of an `unplaced` Problem, or of a held
   // show's `failed` one, is the series form, read by `seriesFormBody` as the
-  // edit reads it: an episode's video is the `episodeVideo` part that follows
-  // its field, else its `videoPath`, which
-  // here is a **Found file** under a Library folder. The importer creates the
+  // edit reads it: an episode's video is its field's `videoPath`, which here is
+  // a **Found file** under a Library folder. The importer creates the
   // series or joins the held one; the refusals are the film resolve's, plus a
   // number the held series has. The **Frame fill** starts on the series
   // answered, a join's included, and the `201` does not wait for it.
@@ -3464,12 +3516,7 @@ export function createApiRouter(
       onlyField(fields, 'backdropPath')
     );
 
-    const videos = read.episodes.map(
-      (episode): ResolveFile =>
-        episode.freshVideo
-          ? { stored: episode.video }
-          : { found: episode.video }
-    );
+    const videos = read.episodes.map(({ video }) => ({ found: video }));
     const held = heldAmong(videos);
     if (held !== null) {
       rollback();
@@ -3552,8 +3599,8 @@ export function createApiRouter(
   // _Save & continue_: the **Movie form**'s own multipart encoding, read by
   // the same reader the edit uses. A **Found file** arrives as the
   // path field the edit route already reads for a **Stored file**
-  // (`videoPath`, `posterPath`, `backdropPath`, `subtitlePath`), a picked one
-  // as bytes in the part beside it; the two are told apart exactly as the
+  // (`videoPath`, `posterPath`, `backdropPath`, `subtitlePath`), picked art or a
+  // picked track as bytes in the part beside it; the two are told apart exactly as the
   // edit tells them apart, so nothing about the encoding is this route's own.
   // The **Loopback guard** is what keeps a path-accepting route off the
   // network. What is this route's own is where a path may point: the importer
@@ -3618,11 +3665,8 @@ export function createApiRouter(
       }
       const { title, year, director, synopsis, rating, cast, genres } = read;
 
-      const video = resolveFileOf(
-        uploads.video,
-        onlyField(fields, 'videoPath')
-      );
-      if (video === null) {
+      const videoPath = onlyField(fields, 'videoPath') ?? '';
+      if (videoPath === '') {
         // The form's own gate, held on the wire: a title and a film. A
         // resolve with no film behind it is not a row this route writes: the
         // whole point of the problem was a film to be found.
@@ -3630,6 +3674,7 @@ export function createApiRouter(
         res.status(400).json({ error: 'Body must carry a video' });
         return;
       }
+      const video: FoundFile = { found: videoPath };
       const poster = resolveFileOf(
         uploads.poster,
         onlyField(fields, 'posterPath')

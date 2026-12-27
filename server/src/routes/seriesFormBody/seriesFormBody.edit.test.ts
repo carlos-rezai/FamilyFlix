@@ -13,6 +13,10 @@ import { readSeriesEditFields, type EpisodeUploads } from './seriesFormBody';
 /** The **Genre pool** as this route reads it: the names it holds. */
 const POOL = new Set(['Drama', 'Comedy', 'Thriller']);
 
+/** Where an episode's video lies, inside a **Library folder**. */
+const videoOf = (season: number, number: number) =>
+  `E:/Shows/Harbor and Vine/S0${season}E0${number}.mkv`;
+
 /** One `episode` field as the form sends it. */
 function episode(
   season: number,
@@ -20,15 +24,24 @@ function episode(
   title = '',
   subtitleLanguages: string[] = []
 ): string {
-  return JSON.stringify({ season, number, title, subtitleLanguages });
+  return JSON.stringify({
+    season,
+    number,
+    title,
+    subtitleLanguages,
+    videoPath: videoOf(season, number),
+  });
 }
 
-/** The parts a body's episodes landed as, one video each and no tracks. */
+/** An `episode` field that names no video. */
+const videoless = (season: number, number: number): string =>
+  JSON.stringify({ season, number, title: '', subtitleLanguages: [] });
+
+/** The parts a body's episodes landed as, with no tracks. */
 function landed(count: number): EpisodeUploads {
   return {
     folder: 'harbor-and-vine',
-    episodes: Array.from({ length: count }, (_, index) => ({
-      video: `harbor-and-vine/season-01/episode-${index + 1}.mkv`,
+    episodes: Array.from({ length: count }, () => ({
       subtitles: [],
     })),
     seasonPosters: [],
@@ -52,6 +65,12 @@ const ONE_EPISODE = body([
   ['episode', episode(1, 1)],
 ]);
 
+/** The same, its episode naming no video. */
+const NO_VIDEO = body([
+  ['title', 'Harbor and Vine'],
+  ['episode', videoless(1, 1)],
+]);
+
 describe('readSeriesEditFields — the record a body describes', () => {
   it('reads every field the form sends', () => {
     const read = readSeriesEditFields(
@@ -72,13 +91,12 @@ describe('readSeriesEditFields — the record a body describes', () => {
         folder: 'harbor-and-vine',
         episodes: [
           {
-            video: 'harbor-and-vine/season-01/pilot.mkv',
             subtitles: [
               'harbor-and-vine/season-01/pilot.en.srt',
               'harbor-and-vine/season-01/pilot.da.srt',
             ],
           },
-          { video: 'harbor-and-vine/season-01/second.mkv', subtitles: [] },
+          { subtitles: [] },
         ],
         seasonPosters: [],
       },
@@ -105,8 +123,8 @@ describe('readSeriesEditFields — the record a body describes', () => {
           number: 1,
           title: 'Pilot',
           subtitleLanguages: ['English', 'Danish'],
-          video: 'harbor-and-vine/season-01/pilot.mkv',
-          freshVideo: true,
+          videoPath: videoOf(1, 1),
+          video: videoOf(1, 1),
           heldTracks: [],
           pickedTracks: [
             {
@@ -124,8 +142,8 @@ describe('readSeriesEditFields — the record a body describes', () => {
           season: 1,
           number: 2,
           subtitleLanguages: [],
-          video: 'harbor-and-vine/season-01/second.mkv',
-          freshVideo: true,
+          videoPath: videoOf(1, 2),
+          video: videoOf(1, 2),
           heldTracks: [],
           pickedTracks: [],
           still: { kind: 'none' },
@@ -208,8 +226,8 @@ describe('readSeriesEditFields — the record a body describes', () => {
           season: 1,
           number: 1,
           subtitleLanguages: [],
-          video: 'harbor-and-vine/season-01/episode-1.mkv',
-          freshVideo: true,
+          videoPath: videoOf(1, 1),
+          video: videoOf(1, 1),
           heldTracks: [],
           pickedTracks: [],
           still: { kind: 'none' },
@@ -293,15 +311,15 @@ describe('readSeriesEditFields — the refusals', () => {
     ).toBe('Not a video file: "notes.txt"');
   });
 
-  it('refuses an episode whose video never landed, by its tag', () => {
+  it('refuses an episode that names no video, by its tag', () => {
     expect(
       sentence(
         body([
           ['title', 'Harbor and Vine'],
           ['episode', episode(1, 1)],
-          ['episode', episode(1, 2)],
+          ['episode', videoless(1, 2)],
         ]),
-        landed(1)
+        landed(2)
       )
     ).toBe('Episode S01E02 has no video');
   });
@@ -358,8 +376,8 @@ describe('readSeriesEditFields — the order the refusals are checked in', () =>
 
   it('refuses a refused part ahead of a missing video', () => {
     expect(
-      sentence(ONE_EPISODE, {
-        ...landed(0),
+      sentence(NO_VIDEO, {
+        ...landed(1),
         refused: 'Not a video file: "notes.txt"',
       })
     ).toBe('Not a video file: "notes.txt"');
@@ -367,7 +385,7 @@ describe('readSeriesEditFields — the order the refusals are checked in', () =>
 
   it('refuses a missing video ahead of a bad rating', () => {
     expect(
-      sentence(body([...pairs(ONE_EPISODE), ['rating', 'ten']]), landed(0))
+      sentence(body([...pairs(NO_VIDEO), ['rating', 'ten']]), landed(1))
     ).toBe('Episode S01E01 has no video');
   });
 

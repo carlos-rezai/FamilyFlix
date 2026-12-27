@@ -48,13 +48,13 @@ afterEach(() => {
 
 const MOVIES = 'D:\\Movies';
 const SERIES = 'E:\\Series';
-const MEDIA = 'C:\\FamilyFlix\\media';
+const KIDS = 'F:\\Kids';
 
 const LIBRARY: LibraryTreeRead = {
   folders: [
     { id: 'f1', path: MOVIES, reachable: true, scanned: true },
     { id: 'f2', path: SERIES, reachable: true, scanned: true },
-    { id: null, path: MEDIA, reachable: true, scanned: true },
+    { id: 'f9', path: KIDS, reachable: true, scanned: true },
   ],
   titles: [
     makeLibrarySeries({
@@ -66,7 +66,7 @@ const LIBRARY: LibraryTreeRead = {
     makeLibraryMovie({
       id: 'm1',
       title: 'Coco',
-      libraryFolderId: null,
+      libraryFolderId: 'f9',
       genres: ['Animation', 'Music'],
       details: 'none',
     }),
@@ -149,7 +149,7 @@ describe('LibraryTree — the toolbar', () => {
     renderTree();
     await loaded();
 
-    expect(screen.getByText('4 titles in 2 folders')).toBeDefined();
+    expect(screen.getByText('4 titles in 3 folders')).toBeDefined();
     expect(
       screen.getByRole('button', { name: 'Expand folders' })
     ).toBeDefined();
@@ -204,7 +204,7 @@ describe('LibraryTree — the kind pill', () => {
 
     await waitFor(() => expect(drawn(MOVIES)).toBe(false));
     expect(drawn(SERIES)).toBe(true);
-    expect(drawn('Added in FamilyFlix')).toBe(false);
+    expect(drawn(KIDS)).toBe(false);
     expect(titlesDrawn()).toEqual(['Bluey']);
   });
 });
@@ -310,9 +310,9 @@ describe('LibraryTree — Clear filters and the no-match note', () => {
 
     await waitFor(() => expect(drawn(SERIES)).toBe(true));
     expect(drawn(MOVIES)).toBe(true);
-    expect(drawn('Added in FamilyFlix')).toBe(true);
+    expect(drawn(KIDS)).toBe(true);
     expect(searchBox()).toHaveProperty('value', '');
-    expect(screen.getByText('4 titles in 2 folders')).toBeDefined();
+    expect(screen.getByText('4 titles in 3 folders')).toBeDefined();
     expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull();
   });
 

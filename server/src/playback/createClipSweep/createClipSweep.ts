@@ -42,7 +42,7 @@ export interface ClipSweep {
 }
 
 /** A clip's file name in its title's **Media folder**. */
-const CLIP_NAME = 'backdrop.clip.mp4';
+export const CLIP_NAME = 'backdrop.clip.mp4';
 
 /** Whether a title's **Clip source** as it is now is still `video`. */
 function isSource(now: StoredVideo | null, video: StoredVideo): boolean {

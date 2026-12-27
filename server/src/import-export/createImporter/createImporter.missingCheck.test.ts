@@ -12,7 +12,8 @@
 // - a film **Found again** in the run, moved or renamed, is not missing;
 // - an **Unreachable** folder's film is not missing;
 // - _Scan new folders_ never lists a title of a folder it did not walk;
-// - a copied film whose original left its folder still plays, so is not;
+// - a copied film whose original left its folder is, and a Take out leaves its
+//   copy on disk: it may be the only one;
 // - a sheet run over the folders lists too;
 // - a cancelled run lists nothing, and a skipped film stays held and is
 //   listed again by the next scan, unless its file came back.
@@ -29,7 +30,7 @@ import {
   renameSync,
   rmSync,
 } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { createImporter, type Importer } from './createImporter';
@@ -303,13 +304,20 @@ describe('createImporter: the Missing check over a copied film', () => {
     expect(existsSync(copy)).toBe(true);
   });
 
-  it('takes a copied film out of the library on Take out, its copy with it', async () => {
+  it('takes a copied film out of the library on Take out, its art and tracks gone and its copy left', async () => {
     const { box, id, run, copy } = await copiedDieHardListed();
+    const poster = join(dirname(copy), 'poster.jpg');
+    const track = join(dirname(copy), 'Die.Hard.1988.1080p.en.srt');
+    for (const file of [poster, track]) {
+      copyFileSync(copy, file);
+    }
 
     expect(box.importer.takeOutMissing(missingOf(run)[0].id)).toBe(true);
 
     expect(box.storage.getMovie(id)).toBeNull();
-    expect(existsSync(copy)).toBe(false);
+    expect(existsSync(copy)).toBe(true);
+    expect(existsSync(poster)).toBe(false);
+    expect(existsSync(track)).toBe(false);
   });
 });
 

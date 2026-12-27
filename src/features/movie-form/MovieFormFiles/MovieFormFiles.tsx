@@ -1,9 +1,10 @@
-import { FileField, SubtitleRow } from '@/components';
+import { FileField, SubtitleRow, VideoRefusal } from '@/components';
 import { FilePicker, ImageIcon, VideoIcon } from '@/primitives';
 import {
   LANGUAGE_POOL,
   type MovieFormFile,
   type MovieFormSubtitle,
+  type MovieFormVideo,
 } from '@/types';
 
 import {
@@ -33,18 +34,25 @@ const SUBTITLE_ADD = 'Add subtitle file';
 
 export interface MovieFormFilesProps {
   /** What is in the video slot, or `null` while it is empty. */
-  video: MovieFormFile | null;
+  video: MovieFormVideo | null;
+  /**
+   * Whether a video can be picked: in a browser, which reads no path, the slot
+   * shows what it holds with no picker and no ✕.
+   */
+  videoPicks: boolean;
   /** Reports the film that was picked — the `File` itself. */
   onPickVideo: (file: File) => void;
   /** Reports that the slot's ✕ was pressed. */
   onRemoveVideo: () => void;
+  /** The last video picked lies in no linked folder: draws the refusal. */
+  videoRefused: boolean;
   /**
    * A film Resolve's **Found files**' videos, one slot each in name order: two
    * or more draw the **Found-file choice** in place of the video slot.
    */
-  foundVideos?: MovieFormFile[];
+  foundVideos?: MovieFormVideo[];
   /** Reports the found video chosen. */
-  onChooseVideo?: (video: MovieFormFile) => void;
+  onChooseVideo?: (video: MovieFormVideo) => void;
   /** What is in the poster slot, or `null` while it is empty. */
   poster: MovieFormFile | null;
   /** Reports the artwork that was picked — the `File` itself. */
@@ -92,8 +100,10 @@ export interface MovieFormFilesProps {
  */
 export function MovieFormFiles({
   video,
+  videoPicks,
   onPickVideo,
   onRemoveVideo,
+  videoRefused,
   foundVideos = [],
   onChooseVideo,
   poster,
@@ -115,7 +125,7 @@ export function MovieFormFiles({
           videos={foundVideos}
           video={video}
           onChoose={(found) => onChooseVideo?.(found)}
-          onPick={onPickVideo}
+          onPick={videoPicks ? onPickVideo : undefined}
         />
       ) : (
         <FileField
@@ -124,10 +134,11 @@ export function MovieFormFiles({
           filename={video?.filename}
           accept={VIDEO_ACCEPT}
           icon={<VideoIcon size={16} />}
-          onPick={onPickVideo}
-          onRemove={onRemoveVideo}
+          onPick={videoPicks ? onPickVideo : undefined}
+          onRemove={videoPicks ? onRemoveVideo : undefined}
         />
       )}
+      {videoRefused && <VideoRefusal />}
       <FileField
         label={POSTER_LABEL}
         chooseLabel={POSTER_CHOOSE}

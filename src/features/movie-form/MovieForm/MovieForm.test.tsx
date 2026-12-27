@@ -4276,14 +4276,14 @@ describe('MovieForm — a series saved with its episodes', () => {
           number: 1,
           title: 'Pilot',
           subtitleLanguages: [],
-          videoPath: linkedPathOf(SEASON[0]),
+          videoPath: linkedPathOf(SEASON[1]),
         },
         {
           season: 1,
           number: 3,
           title: 'The Night Market',
           subtitleLanguages: [],
-          videoPath: linkedPathOf(SEASON[1]),
+          videoPath: linkedPathOf(SEASON[0]),
         },
       ]);
       expect(
@@ -4446,7 +4446,7 @@ describe('MovieForm — a series saved with its episodes', () => {
       expect(drawnRows()).toHaveLength(3);
     });
 
-    it('sends each row’s tracks after its video, their languages in its JSON', async () => {
+    it('sends each row’s tracks after its field, their languages in its JSON', async () => {
       await renderSeries();
       await pickEpisodes([SEASON[1], SEASON[2]]);
       await attachTo(0, 'S01E01.en.srt');
@@ -4464,11 +4464,9 @@ describe('MovieForm — a series saved with its episodes', () => {
         );
       expect(parts).toEqual([
         'episode',
-        'episodeVideo:Harbor.and.Vine.S01E01.Pilot.mkv',
         'episodeSubtitle:S01E01.en.srt',
         'episodeSubtitle:S01E01.pt.srt',
         'episode',
-        'episodeVideo:Harbor.and.Vine.S01E02.Low.Tide.mkv',
       ]);
       expect(
         body

@@ -5,17 +5,17 @@ import { ThemeProvider } from 'styled-components';
 
 import { FoundFileChoice } from './FoundFileChoice';
 import { theme } from '@/styles/theme';
-import type { MovieFormFile } from '@/types';
+import type { MovieFormVideo } from '@/types';
 
 /**
  * 38 — Title editing, Slice 7 (issue #310): the **Found-file choice**. A film
  * Resolve whose folder holds two or more videos draws them as a radio group
  * named _Video_: each video by its file name, the one in the slot checked, and
  * the picker kept beside them for a file from somewhere else. Moved here from
- * `MovieFormFiles`' suite when the choice took its own folder (issue #311).
+ * `MovieFormVideos`' suite when the choice took its own folder (issue #311).
  */
 const FOLDER = 'E:\\Movies\\Paper Moons (2014)';
-const FOUND: MovieFormFile[] = [
+const FOUND: MovieFormVideo[] = [
   'paper.moons.2014.1080p.mkv',
   'paper.moons.2014.extras.mkv',
 ].map((filename) => ({
@@ -24,11 +24,14 @@ const FOUND: MovieFormFile[] = [
   filename,
 }));
 
-/** A film off the maintainer's own disk, as the browser hands it over. */
+/** A film off the maintainer's own disk, as the file dialog hands it over. */
 const LANTERN = new File(['video bytes'], 'lantern.mp4', { type: 'video/mp4' });
 
-function renderChoice(video: MovieFormFile | null = FOUND[0]) {
-  const onChoose = vi.fn<(video: MovieFormFile) => void>();
+function renderChoice(
+  video: MovieFormVideo | null = FOUND[0],
+  videoPicks = true
+) {
+  const onChoose = vi.fn<(video: MovieFormVideo) => void>();
   const onPick = vi.fn<(file: File) => void>();
   render(
     <ThemeProvider theme={theme}>
@@ -36,7 +39,7 @@ function renderChoice(video: MovieFormFile | null = FOUND[0]) {
         videos={FOUND}
         video={video}
         onChoose={onChoose}
-        onPick={onPick}
+        onPick={videoPicks ? onPick : undefined}
       />
     </ThemeProvider>
   );
@@ -96,8 +99,19 @@ describe('FoundFileChoice', () => {
     expect(onPick).toHaveBeenCalledWith(LANTERN);
   });
 
+  it('draws no picker when it is handed no onPick, as in a browser', () => {
+    renderChoice(FOUND[0], false);
+
+    expect(screen.getAllByRole('radio')).toHaveLength(2);
+    expect(screen.queryByLabelText(/choose video file/i)).toBeNull();
+  });
+
   it('draws a picked film as the group’s last row, chosen', () => {
-    renderChoice({ kind: 'picked', file: LANTERN, filename: 'lantern.mp4' });
+    renderChoice({
+      kind: 'found',
+      path: 'E:\\Movies\\lantern.mp4',
+      filename: 'lantern.mp4',
+    });
 
     const radios = screen.getAllByRole('radio');
     expect(radios.at(-1)?.textContent?.trim()).toBe('lantern.mp4');
