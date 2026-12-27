@@ -68,7 +68,7 @@ describe('SeriesEditMenu — the menu', () => {
     expect(screen.queryByRole('menuitem')).toBeNull();
   });
 
-  it('holds Edit details, Fetch from TMDB, then the Danger row, Delete series in the danger ink', () => {
+  it('holds Edit details, Fetch details, then the Danger row, Delete series in the danger ink', () => {
     renderMenu();
 
     openMenu();
@@ -82,7 +82,7 @@ describe('SeriesEditMenu — the menu', () => {
           .replace('✎', '')
           .trim()
       )
-    ).toEqual(['Edit details', 'Fetch from TMDB', 'Delete series']);
+    ).toEqual(['Edit details', 'Fetch details', 'Delete series']);
     const remove = screen.getByRole('menuitem', { name: 'Delete series' });
     expect(remove.textContent).toContain('🗑');
     expect(getComputedStyle(remove).color).toBe('rgb(201, 122, 106)');
@@ -180,21 +180,21 @@ describe('SeriesEditMenu — the Delete dialog', () => {
 /**
  * 38 — Title editing, Slice 2: "fetch a series from TMDB" (issue #305).
  *
- * The menu's second item, _⟳ Fetch from TMDB_, above the **Danger row** as on
+ * The menu's second item, _⟳ Fetch details_, above the **Danger row** as on
  * the movie page, pushing `/enrich?series=<id>` — a single-title **Sync** over
  * this series alone, which returns to it.
  */
-describe('SeriesEditMenu — Fetch from TMDB', () => {
+describe('SeriesEditMenu — Fetch details', () => {
   const selectFetch = () =>
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Fetch from TMDB' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Fetch details' }));
 
-  it('draws Fetch from TMDB before the Danger row, out of the danger ink', () => {
+  it('draws Fetch details before the Danger row, out of the danger ink', () => {
     renderMenu();
 
     openMenu();
 
     const fetchFromTmdb = screen.getByRole('menuitem', {
-      name: 'Fetch from TMDB',
+      name: 'Fetch details',
     });
     const remove = screen.getByRole('menuitem', { name: 'Delete series' });
     expect(comesBefore(fetchFromTmdb, remove)).toBe(true);

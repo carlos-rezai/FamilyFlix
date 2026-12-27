@@ -125,14 +125,11 @@ async function readSummary(baseUrl: string): Promise<EnrichmentSummary> {
 }
 
 describe('GET /api/enrichment — the summary', () => {
-  it('answers an empty library with zeros, not an error', async () => {
+  // 94, Library sync, Phase 17 (issue #929): no counts and no dates.
+  it('answers the key, the connection and the folders, and nothing else', async () => {
     const { baseUrl } = await freshApi();
 
     expect(await readSummary(baseUrl)).toEqual({
-      total: 0,
-      complete: 0,
-      gaps: 0,
-      lastSyncedAt: null,
       keySet: false,
       online: true,
       libraryFolders: [],

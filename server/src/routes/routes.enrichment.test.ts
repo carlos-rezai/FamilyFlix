@@ -404,15 +404,18 @@ describe('POST /api/enrichment — the whole library', () => {
   });
 
   it('answers 409 to a second start while one runs', async () => {
-    const { baseUrl, tmdbFetch } = await freshApi();
+    const { baseUrl, movieId, tmdbFetch } = await freshApi();
     const release = holdNextSearch(tmdbFetch);
 
-    const first = await startLibrarySync(baseUrl, 'all');
-    const second = await startLibrarySync(baseUrl, 'missing');
+    const first = await startSync(baseUrl, movieId);
+    const second = await startSync(baseUrl, movieId);
     release();
 
     expect(first.status).toBe(201);
     expect(second.status).toBe(409);
+    expect(await second.json()).toEqual({
+      error: 'Details are already being fetched',
+    });
   });
 });
 

@@ -92,19 +92,19 @@ describe('EditMenu', () => {
 /**
  * 23 — Enrichment, Phase 2: "the tracer — Just this movie" (issue #204).
  *
- * The menu's third way into a **Sync**: _⟳ Fetch from TMDB_, between _Edit
+ * The menu's third way into a **Sync**: _⟳ Fetch details_, between _Edit
  * details_ and the **Danger row** (`page.MoviePage.dc.html`), pushing
  * `/enrich?movie=<id>` — the single-title run, which returns to this movie.
  */
-describe('EditMenu — Fetch from TMDB', () => {
-  it('draws Fetch from TMDB between Edit details and the danger row', () => {
+describe('EditMenu — Fetch details', () => {
+  it('draws Fetch details between Edit details and the danger row', () => {
     renderEditMenu();
 
     openMenu();
 
     const edit = screen.getByRole('menuitem', { name: 'Edit details' });
     const fetchFromTmdb = screen.getByRole('menuitem', {
-      name: 'Fetch from TMDB',
+      name: 'Fetch details',
     });
     const remove = screen.getByRole('menuitem', { name: 'Delete movie' });
     expect(comesBefore(edit, fetchFromTmdb)).toBe(true);
@@ -121,7 +121,7 @@ describe('EditMenu — Fetch from TMDB', () => {
     renderEditMenu('northwind-1994');
 
     openMenu();
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Fetch from TMDB' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Fetch details' }));
 
     expect(screen.getByTestId('destination').textContent).toBe(
       '/enrich?movie=northwind-1994'
@@ -132,7 +132,7 @@ describe('EditMenu — Fetch from TMDB', () => {
     renderEditMenu('m 2/y&scope=all');
 
     openMenu();
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Fetch from TMDB' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Fetch details' }));
 
     const destination = screen.getByTestId('destination').textContent ?? '';
     const query = new URLSearchParams(destination.split('?')[1] ?? '');

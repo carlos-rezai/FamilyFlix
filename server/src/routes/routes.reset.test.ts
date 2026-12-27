@@ -65,7 +65,8 @@ import { createLayoutFill } from '../import-export/createLayoutFill/createLayout
 
 const IMPORT_RUNNING =
   'An import is running. Stop it before erasing everything.';
-const SYNC_RUNNING = 'A sync is running. Stop it before erasing everything.';
+const DETAILS_RUNNING =
+  'Details are being fetched. Stop it before erasing everything.';
 const ERASE_FAILED = 'Could not erase the library';
 
 // --- per-test resource tracking ------------------------------------------------
@@ -401,7 +402,9 @@ describe('POST /api/reset — a running import', () => {
   });
 });
 
-describe('POST /api/reset — a running Sync', () => {
+// 94, Library sync, Phase 17 (issue #929): a **Fetch details** has its own
+// refusal; a sync's is `routes.sync.test`'s.
+describe('POST /api/reset: a running Fetch details', () => {
   it('answers 409 with the sentence and erases nothing', async () => {
     const api = await filledApi();
     const held = api.tmdb.hold('searchMovie');
@@ -412,7 +415,7 @@ describe('POST /api/reset — a running Sync', () => {
       const response = await postReset(api.baseUrl);
 
       expect(response.status).toBe(409);
-      expect(await response.json()).toEqual({ error: SYNC_RUNNING });
+      expect(await response.json()).toEqual({ error: DETAILS_RUNNING });
       await expectNothingErased(api);
     } finally {
       held.release();

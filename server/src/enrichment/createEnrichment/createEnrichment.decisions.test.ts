@@ -236,7 +236,7 @@ describe('createEnrichment: a missing Decision', () => {
     );
   });
 
-  it('is counted in the sync-complete line', async () => {
+  it('is counted in the log’s last line', async () => {
     const { enrichment, addFilm } = world();
     await addFilm('Sundial', null);
     await addFilm('Harbor Lights', 1963);
@@ -245,7 +245,7 @@ describe('createEnrichment: a missing Decision', () => {
     const run = await syncEverything(enrichment);
 
     expect(run.log.map((line) => line.text)).toContain(
-      '✓ Sync complete: 1 enriched, 2 need a decision.'
+      '✓ Details fetched: 1 enriched, 2 need a decision.'
     );
   });
 });

@@ -1690,3 +1690,62 @@ describe('createSync: an Import from spreadsheet', () => {
     ]);
   });
 });
+
+// Phase 17 (issue #929): a **Fetch details** beside a sync that is asking TMDB
+// itself, and beside a review that waits.
+describe('createSync: a Fetch details started beside it', () => {
+  const detailsOf = (id: string) => ({
+    scope: 'picked' as const,
+    movieIds: [id],
+    seriesIds: [],
+    fields: [...ENRICH_FIELDS],
+  });
+
+  it('is started and stopped while the sync fetches its own, which goes on', async () => {
+    const box = sandbox(undefined, FILMS);
+    const folder = listFilms(box);
+    await syncOnce(box.sync);
+    box.storage.setTmdbKey(TMDB_KEY);
+    putNorthwind(folder.path);
+    const ours = box.tmdb.hold('searchMovie');
+    await started(box.sync);
+    await ours.reached;
+    const before = box.sync.current();
+    const client = fakeTmdb(FILMS);
+    const theirs = client.hold('searchMovie');
+    const details = box.detailsOver(client);
+
+    const outcome = await details.start(
+      detailsOf(filmNamed(box.storage, 'Amelie').id)
+    );
+    await theirs.reached;
+    expect(outcome).toMatchObject({ kind: 'started' });
+    details.cancel();
+    theirs.release();
+
+    expect(before).toMatchObject({ phase: 'second' });
+    expect(box.sync.current()).toEqual(before);
+    ours.release();
+    const seen = await untilFinished(box.sync);
+    expect(seen[seen.length - 1]).toMatchObject({ added: 1, raised: 0 });
+    expect(filmNamed(box.storage, 'Northwind').tmdbId).toBe(700);
+  });
+
+  it('leaves a waiting review as it was, each keeping its own question', async () => {
+    const { box, run, problem } = await severalNorthwinds();
+    const film = filmNamed(box.storage, 'Northwind');
+    const details = box.detailsOver(fakeTmdb(TWO_NORTHWINDS));
+
+    await details.start(detailsOf(film.id));
+    const asked = await reviewed(details);
+
+    expect(asked.decisions).toHaveLength(1);
+    expect(box.sync.current()).toEqual(run);
+    expect(box.sync.last()).toEqual(run);
+    expect(await box.sync.pickMatch(problem.id, 702)).toEqual({
+      kind: 'picked',
+    });
+    expect(filmNamed(box.storage, 'Northwind').tmdbId).toBe(702);
+    expect(details.current()).toEqual(asked);
+  });
+});
