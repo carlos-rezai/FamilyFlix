@@ -49,6 +49,22 @@ export async function fetchHomePayload(
   return (await response.json()) as HomePayload;
 }
 
+/** Where the library's titles are counted, films and series together. */
+const TITLE_COUNT_ENDPOINT = '/api/titles/count';
+
+/**
+ * How many titles the library holds, of both kinds. Rejects if the route
+ * answers with anything but a 2xx.
+ */
+export async function fetchTitleCount(): Promise<number> {
+  const response = await fetch(TITLE_COUNT_ENDPOINT);
+  if (!response.ok) {
+    throw new Error(`GET ${TITLE_COUNT_ENDPOINT} failed: ${response.status}`);
+  }
+  const { count } = (await response.json()) as { count: number };
+  return count;
+}
+
 /**
  * The genre endpoint narrowed by a query. The parameters are the settled
  * query's own — written by the same util the app URL is written by, so the

@@ -116,6 +116,8 @@ interface LinkedEpisodeRow {
 export interface Titles {
   /** Every title's raw facts, films and series apart, each A–Z by title. */
   libraryTitles(): StoredLibraryTitles;
+  /** How many titles are held, films and series together. */
+  titleCount(): number;
   /**
    * **Clear details** on a film, in one transaction: its match, every field a
    * Sync writes but the runtime, its genres and its art emptied. Answers the
@@ -319,5 +321,12 @@ export function createTitles(db: SqliteDatabase): Titles {
     ]);
   });
 
-  return { libraryTitles, clearMovieDetails, clearSeriesDetails };
+  const countTitles = db
+    .prepare(
+      'SELECT (SELECT COUNT(*) FROM movies) + (SELECT COUNT(*) FROM series)'
+    )
+    .pluck();
+  const titleCount = (): number => countTitles.get() as number;
+
+  return { libraryTitles, titleCount, clearMovieDetails, clearSeriesDetails };
 }

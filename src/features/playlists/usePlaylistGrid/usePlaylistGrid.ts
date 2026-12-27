@@ -9,6 +9,7 @@ import {
 } from '@/hooks/useBrowseLoad/useBrowseLoad';
 import { useMarkUndo } from '@/hooks/useMarkUndo/useMarkUndo';
 import { useRemoveFocus } from '@/hooks/useRemoveFocus/useRemoveFocus';
+import { useShelves } from '@/features/library/useShelves/useShelves';
 import type { Playlist, PlaylistSummary } from '@/types';
 import { deletePlaylist, fetchPlaylists, restorePlaylist } from '../api/api';
 import { deletedPlaylistOf } from '../deletedPlaylistState/deletedPlaylistState';
@@ -17,6 +18,8 @@ import { useDeletePlaylist } from '../useDeletePlaylist/useDeletePlaylist';
 
 export interface UsePlaylistGridResult {
   status: BrowseLoadStatus;
+  /** With none made, nothing searched and no title held: the **Empty home**. */
+  emptyHome: boolean;
   /** The playlists whose name the search finds, in the order made. */
   shown: PlaylistSummary[];
   /** How many there are, whatever the search. */
@@ -41,6 +44,9 @@ export interface UsePlaylistGridResult {
  * the standing one off. The list is then read again, so that a read already out
  * can't land over it.
  *
+ * With no playlist and nothing searched, `useShelves` tells the tab's own face
+ * from the **Empty home**.
+ *
  * A delete made on the **Playlist page** arrives in the location state: its
  * notice is raised here, and the state cleared, so a reload raises none.
  */
@@ -49,6 +55,12 @@ export function usePlaylistGrid(search: string): UsePlaylistGridResult {
     fetchPlaylists,
     'playlists'
   );
+  const bare = data?.length === 0 && search === '';
+  const shelves = useShelves(bare ? data : null, retry);
+  const [hadCards, setHadCards] = useState(false);
+  if (!hadCards && data !== null && data.length > 0) {
+    setHadCards(true);
+  }
   const [editing, setEditing] = useState(false);
   const startEdit = useMarkUndo('playlists');
   const navigate = useNavigate();
@@ -119,7 +131,10 @@ export function usePlaylistGrid(search: string): UsePlaylistGridResult {
   const { start, modal } = useDeletePlaylist((id) => void remove(id));
 
   return {
-    status,
+    // Nothing until the count answers, but for a tab whose last card has just
+    // gone: it stays up, and _New playlist_ holds the focus.
+    status: bare && shelves === 'asking' && !hadCards ? 'loading' : status,
+    emptyHome: bare && shelves === 'none',
     shown,
     count: data?.length ?? 0,
     retry,

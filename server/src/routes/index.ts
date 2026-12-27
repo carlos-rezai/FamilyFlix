@@ -2793,6 +2793,12 @@ export function createApiRouter(
     res.json(await importer.readFilmFolder(video));
   });
 
+  // How many titles there are, of both kinds: what tells the **Empty home**
+  // from an empty tab.
+  router.get('/titles/count', (_req: Request, res: Response) => {
+    res.json({ count: storage.titleCount() });
+  });
+
   // The **Playlists**, in the order made.
   router.get('/playlists', (_req: Request, res: Response) => {
     res.json(storage.listPlaylists());

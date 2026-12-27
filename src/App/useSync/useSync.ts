@@ -58,3 +58,13 @@ export function useReadSyncAgain(): SyncState['readAgain'] {
     return readAgain();
   }, [readAgain]);
 }
+
+/**
+ * How many titles the **Current sync** has added so far, `0` with none, for
+ * the home's **Empty home**, which reads the library again as they come in.
+ * Outside a provider there is no sync to add any: the library's bodies are
+ * otherwise drawn with none.
+ */
+export function useSyncAdded(): number {
+  return useContext(SyncContext)?.current?.added ?? 0;
+}

@@ -6,6 +6,7 @@ import { otherRowTitle } from '../../otherRowTitle/otherRowTitle';
 import { ContinueRow } from '../ContinueRow/ContinueRow';
 import { FavoritesRow } from '../FavoritesRow/FavoritesRow';
 import { GenreRow } from '../GenreRow/GenreRow';
+import { EmptyShelves } from '../../EmptyShelves/EmptyShelves';
 import { RetryableFailure } from '../../RetryableFailure/RetryableFailure';
 import { shelvedFavorites } from '../shelvedFavorites/shelvedFavorites';
 import { useMovieRows } from '../useMovieRows/useMovieRows';
@@ -51,7 +52,8 @@ function LoadingRows() {
  * retryable failure, and the three ways of coming back with nothing.
  *
  * Those three are deliberately worded apart. "Your library is empty" is a shelf
- * with nothing on it; a search that matched nothing is a working library and a
+ * with no film on it, or the **Empty home** with no title of either kind,
+ * which `EmptyShelves` tells apart; a search that matched nothing is a working library and a
  * term that missed, so it says so plainly and quotes the term back — the only
  * way to spot a typo in it. A filter that matched nothing with the box empty
  * has no term worth quoting — a rating cut-off — and the
@@ -68,6 +70,7 @@ export function MovieRows() {
   const {
     status,
     query,
+    landed,
     rows,
     continueWatching,
     continuePlaylists,
@@ -153,13 +156,13 @@ export function MovieRows() {
     }
 
     return (
-      <>
+      <EmptyShelves landed={landed} reload={retry}>
         {continueRow}
         <LoadMessage
           title="Your library is empty"
           body="Add a movie to start filling your shelves."
         />
-      </>
+      </EmptyShelves>
     );
   }
 

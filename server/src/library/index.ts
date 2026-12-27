@@ -663,6 +663,8 @@ export interface LibraryStorage {
    * Source and Media folders as recorded, and its linked videos.
    */
   libraryTitles(): StoredLibraryTitles;
+  /** How many titles the library holds, films and series together. */
+  titleCount(): number;
   /**
    * **Clear details** on a film, one transaction — the **Stored paths** it
    * let go, or `null` for an id not held as a film.
@@ -951,6 +953,7 @@ export function createSqliteStorage(dbPath: string): LibraryStorage {
       touch([id]);
     },
     libraryTitles: titles.libraryTitles,
+    titleCount: titles.titleCount,
     clearMovieDetails: onTitle(titles.clearMovieDetails),
     clearSeriesDetails: onTitle(titles.clearSeriesDetails),
     // Not wrapped as a title's change: no playlist is in the Library sheet.

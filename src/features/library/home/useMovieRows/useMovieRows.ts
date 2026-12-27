@@ -93,6 +93,8 @@ export interface UseMovieRowsResult {
    * naming a filter the request ignored.
    */
   query: LibraryQuery;
+  /** The payload that answered `query`; `null` until its own load has landed. */
+  landed: HomePayload | null;
   /** The genre rows to render; empty unless `status` is `ready`. */
   rows: GenreRowModel[];
   /** The resume tiles to render above them; empty unless `status` is `ready`. */
@@ -140,7 +142,7 @@ export function useMovieRows(): UseMovieRowsResult {
 
   // The settled query string is what says which load this is: an unchanged
   // query is an unchanged string, and nothing else about a render can move it.
-  const { status, data, retry, toggleFavorite } = useRowsLoad(
+  const { status, data, fresh, retry, toggleFavorite } = useRowsLoad(
     () => fetchHomePayload(query),
     settled,
     withHeart,
@@ -168,6 +170,7 @@ export function useMovieRows(): UseMovieRowsResult {
   return {
     status,
     query,
+    landed: fresh ? data : null,
     rows,
     continueWatching: continueRow.cards,
     continuePlaylists,

@@ -15,6 +15,11 @@ export interface BrowseLoadResult<T> {
   /** What the most recent successful load returned; `null` until one has. */
   data: T | null;
   /**
+   * Whether `data` answers the `key` asked for now. While a newer key's load is
+   * out, the content of the one before it is still what `data` holds.
+   */
+  fresh: boolean;
+  /**
    * Edit what was loaded, for the edits a browse screen can make to its own
    * payload without asking for it again — a favorite heart above all. The next
    * load replaces whatever was written here, which is right: the server's answer
@@ -53,6 +58,7 @@ export function useBrowseLoad<T>(
 ): BrowseLoadResult<T> {
   const [status, setStatus] = useState<BrowseLoadStatus>('loading');
   const [data, setData] = useState<T | null>(null);
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
 
   // The fetcher is a fresh closure on every render, so it cannot be an effect
@@ -73,6 +79,7 @@ export function useBrowseLoad<T>(
           return;
         }
         setData(loaded);
+        setLoadedKey(key);
         setStatus('ready');
       })
       .catch(() => {
@@ -90,5 +97,5 @@ export function useBrowseLoad<T>(
 
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
 
-  return { status, data, setData, retry };
+  return { status, data, fresh: loadedKey === key, setData, retry };
 }

@@ -13,6 +13,7 @@ import { FavoritesRow } from '../../home/FavoritesRow/FavoritesRow';
 import { GenreRow } from '../../home/GenreRow/GenreRow';
 import { shelvedFavorites } from '../../home/shelvedFavorites/shelvedFavorites';
 import { otherRowTitle } from '../../otherRowTitle/otherRowTitle';
+import { EmptyShelves } from '../../EmptyShelves/EmptyShelves';
 import { RetryableFailure } from '../../RetryableFailure/RetryableFailure';
 import { LibraryGridHeading } from '../../LibraryGridHeading/LibraryGridHeading';
 import { useSeriesRows } from '../useSeriesRows/useSeriesRows';
@@ -26,12 +27,14 @@ import { useSeriesRows } from '../useSeriesRows/useSeriesRows';
  * `?tab=series`, the **Carried sort** beside the tab. Nothing is drawn until
  * the payload lands; a search or filter that keeps nothing is a no-results
  * face, the search named ahead of the filters, as `SeriesGrid` words them, and
- * an empty library is its _All series_ heading over `0 series · 0 episodes`.
+ * a library with no series is its _All series_ heading over `0 series · 0
+ * episodes`, or the **Empty home** with no title at all.
  */
 export function SeriesRows() {
   const {
     status,
     query,
+    landed,
     rows,
     continueWatching,
     continuePlaylists,
@@ -95,13 +98,15 @@ export function SeriesRows() {
       );
     }
     return (
-      <section>
-        {continueRow}
-        <LibraryGridHeading
-          title={allTitlesLabel('series')}
-          count="0 series · 0 episodes"
-        />
-      </section>
+      <EmptyShelves landed={landed} reload={retry}>
+        <section>
+          {continueRow}
+          <LibraryGridHeading
+            title={allTitlesLabel('series')}
+            count="0 series · 0 episodes"
+          />
+        </section>
+      </EmptyShelves>
     );
   }
 

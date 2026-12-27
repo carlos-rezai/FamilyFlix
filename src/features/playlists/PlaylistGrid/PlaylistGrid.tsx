@@ -7,6 +7,7 @@ import {
   PlaylistNameModal,
   RowEditButton,
 } from '@/components';
+import { EmptyHome } from '@/features/library/EmptyHome/EmptyHome';
 import { Button, PlusIcon } from '@/primitives';
 import { parseLibraryQuery, playlistPath, spellCount } from '@/utils';
 import { playlistCard } from '../playlistCard/playlistCard';
@@ -30,7 +31,8 @@ const NEW = 'New playlist';
 /**
  * The Playlists tab's body (`feat.PlaylistGrid`): _Playlists_ and _New
  * playlist_ over the count and the **Playlist cards**, in the order made; with
- * none made, what a playlist is and a second _New playlist_. The URL's search
+ * none made, what a playlist is and a second _New playlist_, or the **Empty
+ * home** while the library holds no title. The URL's search
  * narrows the cards by name, here over the one read, and leaves the count at
  * every playlist; one that finds none says so. A card opens its **Playlist
  * page**, and so does a playlist once made. _Edit_, drawn with cards only, puts
@@ -42,6 +44,7 @@ export function PlaylistGrid() {
   const { search = '' } = parseLibraryQuery(searchParams);
   const {
     status,
+    emptyHome,
     shown,
     count,
     retry,
@@ -67,6 +70,9 @@ export function PlaylistGrid() {
   }
   if (status === 'loading') {
     return null;
+  }
+  if (emptyHome) {
+    return <EmptyHome />;
   }
 
   return (

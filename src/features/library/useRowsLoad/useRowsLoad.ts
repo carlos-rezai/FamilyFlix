@@ -13,6 +13,8 @@ export interface RowsLoadResult<T> {
   status: BrowseLoadStatus;
   /** The held payload, every save in flight laid over it; `null` until one lands. */
   data: T | null;
+  /** Whether `data` answers the key asked for now. */
+  fresh: boolean;
   /** Re-run the load after a failure. */
   retry: () => void;
   /** Save one title's favorite flag, showing the new value immediately. */
@@ -59,7 +61,7 @@ export function useRowsLoad<T>(
   const inFlight = useRef(0);
   const reloadWanted = useRef(false);
 
-  const { status, data, setData, retry } = useBrowseLoad(
+  const { status, data, fresh, setData, retry } = useBrowseLoad(
     () =>
       load().then((payload) =>
         [...pending.current].reduce(
@@ -115,5 +117,5 @@ export function useRowsLoad<T>(
 
   const toggleFavorite = useOptimisticSave(applyFavorite, saveAndSettle);
 
-  return { status, data, retry, toggleFavorite };
+  return { status, data, fresh, retry, toggleFavorite };
 }

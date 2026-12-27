@@ -7,6 +7,7 @@ import { fetchMovieGrid } from '@/api/fetchMovieGrid/fetchMovieGrid';
 import { saveFavorite } from '@/api/saveFavorite/saveFavorite';
 import { useCardPreferences } from '@/App/useCardPreferences/useCardPreferences';
 import { LibraryGrid } from '../../LibraryGrid/LibraryGrid';
+import { EmptyShelves } from '../../EmptyShelves/EmptyShelves';
 import { RetryableFailure } from '../../RetryableFailure/RetryableFailure';
 import { SkeletonGrid } from '../../SkeletonGrid/SkeletonGrid';
 import { useBrowseLoad } from '@/hooks/useBrowseLoad/useBrowseLoad';
@@ -39,13 +40,14 @@ function movieCountLabel(count: number): string {
  * row, and its reload, are {@link useMovieContinueRow}'s, or
  * {@link usePlaylistContinueCards}' for a playlist's card. A skeleton grid
  * holds the place until the payload lands; a search or filter that keeps
- * nothing is a no-results face, and an empty library is worded as one, as
- * `MovieRows` has it.
+ * nothing is a no-results face, and a library with no film is worded as an
+ * empty one, as `MovieRows` has it, or is the **Empty home** with no title at
+ * all.
  */
 export function MovieGrid() {
   const navigate = useNavigate();
   const { settled, query } = useSettledLibraryQuery();
-  const { status, data, setData, retry } = useBrowseLoad(
+  const { status, data, fresh, setData, retry } = useBrowseLoad(
     () => fetchMovieGrid(query),
     settled
   );
@@ -129,13 +131,15 @@ export function MovieGrid() {
 
   if (data.movies.length === 0) {
     return (
-      <section>
-        {row}
-        <LoadMessage
-          title="Your library is empty"
-          body="Add a movie to start filling your shelves."
-        />
-      </section>
+      <EmptyShelves landed={fresh ? data : null} reload={retry}>
+        <section>
+          {row}
+          <LoadMessage
+            title="Your library is empty"
+            body="Add a movie to start filling your shelves."
+          />
+        </section>
+      </EmptyShelves>
     );
   }
 

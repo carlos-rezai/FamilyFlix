@@ -77,6 +77,8 @@ export interface UseSeriesRowsResult {
   status: SeriesRowsStatus;
   /** The settled query these rows were loaded for. */
   query: LibraryQuery;
+  /** The payload that answered `query`; `null` until its own load has landed. */
+  landed: SeriesRowsPayload | null;
   /** The genre rows, busiest first; empty unless `status` is `ready`. */
   rows: GenreRowModel[];
   /** The **Episode continue cards** above them. */
@@ -109,7 +111,7 @@ export interface UseSeriesRowsResult {
 export function useSeriesRows(): UseSeriesRowsResult {
   const { settled, query } = useSettledLibraryQuery();
 
-  const { status, data, retry, toggleFavorite } = useRowsLoad(
+  const { status, data, fresh, retry, toggleFavorite } = useRowsLoad(
     () => fetchSeriesRows(query),
     settled,
     withHeart,
@@ -138,6 +140,7 @@ export function useSeriesRows(): UseSeriesRowsResult {
   return {
     status,
     query,
+    landed: fresh ? data : null,
     ...sections,
     continueWatching: continueRow.cards,
     continuePlaylists,

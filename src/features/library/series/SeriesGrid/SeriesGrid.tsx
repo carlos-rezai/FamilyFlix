@@ -7,6 +7,7 @@ import { allTitlesLabel, episodePlayPath, seriesPath } from '@/utils';
 import { fetchSeriesHome } from '@/api/fetchSeriesHome/fetchSeriesHome';
 import { saveSeriesFavorite } from '@/api/saveSeriesFavorite/saveSeriesFavorite';
 import { LibraryGrid } from '../../LibraryGrid/LibraryGrid';
+import { EmptyShelves } from '../../EmptyShelves/EmptyShelves';
 import { RetryableFailure } from '../../RetryableFailure/RetryableFailure';
 import { ContinueRow } from '../../home/ContinueRow/ContinueRow';
 import { FavoritesRow } from '../../home/FavoritesRow/FavoritesRow';
@@ -37,8 +38,9 @@ function seriesCountLabel({ series, episodeCount }: SeriesHomePayload): string {
  * is part-watched; the **Favorites row**, the hearted series of what the grid
  * shows, in its order, capped at 15 (log 22 Q9 and Q28, amended); then
  * _All series_, the count line and the uncapped **Library grid** of Poster
- * cards over `GET /api/series`, genre-less series included. An empty library
- * is the heading and `0 series · 0 episodes`, and nothing else. It is one of
+ * cards over `GET /api/series`, genre-less series included. A library with
+ * no series is the heading and `0 series · 0 episodes`, and nothing else, or
+ * the **Empty home** with no title at all. It is one of
  * the library's four bodies, named kind then shape: `MovieRows`, `MovieGrid`,
  * `SeriesGrid` and `SeriesRows`.
  *
@@ -46,7 +48,7 @@ function seriesCountLabel({ series, episodeCount }: SeriesHomePayload): string {
  * does: the settled string is the load's key, so only a change to the query
  * reloads; a change of **Row view** alone writes nothing to it. A search or
  * filter that keeps nothing is a no-results face, the search named ahead of
- * the filters; a sort alone narrows nothing, so an empty library under it is
+ * the filters; a sort alone narrows nothing, so an empty tab under it is
  * still the empty tab. Nothing is drawn until the payload lands. A poster's
  * heart saves the series' favorite through `saveSeriesFavorite`, filled at
  * once and put back if the save is refused, and the shelf follows it, because
@@ -58,7 +60,7 @@ function seriesCountLabel({ series, episodeCount }: SeriesHomePayload): string {
 export function SeriesGrid() {
   const navigate = useNavigate();
   const { settled, query } = useSettledLibraryQuery();
-  const { status, data, setData, retry } = useBrowseLoad(
+  const { status, data, fresh, setData, retry } = useBrowseLoad(
     () => fetchSeriesHome(query),
     settled
   );
@@ -142,6 +144,24 @@ export function SeriesGrid() {
     );
   }
 
+  const heading = (
+    <LibraryGridHeading
+      title={allTitlesLabel('series')}
+      count={seriesCountLabel(data)}
+    />
+  );
+
+  if (data.series.length === 0) {
+    return (
+      <EmptyShelves landed={fresh ? data : null} reload={retry}>
+        <section>
+          {row}
+          {heading}
+        </section>
+      </EmptyShelves>
+    );
+  }
+
   return (
     <section>
       {row}
@@ -150,10 +170,7 @@ export function SeriesGrid() {
         onOpenMovie={(id) => navigate(seriesPath(id))}
         onToggleFavorite={toggleFavorite}
       />
-      <LibraryGridHeading
-        title={allTitlesLabel('series')}
-        count={seriesCountLabel(data)}
-      />
+      {heading}
       <LibraryGrid
         movies={cards}
         onOpenMovie={(id) => navigate(seriesPath(id))}
