@@ -35,6 +35,7 @@ import { createPlayback } from '../../playback/createPlayback/createPlayback';
 import { idleFrameFill } from '../../test-support/idleFrameFill/idleFrameFill';
 import { idleLayoutFill } from '../../test-support/idleLayoutFill/idleLayoutFill';
 import { fixedSlot } from '../../test-support/fixedSlot/fixedSlot';
+import { folderPathIn } from '../../test-support/folderPathIn/folderPathIn';
 import {
   closeTracked,
   track,
@@ -140,7 +141,7 @@ async function sandbox(): Promise<Sandbox> {
   const importer = createImporter({
     storage,
     media: createMedia(media, unfittedArt()),
-    playback: createPlayback(media, fixedSlot(null), () => null),
+    playback: createPlayback(media, fixedSlot(null), folderPathIn(storage)),
     librarySheet: writer,
     layoutFill: idleLayoutFill(),
     frameFill: idleFrameFill(),
@@ -193,7 +194,7 @@ describe('createImporter: a new Export’s folders copied over a re-linked inner
     copyTitleFoldersOver(box);
     const folder = box.storage.addLibraryFolder(box.movies);
 
-    await box.importer.scan([folder]);
+    await box.importer.scan([folder], false, 'link');
     await untilReview(box.importer);
 
     expect(filmsWithArt(box.storage)).toEqual(EVERY_FILM_WITH_ART);

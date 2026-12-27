@@ -7,7 +7,7 @@
 // The library is exported (`POST /api/export`), Factory reset
 // (`POST /api/reset`), the inner `Movies/` folder linked as a Library folder
 // (`POST /api/library-folders`) and the Export's sheet uploaded from its
-// `_meta/` folder (`POST /api/import`, Link). Every title is back, no
+// `_meta/` folder (`POST /api/sync`, Link). Every title is back, no
 // **Problem** is raised, and every poster is set: each path cell is found
 // under the run's **Sheet root**, the Export folder.
 //
@@ -21,6 +21,7 @@ import type { AddressInfo } from 'node:net';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { createSync } from '../sync/createSync/createSync';
 import { createApiRouter } from '.';
 import { createEnrichment } from '../enrichment/createEnrichment/createEnrichment';
 import { offlineTmdb } from '../test-support/offlineTmdb/offlineTmdb';
@@ -32,14 +33,15 @@ import type { ComponentSlot } from '../playback/componentSlot/componentSlot';
 import { createSqliteStorage, type LibraryStorage } from '../library';
 import { newMovie } from '../test-support/newMovie/newMovie';
 import { sandboxRoot } from '../test-support/sandboxRoot/sandboxRoot';
+import { folderPathIn } from '../test-support/folderPathIn/folderPathIn';
 import { idleLayoutFill } from '../test-support/idleLayoutFill/idleLayoutFill';
 import { idleFrameFill } from '../test-support/idleFrameFill/idleFrameFill';
 import { idleClipSweep } from '../test-support/idleClipSweep/idleClipSweep';
 import { idleRelocate } from '../test-support/idleRelocate/idleRelocate';
 import { idleLibrarySheet } from '../test-support/idleLibrarySheet/idleLibrarySheet';
-import { idleSync } from '../test-support/idleSync/idleSync';
+import { syncToEnd } from '../test-support/syncToEnd/syncToEnd';
 import { createLayoutFill } from '../import-export/createLayoutFill/createLayoutFill';
-import type { ImportRun } from '@/types';
+import type { CurrentSync } from '@/types';
 
 const NAME = 'familyflix-collection_17-11-2026';
 
@@ -89,7 +91,26 @@ function freshApi(): {
   mkdirSync(media);
 
   const mediaDomain = createMedia(media, unfittedArt());
-  const playback = createPlayback(media, emptySlot(), () => null);
+  const playback = createPlayback(media, emptySlot(), folderPathIn(storage));
+  const importer = createImporter({
+    storage,
+    media: mediaDomain,
+    playback,
+    librarySheet: idleLibrarySheet(),
+    layoutFill: idleLayoutFill(),
+    frameFill: idleFrameFill(),
+  });
+  const enrichment = createEnrichment({
+    storage,
+    client: offlineTmdb(),
+    media: mediaDomain,
+    playback,
+    layoutFill: createLayoutFill({
+      storage,
+      media: mediaDomain,
+      librarySheet: idleLibrarySheet(),
+    }),
+  });
   const app = express();
   app.use(express.json());
   app.use(
@@ -99,25 +120,8 @@ function freshApi(): {
       media,
       playback,
       mediaDomain,
-      createImporter({
-        storage,
-        media: mediaDomain,
-        playback,
-        librarySheet: idleLibrarySheet(),
-        layoutFill: idleLayoutFill(),
-        frameFill: idleFrameFill(),
-      }),
-      createEnrichment({
-        storage,
-        client: offlineTmdb(),
-        media: mediaDomain,
-        playback,
-        layoutFill: createLayoutFill({
-          storage,
-          media: mediaDomain,
-          librarySheet: idleLibrarySheet(),
-        }),
-      }),
+      importer,
+      enrichment,
       createLayoutFill({
         storage,
         media: mediaDomain,
@@ -126,7 +130,7 @@ function freshApi(): {
       idleFrameFill(),
       idleRelocate(),
       idleClipSweep(),
-      idleSync()
+      createSync({ storage, importer, enrichment })
     )
   );
 
@@ -185,30 +189,13 @@ const post = (baseUrl: string, path: string, body?: object) =>
     body: body === undefined ? undefined : JSON.stringify(body),
   });
 
-/** The snapshot once the run has reached review, or a failure if it never does. */
-async function untilReview(baseUrl: string): Promise<ImportRun> {
-  const deadline = Date.now() + 10_000;
-  for (;;) {
-    const response = await fetch(`${baseUrl}/api/import/current`);
-    const run =
-      response.status === 200 ? ((await response.json()) as ImportRun) : null;
-    if (run !== null && run.phase === 'review') {
-      return run;
-    }
-    if (Date.now() > deadline) {
-      throw new Error(`the run never reached review: ${JSON.stringify(run)}`);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-}
-
 /**
  * The maintainer's case up to review: export, Factory reset, link the inner
  * folder, upload the Export's sheet from its `_meta/` folder in Link.
  */
 async function exportedResetAndUploaded(): Promise<{
   storage: LibraryStorage;
-  run: ImportRun;
+  run: CurrentSync;
 }> {
   const { storage, baseUrl, dir, media } = freshApi();
   const movies = addLibrary(storage, dir, media);
@@ -231,19 +218,14 @@ async function exportedResetAndUploaded(): Promise<{
   expect(
     (await post(baseUrl, '/library-folders', { path: movies })).status
   ).toBe(201);
-  expect(
-    (
-      await post(baseUrl, '/import', {
-        sheetPath: join(destination, NAME, '_meta', 'familyflix-library.csv'),
-        mode: 'link',
-      })
-    ).status
-  ).toBe(201);
-
-  return { storage, run: await untilReview(baseUrl) };
+  const run = await syncToEnd(
+    baseUrl,
+    join(destination, NAME, '_meta', 'familyflix-library.csv')
+  );
+  return { storage, run };
 }
 
-describe('POST /api/import: an Export of a nested library, uploaded after a Factory reset', () => {
+describe('POST /api/sync: an Export of a nested library, uploaded after a Factory reset', () => {
   it('brings every title back with no Problem', async () => {
     const { storage, run } = await exportedResetAndUploaded();
 

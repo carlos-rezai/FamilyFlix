@@ -35,6 +35,7 @@ import { createMedia } from '../../media/createMedia/createMedia';
 import { unfittedArt } from '../../test-support/unfittedArt/unfittedArt';
 import { createPlayback } from '../../playback/createPlayback/createPlayback';
 import { fixedSlot } from '../../test-support/fixedSlot/fixedSlot';
+import { folderPathIn } from '../../test-support/folderPathIn/folderPathIn';
 import { FIXTURE_VIDEO } from '../../test-support/fixtureVideo/fixtureVideo';
 import {
   closeTracked,
@@ -80,7 +81,7 @@ function sandbox(entries: string[]): Sandbox {
   const importer = createImporter({
     storage,
     media: createMedia(media, unfittedArt()),
-    playback: createPlayback(media, fixedSlot(null), () => null),
+    playback: createPlayback(media, fixedSlot(null), folderPathIn(storage)),
     librarySheet: idleLibrarySheet(),
     layoutFill: idleLayoutFill(),
     frameFill: idleFrameFill(),
@@ -105,16 +106,9 @@ async function untilReview(importer: Importer): Promise<ImportRun> {
 
 /** One whole offline scan of the Library folder, left in review. */
 async function scanned(box: Sandbox): Promise<ImportRun> {
-  await box.importer.scan([box.folder], false);
+  await box.importer.scan([box.folder], false, 'link');
   return untilReview(box.importer);
 }
-
-const warnings = (run: ImportRun): string[] =>
-  run.log.filter((line) => line.kind === 'warning').map((line) => line.text);
-
-/** The run's Doubled place lines. */
-const doubledLines = (run: ImportRun): string[] =>
-  warnings(run).filter((text) => / holds \d+ /.test(text));
 
 /** Heat as the library holds it, read whole. */
 function heat(storage: LibraryStorage): Movie {
@@ -159,9 +153,6 @@ describe('createImporter.scan: one track per language', () => {
     const run = await scanned(box);
 
     expect(languages(heat(box.storage).subtitles)).toEqual(['Dutch']);
-    expect(doubledLines(run)).toEqual([
-      '⚠ Heat (1995) holds 2 Dutch tracks, Dutch.srt read',
-    ]);
     expect(run.problems).toEqual([]);
   });
 
@@ -178,9 +169,6 @@ describe('createImporter.scan: one track per language', () => {
 
     expect(languages(episode(box.storage, 1).subtitles)).toEqual(['Dutch']);
     expect(languages(episode(box.storage, 2).subtitles)).toEqual(['Dutch']);
-    expect(doubledLines(run)).toEqual([
-      '⚠ Tidewater (2018) S01E01 holds 2 Dutch tracks, Dutch.srt read',
-    ]);
     expect(run.problems).toEqual([]);
   });
 
@@ -193,15 +181,12 @@ describe('createImporter.scan: one track per language', () => {
       'Heat (1995)/Subtitles/fr.srt',
     ]);
 
-    const run = await scanned(box);
+    await scanned(box);
 
     expect(languages(heat(box.storage).subtitles)).toEqual([
       'Dutch',
       'English',
       'French',
-    ]);
-    expect(doubledLines(run)).toEqual([
-      '⚠ Heat (1995) holds 2 Dutch tracks, Dutch.srt read',
     ]);
   });
 });
@@ -235,15 +220,6 @@ describe('createImporter.scan: the merged Heat repro', () => {
       'Dutch',
       'English',
     ]);
-    expect(doubledLines(run).sort()).toEqual(
-      [
-        '⚠ Heat (1995) holds 2 posters, heat-1995-POSTER.png read',
-        '⚠ Heat (1995) holds 2 backdrops, backdrop.png read',
-        '⚠ Heat (1995) holds 2 Dutch tracks, Dutch.srt read',
-        '⚠ Tidewater (2018) Season 1 holds 2 posters, poster.png read',
-        '⚠ Tidewater (2018) S01E02 holds 2 Stills, S01E02.png read',
-      ].sort()
-    );
     expect(run.problems).toEqual([]);
   });
 });

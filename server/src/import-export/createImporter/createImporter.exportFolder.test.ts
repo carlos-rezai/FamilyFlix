@@ -26,6 +26,7 @@ import { createMedia } from '../../media/createMedia/createMedia';
 import { unfittedArt } from '../../test-support/unfittedArt/unfittedArt';
 import { createPlayback } from '../../playback/createPlayback/createPlayback';
 import { fixedSlot } from '../../test-support/fixedSlot/fixedSlot';
+import { folderPathIn } from '../../test-support/folderPathIn/folderPathIn';
 import {
   closeTracked,
   track,
@@ -79,7 +80,7 @@ function sandbox(): Sandbox {
   const importer = createImporter({
     storage,
     media: createMedia(media, unfittedArt()),
-    playback: createPlayback(media, fixedSlot(null), () => null),
+    playback: createPlayback(media, fixedSlot(null), folderPathIn(storage)),
     librarySheet: idleLibrarySheet(),
     layoutFill: idleLayoutFill(),
     frameFill: idleFrameFill(),
@@ -105,7 +106,7 @@ async function scanOnce(
   importer: Importer,
   folders: StoredLibraryFolder[]
 ): Promise<ImportRun> {
-  await importer.scan(folders);
+  await importer.scan(folders, false, 'link');
   const run = await untilReview(importer);
   await importer.cancel();
   return run;

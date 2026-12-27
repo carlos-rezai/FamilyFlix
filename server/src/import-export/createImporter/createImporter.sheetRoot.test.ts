@@ -24,6 +24,7 @@ import { idleFrameFill } from '../../test-support/idleFrameFill/idleFrameFill';
 import { idleLayoutFill } from '../../test-support/idleLayoutFill/idleLayoutFill';
 import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrarySheet';
 import { fixedSlot } from '../../test-support/fixedSlot/fixedSlot';
+import { folderPathIn } from '../../test-support/folderPathIn/folderPathIn';
 import {
   closeTracked,
   track,
@@ -70,7 +71,7 @@ function sandbox(): Sandbox {
   const importer = createImporter({
     storage,
     media: createMedia(media, unfittedArt()),
-    playback: createPlayback(media, fixedSlot(null), () => null),
+    playback: createPlayback(media, fixedSlot(null), folderPathIn(storage)),
     librarySheet: idleLibrarySheet(),
     layoutFill: idleLayoutFill(),
     frameFill: idleFrameFill(),
@@ -99,7 +100,7 @@ async function posterAfter(
   box: Sandbox,
   sheet: string
 ): Promise<string | null> {
-  await box.importer.start(sheet, false);
+  await box.importer.start(sheet, false, 'link');
   await untilReview(box.importer);
   const [heat] = box.storage.listMovies({ sort: 'a-z' });
   return heat?.posterPath ?? null;

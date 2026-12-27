@@ -24,6 +24,7 @@ import { createMedia } from '../../media/createMedia/createMedia';
 import { unfittedArt } from '../../test-support/unfittedArt/unfittedArt';
 import { createPlayback } from '../../playback/createPlayback/createPlayback';
 import { fixedSlot } from '../../test-support/fixedSlot/fixedSlot';
+import { folderPathIn } from '../../test-support/folderPathIn/folderPathIn';
 import { FIXTURE_VIDEO } from '../../test-support/fixtureVideo/fixtureVideo';
 import {
   closeTracked,
@@ -84,7 +85,7 @@ function sandbox(): Sandbox {
   const importer = createImporter({
     storage,
     media: createMedia(media, unfittedArt()),
-    playback: createPlayback(media, fixedSlot(null), () => null),
+    playback: createPlayback(media, fixedSlot(null), folderPathIn(storage)),
     librarySheet: writer,
     layoutFill: idleLayoutFill(),
     frameFill: idleFrameFill(),
@@ -111,7 +112,7 @@ describe('createImporter.scan: an NFD folder and an NFC row', () => {
   it('writes one Library sheet row, its Folder cell the disk’s own bytes', async () => {
     const box = sandbox();
 
-    await box.importer.scan([box.folder], false);
+    await box.importer.scan([box.folder], false, 'link');
     await untilReview(box.importer);
     await box.importer.cancel();
     await box.writer.flush();

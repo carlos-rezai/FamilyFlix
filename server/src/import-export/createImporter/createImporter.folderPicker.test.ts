@@ -25,6 +25,7 @@ import { createMedia } from '../../media/createMedia/createMedia';
 import { unfittedArt } from '../../test-support/unfittedArt/unfittedArt';
 import { createPlayback } from '../../playback/createPlayback/createPlayback';
 import { fixedSlot } from '../../test-support/fixedSlot/fixedSlot';
+import { folderPathIn } from '../../test-support/folderPathIn/folderPathIn';
 import { freshStorage } from '../../test-support/freshStorage/freshStorage';
 import { libraryFixture } from '../../test-support/libraryFixture/libraryFixture';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
@@ -53,7 +54,7 @@ function sandbox(): Sandbox {
   const importer = createImporter({
     storage,
     media: createMedia(media, unfittedArt()),
-    playback: createPlayback(media, fixedSlot(null), () => null),
+    playback: createPlayback(media, fixedSlot(null), folderPathIn(storage)),
     librarySheet: idleLibrarySheet(),
     layoutFill: idleLayoutFill(),
     frameFill: idleFrameFill(),
@@ -116,7 +117,7 @@ async function twoAnswers(secondVideos: string[] = ['Die Hard.mp4']) {
   mkdirSync(more);
   const second = folderUnder(more, 'Die Hard (1988)', secondVideos);
   box.storage.addLibraryFolder(more);
-  await box.importer.start(box.sheet);
+  await box.importer.start(box.sheet, false, 'link');
   const run = await untilReview(box.importer);
   return { ...box, second, run, problem: ambiguousOf(run) };
 }

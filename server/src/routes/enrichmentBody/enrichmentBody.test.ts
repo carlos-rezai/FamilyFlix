@@ -121,6 +121,17 @@ describe('startEnrichmentBody: each refusal keeps its sentence', () => {
   });
 });
 
+// 94, Library sync, Phase 13 (issue #925): _Just what was added_ is gone.
+describe('startEnrichmentBody: the retired added scope', () => {
+  it('is refused as any scope it doesn’t know, whatever its since', () => {
+    const since = '2026-10-28T09:00:00.000Z';
+
+    expect(startEnrichmentBody({ ...LIBRARY, scope: 'added', since })).toEqual(
+      startEnrichmentBody({ ...LIBRARY, scope: 'elsewhere' })
+    );
+  });
+});
+
 // 54, Scan new folders, Phase 5 (issue #496): _Just what was added_ names
 // its `since`, the moment the run that brought the titles in started; no
 // other scope names one. The `movieId` rule's shape.

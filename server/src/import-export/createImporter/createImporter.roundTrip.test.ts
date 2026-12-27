@@ -43,6 +43,7 @@ import { createPlayback } from '../../playback/createPlayback/createPlayback';
 import { idleFrameFill } from '../../test-support/idleFrameFill/idleFrameFill';
 import { idleLayoutFill } from '../../test-support/idleLayoutFill/idleLayoutFill';
 import { fixedSlot } from '../../test-support/fixedSlot/fixedSlot';
+import { folderPathIn } from '../../test-support/folderPathIn/folderPathIn';
 import {
   closeTracked,
   track,
@@ -117,7 +118,7 @@ function sandbox(): Sandbox {
   const importer = createImporter({
     storage,
     media: createMedia(media, unfittedArt()),
-    playback: createPlayback(media, fixedSlot(null), () => null),
+    playback: createPlayback(media, fixedSlot(null), folderPathIn(storage)),
     librarySheet: writer,
     layoutFill: idleLayoutFill(),
     frameFill: idleFrameFill(),
@@ -147,7 +148,7 @@ async function untilReview(importer: Importer): Promise<ImportRun> {
  */
 async function scanAndClose(box: Sandbox): Promise<void> {
   const folder: StoredLibraryFolder = box.storage.addLibraryFolder(box.root);
-  await box.importer.scan([folder], false);
+  await box.importer.scan([folder], false, 'link');
   await untilReview(box.importer);
   await box.importer.cancel();
   await box.writer.flush();

@@ -136,7 +136,7 @@ beforeEach(() => {
     if (url.includes('/api/show-folder')) {
       return answerRead();
     }
-    if (url.includes('/api/import/current/problems/')) {
+    if (url.includes('/api/sync/problems/')) {
       return Promise.resolve(okResponse(NIGHT_FERRY));
     }
     if (url.includes('/api/series/')) {
@@ -260,7 +260,7 @@ describe('MovieForm — the Import mode on a shell series add', () => {
       expect(choice()).not.toBeNull();
       add.unmount();
 
-      await renderAt('/add?kind=series&problem=p5');
+      await renderAt('/add?kind=series&problem=p5&review=sync');
 
       expect(screen.getByRole('textbox', { name: 'Title' })).toBeDefined();
       expect(choice()).toBeNull();

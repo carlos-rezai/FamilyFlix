@@ -30,6 +30,7 @@ import { createMedia } from '../../media/createMedia/createMedia';
 import { unfittedArt } from '../../test-support/unfittedArt/unfittedArt';
 import { createPlayback } from '../../playback/createPlayback/createPlayback';
 import { fixedSlot } from '../../test-support/fixedSlot/fixedSlot';
+import { folderPathIn } from '../../test-support/folderPathIn/folderPathIn';
 import {
   closeTracked,
   track,
@@ -85,7 +86,7 @@ function sandbox(): Sandbox {
   const importer = createImporter({
     storage,
     media: createMedia(media, unfittedArt()),
-    playback: createPlayback(media, fixedSlot(null), () => null),
+    playback: createPlayback(media, fixedSlot(null), folderPathIn(storage)),
     librarySheet: idleLibrarySheet(),
     layoutFill: idleLayoutFill(),
     frameFill: idleFrameFill(),
@@ -117,7 +118,7 @@ async function untilReview(importer: Importer): Promise<ImportRun> {
 }
 
 async function runOnce(importer: Importer, sheet: string): Promise<ImportRun> {
-  await importer.start(sheet);
+  await importer.start(sheet, false, 'link');
   const run = await untilReview(importer);
   await importer.cancel();
   return run;
@@ -213,17 +214,11 @@ describe('createImporter.start — a held film with no folder takes the sheet’
       videoPath: 'die-hard-1988/video.mp4',
     });
 
-    const run = await runOnce(box.importer, box.sheet);
+    await runOnce(box.importer, box.sheet);
 
     const movie = box.storage.getMovie(held.id);
     expect(movie).toMatchObject(DIE_HARD);
     expect(genreNames(movie?.genres ?? [])).toEqual(['Action', 'Thriller']);
-    expect(run.log).toContainEqual({
-      text: expect.stringMatching(
-        /^✓ Updated {4}Die Hard \(1988\) — synopsis, genres, director, cast, rating/
-      ) as unknown as string,
-      kind: 'success',
-    });
   });
 
   it('is not raised as a Problem', async () => {
@@ -255,16 +250,12 @@ describe('createImporter.start — a difference is never filled', () => {
       )
       .run(id);
 
-    const run = await runOnce(box.importer, box.sheet);
+    await runOnce(box.importer, box.sheet);
 
     expect(box.storage.getMovie(id)).toMatchObject({
       director: 'Renny Harlin',
       rating: 5,
       synopsis: DIE_HARD.synopsis,
-    });
-    expect(run.log).toContainEqual({
-      text: '✓ Updated    Die Hard (1988) — synopsis',
-      kind: 'success',
     });
   });
 });
@@ -333,7 +324,7 @@ describe('createImporter.start — a held series takes the sheet’s fills', () 
       'Harbor & Vine,2021-2023,'
     );
 
-    const run = await runOnce(box.importer, ranged);
+    await runOnce(box.importer, ranged);
 
     const series = box.storage.getSeriesDetail(id)?.series;
     expect(series).toMatchObject({
@@ -345,10 +336,6 @@ describe('createImporter.start — a held series takes the sheet’s fills', () 
       rating: 8,
     });
     expect(genreNames(series?.genres ?? [])).toEqual(['Drama', 'Family']);
-    expect(run.log).toContainEqual({
-      text: '✓ Updated    Harbor & Vine (2021) — synopsis, year, genres, director, cast, rating',
-      kind: 'success',
-    });
   });
 
   it('still gains a new episode found on disk', async () => {

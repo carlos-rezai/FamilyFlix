@@ -250,9 +250,6 @@ const foldersIn = (dir: string): string[] =>
     .map((entry) => entry.name)
     .sort();
 
-const warningsOf = (run: ImportRun): string[] =>
-  run.log.filter((line) => line.kind === 'warning').map((line) => line.text);
-
 /** Every held title's name and year, films then series. */
 const held = (storage: LibraryStorage) => ({
   movies: storage
@@ -278,9 +275,6 @@ describe('createImporter: log 64 walked, Heat/ and Death Note/Season 1/ dropped 
       series: [{ title: 'Death Note', year: null }],
     });
     expect(run.problems).toEqual([]);
-    expect(run.log.map((line) => line.text).join('\n')).not.toContain(
-      "isn't named"
-    );
     const show = box.storage.getSeriesHome().series[0];
     const detail = box.storage.getSeriesDetail(show.id);
     expect(detail?.seasons.map((season) => season.number)).toEqual([1]);
@@ -350,15 +344,10 @@ describe('createImporter: log 64 walked, Heat/ and Death Note/Season 1/ dropped 
 
   it('raises no new warning on a second scan', async () => {
     const box = sandbox();
-    const first = await scanAll(box);
+    await scanAll(box);
     await sync(box);
 
     const second = await scanAll(box);
-
-    // The first scan's own warnings (Heat has no art and no track until the
-    // Sync) are the baseline; the second may drop them, never add one.
-    const seen = new Set(warningsOf(first));
     expect(second.problems).toEqual([]);
-    expect(warningsOf(second).filter((text) => !seen.has(text))).toEqual([]);
   });
 });

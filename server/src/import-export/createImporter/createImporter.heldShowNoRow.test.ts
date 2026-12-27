@@ -61,9 +61,6 @@ const tidewaterVideo = (episode: number): string =>
   `Tidewater (2018)/Season 01/Tidewater.S01E0${episode}.mp4`;
 const HARBOR_VIDEO = 'Harbor (2021)/Season 01/Harbor.S01E01.mp4';
 
-const warningFor = (show: string): string =>
-  `⚠ ${show}: not in the spreadsheet, imported under its folder’s name`;
-
 interface Sandbox {
   dir: string;
   storage: LibraryStorage;
@@ -161,9 +158,6 @@ const showsOf = (storage: LibraryStorage): Record<string, number[]> =>
       ])
   );
 
-const linesWith = (run: ImportRun, text: string): string[] =>
-  run.log.map((line) => line.text).filter((line) => line.includes(text));
-
 /** Each Problem as its kind and title. */
 const problemsOf = (run: ImportRun): string[] =>
   run.problems.map((problem) => `${problem.kind}: ${problem.title}`);
@@ -190,10 +184,6 @@ describe('createImporter.start: a held show no row names', () => {
     const { sheet } = await heldTidewater(box);
 
     const run = await upload(box, sheet);
-
-    expect(linesWith(run, 'Tidewater')).toEqual([
-      '· Already in library Tidewater (2018)',
-    ]);
     expect(problemsOf(run)).toEqual([]);
   });
 
@@ -202,10 +192,9 @@ describe('createImporter.start: a held show no row names', () => {
     const { folder, sheet } = await heldTidewater(box);
     layVideo(folder.path, tidewaterVideo(2));
 
-    const run = await upload(box, sheet);
+    await upload(box, sheet);
 
     expect(showsOf(box.storage)).toEqual({ Tidewater: [1, 2] });
-    expect(linesWith(run, 'not in the spreadsheet')).toEqual([]);
   });
 
   it('keeps the warning for the new show beside it alone', async () => {
@@ -213,12 +202,9 @@ describe('createImporter.start: a held show no row names', () => {
     const { folder, sheet } = await heldTidewater(box);
     layVideo(folder.path, HARBOR_VIDEO);
 
-    const run = await upload(box, sheet);
+    await upload(box, sheet);
 
     expect(showsOf(box.storage)).toEqual({ Harbor: [1], Tidewater: [1] });
-    expect(linesWith(run, 'not in the spreadsheet')).toEqual([
-      warningFor('Harbor (2021)'),
-    ]);
   });
 });
 
@@ -238,8 +224,6 @@ describe('createImporter.start: a show in a folder read by its own sheet', () =>
     const run = await upload(box, sheet);
 
     expect(showsOf(box.storage)).toEqual({ Tidewater: [1] });
-    expect(linesWith(run, 'not in the spreadsheet')).toEqual([]);
-    expect(linesWith(run, 'Already in library')).toEqual([]);
     expect(problemsOf(run)).toEqual([]);
   });
 
@@ -265,9 +249,13 @@ describe('createImporter.start: a show in a folder read by its own sheet', () =>
         return media.copyIn(...args);
       },
     }));
-    const sheet = moviesAndSeries(box, [tidewaterVideo(1)]);
+    const sheet = moviesAndSeries(box, [
+      tidewaterVideo(1),
+      // Its video is linked: the track is what is copied.
+      'Tidewater (2018)/Season 01/Subtitles/S01E01/Tidewater.S01E01.srt',
+    ]);
 
-    const run = await upload(box, sheet, 'copy');
+    const run = await upload(box, sheet);
 
     expect(problemsOf(run)).toEqual(['failed: Tidewater']);
   });

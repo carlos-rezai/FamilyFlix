@@ -109,7 +109,7 @@ beforeEach(() => {
   fetchMock.mockImplementation((input, init) => {
     const url = String(input);
     const method = init?.method?.toUpperCase() ?? 'GET';
-    if (url.includes('/api/import/current/problems/')) {
+    if (url.includes('/api/sync/problems/')) {
       return Promise.resolve(
         method === 'POST'
           ? createdResponse(makeMovie({ id: 'm1', title: 'Heat' }))
@@ -439,7 +439,7 @@ describe('MovieForm: where no folder is read', () => {
     });
 
     it('reads no folder on a Resolve', async () => {
-      await renderAt('/add?problem=p3');
+      await renderAt('/add?problem=p3&review=sync');
 
       await pickVideo(HEAT);
 

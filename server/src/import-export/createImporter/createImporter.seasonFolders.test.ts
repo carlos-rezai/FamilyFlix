@@ -25,6 +25,7 @@ import { createMedia } from '../../media/createMedia/createMedia';
 import { unfittedArt } from '../../test-support/unfittedArt/unfittedArt';
 import { createPlayback } from '../../playback/createPlayback/createPlayback';
 import { fixedSlot } from '../../test-support/fixedSlot/fixedSlot';
+import { folderPathIn } from '../../test-support/folderPathIn/folderPathIn';
 import { freshStorage } from '../../test-support/freshStorage/freshStorage';
 import { LIBRARY_FIXTURE } from '../../test-support/libraryFixture/libraryFixture';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
@@ -80,7 +81,7 @@ function sandbox(): {
   const importer = createImporter({
     storage,
     media: createMedia(media, unfittedArt()),
-    playback: createPlayback(media, fixedSlot(null), () => null),
+    playback: createPlayback(media, fixedSlot(null), folderPathIn(storage)),
     librarySheet: idleLibrarySheet(),
     layoutFill: idleLayoutFill(),
     frameFill: idleFrameFill(),
@@ -108,7 +109,7 @@ describe('createImporter.scan: the four shapes the layout does not read', () => 
   it('makes no series and no film, each show one Off-layout folder', async () => {
     const { storage, importer, folder } = sandbox();
 
-    await importer.scan([folder]);
+    await importer.scan([folder], false, 'link');
     const run = await untilReview(importer);
 
     expect(storage.listMovies({ sort: 'a-z' })).toEqual([]);
@@ -122,7 +123,7 @@ describe('createImporter.scan: the four shapes the layout does not read', () => 
   it('logs one Layout warning for each Title folder', async () => {
     const { importer, folder } = sandbox();
 
-    await importer.scan([folder]);
+    await importer.scan([folder], false, 'link');
     const run = await untilReview(importer);
 
     expect(

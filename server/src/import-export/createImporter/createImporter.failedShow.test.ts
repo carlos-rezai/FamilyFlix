@@ -27,6 +27,7 @@ import { createMedia, type Media } from '../../media/createMedia/createMedia';
 import { unfittedArt } from '../../test-support/unfittedArt/unfittedArt';
 import { createPlayback } from '../../playback/createPlayback/createPlayback';
 import { fixedSlot } from '../../test-support/fixedSlot/fixedSlot';
+import { folderPathIn } from '../../test-support/folderPathIn/folderPathIn';
 import { freshStorage } from '../../test-support/freshStorage/freshStorage';
 import { LIBRARY_FIXTURE } from '../../test-support/libraryFixture/libraryFixture';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
@@ -52,7 +53,7 @@ const HEADER = join(
   'Die.Hard.1988.1080p.mp4'
 );
 
-const FILM_VIDEO = 'Die.Hard.1988.1080p.mp4';
+const FILM_VIDEO = 'poster.jpg';
 
 /** Season 01's four episodes, in name order. */
 const E01 = 'Lighthouse.Keepers.S01E01.First.Light.mp4';
@@ -60,8 +61,18 @@ const E02 = 'Lighthouse.Keepers.S01E02.The.Storm.mp4';
 const E03 = 'Lighthouse.Keepers.S01E03.Fog.Bank.mp4';
 const E04 = 'Lighthouse.Keepers.S01E04.Spring.Tide.mp4';
 
-/** Which source files a copy throws on, and the error each throws. */
+/** Which videos' titles a copy throws on, and the error each throws. A video is linked, so its subtitle is what fails. */
 type Failures = Record<string, string>;
+
+/** The video's one subtitle, in a folder of its own as the layout has it. */
+function addSubtitle(season: string, video: string): void {
+  const at = join(season, 'Subtitles', /S\d+E\d+/.exec(video)?.[0] ?? video);
+  mkdirSync(at, { recursive: true });
+  writeFileSync(
+    join(at, video.replace('.mp4', '.en.srt')),
+    '1\n00:00:01,000 --> 00:00:02,000\nHello.\n'
+  );
+}
 
 function failing(failures: Failures | 'all'): (real: Media) => Media {
   return (real) => ({
@@ -70,7 +81,7 @@ function failing(failures: Failures | 'all'): (real: Media) => Media {
       if (failures === 'all') {
         throw new Error('no space left on device');
       }
-      const message = failures[basename(args[1])];
+      const message = failures[basename(args[1]).replace('.en.srt', '.mp4')];
       if (message !== undefined) {
         throw new Error(message);
       }
@@ -106,6 +117,7 @@ function sandbox(
   mkdirSync(season, { recursive: true });
   for (const episode of episodes) {
     cpSync(HEADER, join(season, episode));
+    addSubtitle(season, episode);
   }
 
   const sheet = join(dir, 'library.csv');
@@ -115,7 +127,7 @@ function sandbox(
   const importer = createImporter({
     storage,
     media: failing(failures)(createMedia(media, unfittedArt())),
-    playback: createPlayback(media, fixedSlot(null), () => null),
+    playback: createPlayback(media, fixedSlot(null), folderPathIn(storage)),
     librarySheet: idleLibrarySheet(),
     layoutFill: idleLayoutFill(),
     frameFill: idleFrameFill(),
@@ -158,7 +170,7 @@ describe('createImporter — a show’s failed copies are one failed row', () =>
       [E03]: NO_SPACE,
     });
 
-    await importer.start(sheet);
+    await importer.start(sheet, false, 'link');
     const run = await untilReview(importer);
 
     expect(run.problems).toEqual([
@@ -177,7 +189,7 @@ describe('createImporter — a show’s failed copies are one failed row', () =>
       [E02]: 'EBUSY: resource busy or locked',
     });
 
-    await importer.start(sheet);
+    await importer.start(sheet, false, 'link');
     const run = await untilReview(importer);
 
     expect(failedOf(run)).toHaveLength(1);
@@ -193,7 +205,7 @@ describe('createImporter — a show’s failed copies are one failed row', () =>
       [E04]: NO_SPACE,
     });
 
-    await importer.start(sheet);
+    await importer.start(sheet, false, 'link');
     const [problem] = failedOf(await untilReview(importer));
     const detail = importer.problem(problem.id);
 
@@ -211,7 +223,7 @@ describe('createImporter — a show’s failed copies are one failed row', () =>
       [E04]: NO_SPACE,
     });
 
-    await importer.start(sheet);
+    await importer.start(sheet, false, 'link');
     const [problem] = failedOf(await untilReview(importer));
 
     const [series] = allSeries(storage);
@@ -229,7 +241,7 @@ describe('createImporter — a show’s failed copies are one failed row', () =>
       [E03]: NO_SPACE,
     });
 
-    await importer.start(sheet);
+    await importer.start(sheet, false, 'link');
     const failed = failedOf(await untilReview(importer));
 
     expect(failed).toHaveLength(1);
@@ -246,7 +258,7 @@ describe('createImporter — a show’s failed copies are one failed row', () =>
       [E03]: NO_SPACE,
     });
 
-    await importer.start(sheet);
+    await importer.start(sheet, false, 'link');
     const [problem] = failedOf(await untilReview(importer));
 
     expect(importer.dismiss(problem.id)).toBe(true);
@@ -260,7 +272,7 @@ describe('createImporter — a show’s failed copies are one failed row', () =>
       [E02]: NO_SPACE,
     });
 
-    await importer.start(sheet);
+    await importer.start(sheet, false, 'link');
     const run = await untilReview(importer);
 
     expect(failedOf(run)).toHaveLength(2);
@@ -303,6 +315,7 @@ describe('createImporter — at most one Problem per kind per source', () => {
         for (let episode = 1; episode <= EPISODES_PER_SEASON; episode += 1) {
           const ee = String(episode).padStart(2, '0');
           writeFileSync(join(at, `${show}.S${ss}E${ee}.mp4`), '');
+          addSubtitle(at, `${show}.S${ss}E${ee}.mp4`);
         }
       }
     }
@@ -316,7 +329,7 @@ describe('createImporter — at most one Problem per kind per source', () => {
     const importer = createImporter({
       storage,
       media: failing('all')(createMedia(media, unfittedArt())),
-      playback: createPlayback(media, fixedSlot(null), () => null),
+      playback: createPlayback(media, fixedSlot(null), folderPathIn(storage)),
       librarySheet: idleLibrarySheet(),
       layoutFill: idleLayoutFill(),
       frameFill: idleFrameFill(),
@@ -341,7 +354,7 @@ describe('createImporter — at most one Problem per kind per source', () => {
   it('holds over a Folder scan of the generated tree', async () => {
     const { importer, folder } = generatedTree();
 
-    await importer.scan([folder]);
+    await importer.scan([folder], false, 'link');
     const run = await untilReview(importer, 60_000);
 
     expect(filedTwice(importer, run)).toEqual([]);
@@ -355,7 +368,7 @@ describe('createImporter — at most one Problem per kind per source', () => {
   it('holds over a sheet naming every show of the generated tree', async () => {
     const { importer, sheet } = generatedTree();
 
-    await importer.start(sheet);
+    await importer.start(sheet, false, 'link');
     const run = await untilReview(importer, 60_000);
 
     expect(filedTwice(importer, run)).toEqual([]);

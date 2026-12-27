@@ -361,7 +361,7 @@ describe('createImporter.resolve — a film Resolve’s Found file follows the r
     expect(plays(box.playback, movie)).toBe('file');
   });
 
-  it.each(['link', 'copy'] as const)(
+  it.each(['link'] as const)(
     'a freshly picked video is copied in a %s run',
     async (mode) => {
       const box = await twoVideoDieHard(mode);
@@ -456,7 +456,7 @@ describe('createImporter.resolveSeries — a Series Resolve’s Found files foll
     expect(plays(box.playback, episode)).toBe('file');
   });
 
-  it.each(['link', 'copy'] as const)(
+  it.each(['link'] as const)(
     'a freshly picked episode video is copied in a %s run',
     async (mode) => {
       const box = await unplacedTidewater(mode);
@@ -617,7 +617,7 @@ describe('createImporter — a Resolve takes a Backdrop', () => {
   });
 
   it('a film Resolve keeps a stored backdrop as it is', async () => {
-    const box = await twoVideoDieHard('copy');
+    const box = await twoVideoDieHard('link');
     const folder = box.mediaDomain.reserveFolder('Die Hard', 1988);
     const stored = await box.mediaDomain.storeUpload(
       folder,
@@ -667,7 +667,7 @@ describe('createImporter — a Resolve takes a Backdrop', () => {
   });
 
   it('a film Resolve refuses a found backdrop outside the run’s roots, leaving no folder', async () => {
-    const box = await twoVideoDieHard('copy');
+    const box = await twoVideoDieHard('link');
     const before = readdirSync(box.media).sort();
 
     await expect(

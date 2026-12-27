@@ -43,6 +43,7 @@ import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { createSync } from '../sync/createSync/createSync';
 import { createApiRouter } from '.';
 import { createEnrichment } from '../enrichment/createEnrichment/createEnrichment';
 import { offlineTmdb } from '../test-support/offlineTmdb/offlineTmdb';
@@ -54,6 +55,7 @@ import { unfittedArt } from '../test-support/unfittedArt/unfittedArt';
 import { createPlayback } from '../playback/createPlayback/createPlayback';
 import { createSqliteStorage, type LibraryStorage } from '../library';
 import { fixedSlot } from '../test-support/fixedSlot/fixedSlot';
+import { folderPathIn } from '../test-support/folderPathIn/folderPathIn';
 import { libraryFixture } from '../test-support/libraryFixture/libraryFixture';
 import { newMovie } from '../test-support/newMovie/newMovie';
 import { sandboxRoot } from '../test-support/sandboxRoot/sandboxRoot';
@@ -62,13 +64,13 @@ import { idleFrameFill } from '../test-support/idleFrameFill/idleFrameFill';
 import { idleClipSweep } from '../test-support/idleClipSweep/idleClipSweep';
 import { idleRelocate } from '../test-support/idleRelocate/idleRelocate';
 import { idleLibrarySheet } from '../test-support/idleLibrarySheet/idleLibrarySheet';
-import { idleSync } from '../test-support/idleSync/idleSync';
+import { syncToEnd } from '../test-support/syncToEnd/syncToEnd';
 import { EXPORT_FORMATS, SHEET_COLUMNS } from '@/types';
 import type {
   ExportFormat,
   ExportResult,
   ExportSummary,
-  ImportRun,
+  CurrentSync,
 } from '@/types';
 import { createLayoutFill } from '../import-export/createLayoutFill/createLayoutFill';
 
@@ -108,7 +110,30 @@ function freshApi(): {
   const { root, sheet } = libraryFixture(dir, 'library.csv');
 
   const mediaDomain = createMedia(media, unfittedArt());
-  const playback = createPlayback(media, fixedSlot(null), () => null);
+  const playback = createPlayback(
+    media,
+    fixedSlot(null),
+    folderPathIn(storage)
+  );
+  const importer = createImporter({
+    storage,
+    media: mediaDomain,
+    playback,
+    librarySheet: idleLibrarySheet(),
+    layoutFill: idleLayoutFill(),
+    frameFill: idleFrameFill(),
+  });
+  const enrichment = createEnrichment({
+    storage,
+    client: offlineTmdb(),
+    media: mediaDomain,
+    playback,
+    layoutFill: createLayoutFill({
+      storage,
+      media: mediaDomain,
+      librarySheet: idleLibrarySheet(),
+    }),
+  });
   const app = express();
   app.use(
     '/api',
@@ -117,25 +142,8 @@ function freshApi(): {
       media,
       playback,
       mediaDomain,
-      createImporter({
-        storage,
-        media: mediaDomain,
-        playback,
-        librarySheet: idleLibrarySheet(),
-        layoutFill: idleLayoutFill(),
-        frameFill: idleFrameFill(),
-      }),
-      createEnrichment({
-        storage,
-        client: offlineTmdb(),
-        media: mediaDomain,
-        playback,
-        layoutFill: createLayoutFill({
-          storage,
-          media: mediaDomain,
-          librarySheet: idleLibrarySheet(),
-        }),
-      }),
+      importer,
+      enrichment,
       createLayoutFill({
         storage,
         media: mediaDomain,
@@ -144,7 +152,7 @@ function freshApi(): {
       idleFrameFill(),
       idleRelocate(),
       idleClipSweep(),
-      idleSync()
+      createSync({ storage, importer, enrichment })
     )
   );
 
@@ -410,45 +418,18 @@ describe('POST /api/export — refused', () => {
 
 // --- the round trip through Bulk import ------------------------------------------
 
-/**
- * A sheet run over `folder`: the folder listed as a **Library folder** first
- * (a `409` for one already listed is as good), then the sheet started over
- * the list.
- */
-async function postImport(
+/** The folder listed, and the sheet imported over it to its end. */
+async function importSheet(
   baseUrl: string,
   sheetPath: string,
   folder: string
-): Promise<Response> {
+): Promise<CurrentSync> {
   await fetch(`${baseUrl}/api/library-folders`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ path: folder }),
   });
-  return fetch(`${baseUrl}/api/import`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ sheetPath, mode: 'copy' }),
-  });
-}
-
-const postCancel = (baseUrl: string) =>
-  fetch(`${baseUrl}/api/import/current/cancel`, { method: 'POST' });
-
-async function untilReview(baseUrl: string): Promise<ImportRun> {
-  const deadline = Date.now() + 10_000;
-  for (;;) {
-    const response = await fetch(`${baseUrl}/api/import/current`);
-    const run =
-      response.status === 200 ? ((await response.json()) as ImportRun) : null;
-    if (run !== null && run.phase === 'review') {
-      return run;
-    }
-    if (Date.now() > deadline) {
-      throw new Error(`the run never reached review: ${JSON.stringify(run)}`);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
+  return syncToEnd(baseUrl, sheetPath);
 }
 
 /** The library the importer fills from its fixture, exported to a folder; the sheet's path. */
@@ -456,9 +437,7 @@ async function exportedFixture(
   api: ReturnType<typeof freshApi>,
   format: ExportFormat
 ): Promise<string> {
-  expect((await postImport(api.baseUrl, api.sheet, api.root)).status).toBe(201);
-  await untilReview(api.baseUrl);
-  expect((await postCancel(api.baseUrl)).status).toBe(204);
+  await importSheet(api.baseUrl, api.sheet, api.root);
   const destination = folder(api.dir, 'Exports');
   const response = await postExport(api.baseUrl, {
     format,
@@ -518,19 +497,9 @@ describe.each(FORMATS)(
       const exported = await exportedFixture(api, format);
       const before = api.storage.listMovies({ sort: 'a-z' });
 
-      expect((await postImport(api.baseUrl, exported, api.root)).status).toBe(
-        201
-      );
-      const run = await untilReview(api.baseUrl);
+      const run = await importSheet(api.baseUrl, exported, api.root);
 
-      expect(run).toMatchObject({
-        phase: 'review',
-        found: 2,
-        matched: 0,
-        total: 0,
-        done: 0,
-        problems: [],
-      });
+      expect(run).toMatchObject({ added: 0, problems: [] });
       expect(api.storage.listMovies({ sort: 'a-z' })).toEqual(before);
       expect(api.storage.countMovies()).toBe(2);
     });
@@ -554,12 +523,9 @@ describe.each(FORMATS)(
       const second = freshApi();
       const sheetPath = join(second.scratch, `edited.${format}`);
       writeFileSync(sheetPath, edited);
-      expect(
-        (await postImport(second.baseUrl, sheetPath, second.root)).status
-      ).toBe(201);
-      const run = await untilReview(second.baseUrl);
+      const run = await importSheet(second.baseUrl, sheetPath, second.root);
 
-      expect(run).toMatchObject({ phase: 'review', done: 2, problems: [] });
+      expect(run).toMatchObject({ added: 2, problems: [] });
       const dieHard = second.storage
         .listMovies({ sort: 'a-z' })
         .find((movie) => movie.title === 'Die Hard');
@@ -596,10 +562,7 @@ describe.each(FORMATS)(
       const second = freshApi();
       const sheetPath = join(second.scratch, `edited.${format}`);
       writeFileSync(sheetPath, edited);
-      expect(
-        (await postImport(second.baseUrl, sheetPath, second.root)).status
-      ).toBe(201);
-      await untilReview(second.baseUrl);
+      await importSheet(second.baseUrl, sheetPath, second.root);
 
       const amelie = second.storage
         .listMovies({ sort: 'a-z' })
@@ -647,10 +610,7 @@ describe.each(FORMATS)(
         .find((movie) => movie.title === 'Die Hard');
       expect(dieHard).toBeDefined();
 
-      expect((await postImport(api.baseUrl, sheetPath, api.root)).status).toBe(
-        201
-      );
-      const run = await untilReview(api.baseUrl);
+      const run = await importSheet(api.baseUrl, sheetPath, api.root);
       return { api, run, id: dieHard?.id ?? '' };
     }
 
@@ -660,7 +620,7 @@ describe.each(FORMATS)(
     it('lands as one differs Problem on the edited field, nothing imported', async () => {
       const { api, run, id } = await editedOntoItsOwn();
 
-      expect(run).toMatchObject({ phase: 'review', matched: 0, done: 0 });
+      expect(run).toMatchObject({ added: 0 });
       expect(run.problems).toHaveLength(1);
       const [problem] = run.problems;
       expect(problem).toMatchObject({ kind: 'differs', movieId: id });
@@ -675,7 +635,7 @@ describe.each(FORMATS)(
       const { api, run, id } = await editedOntoItsOwn();
 
       const response = await fetch(
-        `${api.baseUrl}/api/import/current/problems/${encodeURIComponent(run.problems[0].id)}/apply`,
+        `${api.baseUrl}/api/sync/problems/${encodeURIComponent(run.problems[0].id)}/apply`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -686,8 +646,8 @@ describe.each(FORMATS)(
       expect(response.status).toBe(204);
       expect(genresOf(api, id)).toEqual(['Action', 'Thriller', 'Crime']);
       const after = (await (
-        await fetch(`${api.baseUrl}/api/import/current`)
-      ).json()) as ImportRun;
+        await fetch(`${api.baseUrl}/api/sync/current`)
+      ).json()) as CurrentSync;
       expect(after.problems).toEqual([]);
     });
   }

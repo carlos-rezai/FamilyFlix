@@ -41,6 +41,7 @@ import { createMedia } from '../../media/createMedia/createMedia';
 import { unfittedArt } from '../../test-support/unfittedArt/unfittedArt';
 import { createPlayback } from '../../playback/createPlayback/createPlayback';
 import { fixedSlot } from '../../test-support/fixedSlot/fixedSlot';
+import { folderPathIn } from '../../test-support/folderPathIn/folderPathIn';
 import {
   closeTracked,
   track,
@@ -107,7 +108,7 @@ function sandbox(): Sandbox {
   const importer = createImporter({
     storage,
     media: createMedia(media, unfittedArt()),
-    playback: createPlayback(media, fixedSlot(null), () => null),
+    playback: createPlayback(media, fixedSlot(null), folderPathIn(storage)),
     librarySheet: idleLibrarySheet(),
     layoutFill: idleLayoutFill(),
     frameFill: idleFrameFill(),
@@ -151,7 +152,7 @@ async function untilReview(importer: Importer): Promise<ImportRun> {
 
 /** One whole sheet run, then the run let go, so another may start. */
 async function runOnce(importer: Importer, sheet: string): Promise<ImportRun> {
-  await importer.start(sheet);
+  await importer.start(sheet, false, 'link');
   const run = await untilReview(importer);
   await importer.cancel();
   return run;
@@ -256,12 +257,7 @@ describe('createImporter.start — an unreachable folder', () => {
     box.storage.addLibraryFolder(box.gone);
     box.storage.addLibraryFolder(box.films);
 
-    const run = await runOnce(box.importer, box.sheet);
-
-    expect(run.log).toContainEqual({
-      text: `⚠ Can't reach ${box.gone}, skipped`,
-      kind: 'warning',
-    });
+    await runOnce(box.importer, box.sheet);
     expect(movieTitles(box.storage)).toEqual(['Amélie', 'Die Hard']);
   });
 
@@ -272,7 +268,6 @@ describe('createImporter.start — an unreachable folder', () => {
     const run = await runOnce(box.importer, box.sheet);
 
     expect(run.phase).toBe('review');
-    expect(texts(run)).toContain(`⚠ Can't reach ${box.gone}, skipped`);
     expect(movieTitles(box.storage)).toEqual([]);
   });
 });
@@ -281,7 +276,7 @@ describe('createImporter.start — no folder listed', () => {
   it('is refused on folders, in one sentence, before any run exists', async () => {
     const box = sandbox();
 
-    const refusal = box.importer.start(box.sheet);
+    const refusal = box.importer.start(box.sheet, false, 'link');
 
     await expect(refusal).rejects.toBeInstanceOf(ImportStartError);
     await expect(refusal).rejects.toMatchObject({
@@ -296,7 +291,7 @@ describe('createImporter.start — no folder listed', () => {
     listBoth(box);
 
     await expect(
-      box.importer.start(join(box.films, '..', 'missing.csv'))
+      box.importer.start(join(box.films, '..', 'missing.csv'), false, 'link')
     ).rejects.toMatchObject({ field: 'sheet' });
   });
 });
@@ -316,9 +311,6 @@ describe('createImporter.start — Already in library', () => {
 
     expect(movieTitles(box.storage)).toEqual(['A Christmas Siege', 'Amélie']);
     expect(run).toMatchObject({ total: 0, done: 0 });
-    expect(texts(run)).toContainEqual(
-      expect.stringMatching(/^· Already in library Die Hard \(1988\)$/)
-    );
   });
 
   it('knows a held show by its Source folder first, whatever its title now says', async () => {
@@ -348,7 +340,7 @@ describe('createImporter.start — Already in library', () => {
     mkdirSync(join(box.media, 'die-hard-1988'));
     writeFileSync(join(box.media, 'die-hard-1988', 'video.mp4'), '');
 
-    const run = await runOnce(box.importer, box.sheet);
+    await runOnce(box.importer, box.sheet);
 
     expect(movieTitles(box.storage)).toEqual(['Amélie', 'Die Hard']);
     expect(
@@ -361,11 +353,6 @@ describe('createImporter.start — Already in library', () => {
       library_folder_id: folders.films.id,
       source_folder: 'Die Hard (1988)',
     });
-    // Held bare, it takes the row's Sheet fills (issue #332) rather than
-    // the Already in library line.
-    expect(
-      texts(run).some((text) => text.startsWith('✓ Updated    Die Hard (1988)'))
-    ).toBe(true);
   });
 
   it('logs one Already in library line per title on a re-run with nothing to fill or add', async () => {

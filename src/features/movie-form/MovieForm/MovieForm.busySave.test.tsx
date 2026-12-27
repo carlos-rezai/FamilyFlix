@@ -35,6 +35,7 @@ import {
   shownText,
   visibleLabel,
 } from '@/test-support/visibleLabel/visibleLabel';
+import { SyncAround } from '@/test-support/SyncAround/SyncAround';
 
 /**
  * 53, Loading states, Phase 2 (issue #484): a save that waits.
@@ -130,16 +131,16 @@ const writes = () =>
   );
 
 const { fetchMock, respond } = heldFetch((url, init) => {
+  if (url === '/api/sync/problems/dismiss') {
+    return noContentResponse();
+  }
   if (init?.method === 'POST' || init?.method === 'PATCH') {
     return undefined;
-  }
-  if (init?.method === 'DELETE') {
-    return noContentResponse();
   }
   if (url.includes('/api/genres/pool')) {
     return okResponse({ genres: POOL });
   }
-  if (url.includes('/api/import/current/problems/')) {
+  if (url.includes('/api/sync/problems/')) {
     return okResponse(PROBLEM);
   }
   if (url.includes('/api/show-folder')) {
@@ -161,12 +162,14 @@ afterEach(() => {
 /** The form at the end of `entries`, every read on mount settled. */
 async function renderAt(entries: string[]) {
   const view = render(
-    <MemoryRouter initialEntries={entries} initialIndex={entries.length - 1}>
-      <ThemeProvider theme={theme}>
-        <MovieForm />
-        <LocationProbe />
-      </ThemeProvider>
-    </MemoryRouter>
+    <SyncAround>
+      <MemoryRouter initialEntries={entries} initialIndex={entries.length - 1}>
+        <ThemeProvider theme={theme}>
+          <MovieForm />
+          <LocationProbe />
+        </ThemeProvider>
+      </MemoryRouter>
+    </SyncAround>
   );
   await act(async () => undefined);
   await act(async () => undefined);
@@ -269,13 +272,17 @@ const JOBS: Job[] = [
   {
     name: 'a resolve',
     open: async () => {
-      await renderAt(['/settings', '/import', '/add?movie=a1&problem=p9']);
+      await renderAt([
+        '/settings',
+        '/sync',
+        '/add?movie=a1&problem=p9&review=sync',
+      ]);
     },
     idleLabel: 'Save & continue',
     busyLabel: 'Saving…',
     answer: () => okResponse(MOVIE),
     at: '/add',
-    landing: '/import',
+    landing: '/sync',
   },
   {
     name: 'a show folder add',

@@ -33,6 +33,7 @@ import { createMedia } from '../../media/createMedia/createMedia';
 import { unfittedArt } from '../../test-support/unfittedArt/unfittedArt';
 import { createPlayback } from '../../playback/createPlayback/createPlayback';
 import { fixedSlot } from '../../test-support/fixedSlot/fixedSlot';
+import { folderPathIn } from '../../test-support/folderPathIn/folderPathIn';
 import { FIXTURE_VIDEO } from '../../test-support/fixtureVideo/fixtureVideo';
 import { freshStorage } from '../../test-support/freshStorage/freshStorage';
 import { idleFrameFill } from '../../test-support/idleFrameFill/idleFrameFill';
@@ -115,7 +116,7 @@ function sandbox(cells: Cells): Sandbox {
   const importer = createImporter({
     storage,
     media: createMedia(media, unfittedArt()),
-    playback: createPlayback(media, fixedSlot(null), () => null),
+    playback: createPlayback(media, fixedSlot(null), folderPathIn(storage)),
     librarySheet: idleLibrarySheet(),
     layoutFill: idleLayoutFill(),
     frameFill: idleFrameFill(),
@@ -141,7 +142,7 @@ async function untilReview(importer: Importer): Promise<ImportRun> {
 
 /** One whole Folder scan of the sandbox's Library folder, copying. */
 async function scanOnce(box: Sandbox): Promise<ImportRun> {
-  await box.importer.scan([box.folder], false, 'copy');
+  await box.importer.scan([box.folder], false, 'link');
   return untilReview(box.importer);
 }
 
@@ -169,14 +170,9 @@ describe('createImporter.scan: the NFD Amélie repro', () => {
   it('scans with rating 7 and no Orphaned row line', async () => {
     const box = sandbox(REPRO_CELLS);
 
-    const run = await scanOnce(box);
+    await scanOnce(box);
 
     expect(amelie(box.storage).rating).toBe(7);
-    expect(
-      run.log.filter((line) =>
-        line.text.includes('is in the sheet but has no folder')
-      )
-    ).toEqual([]);
   });
 
   it('reaches its path cells’ files: the poster and the backdrop', async () => {
@@ -193,15 +189,7 @@ describe('createImporter.scan: the NFD Amélie repro', () => {
     const cell = `${HEAT}/heat.jpg`;
     const box = sandbox({ ...REPRO_CELLS, poster: cell });
 
-    const run = await scanOnce(box);
-
-    expect(
-      run.log.filter(
-        (line) =>
-          line.kind === 'warning' &&
-          line.text.endsWith(`: Poster "${cell}" not read`)
-      )
-    ).toHaveLength(1);
+    await scanOnce(box);
     expect(amelie(box.storage).posterPath).toBeNull();
   });
 });

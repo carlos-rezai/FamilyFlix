@@ -33,6 +33,7 @@ import { createMedia } from '../../media/createMedia/createMedia';
 import { unfittedArt } from '../../test-support/unfittedArt/unfittedArt';
 import { createPlayback } from '../../playback/createPlayback/createPlayback';
 import { fixedSlot } from '../../test-support/fixedSlot/fixedSlot';
+import { folderPathIn } from '../../test-support/folderPathIn/folderPathIn';
 import { freshStorage } from '../../test-support/freshStorage/freshStorage';
 import { idleFrameFill } from '../../test-support/idleFrameFill/idleFrameFill';
 import { idleLayoutFill } from '../../test-support/idleLayoutFill/idleLayoutFill';
@@ -133,7 +134,7 @@ function sandbox(): Sandbox {
   const importer = createImporter({
     storage,
     media: createMedia(media, unfittedArt()),
-    playback: createPlayback(media, fixedSlot(null), () => null),
+    playback: createPlayback(media, fixedSlot(null), folderPathIn(storage)),
     librarySheet: idleLibrarySheet(),
     layoutFill: idleLayoutFill(),
     frameFill: idleFrameFill(),
@@ -226,7 +227,7 @@ function holdArt(box: Sandbox, piece: Piece): string {
   return path;
 }
 
-describe.each(['copy', 'link'] as const)(
+describe.each(['link'] as const)(
   'createImporter.scan: a rescan fills a held film’s empty art (%s)',
   (mode) => {
     it('fills a held film’s poster and backdrop from its folder', async () => {

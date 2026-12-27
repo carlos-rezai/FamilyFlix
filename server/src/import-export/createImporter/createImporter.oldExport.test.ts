@@ -40,6 +40,7 @@ import { createPlayback } from '../../playback/createPlayback/createPlayback';
 import { idleFrameFill } from '../../test-support/idleFrameFill/idleFrameFill';
 import { idleLayoutFill } from '../../test-support/idleLayoutFill/idleLayoutFill';
 import { fixedSlot } from '../../test-support/fixedSlot/fixedSlot';
+import { folderPathIn } from '../../test-support/folderPathIn/folderPathIn';
 import {
   closeTracked,
   track,
@@ -124,7 +125,7 @@ function sandbox(): Sandbox {
   const importer = createImporter({
     storage,
     media: createMedia(media, unfittedArt()),
-    playback: createPlayback(media, fixedSlot(null), () => null),
+    playback: createPlayback(media, fixedSlot(null), folderPathIn(storage)),
     librarySheet: writer,
     layoutFill: idleLayoutFill(),
     frameFill: idleFrameFill(),
@@ -151,7 +152,7 @@ async function untilReview(importer: Importer): Promise<ImportRun> {
 
 /** The Export's sheet uploaded over the re-linked library, run to review. */
 async function uploaded(box: Sandbox): Promise<ImportRun> {
-  await box.importer.start(box.sheet, false);
+  await box.importer.start(box.sheet, false, 'link');
   return untilReview(box.importer);
 }
 

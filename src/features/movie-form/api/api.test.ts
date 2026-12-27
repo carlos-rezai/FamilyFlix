@@ -779,7 +779,7 @@ describe('fetchProblem', () => {
     await fetchProblem('p1');
 
     const request = onlyRequest();
-    expect(request.url).toBe('/api/import/current/problems/p1');
+    expect(request.url).toBe('/api/sync/problems/p1');
     expect(request.method ?? 'GET').toBe('GET');
   });
 
@@ -788,9 +788,7 @@ describe('fetchProblem', () => {
 
     await fetchProblem('p 1/x?y');
 
-    expect(onlyRequest().url).toBe(
-      '/api/import/current/problems/p%201%2Fx%3Fy'
-    );
+    expect(onlyRequest().url).toBe('/api/sync/problems/p%201%2Fx%3Fy');
   });
 
   it('resolves the detail the route answered its 200 with', async () => {
@@ -867,7 +865,7 @@ describe('resolveProblem', () => {
     await resolveProblem('p1', RESOLVED_VALUES);
 
     const request = onlyRequest();
-    expect(request.url).toBe('/api/import/current/problems/p1/resolve');
+    expect(request.url).toBe('/api/sync/problems/p1/resolve');
     expect(request.method?.toUpperCase()).toBe('POST');
     expect(request.body).toBeInstanceOf(FormData);
   });
@@ -877,9 +875,7 @@ describe('resolveProblem', () => {
 
     await resolveProblem('p 1/x', RESOLVED_VALUES);
 
-    expect(onlyRequest().url).toBe(
-      '/api/import/current/problems/p%201%2Fx/resolve'
-    );
+    expect(onlyRequest().url).toBe('/api/sync/problems/p%201%2Fx/resolve');
   });
 
   it('sends the form’s own encoding: found files as paths, the fields beside them', async () => {

@@ -27,6 +27,7 @@ import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { createSync } from '../sync/createSync/createSync';
 import { createApiRouter } from '.';
 import { createEnrichment } from '../enrichment/createEnrichment/createEnrichment';
 import { createImporter } from '../import-export/createImporter/createImporter';
@@ -46,16 +47,17 @@ import { fakeTmdb, TMDB_KEY } from '../test-support/fakeTmdb/fakeTmdb';
 import { heldCopy } from '../test-support/heldCopy/heldCopy';
 import { libraryFixture } from '../test-support/libraryFixture/libraryFixture';
 import { sandboxRoot } from '../test-support/sandboxRoot/sandboxRoot';
+import { folderPathIn } from '../test-support/folderPathIn/folderPathIn';
 import { idleLayoutFill } from '../test-support/idleLayoutFill/idleLayoutFill';
 import { idleFrameFill } from '../test-support/idleFrameFill/idleFrameFill';
 import { idleClipSweep } from '../test-support/idleClipSweep/idleClipSweep';
 import { idleRelocate } from '../test-support/idleRelocate/idleRelocate';
 import { idleLibrarySheet } from '../test-support/idleLibrarySheet/idleLibrarySheet';
-import { idleSync } from '../test-support/idleSync/idleSync';
+import { syncToEnd } from '../test-support/syncToEnd/syncToEnd';
 import type {
   EnrichmentRun,
   HomePayload,
-  ImportRun,
+  CurrentSync,
   PlaybackCapabilities,
   PlaybackComponentInfo,
 } from '@/types';
@@ -162,7 +164,7 @@ async function filledApi({
 
   const mediaDomain = seam(createMedia(media, unfittedArt()));
   const { slot, removes } = removableSlot({ outcome: removal });
-  const playback = createPlayback(media, slot, () => null);
+  const playback = createPlayback(media, slot, folderPathIn(storage));
   const importer = createImporter({
     storage,
     media: mediaDomain,
@@ -219,7 +221,7 @@ async function filledApi({
       idleFrameFill(),
       idleRelocate(),
       idleClipSweep(),
-      idleSync()
+      createSync({ storage, importer, enrichment })
     )
   );
 
@@ -254,10 +256,10 @@ const readComponent = async (baseUrl: string) =>
   ).component;
 
 const startImport = (baseUrl: string, sheet: string) =>
-  fetch(`${baseUrl}/api/import`, {
+  fetch(`${baseUrl}/api/sync`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ sheetPath: sheet, mode: 'copy' }),
+    body: JSON.stringify({ source: 'sheet', sheetPath: sheet }),
   });
 
 const startSync = (baseUrl: string, movieId: string) =>
@@ -270,19 +272,6 @@ const startSync = (baseUrl: string, movieId: string) =>
       fields: ['synopsis'],
     }),
   });
-
-async function importReviewed(baseUrl: string): Promise<ImportRun> {
-  return vi.waitFor(
-    async () => {
-      const response = await fetch(`${baseUrl}/api/import/current`);
-      expect(response.status).toBe(200);
-      const run = (await response.json()) as ImportRun;
-      expect(run.phase).toBe('review');
-      return run;
-    },
-    { timeout: 10_000 }
-  );
-}
 
 async function syncReviewed(baseUrl: string): Promise<EnrichmentRun> {
   return vi.waitFor(async () => {
@@ -390,9 +379,9 @@ describe('POST /api/reset — a running import', () => {
       expect((await startImport(api.baseUrl, api.sheet)).status).toBe(201);
       await reached;
       const run = (await (
-        await fetch(`${api.baseUrl}/api/import/current`)
-      ).json()) as ImportRun;
-      expect(run.phase).toMatch(/^(scanning|importing)$/);
+        await fetch(`${api.baseUrl}/api/sync/current`)
+      ).json()) as CurrentSync;
+      expect(run.phase).toBe('second');
 
       const response = await postReset(api.baseUrl);
 
@@ -401,7 +390,13 @@ describe('POST /api/reset — a running import', () => {
       await expectNothingErased(api);
     } finally {
       release();
-      await importReviewed(api.baseUrl);
+      await vi.waitFor(
+        async () => {
+          const response = await fetch(`${api.baseUrl}/api/sync/current`);
+          expect(await response.json()).toMatchObject({ phase: 'finished' });
+        },
+        { timeout: 10_000 }
+      );
     }
   });
 });
@@ -442,15 +437,16 @@ describe('POST /api/reset — a database that refuses', () => {
 });
 
 describe('POST /api/reset — runs in review', () => {
-  it('lets an import in review go and erases everything', async () => {
+  it('lets a finished import go and erases everything', async () => {
     const { baseUrl, sheet, storage } = await filledApi();
-    expect((await startImport(baseUrl, sheet)).status).toBe(201);
-    await importReviewed(baseUrl);
+    await syncToEnd(baseUrl, sheet);
 
     const response = await postReset(baseUrl);
 
     expect(response.status).toBe(204);
-    expect((await fetch(`${baseUrl}/api/import/current`)).status).toBe(404);
+    expect(
+      await (await fetch(`${baseUrl}/api/sync/current`)).json()
+    ).toBeNull();
     expect(storage.countMovies()).toBe(0);
   });
 

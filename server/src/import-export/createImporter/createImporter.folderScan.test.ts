@@ -39,6 +39,7 @@ import { createMedia } from '../../media/createMedia/createMedia';
 import { unfittedArt } from '../../test-support/unfittedArt/unfittedArt';
 import { createPlayback } from '../../playback/createPlayback/createPlayback';
 import { fixedSlot } from '../../test-support/fixedSlot/fixedSlot';
+import { folderPathIn } from '../../test-support/folderPathIn/folderPathIn';
 import {
   closeTracked,
   track,
@@ -90,7 +91,7 @@ function sandbox(): Sandbox {
   const importer = createImporter({
     storage,
     media: createMedia(media, unfittedArt()),
-    playback: createPlayback(media, fixedSlot(null), () => null),
+    playback: createPlayback(media, fixedSlot(null), folderPathIn(storage)),
     librarySheet: idleLibrarySheet(),
     layoutFill: idleLayoutFill(),
     frameFill: idleFrameFill(),
@@ -127,7 +128,7 @@ async function scanOnce(
   importer: Importer,
   folders: StoredLibraryFolder[]
 ): Promise<ImportRun> {
-  await importer.scan(folders);
+  await importer.scan(folders, false, 'link');
   const run = await untilReview(importer);
   await importer.cancel();
   return run;
@@ -179,8 +180,6 @@ function counts(storage: LibraryStorage): {
     ),
   };
 }
-
-const texts = (run: ImportRun) => run.log.map((line) => line.text);
 
 describe('createImporter.scan — a first scan', () => {
   it('imports each film named off its folder', async () => {
@@ -351,11 +350,11 @@ describe('createImporter.scan — a scan over a run in review', () => {
   it('lets the run go and scans a folder added since', async () => {
     const box = sandbox();
     const films = box.storage.addLibraryFolder(box.films);
-    const first = await box.importer.scan([films]);
+    const first = await box.importer.scan([films], false, 'link');
     await untilReview(box.importer);
     const shows = box.storage.addLibraryFolder(box.shows);
 
-    const second = await box.importer.scan([films, shows]);
+    const second = await box.importer.scan([films, shows], false, 'link');
 
     expect(second.id).not.toBe(first.id);
     await untilReview(box.importer);
@@ -365,10 +364,10 @@ describe('createImporter.scan — a scan over a run in review', () => {
   it('lets a sheet run in review go too', async () => {
     const box = sandbox();
     const films = box.storage.addLibraryFolder(box.films);
-    await box.importer.start(box.sheet);
+    await box.importer.start(box.sheet, false, 'link');
     await untilReview(box.importer);
 
-    const scanned = await box.importer.scan([films]);
+    const scanned = await box.importer.scan([films], false, 'link');
 
     expect(scanned.source).toBe('folders');
     expect(box.importer.current()?.id).toBe(scanned.id);
@@ -414,12 +413,7 @@ describe('createImporter.scan — an unreachable folder', () => {
     const gone = box.storage.addLibraryFolder(box.gone);
     const films = box.storage.addLibraryFolder(box.films);
 
-    const run = await scanOnce(box.importer, [gone, films]);
-
-    expect(run.log).toContainEqual({
-      text: `⚠ Can't reach ${box.gone}, skipped`,
-      kind: 'warning',
-    });
+    await scanOnce(box.importer, [gone, films]);
     expect(
       box.storage.listMovies({ sort: 'a-z' }).map((movie) => movie.title)
     ).toEqual(['Amelie', 'Die Hard']);
@@ -432,7 +426,6 @@ describe('createImporter.scan — an unreachable folder', () => {
     const run = await scanOnce(box.importer, [gone]);
 
     expect(run.phase).toBe('review');
-    expect(texts(run)).toContain(`⚠ Can't reach ${box.gone}, skipped`);
     expect(counts(box.storage)).toEqual({ movies: 0, series: 0, episodes: 0 });
   });
 });
@@ -442,7 +435,11 @@ describe('createImporter — the run’s source', () => {
     const box = sandbox();
     const folders = listBoth(box);
 
-    const started = await box.importer.scan([folders.films, folders.shows]);
+    const started = await box.importer.scan(
+      [folders.films, folders.shows],
+      false,
+      'link'
+    );
     const run = await untilReview(box.importer);
     await box.importer.cancel();
 
@@ -454,7 +451,7 @@ describe('createImporter — the run’s source', () => {
     const box = sandbox();
     box.storage.addLibraryFolder(box.films);
 
-    const started = await box.importer.start(box.sheet);
+    const started = await box.importer.start(box.sheet, false, 'link');
     const run = await untilReview(box.importer);
     await box.importer.cancel();
 

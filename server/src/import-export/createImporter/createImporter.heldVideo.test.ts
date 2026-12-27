@@ -186,11 +186,6 @@ function recordedFolder(
       };
 }
 
-const alreadyHeldLines = (run: ImportRun): string[] =>
-  run.log
-    .map((line) => line.text)
-    .filter((text) => text.startsWith('· Already in library'));
-
 describe('createImporter.scan: a renamed title with no folder on record', () => {
   it('finds a renamed film Already in library by its Linked video', async () => {
     const box = sandbox();
@@ -198,12 +193,9 @@ describe('createImporter.scan: a renamed title with no folder on record', () => 
     const id = idOf(box.storage, 'movies', 'Die Hard');
     renameWithNoFolder(box.db, 'movies', id, 'Nakatomi Plaza');
 
-    const run = await scanOnce(box);
+    await scanOnce(box);
 
     expect(filmTitles(box.storage)).toEqual(['Amelie', 'Nakatomi Plaza']);
-    expect(alreadyHeldLines(run)).toContain(
-      '· Already in library Die Hard (1988)'
-    );
   });
 
   it('records the renamed film’s folder, so the next scan matches by folder', async () => {

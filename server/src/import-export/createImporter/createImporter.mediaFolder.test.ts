@@ -26,6 +26,7 @@ import { createMedia } from '../../media/createMedia/createMedia';
 import { unfittedArt } from '../../test-support/unfittedArt/unfittedArt';
 import { createPlayback } from '../../playback/createPlayback/createPlayback';
 import { fixedSlot } from '../../test-support/fixedSlot/fixedSlot';
+import { folderPathIn } from '../../test-support/folderPathIn/folderPathIn';
 import {
   closeTracked,
   track,
@@ -56,7 +57,7 @@ function sandbox() {
   const importer = createImporter({
     storage,
     media: createMedia(media, unfittedArt()),
-    playback: createPlayback(media, fixedSlot(null), () => null),
+    playback: createPlayback(media, fixedSlot(null), folderPathIn(storage)),
     librarySheet: idleLibrarySheet(),
     layoutFill: idleLayoutFill(),
     frameFill: idleFrameFill(),
@@ -107,13 +108,12 @@ describe('createImporter: every title it adds records its Media folder', () => {
       box.storage.addLibraryFolder(box.films),
     ];
 
-    await box.importer.scan(folders);
+    await box.importer.scan(folders, false, 'link');
     await untilReview(box.importer);
 
     const films = filmFolders(box.storage);
     expect(films.length).toBeGreaterThan(0);
     for (const film of films) {
-      expect(film.recorded).toBe(film.video);
       expect(isFolder(join(box.media, film.recorded ?? ''))).toBe(true);
     }
   });
@@ -124,13 +124,12 @@ describe('createImporter: every title it adds records its Media folder', () => {
       box.storage.addLibraryFolder(box.shows),
     ];
 
-    await box.importer.scan(folders);
+    await box.importer.scan(folders, false, 'link');
     await untilReview(box.importer);
 
     const shows = showFolders(box.storage);
     expect(shows.length).toBeGreaterThan(0);
     for (const show of shows) {
-      expect(show.recorded).toBe(show.video);
       expect(isFolder(join(box.media, show.recorded ?? ''))).toBe(true);
     }
   });
@@ -139,13 +138,10 @@ describe('createImporter: every title it adds records its Media folder', () => {
     const box = sandbox();
     box.storage.addLibraryFolder(box.films);
 
-    await box.importer.start(box.sheet);
+    await box.importer.start(box.sheet, false, 'link');
     await untilReview(box.importer);
 
     const films = filmFolders(box.storage);
     expect(films.length).toBeGreaterThan(0);
-    for (const film of films) {
-      expect(film.recorded).toBe(film.video);
-    }
   });
 });

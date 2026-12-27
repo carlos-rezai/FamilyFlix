@@ -12,11 +12,11 @@
 // test can change a drive letter.
 
 import express from 'express';
-import { cpSync, mkdirSync, renameSync } from 'node:fs';
+import { cpSync, mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { dirname, join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createApiRouter } from '.';
 import { createEnrichment } from '../enrichment/createEnrichment/createEnrichment';
@@ -38,7 +38,7 @@ import { libraryFixture } from '../test-support/libraryFixture/libraryFixture';
 import { offlineTmdb } from '../test-support/offlineTmdb/offlineTmdb';
 import { sandboxRoot } from '../test-support/sandboxRoot/sandboxRoot';
 import { unfittedArt } from '../test-support/unfittedArt/unfittedArt';
-import type { ImportRun } from '@/types';
+import type { CurrentSync } from '@/types';
 
 const storages: LibraryStorage[] = [];
 const servers: Server[] = [];
@@ -232,32 +232,24 @@ describe.each([
   });
 });
 
-const sheetImport = (api: Api, mode: 'link' | 'copy' = 'link') =>
-  post(api, '/import', { sheetPath: api.sheet, enrich: false, mode });
+const sheetImport = (api: Api) =>
+  post(api, '/sync', { source: 'sheet', sheetPath: api.sheet });
 
-/** The Current run once it reaches review. */
-async function untilReview(api: Api): Promise<ImportRun> {
-  const deadline = Date.now() + 10_000;
-  for (;;) {
-    const response = await fetch(`${api.baseUrl}/api/import/current`);
-    if (response.status === 200) {
-      const run = (await response.json()) as ImportRun;
-      if (run.phase === 'review') {
-        return run;
-      }
-    }
-    if (Date.now() > deadline) {
-      throw new Error('the run never reached review');
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-}
+/** Amelie's poster beside its video: a picture is all a run copies, so it is what one is held on. */
+const placePoster = (api: Api): void =>
+  writeFileSync(join(api.library, 'Amelie (2001)', 'poster.png'), 'a picture');
 
-/** The run's lines about its folders: each walked, and each skipped. */
-const folderLines = (run: ImportRun): string[] =>
-  run.log
-    .map(({ text }) => text)
-    .filter((text) => /^(Scanning|⚠ Can't reach) /.test(text));
+/** The run a test let go of, once it has finished. */
+const untilFinished = (api: Api): Promise<CurrentSync> =>
+  vi.waitFor(
+    async () => {
+      const response = await fetch(`${api.baseUrl}/api/sync/current`);
+      const run = (await response.json()) as CurrentSync;
+      expect(run.phase).toBe('finished');
+      return run;
+    },
+    { timeout: 10_000, interval: 10 }
+  );
 
 const filmCount = (api: Api): number =>
   api.storage.listMovies({ sort: 'a-z' }).length;
@@ -267,10 +259,9 @@ describe('a sheet import', () => {
     const api = freshApi();
     plugIn(api, 'E');
 
-    expect((await sheetImport(api)).status).toBe(201);
-    const run = await untilReview(api);
+    const run = await syncToEnd(api.baseUrl, api.sheet);
 
-    expect(folderLines(run)).toEqual([`Scanning   ${api.moved}`]);
+    expect(run.unreachable).toEqual([]);
     // Die Hard was held; Amelie came in from the folder's new place.
     expect(filmCount(api)).toBe(2);
     expect(
@@ -281,10 +272,9 @@ describe('a sheet import', () => {
   it('skips a drive not plugged in as today, after one look', async () => {
     const api = freshApi();
 
-    expect((await sheetImport(api)).status).toBe(201);
-    const run = await untilReview(api);
+    const run = await syncToEnd(api.baseUrl, api.sheet);
 
-    expect(folderLines(run)).toContain(`⚠ Can't reach ${api.library}, skipped`);
+    expect(run.unreachable).toEqual([api.library]);
     expect(filmCount(api)).toBe(1);
     expect(api.looks()).toBe(1);
   });
@@ -293,26 +283,26 @@ describe('a sheet import', () => {
     const api = freshApi();
     plugIn(api, 'D');
 
-    expect((await sheetImport(api)).status).toBe(201);
-    const run = await untilReview(api);
+    const run = await syncToEnd(api.baseUrl, api.sheet);
 
-    expect(folderLines(run)).toEqual([`Scanning   ${api.library}`]);
+    expect(run.unreachable).toEqual([]);
     expect(filmCount(api)).toBe(2);
     expect(api.looks()).toBe(0);
   });
 
   it('is refused with a 409 while a run is importing, a folder out of reach', async () => {
-    const hold = heldCopy('Amelie.mp4');
+    const hold = heldCopy('poster.png');
     const api = freshApi({ media: hold.seam });
     plugIn(api, 'D');
-    expect((await sheetImport(api, 'copy')).status).toBe(201);
+    placePoster(api);
+    expect((await sheetImport(api)).status).toBe(201);
     await hold.reached;
     api.storage.addLibraryFolder(join(api.disk, 'F', 'Shows'));
 
     const refused = await sheetImport(api);
 
     hold.release();
-    await untilReview(api);
+    await untilFinished(api);
     expect(refused.status).toBe(409);
     expect(await refused.json()).toEqual({ error: expect.any(String) });
   });
@@ -342,28 +332,28 @@ describe('a Library sync', () => {
 });
 
 describe('a start refused with a folder out of reach', () => {
-  it('is the import’s 400 on the sheet field for a sheet that is not there', async () => {
+  it('is the import’s 400 for a sheet that is not there', async () => {
     const api = freshApi();
     plugIn(api, 'E');
 
-    const response = await post(api, '/import', {
+    const response = await post(api, '/sync', {
+      source: 'sheet',
       sheetPath: join(api.disk, 'missing.csv'),
-      enrich: false,
-      mode: 'link',
     });
 
     expect(response.status).toBe(400);
     expect(await response.json()).toEqual({
       error: 'That spreadsheet could not be found.',
-      field: 'sheet',
     });
-    expect((await fetch(`${api.baseUrl}/api/import/current`)).status).toBe(404);
+    expect(
+      await (await fetch(`${api.baseUrl}/api/sync/current`)).json()
+    ).toBeNull();
   });
 });
 
 describe('a Library tree read while a run is copying', () => {
   it('Relocates another folder the run has walked, and the run ends as ever', async () => {
-    const hold = heldCopy('Amelie.mp4');
+    const hold = heldCopy('poster.png');
     const api = freshApi({ media: hold.seam });
     plugIn(api, 'D');
     const more = join(api.disk, 'D', 'more');
@@ -381,22 +371,20 @@ describe('a Library tree read while a run is copying', () => {
     }).id;
     api.storage.markScanned([moreId], '2026-12-24T12:00:00.000Z');
 
-    expect((await sheetImport(api, 'copy')).status).toBe(201);
+    placePoster(api);
+    expect((await sheetImport(api)).status).toBe(201);
     await hold.reached;
     mkdirSync(join(api.disk, 'E'));
     renameSync(more, moreMoved);
     const folders = await readFolders(api, 'tree');
     hold.release();
-    const run = await untilReview(api);
+    const run = await untilFinished(api);
 
     expect(folders).toEqual([
       { id: api.folderId, path: api.library, reachable: true },
       { id: moreId, path: moreMoved, reachable: true },
     ]);
-    expect(folderLines(run)).toEqual([
-      `Scanning   ${api.library}`,
-      `Scanning   ${more}`,
-    ]);
+    expect(run.unreachable).toEqual([]);
     expect(run.problems).toEqual([]);
     expect(api.storage.libraryFolders()[1]).toMatchObject({
       id: moreId,

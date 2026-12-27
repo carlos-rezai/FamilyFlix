@@ -145,7 +145,7 @@ async function freshApi() {
   expect(listed.status).toBe(201);
   const folderId = storage.libraryFolders()[0].id;
 
-  return { baseUrl, storage, importer, media, library, folderId };
+  return { baseUrl, storage, media, library, folderId };
 }
 
 type Api = Awaited<ReturnType<typeof freshApi>>;
@@ -267,7 +267,8 @@ describe.each(QUERIES)('%s keeps every original', (_name, query) => {
     const api = await freshApi();
     original(api, 'Coco (2017)/Coco.mkv');
     original(api, 'Heat (1995)/Heat.mkv');
-    await copiedIn(api);
+    copiedIn(api, api.storage.libraryFolders()[0], ['Coco (2017)/Coco.mkv']);
+    await syncToEnd(api.baseUrl);
     const id = await idOf(api, 'movies', 'Coco');
     const folder = api.storage.mediaFolderOf('movie', id);
     expect(folder).not.toBeNull();
@@ -417,7 +418,7 @@ describe('Factory reset keeps every original', () => {
     original(api, 'Tidewater (2018)/Season 01/Tidewater.S01E01.mkv');
     await syncToEnd(api.baseUrl);
     original(api, 'Heat (1995)/Heat.mkv');
-    await copiedIn(api);
+    copiedIn(api, api.storage.libraryFolders()[0], ['Heat (1995)/Heat.mkv']);
     expect(filesUnder(api.media)).not.toEqual([]);
     const before = snapshot(api);
 

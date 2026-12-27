@@ -113,7 +113,7 @@ beforeEach(() => {
       return Promise.resolve(okResponse({ genres: POOL }));
     }
     if (method === 'POST' || method === 'PATCH') return answerSave();
-    if (address.includes('/api/import/current/problems/')) {
+    if (address.includes('/api/sync/problems/')) {
       return Promise.resolve(okResponse(UNPLACED));
     }
     return Promise.resolve(okResponse(HELD));
@@ -208,7 +208,7 @@ describe('MovieForm — the box on a series, where it is drawn', () => {
   });
 
   it('is absent on a Series Resolve', async () => {
-    await renderAt(`/add?kind=series&problem=${UNPLACED.id}`);
+    await renderAt(`/add?kind=series&problem=${UNPLACED.id}&review=sync`);
 
     await waitFor(() => expect(titleField().value).toBe('The Night Ferry'));
     expect(queryEnrichBox()).toBeNull();

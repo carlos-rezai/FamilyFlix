@@ -30,6 +30,7 @@ import { idleFrameFill } from '../../test-support/idleFrameFill/idleFrameFill';
 import { idleLayoutFill } from '../../test-support/idleLayoutFill/idleLayoutFill';
 import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrarySheet';
 import { fixedSlot } from '../../test-support/fixedSlot/fixedSlot';
+import { folderPathIn } from '../../test-support/folderPathIn/folderPathIn';
 import {
   closeTracked,
   track,
@@ -80,7 +81,7 @@ function sandbox(): Sandbox {
   const importer = createImporter({
     storage,
     media: createMedia(media, unfittedArt()),
-    playback: createPlayback(media, fixedSlot(null), () => null),
+    playback: createPlayback(media, fixedSlot(null), folderPathIn(storage)),
     librarySheet: idleLibrarySheet(),
     layoutFill: idleLayoutFill(),
     frameFill: idleFrameFill(),
@@ -108,7 +109,7 @@ async function untilReview(importer: Importer): Promise<ImportRun> {
 async function noFolder(box: Sandbox): Promise<ImportProblem> {
   const sheet = join(box.sheets, 'my-library.csv');
   put(sheet, SHEET);
-  await box.importer.start(sheet, false);
+  await box.importer.start(sheet, false, 'link');
   const run = await untilReview(box.importer);
   const problem = run.problems.find((each) => each.kind === 'no-folder');
   if (problem === undefined) {

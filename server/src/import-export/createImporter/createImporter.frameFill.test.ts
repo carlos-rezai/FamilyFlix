@@ -33,6 +33,7 @@ import {
   type Playback,
 } from '../../playback/createPlayback/createPlayback';
 import { fixedSlot } from '../../test-support/fixedSlot/fixedSlot';
+import { folderPathIn } from '../../test-support/folderPathIn/folderPathIn';
 import { framelessPlayback } from '../../test-support/framelessPlayback/framelessPlayback';
 import { freshStorage } from '../../test-support/freshStorage/freshStorage';
 import { idleLayoutFill } from '../../test-support/idleLayoutFill/idleLayoutFill';
@@ -104,7 +105,7 @@ function sandbox(): Sandbox {
   const importer = createImporter({
     storage,
     media,
-    playback: createPlayback(mediaDir, fixedSlot(null), () => null),
+    playback: createPlayback(mediaDir, fixedSlot(null), folderPathIn(storage)),
     librarySheet: idleLibrarySheet(),
     layoutFill: idleLayoutFill(),
     frameFill: {

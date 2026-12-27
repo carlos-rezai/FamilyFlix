@@ -220,9 +220,6 @@ describe('createImporter.scan: left-out videos', () => {
 
     expect(showTitles(box.storage)).toEqual(['Tidewater']);
     expect(JSON.stringify(run.problems)).not.toContain('Harbor');
-    expect(leftOutLines(run).map((line) => line.text)).toEqual([
-      '· Left out 2 videos you deleted earlier',
-    ]);
   });
 
   it('takes only the new videos of a Show folder beside left-out ones', async () => {
@@ -246,16 +243,10 @@ describe('createImporter.start: a sheet run skips left-out videos', () => {
       { folderId: box.films.id, videoPath: AMELIE },
     ]);
 
-    const run = await sheetOnce(box);
+    await sheetOnce(box);
 
     expect(filmTitles(box.storage)).toEqual([]);
     expect(showTitles(box.storage)).toEqual(['Harbor & Vine', 'Tidewater']);
-    expect(leftOutLines(run)).toEqual([
-      expect.objectContaining({
-        text: '· Left out 2 videos you deleted earlier',
-        kind: 'info',
-      }),
-    ]);
   });
 
   it('skips an all-left-out Show folder, and takes the new videos beside left-out ones', async () => {

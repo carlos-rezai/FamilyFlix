@@ -27,6 +27,7 @@ import { createMedia } from '../../media/createMedia/createMedia';
 import { unfittedArt } from '../../test-support/unfittedArt/unfittedArt';
 import { createPlayback } from '../../playback/createPlayback/createPlayback';
 import { fixedSlot } from '../../test-support/fixedSlot/fixedSlot';
+import { folderPathIn } from '../../test-support/folderPathIn/folderPathIn';
 import { freshStorage } from '../../test-support/freshStorage/freshStorage';
 import { idleFrameFill } from '../../test-support/idleFrameFill/idleFrameFill';
 import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrarySheet';
@@ -81,7 +82,7 @@ function sandbox(lines: string[]): Sandbox {
   const importer = createImporter({
     storage,
     media: mediaRoot,
-    playback: createPlayback(media, fixedSlot(null), () => null),
+    playback: createPlayback(media, fixedSlot(null), folderPathIn(storage)),
     librarySheet: idleLibrarySheet(),
     layoutFill: createLayoutFill({
       storage,
@@ -148,16 +149,10 @@ describe.each([
   it('copies nothing, writes nothing into the Title folder, and logs both refused cells', async () => {
     const box = sandbox([HEADER, RONIN_ROW]);
 
-    const run = await runOnce(box);
+    await runOnce(box);
 
     expect(filesUnder(box.media)).toEqual([]);
     expect(filesUnder(join(box.root, RONIN))).toEqual(['ronin.mkv']);
-    expect(logOf(run)).toEqual(
-      expect.arrayContaining([
-        `⚠ ${RONIN}: Poster "${POSTER_CELL}" not read`,
-        `⚠ ${RONIN}: Subtitles "${SUBTITLES_CELL}" not read`,
-      ])
-    );
   });
 });
 

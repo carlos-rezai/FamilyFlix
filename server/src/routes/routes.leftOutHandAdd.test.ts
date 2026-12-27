@@ -168,7 +168,7 @@ async function freshApi() {
   expect(listed.status).toBe(201);
   const folderId = storage.libraryFolders()[0].id;
 
-  return { baseUrl, storage, importer, library, folderId };
+  return { baseUrl, storage, library, media, folderId };
 }
 
 type Api = Awaited<ReturnType<typeof freshApi>>;
@@ -308,7 +308,7 @@ describe('an episode removed in the Series edit job stays out', () => {
     const api = await freshApi();
     place(api.library, PILOT);
     place(api.library, SECOND);
-    await copiedIn(api);
+    copiedIn(api, api.storage.libraryFolders()[0], [PILOT, SECOND]);
 
     await keepOnly(api, await seriesId(api, 'Tidewater'), [1]);
 
@@ -333,7 +333,7 @@ describe('an episode removed in the Series edit job stays out', () => {
     const api = await freshApi();
     place(api.library, PILOT);
     place(api.library, SECOND);
-    await copiedIn(api);
+    copiedIn(api, api.storage.libraryFolders()[0], [PILOT, SECOND]);
     const id = await seriesId(api, 'Tidewater');
     await keepOnly(api, id, [1]);
 
@@ -369,7 +369,7 @@ describe('a Movie form add brings a left-out video back', () => {
   it('adds a left-out video copied, and clears its entry', async () => {
     const api = await freshApi();
     const coco = place(api.library, COCO);
-    await copiedIn(api);
+    copiedIn(api, api.storage.libraryFolders()[0], [COCO]);
     await remove(api, `movies/${await filmId(api, 'Coco')}`);
     expect(leftOut(api)).toEqual([COCO]);
 

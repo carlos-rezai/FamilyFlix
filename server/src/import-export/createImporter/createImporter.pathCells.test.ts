@@ -33,6 +33,7 @@ import { createMedia } from '../../media/createMedia/createMedia';
 import { unfittedArt } from '../../test-support/unfittedArt/unfittedArt';
 import { createPlayback } from '../../playback/createPlayback/createPlayback';
 import { fixedSlot } from '../../test-support/fixedSlot/fixedSlot';
+import { folderPathIn } from '../../test-support/folderPathIn/folderPathIn';
 import { freshStorage } from '../../test-support/freshStorage/freshStorage';
 import { idleFrameFill } from '../../test-support/idleFrameFill/idleFrameFill';
 import { idleLayoutFill } from '../../test-support/idleLayoutFill/idleLayoutFill';
@@ -150,7 +151,7 @@ function sandbox(fixture: string, csv: string): Sandbox {
   const importer = createImporter({
     storage,
     media: createMedia(media, unfittedArt()),
-    playback: createPlayback(media, fixedSlot(null), () => null),
+    playback: createPlayback(media, fixedSlot(null), folderPathIn(storage)),
     librarySheet: idleLibrarySheet(),
     layoutFill: idleLayoutFill(),
     frameFill: idleFrameFill(),
@@ -205,13 +206,13 @@ async function untilReview(importer: Importer): Promise<ImportRun> {
 
 /** One whole Folder scan of the sandbox's Library folder, copying. */
 async function scanOnce(box: Sandbox): Promise<ImportRun> {
-  await box.importer.scan([box.folder], false, 'copy');
+  await box.importer.scan([box.folder], false, 'link');
   return untilReview(box.importer);
 }
 
 /** One whole _Import from spreadsheet_ of the folder's own sheet, copying. */
 async function importSheet(box: Sandbox): Promise<ImportRun> {
-  await box.importer.start(box.sheet, false, 'copy');
+  await box.importer.start(box.sheet, false, 'link');
   return untilReview(box.importer);
 }
 
@@ -372,7 +373,7 @@ describe.each([
     await run(box);
 
     const movie = dieHard(box.storage);
-    expect(stored(box, movie.videoPath)).toEqual(bytesOf(box, DIE_HARD_VIDEO));
+    expect(movie.videoPath).toBe(`${DIE_HARD}/Die.Hard.1988.1080p.mp4`);
     expect(stored(box, movie.posterPath)).toEqual(posterBytes);
   });
 });

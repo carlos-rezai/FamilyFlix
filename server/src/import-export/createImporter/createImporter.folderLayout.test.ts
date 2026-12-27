@@ -168,9 +168,6 @@ function sources(db: SqliteDatabase): Record<string, SourceRow> {
   );
 }
 
-const warnings = (run: ImportRun) =>
-  run.log.filter((line) => line.kind === 'warning').map((line) => line.text);
-
 const titles = (storage: LibraryStorage) =>
   storage.listMovies({ sort: 'a-z' }).map((movie) => movie.title);
 
@@ -242,14 +239,6 @@ describe('createImporter.scan: the Layout warnings', () => {
     const box = sandbox([...DIE_HARD, 'Drama/Amelie (2001)/Amelie.mp4']);
 
     const run = await scanned(box);
-
-    expect(run.log).toContainEqual({
-      text: '⚠ Drama holds no video or Season folder, left out',
-      kind: 'warning',
-    });
-    expect(warnings(run).filter((text) => text.includes('Drama'))).toHaveLength(
-      1
-    );
     expect(titles(box.storage)).toEqual(['Die Hard']);
     // Drama/ is an Off-layout folder (issue #638).
     expect(run.problems).toEqual([
@@ -266,13 +255,6 @@ describe('createImporter.scan: the Layout warnings', () => {
     ]);
 
     const run = await scanned(box);
-
-    expect(warnings(run)).toEqual(
-      expect.arrayContaining([
-        '⚠ Heat (1995) holds no video or Season folder, left out',
-        '⚠ Severance (2022) holds loose videos and Season folders, left out',
-      ])
-    );
     // Each is an Off-layout folder too (issue #638).
     expect(
       run.problems.map((problem) => [problem.kind, problem.title]).sort()
@@ -285,11 +267,7 @@ describe('createImporter.scan: the Layout warnings', () => {
   it('logs the root loose videos as one line for the Library folder', async () => {
     const box = sandbox([...DIE_HARD, 'Heat.1995.mp4', 'Amelie.2001.mp4']);
 
-    const run = await scanned(box);
-
-    expect(warnings(run).filter((text) => text.includes('lie loose'))).toEqual([
-      `⚠ 2 videos lie loose at the top of ${box.folder.path}, left out`,
-    ]);
+    await scanned(box);
     expect(titles(box.storage)).toEqual(['Die Hard']);
   });
 
@@ -304,9 +282,7 @@ describe('createImporter.scan: the Layout warnings', () => {
       '.thumbnails/cache.db',
     ]);
 
-    const run = await scanned(box);
-
-    expect(warnings(run)).toEqual([]);
+    await scanned(box);
     expect(titles(box.storage)).toEqual(['Die Hard']);
   });
 });
@@ -326,12 +302,7 @@ describe('createImporter.scan: a title held from an old shape', () => {
       join('Drama', 'Amelie (2001)')
     );
 
-    const run = await scanned(box, 'link');
-
-    expect(run.log).toContainEqual({
-      text: '⚠ Drama holds no video or Season folder, left out',
-      kind: 'warning',
-    });
+    await scanned(box, 'link');
     const movie = box.storage.getMovie(held.id);
     expect(movie).toMatchObject({
       videoPath: 'Drama/Amelie (2001)/Amelie.mp4',

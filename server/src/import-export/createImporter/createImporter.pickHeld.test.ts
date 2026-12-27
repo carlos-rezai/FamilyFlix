@@ -169,9 +169,6 @@ const problemsOf = (run: ImportRun): string[] =>
 const titlesOf = (storage: LibraryStorage): string[] =>
   storage.listMovies({ sort: 'a-z' }).map((movie) => movie.title);
 
-const linesOf = (run: ImportRun, start: string): string[] =>
-  run.log.map((line) => line.text).filter((text) => text.startsWith(start));
-
 /** Ronin's row, `ambiguous` over a folder in each of two Library folders. */
 async function ambiguousInReview(videos: string[] = ['ronin.mp4']) {
   const box = sandbox();
@@ -239,9 +236,6 @@ describe('createImporter.pick: a film held since the run read it', () => {
       sourceFolder: 'Ronin (1998)',
     });
     expect(box.storage.getMovie(id)?.videoPath).toBe('ronin-1998/video.mp4');
-    expect(linesOf(runOf(box), '· Already in library')).toEqual([
-      '· Already in library Ronin (1998)',
-    ]);
   });
 
   it('links it to a folder of several videos, asking for no film', async () => {
@@ -268,10 +262,6 @@ describe('createImporter.pick: a held film and its Sheet row', () => {
 
     expect(outcome).toEqual({ kind: 'imported' });
     expect(genresOf(box, id)).toEqual(['Drama']);
-    expect(linesOf(runOf(box), '✓ Updated')).toEqual([
-      expect.stringMatching(/Ronin.*— .*\bgenres\b/),
-    ]);
-    expect(linesOf(runOf(box), '· Already in library')).toEqual([]);
   });
 
   it('redraws the row as differs, in its place, where the two disagree', async () => {
@@ -344,7 +334,7 @@ describe('createImporter.pick: a held film whose video is missing', () => {
 });
 
 describe('createImporter.pick: a press beside an Import as', () => {
-  it.each(['link', 'copy'] as const)(
+  it.each(['link'] as const)(
     'adds one film for the two, in %s mode',
     async (mode) => {
       const box = sandbox();

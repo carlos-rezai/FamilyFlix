@@ -35,6 +35,7 @@ import {
   createPlayback,
   type Playback,
 } from '../../playback/createPlayback/createPlayback';
+import { copiedIn } from '../../test-support/copiedIn/copiedIn';
 import { fixedSlot } from '../../test-support/fixedSlot/fixedSlot';
 import {
   closeTracked,
@@ -264,7 +265,7 @@ describe('createImporter.scan — a Link scan over a show', () => {
 });
 
 describe('createImporter.start — the sheet start under an Import mode', () => {
-  it.each(['link', 'copy'] as const)(
+  it.each(['link'] as const)(
     'carries mode %s on every snapshot',
     async (mode) => {
       const box = sandbox();
@@ -359,77 +360,39 @@ describe('createImporter — a held show gains an episode on a re-run', () => {
     );
   }
 
-  const modeOf = (episode: Episode): ImportMode =>
-    episode.videoFolderId === null ? 'copy' : 'link';
+  const FIRST_TWO = [
+    'Tidewater (2018)/Season 01/Tidewater.S01E01.Low.Water.mp4',
+    'Tidewater (2018)/Season 01/Tidewater.S01E02.The.Crossing.mp4',
+  ];
 
   it.each([
-    ['link', 'copy'],
-    ['copy', 'link'],
+    ['a sheet run', (box: Sandbox) => sheetOnce(box, box.showSheet, 'link')],
+    ['a scan', (box: Sandbox) => scanOnce(box, 'link')],
   ] as const)(
-    'a sheet run first in %s, then in %s: the new episode takes the re-run’s mode, the held keep theirs',
-    async (first, second) => {
+    '%s links a new episode beside those an older version copied in, which stay copies',
+    async (_name, run) => {
       const box = sandbox();
-      await sheetOnce(box, box.showSheet, first);
+      copiedIn(box, box.shows, FIRST_TWO);
       const held = episodesOf(box.storage, 'Tidewater');
       addThirdEpisode(box);
 
-      await sheetOnce(box, box.showSheet, second);
+      await run(box);
 
       const episodes = episodesOf(box.storage, 'Tidewater');
-      expect(
-        episodes.map((episode) => [episode.number, modeOf(episode)])
-      ).toEqual([
-        [1, first],
-        [2, first],
-        [3, second],
+      expect(episodes.map((episode) => episode.videoFolderId)).toEqual([
+        null,
+        null,
+        box.shows.id,
       ]);
-      expect(episodes.slice(0, 2)).toEqual(held);
-      expect(
-        box.playback.videoFile({
-          videoPath: episodes[2].videoPath,
-          videoFolderId: episodes[2].videoFolderId,
-        }).kind
-      ).toBe('file');
+      expect(episodes.slice(0, 2).map(({ videoPath }) => videoPath)).toEqual(
+        held.map(({ videoPath }) => videoPath)
+      );
+      expect(episodes[2].videoPath).toBe(
+        'Tidewater (2018)/Season 01/Tidewater.S01E03.High.Water.mp4'
+      );
+      expect(box.playback.videoFile(episodes[2]).kind).toBe('file');
     }
   );
-
-  it.each([
-    ['link', 'copy'],
-    ['copy', 'link'],
-  ] as const)(
-    'a scan first in %s, then in %s: the new episode takes the re-run’s mode, the held keep theirs',
-    async (first, second) => {
-      const box = sandbox();
-      await scanOnce(box, first);
-      const held = episodesOf(box.storage, 'Tidewater');
-      addThirdEpisode(box);
-
-      await scanOnce(box, second);
-
-      const episodes = episodesOf(box.storage, 'Tidewater');
-      expect(
-        episodes.map((episode) => [episode.number, modeOf(episode)])
-      ).toEqual([
-        [1, first],
-        [2, first],
-        [3, second],
-      ]);
-      expect(episodes.slice(0, 2)).toEqual(held);
-    }
-  );
-
-  it('a Link re-run links the new episode relative to its Library folder', async () => {
-    const box = sandbox();
-    await sheetOnce(box, box.showSheet, 'copy');
-    addThirdEpisode(box);
-
-    await sheetOnce(box, box.showSheet, 'link');
-
-    expect(episodesOf(box.storage, 'Tidewater')[2]).toMatchObject({
-      videoFolderId: box.shows.id,
-      videoPath: 'Tidewater (2018)/Season 01/Tidewater.S01E03.High.Water.mp4',
-    });
-  });
 });
 
 describe('createImporter.scan — the Activity log names the mode over a show', () => {

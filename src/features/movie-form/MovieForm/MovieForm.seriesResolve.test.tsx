@@ -27,10 +27,10 @@ import {
 } from '@/test-support/makeSeriesDetail/makeSeriesDetail';
 import {
   createdResponse,
-  noContentResponse,
   notFoundResponse,
   okResponse,
 } from '@/test-support/fakeResponse/fakeResponse';
+import { SyncAround } from '@/test-support/SyncAround/SyncAround';
 
 /**
  * 38 — Title editing, Slice 7 (issue #310): the **Series Resolve** and the
@@ -170,12 +170,9 @@ beforeEach(() => {
   fetchMock.mockImplementation((input, init) => {
     const url = String(input);
     const method = init?.method?.toUpperCase() ?? 'GET';
-    if (url.includes('/api/import/current/problems/')) {
+    if (url.includes('/api/sync/problems/')) {
       if (method === 'POST') {
         return Promise.resolve(createdResponse(HELD.series));
-      }
-      if (method === 'DELETE') {
-        return Promise.resolve(noContentResponse());
       }
       return answerProblem();
     }
@@ -197,15 +194,17 @@ afterEach(() => {
 /** The form opened from the review's _Resolve_, every read on mount settled. */
 async function renderResolve(url: string) {
   const view = render(
-    <MemoryRouter
-      initialEntries={['/settings', '/import', url]}
-      initialIndex={2}
-    >
-      <ThemeProvider theme={theme}>
-        <MovieForm />
-        <LocationProbe />
-      </ThemeProvider>
-    </MemoryRouter>
+    <SyncAround>
+      <MemoryRouter
+        initialEntries={['/settings', '/sync', url]}
+        initialIndex={2}
+      >
+        <ThemeProvider theme={theme}>
+          <MovieForm />
+          <LocationProbe />
+        </ThemeProvider>
+      </MemoryRouter>
+    </SyncAround>
   );
   await act(async () => undefined);
   await act(async () => undefined);
@@ -242,7 +241,7 @@ const resolves = () =>
   fetchMock.mock.calls.filter(
     ([input, init]) =>
       init?.method?.toUpperCase() === 'POST' &&
-      String(input).includes('/api/import/current/problems/')
+      String(input).includes('/api/sync/problems/')
   );
 
 /** The one resolve's body, having waited for it. */
@@ -261,14 +260,14 @@ const fileParts = (body: FormData) =>
   [...body.values()].filter((value) => value instanceof File);
 
 describe('MovieForm — the Series Resolve, a show not yet held', () => {
-  const AT = '/add?kind=series&problem=p5';
+  const AT = '/add?kind=series&problem=p5&review=sync';
 
   it('reads the problem the URL names, and is the series kind', async () => {
     await renderResolve(AT);
 
     expect(
       fetchMock.mock.calls.some(([input]) =>
-        String(input).includes('/api/import/current/problems/p5')
+        String(input).includes('/api/sync/problems/p5')
       )
     ).toBe(true);
     expect(screen.getByRole('textbox', { name: /created by/i })).toBeTruthy();
@@ -396,9 +395,7 @@ describe('MovieForm — the Series Resolve, a show not yet held', () => {
     fireEvent.click(saveAndContinue());
     const body = await sentBody();
 
-    expect(String(resolves()[0][0])).toContain(
-      '/api/import/current/problems/p5/resolve'
-    );
+    expect(String(resolves()[0][0])).toContain('/api/sync/problems/p5/resolve');
     expect(body.get('title')).toBe('The Night Ferry');
     expect(fileParts(body)).toEqual([]);
     expect(
@@ -423,12 +420,12 @@ describe('MovieForm — the Series Resolve, a show not yet held', () => {
 
     fireEvent.click(saveAndContinue());
 
-    await waitFor(() => expect(pathname()).toBe('/import'));
+    await waitFor(() => expect(pathname()).toBe('/sync'));
   });
 });
 
 describe('MovieForm — the Series Resolve, joining a held series', () => {
-  const AT = '/add?kind=series&problem=p6&series=night-ferry';
+  const AT = '/add?kind=series&problem=p6&series=night-ferry&review=sync';
 
   beforeEach(() => {
     answerProblem = () => Promise.resolve(okResponse(JOINING));
@@ -496,7 +493,7 @@ describe('MovieForm — the Series Resolve, joining a held series', () => {
 });
 
 describe('MovieForm — the film Resolve’s Found-file choice', () => {
-  const AT = '/add?problem=p7';
+  const AT = '/add?problem=p7&review=sync';
 
   beforeEach(() => {
     answerProblem = () => Promise.resolve(okResponse(PAPER_MOONS));

@@ -32,6 +32,7 @@ import { createMedia, type Media } from '../../media/createMedia/createMedia';
 import { unfittedArt } from '../../test-support/unfittedArt/unfittedArt';
 import { createPlayback } from '../../playback/createPlayback/createPlayback';
 import { fixedSlot } from '../../test-support/fixedSlot/fixedSlot';
+import { folderPathIn } from '../../test-support/folderPathIn/folderPathIn';
 import { freshStorage } from '../../test-support/freshStorage/freshStorage';
 import { idleFrameFill } from '../../test-support/idleFrameFill/idleFrameFill';
 import { idleLayoutFill } from '../../test-support/idleLayoutFill/idleLayoutFill';
@@ -109,7 +110,7 @@ function sandbox(wrap: (real: Media) => Media = (real) => real): Sandbox {
   const importer = createImporter({
     storage,
     media: wrap(createMedia(media, unfittedArt())),
-    playback: createPlayback(media, fixedSlot(null), () => null),
+    playback: createPlayback(media, fixedSlot(null), folderPathIn(storage)),
     librarySheet: idleLibrarySheet(),
     layoutFill: idleLayoutFill(),
     frameFill: idleFrameFill(),
@@ -173,7 +174,7 @@ function mediaFiles(box: Sandbox): string[] {
     .map((entry) => join(entry.parentPath, entry.name));
 }
 
-describe.each(['copy', 'link'] as const)(
+describe.each(['link'] as const)(
   'createImporter.scan: a scanned series brings its art (%s)',
   (mode) => {
     it('copies the series’ poster in', async () => {

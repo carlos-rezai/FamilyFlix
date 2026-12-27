@@ -34,6 +34,7 @@ import {
   createPlayback,
   type Playback,
 } from '../../playback/createPlayback/createPlayback';
+import { copiedIn } from '../../test-support/copiedIn/copiedIn';
 import { fixedSlot } from '../../test-support/fixedSlot/fixedSlot';
 import {
   closeTracked,
@@ -281,7 +282,7 @@ describe('createImporter.scan — a Copy scan', () => {
 });
 
 describe('createImporter.scan — ImportRun.mode', () => {
-  it.each(['link', 'copy'] as const)(
+  it.each(['link'] as const)(
     'carries mode %s on every snapshot',
     async (mode) => {
       const box = sandbox();
@@ -310,15 +311,17 @@ describe('createImporter.scan — a re-run in the other mode', () => {
     expect(before['Amelie'].videoFolderId).toBe(box.folder.id);
   });
 
-  it('a Link re-run over a Copy library changes nothing', async () => {
+  it('a re-run over films an older version copied in changes nothing', async () => {
     const box = sandbox();
-    await scanOnce(box, 'copy');
+    copiedIn(box, box.folder, ['Amelie (2001)/Amelie.mp4']);
+    copiedIn(box, box.folder, ['Die Hard (1988)/Die.Hard.1988.1080p.mp4']);
+    // The first scan gives each its art.
+    await scanOnce(box, 'link');
     const before = byTitle(box.storage);
     const filesBefore = filesUnder(box.media);
 
-    const rerun = await scanOnce(box, 'link');
+    await scanOnce(box, 'link');
 
-    expect(rerun.mode).toBe('link');
     expect(byTitle(box.storage)).toEqual(before);
     expect(filesUnder(box.media)).toEqual(filesBefore);
     expect(before['Amelie'].videoFolderId).toBeNull();

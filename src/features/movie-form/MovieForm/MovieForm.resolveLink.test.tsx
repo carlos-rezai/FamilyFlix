@@ -76,7 +76,7 @@ beforeEach(() => {
   fetchMock.mockImplementation((input, init) => {
     const url = String(input);
     const method = init?.method?.toUpperCase() ?? 'GET';
-    if (url.includes('/api/import/current/problems/')) {
+    if (url.includes('/api/sync/problems/')) {
       return Promise.resolve(
         method === 'POST'
           ? createdResponse(
@@ -105,7 +105,7 @@ afterEach(() => {
 async function renderResolve() {
   const view = render(
     <MemoryRouter
-      initialEntries={['/settings', '/import', '/add?problem=p3']}
+      initialEntries={['/settings', '/sync', '/add?problem=p3&review=sync']}
       initialIndex={2}
     >
       <ThemeProvider theme={theme}>
@@ -140,7 +140,7 @@ const resolveRequests = () =>
   fetchMock.mock.calls.filter(
     ([input, init]) =>
       init?.method?.toUpperCase() === 'POST' &&
-      String(input).includes('/api/import/current/problems/')
+      String(input).includes('/api/sync/problems/')
   );
 
 const containingReads = () =>
@@ -152,9 +152,7 @@ const containingReads = () =>
 async function resolvedBody(): Promise<FormData> {
   fireEvent.click(saveAndContinue());
   await waitFor(() => expect(resolveRequests()).toHaveLength(1));
-  expect(String(resolveRequests()[0][0])).toBe(
-    '/api/import/current/problems/p3/resolve'
-  );
+  expect(String(resolveRequests()[0][0])).toBe('/api/sync/problems/p3/resolve');
   return resolveRequests()[0][1]?.body as FormData;
 }
 

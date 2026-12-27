@@ -198,7 +198,7 @@ const storedQuality = (db: SqliteDatabase, id: string): string | null =>
   ).video_quality;
 
 describe('createImporter — a Bulk import stores each episode’s quality', () => {
-  it.each(['link', 'copy'] as const)(
+  it.each(['link'] as const)(
     'a %s scan stores each Tidewater and Harbor & Vine episode’s rung',
     async (mode) => {
       const box = sandbox('frames');

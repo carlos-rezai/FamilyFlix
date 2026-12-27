@@ -55,6 +55,20 @@ describe('lastSyncRow', () => {
     expect(readLastSync(writeLastSync(KEPT))).toEqual(KEPT);
   });
 
+  // An import only links (issue #925), so a run files no mode any more. A
+  // row an older version wrote still names one, and is still read.
+  it.each([
+    ['no Import mode', () => undefined],
+    ['the mode an older version wrote', () => 'link'],
+  ])('reads a review filed under %s', (_name, mode) => {
+    const text = changed((row) => Object.assign(row.filed, { mode: mode() }));
+
+    expect(readLastSync(text)).toMatchObject({
+      run: KEPT.run,
+      filed: { sheetRoot: null, problems: [LOOSE], sources: { a: source } },
+    });
+  });
+
   it('writes nothing of a Problem already settled', () => {
     const settled = {
       ...KEPT,

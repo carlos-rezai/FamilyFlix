@@ -40,6 +40,7 @@ import { createMedia } from '../../media/createMedia/createMedia';
 import { unfittedArt } from '../../test-support/unfittedArt/unfittedArt';
 import { createPlayback } from '../../playback/createPlayback/createPlayback';
 import { fixedSlot } from '../../test-support/fixedSlot/fixedSlot';
+import { folderPathIn } from '../../test-support/folderPathIn/folderPathIn';
 import { FIXTURE_VIDEO } from '../../test-support/fixtureVideo/fixtureVideo';
 import {
   closeTracked,
@@ -96,7 +97,7 @@ function sandbox(entries: string[]): Sandbox {
   const importer = createImporter({
     storage,
     media: createMedia(media, unfittedArt()),
-    playback: createPlayback(media, fixedSlot(null), () => null),
+    playback: createPlayback(media, fixedSlot(null), folderPathIn(storage)),
     librarySheet: writer,
     layoutFill: idleLayoutFill(),
     frameFill: idleFrameFill(),
@@ -127,7 +128,7 @@ async function untilReview(importer: Importer): Promise<ImportRun> {
 
 /** One whole offline scan of the Library folder, left in review. */
 async function scanned(box: Sandbox): Promise<ImportRun> {
-  await box.importer.scan([box.folder], false);
+  await box.importer.scan([box.folder], false, 'link');
   return untilReview(box.importer);
 }
 
@@ -164,19 +165,6 @@ describe('createImporter.scan: the Doubled place lines', () => {
     const box = sandbox([...HEAT, ...TIDEWATER, 'Drama/Amelie (2001)/a.mp4']);
 
     const run = await scanned(box);
-
-    for (const text of DOUBLED_LINES) {
-      expect(run.log).toContainEqual({ text, kind: 'warning' });
-    }
-    expect(warnings(run).filter((text) => text.includes(' holds 2 '))).toEqual(
-      expect.arrayContaining(DOUBLED_LINES)
-    );
-    expect(
-      warnings(run).filter((text) => text.includes(' holds 2 '))
-    ).toHaveLength(DOUBLED_LINES.length);
-    expect(warnings(run)).toContain(
-      '⚠ Drama holds no video or Season folder, left out'
-    );
     // Drama/ is an Off-layout folder (issue #638); no Doubled place is a Problem.
     expect(run.problems.map((problem) => problem.kind)).toEqual(['off-layout']);
   });
@@ -205,10 +193,7 @@ describe('createImporter.scan: the Doubled place lines', () => {
   it('names the file read in the Library sheet’s path cell', async () => {
     const box = sandbox(HEAT);
 
-    const run = await scanned(box);
-    expect(warnings(run)).toContain(
-      '⚠ Heat (1995) holds 2 posters, heat-1995-POSTER.png read'
-    );
+    await scanned(box);
     await box.importer.cancel();
     await box.writer.flush();
 

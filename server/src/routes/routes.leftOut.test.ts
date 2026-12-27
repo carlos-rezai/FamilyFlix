@@ -136,7 +136,7 @@ async function freshApi() {
   expect(listed.status).toBe(201);
   const folderId = storage.libraryFolders()[0].id;
 
-  return { baseUrl, storage, importer, library, folderId };
+  return { baseUrl, storage, library, media, folderId };
 }
 
 type Api = Awaited<ReturnType<typeof freshApi>>;
@@ -229,7 +229,8 @@ describe('a copied title’s Delete leaves its original out', () => {
     const api = await freshApi();
     place(api.library, 'Coco (2017)/Coco.mkv');
     place(api.library, 'Heat (1995)/Heat.mkv');
-    await copiedIn(api);
+    copiedIn(api, api.storage.libraryFolders()[0], ['Coco (2017)/Coco.mkv']);
+    await syncToEnd(api.baseUrl);
 
     await remove(api, `movies/${await filmId(api, 'Coco')}`);
 
@@ -242,7 +243,10 @@ describe('a copied title’s Delete leaves its original out', () => {
     const api = await freshApi();
     place(api.library, 'Tidewater (2018)/Season 01/Tidewater.S01E01.mkv');
     place(api.library, 'Tidewater (2018)/Season 01/Tidewater.S01E02.mkv');
-    await copiedIn(api);
+    copiedIn(api, api.storage.libraryFolders()[0], [
+      'Tidewater (2018)/Season 01/Tidewater.S01E01.mkv',
+      'Tidewater (2018)/Season 01/Tidewater.S01E02.mkv',
+    ]);
 
     await remove(api, `series/${await seriesId(api, 'Tidewater')}`);
 

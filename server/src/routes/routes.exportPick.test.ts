@@ -21,6 +21,7 @@ import { dirname, join } from 'node:path';
 import { Readable } from 'node:stream';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { createSync } from '../sync/createSync/createSync';
 import { createApiRouter } from '.';
 import { createEnrichment } from '../enrichment/createEnrichment/createEnrichment';
 import { offlineTmdb } from '../test-support/offlineTmdb/offlineTmdb';
@@ -30,6 +31,7 @@ import { unfittedArt } from '../test-support/unfittedArt/unfittedArt';
 import { createPlayback } from '../playback/createPlayback/createPlayback';
 import { createSqliteStorage, type LibraryStorage } from '../library';
 import { fixedSlot } from '../test-support/fixedSlot/fixedSlot';
+import { folderPathIn } from '../test-support/folderPathIn/folderPathIn';
 import { seriesFixture } from '../test-support/seriesFixture/seriesFixture';
 import { newMovie } from '../test-support/newMovie/newMovie';
 import { sandboxRoot } from '../test-support/sandboxRoot/sandboxRoot';
@@ -38,10 +40,10 @@ import { idleFrameFill } from '../test-support/idleFrameFill/idleFrameFill';
 import { idleClipSweep } from '../test-support/idleClipSweep/idleClipSweep';
 import { idleRelocate } from '../test-support/idleRelocate/idleRelocate';
 import { idleLibrarySheet } from '../test-support/idleLibrarySheet/idleLibrarySheet';
-import { idleSync } from '../test-support/idleSync/idleSync';
+import { syncToEnd } from '../test-support/syncToEnd/syncToEnd';
 import { createLayoutFill } from '../import-export/createLayoutFill/createLayoutFill';
 import { SHEET_COLUMNS } from '@/types';
-import type { ExportResult, ImportRun, TitlePick } from '@/types';
+import type { ExportResult, CurrentSync, TitlePick } from '@/types';
 
 const NAME = 'familyflix-collection_08-10-2026';
 
@@ -80,7 +82,30 @@ function freshApi(): Api {
   const { root, sheet } = seriesFixture(dir, 'library.csv');
 
   const media = createMedia(mediaPath, unfittedArt());
-  const playback = createPlayback(mediaPath, fixedSlot(null), () => null);
+  const playback = createPlayback(
+    mediaPath,
+    fixedSlot(null),
+    folderPathIn(storage)
+  );
+  const importer = createImporter({
+    storage,
+    media,
+    playback,
+    librarySheet: idleLibrarySheet(),
+    layoutFill: idleLayoutFill(),
+    frameFill: idleFrameFill(),
+  });
+  const enrichment = createEnrichment({
+    storage,
+    client: offlineTmdb(),
+    media,
+    playback,
+    layoutFill: createLayoutFill({
+      storage,
+      media,
+      librarySheet: idleLibrarySheet(),
+    }),
+  });
   const app = express();
   app.use(
     '/api',
@@ -89,30 +114,13 @@ function freshApi(): Api {
       mediaPath,
       playback,
       media,
-      createImporter({
-        storage,
-        media,
-        playback,
-        librarySheet: idleLibrarySheet(),
-        layoutFill: idleLayoutFill(),
-        frameFill: idleFrameFill(),
-      }),
-      createEnrichment({
-        storage,
-        client: offlineTmdb(),
-        media,
-        playback,
-        layoutFill: createLayoutFill({
-          storage,
-          media,
-          librarySheet: idleLibrarySheet(),
-        }),
-      }),
+      importer,
+      enrichment,
       createLayoutFill({ storage, media, librarySheet: idleLibrarySheet() }),
       idleFrameFill(),
       idleRelocate(),
       idleClipSweep(),
-      idleSync()
+      createSync({ storage, importer, enrichment })
     )
   );
   const server = app.listen(0);
@@ -322,51 +330,24 @@ describe('POST /api/export — a Pick', () => {
 
 // --- a sheet of a Pick, imported back -------------------------------------------
 
-/** List `folder` as a Library folder, then start a sheet run over it. */
-async function postImport(
+/** The folder listed, and the sheet imported over it to its end. */
+async function importSheet(
   baseUrl: string,
   sheetPath: string,
-  folderPath: string
-): Promise<Response> {
+  folder: string
+): Promise<CurrentSync> {
   await fetch(`${baseUrl}/api/library-folders`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ path: folderPath }),
+    body: JSON.stringify({ path: folder }),
   });
-  return fetch(`${baseUrl}/api/import`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ sheetPath, mode: 'copy' }),
-  });
-}
-
-const postCancel = (baseUrl: string) =>
-  fetch(`${baseUrl}/api/import/current/cancel`, { method: 'POST' });
-
-async function untilReview(baseUrl: string): Promise<ImportRun> {
-  const deadline = Date.now() + 10_000;
-  for (;;) {
-    const response = await fetch(`${baseUrl}/api/import/current`);
-    const run =
-      response.status === 200 ? ((await response.json()) as ImportRun) : null;
-    if (run !== null && run.phase === 'review') {
-      return run;
-    }
-    if (Date.now() > deadline) {
-      throw new Error(`the run never reached review: ${JSON.stringify(run)}`);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
+  return syncToEnd(baseUrl, sheetPath);
 }
 
 describe('POST /api/export — a sheet of a Pick imported back', () => {
   it('holds only the picked show, and adds nothing: Already in library settles it', async () => {
     const api = freshApi();
-    expect((await postImport(api.baseUrl, api.sheet, api.root)).status).toBe(
-      201
-    );
-    await untilReview(api.baseUrl);
-    expect((await postCancel(api.baseUrl)).status).toBe(204);
+    await importSheet(api.baseUrl, api.sheet, api.root);
     const series = api.storage.seriesInScope('all');
     const episodes = series.map((show) => api.storage.listEpisodes(show.id));
     const tidewater = series.find((show) => show.title === 'Tidewater');
@@ -382,12 +363,9 @@ describe('POST /api/export — a sheet of a Pick imported back', () => {
     ).toEqual(new Set(['Tidewater (2018)']));
 
     const sheetPath = join(result.folder, '_meta', 'familyflix-library.csv');
-    expect((await postImport(api.baseUrl, sheetPath, api.root)).status).toBe(
-      201
-    );
-    const run = await untilReview(api.baseUrl);
+    const run = await importSheet(api.baseUrl, sheetPath, api.root);
 
-    expect(run).toMatchObject({ total: 0, done: 0, problems: [] });
+    expect(run).toMatchObject({ added: 0, problems: [] });
     expect(api.storage.seriesInScope('all')).toEqual(series);
     expect(series.map((show) => api.storage.listEpisodes(show.id))).toEqual(
       episodes

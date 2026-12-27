@@ -178,7 +178,7 @@ async function untilReview(importer: Importer): Promise<ImportRun> {
 async function startSheet(box: Sandbox, text: string): Promise<ImportRun> {
   const path = join(box.dir, `library-${Date.now()}-${Math.random()}.csv`);
   writeFileSync(path, text);
-  await box.importer.start(path);
+  await box.importer.start(path, false, 'link');
   return untilReview(box.importer);
 }
 
@@ -298,7 +298,7 @@ const failCopyOnce =
 
 describe('createImporter.resolve: a film added from a Problem with a row', () => {
   it('carries the row’s In progress as the Sheet resume point', async () => {
-    const box = sandbox(failCopyOnce('Die.Hard.1988.1080p.mp4'));
+    const box = sandbox(failCopyOnce('poster.jpg'));
     const run = await startSheet(
       box,
       sheetOf({ dieHard: 'In progress', pilot: 'Unwatched' })

@@ -140,7 +140,7 @@ async function scanOnce(box: Sandbox): Promise<ImportRun> {
 
 /** One whole sheet run, then the run let go. */
 async function runSheet(box: Sandbox): Promise<ImportRun> {
-  await box.importer.start(box.sheet);
+  await box.importer.start(box.sheet, false, 'link');
   const run = await untilReview(box.importer);
   await box.importer.cancel();
   return run;

@@ -808,6 +808,98 @@ describe('SyncRun: the review', () => {
     ]);
   });
 
+  it('puts each kind’s dot on a group’s header, once a kind, in its colour', async () => {
+    const again = { ...NO_VIDEO, id: 'no-video-harbor-2', reason: 'Another.' };
+    serve({ current: reviewOf([NO_VIDEO, again, DIFFERS]) });
+    await open();
+
+    const group = screen.getByRole('button', { name: /^Harbor Lights/ });
+    const dots = Array.from(
+      group.querySelectorAll('[aria-hidden="true"]')
+    ).filter((mark) => mark.closest('svg') === null);
+    expect(dots.map((dot) => resolvedStyle(dot).background)).toEqual([
+      theme.colors.danger,
+      '#c9a86a',
+    ]);
+  });
+
+  it('skips one group at once, the other titles staying', async () => {
+    serve({ current: reviewOf([NO_VIDEO, DIFFERS, NO_ROW, LOOSE]) });
+    await open();
+
+    await pressAndSettle('Skip all for Harbor Lights');
+
+    expect(api.presses()).toEqual([
+      {
+        press: 'dismiss',
+        body: { ids: ['no-video-harbor', 'differs-harbor'] },
+      },
+    ]);
+    expect(screen.queryByText('Harbor Lights')).toBeNull();
+    expect(screen.getByText(NO_ROW.reason)).toBeDefined();
+    expect(screen.getByText('Heat.mkv')).toBeDefined();
+  });
+
+  it('draws a group’s last Problem as a bare row once the others are settled', async () => {
+    serve({ current: reviewOf([NO_VIDEO, DIFFERS, LOOSE]) });
+    await open();
+    await user().click(screen.getByRole('button', { name: /^Harbor Lights/ }));
+
+    await pressAndSettle('Apply choices');
+
+    expect(screen.queryByRole('button', { name: /^Harbor Lights/ })).toBeNull();
+    expect(screen.getByText(NO_VIDEO.reason)).toBeDefined();
+  });
+
+  it('seats a quoted, an accented and a very long title each in its own row', async () => {
+    const titles = [
+      'The "Lantern" Keeper\'s Son',
+      'Amélie, le fabuleux destin',
+      'The Extraordinarily Long Title '.repeat(6).trim(),
+    ];
+    serve({
+      current: reviewOf(
+        titles.map((title, at) => ({ ...NO_VIDEO, id: `long-${at}`, title }))
+      ),
+    });
+    await open();
+
+    for (const title of titles) {
+      expect(screen.getByText(title)).toBeDefined();
+    }
+    expect(screen.getAllByRole('button', { name: 'Skip' })).toHaveLength(3);
+  });
+
+  it('imports an ambiguous title from the folder pressed', async () => {
+    const path = 'E:\\Movies\\Harbor Lights (1998)';
+    serve({
+      current: reviewOf([
+        {
+          ...NO_VIDEO,
+          id: 'ambiguous-harbor',
+          kind: 'ambiguous',
+          candidates: [
+            { path, name: 'Harbor Lights (1998)', videos: 1 },
+            {
+              path: 'E:\\Movies\\Harbor Lights',
+              name: 'Harbor Lights',
+              videos: 2,
+            },
+          ],
+        },
+        LOOSE,
+      ]),
+    });
+    await open();
+
+    await pressAndSettle(/Harbor Lights \(1998\)/);
+
+    expect(api.presses()).toEqual([
+      { press: 'ambiguous-harbor/pick', body: { folder: path } },
+    ]);
+    expect(screen.getByText('Heat.mkv')).toBeDefined();
+  });
+
   it('reads All done once the last one is settled', async () => {
     serve({ current: reviewOf([LOOSE], { added: 2 }) });
     await open();

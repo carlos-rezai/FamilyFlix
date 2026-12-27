@@ -200,7 +200,7 @@ function holdArt(box: Sandbox, piece: Piece): string {
   return path;
 }
 
-describe.each(['copy', 'link'] as const)(
+describe.each(['link'] as const)(
   'createImporter.scan: a rescan fills a held series’ empty art (%s)',
   (mode) => {
     it('fills a held series’ poster, backdrop, Season poster and Still', async () => {

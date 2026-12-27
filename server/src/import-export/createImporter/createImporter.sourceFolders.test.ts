@@ -32,6 +32,7 @@ import { createMedia } from '../../media/createMedia/createMedia';
 import { unfittedArt } from '../../test-support/unfittedArt/unfittedArt';
 import { createPlayback } from '../../playback/createPlayback/createPlayback';
 import { fixedSlot } from '../../test-support/fixedSlot/fixedSlot';
+import { folderPathIn } from '../../test-support/folderPathIn/folderPathIn';
 import {
   closeTracked,
   track,
@@ -75,7 +76,7 @@ function sandbox(fixture: 'films' | 'series' = 'films'): {
   const importer = createImporter({
     storage,
     media: createMedia(media, unfittedArt()),
-    playback: createPlayback(media, fixedSlot(null), () => null),
+    playback: createPlayback(media, fixedSlot(null), folderPathIn(storage)),
     librarySheet: idleLibrarySheet(),
     layoutFill: idleLayoutFill(),
     frameFill: idleFrameFill(),
@@ -101,7 +102,7 @@ async function untilReview(importer: Importer): Promise<ImportRun> {
 
 /** One whole run, then the run let go, so another may start. */
 async function runOnce(importer: Importer, sheet: string): Promise<ImportRun> {
-  await importer.start(sheet);
+  await importer.start(sheet, false, 'link');
   const run = await untilReview(importer);
   await importer.cancel();
   return run;
@@ -155,7 +156,7 @@ function libraryRows(db: SqliteDatabase): Record<string, unknown[]> {
 // folders and lists nothing itself.
 describe('createImporter — the Library folder is not a setting', () => {
   it('writes no library-root into the settings table', async () => {
-    const { db, importer, root, sheet } = sandbox();
+    const { db, importer, sheet } = sandbox();
 
     await runOnce(importer, sheet);
 
@@ -259,7 +260,7 @@ describe('createImporter — a re-run backfills a library imported before', () =
   it.each([['films' as const], ['series' as const]])(
     'restores every source_folder and adds nothing else (%s)',
     async (fixture) => {
-      const { db, importer, media, root, sheet } = sandbox(fixture);
+      const { db, importer, media, sheet } = sandbox(fixture);
       await runOnce(importer, sheet);
       const table = fixture === 'films' ? 'movies' : 'series';
       const recorded = sourceFolders(db, table);

@@ -127,10 +127,10 @@ describe('formLanding', () => {
   });
 
   it('lands every Resolve on the review', () => {
-    expect(formLanding(jobAt('?problem=p1'))).toBe('/import');
-    expect(formLanding(jobAt('?movie=m1&problem=p1'))).toBe('/import');
+    expect(formLanding(jobAt('?problem=p1'))).toBe('/sync');
+    expect(formLanding(jobAt('?movie=m1&problem=p1'))).toBe('/sync');
     expect(formLanding(jobAt('?kind=series&problem=p5&series=s1'))).toBe(
-      '/import'
+      '/sync'
     );
   });
 

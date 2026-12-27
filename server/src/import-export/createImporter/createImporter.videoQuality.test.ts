@@ -187,7 +187,7 @@ const storedQuality = (db: SqliteDatabase, id: string): string | null =>
   ).video_quality;
 
 describe('createImporter.scan — a Bulk import stores each film’s quality', () => {
-  it.each(['link', 'copy'] as const)(
+  it.each(['link'] as const)(
     'a %s scan stores Amelie’s and Die Hard’s rungs',
     async (mode) => {
       const box = sandbox('frames');
@@ -265,7 +265,7 @@ describe('createImporter.scan — a Found again video stores its quality', () =>
     return { ...box, id: dead.id };
   }
 
-  it.each(['link', 'copy'] as const)(
+  it.each(['link'] as const)(
     'a %s run stores the found video’s rung',
     async (mode) => {
       const box = foundAgain();
@@ -322,7 +322,7 @@ describe('createImporter.resolve — a Resolve stores its film’s quality', () 
     return { ...box, problem, form };
   }
 
-  it.each(['link', 'copy'] as const)(
+  it.each(['link'] as const)(
     'a %s run’s Resolve stores the found video’s rung',
     async (mode) => {
       const box = await twoVideoDieHard(mode);

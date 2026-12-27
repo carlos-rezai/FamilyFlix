@@ -2,7 +2,7 @@
 //
 // 76, Whole add follow-up (issue #724): the Frame fill after a Series Resolve.
 //
-// `POST /api/import/current/problems/:id/resolve` for an `unplaced` Problem
+// `POST /api/sync/problems/:id/resolve` for an `unplaced` Problem
 // starts the router's **Frame fill** on the `Series` the importer answers and
 // answers `201` without waiting, as `POST /series` does: the Stills land
 // after. A join counts too, since the episodes it brings may be Still-less.
@@ -21,6 +21,7 @@ import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { createSync } from '../sync/createSync/createSync';
 import { createApiRouter } from '.';
 import { createEnrichment } from '../enrichment/createEnrichment/createEnrichment';
 import { createFrameFill } from '../enrichment/createFrameFill/createFrameFill';
@@ -33,18 +34,19 @@ import {
   type Playback,
 } from '../playback/createPlayback/createPlayback';
 import { fixedSlot } from '../test-support/fixedSlot/fixedSlot';
+import { folderPathIn } from '../test-support/folderPathIn/folderPathIn';
 import { framelessPlayback } from '../test-support/framelessPlayback/framelessPlayback';
 import { idleFrameFill } from '../test-support/idleFrameFill/idleFrameFill';
 import { idleClipSweep } from '../test-support/idleClipSweep/idleClipSweep';
 import { idleRelocate } from '../test-support/idleRelocate/idleRelocate';
 import { idleLayoutFill } from '../test-support/idleLayoutFill/idleLayoutFill';
 import { idleLibrarySheet } from '../test-support/idleLibrarySheet/idleLibrarySheet';
-import { idleSync } from '../test-support/idleSync/idleSync';
 import { LIBRARY_FIXTURE } from '../test-support/libraryFixture/libraryFixture';
 import { offlineTmdb } from '../test-support/offlineTmdb/offlineTmdb';
 import { sandboxRoot } from '../test-support/sandboxRoot/sandboxRoot';
 import { unfittedArt } from '../test-support/unfittedArt/unfittedArt';
-import type { ImportProblem, ImportRun, Series } from '@/types';
+import { syncToEnd } from '../test-support/syncToEnd/syncToEnd';
+import type { ImportProblem, Series } from '@/types';
 
 const storages: LibraryStorage[] = [];
 const servers: Server[] = [];
@@ -115,7 +117,11 @@ function freshApi(episodes: string[]) {
 
   const mediaDomain = createMedia(media, unfittedArt());
   // The router's own Playback has no component: it takes no frame.
-  const playback = createPlayback(media, fixedSlot(null), () => null);
+  const playback = createPlayback(
+    media,
+    fixedSlot(null),
+    folderPathIn(storage)
+  );
 
   const held = door();
   const frame = vi.fn<Frame>(async () => {
@@ -132,6 +138,25 @@ function freshApi(episodes: string[]) {
   });
   const frameFill = { fill: vi.fn((id: string) => realFill.fill(id)) };
 
+  const importer = createImporter({
+    storage,
+    media: mediaDomain,
+    playback,
+    librarySheet: idleLibrarySheet(),
+    layoutFill: idleLayoutFill(),
+    frameFill: idleFrameFill(),
+  });
+  const enrichment = createEnrichment({
+    storage,
+    client: offlineTmdb(),
+    media: mediaDomain,
+    playback,
+    layoutFill: createLayoutFill({
+      storage,
+      media: mediaDomain,
+      librarySheet: idleLibrarySheet(),
+    }),
+  });
   const app = express();
   app.use(
     '/api',
@@ -140,25 +165,8 @@ function freshApi(episodes: string[]) {
       media,
       playback,
       mediaDomain,
-      createImporter({
-        storage,
-        media: mediaDomain,
-        playback,
-        librarySheet: idleLibrarySheet(),
-        layoutFill: idleLayoutFill(),
-        frameFill: idleFrameFill(),
-      }),
-      createEnrichment({
-        storage,
-        client: offlineTmdb(),
-        media: mediaDomain,
-        playback,
-        layoutFill: createLayoutFill({
-          storage,
-          media: mediaDomain,
-          librarySheet: idleLibrarySheet(),
-        }),
-      }),
+      importer,
+      enrichment,
       createLayoutFill({
         storage,
         media: mediaDomain,
@@ -167,7 +175,7 @@ function freshApi(episodes: string[]) {
       frameFill,
       idleRelocate(),
       idleClipSweep(),
-      idleSync()
+      createSync({ storage, importer, enrichment })
     )
   );
   const server = app.listen(0);
@@ -186,34 +194,12 @@ function freshApi(episodes: string[]) {
   };
 }
 
-/** The snapshot once the run has reached review, or a failure if it never does. */
-async function untilReview(baseUrl: string): Promise<ImportRun> {
-  const deadline = Date.now() + 10_000;
-  for (;;) {
-    const response = await fetch(`${baseUrl}/api/import/current`);
-    const run =
-      response.status === 200 ? ((await response.json()) as ImportRun) : null;
-    if (run !== null && run.phase === 'review') {
-      return run;
-    }
-    if (Date.now() > deadline) {
-      throw new Error(`the run never reached review: ${JSON.stringify(run)}`);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-}
-
 /** The run imported over `api`'s sheet, and its one `unplaced` Problem. */
 async function unplacedProblem(
   api: ReturnType<typeof freshApi>
 ): Promise<ImportProblem> {
   api.storage.addLibraryFolder(api.root);
-  await fetch(`${api.baseUrl}/api/import`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ sheetPath: api.sheet, mode: 'copy' }),
-  });
-  const run = await untilReview(api.baseUrl);
+  const run = await syncToEnd(api.baseUrl, api.sheet);
   const unplaced = run.problems.filter(({ kind }) => kind === 'unplaced');
   if (unplaced.length !== 1) {
     throw new Error(`expected one unplaced problem: ${JSON.stringify(run)}`);
@@ -253,7 +239,7 @@ function postResolve(
     body.append(name, value);
   }
   return fetch(
-    `${baseUrl}/api/import/current/problems/${encodeURIComponent(id)}/resolve`,
+    `${baseUrl}/api/sync/problems/${encodeURIComponent(id)}/resolve`,
     { method: 'POST', body }
   );
 }

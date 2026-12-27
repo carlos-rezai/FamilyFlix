@@ -5,7 +5,7 @@
 //
 // A show's unnumbered files are one `unplaced` **Problem** per show, and its
 // _Resolve_ posts the series form to the one resolve route,
-// `POST /api/import/current/problems/:id/resolve`. For an `unplaced` Problem
+// `POST /api/sync/problems/:id/resolve`. For an `unplaced` Problem
 // the route reads the body with `seriesFormBody` — the series fields, then
 // each episode as its `episode` JSON field, a **Found file** as that field's
 // `videoPath` — and with `movieFormBody` for every other kind, as before.
@@ -31,6 +31,7 @@ import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { createSync } from '../sync/createSync/createSync';
 import { createApiRouter } from '.';
 import { createEnrichment } from '../enrichment/createEnrichment/createEnrichment';
 import { createImporter } from '../import-export/createImporter/createImporter';
@@ -42,13 +43,14 @@ import { fixedSlot } from '../test-support/fixedSlot/fixedSlot';
 import { LIBRARY_FIXTURE } from '../test-support/libraryFixture/libraryFixture';
 import { offlineTmdb } from '../test-support/offlineTmdb/offlineTmdb';
 import { sandboxRoot } from '../test-support/sandboxRoot/sandboxRoot';
+import { folderPathIn } from '../test-support/folderPathIn/folderPathIn';
 import { idleLayoutFill } from '../test-support/idleLayoutFill/idleLayoutFill';
 import { idleFrameFill } from '../test-support/idleFrameFill/idleFrameFill';
 import { idleClipSweep } from '../test-support/idleClipSweep/idleClipSweep';
 import { idleRelocate } from '../test-support/idleRelocate/idleRelocate';
 import { idleLibrarySheet } from '../test-support/idleLibrarySheet/idleLibrarySheet';
-import { idleSync } from '../test-support/idleSync/idleSync';
-import type { ImportProblem, ImportRun, Series } from '@/types';
+import { syncToEnd } from '../test-support/syncToEnd/syncToEnd';
+import type { ImportProblem, CurrentSync, Series } from '@/types';
 import { createLayoutFill } from '../import-export/createLayoutFill/createLayoutFill';
 
 const storages: LibraryStorage[] = [];
@@ -117,7 +119,30 @@ function freshApi(episodes: string[]): {
   writeFileSync(sheet, SHEET);
 
   const mediaDomain = createMedia(media, unfittedArt());
-  const playback = createPlayback(media, fixedSlot(null), () => null);
+  const playback = createPlayback(
+    media,
+    fixedSlot(null),
+    folderPathIn(storage)
+  );
+  const importer = createImporter({
+    storage,
+    media: mediaDomain,
+    playback,
+    librarySheet: idleLibrarySheet(),
+    layoutFill: idleLayoutFill(),
+    frameFill: idleFrameFill(),
+  });
+  const enrichment = createEnrichment({
+    storage,
+    client: offlineTmdb(),
+    media: mediaDomain,
+    playback,
+    layoutFill: createLayoutFill({
+      storage,
+      media: mediaDomain,
+      librarySheet: idleLibrarySheet(),
+    }),
+  });
   const app = express();
   app.use(
     '/api',
@@ -126,25 +151,8 @@ function freshApi(episodes: string[]): {
       media,
       playback,
       mediaDomain,
-      createImporter({
-        storage,
-        media: mediaDomain,
-        playback,
-        librarySheet: idleLibrarySheet(),
-        layoutFill: idleLayoutFill(),
-        frameFill: idleFrameFill(),
-      }),
-      createEnrichment({
-        storage,
-        client: offlineTmdb(),
-        media: mediaDomain,
-        playback,
-        layoutFill: createLayoutFill({
-          storage,
-          media: mediaDomain,
-          librarySheet: idleLibrarySheet(),
-        }),
-      }),
+      importer,
+      enrichment,
       createLayoutFill({
         storage,
         media: mediaDomain,
@@ -153,7 +161,7 @@ function freshApi(episodes: string[]): {
       idleFrameFill(),
       idleRelocate(),
       idleClipSweep(),
-      idleSync()
+      createSync({ storage, importer, enrichment })
     )
   );
   const server = app.listen(0);
@@ -171,37 +179,15 @@ function freshApi(episodes: string[]): {
   };
 }
 
-const getCurrent = async (baseUrl: string): Promise<ImportRun> =>
-  (await (await fetch(`${baseUrl}/api/import/current`)).json()) as ImportRun;
-
-/** The snapshot once the run has reached review — or a failure if it never does. */
-async function untilReview(baseUrl: string): Promise<ImportRun> {
-  const deadline = Date.now() + 10_000;
-  for (;;) {
-    const response = await fetch(`${baseUrl}/api/import/current`);
-    const run =
-      response.status === 200 ? ((await response.json()) as ImportRun) : null;
-    if (run !== null && run.phase === 'review') {
-      return run;
-    }
-    if (Date.now() > deadline) {
-      throw new Error(`the run never reached review: ${JSON.stringify(run)}`);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-}
+const getCurrent = async (baseUrl: string): Promise<CurrentSync> =>
+  (await (await fetch(`${baseUrl}/api/sync/current`)).json()) as CurrentSync;
 
 /** The run imported over `api`'s sheet, its tree listed, and its one `unplaced` Problem. */
 async function unplacedProblem(
   api: ReturnType<typeof freshApi>
 ): Promise<ImportProblem> {
   api.storage.addLibraryFolder(api.root);
-  await fetch(`${api.baseUrl}/api/import`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ sheetPath: api.sheet, mode: 'copy' }),
-  });
-  const run = await untilReview(api.baseUrl);
+  const run = await syncToEnd(api.baseUrl, api.sheet);
   const unplaced = run.problems.filter(({ kind }) => kind === 'unplaced');
   if (unplaced.length !== 1) {
     throw new Error(`expected one unplaced problem: ${JSON.stringify(run)}`);
@@ -241,7 +227,7 @@ function postResolve(
     body.append(name, value);
   }
   return fetch(
-    `${baseUrl}/api/import/current/problems/${encodeURIComponent(id)}/resolve`,
+    `${baseUrl}/api/sync/problems/${encodeURIComponent(id)}/resolve`,
     { method: 'POST', body }
   );
 }
@@ -284,9 +270,9 @@ describe('the Series Resolve — a show the library does not hold yet', () => {
         [1, 2],
       ]
     );
-    // Copied in, not referenced where they lay.
+    // Linked where they lie.
     for (const episode of episodes) {
-      expect(existsSync(join(api.media, episode.videoPath))).toBe(true);
+      expect(existsSync(join(api.root, episode.videoPath))).toBe(true);
     }
   });
 
@@ -319,7 +305,7 @@ describe('the Series Resolve — a show the library does not hold yet', () => {
     expect(
       (
         await fetch(
-          `${api.baseUrl}/api/import/current/problems/${encodeURIComponent(problem.id)}`
+          `${api.baseUrl}/api/sync/problems/${encodeURIComponent(problem.id)}`
         )
       ).status
     ).toBe(404);
@@ -450,7 +436,7 @@ describe('the Series Resolve — the Backdrop', () => {
     body.append(name, value);
 
     const response = await fetch(
-      `${api.baseUrl}/api/import/current/problems/${encodeURIComponent(problem.id)}/resolve`,
+      `${api.baseUrl}/api/sync/problems/${encodeURIComponent(problem.id)}/resolve`,
       { method: 'POST', body }
     );
 

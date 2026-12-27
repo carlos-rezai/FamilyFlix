@@ -18,7 +18,9 @@ import { createSqliteStorage, type LibraryStorage } from '../../library';
 import { createMedia } from '../../media/createMedia/createMedia';
 import { unfittedArt } from '../../test-support/unfittedArt/unfittedArt';
 import { createPlayback } from '../../playback/createPlayback/createPlayback';
+import { copiedIn } from '../../test-support/copiedIn/copiedIn';
 import { fixedSlot } from '../../test-support/fixedSlot/fixedSlot';
+import { folderPathIn } from '../../test-support/folderPathIn/folderPathIn';
 import {
   closeTracked,
   track,
@@ -37,6 +39,7 @@ afterEach(closeTracked);
 interface Sandbox {
   storage: LibraryStorage;
   importer: Importer;
+  media: string;
   /** The Library folder the film fixture was copied into, not yet listed. */
   films: string;
 }
@@ -51,12 +54,12 @@ function sandbox(): Sandbox {
   const importer = createImporter({
     storage,
     media: createMedia(media, unfittedArt()),
-    playback: createPlayback(media, fixedSlot(null), () => null),
+    playback: createPlayback(media, fixedSlot(null), folderPathIn(storage)),
     librarySheet: idleLibrarySheet(),
     layoutFill: idleLayoutFill(),
     frameFill: idleFrameFill(),
   });
-  return { storage, importer, films };
+  return { storage, importer, media, films };
 }
 
 async function untilReview(importer: Importer): Promise<ImportRun> {
@@ -75,7 +78,7 @@ async function untilReview(importer: Importer): Promise<ImportRun> {
 
 /** One whole scan of every listed folder, then the run let go. */
 async function scanListed(box: Sandbox): Promise<ImportRun> {
-  await box.importer.scan(box.storage.libraryFolders());
+  await box.importer.scan(box.storage.libraryFolders(), false, 'link');
   const run = await untilReview(box.importer);
   await box.importer.cancel();
   return run;
@@ -85,7 +88,9 @@ describe('createImporter.scan: a removed and re-added folder', () => {
   it('is new, and its next scan finds its titles Already in library', async () => {
     const box = sandbox();
     const first = box.storage.addLibraryFolder(box.films);
-    await scanListed(box);
+    // Copied in by an older version: a folder a linked title plays from can't be removed.
+    copiedIn(box, first, ['Amelie (2001)/Amelie.mp4']);
+    copiedIn(box, first, ['Die Hard (1988)/Die.Hard.1988.1080p.mp4']);
     box.storage.markScanned([first.id], '2026-10-28T09:30:00.000Z');
     const held = box.storage.listMovies({ sort: 'a-z' }).length;
     expect(held).toBeGreaterThan(0);
@@ -102,8 +107,5 @@ describe('createImporter.scan: a removed and re-added folder', () => {
 
     expect(box.storage.listMovies({ sort: 'a-z' })).toHaveLength(held);
     expect(run).toMatchObject({ total: 0, done: 0 });
-    expect(
-      run.log.filter((line) => line.text.startsWith('· Already in library'))
-    ).toHaveLength(held);
   });
 });

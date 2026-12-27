@@ -202,7 +202,7 @@ function trackFacts(tracks: readonly Subtitle[]) {
     .sort((a, b) => a.id.localeCompare(b.id));
 }
 
-describe.each(['copy', 'link'] as const)(
+describe.each(['link'] as const)(
   'createImporter.scan: a held title takes the tracks it lacks (%s)',
   (mode) => {
     it('takes Subtitles/English.srt into a held film with no English track', async () => {

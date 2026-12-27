@@ -33,6 +33,7 @@ import { createMedia } from '../../media/createMedia/createMedia';
 import { unfittedArt } from '../../test-support/unfittedArt/unfittedArt';
 import { createPlayback } from '../../playback/createPlayback/createPlayback';
 import { fixedSlot } from '../../test-support/fixedSlot/fixedSlot';
+import { folderPathIn } from '../../test-support/folderPathIn/folderPathIn';
 import { freshStorage } from '../../test-support/freshStorage/freshStorage';
 import { idleFrameFill } from '../../test-support/idleFrameFill/idleFrameFill';
 import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrarySheet';
@@ -89,7 +90,7 @@ function sandbox(): Sandbox {
   const importer = createImporter({
     storage,
     media,
-    playback: createPlayback(mediaDir, fixedSlot(null), () => null),
+    playback: createPlayback(mediaDir, fixedSlot(null), folderPathIn(storage)),
     librarySheet: idleLibrarySheet(),
     layoutFill: createLayoutFill({
       storage,
@@ -119,7 +120,7 @@ async function untilReview(importer: Importer): Promise<ImportRun> {
 
 /** One whole Folder scan of the sandbox's Library folder, copying. */
 async function scanOnce(box: Sandbox): Promise<ImportRun> {
-  await box.importer.scan([box.folder], false, 'copy');
+  await box.importer.scan([box.folder], false, 'link');
   return untilReview(box.importer);
 }
 

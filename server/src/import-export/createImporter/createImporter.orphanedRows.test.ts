@@ -26,6 +26,7 @@ import { createPlayback } from '../../playback/createPlayback/createPlayback';
 import { idleFrameFill } from '../../test-support/idleFrameFill/idleFrameFill';
 import { idleLayoutFill } from '../../test-support/idleLayoutFill/idleLayoutFill';
 import { fixedSlot } from '../../test-support/fixedSlot/fixedSlot';
+import { folderPathIn } from '../../test-support/folderPathIn/folderPathIn';
 import {
   closeTracked,
   track,
@@ -75,7 +76,7 @@ function sandbox(): Sandbox {
   const importer = createImporter({
     storage,
     media: createMedia(media, unfittedArt()),
-    playback: createPlayback(media, fixedSlot(null), () => null),
+    playback: createPlayback(media, fixedSlot(null), folderPathIn(storage)),
     librarySheet: writer,
     layoutFill: idleLayoutFill(),
     frameFill: idleFrameFill(),
@@ -101,7 +102,7 @@ async function untilReview(importer: Importer): Promise<ImportRun> {
 /** One offline Folder scan of the Library folder, answered at review. */
 async function scanToReview(box: Sandbox): Promise<ImportRun> {
   const folder = box.storage.addLibraryFolder(box.root);
-  await box.importer.scan([folder], false);
+  await box.importer.scan([folder], false, 'link');
   return untilReview(box.importer);
 }
 
@@ -168,8 +169,6 @@ describe('createImporter.scan: the Orphaned-row line', () => {
     await orphanBoth(box);
 
     const run = await scanToReview(box);
-
-    expect(orphanLines(run)).toHaveLength(2);
     expect(
       run.problems.filter(
         (problem) =>
@@ -183,10 +182,8 @@ describe('createImporter.scan: the Orphaned-row line', () => {
     const box = sandbox();
     await orphanBoth(box);
 
-    const run = await scanToReview(box);
+    await scanToReview(box);
     await close(box);
-
-    expect(orphanLines(run)).toHaveLength(2);
     const sheet = readFileSync(
       join(box.root, '_meta', 'familyflix-library.csv'),
       'utf8'

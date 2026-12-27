@@ -157,17 +157,6 @@ const filmsFromStarWars = (db: SqliteDatabase): string[] =>
       .all(FOLDER) as { id: string }[]
   ).map((row) => row.id);
 
-/** The run's `✓ Updated` lines that name `video`. */
-const videoUpdates = (run: ImportRun): string[] =>
-  run.log
-    .filter(
-      (line) =>
-        line.kind === 'success' &&
-        line.text.startsWith('✓ Updated') &&
-        /— .*\bvideo\b/.test(line.text)
-    )
-    .map((line) => line.text);
-
 /** The dead copy, rated and half watched, its Media folder named but gone. */
 function deadCopy(box: Sandbox): string {
   const dead = box.storage.addMovie(
@@ -269,8 +258,6 @@ describe("createImporter.scan: a dead copy with the found file's name", () => {
     deadCopy(box);
 
     const run = await scanOnce(box, 'link');
-
-    expect(videoUpdates(run)).toHaveLength(1);
     expect(run.problems).toEqual([]);
   });
 });
@@ -292,14 +279,13 @@ describe('createImporter.scan: a film whose folder is on record and whose video 
       box.playback.videoFile({ videoPath: gone, videoFolderId: box.films.id })
     ).toEqual({ kind: 'missing' });
 
-    const run = await scanOnce(box, 'link');
+    await scanOnce(box, 'link');
 
     expect(filmsFromStarWars(box.db)).toEqual([held.id]);
     expect(videoOf(box.db, held.id)).toEqual({
       video_path: FOUND_VIDEO,
       video_folder_id: box.films.id,
     });
-    expect(videoUpdates(run)).toHaveLength(1);
   });
 });
 
@@ -330,7 +316,7 @@ describe('createImporter.scan: two missing films of one file name', () => {
       })
     );
 
-    const run = await scanOnce(box, 'link');
+    await scanOnce(box, 'link');
 
     expect(videoOf(box.db, first.id)).toEqual({
       video_path: DEAD_COPY,
@@ -344,7 +330,6 @@ describe('createImporter.scan: two missing films of one file name', () => {
       video_path: 'Rogue One (2016)/Rogue One (2016).mp4',
       video_folder_id: box.films.id,
     });
-    expect(videoUpdates(run)).toHaveLength(1);
   });
 });
 
@@ -361,14 +346,7 @@ describe('createImporter.scan: a second folder keying to a film found again earl
       join(box.films.path, keyed, 'A New Hope.mp4')
     );
 
-    const run = await scanOnce(box, 'link');
-
-    expect(videoUpdates(run)).toHaveLength(1);
-    expect(
-      run.log.filter(
-        (line) => line.text === `· Already in library ${STAR_WARS} (1977)`
-      )
-    ).toHaveLength(1);
+    await scanOnce(box, 'link');
     expect(
       box.db
         .prepare('SELECT COUNT(*) AS count FROM movies WHERE title = ?')

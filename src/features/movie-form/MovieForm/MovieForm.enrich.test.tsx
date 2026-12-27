@@ -115,7 +115,7 @@ beforeEach(() => {
     if (address.includes('/api/genres/pool')) {
       return Promise.resolve(okResponse({ genres: POOL }));
     }
-    if (address.includes('/api/import/current/problems/')) {
+    if (address.includes('/api/sync/problems/')) {
       return Promise.resolve(okResponse(PROBLEM));
     }
     if (method === 'POST' || method === 'PATCH') return answerSave();
@@ -214,7 +214,7 @@ describe('MovieForm — the box, where it is drawn', () => {
   });
 
   it('is absent on a Resolve', async () => {
-    await renderAt(`/add?problem=${PROBLEM.id}`);
+    await renderAt(`/add?problem=${PROBLEM.id}&review=sync`);
 
     await waitFor(() => expect(titleField().value).toBe('Die Hard'));
     expect(queryEnrichBox()).toBeNull();

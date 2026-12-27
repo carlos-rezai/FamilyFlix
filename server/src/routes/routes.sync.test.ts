@@ -27,7 +27,7 @@ import express from 'express';
 import { cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createApiRouter } from '.';
@@ -46,6 +46,7 @@ import {
 } from '../test-support/fakeTmdb/fakeTmdb';
 import { fixedSlot } from '../test-support/fixedSlot/fixedSlot';
 import { FIXTURE_VIDEO } from '../test-support/fixtureVideo/fixtureVideo';
+import { folderPathIn } from '../test-support/folderPathIn/folderPathIn';
 import { heldCopy } from '../test-support/heldCopy/heldCopy';
 import { idleClipSweep } from '../test-support/idleClipSweep/idleClipSweep';
 import { idleFrameFill } from '../test-support/idleFrameFill/idleFrameFill';
@@ -58,7 +59,7 @@ import { offlineTmdb } from '../test-support/offlineTmdb/offlineTmdb';
 import { sandboxRoot } from '../test-support/sandboxRoot/sandboxRoot';
 import { unfittedArt } from '../test-support/unfittedArt/unfittedArt';
 import type { Relocate } from '../import-export/createRelocate/createRelocate';
-import type { CurrentSync, ImportProblemDetail, ImportRun } from '@/types';
+import type { CurrentSync, ImportProblemDetail, ProblemKind } from '@/types';
 
 const storages: LibraryStorage[] = [];
 const servers: Server[] = [];
@@ -95,7 +96,7 @@ function freshApi(
   const media = createMedia(mediaPath, unfittedArt());
   // A reset takes an uploaded component back, which the fixed slot refuses.
   const slot = { ...fixedSlot(null), remove: () => ({ ok: true }) as const };
-  const playback = createPlayback(mediaPath, slot, () => null);
+  const playback = createPlayback(mediaPath, slot, folderPathIn(storage));
   const layoutFill = idleLayoutFill();
   const importer = createImporter({
     storage,
@@ -160,7 +161,7 @@ const startScan = (api: Api) =>
     scope: 'all',
   });
 const startImport = (api: Api) =>
-  post(api, '/import', { sheetPath: api.sheet, enrich: false, mode: 'link' });
+  post(api, '/sync', { source: 'sheet', sheetPath: api.sheet });
 
 async function until(ended: () => Promise<boolean>): Promise<void> {
   const deadline = Date.now() + 10_000;
@@ -184,11 +185,6 @@ const untilCancelled = (api: Api) =>
     async () =>
       (await read<CurrentSync | null>(api, '/sync/current'))?.phase ===
       'cancelled'
-  );
-const untilReview = (api: Api) =>
-  until(
-    async () =>
-      (await read<ImportRun>(api, '/import/current')).phase === 'review'
   );
 
 /** A refusal: its status, and a sentence to draw. */
@@ -252,6 +248,36 @@ describe('the old Folder scan', () => {
     expect(response.status).toBe(404);
     expect((await fetch(`${api.baseUrl}/api/import/current`)).status).toBe(404);
     expect(api.storage.listMovies({ sort: 'a-z' })).toEqual([]);
+  });
+});
+
+describe('the old import’s routes', () => {
+  it.each([
+    ['POST', '/import'],
+    ['GET', '/import/current'],
+    ['POST', '/import/current/cancel'],
+    ['POST', '/import/current/problems/dismiss'],
+    ['POST', '/import/current/problems/import-guessed'],
+    ['GET', '/import/current/problems/PROBLEM'],
+    ['DELETE', '/import/current/problems/PROBLEM'],
+    ['POST', '/import/current/problems/PROBLEM/apply'],
+    ['POST', '/import/current/problems/PROBLEM/pick'],
+    ['POST', '/import/current/problems/PROBLEM/import'],
+    ['POST', '/import/current/problems/PROBLEM/take-out'],
+    ['POST', '/import/current/problems/PROBLEM/resolve'],
+  ])('%s %s is gone', async (method, path) => {
+    const api = freshApi();
+    api.storage.addLibraryFolder(api.films);
+
+    const response = await fetch(`${api.baseUrl}/api${path}`, {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: method === 'POST' ? '{}' : undefined,
+    });
+
+    expect(response.status).toBe(404);
+    // Express's own page for no route, not a handler's sentence.
+    expect(response.headers.get('content-type')).toMatch(/^text\/html/);
   });
 });
 
@@ -332,31 +358,38 @@ describe('one run at a time, whichever way it was started', () => {
 
     await expectRefused(await startSync(api), 409);
 
-    expect(await read(api, '/sync/current')).toBeNull();
+    expect(await read(api, '/sync/current')).toMatchObject({
+      source: 'sheet',
+    });
     hold.release();
-    await untilReview(api);
+    await untilSynced(api);
   });
 });
 
 describe('the busy sentence names the run that is live', () => {
-  const STARTS = [startSync, startImport];
+  const START_WHEN_IT_FINISHES =
+    'A sync is running. Start the import when it finishes.';
 
   it.each([
-    ['A sync is already running.', startSync],
-    ['An import is already running.', startImport],
-  ])('%s', async (error, live) => {
+    ['a sync', startSync, 'A sync is already running.', START_WHEN_IT_FINISHES],
+    [
+      'an import',
+      startImport,
+      'An import is already running.',
+      'An import is already running.',
+    ],
+  ])('during %s', async (_name, live, toSync, toImport) => {
     const hold = heldCopy('poster.png');
     const api = freshApi(hold.seam);
     api.storage.addLibraryFolder(api.films);
     await live(api);
     await hold.reached;
 
-    for (const start of STARTS) {
-      expect(await (await start(api)).json()).toMatchObject({ error });
-    }
+    expect(await (await startSync(api)).json()).toEqual({ error: toSync });
+    expect(await (await startImport(api)).json()).toEqual({ error: toImport });
 
     hold.release();
-    await untilReview(api);
+    await untilSynced(api);
   });
 });
 
@@ -452,11 +485,7 @@ describe('while a sync fetches details, its walk through', () => {
     expect(await read(api, '/sync/current')).toMatchObject({ phase: 'second' });
 
     for (const start of [startSync, startImport]) {
-      const refused = await start(api);
-      expect(refused.status).toBe(409);
-      expect(await refused.json()).toEqual({
-        error: 'A sync is already running.',
-      });
+      await expectRefused(await start(api), 409);
     }
     expect((await post(api, '/reset')).status).toBe(409);
     expect(api.storage.listMovies({ sort: 'a-z' })).toHaveLength(2);
@@ -783,6 +812,151 @@ describe('a Resolve under /api/sync/problems', () => {
 
     expect(response.status).toBe(201);
     expect(api.storage.titleHolding(added.id, CUT)).not.toBeNull();
+  });
+});
+
+describe('a row only a spreadsheet raises, settled under /api/sync/problems', () => {
+  /**
+   * An import in review: Die Hard in two folders, so `ambiguous`, one of them
+   * of two videos; and Ironwood, which no row names.
+   */
+  async function apiAfterImport() {
+    const api = freshApi();
+    const more = join(api.films, '..', 'more');
+    const place = (...parts: string[]): string => {
+      const at = join(...parts);
+      mkdirSync(dirname(at), { recursive: true });
+      writeFileSync(at, 'a video');
+      return at;
+    };
+    place(more, 'Die Hard (1988)', 'Die Hard.mp4');
+    place(more, 'Die Hard (1988)', 'Die Hard (Cut).mp4');
+    const video = place(api.films, 'Ironwood (2018)', 'Ironwood.mp4');
+    api.storage.addLibraryFolder(api.films);
+    api.storage.addLibraryFolder(more);
+    expect((await startImport(api)).status).toBe(201);
+    await untilSynced(api);
+
+    const problems = async () =>
+      (await read<CurrentSync>(api, '/sync/current')).problems;
+    const raised = await problems();
+    const idOf = (kind: ProblemKind): string => {
+      const problem = raised.find((each) => each.kind === kind);
+      if (problem === undefined) {
+        throw new Error(`no ${kind}: ${JSON.stringify(raised)}`);
+      }
+      return encodeURIComponent(problem.id);
+    };
+    const titles = () =>
+      api.storage.listMovies({ sort: 'a-z' }).map((movie) => movie.title);
+    const kinds = async () => (await problems()).map(({ kind }) => kind);
+    return { api, more, video, idOf, titles, kinds };
+  }
+
+  it('pick answers 204, the title in from that folder and the Problem settled', async () => {
+    const { api, idOf, titles, kinds } = await apiAfterImport();
+
+    const response = await post(
+      api,
+      `/sync/problems/${idOf('ambiguous')}/pick`,
+      { folder: join(api.films, 'Die Hard (1988)') }
+    );
+
+    expect(response.status).toBe(204);
+    expect(titles()).toContain('Die Hard');
+    expect(await kinds()).not.toContain('ambiguous');
+  });
+
+  it('pick answers 200 with a folder of two videos as its no-video Problem', async () => {
+    const { api, more, idOf, titles, kinds } = await apiAfterImport();
+
+    const response = await post(
+      api,
+      `/sync/problems/${idOf('ambiguous')}/pick`,
+      { folder: join(more, 'Die Hard (1988)') }
+    );
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      kind: 'no-video',
+      title: 'Die Hard',
+    });
+    expect(titles()).not.toContain('Die Hard');
+    expect(await kinds()).toContain('no-video');
+  });
+
+  it('pick answers 400 for a folder that is no candidate, the Problem kept', async () => {
+    const { api, idOf, titles, kinds } = await apiAfterImport();
+
+    await expectRefused(
+      await post(api, `/sync/problems/${idOf('ambiguous')}/pick`, {
+        folder: join(api.films, 'Ironwood (2018)'),
+      }),
+      400
+    );
+
+    expect(titles()).not.toContain('Die Hard');
+    expect(await kinds()).toContain('ambiguous');
+  });
+
+  it('import answers 204, the folder in under its guess and the Problem settled', async () => {
+    const { api, idOf, titles, kinds } = await apiAfterImport();
+
+    const response = await post(api, `/sync/problems/${idOf('no-row')}/import`);
+
+    expect(response.status).toBe(204);
+    expect(titles()).toContain('Ironwood');
+    expect(await kinds()).not.toContain('no-row');
+  });
+
+  const resolve = (api: Api, id: string, fields: [string, string | File][]) => {
+    const body = new FormData();
+    for (const [name, value] of fields) {
+      body.append(name, value);
+    }
+    return fetch(`${api.baseUrl}/api/sync/problems/${id}/resolve`, {
+      method: 'POST',
+      body,
+    });
+  };
+
+  it.each(['videoPath', 'posterPath', 'backdropPath'])(
+    'a Resolve refuses a %s outside every Library folder with 400, saving nothing',
+    async (field) => {
+      const { api, video, idOf, titles, kinds } = await apiAfterImport();
+      // Not beside the sheet either: its own folder's art is let in.
+      const outside = join(sandboxRoot('familyflix-elsewhere-'), 'elsewhere');
+      writeFileSync(outside, 'not theirs');
+      const fields = new Map([
+        ['title', 'Ironwood'],
+        ['videoPath', video],
+        [field, outside],
+      ]);
+
+      await expectRefused(await resolve(api, idOf('no-row'), [...fields]), 400);
+
+      expect(titles()).not.toContain('Ironwood');
+      expect(await kinds()).toContain('no-row');
+    }
+  );
+
+  it('a Resolve links the found video and stores a picked backdrop', async () => {
+    const { api, video, idOf } = await apiAfterImport();
+
+    const response = await resolve(api, idOf('no-row'), [
+      ['title', 'Ironwood'],
+      ['videoPath', video],
+      [
+        'backdrop',
+        new File(['a backdrop'], 'wide.jpg', { type: 'image/jpeg' }),
+      ],
+    ]);
+
+    expect(response.status).toBe(201);
+    expect(await response.json()).toMatchObject({
+      videoPath: 'Ironwood (2018)/Ironwood.mp4',
+      backdropPath: expect.stringMatching(/\/wide\.jpg$/),
+    });
   });
 });
 

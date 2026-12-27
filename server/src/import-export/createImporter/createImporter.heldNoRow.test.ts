@@ -103,6 +103,18 @@ function writeRows(path: string, rows: string[]): string {
   return path;
 }
 
+/** One subtitle of a film or an episode: its video is linked, so a copy that fails is this one. */
+function layTrack(
+  folder: StoredLibraryFolder,
+  under: string,
+  name: string,
+  tag = ''
+): void {
+  const at = join(folder.path, under, 'Subtitles', tag);
+  mkdirSync(at, { recursive: true });
+  writeFileSync(join(at, name), '1\n00:00:01,000 --> 00:00:02,000\nHello.\n');
+}
+
 /** A Library folder on disk and listed, holding these videos. */
 function layFolder(
   box: Sandbox,
@@ -156,12 +168,13 @@ const problemsOf = (run: ImportRun): string[] =>
 const titlesOf = (storage: LibraryStorage): string[] =>
   storage.listMovies({ sort: 'a-z' }).map((movie) => movie.title);
 
-const linesOf = (run: ImportRun, start: string): string[] =>
-  run.log.map((line) => line.text).filter((text) => text.startsWith(start));
-
 describe('createImporter.start: folders that each hold their own sheet', () => {
   /** Two movie folders, neither scanned, and the sheet of each. */
-  function twoMovieFolders(box: Sandbox): { first: string; second: string } {
+  function twoMovieFolders(box: Sandbox): {
+    first: string;
+    second: string;
+    two: StoredLibraryFolder;
+  } {
     const one = layFolder(box, 'Movies', ['Heat (1995)/heat.mp4']);
     const two = layFolder(box, 'More Movies', [
       'Aliens (1986)/aliens.mp4',
@@ -170,6 +183,7 @@ describe('createImporter.start: folders that each hold their own sheet', () => {
     return {
       first: layOwnSheet(one, [HEAT]),
       second: layOwnSheet(two, [ALIENS, RONIN]),
+      two,
     };
   }
 
@@ -225,9 +239,10 @@ describe('createImporter.start: folders that each hold their own sheet', () => {
         return media.copyIn(...args);
       },
     }));
-    const { first } = twoMovieFolders(box);
+    const { first, two } = twoMovieFolders(box);
+    layTrack(two, 'Aliens (1986)', 'aliens.srt');
 
-    const run = await upload(box, first, 'copy');
+    const run = await upload(box, first);
 
     expect(titlesOf(box.storage)).toEqual(['Heat', 'Ronin']);
     expect(run.problems.map((problem) => problem.kind)).toEqual(['failed']);
@@ -283,11 +298,7 @@ describe('createImporter.start: a held film no row names', () => {
     const { folder, sheet } = unnamedBeside(box);
     const id = heldRonin(box);
 
-    const run = await upload(box, sheet);
-
-    expect(linesOf(run, '· Already in library')).toEqual([
-      '· Already in library Ronin (1998)',
-    ]);
+    await upload(box, sheet);
     expect(box.storage.titleSource(id)).toMatchObject({
       folderId: folder.id,
       sourceFolder: 'Ronin (1998)',
@@ -330,10 +341,6 @@ describe('createImporter.start: a held film no row names', () => {
       folderId: folder.id,
       sourceFolder: 'Ronin (1998)',
     });
-    expect(linesOf(run, '✓ Updated')).toEqual([
-      expect.stringMatching(/The Samurai Job.*— .*\bvideo\b/),
-    ]);
-    expect(linesOf(run, '· Already in library')).toEqual([]);
     expect(problemsOf(run)).toEqual(['no-row: Aliens (1986)']);
   });
 });
@@ -368,8 +375,9 @@ describe('createImporter.start: a film both sheets name, failing under its own',
     const two = layFolder(box, 'More Movies', ['Aliens (1986)/aliens.mp4']);
     const first = layOwnSheet(one, [HEAT, ALIENS]);
     layOwnSheet(two, [ALIENS]);
+    layTrack(two, 'Aliens (1986)', 'aliens.srt');
 
-    const run = await upload(box, first, 'copy');
+    const run = await upload(box, first);
 
     expect(titlesOf(box.storage)).toEqual(['Heat']);
     expect(problemsOf(run)).toEqual(['failed: Aliens']);
@@ -408,6 +416,8 @@ describe('createImporter.start: a film both sheets name, failing under its own',
 describe('createImporter.start: a show both sheets name, failing under its own', () => {
   const E01 = 'Tidewater.S01E01.mp4';
   const E02 = 'Tidewater.S01E02.mp4';
+  const E01_TRACK = E01.replace('.mp4', '.srt');
+  const E02_TRACK = E02.replace('.mp4', '.srt');
   const POSTER = 'tidewater-poster.jpg';
 
   const tidewater = (genres: string): string =>
@@ -440,32 +450,38 @@ describe('createImporter.start: a show both sheets name, failing under its own',
       `Tidewater (2018)/Season 01/${E01}`,
       `Tidewater (2018)/Season 01/${E02}`,
     ]);
+    for (const [tag, track] of [
+      ['S01E01', E01_TRACK],
+      ['S01E02', E02_TRACK],
+    ]) {
+      layTrack(two, 'Tidewater (2018)/Season 01', track, tag);
+    }
     const images = join(two.path, 'Tidewater (2018)', 'Images');
     mkdirSync(images);
     writeFileSync(join(images, POSTER), 'a poster');
     const first = layOwnSheet(one, [HEAT, tidewater('Drama')]);
     layOwnSheet(two, [tidewater('')]);
 
-    const run = await upload(box, first, 'copy');
+    const run = await upload(box, first);
     return { box, run, tried };
   }
 
   it('files one whose every copy failed once, and tries it once', async () => {
-    const { box, run, tried } = await uploadShow([E01, E02]);
+    const { box, run, tried } = await uploadShow([E01_TRACK, E02_TRACK]);
 
     expect(problemsOf(run)).toEqual(['failed: Tidewater']);
-    expect(tried).toEqual([E01, E02]);
+    expect(tried).toEqual([E01_TRACK, E02_TRACK]);
     expect(box.storage.getSeriesHome().series).toEqual([]);
   });
 
   it('files one that partly copied once, and tries its failed episode once', async () => {
-    const { box, run, tried } = await uploadShow([E02]);
+    const { box, run, tried } = await uploadShow([E02_TRACK]);
 
     expect(problemsOf(run)).toEqual(['failed: Tidewater']);
     expect(run.problems[0].reason).toBe(
       "1 episode couldn't be copied: the disk is full."
     );
-    expect(tried.filter((name) => name === E02)).toEqual([E02]);
+    expect(tried.filter((name) => name === E02_TRACK)).toEqual([E02_TRACK]);
     const [series] = box.storage.getSeriesHome().series;
     expect(
       box.storage.listEpisodes(series.id).map((episode) => episode.number)
@@ -473,7 +489,7 @@ describe('createImporter.start: a show both sheets name, failing under its own',
   });
 
   it('still fills one that partly copied from the uploaded row', async () => {
-    const { box } = await uploadShow([E02]);
+    const { box } = await uploadShow([E02_TRACK]);
 
     const [series] = box.storage.getSeriesHome().series;
     expect(series.genres.map((genre) => genre.name)).toEqual(['Drama']);

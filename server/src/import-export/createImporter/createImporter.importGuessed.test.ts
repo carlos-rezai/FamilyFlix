@@ -24,6 +24,7 @@ import { createMedia, type Media } from '../../media/createMedia/createMedia';
 import { unfittedArt } from '../../test-support/unfittedArt/unfittedArt';
 import { createPlayback } from '../../playback/createPlayback/createPlayback';
 import { fixedSlot } from '../../test-support/fixedSlot/fixedSlot';
+import { folderPathIn } from '../../test-support/folderPathIn/folderPathIn';
 import { freshStorage } from '../../test-support/freshStorage/freshStorage';
 import { libraryFixture } from '../../test-support/libraryFixture/libraryFixture';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
@@ -61,7 +62,7 @@ function sandbox(
   const importer = createImporter({
     storage,
     media: seam(createMedia(media, unfittedArt())),
-    playback: createPlayback(media, fixedSlot(null), () => null),
+    playback: createPlayback(media, fixedSlot(null), folderPathIn(storage)),
     librarySheet: idleLibrarySheet(),
     layoutFill: idleLayoutFill(),
     frameFill: idleFrameFill(),
@@ -112,7 +113,7 @@ async function inReview(
 ) {
   const box = sandbox(name, seam);
   before?.(box);
-  await box.importer.start(box.sheet);
+  await box.importer.start(box.sheet, false, 'link');
   const run = await untilReview(box.importer);
   return { ...box, run, problem: noRowOf(run) };
 }
@@ -120,7 +121,7 @@ async function inReview(
 /** What a Folder scan names the same folder, in a sandbox of its own. */
 async function scannedAs(name: string): Promise<Movie> {
   const box = sandbox(name);
-  await box.importer.scan(box.storage.libraryFolders());
+  await box.importer.scan(box.storage.libraryFolders(), false, 'link');
   await untilReview(box.importer);
   const [movie] = unnamedMovies(box.storage);
   if (movie === undefined) {
@@ -158,7 +159,7 @@ describe('createImporter — a no-row Problem’s guess', () => {
       'Title,Year,Genre\nDie Hard,1988,Action\nThe Lantern Keeper,2011,Drama\n',
       'utf8'
     );
-    await box.importer.start(box.sheet);
+    await box.importer.start(box.sheet, false, 'link');
     const run = await untilReview(box.importer);
 
     expect(run.problems.map((each) => each.kind)).toContain('no-folder');
@@ -283,12 +284,19 @@ describe('createImporter.importGuessed — the row redrawn', () => {
       (real) => ({
         ...real,
         copyIn: async (...args) => {
-          if (args[1].endsWith(`${IRONWOOD}.mp4`)) {
+          if (args[1].endsWith(`${IRONWOOD}.srt`)) {
             throw new Error('EBUSY: resource busy or locked');
           }
           return real.copyIn(...args);
         },
-      })
+      }),
+      ({ unnamed }) => {
+        mkdirSync(join(unnamed, 'Subtitles'));
+        writeFileSync(
+          join(unnamed, 'Subtitles', `${IRONWOOD}.srt`),
+          '1\n00:00:01,000 --> 00:00:02,000\nHello.\n'
+        );
+      }
     );
     const at = run.problems.findIndex((each) => each.id === problem.id);
     const before = readdirSync(media);
@@ -314,7 +322,10 @@ describe('createImporter.importGuessed — the row redrawn', () => {
 describe('createImporter.importGuessed — a folder unlisted since the run', () => {
   it('refuses it in a sentence, keeps the row and imports nothing', async () => {
     const { storage, importer, problem } = await inReview();
-    const before = storage.listMovies({ sort: 'a-z' });
+    // A folder a linked title plays from can't be removed.
+    for (const { id } of storage.listMovies({ sort: 'a-z' })) {
+      storage.deleteMovie(id);
+    }
     for (const folder of storage.libraryFolders()) {
       storage.removeLibraryFolder(folder.id);
     }
@@ -324,7 +335,7 @@ describe('createImporter.importGuessed — a folder unlisted since the run', () 
       error: 'That folder is no longer under a Library folder.',
     });
 
-    expect(storage.listMovies({ sort: 'a-z' })).toEqual(before);
+    expect(storage.listMovies({ sort: 'a-z' })).toEqual([]);
     expect(importer.current()?.problems).toContainEqual(problem);
   });
 });

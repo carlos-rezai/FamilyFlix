@@ -35,6 +35,7 @@ import {
 import { createMedia } from '../../media/createMedia/createMedia';
 import { unfittedArt } from '../../test-support/unfittedArt/unfittedArt';
 import { createPlayback } from '../../playback/createPlayback/createPlayback';
+import { copiedIn } from '../../test-support/copiedIn/copiedIn';
 import { fixedSlot } from '../../test-support/fixedSlot/fixedSlot';
 import {
   closeTracked,
@@ -202,9 +203,6 @@ const deleteHarbor = (box: Sandbox, ...tags: string[]) => {
   }
 };
 
-const warnings = (run: ImportRun, text: string) =>
-  run.log.filter((line) => line.text === text);
-
 describe('createImporter: the Missing check over gone episodes, the reason', () => {
   it('names one gone episode by its tag', async () => {
     const box = sandbox();
@@ -277,16 +275,6 @@ describe('createImporter: the Missing check over gone episodes, one per show', (
     const run = await scanOnce(box);
 
     expect(missingTitles(run)).toEqual(['Harbor & Vine', 'Tidewater']);
-    expect(warnings(run, `⚠ ${TIDEWATER} is missing 3 episode videos`)).toEqual(
-      [{ text: `⚠ ${TIDEWATER} is missing 3 episode videos`, kind: 'warning' }]
-    );
-    expect(warnings(run, `⚠ ${HARBOR} is missing 2 episode videos`)).toEqual([
-      { text: `⚠ ${HARBOR} is missing 2 episode videos`, kind: 'warning' },
-    ]);
-    const last = run.log.filter((line) => line.kind === 'success').at(-1);
-    expect(last?.text).toBe(
-      `✓ Scan complete: 0 imported, ${run.problems.length} need attention.`
-    );
   });
 });
 
@@ -306,7 +294,15 @@ describe('createImporter: the Missing check over episodes it must not list', () 
 
   it('does not list a copied episode whose original left its folder', async () => {
     const box = sandbox();
-    await scanOnce(box, [box.shows], 'copy');
+    copiedIn(
+      box,
+      box.shows,
+      Object.values(TIDEWATER_FILES).map((file) => `${TIDEWATER}/${file}`)
+    );
+    copiedIn(box, box.shows, [
+      `${HARBOR}/Season 01/Harbor.and.Vine.S01E01.Pilot.mp4`,
+      `${HARBOR}/Season 01/Harbor.and.Vine.S01E02.The.Night.Market.mp4`,
+    ]);
     deleteTidewater(box, 'S01E02');
     // Harbor & Vine's S01E02 copy is gone as well as its original.
     const { video_path: harborCopy } = box.db
@@ -318,7 +314,7 @@ describe('createImporter: the Missing check over episodes it must not list', () 
     rmSync(join(box.media, harborCopy));
     deleteHarbor(box, 'S01E02');
 
-    const run = await scanOnce(box, [box.shows], 'copy');
+    const run = await scanOnce(box, [box.shows]);
 
     expect(missingTitles(run)).toEqual(['Harbor & Vine']);
     expect(missingNamed(run, 'Harbor & Vine').reason).toBe(

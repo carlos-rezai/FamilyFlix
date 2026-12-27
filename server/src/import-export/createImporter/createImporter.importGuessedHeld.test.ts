@@ -166,9 +166,6 @@ const problemsOf = (run: ImportRun): string[] =>
 const titlesOf = (storage: LibraryStorage): string[] =>
   storage.listMovies({ sort: 'a-z' }).map((movie) => movie.title);
 
-const linesOf = (run: ImportRun, start: string): string[] =>
-  run.log.map((line) => line.text).filter((text) => text.startsWith(start));
-
 describe('createImporter.importGuessed: a film held since the run read it', () => {
   /** Ronin and Aliens in no row, neither held as the review opens. */
   async function unheldInReview() {
@@ -217,9 +214,6 @@ describe('createImporter.importGuessed: a film held since the run read it', () =
       sourceFolder: 'Ronin (1998)',
     });
     expect(box.storage.getMovie(id)?.videoPath).toBe('ronin-1998/video.mp4');
-    expect(linesOf(runOf(box), '· Already in library')).toEqual([
-      '· Already in library Ronin (1998)',
-    ]);
   });
 
   it('adds nothing for a film held by its video under another title', async () => {
@@ -291,9 +285,6 @@ describe('createImporter.importGuessed: a held film whose video is missing', () 
       folderId: folder.id,
       sourceFolder: 'Ronin (1998)',
     });
-    expect(linesOf(runOf(box), '✓ Updated')).toEqual([
-      expect.stringMatching(/The Samurai Job.*— .*\bvideo\b/),
-    ]);
   });
 
   it('takes its missing row off with the no-row one', async () => {
@@ -306,7 +297,7 @@ describe('createImporter.importGuessed: a held film whose video is missing', () 
 });
 
 describe('createImporter.importGuessed: two presses at once', () => {
-  it.each(['link', 'copy'] as const)(
+  it.each(['link'] as const)(
     'adds one film for its two folders, in %s mode',
     async (mode) => {
       const box = sandbox();

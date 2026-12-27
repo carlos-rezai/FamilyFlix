@@ -32,6 +32,7 @@ import {
   serverErrorResponse,
 } from '@/test-support/fakeResponse/fakeResponse';
 import { makeDisplayPreferenceApi } from '@/test-support/makeDisplayPreferenceApi/makeDisplayPreferenceApi';
+import { SyncAround } from '@/test-support/SyncAround/SyncAround';
 
 let fetchMock: ReturnType<
   typeof vi.fn<
@@ -141,12 +142,14 @@ afterEach(() => {
 
 function mountForm() {
   return render(
-    <MemoryRouter initialEntries={['/add']}>
-      <ThemeProvider theme={theme}>
-        <MovieForm />
-        <LocationProbe />
-      </ThemeProvider>
-    </MemoryRouter>
+    <SyncAround>
+      <MemoryRouter initialEntries={['/add']}>
+        <ThemeProvider theme={theme}>
+          <MovieForm />
+          <LocationProbe />
+        </ThemeProvider>
+      </MemoryRouter>
+    </SyncAround>
   );
 }
 
@@ -172,12 +175,14 @@ async function renderForm() {
  */
 async function renderFormFromSettings() {
   const view = render(
-    <MemoryRouter initialEntries={['/settings', '/add']} initialIndex={1}>
-      <ThemeProvider theme={theme}>
-        <MovieForm />
-        <LocationProbe />
-      </ThemeProvider>
-    </MemoryRouter>
+    <SyncAround>
+      <MemoryRouter initialEntries={['/settings', '/add']} initialIndex={1}>
+        <ThemeProvider theme={theme}>
+          <MovieForm />
+          <LocationProbe />
+        </ThemeProvider>
+      </MemoryRouter>
+    </SyncAround>
   );
   await act(async () => undefined);
   return view;
@@ -186,12 +191,14 @@ async function renderFormFromSettings() {
 /** The form opened on a movie, the way **Edit details** opens it. */
 async function renderEdit(id = STORED.id) {
   const view = render(
-    <MemoryRouter initialEntries={[`/add?movie=${id}`]}>
-      <ThemeProvider theme={theme}>
-        <MovieForm />
-        <LocationProbe />
-      </ThemeProvider>
-    </MemoryRouter>
+    <SyncAround>
+      <MemoryRouter initialEntries={[`/add?movie=${id}`]}>
+        <ThemeProvider theme={theme}>
+          <MovieForm />
+          <LocationProbe />
+        </ThemeProvider>
+      </MemoryRouter>
+    </SyncAround>
   );
   // Two reads settle on mount here rather than one — the pool and the record —
   // and both fill the screen this test is about.
@@ -2268,7 +2275,7 @@ describe('MovieForm — the Edit context', () => {
 // film.
 
 /**
- * The detail `GET /api/import/current/problems/:id` answers for a `failed`
+ * The detail `GET /api/sync/problems/:id` answers for a `failed`
  * Die Hard: the row with every column filled, the matched folder, and every
  * file in it found.
  */
@@ -2332,12 +2339,9 @@ describe('MovieForm — the Import context', () => {
     fetchMock.mockImplementation((input, init) => {
       const url = String(input);
       const method = init?.method?.toUpperCase() ?? 'GET';
-      if (url.includes('/api/import/current/problems/')) {
+      if (url.includes('/api/sync/problems/')) {
         if (method === 'POST') {
-          return answerResolve();
-        }
-        if (method === 'DELETE') {
-          return answerDismiss();
+          return url.endsWith('/dismiss') ? answerDismiss() : answerResolve();
         }
         return answerProblem();
       }
@@ -2364,19 +2368,21 @@ describe('MovieForm — the Import context', () => {
    */
   async function renderResolve(id = DIE_HARD.id) {
     const view = render(
-      <MemoryRouter
-        initialEntries={[
-          '/settings',
-          '/import',
-          `/add?problem=${encodeURIComponent(id)}`,
-        ]}
-        initialIndex={2}
-      >
-        <ThemeProvider theme={theme}>
-          <MovieForm />
-          <LocationProbe />
-        </ThemeProvider>
-      </MemoryRouter>
+      <SyncAround>
+        <MemoryRouter
+          initialEntries={[
+            '/settings',
+            '/sync',
+            `/add?problem=${encodeURIComponent(id)}&review=sync`,
+          ]}
+          initialIndex={2}
+        >
+          <ThemeProvider theme={theme}>
+            <MovieForm />
+            <LocationProbe />
+          </ThemeProvider>
+        </MemoryRouter>
+      </SyncAround>
     );
     await act(async () => undefined);
     return view;
@@ -2406,7 +2412,7 @@ describe('MovieForm — the Import context', () => {
     fetchMock.mock.calls.filter(
       ([input, init]) =>
         (init?.method ?? 'GET').toUpperCase() === 'GET' &&
-        String(input).includes('/api/import/current/problems/')
+        String(input).includes('/api/sync/problems/')
     );
 
   /** Every resolve the form has issued. */
@@ -2414,7 +2420,7 @@ describe('MovieForm — the Import context', () => {
     fetchMock.mock.calls.filter(
       ([input, init]) =>
         init?.method?.toUpperCase() === 'POST' &&
-        String(input).includes('/api/import/current/problems/')
+        String(input).endsWith('/resolve')
     );
 
   /** The multipart body of the resolve, or `undefined` if none was sent. */
@@ -2435,8 +2441,8 @@ describe('MovieForm — the Import context', () => {
   const dismissRequests = () =>
     fetchMock.mock.calls.filter(
       ([input, init]) =>
-        init?.method?.toUpperCase() === 'DELETE' &&
-        String(input).includes('/api/import/current/problems/')
+        init?.method?.toUpperCase() === 'POST' &&
+        String(input) === '/api/sync/problems/dismiss'
     );
 
   const foundVideo = () => screen.queryByText('Die.Hard.1988.1080p.mp4');
@@ -2473,9 +2479,7 @@ describe('MovieForm — the Import context', () => {
       await renderResolve();
 
       expect(problemReads()).toHaveLength(1);
-      expect(String(problemReads()[0][0])).toContain(
-        '/api/import/current/problems/p1'
-      );
+      expect(String(problemReads()[0][0])).toContain('/api/sync/problems/p1');
       expect(
         fetchMock.mock.calls.some(([input]) =>
           String(input).includes('/api/movies/')
@@ -2487,7 +2491,7 @@ describe('MovieForm — the Import context', () => {
       await renderResolve('p 1/x');
 
       expect(String(problemReads()[0][0])).toContain(
-        '/api/import/current/problems/p%201%2Fx'
+        '/api/sync/problems/p%201%2Fx'
       );
     });
 
@@ -2723,7 +2727,7 @@ describe('MovieForm — the Import context', () => {
 
       await waitFor(() => expect(resolveRequests()).toHaveLength(1));
       expect(String(resolveRequests()[0][0])).toBe(
-        '/api/import/current/problems/p1/resolve'
+        '/api/sync/problems/p1/resolve'
       );
       expect(saveRequests()).toEqual([]);
       expect(patchRequests()).toEqual([]);
@@ -2779,7 +2783,7 @@ describe('MovieForm — the Import context', () => {
       expect(resolvedFields()?.get('videoPath')).toBe(DIE_HARD.files.video);
     });
 
-    it('lands on /import once the movie is written', async () => {
+    it('lands on the review once the movie is written', async () => {
       await renderResolve();
 
       fireEvent.click(saveAndContinue());
@@ -2787,7 +2791,7 @@ describe('MovieForm — the Import context', () => {
       // Story 95: back to the review, one row shorter — not to the browse
       // home. (The "not to whatever was behind the form" half of this went
       // with issue #175: the review *is* what is behind the form.)
-      await waitFor(() => expect(pathname()).toBe('/import'));
+      await waitFor(() => expect(pathname()).toBe('/sync'));
     });
 
     // --- 20 — Back navigation, Phase 5: the form in Import context (#175) ----
@@ -2804,7 +2808,7 @@ describe('MovieForm — the Import context', () => {
 
       fireEvent.click(saveAndContinue());
 
-      await waitFor(() => expect(pathname()).toBe('/import'));
+      await waitFor(() => expect(pathname()).toBe('/sync'));
       expect(navigationType()).toBe('POP');
     });
 
@@ -2845,23 +2849,23 @@ describe('MovieForm — the Import context', () => {
 
       fireEvent.click(saveAndContinue());
 
-      await waitFor(() => expect(pathname()).toBe('/import'));
+      await waitFor(() => expect(pathname()).toBe('/sync'));
       expect(dismissRequests()).toEqual([]);
     });
   });
 
   describe('Skip this one', () => {
-    it('dismisses the problem and lands on /import', async () => {
+    it('dismisses the problem and lands on the review', async () => {
       await renderResolve();
 
       fireEvent.click(skipThisOne());
 
       // Story 88: the same Skip the review row offers, from the form.
       await waitFor(() => expect(dismissRequests()).toHaveLength(1));
-      expect(String(dismissRequests()[0][0])).toBe(
-        '/api/import/current/problems/p1'
+      expect(dismissRequests()[0][1]?.body).toBe(
+        JSON.stringify({ ids: ['p1'] })
       );
-      await waitFor(() => expect(pathname()).toBe('/import'));
+      await waitFor(() => expect(pathname()).toBe('/sync'));
     });
 
     // 20 — Back navigation, Phase 5 (#175). The same press, read for how it
@@ -2873,7 +2877,7 @@ describe('MovieForm — the Import context', () => {
 
       fireEvent.click(skipThisOne());
 
-      await waitFor(() => expect(pathname()).toBe('/import'));
+      await waitFor(() => expect(pathname()).toBe('/sync'));
       expect(navigationType()).toBe('POP');
     });
 
@@ -2882,7 +2886,7 @@ describe('MovieForm — the Import context', () => {
 
       fireEvent.click(skipThisOne());
 
-      await waitFor(() => expect(pathname()).toBe('/import'));
+      await waitFor(() => expect(pathname()).toBe('/sync'));
       expect(resolveRequests()).toEqual([]);
       expect(saveRequests()).toEqual([]);
     });
@@ -2903,7 +2907,7 @@ describe('MovieForm — the Import context', () => {
       // the form — _Resolve_ is a link from it and nothing else opens this
       // URL — so the same destination is reached by stepping, and the
       // duplicate entry the push left behind is gone.
-      expect(pathname()).toBe('/import');
+      expect(pathname()).toBe('/sync');
       expect(navigationType()).toBe('POP');
       // And nothing was written: the row is still there to come back to,
       // which is the whole difference between Back and _Skip this one_.
@@ -3248,7 +3252,7 @@ describe('MovieForm — the Import context', () => {
 
       await waitFor(() => expect(resolvedFields()).toBeDefined());
       expect(String(resolveRequests()[0][0])).toBe(
-        '/api/import/current/problems/p4/resolve'
+        '/api/sync/problems/p4/resolve'
       );
       expect(resolvedFields()?.get('title')).toBe('Harbor Lights');
       expect(resolvedFields()?.get('videoPath')).toBe(
@@ -3321,7 +3325,7 @@ describe('MovieForm — the Import context', () => {
       // context pushed. Both step now, so the distinction the name drew is
       // gone — what is left to assert is that the fallback is still a step
       // rather than a landing pushed on top of the screen behind it.
-      expect(pathname()).toBe('/import');
+      expect(pathname()).toBe('/sync');
       expect(navigationType()).toBe('POP');
       expect(dismissRequests()).toEqual([]);
     });
@@ -3333,44 +3337,16 @@ describe('MovieForm — the Import context', () => {
         Promise.resolve(notFoundResponse('No such problem: p1'));
     });
 
-    it('falls back to the plain Add context on the 404', async () => {
-      await renderResolve();
-      expect(banner()).not.toBeNull();
-
-      fireEvent.click(saveAndContinue());
-
-      // Story 102: gone is gone. The run no longer knows this problem — it
-      // was dismissed meanwhile, or the run itself is gone — so there is
-      // nothing to resolve, and the form is the ordinary add, as the stale
-      // link's is.
-      await waitFor(() => expect(resolveRequests()).toHaveLength(1));
-      await waitFor(() => expectPlainAddContext());
-      expect(pathname()).toBe('/add');
-    });
-
-    it('opens as an empty form, the found files gone from the slots', async () => {
+    it('leaves for the review, dismissing nothing', async () => {
       await renderResolve();
 
       fireEvent.click(saveAndContinue());
 
-      // A found file is a path under the run's root, and the plain add sends
-      // bytes only: nothing found can survive the fallback.
-      await waitFor(() => expect(foundVideo()).toBeNull());
-      expect(screen.queryByText('poster.jpg')).toBeNull();
-      expect(languageControls()).toEqual([]);
-      expect(titleField().value).toBe('');
-      expect(videoPicker().type).toBe('file');
-      expect(save().disabled).toBe(true);
-    });
-
-    it('dismisses nothing and lands nowhere', async () => {
-      await renderResolve();
-
-      fireEvent.click(saveAndContinue());
-
-      await waitFor(() => expectPlainAddContext());
+      // Story 102: gone is gone. No run knows this problem any more, so there
+      // is nothing to resolve: the review draws without its row.
+      await waitFor(() => expect(pathname()).toBe('/sync'));
+      expect(resolveRequests()).toHaveLength(1);
       expect(dismissRequests()).toEqual([]);
-      expect(pathname()).toBe('/add');
     });
 
     it('stays standing with everything in it on any other refusal', async () => {
@@ -3477,19 +3453,21 @@ describe('MovieForm — the Import context', () => {
       problemId = LANTERN_UNFILED.id
     ) {
       const view = render(
-        <MemoryRouter
-          initialEntries={[
-            '/settings',
-            '/import',
-            `/add?movie=${encodeURIComponent(movieId)}&problem=${encodeURIComponent(problemId)}`,
-          ]}
-          initialIndex={2}
-        >
-          <ThemeProvider theme={theme}>
-            <MovieForm />
-            <LocationProbe />
-          </ThemeProvider>
-        </MemoryRouter>
+        <SyncAround>
+          <MemoryRouter
+            initialEntries={[
+              '/settings',
+              '/sync',
+              `/add?movie=${encodeURIComponent(movieId)}&problem=${encodeURIComponent(problemId)}&review=sync`,
+            ]}
+            initialIndex={2}
+          >
+            <ThemeProvider theme={theme}>
+              <MovieForm />
+              <LocationProbe />
+            </ThemeProvider>
+          </MemoryRouter>
+        </SyncAround>
       );
       // Three reads settle on mount: the pool, the record and the detail.
       await act(async () => undefined);
@@ -3544,9 +3522,7 @@ describe('MovieForm — the Import context', () => {
         expect(movieReads()).toHaveLength(1);
         expect(String(movieReads()[0][0])).toContain('/api/movies/a1');
         expect(problemReads()).toHaveLength(1);
-        expect(String(problemReads()[0][0])).toBe(
-          '/api/import/current/problems/p9'
-        );
+        expect(String(problemReads()[0][0])).toBe('/api/sync/problems/p9');
       });
 
       it('prefills every field from the movie’s own record, not from the row', async () => {
@@ -3673,8 +3649,8 @@ describe('MovieForm — the Import context', () => {
         settle(okResponse(UNFILED));
 
         await waitFor(() => expect(dismissRequests()).toHaveLength(1));
-        expect(String(dismissRequests()[0][0])).toBe(
-          '/api/import/current/problems/p9'
+        expect(dismissRequests()[0][1]?.body).toBe(
+          JSON.stringify({ ids: ['p9'] })
         );
         expect(
           orderOf(
@@ -3683,12 +3659,13 @@ describe('MovieForm — the Import context', () => {
           )
         ).toBeLessThan(
           orderOf(
-            (url, method) => method === 'DELETE' && url.includes('/problems/p9')
+            (url, method) =>
+              method === 'POST' && url.endsWith('/problems/dismiss')
           )
         );
       });
 
-      it('lands on /import once the row is gone, not on the movie page', async () => {
+      it('lands on the review once the row is gone, not on the movie page', async () => {
         let settle: (response: Response) => void = () => undefined;
         answerDismiss = () =>
           new Promise<Response>((resolve) => {
@@ -3705,7 +3682,7 @@ describe('MovieForm — the Import context', () => {
 
         settle(noContentResponse());
 
-        await waitFor(() => expect(pathname()).toBe('/import'));
+        await waitFor(() => expect(pathname()).toBe('/sync'));
       });
 
       // 20 — Back navigation, Phase 5 (#175). The second of _Save & continue_'s
@@ -3718,7 +3695,7 @@ describe('MovieForm — the Import context', () => {
 
         fireEvent.click(saveAndContinue());
 
-        await waitFor(() => expect(pathname()).toBe('/import'));
+        await waitFor(() => expect(pathname()).toBe('/sync'));
         expect(navigationType()).toBe('POP');
       });
 
@@ -3739,7 +3716,7 @@ describe('MovieForm — the Import context', () => {
         expect(patchRequests()).toHaveLength(1);
 
         settle(okResponse(UNFILED));
-        await waitFor(() => expect(pathname()).toBe('/import'));
+        await waitFor(() => expect(pathname()).toBe('/sync'));
       });
 
       it('stays standing with everything in it, nothing dismissed, when the PATCH is refused', async () => {
@@ -3763,7 +3740,7 @@ describe('MovieForm — the Import context', () => {
     });
 
     describe('Skip this one', () => {
-      it('dismisses the problem and lands on /import', async () => {
+      it('dismisses the problem and lands on the review', async () => {
         await renderSoftResolve();
 
         fireEvent.click(skipThisOne());
@@ -3771,10 +3748,10 @@ describe('MovieForm — the Import context', () => {
         // The same Skip the review row offers, from the form — the film
         // stays in the library as it is, only the row goes.
         await waitFor(() => expect(dismissRequests()).toHaveLength(1));
-        expect(String(dismissRequests()[0][0])).toBe(
-          '/api/import/current/problems/p9'
+        expect(dismissRequests()[0][1]?.body).toBe(
+          JSON.stringify({ ids: ['p9'] })
         );
-        await waitFor(() => expect(pathname()).toBe('/import'));
+        await waitFor(() => expect(pathname()).toBe('/sync'));
       });
 
       it('writes nothing — no PATCH, no POST, no resolve', async () => {
@@ -3783,7 +3760,7 @@ describe('MovieForm — the Import context', () => {
 
         fireEvent.click(skipThisOne());
 
-        await waitFor(() => expect(pathname()).toBe('/import'));
+        await waitFor(() => expect(pathname()).toBe('/sync'));
         expect(patchRequests()).toEqual([]);
         expect(saveRequests()).toEqual([]);
         expect(resolveRequests()).toEqual([]);
@@ -3837,7 +3814,7 @@ describe('MovieForm — the Import context', () => {
         // on the entry this helper put behind the form. The **Landing** is
         // only for the form nothing opened. Phase 5 (issue #175) moved that
         // entry to `/import`, which is what a Resolve really has behind it.
-        await waitFor(() => expect(pathname()).toBe('/import'));
+        await waitFor(() => expect(pathname()).toBe('/sync'));
         expect(navigationType()).toBe('POP');
         expect(dismissRequests()).toEqual([]);
       });
@@ -3851,7 +3828,7 @@ describe('MovieForm — the Import context', () => {
         // /import" was the claim while the Import context pushed and the
         // fallback stepped. Both step now, onto the review the form was
         // opened from — and a step is still what this asserts.
-        expect(pathname()).toBe('/import');
+        expect(pathname()).toBe('/sync');
         expect(navigationType()).toBe('POP');
         expect(dismissRequests()).toEqual([]);
       });
@@ -3916,12 +3893,17 @@ describe('MovieForm — the landing, and leaving an edit', () => {
   /** The form at the end of the entries a real journey would have left. */
   function mountAt(entries: string[]) {
     return render(
-      <MemoryRouter initialEntries={entries} initialIndex={entries.length - 1}>
-        <ThemeProvider theme={theme}>
-          <MovieForm />
-          <LocationProbe />
-        </ThemeProvider>
-      </MemoryRouter>
+      <SyncAround>
+        <MemoryRouter
+          initialEntries={entries}
+          initialIndex={entries.length - 1}
+        >
+          <ThemeProvider theme={theme}>
+            <MovieForm />
+            <LocationProbe />
+          </ThemeProvider>
+        </MemoryRouter>
+      </SyncAround>
     );
   }
 
@@ -4023,11 +4005,11 @@ describe('MovieForm — the landing, and leaving an edit', () => {
     // URL is all there is to read.
     answerMovie = () =>
       Promise.resolve(notFoundResponse('No such problem: p1'));
-    await renderAt(['/add?problem=p1']);
+    await renderAt(['/add?problem=p1&review=sync']);
 
     fireEvent.click(backPill());
 
-    expect(pathname()).toBe('/import');
+    expect(pathname()).toBe('/sync');
     expect(navigationType()).toBe('PUSH');
   });
 
@@ -4062,12 +4044,14 @@ describe('MovieForm — the Kind tabs', () => {
   /** The form at `url`, with Settings behind it, settled. */
   async function renderAt(url: string) {
     const view = render(
-      <MemoryRouter initialEntries={['/settings', url]} initialIndex={1}>
-        <ThemeProvider theme={theme}>
-          <MovieForm />
-          <LocationProbe />
-        </ThemeProvider>
-      </MemoryRouter>
+      <SyncAround>
+        <MemoryRouter initialEntries={['/settings', url]} initialIndex={1}>
+          <ThemeProvider theme={theme}>
+            <MovieForm />
+            <LocationProbe />
+          </ThemeProvider>
+        </MemoryRouter>
+      </SyncAround>
     );
     await act(async () => undefined);
     return view;
@@ -4383,13 +4367,13 @@ describe('MovieForm — the Kind tabs', () => {
         if (init?.method === 'POST' || init?.method === 'PATCH') {
           return answerSave();
         }
-        if (url.includes('/api/import/current/problems/')) {
+        if (url.includes('/api/sync/problems/')) {
           return Promise.resolve(okResponse(DIE_HARD));
         }
         return url.includes('/api/genres/pool') ? answerPool() : answerMovie();
       });
 
-      await renderAt(`/add?problem=${DIE_HARD.id}&kind=series`);
+      await renderAt(`/add?problem=${DIE_HARD.id}&kind=series&review=sync`);
 
       expect(kindGroup()).toBeNull();
       expect(heading('Add a movie')).not.toBeNull();
@@ -4430,15 +4414,17 @@ describe('MovieForm — a series saved with its episodes', () => {
   /** The series form at `/add?kind=series`, with Settings behind it, settled. */
   async function renderSeries() {
     const view = render(
-      <MemoryRouter
-        initialEntries={['/settings', '/add?kind=series']}
-        initialIndex={1}
-      >
-        <ThemeProvider theme={theme}>
-          <MovieForm />
-          <LocationProbe />
-        </ThemeProvider>
-      </MemoryRouter>
+      <SyncAround>
+        <MemoryRouter
+          initialEntries={['/settings', '/add?kind=series']}
+          initialIndex={1}
+        >
+          <ThemeProvider theme={theme}>
+            <MovieForm />
+            <LocationProbe />
+          </ThemeProvider>
+        </MemoryRouter>
+      </SyncAround>
     );
     await act(async () => undefined);
     return view;
@@ -4857,11 +4843,13 @@ describe('MovieForm — no TMDB placeholder on Your rating', () => {
 
     render(
       <DisplayPreferenceContext.Provider value={preference}>
-        <MemoryRouter initialEntries={[`/add?movie=${STORED.id}`]}>
-          <ThemeProvider theme={theme}>
-            <MovieForm />
-          </ThemeProvider>
-        </MemoryRouter>
+        <SyncAround>
+          <MemoryRouter initialEntries={[`/add?movie=${STORED.id}`]}>
+            <ThemeProvider theme={theme}>
+              <MovieForm />
+            </ThemeProvider>
+          </MemoryRouter>
+        </SyncAround>
       </DisplayPreferenceContext.Provider>
     );
     await act(async () => undefined);

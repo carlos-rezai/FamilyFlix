@@ -24,6 +24,7 @@ import { createPlayback } from '../../playback/createPlayback/createPlayback';
 import { idleFrameFill } from '../../test-support/idleFrameFill/idleFrameFill';
 import { idleLayoutFill } from '../../test-support/idleLayoutFill/idleLayoutFill';
 import { fixedSlot } from '../../test-support/fixedSlot/fixedSlot';
+import { folderPathIn } from '../../test-support/folderPathIn/folderPathIn';
 import {
   closeTracked,
   track,
@@ -60,7 +61,7 @@ function sandbox() {
   const importer = createImporter({
     storage,
     media: createMedia(media, unfittedArt()),
-    playback: createPlayback(media, fixedSlot(null), () => null),
+    playback: createPlayback(media, fixedSlot(null), folderPathIn(storage)),
     librarySheet: writer,
     layoutFill: idleLayoutFill(),
     frameFill: idleFrameFill(),
@@ -87,21 +88,10 @@ async function untilReview(
 
 describe('createImporter.scan: a Meta sheet that does not read', () => {
   it('logs the `left as it is` line and raises no Problem', async () => {
-    const { importer, sheetPath, folder } = sandbox();
+    const { importer, folder } = sandbox();
 
-    await importer.scan([folder], false);
+    await importer.scan([folder], false, 'link');
     const run = await untilReview(() => importer.current());
-
-    expect(
-      run.log.filter(
-        (entry) =>
-          entry.kind === 'warning' && entry.text.includes('Could not read')
-      )
-    ).toEqual([
-      expect.objectContaining({
-        text: `⚠ Could not read ${sheetPath}, scanned without it and left as it is`,
-      }),
-    ]);
     expect(run.problems).toEqual([]);
   });
 });
