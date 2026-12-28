@@ -9,8 +9,8 @@
 // nothing; then what is pending written, the **Clip sweep** stopped and the
 // `409`s asked again (`routes.makingWay.test`); then the Fetch details in
 // review let go, the transaction, the media root emptied, the uploaded
-// component taken back with its outcome ignored; and last the import in review
-// let go. Then `204`.
+// component taken back with its outcome ignored; and last what the importer still holds
+// of its last run let go. Then `204`.
 
 import express from 'express';
 import {
@@ -440,7 +440,7 @@ describe('POST /api/reset — a database that refuses', () => {
   });
 });
 
-describe('POST /api/reset — runs in review', () => {
+describe('POST /api/reset — runs that ended', () => {
   it('lets a finished import go and erases everything', async () => {
     const { baseUrl, sheet, storage } = await filledApi();
     await syncToEnd(baseUrl, sheet);

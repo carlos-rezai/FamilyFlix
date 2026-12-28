@@ -2,7 +2,7 @@
 //
 // 40 — Import review, Phase 4: "Import as on a no-row row" (issue #335).
 //
-// A `no-row` **Problem** carries its `guess` on the snapshot — the title and
+// A `no-row` **Problem** carries its `guess` — the title and
 // year a **Folder scan** would give the folder, through `guessedRow` — so the
 // review can offer _Import as “Ironwood (2018)”_ without opening the form.
 // `importGuessed(id)` imports the folder under that guess, exactly as a
@@ -92,7 +92,7 @@ const unnamedMovies = (storage: LibraryStorage): Movie[] =>
     .listMovies({ sort: 'a-z' })
     .filter((movie) => !FIXTURE_TITLES.has(movie.title));
 
-/** The sheet run over the fixture and the unnamed folder, left in review. */
+/** The sheet run over the fixture and the unnamed folder, run to its end. */
 async function inReview(
   name?: string,
   seam?: (real: Media) => Media,
@@ -213,7 +213,7 @@ describe('createImporter.importGuessed — the folder imported', () => {
     });
   });
 
-  it('takes the Problem off the snapshot, and leaves the rest', async () => {
+  it('takes the Problem off those filed, and leaves the rest', async () => {
     const { importer, problem, run, filed } = await inReview();
 
     await importer.importGuessed(problem.id, filed);

@@ -42,7 +42,8 @@ import { resolvedStyle } from '@/test-support/resolvedStyle/resolvedStyle';
  *
  * 30 — Library folders, Phase 1 (issue #268) adds a fourth row, second:
  * 📁 _Library folders_, with the line _The folders your movies and series are
- * kept in._, pushing the **Library folders page** at `/settings/folders`.
+ * kept in._ It pushed a page of its own until step 94 (issue #914) drew the
+ * folders in this section, where they are now.
  *
  * 47 — Manage library, Phase 1 (issue #407) adds a fifth row, third: ☰
  * _Manage library_, with the line _Edit, clear or delete any title in your

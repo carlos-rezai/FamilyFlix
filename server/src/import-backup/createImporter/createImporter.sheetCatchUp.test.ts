@@ -94,7 +94,7 @@ function sandbox(): Sandbox {
   };
 }
 
-/** One whole offline scan of the folder, left in review. */
+/** One whole offline scan of the folder, run to its end. */
 async function scanned(box: Sandbox): Promise<EndedRun> {
   const folder = box.storage
     .libraryFolders()

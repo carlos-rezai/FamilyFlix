@@ -2,9 +2,9 @@
 //
 // 54, Scan new folders, Phase 3 (issue #494): a **Folder scan** and a sheet run
 // each mark the **Library folders** their walk read as scanned, at the moment
-// the run sets its phase to review, so a run left in review and let go by the
-// next start has already marked them. A folder that cannot be reached, a folder
-// whose read fails mid-walk, and a run cancelled before review mark nothing:
+// the run ends, so its watcher and the next start both find them marked. A
+// folder that cannot be reached, a folder whose read fails mid-walk, and a run
+// cancelled before its end mark nothing:
 // each such folder stays a **New folder**, `scannedAt` null.
 //
 // The runs are real: the film and series fixtures copied into two sandboxed

@@ -13,11 +13,11 @@ import { runWords } from '../syncView/syncView';
 const SETTINGS_PATH = '/settings';
 
 /**
- * The run's screen, from `feat.SyncRun.dc.html`, for a **Library sync** and
- * an **Import from spreadsheet** alike, in its running, cancelled, done and
- * review faces, the review for a run that raised
- * **Problems**: the **Current sync**, else the **Last sync**, and with neither
- * it gives way to Settings. The run belongs to the app, so Back only leaves it.
+ * The run's screen, from `feat.SyncRun.dc.html`, for a **Library sync** and an
+ * **Import from spreadsheet** alike, in its running, cancelled, done and review
+ * faces, the review for a run that raised **Problems**: the **Current sync**,
+ * else the **Last sync**, and with neither it gives way to Settings. The run
+ * belongs to the app, so Back only leaves it.
  *
  * Settings' **Attention count** opens the Last sync's review over a cancelled
  * run; any other way in draws the cancelled face until the next start.

@@ -122,8 +122,8 @@ const sheetChoices = (
   );
 
 /**
- * One row of the **Review step**'s **Needs attention** list, from
- * `feat.ImportFlow.dc.html`: a 10px dot coloured by the **Problem**'s kind,
+ * One row of the review's **Needs attention** list on the sync screen, from
+ * `feat.SyncRun.dc.html`: a 10px dot coloured by the **Problem**'s kind,
  * the title and the reason under it, and _Resolve_ and _Skip_ as `Button`
  * `secondary` `sm` — then, under the head, the face its kind draws.
  *
@@ -139,7 +139,8 @@ const sheetChoices = (
  * a button beside _Skip_, pressed with no confirm. An `off-layout` or
  * `loose` row is fixed only on disk, so it draws _Skip_ alone. A `several` row
  * draws a card per TMDB match, and a `none` row _Search by title_, which opens
- * the search box in its place. None knows what happens next: the row draws a problem and reports a press.
+ * the search box in its place. None knows what happens next: the row draws a
+ * Problem and reports a press.
  *
  * A **Busy row**: from `waiting` its root is `inert` and `aria-busy`, every
  * control keeping its own face, and it refuses a press, as a **Busy button**

@@ -100,7 +100,7 @@ function layFilm(root: string, name: string): void {
   );
 }
 
-/** A Folder scan over `folders`, linking, left in review. */
+/** A Folder scan over `folders`, linking, run to its end. */
 async function scanned(
   { importer }: Pc,
   folders: StoredLibraryFolder[]

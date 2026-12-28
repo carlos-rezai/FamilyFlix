@@ -1,12 +1,12 @@
 // @vitest-environment node
 //
 // 94, Library sync, Phase 13 (issue #925): the importer only links. A start
-// takes no **Import mode** and no `enrich`: `scan(folders, watch?)` and
-// `start(sheetPath, watch?)`.
+// takes no **Import mode** and no `enrich`: `scan(folders, watch)` and
+// `start(sheetPath, watch)`.
 //
 // - every found video is linked where it lies, a film's and an episode's,
 //   while art and subtitles are still copied in;
-// - the snapshot names no mode, no hand-off and no **Activity log**.
+// - what a run ends with names no mode, no hand-off and no **Activity log**.
 
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { extname, join } from 'node:path';

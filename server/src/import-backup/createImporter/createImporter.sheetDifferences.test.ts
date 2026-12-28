@@ -94,12 +94,12 @@ function sandbox(): Sandbox {
   return { storage, db, importer, sheet };
 }
 
-/** A run started and left in review, for `apply` and `dismiss` to settle. */
+/** A run gone to its end, for `apply` and `dismiss` to settle. */
 async function runToReview(importer: Importer, sheet: string) {
   return runToEnd(importer, sheet);
 }
 
-/** A whole run, let go once it reaches review. */
+/** A whole run, let go once it ends. */
 async function runOnce(importer: Importer, sheet: string): Promise<EndedRun> {
   const run = await runToReview(importer, sheet);
   await importer.cancel();

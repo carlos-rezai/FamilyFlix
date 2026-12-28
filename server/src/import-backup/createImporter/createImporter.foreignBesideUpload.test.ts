@@ -105,7 +105,7 @@ function layFilm(root: string, name: string): void {
   );
 }
 
-/** A Folder scan over `folders`, linking, left in review. */
+/** A Folder scan over `folders`, linking, run to its end. */
 async function scanned(
   { importer }: Pc,
   folders: StoredLibraryFolder[]
@@ -177,7 +177,7 @@ async function toppedUpDrive({ ronin = MINE } = {}) {
   });
   expect(here.storage.sheetHash(folder.id)).not.toBe(hashOf(foreign));
 
-  /** _Import from spreadsheet_ of the Series folder's sheet, left in review. */
+  /** _Import from spreadsheet_ of the Series folder's sheet, run to its end. */
   async function importSeries(): Promise<EndedRun> {
     return runToEnd(here.importer, sheetOf(series));
   }

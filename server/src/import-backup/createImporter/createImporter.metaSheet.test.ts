@@ -135,7 +135,7 @@ function sandbox(meta: MetaSheet): Sandbox {
   };
 }
 
-/** One whole offline scan of `folder`, left in review. */
+/** One whole offline scan of `folder`, run to its end. */
 async function scanned(
   importer: Importer,
   folder: StoredLibraryFolder
@@ -378,7 +378,7 @@ describe('createImporter.scan: a held title', () => {
     expect(titles(box.storage)).toEqual(['Amélie', 'Die Hard']);
   });
 
-  it('lists its differing values in review as Yours | Spreadsheet', async () => {
+  it('lists its differing values as Yours | Spreadsheet', async () => {
     const box = sandbox({ kind: 'csv' });
     const held = holdDieHard(box);
 
@@ -400,7 +400,7 @@ describe('createImporter.scan: a held title', () => {
 });
 
 describe('createImporter.scan: the Library sheet held during the run', () => {
-  it('leaves the sheet as it was while the run is in review', async () => {
+  it('leaves the sheet as it was while a difference it raised is unsettled', async () => {
     const box = sandbox({ kind: 'csv' });
     holdDieHard(box);
     const sheet = join(box.root, '_meta', 'familyflix-library.csv');
@@ -432,7 +432,7 @@ describe('createImporter.scan: the Library sheet held during the run', () => {
     ).toEqual(['Amélie', 'Die Hard']);
   });
 
-  it('rewrites the sheet when the next scan lets the run in review go', async () => {
+  it('rewrites the sheet when the next scan lets go of what the last one held', async () => {
     const box = sandbox({ kind: 'csv' });
     holdDieHard(box);
     await scanned(box.importer, box.folder);

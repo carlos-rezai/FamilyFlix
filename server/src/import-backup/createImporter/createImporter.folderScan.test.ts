@@ -3,12 +3,12 @@
 // 30 — Library folders, Phase 2: "the Folder scan" (issue #269).
 //
 // `createImporter.scan(folders)` — the importer's second start, on the
-// same state machine, **Current run** and **Review step** as a sheet import,
+// same **Current run** and the same **Problems** as a sheet import,
 // with no spreadsheet at all:
 //
 // - each reachable **Library folder** is walked in the order added; one that
-//   cannot be reached is skipped, and a run with none reachable still reaches
-//   review;
+//   cannot be reached is skipped, and a run with none reachable still comes to
+//   its end;
 // - a film is named by its folder's **Folder key** (log 64), a show off
 //   its Show folder — so no `no-row` and no `missing-meta` is ever raised;
 // - **Already in library** is two rules in order: the same Library folder and

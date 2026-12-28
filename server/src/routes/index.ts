@@ -3354,8 +3354,8 @@ export function createApiRouter(
   // neither a run nor a cut gets in between. The details in review are let go,
   // the library's rows go in one transaction, the media root is emptied and
   // kept, and the uploaded component is taken back with its outcome ignored:
-  // a component in use is no reason to refuse a reset already done. The import
-  // in review is let go last. The sweep starts again only if the reset was
+  // a component in use is no reason to refuse a reset already done. What the
+  // importer still holds of its last run is let go last. The sweep starts again only if the reset was
   // refused after its stop. The **Library folders** on disk are never touched:
   // nothing here knows where they are any more.
   router.post('/reset', async (_req: Request, res: Response) => {

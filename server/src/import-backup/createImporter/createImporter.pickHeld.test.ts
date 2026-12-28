@@ -116,7 +116,7 @@ function layFolder(
   return box.storage.addLibraryFolder(root);
 }
 
-/** A run of these rows over what is listed, left open in review. */
+/** A run of these rows over what is listed, run to its end. */
 async function openReview(box: Sandbox, rows: string[]): Promise<EndedRun> {
   return runToEnd(box.importer, writeRows(join(box.dir, 'sheet.csv'), rows));
 }

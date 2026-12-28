@@ -23,11 +23,9 @@ const videosLabel = (videos: number): string =>
   videos === 1 ? '1 video' : `${videos} videos`;
 
 /**
- * An `ambiguous` **Problem**'s face, from `feat.ImportFlow.dc.html`: the
- * **Folder picker** — `CandidatePicker`'s shape with its own pixels, one 220px
- * card per **Candidate folder**: the folder glyph, its name, its path in mono
- * and its video count. No poster, no _% match_. It reports a press and holds
- * no state.
+ * An `ambiguous` **Problem**'s face in the review: the **Folder picker**, one
+ * 220px card per **Candidate folder** with the folder glyph, its name, its path
+ * in mono and its video count. It reports a press and holds no state.
  */
 export function FolderPicker({ candidates, onPick, label }: FolderPickerProps) {
   return (

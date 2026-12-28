@@ -2245,7 +2245,7 @@ describe('MovieForm — the Edit context', () => {
 // import · {title}". The save reads _Save & continue_ and posts to the
 // problem's own resolve route, found paths as text and a picked file as
 // bytes; the cancel reads _Skip this one_ and dismisses; both land on
-// `/import`, and so does Back — never on whatever screen was behind the form.
+// `/sync`, and so does Back — never on whatever screen was behind the form.
 // The **Save gate** is unchanged: a title and a film, and a found film is a
 // film.
 
@@ -2329,11 +2329,11 @@ describe('MovieForm — the Import context', () => {
 
   /**
    * The form opened on a problem, over the history _Resolve_ actually leaves:
-   * the gear, Import from spreadsheet, and the review's own link — so the
-   * entry behind the form is `/import`.
+   * the gear, the sync's screen, and the review's own link — so the entry
+   * behind the form is `/sync`.
    *
    * Amended by 20 — Back navigation, Phase 5 (issue #175). It used to put
-   * Settings behind the form on purpose, so that "lands on `/import`" was a
+   * Settings behind the form on purpose, so that "lands on `/sync`" was a
    * claim about where the form goes rather than where it came from. That
    * premise is what this slice reverses: _Resolve_ is a link from the review
    * and nothing else opens this URL, so the screen behind the form *is* the
@@ -2767,11 +2767,11 @@ describe('MovieForm — the Import context', () => {
     // --- 20 — Back navigation, Phase 5: the form in Import context (#175) ----
     //
     // The destination above never moved; how the screen reaches it does. A
-    // push left a second `/import` entry on the stack, and Import's own Back
+    // push left a second `/sync` entry on the stack, and that screen's own Back
     // then stepped into the form the maintainer had just finished in. The
     // review survives a step because it is the **Last sync**'s state rather
-    // than the entry's, so the row that was fixed is gone either way, and only `navigationType` can tell the two
-    // apart.
+    // than the entry's, so the row that was fixed is gone either way, and only
+    // `navigationType` can tell the two apart.
     it('steps onto the Review step rather than pushing a second copy of it', async () => {
       await renderResolve();
 
@@ -2872,7 +2872,7 @@ describe('MovieForm — the Import context', () => {
       //
       // Amended by 20 — Back navigation, Phase 5 (issue #175): the name used
       // to read "not on the screen behind the form", because Back pushed
-      // `/import` whatever the history said. The review *is* the screen behind
+      // `/sync` whatever the history said. The review *is* the screen behind
       // the form — _Resolve_ is a link from it and nothing else opens this
       // URL — so the same destination is reached by stepping, and the
       // duplicate entry the push left behind is gone.
@@ -3340,7 +3340,7 @@ describe('MovieForm — the Import context', () => {
      * leaves behind it.
      *
      * Amended by 20 — Back navigation, Phase 5 (issue #175), for
-     * `renderResolve`'s reason: the entry behind a Resolve is `/import`,
+     * `renderResolve`'s reason: the entry behind a Resolve is `/sync`,
      * always, so that is the stack a leaving has to be read over.
      */
     async function renderSoftResolve(
@@ -3708,7 +3708,7 @@ describe('MovieForm — the Import context', () => {
         // `/movie/:id`, so it lands where Cancel does in the test below —
         // on the entry this helper put behind the form. The **Landing** is
         // only for the form nothing opened. Phase 5 (issue #175) moved that
-        // entry to `/import`, which is what a Resolve really has behind it.
+        // entry to `/sync`, which is what a Resolve really has behind it.
         await waitFor(() => expect(pathname()).toBe('/sync'));
         expect(navigationType()).toBe('POP');
         expect(dismissRequests()).toEqual([]);
@@ -3774,7 +3774,7 @@ describe('MovieForm — the Import context', () => {
  * symptom.
  *
  * The **Import context**'s own leavings are untouched here and still push
- * `/import`; #175 is where they stop. Only its landing is this slice's, because
+ * `/sync`; #175 is where they stop. Only its landing is this slice's, because
  * the landing is one mapping over the two query parameters and cannot be built
  * in halves.
  *

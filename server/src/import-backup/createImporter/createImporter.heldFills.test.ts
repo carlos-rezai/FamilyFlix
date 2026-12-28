@@ -255,7 +255,7 @@ function seriesTitled(
 
 /**
  * The first run, Die Hard hearted and `prepare` run on the library, then the
- * second run over `second(harbor)`: the second run's snapshot.
+ * second run over `second(harbor)`: how the second run ended.
  */
 async function rerun(
   box: Sandbox,

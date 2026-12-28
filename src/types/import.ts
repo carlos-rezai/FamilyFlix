@@ -77,7 +77,7 @@ export interface CandidateFolder {
   videos: number;
 }
 
-/** A row or folder the run could not settle on its own, for the **Review step**. */
+/** A row or folder the run could not settle on its own, for the review. */
 export interface ImportProblem {
   id: string;
   kind: ProblemKind;

@@ -116,7 +116,7 @@ function layFolder(
   return box.storage.addLibraryFolder(root);
 }
 
-/** A Link run of a sheet naming Heat alone, left open in review. */
+/** A Link run of a sheet naming Heat alone, run to its end. */
 async function openReview(box: Sandbox): Promise<EndedRun> {
   return runToEnd(box.importer, writeRows(join(box.dir, 'sheet.csv'), [HEAT]));
 }

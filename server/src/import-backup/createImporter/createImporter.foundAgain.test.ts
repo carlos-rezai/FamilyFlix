@@ -194,7 +194,7 @@ describe("createImporter.scan: a dead copy with the found file's name", () => {
     });
   });
 
-  it('logs one ✓ Updated line naming video, and files nothing in review', async () => {
+  it('logs one ✓ Updated line naming video, and files nothing', async () => {
     const box = sandbox();
     deadCopy(box);
 

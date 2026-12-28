@@ -1,7 +1,7 @@
 import { Card, Dot, Label, Line, TitleRow } from './ChoiceCard.styles';
 
 export interface ChoiceCardProps {
-  /** The choice's name — `CSV`, `Excel`, `Link`, `Copy`. */
+  /** The choice's name: `CSV`, `Excel`. */
   label: string;
   /** The line under it. */
   line: string;
@@ -13,9 +13,9 @@ export interface ChoiceCardProps {
 }
 
 /**
- * One selectable card of a radiogroup, from `feat.ExportModal.dc.html`, on the
- * `StatTile` pattern: a label, a line under it and an 18px radio dot, on the
- * accent-soft fill when checked. Its caller is the **Backup dialog**'s formats.
+ * One selectable card of a radiogroup, from `feat.ExportModal.dc.html`: a
+ * label, a line under it and an 18px radio dot, on the accent-soft fill when
+ * checked. Its caller is the **Backup dialog**'s formats.
  *
  * A `role="radio"` button — the caller draws the cards inside a
  * `role="radiogroup"` — and a button rather than an input, so a press submits

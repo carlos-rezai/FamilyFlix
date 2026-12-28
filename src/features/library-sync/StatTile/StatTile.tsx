@@ -14,10 +14,9 @@ export interface StatTileProps {
 }
 
 /**
- * One of the two tiles over the **Review step**'s list, from
- * `feat.ImportFlow.dc.html`: a 40px serif number and a label under it, on the
- * surface. The tile knows nothing of the run — it draws a number, a label and
- * a tone.
+ * One of the two tiles over the review's list, from `feat.SyncRun.dc.html`: a
+ * 40px serif number and a label under it, on the surface. The tile knows
+ * nothing of the run: it draws a number, a label and a tone.
  */
 export function StatTile({ value, label, tone, live = false }: StatTileProps) {
   return (

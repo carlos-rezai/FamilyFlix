@@ -3,7 +3,8 @@
 // 59, Rebuild whole, Phase 11 (issue #558): an Orphaned row.
 //
 // A row whose **Folder key** no **Title folder** has, a series' Season and
-// Episode rows with it, is an **Orphaned row**. It is never a **Problem** in review, and the sheet the
+// Episode rows with it, is an **Orphaned row**. It is never a **Problem**, and
+// the sheet the
 // run's close writes no longer holds it.
 //
 // The run is real: Die Hard and Tidewater copied into a sandboxed Library
@@ -123,7 +124,7 @@ async function orphanBoth(box: Sandbox): Promise<void> {
 }
 
 describe('createImporter.scan: an Orphaned row', () => {
-  it('puts no Problem in review for an Orphaned row', async () => {
+  it('files no Problem for an Orphaned row', async () => {
     const box = sandbox();
     await orphanBoth(box);
 

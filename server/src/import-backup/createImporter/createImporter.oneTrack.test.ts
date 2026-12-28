@@ -90,7 +90,7 @@ function sandbox(entries: string[]): Sandbox {
   return { storage, importer, folder: storage.addLibraryFolder(root) };
 }
 
-/** One whole offline scan of the Library folder, left in review. */
+/** One whole offline scan of the Library folder, run to its end. */
 async function scanned(box: Sandbox): Promise<EndedRun> {
   return runToEnd(box.importer, [box.folder]);
 }

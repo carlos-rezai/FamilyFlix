@@ -57,8 +57,8 @@ export function pickFolderBody(body: unknown): BodyRead<string> {
 }
 
 /**
- * A bulk press's body on the Review step — _Skip all_, _Keep all mine_ and
- * _Import all as guessed_ — → the **Problem** ids it names, refused in a
+ * A bulk press's body on the review (_Skip all_, _Keep all mine_ and _Import
+ * all as guessed_) → the **Problem** ids it names, refused in a
  * sentence otherwise.
  */
 export function problemIdsBody(body: unknown): BodyRead<string[]> {

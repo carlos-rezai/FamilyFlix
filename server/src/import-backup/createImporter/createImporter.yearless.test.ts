@@ -86,7 +86,7 @@ function libraryFolder(
   return box.storage.addLibraryFolder(root);
 }
 
-/** One scan of the folders given, left in review, then let go. */
+/** One scan of the folders given, then the run let go. */
 async function scanned(
   box: Sandbox,
   folders: StoredLibraryFolder[]

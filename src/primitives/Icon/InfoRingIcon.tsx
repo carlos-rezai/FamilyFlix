@@ -1,10 +1,10 @@
 import { IconBase, type IconProps } from './IconBase';
 
 /**
- * An `i` in a ring drawn as one stroke — the glyph that leads the **Setup
- * step**'s _What the scanner accepts_ panel in `feat.ImportFlow.dc.html`: the
- * ring at radius 9, the stem and the dot one round-capped path at 1.7. Not the
- * Snackbar's `InfoCircleIcon`, whose dot is filled and whose weights differ.
+ * An `i` in a ring drawn as one stroke, leading _How to arrange your folders_'
+ * rules: the ring at radius 9, the stem and the dot one round-capped path at
+ * 1.7. Not the Snackbar's `InfoCircleIcon`, whose dot is filled and whose
+ * weights differ.
  */
 export const InfoRingIcon = (props: IconProps) => (
   <IconBase {...props}>

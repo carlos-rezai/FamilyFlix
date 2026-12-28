@@ -109,7 +109,7 @@ function sandbox(entries: string[]): Sandbox {
   };
 }
 
-/** One whole scan of the Library folder, left in review. */
+/** One whole scan of the Library folder, run to its end. */
 async function scanned(box: Sandbox): Promise<EndedRun> {
   return runToEnd(box.importer, [box.folder]);
 }

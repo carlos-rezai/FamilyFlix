@@ -876,7 +876,7 @@ interface Placed<M> {
   libraryFolder: StoredLibraryFolder;
 }
 
-/** What a run's placing step answers: the titles its Import phase takes. */
+/** What a run's placing step answers: the titles still to import. */
 interface PlacedTitles {
   films: Placed<Match>[];
   shows: Placed<ShowMatch>[];
@@ -918,7 +918,7 @@ interface HeldIndex {
 
 /**
  * A held film with a **Missing video** that evidence found: the film and the
- * found video it takes, placed in the **Import phase** as a match is.
+ * found video it takes, placed when the matches are imported.
  */
 interface FoundAgain {
   movie: Movie;
@@ -2266,7 +2266,7 @@ export function createImporter({
   };
 
   /**
-   * The **Import phase** both runs end in: the placed titles imported by
+   * What both runs end in: the placed titles imported by
    * {@link importTitles}, then the **Missing check** over the folders it
    * `read`. `earlier` are the titles a sheet run already imported from its
    * folders' own sheets. A cancel stops it where it is, and the run never
@@ -3184,7 +3184,7 @@ export function createImporter({
    * library holds
    * is linked to where it was found, and **Found again** when its video is
    * missing, as a film a row names is; any other is a `no-row` Problem.
-   * Answers the shows and the films Found again, for the Import phase.
+   * Answers the shows and the films Found again, still to import.
    */
   const placeUnclaimed = (
     filed: FiledProblems,
@@ -3234,7 +3234,7 @@ export function createImporter({
    * their own sheet first (`importByOwnSheets`); each **Sheet row** naming its
    * folder through `matchRows`, in whichever listed folder it lies; the rows
    * the matcher could not settle; the folders no row names
-   * (`placeUnclaimed`); then the Import phase.
+   * (`placeUnclaimed`); then the import itself.
    *
    * The uploaded rows meet the first pass's titles as held ones: a **Sheet
    * fill** for a cell a title lacks, a **Sheet difference** for one the two
@@ -3384,7 +3384,7 @@ export function createImporter({
         // Already in library: nothing is added, but where it came from is
         // remembered — the backfill for a library imported before this was —
         // and its empty fields take the row's **Sheet fills**. A film whose
-        // video is missing is **Found again**, in the Import phase.
+        // video is missing is **Found again**, with the import.
         const again = linkHeld(missing, heldId, libraryFolder, match.folder);
         if (again !== null) {
           foundAgain.push({ match: again, libraryFolder });
@@ -3591,7 +3591,7 @@ export function createImporter({
 
   /**
    * Each walked folder placed in order (`placeFolder`), their titles gathered
-   * into one for the Import phase: the folder scan's whole walk, the sheet
+   * into one to import: the folder scan's whole walk, the sheet
    * run's folders read by their own sheet first. `null` once the run was
    * cancelled.
    */
@@ -3627,8 +3627,8 @@ export function createImporter({
    * One walked folder placed as a folder scan places it: every film and
    * show named by the folder's own **Library sheet**, through `matchRows`, else
    * off its own folder. A held title is linked, takes its **Sheet fills** and
-   * files its **Sheet differences** here; the rest are answered for the
-   * Import phase. `null` once the run was cancelled.
+   * files its **Sheet differences** here; the rest are answered, to be
+   * imported. `null` once the run was cancelled.
    */
   const placeFolder = async (
     filed: FiledProblems,
@@ -3662,7 +3662,7 @@ export function createImporter({
     }
 
     for (const scan of foundFilms) {
-      // A turn of the loop per title, as the Import phase takes: a library
+      // A turn of the loop per title, as {@link importFolder} takes: a library
       // already held awaits nothing here, and no poll would be answered.
       await nextTurn();
       if (signal.aborted) {
@@ -3674,7 +3674,7 @@ export function createImporter({
       const heldId = heldFilm(filmsByKey, missing, folder, scan, row);
       if (heldId !== null) {
         // Held: linked to where it was found, and nothing is added; a film
-        // whose video is missing is **Found again**, in the Import phase.
+        // whose video is missing is **Found again**, with the import.
         // A row naming it fills its empty fields.
         const again = linkHeld(missing, heldId, folder, scan);
         if (again !== null) {
@@ -3754,7 +3754,7 @@ export function createImporter({
         );
       }
       fileUnplaced(filed, match);
-      // All but the episodes the Import phase takes: held, or Unplaced.
+      // All but the episodes still to import: held, or Unplaced.
       watching?.settled(
         show.episodes.length + show.unplaced.length - match.episodes.length
       );

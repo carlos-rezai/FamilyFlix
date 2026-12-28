@@ -7,7 +7,8 @@ import type { LibraryFolder } from '@/types';
  * The default is a listed **Library folder** a run has read: reachable,
  * scanned, and holding no title. A test about a **New folder** passes
  * `scannedAt: null` at its call site, and one about an unreachable folder or
- * its titles passes `reachable` or `titleCount`; the builder never grows a parameter per specimen.
+ * its titles passes `reachable` or `titleCount`; the builder never grows a
+ * parameter per specimen.
  */
 export function makeLibraryFolder(
   overrides: Partial<LibraryFolder> = {}

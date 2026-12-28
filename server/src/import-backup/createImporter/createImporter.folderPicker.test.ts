@@ -2,13 +2,13 @@
 //
 // 40 — Import review, Phase 4: "the Folder picker" (issue #334).
 //
-// An `ambiguous` **Problem** carries its **Candidate folders** on the
-// snapshot — `{ path, name, videos }`, one per folder the match weighed — so
+// An `ambiguous` **Problem** carries its **Candidate folders** with
+// it — `{ path, name, videos }`, one per folder the match weighed — so
 // the review can draw a **Folder picker** without opening the form.
 // `pick(id, folder)` answers a **Review outcome**: it imports the row from one
 // of its own candidates — `imported`; a candidate holding several videos
-// turns the row into that folder's `no-video` Problem — `redrawn`, on the
-// snapshot in its place, whose detail lists the folder's videos for the
+// turns the row into that folder's `no-video` Problem — `redrawn`, filed
+// in its place, whose detail lists the folder's videos for the
 // **Found-file choice**; an id not there is `not-found`; and a folder that is
 // not a candidate is `refused` in a sentence, nothing imported (issue #336).
 //
@@ -178,7 +178,7 @@ describe('createImporter.pick — a one-video candidate', () => {
     expect(movie?.subtitles).toEqual([]);
   });
 
-  it('takes the Problem off the snapshot', async () => {
+  it('takes the Problem off those filed', async () => {
     const { importer, problem, fixtureFolder, filed } = await twoAnswers();
 
     await importer.pick(problem.id, fixtureFolder, filed);
@@ -218,7 +218,7 @@ describe('createImporter.pick — a candidate of several videos', () => {
     expect(dieHard(storage)).toBeUndefined();
   });
 
-  it('turns the row into it on the snapshot, in the ambiguous one’s place', async () => {
+  it('turns the row into it where it was filed, in the ambiguous one’s place', async () => {
     const { importer, problem, second, run, filed } = await twoAnswers(SEVERAL);
     const at = run.problems.findIndex((each) => each.id === problem.id);
 

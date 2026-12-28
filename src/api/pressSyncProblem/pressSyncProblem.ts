@@ -8,7 +8,8 @@ const FAILED = 'That didn’t work. Try again.';
 /**
  * Post one press on the **Last sync**'s **Problems**, answering the response.
  * A `404` resolves too, with `undefined`: the Problem is not there any more,
- * which most presses take as settled. Any other refusal rejects with an `Error` whose message is the sentence to draw.
+ * which most presses take as settled. Any other refusal rejects with an
+ * `Error` whose message is the sentence to draw.
  */
 export async function pressSyncProblem(
   path: string,

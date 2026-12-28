@@ -29,8 +29,8 @@
 // folder while it is being found, and what a run skips (a blank title, an
 // unknown genre name, a folder the scanner cannot read) never blocks it.
 //
-// Issue #129 makes **Problems** data: the matcher's other verdicts land on the
-// snapshot — `no-folder`, `ambiguous` (two reasons), `no-video`, `no-row` — by
+// Issue #129 makes **Problems** data: the matcher's other verdicts are
+// filed — `no-folder`, `ambiguous` (two reasons), `no-video`, `no-row` — by
 // the time the bar turns determinate; a copy that fails partway rolls its
 // folder back and files `failed` with the OS's reason while the run goes on;
 // a genre-less row imports and is listed as the soft `missing-meta` with its
@@ -899,7 +899,7 @@ const ofKind = (run: EndedRun, kind: ProblemKind): ImportProblem[] =>
   run.problems.filter((problem) => problem.kind === kind);
 
 /**
- * The matcher's other verdicts, on the snapshot as **Problems**: what the run
+ * The matcher's other verdicts, filed as **Problems**: what the run
  * could not settle on its own, each with its kind, the title it is about and
  * the fixed reason. A row the run files is not imported; the rest of the sheet
  * still is.
@@ -1147,13 +1147,13 @@ describe('createImporter — the problems a run ends on', () => {
 });
 
 /**
- * **Dismiss** — the **Review step**'s _Skip_: the problem is gone from the
- * snapshot, and nothing was imported for it. Gone is gone: a second dismiss of
- * the same id, an id that never was, and a dismiss with no run all answer
- * false, which the route turns into its `404`.
+ * **Dismiss** — the review's _Skip_: the problem is gone from those filed,
+ * and nothing was imported for it. Gone is gone: a second dismiss of
+ * the same id and an id that never was both answer false, which the route
+ * turns into its `404`.
  */
 describe('createImporter — dismiss', () => {
-  it('removes the problem from the snapshot and answers true, importing nothing', async () => {
+  it('removes the problem from those filed and answers true, importing nothing', async () => {
     const { storage, importer, media, root } = sandbox();
     const sheet = sheetOf(
       root,
@@ -1206,7 +1206,7 @@ describe('createImporter — dismiss', () => {
     expect(importer.dismiss('no-such-problem', filed)).toBe(false);
   });
 
-  it('leaves the snapshot a copy: a dismissed problem is gone from the next read, not from the last', async () => {
+  it('ends with a copy of the list: a dismissed problem is gone from those filed, not from what the watcher was told', async () => {
     const { importer, root } = sandbox();
     const sheet = sheetOf(
       root,
@@ -1452,7 +1452,7 @@ describe('createImporter — problem: the detail Resolve prefills from', () => {
 
   // A `no-row` **Problem** is a folder the sheet forgot: there is no **Sheet
   // row** to prefill from, so the detail offers the title its **Folder key**
-  // spells, beside the folder's own **Found files**. The snapshot's row keeps
+  // spells, beside the folder's own **Found files**. The Problem's row keeps
   // naming the folder as it is on disk; the title is for the title field.
   describe('a no-row opening', () => {
     it('takes the title off the Folder key', async () => {

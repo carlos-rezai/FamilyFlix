@@ -4,7 +4,7 @@
 //
 // A run places an episode without awaiting anything: no video is copied,
 // an episode with no subtitles copies nothing, and its runtime is a
-// synchronous probe. Unless the Import phase gives the event loop a turn
+// synchronous probe. Unless the run gives the event loop a turn
 // between titles, no `GET /api/sync/current` is answered until the run is
 // over, and the screen sits frozen, then jumps straight to the review.
 //
@@ -36,7 +36,7 @@ import { runToEnd } from '../../test-support/runToEnd/runToEnd';
 
 afterEach(closeTracked);
 
-describe('createImporter — the Import phase under Link', () => {
+describe('createImporter — importing under Link', () => {
   it('gives the loop a turn between titles, so a poll is answered mid-run', async () => {
     const dir = sandboxRoot('familyflix-import-live-poll-');
     const media = join(dir, 'media');

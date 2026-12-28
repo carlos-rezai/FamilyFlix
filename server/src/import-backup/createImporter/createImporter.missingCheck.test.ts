@@ -371,7 +371,7 @@ describe('createImporter: the Missing check across runs', () => {
 // not held, or not `missing`, answers `false`; a title already deleted
 // elsewhere answers `true` and only takes the Problem off (**Gone is gone**).
 
-/** Die Hard imported, its video deleted, and the next scan in review on it. */
+/** Die Hard imported, its video deleted, and the next scan run over it. */
 async function missingDieHard(box: Sandbox) {
   await scanOnce(box);
   const id = heldId(box, 'Die Hard');
