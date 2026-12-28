@@ -229,7 +229,7 @@ describe('ManageLibrary — the roots, all collapsed on arrival', () => {
     expect(screen.getAllByText('1 title')).toHaveLength(3);
   });
 
-  it('draws Not scanned yet, and Can’t be reached right now', async () => {
+  it('draws Not synced yet, and Can’t be reached right now', async () => {
     serve({
       folders: [
         { id: 'f1', path: MOVIES, reachable: true, scanned: false },
@@ -240,7 +240,7 @@ describe('ManageLibrary — the roots, all collapsed on arrival', () => {
     renderPage();
     await loaded();
 
-    expect(screen.getByText('Not scanned yet')).toBeDefined();
+    expect(screen.getByText('Not synced yet')).toBeDefined();
     expect(screen.getByText('Can’t be reached right now')).toBeDefined();
   });
 

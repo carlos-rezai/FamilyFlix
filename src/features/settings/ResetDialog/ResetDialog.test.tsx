@@ -70,8 +70,8 @@ const WHAT_GOES = [
 const WHAT_STAYS = [
   'Your library folders and every file in them',
   // 74 — Sheet in sight, Phase 4 (issue #704): the sheet, second.
-  'Each library folder’s _meta sheet: scanning the folder again brings its titles back as they were (delete _meta first to start clean)',
-  'Your exports',
+  'Each library folder’s _meta sheet: syncing the folder again brings its titles back as they were (delete _meta first to start clean)',
+  'Your backups',
   'FamilyFlix itself',
 ];
 

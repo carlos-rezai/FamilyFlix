@@ -10,7 +10,7 @@ import { toolbarLabels, treeRows, type TreeRowView } from './libraryTreeView';
 /**
  * 85, Library tree, Phase 1 (issue #794): `treeRows(tree, view)`, pure: the
  * **Library tree** read → the rows drawn, top to bottom. Each root a folder row
- * at level 1 (its path; _N titles_ or _Not scanned yet_; _Can’t be reached right
+ * at level 1 (its path; _N titles_ or _Not synced yet_; _Can’t be reached right
  * now_), each open root its Title folder rows at level 2 in the read's order (A
  * to Z): the first 25, then a _Show 50 more_ row with _N left_ while titles
  * remain. An open root with none is a note row, _Nothing in this folder._ or,
@@ -104,13 +104,13 @@ describe('treeRows — the roots', () => {
     ]);
   });
 
-  it('says Not scanned yet for a folder no run has read', () => {
+  it('says Not synced yet for a folder no run has read', () => {
     const rows = treeRows(
       { folders: [folder({ scanned: false })], titles: [] },
       CLOSED
     );
 
-    expect(folderRows(rows)[0]?.meta).toBe('Not scanned yet');
+    expect(folderRows(rows)[0]?.meta).toBe('Not synced yet');
   });
 
   it('warns Can’t be reached right now for an unreachable folder, else nothing', () => {
