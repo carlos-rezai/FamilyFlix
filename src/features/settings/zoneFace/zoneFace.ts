@@ -34,7 +34,7 @@ const BUSY: Record<'install' | 'remove', ZoneFace> = {
 
 /**
  * Pure: an **Upload state** → the face the **Component drop zone** draws, on
- * `importView`'s precedent — six pieces of copy and one danger flag are a
+ * `reviewView`'s precedent — six pieces of copy and one danger flag are a
  * table, and a molecule that spelled them as control flow would be deciding
  * what it says in the middle of saying it.
  *

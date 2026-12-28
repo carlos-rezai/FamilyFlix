@@ -1,20 +1,18 @@
 import { describe, expect, it } from 'vitest';
 
-import { PROBLEM_KIND_LABELS, reviewGroups } from './importView';
+import { PROBLEM_KIND_LABELS, reviewGroups } from './reviewView';
 import { PROBLEM_KINDS, type ImportProblem, type ProblemKind } from '@/types';
 import { kindFilter } from '@/utils';
 
 /**
  * 42 — Review at scale (issue #358): the **Review groups**.
  *
- * `reviewGroups(problems, filter)`: the Problems the **Kind filter** lets
- * through — every one under `'all'`, else that kind's alone — grouped by
- * `title`. Groups holding a hard kind come first, in the run's order (a
- * group's place is its first row's); groups of only the soft kinds,
- * `missing-meta` and `differs`, after them. A group's rows keep the run's
- * order, and its `kinds` are the kinds it holds once each, in the glossary's
- * order — what its header's dots draw. Grouping is the client's: the snapshot
- * is untouched.
+ * `reviewGroups(problems)`: the Problems grouped by `title`. Groups holding a
+ * hard kind come first, in the run's order (a group's place is its first
+ * row's); groups of only the soft kinds after them. A group's rows keep the
+ * run's order, and its `kinds` are the kinds it holds once each, in the
+ * glossary's order: what its header's dots draw. Grouping is the client's: the
+ * snapshot is untouched.
  */
 
 const problem = (
@@ -32,13 +30,13 @@ const shape = (groups: ReturnType<typeof reviewGroups>) =>
 
 describe('reviewGroups — grouping', () => {
   it('draws nothing for no Problems', () => {
-    expect(reviewGroups([], 'all')).toEqual([]);
+    expect(reviewGroups([])).toEqual([]);
   });
 
   it('gives a title with one Problem a group of one', () => {
-    expect(
-      shape(reviewGroups([problem('p1', 'Heat', 'no-folder')], 'all'))
-    ).toEqual([{ title: 'Heat', ids: ['p1'], kinds: ['no-folder'] }]);
+    expect(shape(reviewGroups([problem('p1', 'Heat', 'no-folder')]))).toEqual([
+      { title: 'Heat', ids: ['p1'], kinds: ['no-folder'] },
+    ]);
   });
 
   it('gathers the Problems sharing a title into one group, in the run’s order', () => {
@@ -49,7 +47,7 @@ describe('reviewGroups — grouping', () => {
       problem('p4', 'The Night Ferry', 'failed'),
     ];
 
-    expect(shape(reviewGroups(problems, 'all'))).toEqual([
+    expect(shape(reviewGroups(problems))).toEqual([
       {
         title: 'The Night Ferry',
         ids: ['p1', 'p3', 'p4'],
@@ -68,7 +66,7 @@ describe('reviewGroups — grouping', () => {
       problem('p5', 'Heat', 'no-row'),
     ];
 
-    expect(reviewGroups(problems, 'all')[0].kinds).toEqual([
+    expect(reviewGroups(problems)[0].kinds).toEqual([
       'no-folder',
       'no-row',
       'missing-meta',
@@ -82,7 +80,7 @@ describe('reviewGroups — grouping', () => {
       problem('p2', 'Heat (1995)', 'no-folder'),
     ];
 
-    expect(reviewGroups(problems, 'all').map((g) => g.title)).toEqual([
+    expect(reviewGroups(problems).map((g) => g.title)).toEqual([
       'Heat',
       'Heat (1995)',
     ]);
@@ -95,7 +93,7 @@ describe('reviewGroups — grouping', () => {
     ];
     const before = structuredClone(problems);
 
-    reviewGroups(problems, 'all');
+    reviewGroups(problems);
 
     expect(problems).toEqual(before);
   });
@@ -111,7 +109,7 @@ describe('reviewGroups — hard before soft', () => {
       problem('s3', 'Amélie', 'missing-meta'),
     ];
 
-    expect(reviewGroups(problems, 'all').map((g) => g.title)).toEqual([
+    expect(reviewGroups(problems).map((g) => g.title)).toEqual([
       'Heat',
       'Sundial',
       'Amélie',
@@ -126,7 +124,7 @@ describe('reviewGroups — hard before soft', () => {
       problem('p3', 'Ironwood', 'no-video'),
     ];
 
-    expect(shape(reviewGroups(problems, 'all'))).toEqual([
+    expect(shape(reviewGroups(problems))).toEqual([
       {
         title: 'Ironwood',
         ids: ['p1', 'p3'],
@@ -150,7 +148,7 @@ describe('reviewGroups — hard before soft', () => {
         problem('s', 'Soft', 'differs'),
         problem('h', 'Hard', kind),
       ];
-      expect(reviewGroups(problems, 'all').map((g) => g.title)).toEqual([
+      expect(reviewGroups(problems).map((g) => g.title)).toEqual([
         'Hard',
         'Soft',
       ]);
@@ -170,7 +168,7 @@ describe('reviewGroups — a missing row', () => {
       problem('p3', 'Die Hard', 'missing'),
     ];
 
-    expect(shape(reviewGroups(problems, 'all'))).toEqual([
+    expect(shape(reviewGroups(problems))).toEqual([
       { title: 'Die Hard', ids: ['p1', 'p3'], kinds: ['no-video', 'missing'] },
       { title: 'Heat', ids: ['p2'], kinds: ['no-row'] },
     ]);
@@ -182,7 +180,7 @@ describe('reviewGroups — a missing row', () => {
       problem('h', 'Heat', 'no-folder'),
     ];
 
-    expect(shape(reviewGroups(problems, 'all'))).toEqual([
+    expect(shape(reviewGroups(problems))).toEqual([
       { title: 'Heat', ids: ['h'], kinds: ['no-folder'] },
       { title: 'Die Hard', ids: ['s'], kinds: ['missing'] },
     ]);
@@ -206,7 +204,7 @@ describe('reviewGroups — an off-layout row', () => {
       problem('h', 'Heat', 'off-layout'),
     ];
 
-    expect(shape(reviewGroups(problems, 'all'))).toEqual([
+    expect(shape(reviewGroups(problems))).toEqual([
       { title: 'Heat', ids: ['h'], kinds: ['off-layout'] },
       { title: 'Die Hard', ids: ['s'], kinds: ['missing'] },
       { title: 'Amélie', ids: ['d'], kinds: ['differs'] },
@@ -225,42 +223,9 @@ describe('reviewGroups — an off-layout row', () => {
   });
 });
 
-describe('reviewGroups — the filter', () => {
-  const problems = [
-    problem('p1', 'The Night Ferry', 'failed'),
-    problem('p2', 'Heat', 'no-row'),
-    problem('p3', 'The Night Ferry', 'no-row'),
-    problem('p4', 'Amélie', 'differs'),
-    problem('p5', 'The Night Ferry', 'no-row'),
-  ];
-
-  it('lets every Problem through under all', () => {
-    expect(
-      reviewGroups(problems, 'all').flatMap((g) => g.problems.map((p) => p.id))
-    ).toEqual(['p1', 'p3', 'p5', 'p2', 'p4']);
-  });
-
-  it('keeps only the chosen kind, and groups what is left', () => {
-    expect(shape(reviewGroups(problems, 'no-row'))).toEqual([
-      { title: 'Heat', ids: ['p2'], kinds: ['no-row'] },
-      { title: 'The Night Ferry', ids: ['p3', 'p5'], kinds: ['no-row'] },
-    ]);
-  });
-
-  it('draws a title holding none of the chosen kind not at all', () => {
-    expect(reviewGroups(problems, 'differs').map((g) => g.title)).toEqual([
-      'Amélie',
-    ]);
-  });
-
-  it('draws nothing for a kind no Problem holds', () => {
-    expect(reviewGroups(problems, 'ambiguous')).toEqual([]);
-  });
-});
-
 // 42 — Review at scale refactor (issue #366): the Kind filter graduated to
-// `utils/kindFilter`; the Import review keeps its own words and order.
-describe('the Import review’s Kind filter — its words and order', () => {
+// `utils/kindFilter`; the review keeps its own words and order.
+describe('the review’s Kind filter — its words and order', () => {
   it('words each kind as the prototype does, in the glossary’s order', () => {
     const problems = [...PROBLEM_KINDS].reverse().map((kind) => ({ kind }));
 

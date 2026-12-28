@@ -10,7 +10,7 @@ import type {
 /**
  * 15 — Settings hub, Phase 1: "the tracer bullet" (issue #143).
  *
- * The **Codec report**'s pure view, on the `importView` precedent: the raw
+ * The **Codec report**'s pure view, on the `reviewView` precedent: the raw
  * report the wire carries in — `{ codec, kind, support }` per row — and what
  * the screen draws out. The **Format catalogue** lives here and nowhere else:
  * decoder name → the prototype's display name → its **Container chips**,

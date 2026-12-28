@@ -1,5 +1,5 @@
 // 42 — Review at scale refactor (issue #366), Group 4: the **Kind filter**
-// both reviews draw, graduated from `importView` and `enrichmentView` when the
+// both reviews draw, graduated from `reviewView` and `enrichmentView` when the
 // second review wrote it again. Each feature keeps its own words and order.
 
 import { describe, expect, it } from 'vitest';

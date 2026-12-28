@@ -21,18 +21,15 @@ const SOFT_KINDS: ReadonlySet<ProblemKind> = new Set([
 ]);
 
 /**
- * The **Review groups**: the Problems the Kind filter lets through — every one
- * under `'all'`, else that kind's alone — grouped by `title` exactly as
- * spelled. Groups holding a hard kind first, at their first row's place in the
- * run; groups of soft kinds only after them, in the same order.
+ * The **Review groups**: the Problems grouped by `title` exactly as spelled.
+ * Groups holding a hard kind first, at their first row's place in the run;
+ * groups of soft kinds only after them, in the same order.
  */
 export function reviewGroups<P extends ImportProblem>(
-  problems: readonly P[],
-  filter: ProblemKind | 'all'
+  problems: readonly P[]
 ): ReviewGroup<P>[] {
   const byTitle = new Map<string, P[]>();
   for (const problem of problems) {
-    if (filter !== 'all' && problem.kind !== filter) continue;
     const rows = byTitle.get(problem.title);
     if (rows) rows.push(problem);
     else byTitle.set(problem.title, [problem]);

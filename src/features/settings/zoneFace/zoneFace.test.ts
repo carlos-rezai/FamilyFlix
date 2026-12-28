@@ -5,7 +5,7 @@ import { zoneFace } from './zoneFace';
 /**
  * 16 — Playback component upload, the refactor round (issue #157).
  *
- * The **Component drop zone**'s three faces as a table, on `importView`'s
+ * The **Component drop zone**'s three faces as a table, on `reviewView`'s
  * precedent: an **Upload state** in, the copy and the one danger flag out.
  *
  * Copy is the zone's verbatim, because the zone's own leaves read it off the

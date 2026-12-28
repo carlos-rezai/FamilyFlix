@@ -15,7 +15,7 @@ import {
  * 47 — Manage library, Phase 1: "the list, read-only" (issue #407).
  *
  * `titleFolderView`, pure: a **Library title** → its **Title folder** row's
- * words, every sentence spelled once — `importView`'s and `enrichmentView`'s
+ * words, every sentence spelled once — `reviewView`'s and `enrichmentView`'s
  * precedent:
  *
  * - `year` — the film's year, a show's **Year range** as the series page

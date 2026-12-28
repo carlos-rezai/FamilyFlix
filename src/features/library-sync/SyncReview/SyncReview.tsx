@@ -1,10 +1,6 @@
 import { useState } from 'react';
 
 import { Accordion, PillTabs } from '@/components';
-import {
-  PROBLEM_KIND_LABELS,
-  reviewGroups,
-} from '@/features/import-backup/importView/importView';
 import { ProblemRow } from '../ProblemRow/ProblemRow';
 import { DOT_TONE } from '../ProblemRow/ProblemRow.styles';
 import { StatTile } from '../StatTile/StatTile';
@@ -18,6 +14,7 @@ import {
 } from '@/types';
 import { kindFilter, spellCount } from '@/utils';
 import { NoteAction } from '../SyncRun/SyncRun.styles';
+import { PROBLEM_KIND_LABELS, reviewGroups } from '../reviewView/reviewView';
 import { doneView, offersKey } from '../syncView/syncView';
 import { useSyncReview } from '../useSyncReview/useSyncReview';
 import {
@@ -271,7 +268,7 @@ export function SyncReview({
                   </SectionHead>
                   <SectionHint>{hint}</SectionHint>
                   <List>
-                    {reviewGroups(held, 'all').map((group) => {
+                    {reviewGroups(held).map((group) => {
                       if (group.problems.length === 1) {
                         return row(group.problems[0]);
                       }
