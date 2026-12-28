@@ -80,6 +80,12 @@ export {
   movieFormPath,
   opensSeriesResolve,
 } from './movieFormPath/movieFormPath';
+export {
+  parseSyncState,
+  syncPath,
+  syncState,
+  type SyncOpening,
+} from './syncPath/syncPath';
 export { accentScale, type AccentScale } from './accentScale/accentScale';
 export { imageUrl } from './imageUrl/imageUrl';
 export { kindFilter, type KindFilter } from './kindFilter/kindFilter';

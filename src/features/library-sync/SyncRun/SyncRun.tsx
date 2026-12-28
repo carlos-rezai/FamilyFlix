@@ -5,6 +5,7 @@ import { PageHeader } from '@/components';
 import { Button, CheckIcon, ProgressBar } from '@/primitives';
 import { useGoBack } from '@/hooks/useGoBack/useGoBack';
 import type { CurrentSync, StartSync } from '@/types';
+import { parseSyncState } from '@/utils';
 import { isLiveSync } from '@/utils/isLiveSync/isLiveSync';
 import { useRefusable } from '../useRefusable/useRefusable';
 import { useNow } from '../useNow/useNow';
@@ -66,11 +67,11 @@ export function SyncRun() {
   const { state } = useLocation();
   const stepBack = useGoBack(SETTINGS_PATH);
 
-  const opened = state as { fromSettings?: boolean; review?: boolean } | null;
+  const { fromSettings, review } = parseSyncState(state);
 
   /** One step back when Settings opened this, so its own Back stays whole. */
   const goSettings = () => {
-    if (opened?.fromSettings === true) {
+    if (fromSettings) {
       stepBack();
       return;
     }
@@ -78,7 +79,7 @@ export function SyncRun() {
   };
 
   const overCancelled =
-    opened?.review === true && current?.phase === 'cancelled' && last !== null;
+    review && current?.phase === 'cancelled' && last !== null;
   const run = overCancelled ? last : (current ?? last);
   if (run === null) {
     return loading ? null : <Navigate to={SETTINGS_PATH} replace />;

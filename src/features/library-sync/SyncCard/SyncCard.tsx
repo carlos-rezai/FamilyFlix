@@ -5,6 +5,7 @@ import { useSync } from '@/App/useSync/useSync';
 import { useEnrichmentSummary } from '@/hooks/useEnrichmentSummary/useEnrichmentSummary';
 import { Button, ProgressBar } from '@/primitives';
 import type { LibraryFolderView } from '@/types';
+import { syncPath, syncState } from '@/utils';
 import { isLiveSync } from '@/utils/isLiveSync/isLiveSync';
 import { SyncStatus } from '../SyncStatus/SyncStatus';
 import { cardHint, cardProgress } from '../syncView/syncView';
@@ -53,7 +54,8 @@ export function SyncCard({ folders }: SyncCardProps) {
     live !== null || folders === null ? null : cardHint(folders, summary);
   const refusal = starting.refusal ?? cancelling.refusal;
 
-  const view = () => navigate('/sync', { state: { fromSettings: true } });
+  const view = () =>
+    navigate(syncPath(), { state: syncState({ fromSettings: true }) });
   const sync = async () => {
     await start({ source: 'folders' });
     view();

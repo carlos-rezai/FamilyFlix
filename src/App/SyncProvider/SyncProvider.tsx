@@ -18,6 +18,7 @@ import {
 import { useSnackbar } from '@/App/useSnackbar/useSnackbar';
 import { SyncContext, type SyncState } from '@/App/useSync/useSync';
 import type { CurrentSync, StartSync } from '@/types';
+import { syncPath, syncState } from '@/utils';
 import { isLiveSync } from '@/utils/isLiveSync/isLiveSync';
 import {
   attentionLabel,
@@ -26,9 +27,6 @@ import {
 
 /** How often the **Current sync** is read while it is live. */
 const POLL_INTERVAL_MS = 500;
-
-/** The run's own screen, where its end is seen and needs no notice. */
-const SYNC_PATH = '/sync';
 
 /** The hub the run's screen steps back onto when it was opened from there. */
 const SETTINGS_PATH = '/settings';
@@ -73,7 +71,7 @@ export function SyncProvider({ children }: SyncProviderProps) {
 
   useLayoutEffect(() => {
     at.current = pathname;
-    if (pathname === SYNC_PATH && notice.current !== null) {
+    if (pathname === syncPath() && notice.current !== null) {
       dismiss(notice.current);
       notice.current = null;
     }
@@ -100,7 +98,8 @@ export function SyncProvider({ children }: SyncProviderProps) {
   const finish = useCallback(
     (run: CurrentSync) => {
       setLast(run);
-      if (at.current === SYNC_PATH || announced.current === run.id) return;
+      // On the run's own screen its end is seen, and needs no notice.
+      if (at.current === syncPath() || announced.current === run.id) return;
       announced.current = run.id;
       notice.current = notify({
         variant: run.raised > 0 ? 'info' : 'success',
@@ -108,8 +107,8 @@ export function SyncProvider({ children }: SyncProviderProps) {
         action: {
           label: 'View',
           onClick: () =>
-            navigate(SYNC_PATH, {
-              state: { fromSettings: at.current === SETTINGS_PATH },
+            navigate(syncPath(), {
+              state: syncState({ fromSettings: at.current === SETTINGS_PATH }),
             }),
         },
       });

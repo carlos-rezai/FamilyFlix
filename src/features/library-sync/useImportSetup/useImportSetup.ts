@@ -5,6 +5,7 @@ import { folderBridge } from '@/api/folderBridge/folderBridge';
 import { useSync } from '@/App/useSync/useSync';
 import { useDelayedBusy } from '@/hooks/useDelayedBusy/useDelayedBusy';
 import type { BusyPhase } from '@/types';
+import { syncPath, syncState } from '@/utils';
 import { fetchLibraryFolders } from '../api/api';
 
 export interface ImportSetupState {
@@ -77,7 +78,10 @@ export function useImportSetup(): ImportSetupState {
     }
     if (here.current) {
       // In setup's place, so Back from the run steps past it to Settings.
-      navigate('/sync', { replace: true, state: { fromSettings: true } });
+      navigate(syncPath(), {
+        replace: true,
+        state: syncState({ fromSettings: true }),
+      });
     }
   };
 

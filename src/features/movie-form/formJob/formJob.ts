@@ -1,4 +1,4 @@
-import { moviePath, seriesPath } from '@/utils';
+import { moviePath, seriesPath, syncPath } from '@/utils';
 
 /** The movie being amended: the **Edit job**, `/edit?movie=<id>`. */
 const MOVIE_PARAM = 'movie';
@@ -34,7 +34,7 @@ const NO_JOB_LANDING = '/settings';
  * because _Resolve_ is a link from that review and nothing else opens this
  * URL. Only the deep link, which has no such entry behind it, arrives here.
  */
-const REVIEW_LANDING = '/sync';
+const REVIEW_LANDING = syncPath();
 
 /**
  * Which of its four jobs the **Movie form** is doing, read off the URL alone;

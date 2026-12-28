@@ -2,6 +2,7 @@ import { useNavigate } from 'react-router-dom';
 
 import { useSync } from '@/App/useSync/useSync';
 import type { LibraryFolderView } from '@/types';
+import { syncPath, syncState } from '@/utils';
 import { isLiveSync } from '@/utils/isLiveSync/isLiveSync';
 import { attentionLabel } from '@/utils/syncHeadline/syncHeadline';
 import { statusLine } from '../syncView/syncView';
@@ -42,9 +43,9 @@ export function SyncStatus({ folders }: SyncStatusProps) {
               <Attention
                 type="button"
                 onClick={() =>
-                  navigate('/sync', {
+                  navigate(syncPath(), {
                     // The review itself, though a cancelled run stands.
-                    state: { fromSettings: true, review: true },
+                    state: syncState({ fromSettings: true, review: true }),
                   })
                 }
               >
