@@ -56,7 +56,7 @@ function lastSyncAt(dbPath: string): CurrentSync | null {
       scan: unused,
       start: unused,
       cancel: unused,
-      current: () => null,
+      running: () => false,
       dismiss: unused,
       takeOutMissing: unused,
       apply: unused,

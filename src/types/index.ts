@@ -130,13 +130,11 @@ export type {
   SeasonPosterSlot,
 } from './form';
 export type {
-  ImportPhase,
   LogKind,
   LogLine,
   ProblemKind,
   ImportProblem,
   CandidateFolder,
-  ImportRun,
   ImportProblemDetail,
   SheetField,
   SheetDifference,

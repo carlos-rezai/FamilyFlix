@@ -17,7 +17,7 @@
 // runtime derivation reads on a machine with no FFmpeg — and nothing a player
 // could show.
 //
-// The tracer bullet gave the importer `start` and `current`; issue #126 adds
+// The tracer bullet gave the importer its `start`; issue #126 adds
 // `cancel` — abort the in-flight copy, roll that one folder back, keep every
 // movie already added, discard the run — and the **Already in library** skip:
 // the library's titles are loaded once at start, and a row whose **Title key**

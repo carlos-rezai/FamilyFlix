@@ -41,12 +41,6 @@ export interface SheetDifference {
  */
 export type SheetChoices = Partial<Record<SheetField, 'mine' | 'sheet'>>;
 
-/**
- * Where a run is: walking the Library folders, copying matches in, or waiting
- * on review.
- */
-export type ImportPhase = 'scanning' | 'importing' | 'review';
-
 /** How a line of the **Activity log** is drawn. */
 export type LogKind =
   | 'info'
@@ -132,30 +126,7 @@ export interface ImportProblem {
 }
 
 /**
- * The **Current run**'s snapshot, which only the server reads: a **Library
- * sync** keeps its own of what the run tells it. `problems` is always present,
- * empty until its phase.
- */
-export interface ImportRun {
-  id: string;
-  phase: ImportPhase;
-  /** An ISO stamp, as every date in the app is. */
-  startedAt: string;
-  /** Folders the walk has gone through so far: every **Source folder** and every shelf above it. */
-  found: number;
-  /** Matches to import, known once the walk completes. */
-  total: number;
-  /** Matches imported so far. */
-  done: number;
-  /** Rows matched confidently. */
-  matched: number;
-  /** The folder or file being worked on, for the running step's own line. */
-  currentItem: string;
-  problems: ImportProblem[];
-}
-
-/**
- * What Resolve prefills the **Movie form** from: the Problem as the snapshot
+ * What Resolve prefills the **Movie form** from: the Problem as the run
  * lists it — an `ambiguous` one's **Candidate folders** among it — and what
  * the run knew when it filed it.
  */

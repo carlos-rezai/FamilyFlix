@@ -164,7 +164,7 @@ export interface SyncDeps {
     | 'scan'
     | 'start'
     | 'cancel'
-    | 'current'
+    | 'running'
     | 'dismiss'
     | 'takeOutMissing'
     | 'apply'
@@ -292,8 +292,7 @@ export function createSync({ storage, importer, enrichment }: SyncDeps): Sync {
     if (current !== null && isLiveSync(current)) {
       return current.source === 'sheet' ? 'import' : 'sync';
     }
-    const walking = importer.current()?.phase;
-    return walking === 'scanning' || walking === 'importing' ? 'import' : null;
+    return importer.running() ? 'import' : null;
   };
 
   /** The **Last sync** for a press, which no live run takes. */
