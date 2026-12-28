@@ -607,7 +607,7 @@
           this.setState(s=>({libraryFolders:s.libraryFolders.filter(x=>x.id!==id),folderRemoveRefusal:null})); }
         setImpMode(m){ this.setState({impMode:m}); }
         // A New folder: a listed Library folder no run has walked to review. Unreachable wins, whatever the mark.
-        folderLine(f){ return !f.reachable?'Can\u2019t be reached right now':f.scannedAt!==null?f.titleCount+' titles':f.titleCount===0?'Not scanned yet':f.titleCount+' titles \u00b7 not scanned yet'; }
+        folderLine(f){ return !f.reachable?'Can\u2019t be reached right now':f.scannedAt!==null?f.titleCount+' titles':f.titleCount===0?'Not synced yet':f.titleCount+' titles \u00b7 not synced yet'; }
         uploadCodec(){ this.setState(s=>{ const id=Math.max(0,...s.codecs.map(c=>c.id))+1; const packs=[{name:'DTS Audio',exts:['.mkv','.dts'],size:'2.3 MB'},{name:'ProRes',exts:['.mov'],size:'9.4 MB'},{name:'FLAC Audio',exts:['.mkv','.flac'],size:'0.8 MB'},{name:'Theora',exts:['.ogv'],size:'1.6 MB'}]; const p=packs[s.codecs.filter(c=>c.kind==='installed').length % packs.length]; return {codecs:[...s.codecs,{id,name:p.name,exts:p.exts,kind:'installed',size:p.size}],codecJustAdded:id}; }); }
         removeCodec(id){ this.setState(s=>({codecs:s.codecs.filter(c=>c.id!==id),codecJustAdded:s.codecJustAdded===id?null:s.codecJustAdded})); }
         setSubLang(v){ this.setState({settingsSubLang:v,openDrop:null}); }

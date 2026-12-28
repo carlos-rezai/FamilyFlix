@@ -941,7 +941,7 @@
             group.push({
               id:'f:' + f.id, kind:'folder', level:1, open, expandable:true, fi,
               name: f.managed ? f.label : f.path, mono: !f.managed, sub: f.managed ? f.path : '',
-              meta: f.fresh ? 'Not scanned yet' : filtering ? list.length + ' of ' + this.plural(total, 'title') : this.plural(total, 'title'),
+              meta: f.fresh ? 'Not synced yet' : filtering ? list.length + ' of ' + this.plural(total, 'title') : this.plural(total, 'title'),
               warn: f.unreachable ? 'Can’t be reached right now' : '',
               warnTone: 'danger',
               checkable: selecting && pickable.length > 0, checkState: fstate, checkLabel: 'Pick all ' + pickable.length + ' titles in ' + f.path,
