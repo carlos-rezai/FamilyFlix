@@ -41,10 +41,10 @@ import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrar
 import { LIBRARY_FIXTURE } from '../../test-support/libraryFixture/libraryFixture';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
 import { SERIES_FIXTURE } from '../../test-support/seriesFixture/seriesFixture';
+import { runToEnd } from '../../test-support/runToEnd/runToEnd';
 import {
   SHEET_COLUMNS,
   type Episode,
-  type ImportRun,
   type Movie,
   type Series,
   type SheetColumn,
@@ -187,28 +187,12 @@ function sandbox(): Sandbox {
   };
 }
 
-/** The snapshot once the run has reached review, or a failure if it never does. */
-async function untilReview(importer: Importer): Promise<ImportRun> {
-  const deadline = Date.now() + 10_000;
-  for (;;) {
-    const run = importer.current();
-    if (run !== null && run.phase === 'review') {
-      return run;
-    }
-    if (Date.now() > deadline) {
-      throw new Error(`the run never reached review: ${JSON.stringify(run)}`);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-}
-
 /** A Folder scan of a sandbox whose `Meta/` holds {@link SHEET}. */
 async function scannedWithSheet(): Promise<LibraryStorage> {
   const box = sandbox();
   mkdirSync(join(box.root, 'Meta'));
   writeFileSync(join(box.root, 'Meta', 'familyflix-library.csv'), SHEET);
-  await box.importer.scan([box.folder]);
-  await untilReview(box.importer);
+  await runToEnd(box.importer, [box.folder]);
   return box.storage;
 }
 
@@ -217,8 +201,7 @@ async function importedFromSheet(): Promise<LibraryStorage> {
   const box = sandbox();
   const sheetPath = join(box.dir, 'library.csv');
   writeFileSync(sheetPath, SHEET);
-  await box.importer.start(sheetPath);
-  await untilReview(box.importer);
+  await runToEnd(box.importer, sheetPath);
   return box.storage;
 }
 

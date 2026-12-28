@@ -36,10 +36,10 @@ import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrar
 import { LIBRARY_FIXTURE } from '../../test-support/libraryFixture/libraryFixture';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
 import { SERIES_FIXTURE } from '../../test-support/seriesFixture/seriesFixture';
+import { runToEnd, type EndedRun } from '../../test-support/runToEnd/runToEnd';
 import {
   SHEET_COLUMNS,
   type Episode,
-  type ImportRun,
   type Movie,
   type Series,
   type SheetColumn,
@@ -207,27 +207,11 @@ function sandbox(): Sandbox {
   return { storage, importer, dir };
 }
 
-/** The snapshot once the run has reached review, or a failure if it never does. */
-async function untilReview(importer: Importer): Promise<ImportRun> {
-  const deadline = Date.now() + 10_000;
-  for (;;) {
-    const run = importer.current();
-    if (run !== null && run.phase === 'review') {
-      return run;
-    }
-    if (Date.now() > deadline) {
-      throw new Error(`the run never reached review: ${JSON.stringify(run)}`);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-}
-
 /** One _Import from spreadsheet_ of `text`, run to review and closed. */
-async function importSheet(box: Sandbox, text: string): Promise<ImportRun> {
+async function importSheet(box: Sandbox, text: string): Promise<EndedRun> {
   const path = join(box.dir, `library-${Date.now()}-${Math.random()}.csv`);
   writeFileSync(path, text);
-  await box.importer.start(path);
-  const run = await untilReview(box.importer);
+  const run = await runToEnd(box.importer, path);
   await box.importer.cancel();
   return run;
 }
@@ -277,7 +261,7 @@ async function rerun(
   box: Sandbox,
   harbor: 'Yes' | 'No',
   prepare: (storage: LibraryStorage) => void = () => undefined
-): Promise<ImportRun> {
+): Promise<EndedRun> {
   await importSheet(box, FIRST);
   box.storage.setFavorite(movieTitled(box.storage, 'Die Hard').id, true);
   prepare(box.storage);

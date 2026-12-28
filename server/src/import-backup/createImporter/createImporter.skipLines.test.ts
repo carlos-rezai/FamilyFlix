@@ -29,7 +29,7 @@ import { freshStorage } from '../../test-support/freshStorage/freshStorage';
 import { idleFrameFill } from '../../test-support/idleFrameFill/idleFrameFill';
 import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrarySheet';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
-import type { ImportRun } from '@/types';
+import { runToEnd, type EndedRun } from '../../test-support/runToEnd/runToEnd';
 
 const RONIN = 'Ronin (1998)';
 const POSTER_CELL = '../secret.txt';
@@ -109,31 +109,14 @@ function filesUnder(dir: string): string[] {
   return found.sort();
 }
 
-/** The snapshot once the run has reached review, or a failure if it never does. */
-async function untilReview(importer: Importer): Promise<ImportRun> {
-  const deadline = Date.now() + 10_000;
-  for (;;) {
-    const run = importer.current();
-    if (run !== null && run.phase === 'review') {
-      return run;
-    }
-    if (Date.now() > deadline) {
-      throw new Error(`the run never reached review: ${JSON.stringify(run)}`);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-}
-
 /** One whole Folder scan of the sandbox's Library folder, linking. */
-async function scanOnce(box: Sandbox): Promise<ImportRun> {
-  await box.importer.scan([box.folder]);
-  return untilReview(box.importer);
+async function scanOnce(box: Sandbox): Promise<EndedRun> {
+  return runToEnd(box.importer, [box.folder]);
 }
 
 /** One whole _Import from spreadsheet_ of the folder's own sheet, linking. */
-async function importSheet(box: Sandbox): Promise<ImportRun> {
-  await box.importer.start(box.sheet);
-  return untilReview(box.importer);
+async function importSheet(box: Sandbox): Promise<EndedRun> {
+  return runToEnd(box.importer, box.sheet);
 }
 
 describe.each([

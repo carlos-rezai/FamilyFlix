@@ -36,7 +36,8 @@ import {
   track,
 } from '../../test-support/freshStorage/freshStorage';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
-import type { ImportProblem, ImportRun } from '@/types';
+import { runToEnd } from '../../test-support/runToEnd/runToEnd';
+import type { ImportProblem } from '@/types';
 
 // Registered after the helpers' own hooks, so it runs first: Windows will not
 // remove a sandbox holding an open database file.
@@ -90,27 +91,11 @@ function sandbox(): Sandbox {
   return { storage, importer, video, sheets, media };
 }
 
-/** The snapshot once the run has reached review, or a failure if it never does. */
-async function untilReview(importer: Importer): Promise<ImportRun> {
-  const deadline = Date.now() + 10_000;
-  for (;;) {
-    const run = importer.current();
-    if (run !== null && run.phase === 'review') {
-      return run;
-    }
-    if (Date.now() > deadline) {
-      throw new Error(`the run never reached review: ${JSON.stringify(run)}`);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-}
-
 /** Heat's `no-folder` Problem, once the run over the sheet reached review. */
 async function noFolder(box: Sandbox): Promise<ImportProblem> {
   const sheet = join(box.sheets, 'my-library.csv');
   put(sheet, SHEET);
-  await box.importer.start(sheet);
-  const run = await untilReview(box.importer);
+  const run = await runToEnd(box.importer, sheet);
   const problem = run.problems.find((each) => each.kind === 'no-folder');
   if (problem === undefined) {
     throw new Error(`no no-folder Problem: ${JSON.stringify(run.problems)}`);

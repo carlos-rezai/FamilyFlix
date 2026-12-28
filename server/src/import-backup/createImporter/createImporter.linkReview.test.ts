@@ -56,13 +56,8 @@ import { seriesFixture } from '../../test-support/seriesFixture/seriesFixture';
 import { idleFrameFill } from '../../test-support/idleFrameFill/idleFrameFill';
 import { idleLayoutFill } from '../../test-support/idleLayoutFill/idleLayoutFill';
 import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrarySheet';
-import type {
-  Episode,
-  ImportProblem,
-  ImportRun,
-  Movie,
-  ProblemKind,
-} from '@/types';
+import { runToEnd } from '../../test-support/runToEnd/runToEnd';
+import type { Episode, ImportProblem, Movie, ProblemKind } from '@/types';
 
 afterEach(closeTracked);
 
@@ -116,27 +111,12 @@ function sandbox(kind: 'films' | 'shows'): Sandbox {
   };
 }
 
-async function untilReview(importer: Importer): Promise<ImportRun> {
-  const deadline = Date.now() + 10_000;
-  for (;;) {
-    const run = importer.current();
-    if (run !== null && run.phase === 'review') {
-      return run;
-    }
-    if (Date.now() > deadline) {
-      throw new Error(`the run never reached review: ${JSON.stringify(run)}`);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-}
-
 /** The sheet run, left in review, and the one Problem of a kind. */
 async function inReview(
   box: Sandbox,
   kind: ProblemKind
 ): Promise<ImportProblem> {
-  await box.importer.start(box.sheet);
-  const run = await untilReview(box.importer);
+  const run = await runToEnd(box.importer, box.sheet);
   const problem = run.problems.find((each) => each.kind === kind);
   if (problem === undefined) {
     throw new Error(`no ${kind} Problem: ${JSON.stringify(run.problems)}`);
@@ -409,8 +389,7 @@ async function unplacedNewShow() {
     'Tidewater (2018)/Season 01/Tidewater.S01E01.Low.Water.mp4',
     `${NEW_SHOW}/Bonus One.en.srt`
   );
-  await box.importer.start(box.sheet);
-  const problem = (await untilReview(box.importer)).problems.find(
+  const problem = (await runToEnd(box.importer, box.sheet)).problems.find(
     (each) => each.kind === 'unplaced' && each.seriesId === undefined
   );
   if (problem === undefined) {

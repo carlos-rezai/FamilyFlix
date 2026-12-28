@@ -30,7 +30,7 @@ import {
   track,
 } from '../../test-support/freshStorage/freshStorage';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
-import type { ImportRun } from '@/types';
+import { runToEnd } from '../../test-support/runToEnd/runToEnd';
 
 // Registered after the helpers' own hooks, so it runs first: Windows will not
 // remove a sandbox holding an open database file.
@@ -80,28 +80,12 @@ function sandbox(): Sandbox {
   return { storage, importer, library, dir };
 }
 
-/** The snapshot once the run has reached review, or a failure if it never does. */
-async function untilReview(importer: Importer): Promise<ImportRun> {
-  const deadline = Date.now() + 10_000;
-  for (;;) {
-    const run = importer.current();
-    if (run !== null && run.phase === 'review') {
-      return run;
-    }
-    if (Date.now() > deadline) {
-      throw new Error(`the run never reached review: ${JSON.stringify(run)}`);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-}
-
 /** Heat's poster, as stored once the run over `sheet` reached review. */
 async function posterAfter(
   box: Sandbox,
   sheet: string
 ): Promise<string | null> {
-  await box.importer.start(sheet);
-  await untilReview(box.importer);
+  await runToEnd(box.importer, sheet);
   const [heat] = box.storage.listMovies({ sort: 'a-z' });
   return heat?.posterPath ?? null;
 }

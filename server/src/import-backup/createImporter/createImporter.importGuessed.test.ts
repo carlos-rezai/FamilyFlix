@@ -31,8 +31,9 @@ import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
 import { idleFrameFill } from '../../test-support/idleFrameFill/idleFrameFill';
 import { idleLayoutFill } from '../../test-support/idleLayoutFill/idleLayoutFill';
 import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrarySheet';
+import { runToEnd, type EndedRun } from '../../test-support/runToEnd/runToEnd';
 import type { LibraryStorage } from '../../library';
-import type { ImportProblem, ImportRun, Movie } from '@/types';
+import type { ImportProblem, Movie } from '@/types';
 
 /** The folder the sheet forgot, a **Title folder**. */
 const IRONWOOD = 'Ironwood (2018)';
@@ -71,21 +72,7 @@ function sandbox(
   return { storage, importer, media, root, sheet, unnamed };
 }
 
-async function untilReview(importer: Importer): Promise<ImportRun> {
-  const deadline = Date.now() + 10_000;
-  for (;;) {
-    const run = importer.current();
-    if (run !== null && run.phase === 'review') {
-      return run;
-    }
-    if (Date.now() > deadline) {
-      throw new Error(`the run never reached review: ${JSON.stringify(run)}`);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-}
-
-function noRowOf(run: ImportRun): ImportProblem {
+function noRowOf(run: EndedRun): ImportProblem {
   const problem = run.problems.find((each) => each.kind === 'no-row');
   if (problem === undefined) {
     throw new Error(`no no-row Problem: ${JSON.stringify(run.problems)}`);
@@ -113,16 +100,14 @@ async function inReview(
 ) {
   const box = sandbox(name, seam);
   before?.(box);
-  await box.importer.start(box.sheet);
-  const run = await untilReview(box.importer);
+  const run = await runToEnd(box.importer, box.sheet);
   return { ...box, run, problem: noRowOf(run) };
 }
 
 /** What a Folder scan names the same folder, in a sandbox of its own. */
 async function scannedAs(name: string): Promise<Movie> {
   const box = sandbox(name);
-  await box.importer.scan(box.storage.libraryFolders());
-  await untilReview(box.importer);
+  await runToEnd(box.importer, box.storage.libraryFolders());
   const [movie] = unnamedMovies(box.storage);
   if (movie === undefined) {
     throw new Error(`the Folder scan imported nothing for ${name}`);
@@ -159,8 +144,7 @@ describe('createImporter — a no-row Problem’s guess', () => {
       'Title,Year,Genre\nDie Hard,1988,Action\nThe Lantern Keeper,2011,Drama\n',
       'utf8'
     );
-    await box.importer.start(box.sheet);
-    const run = await untilReview(box.importer);
+    const run = await runToEnd(box.importer, box.sheet);
 
     expect(run.problems.map((each) => each.kind)).toContain('no-folder');
     // Amélie's folder is unnamed by this sheet too: two no-row rows.

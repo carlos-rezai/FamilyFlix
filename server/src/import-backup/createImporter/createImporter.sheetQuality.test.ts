@@ -42,7 +42,8 @@ import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrar
 import { libraryFixture } from '../../test-support/libraryFixture/libraryFixture';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
 import { seriesFixture } from '../../test-support/seriesFixture/seriesFixture';
-import type { Episode, ImportRun, Movie } from '@/types';
+import { runToEnd } from '../../test-support/runToEnd/runToEnd';
+import type { Episode, Movie } from '@/types';
 
 // Registered after the helpers' own hooks, so it runs first: Windows will not
 // remove a sandbox holding an open database file.
@@ -182,24 +183,9 @@ function seriesSandbox(prober: Prober): Sandbox {
   return { storage, importer, folder: storage.addLibraryFolder(root), sheet };
 }
 
-async function untilReview(importer: Importer): Promise<ImportRun> {
-  const deadline = Date.now() + 10_000;
-  for (;;) {
-    const run = importer.current();
-    if (run !== null && run.phase === 'review') {
-      return run;
-    }
-    if (Date.now() > deadline) {
-      throw new Error(`the run never reached review: ${JSON.stringify(run)}`);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-}
-
 /** One sheet run, then the run let go. */
 async function sheetRun(box: Sandbox): Promise<void> {
-  await box.importer.start(box.sheet);
-  await untilReview(box.importer);
+  await runToEnd(box.importer, box.sheet);
   await box.importer.cancel();
 }
 

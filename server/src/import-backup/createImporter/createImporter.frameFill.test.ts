@@ -42,7 +42,8 @@ import { LIBRARY_FIXTURE } from '../../test-support/libraryFixture/libraryFixtur
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
 import { unfittedArt } from '../../test-support/unfittedArt/unfittedArt';
 import { SERIES_FIXTURE } from '../../test-support/seriesFixture/seriesFixture';
-import type { ImportRun, Series } from '@/types';
+import { runToEnd, type EndedRun } from '../../test-support/runToEnd/runToEnd';
+import type { Series } from '@/types';
 
 type Frame = Playback['frame'];
 
@@ -119,25 +120,9 @@ function sandbox(): Sandbox {
   return { storage, importer, folder, root, sheet, frame, held, asked };
 }
 
-/** The snapshot once the run has reached review, or a failure if it never does. */
-async function untilReview(importer: Importer): Promise<ImportRun> {
-  const deadline = Date.now() + 10_000;
-  for (;;) {
-    const run = importer.current();
-    if (run !== null && run.phase === 'review') {
-      return run;
-    }
-    if (Date.now() > deadline) {
-      throw new Error(`the run never reached review: ${JSON.stringify(run)}`);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-}
-
 /** One whole Folder scan of the sandbox's Library folder, linking. */
-async function scanOnce(box: Sandbox): Promise<ImportRun> {
-  await box.importer.scan([box.folder]);
-  return untilReview(box.importer);
+async function scanOnce(box: Sandbox): Promise<EndedRun> {
+  return runToEnd(box.importer, [box.folder]);
 }
 
 const allSeries = (storage: LibraryStorage): Series[] =>
@@ -188,10 +173,10 @@ describe('createImporter.scan: starts the Frame fill for each show', () => {
   it('reaches review without waiting for the fill, and the Frame stills land after', async () => {
     const box = sandbox();
 
-    const run = await scanOnce(box);
+    await scanOnce(box);
 
     // In review while the first take is still held behind the door.
-    expect(run.phase).toBe('review');
+    expect(box.importer.current()?.phase).toBe('review');
     await vi.waitFor(() => expect(box.frame).toHaveBeenCalledTimes(1));
     const harbor = seriesTitled(box.storage, 'Harbor & Vine');
     expect(stillSources(box.storage, harbor.id)).toEqual([
@@ -261,8 +246,7 @@ describe('createImporter.scan: starts the Frame fill for each show', () => {
 describe('createImporter.start: a sheet Import starts no Frame fill', () => {
   it('asks it for nothing over the sheet, though a Folder scan of the same shows does', async () => {
     const sheeted = sandbox();
-    await sheeted.importer.start(sheeted.sheet);
-    await untilReview(sheeted.importer);
+    await runToEnd(sheeted.importer, sheeted.sheet);
     expect(allSeries(sheeted.storage)).toHaveLength(2);
 
     const scanned = sandbox();

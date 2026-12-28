@@ -54,7 +54,8 @@ import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
 import { idleFrameFill } from '../../test-support/idleFrameFill/idleFrameFill';
 import { idleLayoutFill } from '../../test-support/idleLayoutFill/idleLayoutFill';
 import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrarySheet';
-import type { ImportProblem, ImportRun } from '@/types';
+import { runToEnd, type EndedRun } from '../../test-support/runToEnd/runToEnd';
+import type { ImportProblem } from '@/types';
 
 // Registered after the helpers' own hooks, so it runs first: Windows will not
 // remove a sandbox holding an open database file.
@@ -126,34 +127,19 @@ function secondFolder(box: Sandbox): StoredLibraryFolder {
   return box.storage.addLibraryFolder(root);
 }
 
-async function untilReview(importer: Importer): Promise<ImportRun> {
-  const deadline = Date.now() + 10_000;
-  for (;;) {
-    const run = importer.current();
-    if (run !== null && run.phase === 'review') {
-      return run;
-    }
-    if (Date.now() > deadline) {
-      throw new Error(`the run never reached review: ${JSON.stringify(run)}`);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-}
-
 /** One scan of `folders`, to review; the run is left there. */
 async function scanOnce(
   box: Sandbox,
   folders: StoredLibraryFolder[] = [box.films]
-): Promise<ImportRun> {
-  await box.importer.scan(folders);
-  return untilReview(box.importer);
+): Promise<EndedRun> {
+  return runToEnd(box.importer, folders);
 }
 
 /** The run's `missing` Problems, in its order. */
-const missingOf = (run: ImportRun): ImportProblem[] =>
+const missingOf = (run: EndedRun): ImportProblem[] =>
   run.problems.filter((problem) => problem.kind === 'missing');
 
-const missingTitles = (run: ImportRun): string[] =>
+const missingTitles = (run: EndedRun): string[] =>
   missingOf(run).map((problem) => problem.title);
 
 /** The held film of this title's id. */
@@ -266,12 +252,10 @@ describe('createImporter: the Missing check reads only the folders the run read'
 
   it('lists in a sheet run over the folders too', async () => {
     const box = sandbox();
-    await box.importer.start(box.sheet);
-    await untilReview(box.importer);
+    await runToEnd(box.importer, box.sheet);
     deleteVideo(box.films, DIE_HARD, DIE_HARD_FILE);
 
-    await box.importer.start(box.sheet);
-    const run = await untilReview(box.importer);
+    const run = await runToEnd(box.importer, box.sheet);
 
     expect(missingOf(run)).toEqual([
       expect.objectContaining({
@@ -397,7 +381,7 @@ const problemIds = (importer: Importer): string[] =>
 describe('createImporter: the Missing check over a folder left with its art', () => {
   // Issue #639's walk: Die Hard's video deleted leaves its Title folder
   // holding only Images/ and Subtitles/, a folder the walk turns away.
-  const kindsAndTitles = (run: ImportRun): string[] =>
+  const kindsAndTitles = (run: EndedRun): string[] =>
     run.problems.map((problem) => `${problem.kind} ${problem.title}`);
 
   it('lists a missing film once, under Missing, not again under Off layout', async () => {

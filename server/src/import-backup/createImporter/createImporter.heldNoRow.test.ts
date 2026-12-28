@@ -44,7 +44,7 @@ import { LIBRARY_FIXTURE } from '../../test-support/libraryFixture/libraryFixtur
 import { newMovie } from '../../test-support/newMovie/newMovie';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
 import { linkedRoot } from '../../test-support/linkedRoot/linkedRoot';
-import type { ImportRun } from '@/types';
+import { runToEnd, type EndedRun } from '../../test-support/runToEnd/runToEnd';
 
 // Registered after the helpers' own hooks, so it runs first: Windows will not
 // remove a sandbox holding an open database file.
@@ -136,30 +136,15 @@ function layOwnSheet(folder: StoredLibraryFolder, rows: string[]): string {
   return writeRows(join(folder.path, '_meta', 'familyflix-library.csv'), rows);
 }
 
-async function untilReview(importer: Importer): Promise<ImportRun> {
-  const deadline = Date.now() + 10_000;
-  for (;;) {
-    const run = importer.current();
-    if (run !== null && run.phase === 'review') {
-      return run;
-    }
-    if (Date.now() > deadline) {
-      throw new Error(`the run never reached review: ${JSON.stringify(run)}`);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-}
-
 /** One whole sheet run, then the run let go, so another may start. */
-async function upload(box: Sandbox, sheet: string): Promise<ImportRun> {
-  await box.importer.start(sheet);
-  const run = await untilReview(box.importer);
+async function upload(box: Sandbox, sheet: string): Promise<EndedRun> {
+  const run = await runToEnd(box.importer, sheet);
   await box.importer.cancel();
   return run;
 }
 
 /** Each Problem as its kind and title. */
-const problemsOf = (run: ImportRun): string[] =>
+const problemsOf = (run: EndedRun): string[] =>
   run.problems.map((problem) => `${problem.kind}: ${problem.title}`);
 
 const titlesOf = (storage: LibraryStorage): string[] =>
@@ -429,7 +414,7 @@ describe('createImporter.start: a show both sheets name, failing under its own',
    */
   async function uploadShow(
     failing: string[]
-  ): Promise<{ box: Sandbox; run: ImportRun; tried: string[] }> {
+  ): Promise<{ box: Sandbox; run: EndedRun; tried: string[] }> {
     const tried: string[] = [];
     const box = sandbox((media) => ({
       ...media,

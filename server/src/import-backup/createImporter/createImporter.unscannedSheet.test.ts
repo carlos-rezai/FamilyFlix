@@ -42,13 +42,14 @@ import { idleFrameFill } from '../../test-support/idleFrameFill/idleFrameFill';
 import { idleLayoutFill } from '../../test-support/idleLayoutFill/idleLayoutFill';
 import { LIBRARY_FIXTURE } from '../../test-support/libraryFixture/libraryFixture';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
+import { runToEnd, type EndedRun } from '../../test-support/runToEnd/runToEnd';
 import {
   createLibrarySheet,
   type LibrarySheet,
 } from '../createLibrarySheet/createLibrarySheet';
 import { sourceFoldersOf } from '../sourceFoldersOf/sourceFoldersOf';
 import { writeBackup } from '../writeBackup/writeBackup';
-import type { ImportProblem, ImportRun, Movie } from '@/types';
+import type { ImportProblem, Movie } from '@/types';
 
 // Registered after the helpers' own hooks, so it runs first: Windows will not
 // remove a sandbox holding an open database file.
@@ -113,21 +114,6 @@ function sandbox(): Sandbox {
   return { storage, importer, writer, mediaDomain, root, backups };
 }
 
-/** The snapshot once the run has reached review, or a failure if it never does. */
-async function untilReview(importer: Importer): Promise<ImportRun> {
-  const deadline = Date.now() + 10_000;
-  for (;;) {
-    const run = importer.current();
-    if (run !== null && run.phase === 'review') {
-      return run;
-    }
-    if (Date.now() > deadline) {
-      throw new Error(`the run never reached review: ${JSON.stringify(run)}`);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-}
-
 /** _Finish_: the run let go, and every sheet it held caught up. */
 async function finish(box: Sandbox): Promise<void> {
   await box.importer.cancel();
@@ -161,8 +147,7 @@ function heat(storage: LibraryStorage): Movie {
  * Library sheet caught up. Answers the Backup's sheet.
  */
 async function heatBackedUp(box: Sandbox): Promise<string> {
-  await box.importer.scan([box.storage.addLibraryFolder(box.root)]);
-  await untilReview(box.importer);
+  await runToEnd(box.importer, [box.storage.addLibraryFolder(box.root)]);
   await finish(box);
   const id = heat(box.storage).id;
   box.storage.updateMovie(id, { director: DIRECTOR });
@@ -196,13 +181,12 @@ async function heatBackedUp(box: Sandbox): Promise<string> {
 }
 
 /** The Backup's sheet uploaded over the library as it stands, run to review. */
-async function upload(box: Sandbox, sheet: string): Promise<ImportRun> {
-  await box.importer.start(sheet);
-  return untilReview(box.importer);
+async function upload(box: Sandbox, sheet: string): Promise<EndedRun> {
+  return runToEnd(box.importer, sheet);
 }
 
 /** The whole repro: backed up, Factory reset, the folder listed again, uploaded. */
-async function heatRepro(box: Sandbox): Promise<ImportRun> {
+async function heatRepro(box: Sandbox): Promise<EndedRun> {
   const sheet = await heatBackedUp(box);
   box.storage.reset();
   const folder: StoredLibraryFolder = box.storage.addLibraryFolder(box.root);
@@ -211,7 +195,7 @@ async function heatRepro(box: Sandbox): Promise<ImportRun> {
 }
 
 /** The run's `differs` Problems. */
-const differsOf = (run: ImportRun): ImportProblem[] =>
+const differsOf = (run: EndedRun): ImportProblem[] =>
   run.problems.filter((problem) => problem.kind === 'differs');
 
 /** Heat's row of the Library folder's own sheet, by column name. */

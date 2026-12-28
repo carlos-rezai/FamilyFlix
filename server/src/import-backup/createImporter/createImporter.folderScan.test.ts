@@ -49,7 +49,7 @@ import { idleFrameFill } from '../../test-support/idleFrameFill/idleFrameFill';
 import { idleLayoutFill } from '../../test-support/idleLayoutFill/idleLayoutFill';
 import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrarySheet';
 import { linkedRoot } from '../../test-support/linkedRoot/linkedRoot';
-import type { ImportRun } from '@/types';
+import { runToEnd, type EndedRun } from '../../test-support/runToEnd/runToEnd';
 
 // Registered after the helpers' own hooks, so it runs first: Windows will not
 // remove a sandbox holding an open database file.
@@ -107,28 +107,12 @@ function sandbox(): Sandbox {
   };
 }
 
-/** The snapshot once the run has reached review — or a failure if it never does. */
-async function untilReview(importer: Importer): Promise<ImportRun> {
-  const deadline = Date.now() + 10_000;
-  for (;;) {
-    const run = importer.current();
-    if (run !== null && run.phase === 'review') {
-      return run;
-    }
-    if (Date.now() > deadline) {
-      throw new Error(`the run never reached review: ${JSON.stringify(run)}`);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-}
-
 /** One whole scan, then the run let go, so another may start. */
 async function scanOnce(
   importer: Importer,
   folders: StoredLibraryFolder[]
-): Promise<ImportRun> {
-  await importer.scan(folders);
-  const run = await untilReview(importer);
+): Promise<EndedRun> {
+  const run = await runToEnd(importer, folders);
   await importer.cancel();
   return run;
 }
@@ -269,10 +253,10 @@ describe('createImporter.scan — a rescan', () => {
     await scanOnce(box.importer, [folders.films, folders.shows]);
     const before = counts(box.storage);
 
-    const run = await scanOnce(box.importer, [folders.films, folders.shows]);
+    await runToEnd(box.importer, [folders.films, folders.shows]);
 
     expect(counts(box.storage)).toEqual(before);
-    expect(run).toMatchObject({ total: 0, done: 0 });
+    expect(box.importer.current()).toMatchObject({ total: 0, done: 0 });
   });
 
   it('adds nothing even after a title’s name and year are edited', async () => {
@@ -291,10 +275,10 @@ describe('createImporter.scan — a rescan', () => {
       .run();
     const before = counts(box.storage);
 
-    const run = await scanOnce(box.importer, [folders.films, folders.shows]);
+    await runToEnd(box.importer, [folders.films, folders.shows]);
 
     expect(counts(box.storage)).toEqual(before);
-    expect(run).toMatchObject({ total: 0, done: 0 });
+    expect(box.importer.current()).toMatchObject({ total: 0, done: 0 });
     expect(Object.keys(rows(box.db, 'movies')).sort()).toEqual([
       'A Christmas Siege',
       'Amelie',
@@ -337,27 +321,26 @@ describe('createImporter.scan — a scan over a run in review', () => {
   it('lets the run go and scans a folder added since', async () => {
     const box = sandbox();
     const films = box.storage.addLibraryFolder(box.films);
-    const first = await box.importer.scan([films]);
-    await untilReview(box.importer);
+    await runToEnd(box.importer, [films]);
+    const first = box.importer.current();
     const shows = box.storage.addLibraryFolder(box.shows);
 
-    const second = await box.importer.scan([films, shows]);
+    await runToEnd(box.importer, [films, shows]);
 
-    expect(second.id).not.toBe(first.id);
-    await untilReview(box.importer);
+    expect(box.importer.current()?.id).not.toBe(first?.id);
     expect(counts(box.storage).series).toBeGreaterThan(0);
   });
 
   it('lets a sheet run in review go too', async () => {
     const box = sandbox();
     const films = box.storage.addLibraryFolder(box.films);
-    await box.importer.start(box.sheet);
-    await untilReview(box.importer);
+    await runToEnd(box.importer, box.sheet);
 
-    const scanned = await box.importer.scan([films]);
+    const first = box.importer.current();
 
-    expect(box.importer.current()?.id).toBe(scanned.id);
-    await untilReview(box.importer);
+    await runToEnd(box.importer, [films]);
+
+    expect(box.importer.current()?.id).not.toBe(first?.id);
   });
 });
 
@@ -410,9 +393,9 @@ describe('createImporter.scan — an unreachable folder', () => {
     const box = sandbox();
     const gone = box.storage.addLibraryFolder(box.gone);
 
-    const run = await scanOnce(box.importer, [gone]);
+    await runToEnd(box.importer, [gone]);
 
-    expect(run.phase).toBe('review');
+    expect(box.importer.current()?.phase).toBe('review');
     expect(counts(box.storage)).toEqual({ movies: 0, series: 0, episodes: 0 });
   });
 });

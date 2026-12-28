@@ -10,7 +10,7 @@
 
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { createImporter } from './createImporter';
 import { createMedia } from '../../media/createMedia/createMedia';
@@ -24,6 +24,7 @@ import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrar
 import { libraryFixture } from '../../test-support/libraryFixture/libraryFixture';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
 import { unfittedArt } from '../../test-support/unfittedArt/unfittedArt';
+import { runToEnd, type EndedRun } from '../../test-support/runToEnd/runToEnd';
 
 const EPISODE = 'Tidewater (2018)/Season 01/Tidewater.S01E01.mkv';
 
@@ -50,23 +51,16 @@ function sandbox() {
 
 type Box = ReturnType<typeof sandbox>;
 
-const STARTS: [string, (box: Box) => Promise<unknown>][] = [
-  ['a scan', ({ importer, folder }) => importer.scan([folder])],
-  ['a sheet', ({ importer, sheet }) => importer.start(sheet)],
+const RUNS: [string, (box: Box) => Promise<EndedRun>][] = [
+  ['a scan', ({ importer, folder }) => runToEnd(importer, [folder])],
+  ['a sheet', ({ importer, sheet }) => runToEnd(importer, sheet)],
 ];
 
-const untilReview = ({ importer }: Box) =>
-  vi.waitFor(() => expect(importer.current()?.phase).toBe('review'), {
-    timeout: 10_000,
-    interval: 10,
-  });
-
-describe.each(STARTS)('createImporter: %s', (_name, begin) => {
+describe.each(RUNS)('createImporter: %s', (_name, run) => {
   it('links every film it finds, and still copies its art and subtitles', async () => {
     const box = sandbox();
 
-    await begin(box);
-    await untilReview(box);
+    await run(box);
 
     const films = box.storage.listMovies({ sort: 'a-z' });
     expect(films.map((film) => [film.videoPath, film.videoFolderId])).toEqual([
@@ -89,8 +83,7 @@ describe.each(STARTS)('createImporter: %s', (_name, begin) => {
   it('keeps no video of its own', async () => {
     const box = sandbox();
 
-    await begin(box);
-    await untilReview(box);
+    await run(box);
 
     const kept = readdirSync(box.media, { recursive: true }).map(String);
     expect(kept.map((path) => extname(path))).not.toContain('.mp4');
@@ -100,13 +93,12 @@ describe.each(STARTS)('createImporter: %s', (_name, begin) => {
   it('answers a snapshot with no Import mode, hand-off or Activity log', async () => {
     const box = sandbox();
 
-    await begin(box);
-    await untilReview(box);
+    await run(box);
 
-    const run = box.importer.current();
-    expect(run).not.toHaveProperty('mode');
-    expect(run).not.toHaveProperty('enrich');
-    expect(run).not.toHaveProperty('log');
+    const snapshot = box.importer.current();
+    expect(snapshot).not.toHaveProperty('mode');
+    expect(snapshot).not.toHaveProperty('enrich');
+    expect(snapshot).not.toHaveProperty('log');
   });
 });
 
@@ -114,8 +106,7 @@ describe('createImporter: a scan’s episodes', () => {
   it('are linked where they lie', async () => {
     const box = sandbox();
 
-    await box.importer.scan([box.folder]);
-    await untilReview(box);
+    await runToEnd(box.importer, [box.folder]);
 
     const [show] = box.storage.getSeriesHome().series;
     expect(

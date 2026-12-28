@@ -41,7 +41,8 @@ import { seriesFixture } from '../../test-support/seriesFixture/seriesFixture';
 import { idleFrameFill } from '../../test-support/idleFrameFill/idleFrameFill';
 import { idleLayoutFill } from '../../test-support/idleLayoutFill/idleLayoutFill';
 import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrarySheet';
-import type { ImportProblem, ImportRun } from '@/types';
+import { runToEnd, type EndedRun } from '../../test-support/runToEnd/runToEnd';
+import type { ImportProblem } from '@/types';
 
 // Registered after the helpers' own hooks, so it runs first: Windows will not
 // remove a sandbox holding an open database file.
@@ -93,28 +94,13 @@ function sandbox(): Sandbox {
   return { storage, db, importer, sheet };
 }
 
-async function untilReview(importer: Importer): Promise<ImportRun> {
-  const deadline = Date.now() + 10_000;
-  for (;;) {
-    const run = importer.current();
-    if (run !== null && run.phase === 'review') {
-      return run;
-    }
-    if (Date.now() > deadline) {
-      throw new Error(`the run never reached review: ${JSON.stringify(run)}`);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-}
-
 /** A run started and left in review, for `apply` and `dismiss` to settle. */
 async function runToReview(importer: Importer, sheet: string) {
-  await importer.start(sheet);
-  return untilReview(importer);
+  return runToEnd(importer, sheet);
 }
 
 /** A whole run, let go once it reaches review. */
-async function runOnce(importer: Importer, sheet: string): Promise<ImportRun> {
+async function runOnce(importer: Importer, sheet: string): Promise<EndedRun> {
   const run = await runToReview(importer, sheet);
   await importer.cancel();
   return run;
@@ -131,7 +117,7 @@ const idOf = (
     }
   ).id;
 
-const differsOf = (run: ImportRun): ImportProblem[] =>
+const differsOf = (run: Pick<EndedRun, 'problems'>): ImportProblem[] =>
   run.problems.filter((problem) => problem.kind === 'differs');
 
 const REASON =
@@ -397,7 +383,9 @@ describe('createImporter.apply — Apply choices', () => {
     expect(box.storage.getMovie(box.id)).toMatchObject({
       director: 'Renny Harlin',
     });
-    expect(differsOf(box.importer.current() as ImportRun)).toHaveLength(1);
+    expect(
+      differsOf({ problems: box.importer.current()?.problems ?? [] })
+    ).toHaveLength(1);
     await box.importer.cancel();
   });
 
@@ -468,26 +456,26 @@ describe('createImporter — matched counts only new imports', () => {
   it('counts every title on the first run', async () => {
     const box = sandbox();
 
-    const run = await runOnce(box.importer, box.sheet);
+    await runToEnd(box.importer, box.sheet);
 
-    expect(run.matched).toBe(4);
+    expect(box.importer.current()?.matched).toBe(4);
   });
 
   it('counts none on a second run over the same sheet, films and shows alike', async () => {
     const box = sandbox();
     await runOnce(box.importer, box.sheet);
 
-    const run = await runOnce(box.importer, box.sheet);
+    await runToEnd(box.importer, box.sheet);
 
-    expect(run.matched).toBe(0);
+    expect(box.importer.current()?.matched).toBe(0);
   });
 
   it('counts none for a held title raised as a difference', async () => {
     const box = await filmDiffers();
 
-    const run = await runOnce(box.importer, box.sheet);
+    const run = await runToEnd(box.importer, box.sheet);
 
-    expect(run.matched).toBe(0);
+    expect(box.importer.current()?.matched).toBe(0);
     expect(differsOf(run)).toHaveLength(1);
   });
 });

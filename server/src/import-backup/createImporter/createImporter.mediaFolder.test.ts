@@ -16,7 +16,7 @@ import { existsSync, mkdirSync, statSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { createImporter, type Importer } from './createImporter';
+import { createImporter } from './createImporter';
 import {
   createSqliteStorage,
   type LibraryStorage,
@@ -37,7 +37,7 @@ import { seriesFixture } from '../../test-support/seriesFixture/seriesFixture';
 import { idleFrameFill } from '../../test-support/idleFrameFill/idleFrameFill';
 import { idleLayoutFill } from '../../test-support/idleLayoutFill/idleLayoutFill';
 import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrarySheet';
-import type { ImportRun } from '@/types';
+import { runToEnd } from '../../test-support/runToEnd/runToEnd';
 
 afterEach(closeTracked);
 
@@ -63,20 +63,6 @@ function sandbox() {
     frameFill: idleFrameFill(),
   });
   return { storage, importer, media, films, shows, sheet };
-}
-
-async function untilReview(importer: Importer): Promise<ImportRun> {
-  const deadline = Date.now() + 10_000;
-  for (;;) {
-    const run = importer.current();
-    if (run !== null && run.phase === 'review') {
-      return run;
-    }
-    if (Date.now() > deadline) {
-      throw new Error(`the run never reached review: ${JSON.stringify(run)}`);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
 }
 
 /** Each film's recorded folder beside the folder its video was copied into. */
@@ -108,8 +94,7 @@ describe('createImporter: every title it adds records its Media folder', () => {
       box.storage.addLibraryFolder(box.films),
     ];
 
-    await box.importer.scan(folders);
-    await untilReview(box.importer);
+    await runToEnd(box.importer, folders);
 
     const films = filmFolders(box.storage);
     expect(films.length).toBeGreaterThan(0);
@@ -124,8 +109,7 @@ describe('createImporter: every title it adds records its Media folder', () => {
       box.storage.addLibraryFolder(box.shows),
     ];
 
-    await box.importer.scan(folders);
-    await untilReview(box.importer);
+    await runToEnd(box.importer, folders);
 
     const shows = showFolders(box.storage);
     expect(shows.length).toBeGreaterThan(0);
@@ -138,8 +122,7 @@ describe('createImporter: every title it adds records its Media folder', () => {
     const box = sandbox();
     box.storage.addLibraryFolder(box.films);
 
-    await box.importer.start(box.sheet);
-    await untilReview(box.importer);
+    await runToEnd(box.importer, box.sheet);
 
     const films = filmFolders(box.storage);
     expect(films.length).toBeGreaterThan(0);

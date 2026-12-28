@@ -65,7 +65,7 @@ import {
 } from 'node:fs';
 import { userInfo } from 'node:os';
 import { join, relative } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   createImporter,
@@ -92,6 +92,7 @@ import { idleFrameFill } from '../../test-support/idleFrameFill/idleFrameFill';
 import { idleLayoutFill } from '../../test-support/idleLayoutFill/idleLayoutFill';
 import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrarySheet';
 import { linkedRoot } from '../../test-support/linkedRoot/linkedRoot';
+import { runToEnd, type EndedRun } from '../../test-support/runToEnd/runToEnd';
 import type { LibraryStorage } from '../../library';
 import type { ImportProblem, ImportRun, Movie, ProblemKind } from '@/types';
 
@@ -157,21 +158,6 @@ function treeOf(dir: string): Record<string, { size: number; bytes: string }> {
   return files;
 }
 
-/** The snapshot once the run has reached review — or a failure if it never does. */
-async function untilReview(importer: Importer): Promise<ImportRun> {
-  const deadline = Date.now() + 10_000;
-  for (;;) {
-    const run = importer.current();
-    if (run !== null && run.phase === 'review') {
-      return run;
-    }
-    if (Date.now() > deadline) {
-      throw new Error(`the run never reached review: ${JSON.stringify(run)}`);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-}
-
 /** The library's movies, by title. */
 function byTitle(storage: LibraryStorage): Record<string, Movie> {
   const movies: Record<string, Movie> = {};
@@ -185,8 +171,7 @@ describe('createImporter — the fixture becomes two movies', () => {
   it('adds both films to the library', async () => {
     const { storage, importer, sheet } = sandbox();
 
-    await importer.start(sheet);
-    await untilReview(importer);
+    await runToEnd(importer, sheet);
 
     expect(Object.keys(byTitle(storage)).sort()).toEqual([
       'Amélie',
@@ -197,8 +182,7 @@ describe('createImporter — the fixture becomes two movies', () => {
   it('carries every column of the sheet onto the row', async () => {
     const { storage, importer, sheet } = sandbox();
 
-    await importer.start(sheet);
-    await untilReview(importer);
+    await runToEnd(importer, sheet);
 
     const dieHard = byTitle(storage)['Die Hard'];
     expect(dieHard).toMatchObject({
@@ -232,8 +216,7 @@ describe('createImporter — the fixture becomes two movies', () => {
   it('links the video, and copies the poster, the backdrop and each subtitle into the movie folder', async () => {
     const { storage, importer, media, root, sheet } = sandbox();
 
-    await importer.start(sheet);
-    await untilReview(importer);
+    await runToEnd(importer, sheet);
 
     const dieHard = byTitle(storage)['Die Hard'];
     expect(dieHard.videoPath).toBe('Die Hard (1988)/Die.Hard.1988.1080p.mp4');
@@ -265,8 +248,7 @@ describe('createImporter — the fixture becomes two movies', () => {
   it('takes Amélie’s poster and backdrop from its Images folder', async () => {
     const { storage, importer, sheet } = sandbox();
 
-    await importer.start(sheet);
-    await untilReview(importer);
+    await runToEnd(importer, sheet);
 
     const amelie = byTitle(storage)['Amélie'];
     expect(amelie.videoPath).toBe('Amelie (2001)/Amelie.mp4');
@@ -280,8 +262,7 @@ describe('createImporter — the fixture becomes two movies', () => {
   it('derives the runtime from the copied video', async () => {
     const { storage, importer, sheet } = sandbox();
 
-    await importer.start(sheet);
-    await untilReview(importer);
+    await runToEnd(importer, sheet);
 
     // The fixture's headers say 132 and 122 minutes; nothing on the sheet
     // does, and `runtimeMinutes` is the one column with no field anywhere.
@@ -292,8 +273,7 @@ describe('createImporter — the fixture becomes two movies', () => {
   it('leaves tmdbId null — nothing is looked up anywhere', async () => {
     const { storage, importer, sheet } = sandbox();
 
-    await importer.start(sheet);
-    await untilReview(importer);
+    await runToEnd(importer, sheet);
 
     for (const movie of Object.values(byTitle(storage))) {
       expect(movie.tmdbId).toBeNull();
@@ -304,8 +284,7 @@ describe('createImporter — the fixture becomes two movies', () => {
     const { importer, root, sheet } = sandbox();
     const before = treeOf(root);
 
-    await importer.start(sheet);
-    await untilReview(importer);
+    await runToEnd(importer, sheet);
 
     expect(treeOf(root)).toEqual(before);
   });
@@ -315,8 +294,7 @@ describe('createImporter — the fixture becomes two movies', () => {
     const csv = join(root, '..', 'library.csv');
     cpSync(join(LIBRARY_FIXTURE, 'library.csv'), csv);
 
-    await importer.start(csv);
-    await untilReview(importer);
+    await runToEnd(importer, csv);
 
     expect(Object.keys(byTitle(storage)).sort()).toEqual([
       'Amélie',
@@ -335,8 +313,7 @@ describe('createImporter — a genre the pool does not know', () => {
       'utf8'
     );
 
-    await importer.start(sheet);
-    await untilReview(importer);
+    await runToEnd(importer, sheet);
 
     const dieHard = byTitle(storage)['Die Hard'];
     expect(dieHard).toBeDefined();
@@ -348,8 +325,7 @@ describe('createImporter — a genre the pool does not know', () => {
     const sheet = join(root, '..', 'odd-genre.csv');
     writeFileSync(sheet, 'Title,Year,Genre\nDie Hard,1988,Kung-fu\n', 'utf8');
 
-    await importer.start(sheet);
-    await untilReview(importer);
+    await runToEnd(importer, sheet);
 
     expect(byTitle(storage)['Die Hard'].genres).toEqual([]);
   });
@@ -363,7 +339,7 @@ describe('createImporter — the snapshot', () => {
     // An ISO stamp, as every date in the app is.
     expect(new Date(run.startedAt).toISOString()).toBe(run.startedAt);
     // Otherwise the run outlives the test and imports into a closed database.
-    await untilReview(importer);
+    await vi.waitFor(() => expect(importer.current()?.phase).toBe('review'));
   });
 
   it('holds the same run under current() while it runs and once it is in review', async () => {
@@ -371,20 +347,18 @@ describe('createImporter — the snapshot', () => {
 
     const started = await importer.start(sheet);
     const during = importer.current();
-    const finished = await untilReview(importer);
+    await vi.waitFor(() => expect(importer.current()?.phase).toBe('review'));
 
     expect(during?.id).toBe(started.id);
-    expect(finished.id).toBe(started.id);
     expect(importer.current()?.id).toBe(started.id);
   });
 
   it('counts the run out: two folders found, two matched, two of two done', async () => {
     const { importer, sheet } = sandbox();
 
-    await importer.start(sheet);
-    const run = await untilReview(importer);
+    await runToEnd(importer, sheet);
 
-    expect(run).toMatchObject({
+    expect(importer.current()).toMatchObject({
       phase: 'review',
       found: 2,
       matched: 2,
@@ -402,7 +376,8 @@ describe('createImporter — the snapshot', () => {
     aHundredFolders(root);
     const seen = new Set<string>();
 
-    await importer.start(sheet);
+    const ended = runToEnd(importer, sheet);
+    await vi.waitFor(() => expect(importer.current()).not.toBeNull());
     for (;;) {
       const run = importer.current();
       if (run === null || run.phase !== 'scanning') {
@@ -413,7 +388,7 @@ describe('createImporter — the snapshot', () => {
       }
       await new Promise((resolve) => setImmediate(resolve));
     }
-    await untilReview(importer);
+    await ended;
 
     expect(seen.size).toBeGreaterThan(0);
     for (const item of seen) {
@@ -428,13 +403,13 @@ describe('createImporter — the snapshot', () => {
     // bar while importing is the film's title, not the folder it comes from.
     const hold = heldCopy('poster.png');
     const { importer, sheet } = sandbox({ media: hold.seam });
-    await importer.start(sheet);
+    const ended = runToEnd(importer, sheet);
     await hold.reached;
 
     expect(importer.current()?.currentItem).toBe('Amélie');
 
     hold.release();
-    await untilReview(importer);
+    await ended;
   });
 
   it('answers null before any run has started', () => {
@@ -457,8 +432,7 @@ describe('createImporter — the snapshot', () => {
     });
     importer = box.importer;
 
-    await importer.start(box.sheet);
-    await untilReview(importer);
+    await runToEnd(importer, box.sheet);
 
     // By the first byte copied, every folder under the root has been found and
     // every row matched: the phase is importing, and `found` and `total` are
@@ -523,13 +497,14 @@ describe('createImporter — refusing to start', () => {
     const hold = heldCopy('poster.png');
     const { importer, sheet } = sandbox({ media: hold.seam });
 
-    const first = await importer.start(sheet);
+    const ended = runToEnd(importer, sheet);
     await hold.reached;
+    const first = importer.current();
 
     await expect(importer.start(sheet)).rejects.toBeInstanceOf(ImportBusyError);
-    expect(importer.current()?.id).toBe(first.id);
+    expect(importer.current()?.id).toBe(first?.id);
     hold.release();
-    await untilReview(importer);
+    await ended;
   });
 });
 
@@ -543,26 +518,24 @@ describe('createImporter — refusing to start', () => {
 describe('createImporter — a start over a run in review', () => {
   it('lets the run in review go and starts the new one', async () => {
     const { importer, sheet } = sandbox();
-    const first = await importer.start(sheet);
-    await untilReview(importer);
+    await runToEnd(importer, sheet);
+    const first = importer.current();
 
-    const second = await importer.start(sheet);
+    await runToEnd(importer, sheet);
 
-    expect(second.id).not.toBe(first.id);
-    expect(importer.current()?.id).toBe(second.id);
-    await untilReview(importer);
+    expect(importer.current()?.id).not.toBe(first?.id);
   });
 
   it('keeps the run in review when the new start is refused', async () => {
     const { importer, root, sheet } = sandbox();
-    const first = await importer.start(sheet);
-    await untilReview(importer);
+    await runToEnd(importer, sheet);
+    const first = importer.current();
 
     await expect(
       importer.start(join(root, '..', 'missing.xlsx'))
     ).rejects.toBeInstanceOf(ImportStartError);
 
-    expect(importer.current()?.id).toBe(first.id);
+    expect(importer.current()?.id).toBe(first?.id);
   });
 });
 
@@ -663,15 +636,14 @@ describe('createImporter — cancel', () => {
 
   it('discards a run that is already in review, so a new one can start', async () => {
     const { importer, sheet } = sandbox();
-    const first = await importer.start(sheet);
-    await untilReview(importer);
+    await runToEnd(importer, sheet);
+    const first = importer.current();
 
     await importer.cancel();
 
     expect(importer.current()).toBeNull();
-    const second = await importer.start(sheet);
-    expect(second.id).not.toBe(first.id);
-    await untilReview(importer);
+    await runToEnd(importer, sheet);
+    expect(importer.current()?.id).not.toBe(first?.id);
   });
 });
 
@@ -684,19 +656,17 @@ describe('createImporter — cancel', () => {
 describe('createImporter — a row already in the library', () => {
   it('adds nothing on a second run of the same sheet', async () => {
     const { storage, importer, sheet } = sandbox();
-    await importer.start(sheet);
-    await untilReview(importer);
+    await runToEnd(importer, sheet);
     await importer.cancel();
 
-    await importer.start(sheet);
-    const run = await untilReview(importer);
+    await runToEnd(importer, sheet);
 
     expect(Object.keys(byTitle(storage)).sort()).toEqual([
       'Amélie',
       'Die Hard',
     ]);
     // Skipped rows are counted as neither: nothing to import, nothing to fix.
-    expect(run).toMatchObject({
+    expect(importer.current()).toMatchObject({
       phase: 'review',
       found: 2,
       matched: 0,
@@ -708,13 +678,11 @@ describe('createImporter — a row already in the library', () => {
 
   it('leaves the managed directory as the first run left it', async () => {
     const { importer, media, sheet } = sandbox();
-    await importer.start(sheet);
-    await untilReview(importer);
+    await runToEnd(importer, sheet);
     const after = treeOf(media);
     await importer.cancel();
 
-    await importer.start(sheet);
-    await untilReview(importer);
+    await runToEnd(importer, sheet);
 
     expect(treeOf(media)).toEqual(after);
   });
@@ -738,8 +706,7 @@ describe('createImporter — a row already in the library', () => {
       videoPath: 'elsewhere/amelie-1995.mp4',
     });
 
-    await importer.start(sheet);
-    const run = await untilReview(importer);
+    await runToEnd(importer, sheet);
 
     const films = storage
       .listMovies({ sort: 'a-z' })
@@ -750,7 +717,12 @@ describe('createImporter — a row already in the library', () => {
       ['Amélie', 2001],
       ['Die.Hard', 1988],
     ]);
-    expect(run).toMatchObject({ matched: 1, total: 1, done: 1, problems: [] });
+    expect(importer.current()).toMatchObject({
+      matched: 1,
+      total: 1,
+      done: 1,
+      problems: [],
+    });
   });
 
   it('reads the library once per run, not once per row', async () => {
@@ -780,8 +752,7 @@ describe('createImporter — a row already in the library', () => {
       'utf8'
     );
 
-    await importer.start(sheet);
-    await untilReview(importer);
+    await runToEnd(importer, sheet);
 
     expect(reads.count).toBe(1);
   });
@@ -876,8 +847,7 @@ describe('createImporter — what is skipped', () => {
       'utf8'
     );
 
-    await importer.start(sheet);
-    await untilReview(importer);
+    await runToEnd(importer, sheet);
     expect(Object.keys(byTitle(storage)).sort()).toEqual([
       'Amélie',
       'Die Hard',
@@ -893,8 +863,7 @@ describe('createImporter — what is skipped', () => {
       'utf8'
     );
 
-    await importer.start(sheet);
-    await untilReview(importer);
+    await runToEnd(importer, sheet);
     expect(
       byTitle(storage)['Die Hard'].genres.map((genre) => genre.name)
     ).toEqual(['Action']);
@@ -912,10 +881,9 @@ describe('createImporter — a folder the scanner cannot read', () => {
     mkdirSync(shelf);
     lockFolder(shelf);
 
-    await importer.start(sheet);
-    const run = await untilReview(importer);
+    await runToEnd(importer, sheet);
 
-    expect(run.phase).toBe('review');
+    expect(importer.current()?.phase).toBe('review');
     expect(Object.keys(byTitle(storage)).sort()).toEqual([
       'Amélie',
       'Die Hard',
@@ -932,8 +900,7 @@ describe('createImporter — a match with no subtitle, and one with no poster', 
     const { storage, importer, root } = sandbox();
     const { sheet } = lanternKeeper(root, { poster: true, subtitle: false });
 
-    await importer.start(sheet);
-    await untilReview(importer);
+    await runToEnd(importer, sheet);
 
     const lantern = byTitle(storage)['The Lantern Keeper'];
     expect(lantern).toBeDefined();
@@ -944,8 +911,7 @@ describe('createImporter — a match with no subtitle, and one with no poster', 
     const { storage, importer, root } = sandbox();
     const { sheet } = lanternKeeper(root, { poster: false, subtitle: true });
 
-    await importer.start(sheet);
-    await untilReview(importer);
+    await runToEnd(importer, sheet);
 
     const lantern = byTitle(storage)['The Lantern Keeper'];
     expect(lantern).toBeDefined();
@@ -956,10 +922,9 @@ describe('createImporter — a match with no subtitle, and one with no poster', 
     const { importer, root } = sandbox();
     const { sheet } = lanternKeeper(root, { poster: false, subtitle: false });
 
-    await importer.start(sheet);
-    const run = await untilReview(importer);
+    await runToEnd(importer, sheet);
 
-    expect(run).toMatchObject({ matched: 3, total: 3, done: 3 });
+    expect(importer.current()).toMatchObject({ matched: 3, total: 3, done: 3 });
   });
 });
 
@@ -1025,7 +990,7 @@ function failCopyOf(filename: string, message: string): (real: Media) => Media {
 }
 
 /** The run's problems of one kind. */
-const ofKind = (run: ImportRun, kind: ProblemKind): ImportProblem[] =>
+const ofKind = (run: EndedRun, kind: ProblemKind): ImportProblem[] =>
   run.problems.filter((problem) => problem.kind === kind);
 
 /**
@@ -1039,8 +1004,7 @@ describe('createImporter — the matcher’s verdicts become problems', () => {
     const { storage, importer, media, root, sheet } = sandbox();
     folderUnder(root, 'Ironwood (2018)', ['Ironwood.mp4']);
 
-    await importer.start(sheet);
-    const run = await untilReview(importer);
+    const run = await runToEnd(importer, sheet);
 
     expect(run.problems).toEqual([
       {
@@ -1065,8 +1029,7 @@ describe('createImporter — the matcher’s verdicts become problems', () => {
       `${FIXTURE_ROWS}The Lantern Keeper,2019,Drama\n`
     );
 
-    await importer.start(sheet);
-    const run = await untilReview(importer);
+    const run = await runToEnd(importer, sheet);
 
     expect(run.problems).toEqual([
       {
@@ -1088,8 +1051,7 @@ describe('createImporter — the matcher’s verdicts become problems', () => {
     folderUnder(more, 'Die Hard (1988)', ['Die Hard.mp4']);
     storage.addLibraryFolder(more);
 
-    await importer.start(sheet);
-    const run = await untilReview(importer);
+    const run = await runToEnd(importer, sheet);
 
     expect(run.problems).toEqual([
       {
@@ -1110,8 +1072,7 @@ describe('createImporter — the matcher’s verdicts become problems', () => {
     folderUnder(root, 'Aliens (1986)', ['Aliens.mp4']);
     const sheet = sheetOf(root, `${FIXTURE_ROWS}Alien,1979,Horror\n`);
 
-    await importer.start(sheet);
-    const run = await untilReview(importer);
+    const run = await runToEnd(importer, sheet);
 
     expect(
       run.problems.map((problem) => [problem.kind, problem.title])
@@ -1131,8 +1092,7 @@ describe('createImporter — the matcher’s verdicts become problems', () => {
       `${FIXTURE_ROWS}The Lantern Keeper,2019,Drama\nAlien,1979,Horror\n`
     );
 
-    await importer.start(sheet);
-    const run = await untilReview(importer);
+    const run = await runToEnd(importer, sheet);
 
     expect(run.problems).toHaveLength(4);
     const ids = run.problems.map((problem) => problem.id);
@@ -1151,11 +1111,11 @@ describe('createImporter — the matcher’s verdicts become problems', () => {
       `${FIXTURE_ROWS}The Lantern Keeper,2019,Drama\n`
     );
 
-    await importer.start(sheet);
+    const ended = runToEnd(importer, sheet);
     await hold.reached;
     const during = importer.current();
     hold.release();
-    await untilReview(importer);
+    await ended;
 
     // Held on the first byte of the first copy: the scan is over, the total
     // is known, and both problems are already there to be counted.
@@ -1181,8 +1141,7 @@ describe('createImporter — a matched folder holding two videos', () => {
       join(dieHard, 'Die.Hard.1988.1080p.mkv')
     );
 
-    await importer.start(sheet);
-    const run = await untilReview(importer);
+    const run = await runToEnd(importer, sheet);
 
     expect(run.problems).toEqual([
       {
@@ -1208,8 +1167,7 @@ describe('createImporter — a copy that fails partway', () => {
       media: failCopyOf('poster.jpg', 'EBUSY: resource busy or locked'),
     });
 
-    await importer.start(sheet);
-    const run = await untilReview(importer);
+    const run = await runToEnd(importer, sheet);
 
     expect(run.problems).toEqual([
       {
@@ -1228,8 +1186,7 @@ describe('createImporter — a copy that fails partway', () => {
       media: failCopyOf('poster.jpg', 'ENOENT: no such file or directory'),
     });
 
-    await importer.start(sheet);
-    const run = await untilReview(importer);
+    const run = await runToEnd(importer, sheet);
 
     expect(ofKind(run, 'failed')).toHaveLength(1);
     expect(ofKind(run, 'failed')[0].title).toBe('Die Hard');
@@ -1242,10 +1199,9 @@ describe('createImporter — a copy that fails partway', () => {
       media: failCopyOf('poster.jpg', 'EBUSY: resource busy or locked'),
     });
 
-    await importer.start(sheet);
-    const run = await untilReview(importer);
+    await runToEnd(importer, sheet);
 
-    expect(run.phase).toBe('review');
+    expect(importer.current()?.phase).toBe('review');
   });
 });
 
@@ -1262,14 +1218,13 @@ describe('createImporter — a genre-less row', () => {
       'Die Hard,1988,Action\nAmélie,2001,,Amelie (2001)\n'
     );
 
-    await importer.start(sheet);
-    const run = await untilReview(importer);
+    const run = await runToEnd(importer, sheet);
 
     // Imported as any match is — counted, done — and then listed.
     const amelie = byTitle(storage)['Amélie'];
     expect(amelie).toBeDefined();
     expect(amelie.genres).toEqual([]);
-    expect(run).toMatchObject({ matched: 2, total: 2, done: 2 });
+    expect(importer.current()).toMatchObject({ matched: 2, total: 2, done: 2 });
     expect(run.problems).toEqual([
       {
         id: expect.any(String),
@@ -1289,8 +1244,7 @@ describe('createImporter — a genre-less row', () => {
       'Title,Year,Folder'
     );
 
-    await importer.start(sheet);
-    const run = await untilReview(importer);
+    const run = await runToEnd(importer, sheet);
 
     expect(Object.keys(byTitle(storage)).sort()).toEqual([
       'Amélie',
@@ -1315,8 +1269,7 @@ describe('createImporter — the problems a run ends on', () => {
       `${FIXTURE_ROWS}The Lantern Keeper,2019,Drama\n`
     );
 
-    await importer.start(sheet);
-    const run = await untilReview(importer);
+    const run = await runToEnd(importer, sheet);
 
     expect(run.problems).toHaveLength(2);
   });
@@ -1335,8 +1288,7 @@ describe('createImporter — dismiss', () => {
       root,
       `${FIXTURE_ROWS}The Lantern Keeper,2019,Drama\n`
     );
-    await importer.start(sheet);
-    const run = await untilReview(importer);
+    const run = await runToEnd(importer, sheet);
     const [problem] = run.problems;
 
     expect(importer.dismiss(problem.id)).toBe(true);
@@ -1353,8 +1305,7 @@ describe('createImporter — dismiss', () => {
       root,
       `${FIXTURE_ROWS}The Lantern Keeper,2019,Drama\n`
     );
-    await importer.start(sheet);
-    const run = await untilReview(importer);
+    const run = await runToEnd(importer, sheet);
     const noRow = ofKind(run, 'no-row')[0];
     const noFolder = ofKind(run, 'no-folder')[0];
 
@@ -1369,8 +1320,7 @@ describe('createImporter — dismiss', () => {
       root,
       `${FIXTURE_ROWS}The Lantern Keeper,2019,Drama\n`
     );
-    await importer.start(sheet);
-    const [problem] = (await untilReview(importer)).problems;
+    const [problem] = (await runToEnd(importer, sheet)).problems;
     importer.dismiss(problem.id);
 
     expect(importer.dismiss(problem.id)).toBe(false);
@@ -1379,8 +1329,7 @@ describe('createImporter — dismiss', () => {
 
   it('answers false for an id that never was', async () => {
     const { importer, sheet } = sandbox();
-    await importer.start(sheet);
-    await untilReview(importer);
+    await runToEnd(importer, sheet);
 
     expect(importer.dismiss('no-such-problem')).toBe(false);
   });
@@ -1397,8 +1346,7 @@ describe('createImporter — dismiss', () => {
       root,
       `${FIXTURE_ROWS}The Lantern Keeper,2019,Drama\n`
     );
-    await importer.start(sheet);
-    const before = await untilReview(importer);
+    const before = await runToEnd(importer, sheet);
 
     importer.dismiss(before.problems[0].id);
 
@@ -1450,8 +1398,7 @@ async function failedDieHard(): Promise<
   const box = sandbox({
     media: failCopyOnce('poster.jpg', 'EBUSY: resource busy or locked'),
   });
-  await box.importer.start(box.sheet);
-  const run = await untilReview(box.importer);
+  const run = await runToEnd(box.importer, box.sheet);
   const [problem] = ofKind(run, 'failed');
   return { ...box, problem, dieHard: join(box.root, 'Die Hard (1988)') };
 }
@@ -1535,8 +1482,7 @@ describe('createImporter — problem: the detail Resolve prefills from', () => {
       join(dieHard, 'Die.Hard.1988.1080p.mp4'),
       join(dieHard, 'Die.Hard.1988.1080p.mkv')
     );
-    await importer.start(sheet);
-    const [problem] = ofKind(await untilReview(importer), 'no-video');
+    const [problem] = ofKind(await runToEnd(importer, sheet), 'no-video');
 
     const detail = importer.problem(problem.id);
 
@@ -1563,8 +1509,7 @@ describe('createImporter — problem: the detail Resolve prefills from', () => {
       media: failCopyOf('poster.jpg', 'EBUSY: resource busy or locked'),
     });
     const dieHard = join(root, 'Die Hard (1988)');
-    await importer.start(sheet);
-    const [problem] = ofKind(await untilReview(importer), 'failed');
+    const [problem] = ofKind(await runToEnd(importer, sheet), 'failed');
 
     const detail = importer.problem(problem.id);
 
@@ -1581,8 +1526,7 @@ describe('createImporter — problem: the detail Resolve prefills from', () => {
     mkdirSync(more);
     const second = folderUnder(more, 'Die Hard (1988)', ['Die Hard.mp4']);
     storage.addLibraryFolder(more);
-    await importer.start(sheet);
-    const [problem] = ofKind(await untilReview(importer), 'ambiguous');
+    const [problem] = ofKind(await runToEnd(importer, sheet), 'ambiguous');
 
     const detail = importer.problem(problem.id);
 
@@ -1599,8 +1543,7 @@ describe('createImporter — problem: the detail Resolve prefills from', () => {
       root,
       `${FIXTURE_ROWS}The Lantern Keeper,2019,Drama\n`
     );
-    await importer.start(sheet);
-    const [problem] = ofKind(await untilReview(importer), 'no-folder');
+    const [problem] = ofKind(await runToEnd(importer, sheet), 'no-folder');
 
     const detail = importer.problem(problem.id);
 
@@ -1616,8 +1559,7 @@ describe('createImporter — problem: the detail Resolve prefills from', () => {
 
   it('answers null for an id that never was', async () => {
     const { importer, sheet } = sandbox();
-    await importer.start(sheet);
-    await untilReview(importer);
+    await runToEnd(importer, sheet);
 
     expect(importer.problem('no-such-problem')).toBeNull();
   });
@@ -1643,8 +1585,7 @@ describe('createImporter — problem: the detail Resolve prefills from', () => {
     it('takes the title off the Folder key', async () => {
       const { importer, root, sheet } = sandbox();
       folderUnder(root, 'Harbor Lights (2019)', ['Harbor.Lights.2019.mp4']);
-      await importer.start(sheet);
-      const [problem] = ofKind(await untilReview(importer), 'no-row');
+      const [problem] = ofKind(await runToEnd(importer, sheet), 'no-row');
 
       const detail = importer.problem(problem.id);
 
@@ -1656,8 +1597,7 @@ describe('createImporter — problem: the detail Resolve prefills from', () => {
     it('keeps the review row naming the folder as it is on disk', async () => {
       const { importer, root, sheet } = sandbox();
       folderUnder(root, 'Harbor Lights (2019)', ['Harbor.Lights.2019.mp4']);
-      await importer.start(sheet);
-      const [problem] = ofKind(await untilReview(importer), 'no-row');
+      const [problem] = ofKind(await runToEnd(importer, sheet), 'no-row');
 
       const detail = importer.problem(problem.id);
 
@@ -1674,8 +1614,7 @@ describe('createImporter — problem: the detail Resolve prefills from', () => {
       mkdirSync(join(folder, 'Subtitles'));
       writeFileSync(join(folder, 'Images', 'poster.jpg'), '');
       writeFileSync(join(folder, 'Subtitles', 'Harbor.Lights.2019.en.srt'), '');
-      await importer.start(sheet);
-      const [problem] = ofKind(await untilReview(importer), 'no-row');
+      const [problem] = ofKind(await runToEnd(importer, sheet), 'no-row');
 
       const detail = importer.problem(problem.id);
 
@@ -1698,8 +1637,7 @@ describe('createImporter — problem: the detail Resolve prefills from', () => {
     it('keeps the dots of a title as its Folder key spells it', async () => {
       const { importer, root, sheet } = sandbox();
       folderUnder(root, 'Mr. Ironwood (2018)', ['Ironwood.mp4']);
-      await importer.start(sheet);
-      const [problem] = ofKind(await untilReview(importer), 'no-row');
+      const [problem] = ofKind(await runToEnd(importer, sheet), 'no-row');
 
       expect(importer.problem(problem.id)?.row.title).toBe('Mr. Ironwood');
     });
@@ -1913,8 +1851,7 @@ describe('createImporter — the awkward titles match and import', () => {
       `${FIXTURE_ROWS}${cell(QUOTED)},2020,Drama,Zoë's Lantern Keeper (2020)\n`
     );
 
-    await importer.start(sheet);
-    const run = await untilReview(importer);
+    const run = await runToEnd(importer, sheet);
 
     expect(run.problems).toEqual([]);
     expect(byTitle(storage)[QUOTED]).toMatchObject({
@@ -1933,8 +1870,7 @@ describe('createImporter — the awkward titles match and import', () => {
       `${FIXTURE_ROWS}${cell(ACCENTED)},2019,Comedy,Ca c'est Noel a Zurich (2019)\n`
     );
 
-    await importer.start(sheet);
-    const run = await untilReview(importer);
+    const run = await runToEnd(importer, sheet);
 
     expect(run.problems).toEqual([]);
     expect(byTitle(storage)[ACCENTED]).toMatchObject({
@@ -1953,8 +1889,7 @@ describe('createImporter — the awkward titles match and import', () => {
       `${FIXTURE_ROWS}${cell(LONG_TITLE)},2021,Drama\n`
     );
 
-    await importer.start(sheet);
-    const run = await untilReview(importer);
+    const run = await runToEnd(importer, sheet);
 
     expect(run.problems).toEqual([]);
     const movie = byTitle(storage)[LONG_TITLE];
@@ -1983,8 +1918,7 @@ describe('createImporter — the awkward titles sit in a problem whole', () => {
         `${cell(LONG_TITLE)},2021,Drama\n`
     );
 
-    await importer.start(sheet);
-    const run = await untilReview(importer);
+    const run = await runToEnd(importer, sheet);
 
     expect(
       run.problems.map((problem) => [problem.kind, problem.title])
@@ -2003,8 +1937,7 @@ describe('createImporter — the awkward titles sit in a problem whole', () => {
         `${cell(LONG_TITLE)},2021,Drama\n`
     );
 
-    await importer.start(sheet);
-    const run = await untilReview(importer);
+    const run = await runToEnd(importer, sheet);
 
     const [quoted, long] = run.problems;
     expect(importer.problem(quoted.id)).toMatchObject({
@@ -2063,11 +1996,10 @@ describe('createImporter — two matches with the same title and year', () => {
       `${FIXTURE_ROWS}蜘蛛巣城,1957,Drama\nどん底,1957,Drama\n`
     );
 
-    await importer.start(sheet);
-    const run = await untilReview(importer);
+    const run = await runToEnd(importer, sheet);
 
     expect(run.problems).toEqual([]);
-    expect(run.done).toBe(4);
+    expect(importer.current()?.done).toBe(4);
     const movies = byTitle(storage);
     expect(movies['蜘蛛巣城'].videoPath).toBe('蜘蛛巣城 (1957)/Throne.mp4');
     expect(movies['どん底'].videoPath).toBe('どん底 (1957)/Depths.mp4');
@@ -2104,8 +2036,7 @@ describe('createImporter — two matches with the same title and year', () => {
       root,
       `${FIXTURE_ROWS}蜘蛛巣城,1957,Drama\nどん底,1957,Drama\n`
     );
-    await importer.start(sheet);
-    const run = await untilReview(importer);
+    const run = await runToEnd(importer, sheet);
     expect(ofKind(run, 'ambiguous')).toHaveLength(2);
     const [one, two] = ofKind(run, 'ambiguous');
 
@@ -2149,8 +2080,7 @@ describe('createImporter — a source folder named with unsafe characters', () =
       `${FIXTURE_ROWS}The Lantern Keeper,2019,Drama,${UNSAFE}\n`
     );
 
-    await importer.start(sheet);
-    const run = await untilReview(importer);
+    const run = await runToEnd(importer, sheet);
 
     expect(run.problems).toEqual([]);
     expect(byTitle(storage)['The Lantern Keeper']).toMatchObject({
@@ -2185,8 +2115,7 @@ describe('createImporter — a subtitle with an unknown language tag', () => {
       `${FIXTURE_ROWS}The Lantern Keeper,2019,Drama\n`
     );
 
-    await importer.start(sheet);
-    const run = await untilReview(importer);
+    const run = await runToEnd(importer, sheet);
 
     expect(run.problems).toEqual([]);
     const movie = byTitle(storage)['The Lantern Keeper'];
@@ -2213,8 +2142,7 @@ describe('createImporter — a subtitle with an unknown language tag', () => {
       `${FIXTURE_ROWS}The Lantern Keeper,2019,Drama\n`
     );
 
-    await importer.start(sheet);
-    await untilReview(importer);
+    await runToEnd(importer, sheet);
 
     const movie = byTitle(storage)['The Lantern Keeper'];
     expect(
@@ -2287,8 +2215,7 @@ describe('createImporter — the importer restarting mid-run', () => {
     const { storage, media, root, sheet, restarted } = await interrupted();
     const before = byTitle(storage)['Amélie'];
 
-    await restarted.start(sheet);
-    const run = await untilReview(restarted);
+    const run = await runToEnd(restarted, sheet);
 
     expect(run.problems).toEqual([]);
     const after = byTitle(storage);

@@ -14,7 +14,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { createImporter, type Importer } from './createImporter';
+import { createImporter } from './createImporter';
 import { createSqliteStorage, type LibraryStorage } from '../../library';
 import { createMedia } from '../../media/createMedia/createMedia';
 import { unfittedArt } from '../../test-support/unfittedArt/unfittedArt';
@@ -29,8 +29,8 @@ import {
 } from '../../test-support/freshStorage/freshStorage';
 import { LIBRARY_FIXTURE } from '../../test-support/libraryFixture/libraryFixture';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
+import { runToEnd, type EndedRun } from '../../test-support/runToEnd/runToEnd';
 import { createLibrarySheet } from '../createLibrarySheet/createLibrarySheet';
-import type { ImportRun } from '@/types';
 
 // Registered after the helpers' own hooks, so it runs first: Windows will not
 // remove a sandbox holding an open database file.
@@ -49,22 +49,7 @@ const videosOnly = (source: string): boolean =>
 
 interface Imported {
   storage: LibraryStorage;
-  run: ImportRun;
-}
-
-/** The snapshot once the run has reached review, or a failure if it never does. */
-async function untilReview(importer: Importer): Promise<ImportRun> {
-  const deadline = Date.now() + 10_000;
-  for (;;) {
-    const run = importer.current();
-    if (run !== null && run.phase === 'review') {
-      return run;
-    }
-    if (Date.now() > deadline) {
-      throw new Error(`the run never reached review: ${JSON.stringify(run)}`);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
+  run: EndedRun;
 }
 
 /** The old backup's sheet uploaded over re-linked folders of videos alone. */
@@ -97,8 +82,13 @@ async function imported(): Promise<Imported> {
     frameFill: idleFrameFill(),
   });
   storage.addLibraryFolder(library);
-  await importer.start(join(backup, '_meta', 'familyflix-library.csv'));
-  return { storage, run: await untilReview(importer) };
+  return {
+    storage,
+    run: await runToEnd(
+      importer,
+      join(backup, '_meta', 'familyflix-library.csv')
+    ),
+  };
 }
 
 describe('createImporter: a backup made before Export became Back up library', () => {

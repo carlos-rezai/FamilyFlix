@@ -44,7 +44,8 @@ import { LIBRARY_FIXTURE } from '../../test-support/libraryFixture/libraryFixtur
 import { newMovie } from '../../test-support/newMovie/newMovie';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
 import { linkedRoot } from '../../test-support/linkedRoot/linkedRoot';
-import type { ImportRun, NewMovie } from '@/types';
+import { runToEnd, type EndedRun } from '../../test-support/runToEnd/runToEnd';
+import type { NewMovie } from '@/types';
 
 // Registered after the helpers' own hooks, so it runs first: Windows will not
 // remove a sandbox holding an open database file.
@@ -115,37 +116,22 @@ function layFolder(
   return box.storage.addLibraryFolder(root);
 }
 
-async function untilReview(importer: Importer): Promise<ImportRun> {
-  const deadline = Date.now() + 10_000;
-  for (;;) {
-    const run = importer.current();
-    if (run !== null && run.phase === 'review') {
-      return run;
-    }
-    if (Date.now() > deadline) {
-      throw new Error(`the run never reached review: ${JSON.stringify(run)}`);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-}
-
 /** A run of these rows over what is listed, left open in review. */
-async function openReview(box: Sandbox, rows: string[]): Promise<ImportRun> {
-  await box.importer.start(writeRows(join(box.dir, 'sheet.csv'), rows));
-  return untilReview(box.importer);
+async function openReview(box: Sandbox, rows: string[]): Promise<EndedRun> {
+  return runToEnd(box.importer, writeRows(join(box.dir, 'sheet.csv'), rows));
 }
 
-/** The run as it stands after a press. */
-function runOf(box: Sandbox): ImportRun {
-  const run = box.importer.current();
-  if (run === null) {
-    throw new Error('the run is gone');
-  }
-  return run;
-}
+/** The run's Problems as they stand after a press. */
+const runOf = (box: Sandbox): Pick<EndedRun, 'problems'> => ({
+  problems: box.importer.current()?.problems ?? [],
+});
 
 /** The id of the one Problem of this kind and title. */
-function problemId(run: ImportRun, kind: string, title: string): string {
+function problemId(
+  run: Pick<EndedRun, 'problems'>,
+  kind: string,
+  title: string
+): string {
   const found = run.problems.filter(
     (problem) => problem.kind === kind && problem.title === title
   );
@@ -156,7 +142,7 @@ function problemId(run: ImportRun, kind: string, title: string): string {
 }
 
 /** Each Problem as its kind and title. */
-const problemsOf = (run: ImportRun): string[] =>
+const problemsOf = (run: Pick<EndedRun, 'problems'>): string[] =>
   run.problems.map((problem) => `${problem.kind}: ${problem.title}`);
 
 const titlesOf = (storage: LibraryStorage): string[] =>

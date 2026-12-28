@@ -42,10 +42,10 @@ import { LIBRARY_FIXTURE } from '../../test-support/libraryFixture/libraryFixtur
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
 import { SERIES_FIXTURE } from '../../test-support/seriesFixture/seriesFixture';
 import { unfittedArt } from '../../test-support/unfittedArt/unfittedArt';
+import { runToEnd, type EndedRun } from '../../test-support/runToEnd/runToEnd';
 import {
   SHEET_COLUMNS,
   type Episode,
-  type ImportRun,
   type Movie,
   type SheetColumn,
 } from '@/types';
@@ -159,31 +159,15 @@ function sandbox(mediaSeam: (real: Media) => Media = (real) => real): Sandbox {
   return { storage, importer, dir, root };
 }
 
-/** The snapshot once the run has reached review, or a failure if it never does. */
-async function untilReview(importer: Importer): Promise<ImportRun> {
-  const deadline = Date.now() + 10_000;
-  for (;;) {
-    const run = importer.current();
-    if (run !== null && run.phase === 'review') {
-      return run;
-    }
-    if (Date.now() > deadline) {
-      throw new Error(`the run never reached review: ${JSON.stringify(run)}`);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-}
-
 /** One _Import from spreadsheet_ of `text`, run to review, left open. */
-async function startSheet(box: Sandbox, text: string): Promise<ImportRun> {
+async function startSheet(box: Sandbox, text: string): Promise<EndedRun> {
   const path = join(box.dir, `library-${Date.now()}-${Math.random()}.csv`);
   writeFileSync(path, text);
-  await box.importer.start(path);
-  return untilReview(box.importer);
+  return runToEnd(box.importer, path);
 }
 
 /** One _Import from spreadsheet_ of `text`, run to review and closed. */
-async function importSheet(box: Sandbox, text: string): Promise<ImportRun> {
+async function importSheet(box: Sandbox, text: string): Promise<EndedRun> {
   const run = await startSheet(box, text);
   await box.importer.cancel();
   return run;

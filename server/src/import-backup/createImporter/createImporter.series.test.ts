@@ -57,8 +57,9 @@ import { seriesFixture } from '../../test-support/seriesFixture/seriesFixture';
 import { idleFrameFill } from '../../test-support/idleFrameFill/idleFrameFill';
 import { idleLayoutFill } from '../../test-support/idleLayoutFill/idleLayoutFill';
 import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrarySheet';
+import { runToEnd, type EndedRun } from '../../test-support/runToEnd/runToEnd';
 import type { LibraryStorage } from '../../library';
-import type { Episode, ImportRun, Series } from '@/types';
+import type { Episode, Series } from '@/types';
 
 const SHOW = 'Lighthouse Keepers (2019)';
 
@@ -132,21 +133,6 @@ function sandbox({
   return { storage, importer, media, root, sheet };
 }
 
-/** The snapshot once the run has reached review — or a failure if it never does. */
-async function untilReview(importer: Importer): Promise<ImportRun> {
-  const deadline = Date.now() + 10_000;
-  for (;;) {
-    const run = importer.current();
-    if (run !== null && run.phase === 'review') {
-      return run;
-    }
-    if (Date.now() > deadline) {
-      throw new Error(`the run never reached review: ${JSON.stringify(run)}`);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-}
-
 /** Every series the library holds. */
 const allSeries = (storage: LibraryStorage): Series[] =>
   storage.getSeriesHome().series;
@@ -170,11 +156,11 @@ const episodesOf = (storage: LibraryStorage, series: Series): Episode[] =>
  */
 async function reachedOrFinished(
   reached: Promise<void>,
-  importer: Importer
+  ended: Promise<EndedRun>
 ): Promise<void> {
   await Promise.race([
     reached,
-    untilReview(importer).then(() => {
+    ended.then(() => {
       throw new Error('the run reached review without copying the held file');
     }),
   ]);
@@ -184,8 +170,7 @@ describe('createImporter — a Season-folder show becomes one series', () => {
   it('writes the show as one series', async () => {
     const { storage, importer, sheet } = sandbox();
 
-    await importer.start(sheet);
-    await untilReview(importer);
+    await runToEnd(importer, sheet);
 
     expect(allSeries(storage).map((series) => series.title)).toEqual([
       'Lighthouse Keepers',
@@ -195,8 +180,7 @@ describe('createImporter — a Season-folder show becomes one series', () => {
   it('takes the row’s metadata, with its Director as the creator', async () => {
     const { storage, importer, sheet } = sandbox();
 
-    await importer.start(sheet);
-    await untilReview(importer);
+    await runToEnd(importer, sheet);
 
     const series = theSeries(storage);
     expect(series).toMatchObject({
@@ -217,8 +201,7 @@ describe('createImporter — a Season-folder show becomes one series', () => {
   it('numbers its episodes: the season off the folder, the episode and title off the tag', async () => {
     const { storage, importer, sheet } = sandbox();
 
-    await importer.start(sheet);
-    await untilReview(importer);
+    await runToEnd(importer, sheet);
 
     expect(
       episodesOf(storage, theSeries(storage)).map((episode) => [
@@ -236,8 +219,7 @@ describe('createImporter — a Season-folder show becomes one series', () => {
   it('does not apply the row’s Status — every episode starts unwatched', async () => {
     const { storage, importer, sheet } = sandbox();
 
-    await importer.start(sheet);
-    await untilReview(importer);
+    await runToEnd(importer, sheet);
 
     for (const episode of episodesOf(storage, theSeries(storage))) {
       expect(episode).toMatchObject({
@@ -251,8 +233,7 @@ describe('createImporter — a Season-folder show becomes one series', () => {
   it('plays each episode where it lies, in its Season folder', async () => {
     const { storage, importer, sheet } = sandbox();
 
-    await importer.start(sheet);
-    await untilReview(importer);
+    await runToEnd(importer, sheet);
 
     const episodes = episodesOf(storage, theSeries(storage));
     expect(episodes.map((episode) => episode.videoPath)).toEqual([
@@ -265,8 +246,7 @@ describe('createImporter — a Season-folder show becomes one series', () => {
   it('derives each episode’s runtime from the copied video', async () => {
     const { storage, importer, sheet } = sandbox();
 
-    await importer.start(sheet);
-    await untilReview(importer);
+    await runToEnd(importer, sheet);
 
     expect(
       episodesOf(storage, theSeries(storage)).map(
@@ -278,8 +258,7 @@ describe('createImporter — a Season-folder show becomes one series', () => {
   it('imports the film beside it exactly as before, and the show is not a movie', async () => {
     const { storage, importer, sheet } = sandbox();
 
-    await importer.start(sheet);
-    await untilReview(importer);
+    await runToEnd(importer, sheet);
 
     const movies = storage.listMovies({ sort: 'a-z' });
     expect(movies.map((movie) => movie.title)).toEqual(['Die Hard']);
@@ -307,31 +286,34 @@ describe('createImporter — each episode is one item on the bar', () => {
   it('counts the film and every episode: four of four done', async () => {
     const { importer, sheet } = sandbox();
 
-    await importer.start(sheet);
-    const run = await untilReview(importer);
+    await runToEnd(importer, sheet);
 
-    expect(run).toMatchObject({ total: 4, done: 4, problems: [] });
+    expect(importer.current()).toMatchObject({
+      total: 4,
+      done: 4,
+      problems: [],
+    });
   });
 
   it('names the episode being copied as Series · SnnEnn under currentItem', async () => {
     const hold = heldCopy('S01E02.srt');
     const { importer, root, sheet } = sandbox({ media: hold.seam });
     addSubtitle(root, 'Season 01', 'S01E02');
-    await importer.start(sheet);
-    await reachedOrFinished(hold.reached, importer);
+    const ended = runToEnd(importer, sheet);
+    await reachedOrFinished(hold.reached, ended);
 
     expect(importer.current()?.currentItem).toBe('Lighthouse Keepers · S01E02');
 
     hold.release();
-    await untilReview(importer);
+    await ended;
   });
 
   it('has advanced the bar past the earlier episodes by the time the last one copies', async () => {
     const hold = heldCopy('S02E01.srt');
     const { importer, root, sheet } = sandbox({ media: hold.seam });
     addSubtitle(root, 'Season 02', 'S02E01');
-    await importer.start(sheet);
-    await reachedOrFinished(hold.reached, importer);
+    const ended = runToEnd(importer, sheet);
+    await reachedOrFinished(hold.reached, ended);
 
     const run = importer.current();
     expect(run?.total).toBe(4);
@@ -339,7 +321,7 @@ describe('createImporter — each episode is one item on the bar', () => {
     expect(run?.done).toBeLessThan(4);
 
     hold.release();
-    await untilReview(importer);
+    await ended;
   });
 });
 
@@ -363,8 +345,7 @@ describe('createImporter — the checked-in series fixture', () => {
       frameFill: idleFrameFill(),
     });
 
-    await importer.start(sheet);
-    await untilReview(importer);
+    await runToEnd(importer, sheet);
     return { storage, root };
   }
 
@@ -492,15 +473,14 @@ const LOOSE = {
   [join(SHOW, 'Season 02')]: ['Lighthouse.Keepers.S02E01E02.Spring.Tide.mp4'],
 };
 
-const unplacedOf = (run: ImportRun) =>
+const unplacedOf = (run: EndedRun) =>
   run.problems.filter((problem) => problem.kind === 'unplaced');
 
 describe('createImporter: a Title folder of Season folders becomes one series', () => {
   it('writes the Title folder as one series from its row', async () => {
     const { storage, importer, sheet } = looseSandbox(LOOSE);
 
-    await importer.start(sheet);
-    const run = await untilReview(importer);
+    const run = await runToEnd(importer, sheet);
 
     expect(theSeries(storage)).toMatchObject({
       title: 'Lighthouse Keepers',
@@ -513,8 +493,7 @@ describe('createImporter: a Title folder of Season folders becomes one series', 
   it('numbers episodes off their tags, a multi-episode file taking its first number', async () => {
     const { storage, importer, sheet } = looseSandbox(LOOSE);
 
-    await importer.start(sheet);
-    await untilReview(importer);
+    await runToEnd(importer, sheet);
 
     expect(
       episodesOf(storage, theSeries(storage)).map((episode) => [
@@ -550,8 +529,7 @@ describe('createImporter: a Title folder of Season folders becomes one series', 
       [join(SHOW, 'Season 03')]: ['Lighthouse.Keepers.S01E05.Misfiled.mp4'],
     });
 
-    await importer.start(sheet);
-    await untilReview(importer);
+    await runToEnd(importer, sheet);
 
     expect(
       episodesOf(storage, theSeries(storage)).map((episode) => [
@@ -564,8 +542,7 @@ describe('createImporter: a Title folder of Season folders becomes one series', 
   it('keeps the film beside it a movie', async () => {
     const { storage, importer, sheet } = looseSandbox(LOOSE);
 
-    await importer.start(sheet);
-    await untilReview(importer);
+    await runToEnd(importer, sheet);
 
     expect(
       storage.listMovies({ sort: 'a-z' }).map((movie) => movie.title)
@@ -577,8 +554,7 @@ describe('createImporter — episode subtitles', () => {
   it('attaches each track to the episode its Subtitles/S01E01/ folder names, in its detected language', async () => {
     const { storage, importer, media, sheet } = looseSandbox(LOOSE);
 
-    await importer.start(sheet);
-    await untilReview(importer);
+    await runToEnd(importer, sheet);
 
     const [first, second] = episodesOf(storage, theSeries(storage));
     expect(
@@ -612,8 +588,7 @@ describe('createImporter — episode subtitles', () => {
       ],
     });
 
-    await importer.start(sheet);
-    const run = await untilReview(importer);
+    const run = await runToEnd(importer, sheet);
     expect(run.problems).toEqual([]);
     for (const episode of episodesOf(storage, theSeries(storage))) {
       expect(
@@ -642,8 +617,7 @@ describe('createImporter — unplaced episodes', () => {
   it('files one unplaced Problem for the show, titled with the show, its reason the count', async () => {
     const { importer, sheet } = looseSandbox(WITH_STRAYS);
 
-    await importer.start(sheet);
-    const run = await untilReview(importer);
+    const run = await runToEnd(importer, sheet);
 
     expect(run.problems).toHaveLength(1);
     expect(unplacedOf(run)).toEqual([
@@ -658,8 +632,7 @@ describe('createImporter — unplaced episodes', () => {
   it('lists every unplaced video on the Problem detail, as absolute paths in name order', async () => {
     const { importer, root, sheet } = looseSandbox(WITH_STRAYS);
 
-    await importer.start(sheet);
-    const [problem] = unplacedOf(await untilReview(importer));
+    const [problem] = unplacedOf(await runToEnd(importer, sheet));
     const detail = importer.problem(problem.id);
 
     expect(detail?.files.videos).toEqual(
@@ -672,8 +645,7 @@ describe('createImporter — unplaced episodes', () => {
   it('names the series the run holds for the show, so Resolve joins it', async () => {
     const { storage, importer, sheet } = looseSandbox(WITH_STRAYS);
 
-    await importer.start(sheet);
-    const [problem] = unplacedOf(await untilReview(importer));
+    const [problem] = unplacedOf(await runToEnd(importer, sheet));
 
     expect(problem.seriesId).toBe(theSeries(storage).id);
   });
@@ -681,8 +653,7 @@ describe('createImporter — unplaced episodes', () => {
   it('imports every placed episode of the show all the same, one file per number', async () => {
     const { storage, importer, sheet } = looseSandbox(WITH_STRAYS);
 
-    await importer.start(sheet);
-    await untilReview(importer);
+    await runToEnd(importer, sheet);
 
     expect(
       episodesOf(storage, theSeries(storage)).map((episode) => [
@@ -704,8 +675,7 @@ describe('createImporter — unplaced episodes', () => {
       ],
     });
 
-    await importer.start(sheet);
-    const run = await untilReview(importer);
+    const run = await runToEnd(importer, sheet);
 
     expect(run.problems.map((problem) => problem.kind)).toEqual(['unplaced']);
     expect(run.problems[0].title).toBe('Lighthouse Keepers');
@@ -717,8 +687,7 @@ describe('createImporter — unplaced episodes', () => {
   it('lets Skip dismiss the show’s unplaced Problem', async () => {
     const { importer, sheet } = looseSandbox(WITH_STRAYS);
 
-    await importer.start(sheet);
-    const [first] = unplacedOf(await untilReview(importer));
+    const [first] = unplacedOf(await runToEnd(importer, sheet));
 
     expect(importer.dismiss(first.id)).toBe(true);
     expect(importer.current()?.problems).toEqual([]);
@@ -729,8 +698,7 @@ describe('createImporter — unplaced episodes', () => {
       [join(SHOW, 'Season 01')]: ['Bonus One.mp4', 'Bonus Two.mp4'],
     });
 
-    await importer.start(sheet);
-    const run = await untilReview(importer);
+    const run = await runToEnd(importer, sheet);
 
     expect(allSeries(storage)).toEqual([]);
     expect(run.problems).toEqual([
@@ -764,8 +732,7 @@ describe('createImporter: two Show folders with one Folder key', () => {
     );
     storage.addLibraryFolder(more);
 
-    await importer.start(sheet);
-    const run = await untilReview(importer);
+    const run = await runToEnd(importer, sheet);
 
     expect(allSeries(storage)).toEqual([]);
     expect(
@@ -891,9 +858,8 @@ function treeOf(dir: string, prefix = ''): string[] {
 }
 
 /** Run the importer to review, then close the run so another can start. */
-async function runOnce(importer: Importer, sheet: string): Promise<ImportRun> {
-  await importer.start(sheet);
-  const run = await untilReview(importer);
+async function runOnce(importer: Importer, sheet: string): Promise<EndedRun> {
+  const run = await runToEnd(importer, sheet);
   await importer.cancel();
   return run;
 }
@@ -950,9 +916,13 @@ describe('createImporter — a show already in the library', () => {
     await runOnce(importer, sheet);
 
     grow(SEASON_TWO);
-    const run = await runOnce(importer, sheet);
+    await runToEnd(importer, sheet);
 
-    expect(run).toMatchObject({ total: 1, done: 1, problems: [] });
+    expect(importer.current()).toMatchObject({
+      total: 1,
+      done: 1,
+      problems: [],
+    });
   });
 
   it('leaves the held metadata as it was, whatever the row now says', async () => {
@@ -1027,14 +997,18 @@ describe('createImporter — a show already in the library', () => {
       const episodes = series.map((held) => episodesOf(storage, held));
       const tree = treeOf(media);
 
-      const run = await runOnce(importer, sheet);
+      await runToEnd(importer, sheet);
 
       expect(allSeries(storage).map((held) => held.id)).toEqual(
         series.map((held) => held.id)
       );
       expect(series.map((held) => episodesOf(storage, held))).toEqual(episodes);
       expect(treeOf(media)).toEqual(tree);
-      expect(run).toMatchObject({ total: 0, done: 0, problems: [] });
+      expect(importer.current()).toMatchObject({
+        total: 0,
+        done: 0,
+        problems: [],
+      });
     }
   );
 });
@@ -1147,8 +1121,7 @@ describe('createImporter — the Source file', () => {
   it('records each episode’s Source file relative to the Show folder, with forward slashes', async () => {
     const { storage, importer, sheet } = sandbox();
 
-    await importer.start(sheet);
-    await untilReview(importer);
+    await runToEnd(importer, sheet);
 
     expect(
       episodesOf(storage, theSeries(storage)).map(
@@ -1190,7 +1163,7 @@ describe('createImporter — the Source file', () => {
     });
     const tree = treeOf(media);
 
-    const run = await runOnce(importer, sheet);
+    await runToEnd(importer, sheet);
 
     expect(
       episodesOf(storage, series).map((episode) => [
@@ -1203,6 +1176,10 @@ describe('createImporter — the Source file', () => {
       [pilot.id, 1, 3],
     ]);
     expect(treeOf(media)).toEqual(tree);
-    expect(run).toMatchObject({ total: 0, done: 0, problems: [] });
+    expect(importer.current()).toMatchObject({
+      total: 0,
+      done: 0,
+      problems: [],
+    });
   });
 });

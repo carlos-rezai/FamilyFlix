@@ -47,7 +47,8 @@ import { idleLayoutFill } from '../../test-support/idleLayoutFill/idleLayoutFill
 import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrarySheet';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
 import { seriesFixture } from '../../test-support/seriesFixture/seriesFixture';
-import type { Episode, ImportRun } from '@/types';
+import { runToEnd, type EndedRun } from '../../test-support/runToEnd/runToEnd';
+import type { Episode } from '@/types';
 
 // Registered after the helpers' own hooks, so it runs first: Windows will not
 // remove a sandbox holding an open database file.
@@ -149,24 +150,9 @@ function sandbox(prober: Prober | 'none'): Sandbox {
   };
 }
 
-async function untilReview(importer: Importer): Promise<ImportRun> {
-  const deadline = Date.now() + 10_000;
-  for (;;) {
-    const run = importer.current();
-    if (run !== null && run.phase === 'review') {
-      return run;
-    }
-    if (Date.now() > deadline) {
-      throw new Error(`the run never reached review: ${JSON.stringify(run)}`);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-}
-
 /** One whole scan of the Library folder, then the run let go. */
-async function scanOnce(box: Sandbox): Promise<ImportRun> {
-  await box.importer.scan([box.folder]);
-  const run = await untilReview(box.importer);
+async function scanOnce(box: Sandbox): Promise<EndedRun> {
+  const run = await runToEnd(box.importer, [box.folder]);
   await box.importer.cancel();
   return run;
 }
@@ -219,8 +205,7 @@ describe('createImporter — a Bulk import stores each episode’s quality', () 
   it('a sheet run stores each Tidewater episode’s rung', async () => {
     const box = sandbox('frames');
 
-    await box.importer.start(box.sheet);
-    await untilReview(box.importer);
+    await runToEnd(box.importer, box.sheet);
     await box.importer.cancel();
 
     expect(episodeOf(box.storage, LOW_WATER).videoQuality).toBe('1080p');

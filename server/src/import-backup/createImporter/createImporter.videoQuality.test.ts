@@ -47,7 +47,8 @@ import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
 import { idleFrameFill } from '../../test-support/idleFrameFill/idleFrameFill';
 import { idleLayoutFill } from '../../test-support/idleLayoutFill/idleLayoutFill';
 import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrarySheet';
-import type { ImportProblem, ImportRun, Movie } from '@/types';
+import { runToEnd, type EndedRun } from '../../test-support/runToEnd/runToEnd';
+import type { ImportProblem, Movie } from '@/types';
 
 // Registered after the helpers' own hooks, so it runs first: Windows will not
 // remove a sandbox holding an open database file.
@@ -147,24 +148,9 @@ function sandbox(prober: Prober | 'none'): Sandbox {
   };
 }
 
-async function untilReview(importer: Importer): Promise<ImportRun> {
-  const deadline = Date.now() + 10_000;
-  for (;;) {
-    const run = importer.current();
-    if (run !== null && run.phase === 'review') {
-      return run;
-    }
-    if (Date.now() > deadline) {
-      throw new Error(`the run never reached review: ${JSON.stringify(run)}`);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-}
-
 /** One whole scan of the Library folder, then the run let go. */
-async function scanOnce(box: Sandbox): Promise<ImportRun> {
-  await box.importer.scan([box.folder]);
-  const run = await untilReview(box.importer);
+async function scanOnce(box: Sandbox): Promise<EndedRun> {
+  const run = await runToEnd(box.importer, [box.folder]);
   await box.importer.cancel();
   return run;
 }
@@ -203,8 +189,7 @@ describe('createImporter.scan — a Bulk import stores each film’s quality', (
   it('a sheet run stores each film’s quality', async () => {
     const box = sandbox('frames');
 
-    await box.importer.start(box.sheet);
-    await untilReview(box.importer);
+    await runToEnd(box.importer, box.sheet);
     await box.importer.cancel();
 
     expect(movieTitled(box.storage, 'Amélie').videoQuality).toBe('720p');
@@ -288,8 +273,7 @@ describe('createImporter.resolve — a Resolve stores its film’s quality', () 
       join(box.folder.path, DIE_HARD),
       join(box.folder.path, 'Die Hard (1988)', 'Die.Hard.1988.1080p.mkv')
     );
-    await box.importer.start(box.sheet);
-    const run = await untilReview(box.importer);
+    const run = await runToEnd(box.importer, box.sheet);
     const problem = run.problems.find(
       (each): each is ImportProblem => each.kind === 'no-video'
     );

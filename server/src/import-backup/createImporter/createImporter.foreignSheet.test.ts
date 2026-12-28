@@ -37,13 +37,14 @@ import { idleLayoutFill } from '../../test-support/idleLayoutFill/idleLayoutFill
 import { LIBRARY_FIXTURE } from '../../test-support/libraryFixture/libraryFixture';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
 import { unfittedArt } from '../../test-support/unfittedArt/unfittedArt';
+import { runToEnd } from '../../test-support/runToEnd/runToEnd';
 import {
   createLibrarySheet,
   LIBRARY_SHEET,
   type LibrarySheet,
 } from '../createLibrarySheet/createLibrarySheet';
 import { readSheet } from '../readSheet/readSheet';
-import type { ImportRun, Movie } from '@/types';
+import type { Movie } from '@/types';
 
 // Registered after the helpers' own hooks, so it runs first: Windows will not
 // remove a sandbox holding an open database file.
@@ -99,30 +100,12 @@ function layFilm(root: string, name: string): void {
   );
 }
 
-/**
- * The snapshot once the run has reached review, or a failure if it never does.
- */
-async function untilReview(importer: Importer): Promise<ImportRun> {
-  const deadline = Date.now() + 10_000;
-  for (;;) {
-    const run = importer.current();
-    if (run !== null && run.phase === 'review') {
-      return run;
-    }
-    if (Date.now() > deadline) {
-      throw new Error(`the run never reached review: ${JSON.stringify(run)}`);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-}
-
 /** A Folder scan over `folders`, linking, left in review. */
 async function scanned(
   { importer }: Pc,
   folders: StoredLibraryFolder[]
 ): Promise<void> {
-  await importer.scan(folders);
-  await untilReview(importer);
+  await runToEnd(importer, folders);
 }
 
 /** _Finish_: the run let go, and every sheet it held caught up. */
@@ -278,8 +261,7 @@ describe('createImporter.start: the hash of a sheet an upload read', () => {
   it("is recorded at review for an upload that is a folder's own", async () => {
     const { root, here, folder, foreign } = await toppedUpDrive();
 
-    await here.importer.start(sheetOf(root));
-    await untilReview(here.importer);
+    await runToEnd(here.importer, sheetOf(root));
 
     expect(here.storage.sheetHash(folder.id)).toBe(hashOf(foreign));
     expect(heldFilm(here, 'Ronin').director).toBe(DIRECTOR);
@@ -292,8 +274,7 @@ describe('createImporter.start: the hash of a sheet an upload read', () => {
     const upload = join(dir, 'library.csv');
     writeFileSync(upload, 'Title,Year\nHeat,1995\n');
 
-    await third.importer.start(upload);
-    await untilReview(third.importer);
+    await runToEnd(third.importer, upload);
 
     expect(third.storage.sheetHash(folder.id)).toBe(hashOf(foreign));
   });

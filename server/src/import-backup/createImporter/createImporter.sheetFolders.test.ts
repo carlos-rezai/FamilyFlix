@@ -52,7 +52,7 @@ import { idleFrameFill } from '../../test-support/idleFrameFill/idleFrameFill';
 import { idleLayoutFill } from '../../test-support/idleLayoutFill/idleLayoutFill';
 import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrarySheet';
 import { linkedRoot } from '../../test-support/linkedRoot/linkedRoot';
-import type { ImportRun } from '@/types';
+import { runToEnd, type EndedRun } from '../../test-support/runToEnd/runToEnd';
 
 // Registered after the helpers' own hooks, so it runs first: Windows will not
 // remove a sandbox holding an open database file.
@@ -135,25 +135,9 @@ function listBoth(box: Sandbox): {
   return { films, shows };
 }
 
-/** The snapshot once the run has reached review — or a failure if it never does. */
-async function untilReview(importer: Importer): Promise<ImportRun> {
-  const deadline = Date.now() + 10_000;
-  for (;;) {
-    const run = importer.current();
-    if (run !== null && run.phase === 'review') {
-      return run;
-    }
-    if (Date.now() > deadline) {
-      throw new Error(`the run never reached review: ${JSON.stringify(run)}`);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-}
-
 /** One whole sheet run, then the run let go, so another may start. */
-async function runOnce(importer: Importer, sheet: string): Promise<ImportRun> {
-  await importer.start(sheet);
-  const run = await untilReview(importer);
+async function runOnce(importer: Importer, sheet: string): Promise<EndedRun> {
+  const run = await runToEnd(importer, sheet);
   await importer.cancel();
   return run;
 }
@@ -240,9 +224,9 @@ describe('createImporter.start — an unreachable folder', () => {
     const box = sandbox();
     box.storage.addLibraryFolder(box.gone);
 
-    const run = await runOnce(box.importer, box.sheet);
+    await runToEnd(box.importer, box.sheet);
 
-    expect(run.phase).toBe('review');
+    expect(box.importer.current()?.phase).toBe('review');
     expect(movieTitles(box.storage)).toEqual([]);
   });
 });
@@ -281,10 +265,10 @@ describe('createImporter.start — Already in library', () => {
       )
       .run();
 
-    const run = await runOnce(box.importer, box.sheet);
+    await runToEnd(box.importer, box.sheet);
 
     expect(movieTitles(box.storage)).toEqual(['A Christmas Siege', 'Amélie']);
-    expect(run).toMatchObject({ total: 0, done: 0 });
+    expect(box.importer.current()).toMatchObject({ total: 0, done: 0 });
   });
 
   it('knows a held show by its Source folder first, whatever its title now says', async () => {
@@ -336,9 +320,13 @@ describe('createImporter.start — Already in library', () => {
     listBoth(box);
     await runOnce(box.importer, box.sheet);
 
-    const run = await runOnce(box.importer, box.sheet);
+    await runToEnd(box.importer, box.sheet);
 
-    expect(run).toMatchObject({ total: 0, done: 0, problems: [] });
+    expect(box.importer.current()).toMatchObject({
+      total: 0,
+      done: 0,
+      problems: [],
+    });
     expect(movieTitles(box.storage)).toEqual(['Amélie', 'Die Hard']);
     expect(seriesTitles(box.storage)).toEqual(['Harbor & Vine', 'Tidewater']);
   });

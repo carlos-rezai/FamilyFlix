@@ -38,13 +38,14 @@ import { idleLayoutFill } from '../../test-support/idleLayoutFill/idleLayoutFill
 import { LIBRARY_FIXTURE } from '../../test-support/libraryFixture/libraryFixture';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
 import { unfittedArt } from '../../test-support/unfittedArt/unfittedArt';
+import { runToEnd, type EndedRun } from '../../test-support/runToEnd/runToEnd';
 import {
   createLibrarySheet,
   LIBRARY_SHEET,
   type LibrarySheet,
 } from '../createLibrarySheet/createLibrarySheet';
 import { readSheet } from '../readSheet/readSheet';
-import type { ImportRun, Movie } from '@/types';
+import type { Movie } from '@/types';
 
 // Registered after the helpers' own hooks, so it runs first: Windows will not
 // remove a sandbox holding an open database file.
@@ -104,30 +105,12 @@ function layFilm(root: string, name: string): void {
   );
 }
 
-/**
- * The snapshot once the run has reached review, or a failure if it never does.
- */
-async function untilReview(importer: Importer): Promise<ImportRun> {
-  const deadline = Date.now() + 10_000;
-  for (;;) {
-    const run = importer.current();
-    if (run !== null && run.phase === 'review') {
-      return run;
-    }
-    if (Date.now() > deadline) {
-      throw new Error(`the run never reached review: ${JSON.stringify(run)}`);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-}
-
 /** A Folder scan over `folders`, linking, left in review. */
 async function scanned(
   { importer }: Pc,
   folders: StoredLibraryFolder[]
 ): Promise<void> {
-  await importer.scan(folders);
-  await untilReview(importer);
+  await runToEnd(importer, folders);
 }
 
 /** _Finish_: the run let go, and every sheet it held caught up. */
@@ -195,9 +178,8 @@ async function toppedUpDrive({ ronin = MINE } = {}) {
   expect(here.storage.sheetHash(folder.id)).not.toBe(hashOf(foreign));
 
   /** _Import from spreadsheet_ of the Series folder's sheet, left in review. */
-  async function importSeries(): Promise<ImportRun> {
-    await here.importer.start(sheetOf(series));
-    return untilReview(here.importer);
+  async function importSeries(): Promise<EndedRun> {
+    return runToEnd(here.importer, sheetOf(series));
   }
 
   return { dir, movies, here, folder, foreign, importSeries };
@@ -217,7 +199,7 @@ async function writtenElsewhere(
 }
 
 /** Each Problem as `kind: title`. */
-const problemsOf = (run: ImportRun): string[] =>
+const problemsOf = (run: EndedRun): string[] =>
   run.problems.map(({ kind, title }) => `${kind}: ${title}`);
 
 describe('createImporter.start: a Foreign sheet beside the upload', () => {

@@ -32,8 +32,9 @@ import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
 import { idleFrameFill } from '../../test-support/idleFrameFill/idleFrameFill';
 import { idleLayoutFill } from '../../test-support/idleLayoutFill/idleLayoutFill';
 import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrarySheet';
+import { runToEnd, type EndedRun } from '../../test-support/runToEnd/runToEnd';
 import type { LibraryStorage } from '../../library';
-import type { ImportProblem, ImportRun, Movie } from '@/types';
+import type { ImportProblem, Movie } from '@/types';
 
 interface Sandbox {
   storage: LibraryStorage;
@@ -80,21 +81,7 @@ function folderUnder(root: string, name: string, videos: string[]): string {
   return folder;
 }
 
-async function untilReview(importer: Importer): Promise<ImportRun> {
-  const deadline = Date.now() + 10_000;
-  for (;;) {
-    const run = importer.current();
-    if (run !== null && run.phase === 'review') {
-      return run;
-    }
-    if (Date.now() > deadline) {
-      throw new Error(`the run never reached review: ${JSON.stringify(run)}`);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-}
-
-function ambiguousOf(run: ImportRun): ImportProblem {
+function ambiguousOf(run: EndedRun): ImportProblem {
   const problem = run.problems.find((each) => each.kind === 'ambiguous');
   if (problem === undefined) {
     throw new Error(`no ambiguous Problem: ${JSON.stringify(run.problems)}`);
@@ -117,8 +104,7 @@ async function twoAnswers(secondVideos: string[] = ['Die Hard.mp4']) {
   mkdirSync(more);
   const second = folderUnder(more, 'Die Hard (1988)', secondVideos);
   box.storage.addLibraryFolder(more);
-  await box.importer.start(box.sheet);
-  const run = await untilReview(box.importer);
+  const run = await runToEnd(box.importer, box.sheet);
   return { ...box, second, run, problem: ambiguousOf(run) };
 }
 

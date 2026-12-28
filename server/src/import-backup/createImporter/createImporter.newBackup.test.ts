@@ -26,7 +26,7 @@ import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { makeMovie } from '@/test-support/makeMovie/makeMovie';
-import type { ImportRun, Movie, StartBackup } from '@/types';
+import type { Movie, StartBackup } from '@/types';
 import { createImporter, type Importer } from './createImporter';
 import { createSqliteStorage, type LibraryStorage } from '../../library';
 import { createMedia } from '../../media/createMedia/createMedia';
@@ -42,6 +42,7 @@ import {
 } from '../../test-support/freshStorage/freshStorage';
 import { LIBRARY_FIXTURE } from '../../test-support/libraryFixture/libraryFixture';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
+import { runToEnd } from '../../test-support/runToEnd/runToEnd';
 import { createLibrarySheet } from '../createLibrarySheet/createLibrarySheet';
 import { writeBackup } from '../writeBackup/writeBackup';
 
@@ -160,21 +161,6 @@ function copyTitleFoldersOver(box: Sandbox): void {
   }
 }
 
-/** The snapshot once the run has reached review, or a failure if it never does. */
-async function untilReview(importer: Importer): Promise<ImportRun> {
-  const deadline = Date.now() + 10_000;
-  for (;;) {
-    const run = importer.current();
-    if (run !== null && run.phase === 'review') {
-      return run;
-    }
-    if (Date.now() > deadline) {
-      throw new Error(`the run never reached review: ${JSON.stringify(run)}`);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-}
-
 /** Every film held, A to Z, with whether its poster and backdrop are set. */
 const filmsWithArt = (storage: LibraryStorage) =>
   storage.listMovies({ sort: 'a-z' }).map((movie) => ({
@@ -194,8 +180,7 @@ describe('createImporter: a new Backup’s folders copied over a re-linked inner
     copyTitleFoldersOver(box);
     const folder = box.storage.addLibraryFolder(box.movies);
 
-    await box.importer.scan([folder]);
-    await untilReview(box.importer);
+    await runToEnd(box.importer, [folder]);
 
     expect(filmsWithArt(box.storage)).toEqual(EVERY_FILM_WITH_ART);
   });
@@ -217,10 +202,10 @@ describe('createImporter: a new Backup’s sheet uploaded over the re-linked fol
     copyTitleFoldersOver(box);
     box.storage.addLibraryFolder(box.movies);
 
-    await box.importer.start(
+    await runToEnd(
+      box.importer,
       join(box.backedUp, '_meta', 'familyflix-library.csv')
     );
-    await untilReview(box.importer);
 
     expect(filmsWithArt(box.storage)).toEqual(EVERY_FILM_WITH_ART);
   });

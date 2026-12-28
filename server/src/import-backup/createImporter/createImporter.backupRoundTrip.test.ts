@@ -43,13 +43,14 @@ import {
 } from '../../test-support/freshStorage/freshStorage';
 import { LIBRARY_FIXTURE } from '../../test-support/libraryFixture/libraryFixture';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
+import { runToEnd, type EndedRun } from '../../test-support/runToEnd/runToEnd';
 import {
   createLibrarySheet,
   type LibrarySheet,
 } from '../createLibrarySheet/createLibrarySheet';
 import { sourceFoldersOf } from '../sourceFoldersOf/sourceFoldersOf';
 import { writeBackup } from '../writeBackup/writeBackup';
-import type { ImportRun, Movie, Subtitle } from '@/types';
+import type { Movie, Subtitle } from '@/types';
 
 // Registered after the helpers' own hooks, so it runs first: Windows will not
 // remove a sandbox holding an open database file.
@@ -108,26 +109,10 @@ function sandbox(): Sandbox {
   return { storage, importer, writer, mediaDomain, media, root, backups, dir };
 }
 
-/** The snapshot once the run has reached review, or a failure if it never does. */
-async function untilReview(importer: Importer): Promise<ImportRun> {
-  const deadline = Date.now() + 10_000;
-  for (;;) {
-    const run = importer.current();
-    if (run !== null && run.phase === 'review') {
-      return run;
-    }
-    if (Date.now() > deadline) {
-      throw new Error(`the run never reached review: ${JSON.stringify(run)}`);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-}
-
 /** One whole offline scan of the Library folder at `path`, closed at review. */
-async function scanAndClose(box: Sandbox, path: string): Promise<ImportRun> {
+async function scanAndClose(box: Sandbox, path: string): Promise<EndedRun> {
   const folder: StoredLibraryFolder = box.storage.addLibraryFolder(path);
-  await box.importer.scan([folder]);
-  const run = await untilReview(box.importer);
+  const run = await runToEnd(box.importer, [folder]);
   await box.importer.cancel();
   await box.writer.flush();
   return run;
@@ -233,13 +218,15 @@ async function backUpLibrary(box: Sandbox): Promise<string> {
 
 describe('createImporter: the Backup round trip, uploaded after a Factory reset', () => {
   /** The repro backed up, reset, the folder listed again and the sheet run to review. */
-  async function uploaded(box: Sandbox): Promise<ImportRun> {
+  async function uploaded(box: Sandbox): Promise<EndedRun> {
     const folder = await backUpLibrary(box);
     box.storage.reset();
     box.storage.addLibraryFolder(box.root);
 
-    await box.importer.start(join(folder, '_meta', 'familyflix-library.csv'));
-    return untilReview(box.importer);
+    return runToEnd(
+      box.importer,
+      join(folder, '_meta', 'familyflix-library.csv')
+    );
   }
 
   it('raises no Problem', async () => {
@@ -272,7 +259,7 @@ describe('createImporter: the Backup round trip, copied over a Library folder of
    * Amélie's video under her Source folder, the Backup folder copied over it
    * and scanned.
    */
-  async function copiedOver(box: Sandbox): Promise<ImportRun> {
+  async function copiedOver(box: Sandbox): Promise<EndedRun> {
     const folder = await backUpLibrary(box);
     box.storage.reset();
 

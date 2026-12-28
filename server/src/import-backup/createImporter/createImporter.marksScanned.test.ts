@@ -38,6 +38,7 @@ import { seriesFixture } from '../../test-support/seriesFixture/seriesFixture';
 import { idleFrameFill } from '../../test-support/idleFrameFill/idleFrameFill';
 import { idleLayoutFill } from '../../test-support/idleLayoutFill/idleLayoutFill';
 import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrarySheet';
+import { runToEnd } from '../../test-support/runToEnd/runToEnd';
 import type { ImportRun } from '@/types';
 
 /** The one root whose read fails mid-walk; `null` for none. */
@@ -116,21 +117,6 @@ function sandbox(): Sandbox {
   return { storage, importer, films, shows, gone: join(dir, 'gone'), sheet };
 }
 
-/** The snapshot once the run has reached review, or a failure if it never does. */
-async function untilReview(importer: Importer): Promise<ImportRun> {
-  const deadline = Date.now() + 10_000;
-  for (;;) {
-    const run = importer.current();
-    if (run !== null && run.phase === 'review') {
-      return run;
-    }
-    if (Date.now() > deadline) {
-      throw new Error(`the run never reached review: ${JSON.stringify(run)}`);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-}
-
 /** Each listed folder's mark, by its path. */
 function marks(storage: LibraryStorage): Record<string, string | null> {
   return Object.fromEntries(
@@ -149,12 +135,12 @@ function markOf(
 /** An ISO stamp no earlier than the run's start and no later than `now`. */
 function expectStampedDuring(
   stamp: string | null,
-  run: ImportRun,
+  run: ImportRun | null,
   now: string
 ): void {
   expect(stamp).not.toBeNull();
   expect(new Date(stamp ?? '').toISOString()).toBe(stamp);
-  expect((stamp ?? '') >= run.startedAt).toBe(true);
+  expect((stamp ?? '') >= (run?.startedAt ?? '~')).toBe(true);
   expect((stamp ?? '') <= now).toBe(true);
 }
 
@@ -164,8 +150,8 @@ describe('createImporter: a run marks what it read', () => {
     const films = box.storage.addLibraryFolder(box.films);
     const shows = box.storage.addLibraryFolder(box.shows);
 
-    await box.importer.scan([films]);
-    const run = await untilReview(box.importer);
+    await runToEnd(box.importer, [films]);
+    const run = box.importer.current();
     const now = new Date().toISOString();
 
     expectStampedDuring(markOf(box.storage, films), run, now);
@@ -177,11 +163,9 @@ describe('createImporter: a run marks what it read', () => {
     const films = box.storage.addLibraryFolder(box.films);
     const shows = box.storage.addLibraryFolder(box.shows);
 
-    await box.importer.scan([films]);
-    await untilReview(box.importer);
+    await runToEnd(box.importer, [films]);
     const marked = markOf(box.storage, films);
-    await box.importer.scan([shows]);
-    await untilReview(box.importer);
+    await runToEnd(box.importer, [shows]);
 
     expect(marked).not.toBeNull();
     expect(markOf(box.storage, films)).toBe(marked);
@@ -193,8 +177,8 @@ describe('createImporter: a run marks what it read', () => {
     const films = box.storage.addLibraryFolder(box.films);
     const shows = box.storage.addLibraryFolder(box.shows);
 
-    await box.importer.start(box.sheet);
-    const run = await untilReview(box.importer);
+    await runToEnd(box.importer, box.sheet);
+    const run = box.importer.current();
     const now = new Date().toISOString();
 
     expectStampedDuring(markOf(box.storage, films), run, now);
@@ -206,8 +190,7 @@ describe('createImporter: a run marks what it read', () => {
     const films = box.storage.addLibraryFolder(box.films);
     const gone = box.storage.addLibraryFolder(box.gone);
 
-    await box.importer.scan(box.storage.libraryFolders());
-    await untilReview(box.importer);
+    await runToEnd(box.importer, box.storage.libraryFolders());
 
     expect(markOf(box.storage, gone)).toBeNull();
     expect(markOf(box.storage, films)).not.toBeNull();
@@ -219,8 +202,7 @@ describe('createImporter: a run marks what it read', () => {
     const shows = box.storage.addLibraryFolder(box.shows);
     const gone = box.storage.addLibraryFolder(box.gone);
 
-    await box.importer.start(box.sheet);
-    await untilReview(box.importer);
+    await runToEnd(box.importer, box.sheet);
 
     expect(markOf(box.storage, gone)).toBeNull();
     expect(markOf(box.storage, films)).not.toBeNull();
@@ -233,8 +215,7 @@ describe('createImporter: a run marks what it read', () => {
     const shows = box.storage.addLibraryFolder(box.shows);
     failing.root = box.shows;
 
-    await box.importer.scan(box.storage.libraryFolders());
-    await untilReview(box.importer);
+    await runToEnd(box.importer, box.storage.libraryFolders());
 
     // The shows' read did fail: none of its titles came in, the films' did.
     expect(box.storage.getSeriesHome().series).toEqual([]);
@@ -255,8 +236,7 @@ describe('createImporter: a run marks what it read', () => {
       [shows.path]: null,
     });
 
-    await box.importer.scan([shows]);
-    await untilReview(box.importer);
+    await runToEnd(box.importer, [shows]);
 
     expect(markOf(box.storage, films)).toBeNull();
     expect(markOf(box.storage, shows)).not.toBeNull();
@@ -268,8 +248,7 @@ describe('createImporter: a run marks what it read', () => {
     box.storage.addLibraryFolder(box.shows);
     box.storage.addLibraryFolder(box.gone);
 
-    await box.importer.scan(box.storage.libraryFolders());
-    await untilReview(box.importer);
+    await runToEnd(box.importer, box.storage.libraryFolders());
 
     expect(marks(box.storage)).toEqual({
       [box.films]: expect.any(String),

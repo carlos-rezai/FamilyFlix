@@ -34,8 +34,9 @@ import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
 import { idleFrameFill } from '../../test-support/idleFrameFill/idleFrameFill';
 import { idleLayoutFill } from '../../test-support/idleLayoutFill/idleLayoutFill';
 import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrarySheet';
+import { runToEnd, type EndedRun } from '../../test-support/runToEnd/runToEnd';
 import type { LibraryStorage, StoredLibraryFolder } from '../../library';
-import type { ImportProblem, ImportRun, Series } from '@/types';
+import type { ImportProblem, Series } from '@/types';
 
 const SHOW = 'Lighthouse Keepers (2019)';
 
@@ -136,25 +137,7 @@ function sandbox(
   return { storage, importer, root, sheet };
 }
 
-/** The snapshot once the run has reached review — or a failure if it never does. */
-async function untilReview(
-  importer: Importer,
-  within = 10_000
-): Promise<ImportRun> {
-  const deadline = Date.now() + within;
-  for (;;) {
-    const run = importer.current();
-    if (run !== null && run.phase === 'review') {
-      return run;
-    }
-    if (Date.now() > deadline) {
-      throw new Error(`the run never reached review: ${JSON.stringify(run)}`);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-}
-
-const failedOf = (run: ImportRun): ImportProblem[] =>
+const failedOf = (run: EndedRun): ImportProblem[] =>
   run.problems.filter((problem) => problem.kind === 'failed');
 
 const allSeries = (storage: LibraryStorage): Series[] =>
@@ -170,8 +153,7 @@ describe('createImporter — a show’s failed copies are one failed row', () =>
       [E03]: NO_SPACE,
     });
 
-    await importer.start(sheet);
-    const run = await untilReview(importer);
+    const run = await runToEnd(importer, sheet);
 
     expect(run.problems).toEqual([
       {
@@ -189,8 +171,7 @@ describe('createImporter — a show’s failed copies are one failed row', () =>
       [E02]: 'EBUSY: resource busy or locked',
     });
 
-    await importer.start(sheet);
-    const run = await untilReview(importer);
+    const run = await runToEnd(importer, sheet);
 
     expect(failedOf(run)).toHaveLength(1);
     expect(failedOf(run)[0].reason).toBe(
@@ -205,8 +186,7 @@ describe('createImporter — a show’s failed copies are one failed row', () =>
       [E04]: NO_SPACE,
     });
 
-    await importer.start(sheet);
-    const [problem] = failedOf(await untilReview(importer));
+    const [problem] = failedOf(await runToEnd(importer, sheet));
     const detail = importer.problem(problem.id);
 
     expect(detail?.files.videos).toEqual(
@@ -223,8 +203,7 @@ describe('createImporter — a show’s failed copies are one failed row', () =>
       [E04]: NO_SPACE,
     });
 
-    await importer.start(sheet);
-    const [problem] = failedOf(await untilReview(importer));
+    const [problem] = failedOf(await runToEnd(importer, sheet));
 
     const [series] = allSeries(storage);
     expect(series).toBeDefined();
@@ -241,8 +220,7 @@ describe('createImporter — a show’s failed copies are one failed row', () =>
       [E03]: NO_SPACE,
     });
 
-    await importer.start(sheet);
-    const failed = failedOf(await untilReview(importer));
+    const failed = failedOf(await runToEnd(importer, sheet));
 
     expect(failed).toHaveLength(1);
     const [problem] = failed;
@@ -258,8 +236,7 @@ describe('createImporter — a show’s failed copies are one failed row', () =>
       [E03]: NO_SPACE,
     });
 
-    await importer.start(sheet);
-    const [problem] = failedOf(await untilReview(importer));
+    const [problem] = failedOf(await runToEnd(importer, sheet));
 
     expect(importer.dismiss(problem.id)).toBe(true);
     expect(importer.current()?.problems).toEqual([]);
@@ -272,8 +249,7 @@ describe('createImporter — a show’s failed copies are one failed row', () =>
       [E02]: NO_SPACE,
     });
 
-    await importer.start(sheet);
-    const run = await untilReview(importer);
+    const run = await runToEnd(importer, sheet);
 
     expect(failedOf(run)).toHaveLength(2);
     expect(failedOf(run)).toContainEqual({
@@ -339,7 +315,7 @@ describe('createImporter — at most one Problem per kind per source', () => {
   }
 
   /** Every kind-and-source key filed more than once. */
-  function filedTwice(importer: Importer, run: ImportRun): string[] {
+  function filedTwice(importer: Importer, run: EndedRun): string[] {
     const seen = new Map<string, number>();
     for (const problem of run.problems) {
       const detail = importer.problem(problem.id);
@@ -354,8 +330,7 @@ describe('createImporter — at most one Problem per kind per source', () => {
   it('holds over a Folder scan of the generated tree', async () => {
     const { importer, folder } = generatedTree();
 
-    await importer.scan([folder]);
-    const run = await untilReview(importer, 60_000);
+    const run = await runToEnd(importer, [folder], { within: 60_000 });
 
     expect(filedTwice(importer, run)).toEqual([]);
     expect(
@@ -368,8 +343,7 @@ describe('createImporter — at most one Problem per kind per source', () => {
   it('holds over a sheet naming every show of the generated tree', async () => {
     const { importer, sheet } = generatedTree();
 
-    await importer.start(sheet);
-    const run = await untilReview(importer, 60_000);
+    const run = await runToEnd(importer, sheet, { within: 60_000 });
 
     expect(filedTwice(importer, run)).toEqual([]);
     expect(
