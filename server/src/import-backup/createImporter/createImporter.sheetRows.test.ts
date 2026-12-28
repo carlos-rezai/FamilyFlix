@@ -20,7 +20,7 @@ import { cpSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-import { createImporter, type Importer } from './createImporter';
+import { createImporter } from './createImporter';
 import { createMedia } from '../../media/createMedia/createMedia';
 import { unfittedArt } from '../../test-support/unfittedArt/unfittedArt';
 import { createPlayback } from '../../playback/createPlayback/createPlayback';
@@ -33,8 +33,9 @@ import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
 import { idleFrameFill } from '../../test-support/idleFrameFill/idleFrameFill';
 import { idleLayoutFill } from '../../test-support/idleLayoutFill/idleLayoutFill';
 import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrarySheet';
+import { runToEnd, type EndedRun } from '../../test-support/runToEnd/runToEnd';
 import type { LibraryStorage } from '../../library';
-import { SHEET_COLUMNS, type ImportRun, type SheetColumn } from '@/types';
+import { SHEET_COLUMNS, type SheetColumn } from '@/types';
 
 /** One sheet line, its cells by column, a column left out a blank cell. */
 const line = (cells: Partial<Record<SheetColumn, string | number>>): string =>
@@ -112,7 +113,7 @@ const BACKUP_SHEET = sheetOf([
 async function importSheet(
   fixture: string,
   sheet: string
-): Promise<{ storage: LibraryStorage; run: ImportRun }> {
+): Promise<{ storage: LibraryStorage; run: EndedRun }> {
   const dir = sandboxRoot('familyflix-import-one-sheet-');
   const media = join(dir, 'media');
   mkdirSync(media);
@@ -132,23 +133,7 @@ async function importSheet(
     frameFill: idleFrameFill(),
   });
 
-  await importer.start(sheetPath);
-  return { storage, run: await untilReview(importer) };
-}
-
-/** The snapshot once the run has reached review, or a failure if it never does. */
-async function untilReview(importer: Importer): Promise<ImportRun> {
-  const deadline = Date.now() + 10_000;
-  for (;;) {
-    const run = importer.current();
-    if (run !== null && run.phase === 'review') {
-      return run;
-    }
-    if (Date.now() > deadline) {
-      throw new Error(`the run never reached review: ${JSON.stringify(run)}`);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
+  return { storage, run: await runToEnd(importer, sheetPath) };
 }
 
 describe('createImporter: Import from spreadsheet reads Season and Episode rows', () => {
