@@ -17,7 +17,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { createImporter, type Importer } from './createImporter';
+import { createImporter } from './createImporter';
 import { createSqliteStorage } from '../../library';
 import { createMedia } from '../../media/createMedia/createMedia';
 import { unfittedArt } from '../../test-support/unfittedArt/unfittedArt';
@@ -32,18 +32,9 @@ import { seriesFixture } from '../../test-support/seriesFixture/seriesFixture';
 import { idleFrameFill } from '../../test-support/idleFrameFill/idleFrameFill';
 import { idleLayoutFill } from '../../test-support/idleLayoutFill/idleLayoutFill';
 import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrarySheet';
+import { runToEnd } from '../../test-support/runToEnd/runToEnd';
 
 afterEach(closeTracked);
-
-async function untilReview(importer: Importer): Promise<void> {
-  const deadline = Date.now() + 10_000;
-  while (importer.current()?.phase !== 'review') {
-    if (Date.now() > deadline) {
-      throw new Error('the run never reached review');
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-}
 
 describe('createImporter — the Import phase under Link', () => {
   it('gives the loop a turn between titles, so a poll is answered mid-run', async () => {
@@ -86,8 +77,7 @@ describe('createImporter — the Import phase under Link', () => {
     });
 
     setImmediate(turn);
-    await importer.scan([storage.addLibraryFolder(root)]);
-    await untilReview(importer);
+    await runToEnd(importer, [storage.addLibraryFolder(root)]);
     turning = false;
 
     expect(turnAtEachTitle).toHaveLength(4);

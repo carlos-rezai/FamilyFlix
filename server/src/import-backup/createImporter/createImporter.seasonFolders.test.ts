@@ -31,7 +31,7 @@ import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
 import { idleFrameFill } from '../../test-support/idleFrameFill/idleFrameFill';
 import { idleLayoutFill } from '../../test-support/idleLayoutFill/idleLayoutFill';
 import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrarySheet';
-import type { ImportRun } from '@/types';
+import { runToEnd } from '../../test-support/runToEnd/runToEnd';
 
 /** The four shapes: each Show folder, its Season folder and its videos. */
 const SHOWS: readonly (readonly [string, string, readonly string[]])[] = [
@@ -89,27 +89,11 @@ function sandbox(): {
   return { storage, importer, folder };
 }
 
-/** The snapshot once the run has reached review, or a failure if it never does. */
-async function untilReview(importer: Importer): Promise<ImportRun> {
-  const deadline = Date.now() + 10_000;
-  for (;;) {
-    const run = importer.current();
-    if (run !== null && run.phase === 'review') {
-      return run;
-    }
-    if (Date.now() > deadline) {
-      throw new Error(`the run never reached review: ${JSON.stringify(run)}`);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-}
-
 describe('createImporter.scan: the four shapes the layout does not read', () => {
   it('makes no series and no film, each show one Off-layout folder', async () => {
     const { storage, importer, folder } = sandbox();
 
-    await importer.scan([folder]);
-    const run = await untilReview(importer);
+    const run = await runToEnd(importer, [folder]);
 
     expect(storage.listMovies({ sort: 'a-z' })).toEqual([]);
     expect(storage.getSeriesHome().series).toEqual([]);

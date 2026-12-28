@@ -40,7 +40,8 @@ import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrar
 import { LIBRARY_FIXTURE } from '../../test-support/libraryFixture/libraryFixture';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
 import { seriesFixture } from '../../test-support/seriesFixture/seriesFixture';
-import type { ImportRun, SeriesDetail } from '@/types';
+import { runToEnd, type EndedRun } from '../../test-support/runToEnd/runToEnd';
+import type { SeriesDetail } from '@/types';
 
 const SHOW = 'Tidewater (2018)';
 
@@ -119,25 +120,9 @@ function sandbox(wrap: (real: Media) => Media = (real) => real): Sandbox {
   return { storage, importer, folder, media, bytes };
 }
 
-/** The snapshot once the run has reached review, or a failure if it never does. */
-async function untilReview(importer: Importer): Promise<ImportRun> {
-  const deadline = Date.now() + 10_000;
-  for (;;) {
-    const run = importer.current();
-    if (run !== null && run.phase === 'review') {
-      return run;
-    }
-    if (Date.now() > deadline) {
-      throw new Error(`the run never reached review: ${JSON.stringify(run)}`);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-}
-
 /** One whole Folder scan. */
-async function scanOnce(box: Sandbox): Promise<ImportRun> {
-  await box.importer.scan([box.folder]);
-  return untilReview(box.importer);
+async function scanOnce(box: Sandbox): Promise<EndedRun> {
+  return runToEnd(box.importer, [box.folder]);
 }
 
 /** Tidewater as the library holds it, or a failure when it holds none. */

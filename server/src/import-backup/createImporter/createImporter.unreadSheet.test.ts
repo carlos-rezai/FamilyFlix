@@ -30,8 +30,8 @@ import {
 } from '../../test-support/freshStorage/freshStorage';
 import { LIBRARY_FIXTURE } from '../../test-support/libraryFixture/libraryFixture';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
+import { runToEnd } from '../../test-support/runToEnd/runToEnd';
 import { createLibrarySheet } from '../createLibrarySheet/createLibrarySheet';
-import type { ImportRun } from '@/types';
 
 // Registered after the helpers' own hooks, so it runs first: Windows will not
 // remove a sandbox holding an open database file.
@@ -68,29 +68,11 @@ function sandbox() {
   return { importer, sheetPath, folder: storage.addLibraryFolder(root) };
 }
 
-/** The snapshot once the run has reached review, or a failure if it never does. */
-async function untilReview(
-  current: () => ImportRun | null
-): Promise<ImportRun> {
-  const deadline = Date.now() + 10_000;
-  for (;;) {
-    const run = current();
-    if (run !== null && run.phase === 'review') {
-      return run;
-    }
-    if (Date.now() > deadline) {
-      throw new Error(`the run never reached review: ${JSON.stringify(run)}`);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-}
-
 describe('createImporter.scan: a Meta sheet that does not read', () => {
   it('logs the `left as it is` line and raises no Problem', async () => {
     const { importer, folder } = sandbox();
 
-    await importer.scan([folder]);
-    const run = await untilReview(() => importer.current());
+    const run = await runToEnd(importer, [folder]);
     expect(run.problems).toEqual([]);
   });
 });

@@ -52,7 +52,8 @@ import { seriesFixture } from '../../test-support/seriesFixture/seriesFixture';
 import { idleFrameFill } from '../../test-support/idleFrameFill/idleFrameFill';
 import { idleLayoutFill } from '../../test-support/idleLayoutFill/idleLayoutFill';
 import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrarySheet';
-import type { Episode, ImportProblem, ImportRun } from '@/types';
+import { runToEnd, type EndedRun } from '../../test-support/runToEnd/runToEnd';
+import type { Episode, ImportProblem } from '@/types';
 
 // Registered after the helpers' own hooks, so it runs first: Windows will not
 // remove a sandbox holding an open database file.
@@ -120,27 +121,12 @@ function sandbox(): Sandbox {
   };
 }
 
-async function untilReview(importer: Importer): Promise<ImportRun> {
-  const deadline = Date.now() + 10_000;
-  for (;;) {
-    const run = importer.current();
-    if (run !== null && run.phase === 'review') {
-      return run;
-    }
-    if (Date.now() > deadline) {
-      throw new Error(`the run never reached review: ${JSON.stringify(run)}`);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-}
-
-async function scanOnce(box: Sandbox): Promise<ImportRun> {
-  await box.importer.scan([box.shows]);
-  return untilReview(box.importer);
+async function scanOnce(box: Sandbox): Promise<EndedRun> {
+  return runToEnd(box.importer, [box.shows]);
 }
 
 /** The one `missing` Problem titled so; throws when there is not exactly one. */
-function missingNamed(run: ImportRun, title: string): ImportProblem {
+function missingNamed(run: EndedRun, title: string): ImportProblem {
   const found = run.problems.filter(
     (problem) => problem.kind === 'missing' && problem.title === title
   );

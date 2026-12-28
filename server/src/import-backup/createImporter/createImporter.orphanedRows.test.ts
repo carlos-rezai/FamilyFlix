@@ -32,11 +32,11 @@ import {
 import { LIBRARY_FIXTURE } from '../../test-support/libraryFixture/libraryFixture';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
 import { SERIES_FIXTURE } from '../../test-support/seriesFixture/seriesFixture';
+import { runToEnd, type EndedRun } from '../../test-support/runToEnd/runToEnd';
 import {
   createLibrarySheet,
   type LibrarySheet,
 } from '../createLibrarySheet/createLibrarySheet';
-import type { ImportRun } from '@/types';
 
 // Registered after the helpers' own hooks, so it runs first: Windows will not
 // remove a sandbox holding an open database file.
@@ -82,26 +82,10 @@ function sandbox(): Sandbox {
   return { storage, importer, writer, root };
 }
 
-/** The snapshot once the run has reached review, or a failure if it never does. */
-async function untilReview(importer: Importer): Promise<ImportRun> {
-  const deadline = Date.now() + 10_000;
-  for (;;) {
-    const run = importer.current();
-    if (run !== null && run.phase === 'review') {
-      return run;
-    }
-    if (Date.now() > deadline) {
-      throw new Error(`the run never reached review: ${JSON.stringify(run)}`);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-}
-
 /** One offline Folder scan of the Library folder, answered at review. */
-async function scanToReview(box: Sandbox): Promise<ImportRun> {
+async function scanToReview(box: Sandbox): Promise<EndedRun> {
   const folder = box.storage.addLibraryFolder(box.root);
-  await box.importer.scan([folder]);
-  return untilReview(box.importer);
+  return runToEnd(box.importer, [folder]);
 }
 
 /** The run closed and its sheet flushed: what _Done_ leaves. */

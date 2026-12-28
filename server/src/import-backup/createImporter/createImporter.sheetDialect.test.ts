@@ -35,11 +35,12 @@ import {
 } from '../../test-support/freshStorage/freshStorage';
 import { LIBRARY_FIXTURE } from '../../test-support/libraryFixture/libraryFixture';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
+import { runToEnd, type EndedRun } from '../../test-support/runToEnd/runToEnd';
 import {
   createLibrarySheet,
   type LibrarySheet,
 } from '../createLibrarySheet/createLibrarySheet';
-import type { ImportRun, Movie } from '@/types';
+import type { Movie } from '@/types';
 
 // Registered after the helpers' own hooks, so it runs first: Windows will not
 // remove a sandbox holding an open database file.
@@ -86,26 +87,11 @@ function sandbox(): Sandbox {
   };
 }
 
-async function untilReview(importer: Importer): Promise<ImportRun> {
-  const deadline = Date.now() + 10_000;
-  for (;;) {
-    const run = importer.current();
-    if (run !== null && run.phase === 'review') {
-      return run;
-    }
-    if (Date.now() > deadline) {
-      throw new Error(`the run never reached review: ${JSON.stringify(run)}`);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-}
-
 async function scanned(
   importer: Importer,
   folder: StoredLibraryFolder
-): Promise<ImportRun> {
-  await importer.scan([folder]);
-  return untilReview(importer);
+): Promise<EndedRun> {
+  return runToEnd(importer, [folder]);
 }
 
 function movieTitled(storage: LibraryStorage, title: string): Movie {

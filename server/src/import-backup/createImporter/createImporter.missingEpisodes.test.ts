@@ -46,7 +46,8 @@ import { seriesFixture } from '../../test-support/seriesFixture/seriesFixture';
 import { idleFrameFill } from '../../test-support/idleFrameFill/idleFrameFill';
 import { idleLayoutFill } from '../../test-support/idleLayoutFill/idleLayoutFill';
 import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrarySheet';
-import type { ImportProblem, ImportRun } from '@/types';
+import { runToEnd, type EndedRun } from '../../test-support/runToEnd/runToEnd';
+import type { ImportProblem } from '@/types';
 
 // Registered after the helpers' own hooks, so it runs first: Windows will not
 // remove a sandbox holding an open database file.
@@ -136,39 +137,24 @@ function secondFolder(box: Sandbox): StoredLibraryFolder {
   return box.storage.addLibraryFolder(root);
 }
 
-async function untilReview(importer: Importer): Promise<ImportRun> {
-  const deadline = Date.now() + 10_000;
-  for (;;) {
-    const run = importer.current();
-    if (run !== null && run.phase === 'review') {
-      return run;
-    }
-    if (Date.now() > deadline) {
-      throw new Error(`the run never reached review: ${JSON.stringify(run)}`);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-}
-
 /** One scan of `folders`, to review; the run is left there. */
 async function scanOnce(
   box: Sandbox,
   folders: StoredLibraryFolder[] = [box.shows]
-): Promise<ImportRun> {
-  await box.importer.scan(folders);
-  return untilReview(box.importer);
+): Promise<EndedRun> {
+  return runToEnd(box.importer, folders);
 }
 
-const missingOf = (run: ImportRun): ImportProblem[] =>
+const missingOf = (run: EndedRun): ImportProblem[] =>
   run.problems.filter((problem) => problem.kind === 'missing');
 
-const missingTitles = (run: ImportRun): string[] =>
+const missingTitles = (run: EndedRun): string[] =>
   missingOf(run)
     .map((problem) => problem.title)
     .sort();
 
 /** The one `missing` Problem titled so; throws when there is not exactly one. */
-function missingNamed(run: ImportRun, title: string): ImportProblem {
+function missingNamed(run: EndedRun, title: string): ImportProblem {
   const found = missingOf(run).filter((problem) => problem.title === title);
   if (found.length !== 1) {
     throw new Error(

@@ -39,7 +39,8 @@ import { seriesFixture } from '../../test-support/seriesFixture/seriesFixture';
 import { idleFrameFill } from '../../test-support/idleFrameFill/idleFrameFill';
 import { idleLayoutFill } from '../../test-support/idleLayoutFill/idleLayoutFill';
 import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrarySheet';
-import type { ImportProblem, ImportRun } from '@/types';
+import { runToEnd, type EndedRun } from '../../test-support/runToEnd/runToEnd';
+import type { ImportProblem } from '@/types';
 
 // Registered after the helpers' own hooks, so it runs first: Windows will not
 // remove a sandbox holding an open database file.
@@ -88,24 +89,12 @@ function sandbox(): Sandbox {
   return { dir, storage, importer, library: storage.addLibraryFolder(films) };
 }
 
-async function scanOnce(box: Sandbox): Promise<ImportRun> {
-  await box.importer.scan([box.library]);
-  const deadline = Date.now() + 10_000;
-  for (;;) {
-    const run = box.importer.current();
-    if (run !== null && run.phase === 'review') {
-      return run;
-    }
-    if (Date.now() > deadline) {
-      throw new Error(`the run never reached review: ${JSON.stringify(run)}`);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-}
+const scanOnce = (box: Sandbox): Promise<EndedRun> =>
+  runToEnd(box.importer, [box.library]);
 
 /** The one Problem of this kind and title; throws unless exactly one. */
 function problemNamed(
-  run: ImportRun,
+  run: EndedRun,
   kind: ImportProblem['kind'],
   title: string
 ): ImportProblem {
@@ -120,7 +109,7 @@ function problemNamed(
   return found[0] as ImportProblem;
 }
 
-const kindsAndTitles = (run: ImportRun): string[] =>
+const kindsAndTitles = (run: EndedRun): string[] =>
   run.problems.map((problem) => `${problem.kind} ${problem.title}`);
 
 const filmTitles = (box: Sandbox): string[] =>

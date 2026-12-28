@@ -36,7 +36,7 @@ import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
 import { idleFrameFill } from '../../test-support/idleFrameFill/idleFrameFill';
 import { idleLayoutFill } from '../../test-support/idleLayoutFill/idleLayoutFill';
 import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrarySheet';
-import type { ImportRun } from '@/types';
+import { runToEnd, type EndedRun } from '../../test-support/runToEnd/runToEnd';
 
 afterEach(closeTracked);
 
@@ -88,26 +88,11 @@ function sandbox(): Sandbox {
   return { storage, importer, dir };
 }
 
-async function untilReview(importer: Importer): Promise<ImportRun> {
-  const deadline = Date.now() + 10_000;
-  for (;;) {
-    const run = importer.current();
-    if (run !== null && run.phase === 'review') {
-      return run;
-    }
-    if (Date.now() > deadline) {
-      throw new Error(`the run never reached review: ${JSON.stringify(run)}`);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-}
-
 async function scanOnce(
   importer: Importer,
   folders: StoredLibraryFolder[]
-): Promise<ImportRun> {
-  await importer.scan(folders);
-  const run = await untilReview(importer);
+): Promise<EndedRun> {
+  const run = await runToEnd(importer, folders);
   await importer.cancel();
   return run;
 }

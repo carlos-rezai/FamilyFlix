@@ -49,7 +49,8 @@ import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
 import { idleFrameFill } from '../../test-support/idleFrameFill/idleFrameFill';
 import { idleLayoutFill } from '../../test-support/idleLayoutFill/idleLayoutFill';
 import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrarySheet';
-import type { ImportRun, Movie } from '@/types';
+import { runToEnd, type EndedRun } from '../../test-support/runToEnd/runToEnd';
+import type { Movie } from '@/types';
 
 afterEach(closeTracked);
 
@@ -94,24 +95,9 @@ function sandbox({
   return { storage, db, importer, playback, media, folder };
 }
 
-async function untilReview(importer: Importer): Promise<ImportRun> {
-  const deadline = Date.now() + 10_000;
-  for (;;) {
-    const run = importer.current();
-    if (run !== null && run.phase === 'review') {
-      return run;
-    }
-    if (Date.now() > deadline) {
-      throw new Error(`the run never reached review: ${JSON.stringify(run)}`);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-}
-
 /** One whole scan, then the run let go, so another may start. */
-async function scanOnce(box: Sandbox): Promise<ImportRun> {
-  await box.importer.scan([box.folder]);
-  const run = await untilReview(box.importer);
+async function scanOnce(box: Sandbox): Promise<EndedRun> {
+  const run = await runToEnd(box.importer, [box.folder]);
   await box.importer.cancel();
   return run;
 }

@@ -40,7 +40,8 @@ import { idleLayoutFill } from '../../test-support/idleLayoutFill/idleLayoutFill
 import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrarySheet';
 import { LIBRARY_FIXTURE } from '../../test-support/libraryFixture/libraryFixture';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
-import type { ImportRun, Movie } from '@/types';
+import { runToEnd, type EndedRun } from '../../test-support/runToEnd/runToEnd';
+import type { Movie } from '@/types';
 
 const DIE_HARD = 'Die Hard (1988)';
 
@@ -163,25 +164,9 @@ function laySheet(
   );
 }
 
-/** The snapshot once the run has reached review, or a failure if it never does. */
-async function untilReview(importer: Importer): Promise<ImportRun> {
-  const deadline = Date.now() + 10_000;
-  for (;;) {
-    const run = importer.current();
-    if (run !== null && run.phase === 'review') {
-      return run;
-    }
-    if (Date.now() > deadline) {
-      throw new Error(`the run never reached review: ${JSON.stringify(run)}`);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-}
-
 /** One whole Folder scan, then the run let go. */
-async function scanOnce(box: Sandbox): Promise<ImportRun> {
-  await box.importer.scan([box.folder]);
-  const run = await untilReview(box.importer);
+async function scanOnce(box: Sandbox): Promise<EndedRun> {
+  const run = await runToEnd(box.importer, [box.folder]);
   await box.importer.cancel();
   return run;
 }

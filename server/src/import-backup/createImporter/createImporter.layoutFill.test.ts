@@ -41,7 +41,7 @@ import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrar
 import { LIBRARY_FIXTURE } from '../../test-support/libraryFixture/libraryFixture';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
 import { SERIES_FIXTURE } from '../../test-support/seriesFixture/seriesFixture';
-import type { ImportRun } from '@/types';
+import { runToEnd, type EndedRun } from '../../test-support/runToEnd/runToEnd';
 
 const DIE_HARD = 'Die Hard (1988)';
 const TIDEWATER = 'Tidewater (2018)';
@@ -179,25 +179,9 @@ function treeOf(dir: string): [string, string][] {
   return found.sort(([a], [b]) => a.localeCompare(b));
 }
 
-/** The snapshot once the run has reached review, or a failure if it never does. */
-async function untilReview(importer: Importer): Promise<ImportRun> {
-  const deadline = Date.now() + 10_000;
-  for (;;) {
-    const run = importer.current();
-    if (run !== null && run.phase === 'review') {
-      return run;
-    }
-    if (Date.now() > deadline) {
-      throw new Error(`the run never reached review: ${JSON.stringify(run)}`);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-}
-
 /** One whole Folder scan of the sandbox's Library folder, copying. */
-async function scanOnce(box: Sandbox): Promise<ImportRun> {
-  await box.importer.scan([box.folder]);
-  return untilReview(box.importer);
+async function scanOnce(box: Sandbox): Promise<EndedRun> {
+  return runToEnd(box.importer, [box.folder]);
 }
 
 /** Every title id the library holds, films and series, sorted. */
@@ -294,7 +278,7 @@ describe('createImporter.scan: a folder the Layout fill can’t write', () => {
 
     const run = await scanOnce(box);
     expect(readFileSync(images, 'utf8')).toBe('not a folder');
-    expect(run.phase).toBe('review');
+    expect(box.importer.current()?.phase).toBe('review');
     expect(
       box.storage.listMovies({ sort: 'a-z' }).map((movie) => movie.title)
     ).toContain('Die Hard');

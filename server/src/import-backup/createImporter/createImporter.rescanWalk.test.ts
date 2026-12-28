@@ -70,7 +70,8 @@ import { idleFrameFill } from '../../test-support/idleFrameFill/idleFrameFill';
 import { LIBRARY_FIXTURE } from '../../test-support/libraryFixture/libraryFixture';
 import { everyTitle } from '../../test-support/everyTitle/everyTitle';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
-import { ENRICH_FIELDS, type ImportRun } from '@/types';
+import { runToEnd, type EndedRun } from '../../test-support/runToEnd/runToEnd';
+import { ENRICH_FIELDS } from '@/types';
 
 // Registered after the helpers' own hooks, so it runs first: Windows will not
 // remove a sandbox holding an open database file.
@@ -184,24 +185,9 @@ function sandbox(): Sandbox {
   };
 }
 
-async function untilReview(importer: Importer): Promise<ImportRun> {
-  const deadline = Date.now() + 10_000;
-  for (;;) {
-    const run = importer.current();
-    if (run !== null && run.phase === 'review') {
-      return run;
-    }
-    if (Date.now() > deadline) {
-      throw new Error(`the run never reached review: ${JSON.stringify(run)}`);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-}
-
 /** _Scan all folders_ closed at review. */
-async function scanAll(box: Sandbox): Promise<ImportRun> {
-  await box.importer.scan(box.storage.libraryFolders());
-  const run = await untilReview(box.importer);
+async function scanAll(box: Sandbox): Promise<EndedRun> {
+  const run = await runToEnd(box.importer, box.storage.libraryFolders());
   await box.importer.cancel();
   await box.writer.flush();
   return run;

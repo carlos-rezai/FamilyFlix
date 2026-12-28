@@ -42,7 +42,8 @@ import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
 import { idleFrameFill } from '../../test-support/idleFrameFill/idleFrameFill';
 import { idleLayoutFill } from '../../test-support/idleLayoutFill/idleLayoutFill';
 import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrarySheet';
-import type { ImportProblem, ImportRun } from '@/types';
+import { runToEnd, type EndedRun } from '../../test-support/runToEnd/runToEnd';
+import type { ImportProblem } from '@/types';
 
 // Registered after the helpers' own hooks, so it runs first: Windows will not
 // remove a sandbox holding an open database file.
@@ -107,28 +108,13 @@ function makeMixedHarbor(box: Sandbox): void {
   putVideo(box, join(HARBOR, HARBOR_SECOND));
 }
 
-async function untilReview(importer: Importer): Promise<ImportRun> {
-  const deadline = Date.now() + 10_000;
-  for (;;) {
-    const run = importer.current();
-    if (run !== null && run.phase === 'review') {
-      return run;
-    }
-    if (Date.now() > deadline) {
-      throw new Error(`the run never reached review: ${JSON.stringify(run)}`);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-}
-
 /** One Link scan of the films folder, to review; the run is left there. */
-async function scanOnce(box: Sandbox): Promise<ImportRun> {
-  await box.importer.scan([box.films]);
-  return untilReview(box.importer);
+async function scanOnce(box: Sandbox): Promise<EndedRun> {
+  return runToEnd(box.importer, [box.films]);
 }
 
 /** The run's `off-layout` Problems, in its order. */
-const offLayoutOf = (run: ImportRun): ImportProblem[] =>
+const offLayoutOf = (run: Pick<EndedRun, 'problems'>): ImportProblem[] =>
   run.problems.filter((problem) => problem.kind === 'off-layout');
 
 const filmTitles = (storage: LibraryStorage): string[] =>
@@ -203,7 +189,9 @@ describe('createImporter: an Off-layout folder is a Problem', () => {
     expect(heat?.title).toBe('Heat');
 
     expect(box.importer.dismiss(heat?.id ?? '')).toBe(true);
-    expect(offLayoutOf(box.importer.current() as ImportRun)).toEqual([]);
+    expect(
+      offLayoutOf({ problems: box.importer.current()?.problems ?? [] })
+    ).toEqual([]);
 
     const next = await scanOnce(box);
 
