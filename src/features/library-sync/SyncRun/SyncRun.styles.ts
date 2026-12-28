@@ -1,6 +1,5 @@
 import styled, { type DefaultTheme } from 'styled-components';
 
-import { controlStates } from '@/styles/interactionStates/interactionStates';
 import type { StepState } from '../syncView/syncView';
 
 const DONE_TINT = 'rgba(138, 154, 107, 0.16)';
@@ -218,37 +217,12 @@ export const DoneLine = styled.div`
   color: ${({ theme }) => theme.colors.textFaint};
 `;
 
-/** The quiet line under the done card. */
-export const Note = styled.div`
+/** Where the **Quiet note** stands, under the done card. */
+export const NoteSlot = styled.div`
   margin-top: 14px;
   padding: 0 4px;
-  font-family: ${({ theme }) => theme.fonts.sans};
-  font-size: 13px;
-  line-height: 1.5;
-  color: ${({ theme }) => theme.colors.textFaint};
 `;
 
-/** _Add a key_, at the end of the quiet line. */
-export const NoteAction = styled.button`
-  padding: 0 2px;
-  background: transparent;
-  border: none;
-  border-radius: 4px;
-  font-family: ${({ theme }) => theme.fonts.sans};
-  font-size: 13px;
-  font-weight: 600;
-  color: ${({ theme }) => theme.colors.textDim};
-  cursor: pointer;
-
-  ${controlStates('none')}
-
-  &:hover {
-    color: ${({ theme }) => theme.colors.accent};
-  }
-`;
-
-export const Actions = styled.div`
-  display: flex;
-  gap: 12px;
+export const ActionsSlot = styled.div`
   margin-top: 24px;
 `;

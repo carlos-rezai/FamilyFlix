@@ -6,7 +6,6 @@ import {
   SkipAllButton,
   Tiles as ReviewTiles,
 } from './reviewList.styles';
-import { Actions as RunActions, Note } from '../SyncRun/SyncRun.styles';
 
 /** The two tiles, closer to the quiet line under them. */
 export const Tiles = styled(ReviewTiles)`
@@ -18,10 +17,9 @@ export const Tiles = styled(ReviewTiles)`
   }
 `;
 
-/** The quiet line between the tiles and the list. */
-export const ReviewNote = styled(Note)`
+/** Where the **Quiet note** stands, between the tiles and the list. */
+export const NoteSlot = styled.div`
   margin: 0 4px 22px;
-  padding: 0;
 `;
 
 export const ListHeading = styled(ReviewListHeading)`
@@ -41,7 +39,7 @@ export const Refusal = styled.p`
 `;
 
 /** The ways on, a little further from the list. */
-export const Actions = styled(RunActions)`
+export const ActionsSlot = styled.div`
   margin-top: 28px;
 `;
 

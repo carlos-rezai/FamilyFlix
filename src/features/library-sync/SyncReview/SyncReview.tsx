@@ -1,10 +1,6 @@
 import { useState } from 'react';
 
 import { Accordion, PillTabs } from '@/components';
-import { ProblemRow } from '../ProblemRow/ProblemRow';
-import { DOT_TONE } from '../ProblemRow/ProblemRow.styles';
-import { StatTile } from '../StatTile/StatTile';
-import { Button } from '@/primitives';
 import {
   PROBLEM_KINDS,
   type CurrentSync,
@@ -13,8 +9,12 @@ import {
   type SyncSource,
 } from '@/types';
 import { isMatchKind, kindFilter, spellCount } from '@/utils';
-import { NoteAction } from '../SyncRun/SyncRun.styles';
+import { EndActions } from '../EndActions/EndActions';
+import { ProblemRow } from '../ProblemRow/ProblemRow';
+import { DOT_TONE } from '../ProblemRow/ProblemRow.styles';
+import { QuietNote } from '../QuietNote/QuietNote';
 import { PROBLEM_KIND_LABELS, reviewGroups } from '../reviewView/reviewView';
+import { StatTile } from '../StatTile/StatTile';
 import { doneView, offersKey } from '../syncView/syncView';
 import { useSyncReview } from '../useSyncReview/useSyncReview';
 import {
@@ -30,11 +30,11 @@ import {
   SkipAllButton,
 } from './reviewList.styles';
 import {
-  Actions,
+  ActionsSlot,
   FilterRow,
   ListHeading,
+  NoteSlot,
   Refusal,
-  ReviewNote,
   SectionCount,
   SectionHead,
   SectionHint,
@@ -166,17 +166,13 @@ export function SyncReview({
         />
       </Tiles>
       {note === null ? null : (
-        <ReviewNote>
-          {note}
-          {offersKey(run) ? (
-            <>
-              {' '}
-              <NoteAction type="button" onClick={onAddKey}>
-                Add a key
-              </NoteAction>
-            </>
-          ) : null}
-        </ReviewNote>
+        <NoteSlot>
+          <QuietNote
+            note={note}
+            offersKey={offersKey(run)}
+            onAddKey={onAddKey}
+          />
+        </NoteSlot>
       )}
 
       {problems.length === 0 ? (
@@ -312,16 +308,13 @@ export function SyncReview({
         </>
       )}
 
-      <Actions>
-        <Button label="Done" onClick={onDone} />
-        {offersLibrary ? (
-          <Button
-            label="View library"
-            variant="secondary"
-            onClick={onViewLibrary}
-          />
-        ) : null}
-      </Actions>
+      <ActionsSlot>
+        <EndActions
+          offersLibrary={offersLibrary}
+          onDone={onDone}
+          onViewLibrary={onViewLibrary}
+        />
+      </ActionsSlot>
     </>
   );
 }

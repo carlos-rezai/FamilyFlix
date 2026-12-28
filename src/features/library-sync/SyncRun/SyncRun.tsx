@@ -8,6 +8,8 @@ import type { CurrentSync, StartSync } from '@/types';
 import { isLiveSync, parseSyncState } from '@/utils';
 import { useRefusable } from '../useRefusable/useRefusable';
 import { useNow } from '../useNow/useNow';
+import { EndActions } from '../EndActions/EndActions';
+import { QuietNote } from '../QuietNote/QuietNote';
 import { SyncReview } from '../SyncReview/SyncReview';
 import {
   cancelledLine,
@@ -20,7 +22,7 @@ import {
   stepsView,
 } from '../syncView/syncView';
 import {
-  Actions,
+  ActionsSlot,
   CancelledActions,
   CancelledCard,
   CancelledHeadline,
@@ -33,8 +35,7 @@ import {
   Elapsed,
   ItemRow,
   LeaveRow,
-  Note,
-  NoteAction,
+  NoteSlot,
   Refusal,
   RunningCard,
   RunningHeadline,
@@ -216,28 +217,21 @@ function Done({ run, onDone, onAddKey, onViewLibrary }: DoneProps) {
         </DoneWords>
       </DoneCard>
       {view.note === null ? null : (
-        <Note>
-          {view.note}
-          {offersKey(run) ? (
-            <>
-              {' '}
-              <NoteAction type="button" onClick={onAddKey}>
-                Add a key
-              </NoteAction>
-            </>
-          ) : null}
-        </Note>
-      )}
-      <Actions>
-        <Button label="Done" onClick={onDone} />
-        {view.offersLibrary ? (
-          <Button
-            label="View library"
-            variant="secondary"
-            onClick={onViewLibrary}
+        <NoteSlot>
+          <QuietNote
+            note={view.note}
+            offersKey={offersKey(run)}
+            onAddKey={onAddKey}
           />
-        ) : null}
-      </Actions>
+        </NoteSlot>
+      )}
+      <ActionsSlot>
+        <EndActions
+          offersLibrary={view.offersLibrary}
+          onDone={onDone}
+          onViewLibrary={onViewLibrary}
+        />
+      </ActionsSlot>
     </>
   );
 }
