@@ -75,7 +75,7 @@ export interface FolderTreeRow {
   folder: LibraryTreeFolder;
   /** Its path. */
   name: string;
-  /** _N titles_, or _Not scanned yet_. */
+  /** _N titles_, or _Not synced yet_. */
   meta: string;
   /** _Can’t be reached right now_, else `null`. */
   warn: string | null;
@@ -401,7 +401,7 @@ export function treeRows(
       folder,
       name: folder.path,
       meta: !folder.scanned
-        ? 'Not scanned yet'
+        ? 'Not synced yet'
         : filtering
           ? `${titles.length.toLocaleString('en-US')} of ${spellCount(whole.length, 'title')}`
           : spellCount(titles.length, 'title'),
