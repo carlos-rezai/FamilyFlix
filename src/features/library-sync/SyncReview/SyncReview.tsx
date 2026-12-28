@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { Accordion, PillTabs } from '@/components';
+import { PillTabs } from '@/components';
 import {
   PROBLEM_KINDS,
   type CurrentSync,
@@ -8,38 +8,27 @@ import {
   type SyncProblem,
   type SyncSource,
 } from '@/types';
-import { isMatchKind, kindFilter, spellCount } from '@/utils';
+import { isMatchKind, kindFilter } from '@/utils';
 import { EndActions } from '../EndActions/EndActions';
-import { ProblemRow } from '../ProblemRow/ProblemRow';
-import { DOT_TONE } from '../ProblemRow/ProblemRow.styles';
 import { QuietNote } from '../QuietNote/QuietNote';
-import { PROBLEM_KIND_LABELS, reviewGroups } from '../reviewView/reviewView';
+import { ReviewSection } from '../ReviewSection/ReviewSection';
+import { PROBLEM_KIND_LABELS } from '../reviewView/reviewView';
 import { StatTile } from '../StatTile/StatTile';
 import { doneView, offersKey } from '../syncView/syncView';
 import { useSyncReview } from '../useSyncReview/useSyncReview';
 import {
+  ActionsSlot,
   AllDone,
   AllDoneHeading,
   AllDoneLine,
   BulkActions,
   BulkButton,
   BulkSkipAllButton,
-  FilterScroll,
-  KindMark,
-  List,
-  SkipAllButton,
-} from './reviewList.styles';
-import {
-  ActionsSlot,
   FilterRow,
+  FilterScroll,
   ListHeading,
   NoteSlot,
   Refusal,
-  SectionCount,
-  SectionHead,
-  SectionHint,
-  SectionSkipAll,
-  SectionTitle,
   Sections,
   Tiles,
 } from './SyncReview.styles';
@@ -74,12 +63,8 @@ const SECTIONS: Record<SyncSource, Section[]> = {
   ],
 };
 
-/** The names of the _Skip all_ buttons, so only the one pressed is busy. */
+/** What the presses know the **Kind filter**'s bulk skip by. */
 const KIND_SKIP = 'kind';
-const sectionSkip = (section: string): string => `section:${section}`;
-/** A **Review group**'s, which both sections may hold one of by one title. */
-const groupKey = (section: string, title: string): string =>
-  `group:${section}:${title}`;
 
 export interface SyncReviewProps {
   /** A finished run that raised **Problems**, some perhaps settled since. */
@@ -94,8 +79,7 @@ export interface SyncReviewProps {
  * The review face of `feat.SyncRun.dc.html`: what the run added and what is
  * left, the quiet line, then _Needs attention_ in two sections, what is to be
  * put right in the folders and what is to be matched on TMDB (or an import's
- * one), a row or a
- * **Review group** each, and _All done_ once nothing is left.
+ * one), and _All done_ once nothing is left.
  */
 export function SyncReview({
   run,
@@ -107,7 +91,6 @@ export function SyncReview({
   const { note, offersLibrary } = doneView(run);
   const review = useSyncReview();
   const [chosen, setChosen] = useState<ProblemKind | 'all'>('all');
-  const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
   const filter = kindFilter(
     problems,
     PROBLEM_KINDS,
@@ -118,33 +101,6 @@ export function SyncReview({
     ({ kind }) => filter.value === 'all' || kind === filter.value
   );
   const shownIds = shown.map(({ id }) => id);
-
-  const toggle = (group: string) =>
-    setOpen((was) => {
-      const next = new Set(was);
-      if (!next.delete(group)) next.add(group);
-      return next;
-    });
-
-  const row = (problem: SyncProblem) => (
-    <ProblemRow
-      key={problem.id}
-      problem={problem}
-      busy={review.rowPhase(problem.id)}
-      refusal={review.rowRefusal(problem.id)}
-      onSkip={() => review.skip(problem.id)}
-      onApply={(choices) => review.apply(problem.id, choices)}
-      onPick={(folder) => review.pick(problem.id, folder)}
-      onImportAs={() => review.importAs(problem.id)}
-      onTakeOut={() => review.takeOut(problem.id)}
-      match={{
-        onPick: (tmdbId) => review.pickMatch(problem.id, tmdbId),
-        onSearch: (query) => review.search(problem.id, query),
-        nothingFound: review.foundNothing(problem.id),
-        onEdit: () => review.editSearch(problem.id),
-      }}
-    />
-  );
 
   return (
     <>
@@ -182,7 +138,7 @@ export function SyncReview({
         </AllDone>
       ) : (
         <>
-          <ListHeading as="h2">Needs attention</ListHeading>
+          <ListHeading>Needs attention</ListHeading>
           {filter.options.length === 0 ? null : (
             <FilterRow>
               <FilterScroll>
@@ -230,80 +186,15 @@ export function SyncReview({
             <Refusal role="alert">{review.bulkRefusal}</Refusal>
           )}
           <Sections>
-            {SECTIONS[run.source].map(({ title, hint, holds }) => {
-              const held = shown.filter(holds);
-              if (held.length === 0) return null;
-              const skip = sectionSkip(title);
-              return (
-                <section key={title} aria-label={title}>
-                  <SectionHead>
-                    <SectionTitle>{title}</SectionTitle>
-                    <SectionCount>
-                      {spellCount(held.length, 'item')}
-                    </SectionCount>
-                    {held.length > 1 ? (
-                      <SectionSkipAll
-                        label="Skip all"
-                        ariaLabel={`Skip all in ${title}`}
-                        variant="ghost"
-                        size="sm"
-                        onClick={() =>
-                          review.skipMany(
-                            skip,
-                            held.map(({ id }) => id)
-                          )
-                        }
-                        busy={review.skipPhase(skip)}
-                        busyLabel="Skipping…"
-                      />
-                    ) : null}
-                  </SectionHead>
-                  <SectionHint>{hint}</SectionHint>
-                  <List>
-                    {reviewGroups(held).map((group) => {
-                      if (group.problems.length === 1) {
-                        return row(group.problems[0]);
-                      }
-                      const key = groupKey(title, group.title);
-                      return (
-                        <Accordion
-                          key={key}
-                          label={group.title}
-                          count={group.problems.length}
-                          expanded={open.has(key)}
-                          onToggle={() => toggle(key)}
-                          actions={
-                            <SkipAllButton
-                              label="Skip all"
-                              ariaLabel={`Skip all for ${group.title}`}
-                              variant="ghost"
-                              size="sm"
-                              onClick={() =>
-                                review.skipMany(
-                                  key,
-                                  group.problems.map(({ id }) => id)
-                                )
-                              }
-                              busy={review.skipPhase(key)}
-                              busyLabel="Skipping…"
-                            />
-                          }
-                          marks={group.kinds.map((kind) => (
-                            <KindMark
-                              key={kind}
-                              aria-hidden="true"
-                              $tone={DOT_TONE[kind]}
-                            />
-                          ))}
-                        >
-                          {group.problems.map(row)}
-                        </Accordion>
-                      );
-                    })}
-                  </List>
-                </section>
-              );
-            })}
+            {SECTIONS[run.source].map(({ title, hint, holds }) => (
+              <ReviewSection
+                key={title}
+                title={title}
+                hint={hint}
+                problems={shown.filter(holds)}
+                review={review}
+              />
+            ))}
           </Sections>
         </>
       )}
