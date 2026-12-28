@@ -12,7 +12,11 @@
 import { describe, expect, it } from 'vitest';
 
 import { SHEET_FIELDS } from '@/types';
-import { pickFolderBody, problemIdsBody, sheetChoicesBody } from './importBody';
+import {
+  pickFolderBody,
+  problemIdsBody,
+  sheetChoicesBody,
+} from './syncProblemBody';
 
 describe('sheetChoicesBody: what it reads', () => {
   it('reads a map of field to side', () => {

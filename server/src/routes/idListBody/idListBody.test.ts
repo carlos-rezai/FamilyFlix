@@ -1,7 +1,7 @@
 // @vitest-environment node
 //
 // 42 — Review at scale refactor (issue #366), Group 2: the route layer's one
-// reader of a bulk press's id list, which `importBody` and `enrichmentBody`
+// reader of a bulk press's id list, which `syncProblemBody` and `enrichmentBody`
 // each word their own refusal over.
 
 import { describe, expect, it } from 'vitest';

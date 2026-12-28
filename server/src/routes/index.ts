@@ -109,7 +109,7 @@ import {
   pickFolderBody,
   problemIdsBody,
   sheetChoicesBody,
-} from './importBody/importBody';
+} from './syncProblemBody/syncProblemBody';
 import { startSyncBody } from './startSyncBody/startSyncBody';
 import { watchMarksBody } from './watchMarksBody/watchMarksBody';
 import {
@@ -3375,7 +3375,7 @@ export function createApiRouter(
 
   // The four presses on one Problem of the **Last sync**, where the comments'
   // importer is the sync.
-  // _Apply choices_ on a `differs` row: the body read by `importBody` — a
+  // _Apply choices_ on a `differs` row: the body read by `syncProblemBody` — a
   // refusal is its sentence and the importer is never asked — then the
   // importer writes the sheet's side of each field chosen so and takes the
   // Problem off. Its `false` is the `404`, the Skip's own.
@@ -3418,7 +3418,7 @@ export function createApiRouter(
   );
 
   // A press on an `ambiguous` row's **Folder picker**: the body read by
-  // `importBody`, then the importer imports the row from that **Candidate
+  // `syncProblemBody`, then the importer imports the row from that **Candidate
   // folder** — `204` — or redraws it as the folder's `no-video` or `failed`
   // Problem, or a held film's `differs` — `200` with it. Its refusal is the `400`, in its words; a row
   // not there the `404`, the Skip's own.
