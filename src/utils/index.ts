@@ -80,6 +80,7 @@ export {
   movieFormPath,
   opensSeriesResolve,
 } from './movieFormPath/movieFormPath';
+export { addFolderPath } from './addFolderPath/addFolderPath';
 export {
   parseSyncState,
   syncPath,

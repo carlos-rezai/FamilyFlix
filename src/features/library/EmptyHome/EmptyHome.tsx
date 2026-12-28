@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 
 import { Button, FolderIcon } from '@/primitives';
+import { addFolderPath } from '@/utils';
 import { Block, Line, Root, Tile, Title } from './EmptyHome.styles';
 
 /**
@@ -22,7 +23,7 @@ export function EmptyHome() {
         <Button
           label="Add a folder"
           size="lg"
-          onClick={() => navigate('/settings?add=folder')}
+          onClick={() => navigate(addFolderPath())}
         />
       </Block>
     </Root>

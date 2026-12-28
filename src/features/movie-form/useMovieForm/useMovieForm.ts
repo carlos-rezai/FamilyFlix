@@ -14,6 +14,7 @@ import type {
   MovieFormVideo,
   SeasonPosterSlot,
 } from '@/types';
+import { addFolderPath } from '@/utils';
 import { formJob, formLanding } from '../formJob/formJob';
 import {
   loadFormRecord,
@@ -42,9 +43,6 @@ import {
   pickedFile,
   pickedSubtitle,
 } from '../formValues/formValues';
-
-/** Settings, its path field focused. */
-const LINK_A_FOLDER = '/settings?add=folder';
 
 /** The most digits a year can have. */
 const YEAR_LENGTH = 4;
@@ -466,7 +464,7 @@ export function useMovieForm(): UseMovieFormResult {
     }
   }, [forget, stepBack]);
 
-  const openSettings = useCallback(() => navigate(LINK_A_FOLDER), [navigate]);
+  const openSettings = useCallback(() => navigate(addFolderPath()), [navigate]);
 
   // The same step for a form that leaves by itself, with nothing to write. Its
   // Landing takes its place, or the landing's own Back would step onto it.

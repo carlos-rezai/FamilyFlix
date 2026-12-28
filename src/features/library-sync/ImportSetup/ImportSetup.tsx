@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { PageHeader } from '@/components';
 import { useGoBack } from '@/hooks/useGoBack/useGoBack';
 import { Button, SheetIcon, TextField } from '@/primitives';
+import { addFolderPath } from '@/utils';
 import { useImportSetup } from '../useImportSetup/useImportSetup';
 import {
   FieldLabel,
@@ -51,7 +52,7 @@ export function ImportSetup() {
           <Button
             label="Add a folder"
             variant="secondary"
-            onClick={() => navigate('/settings?add=folder')}
+            onClick={() => navigate(addFolderPath())}
           />
         </FolderFirst>
       ) : null}
