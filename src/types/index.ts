@@ -130,8 +130,6 @@ export type {
   SeasonPosterSlot,
 } from './form';
 export type {
-  LogKind,
-  LogLine,
   ProblemKind,
   ImportProblem,
   CandidateFolder,
@@ -175,6 +173,8 @@ export type {
   SeasonPosterChoice,
   StartEnrichment,
   TitleReference,
+  LogKind,
+  LogLine,
 } from './enrichment';
 export type {
   CardPreferences,

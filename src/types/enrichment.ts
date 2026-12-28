@@ -4,7 +4,6 @@
  * `GET /api/enrichment/current` answers it, and the setup's summary. See
  * `docs/PRDs/23-enrichment.md` and `docs/design-logs/23-enrichment.md`.
  */
-import type { LogLine } from './import';
 
 /**
  * The ten **Enrichment field** chips — what a **Fetch details** may fill — in
@@ -115,6 +114,21 @@ export type DecisionKind = Decision['kind'];
 
 /** Where a run is: fetching, or waiting on review. */
 export type EnrichmentPhase = 'running' | 'review';
+
+/** How a line of the **Activity log** is drawn. */
+export type LogKind =
+  | 'info'
+  | 'scan'
+  | 'path'
+  | 'success'
+  | 'warning'
+  | 'error';
+
+/** One line of the **Activity log**, capped on the snapshot. */
+export interface LogLine {
+  text: string;
+  kind: LogKind;
+}
 
 /** The **Current enrichment run**'s snapshot. */
 export interface EnrichmentRun {

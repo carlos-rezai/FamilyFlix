@@ -1,8 +1,7 @@
 /**
- * The importer's contracts: the **Current run**'s snapshot, the
- * **Problems** the **Review step** lists, and the lines of a Fetch details'
- * **Activity log**. See `docs/PRDs/13-bulk-import.md` and
- * `docs/design-logs/13-bulk-import.md`.
+ * The import's contracts: the **Problems** a run files, what a press on one
+ * sends, and the **Problem detail** _Resolve_ opens on. See
+ * `docs/PRDs/13-bulk-import.md` and `docs/design-logs/13-bulk-import.md`.
  */
 
 /**
@@ -40,21 +39,6 @@ export interface SheetDifference {
  * `sheet` writes the spreadsheet's value, `mine` keeps the library's.
  */
 export type SheetChoices = Partial<Record<SheetField, 'mine' | 'sheet'>>;
-
-/** How a line of the **Activity log** is drawn. */
-export type LogKind =
-  | 'info'
-  | 'scan'
-  | 'path'
-  | 'success'
-  | 'warning'
-  | 'error';
-
-/** One line of the **Activity log**, capped on the snapshot. */
-export interface LogLine {
-  text: string;
-  kind: LogKind;
-}
 
 /**
  * The kinds of **Problem**, in the glossary's order: the hard ones, whose
