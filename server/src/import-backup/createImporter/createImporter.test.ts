@@ -75,6 +75,7 @@ import {
   ProblemNotFoundError,
   type Importer,
   type ResolveForm,
+  type FiledProblems,
 } from './createImporter';
 import { createMedia, type Media } from '../../media/createMedia/createMedia';
 import { unfittedArt } from '../../test-support/unfittedArt/unfittedArt';
@@ -1291,9 +1292,9 @@ describe('createImporter — dismiss', () => {
     const run = await runToEnd(importer, sheet);
     const [problem] = run.problems;
 
-    expect(importer.dismiss(problem.id)).toBe(true);
+    expect(importer.dismiss(problem.id, run.filed)).toBe(true);
 
-    expect(importer.current()?.problems).toEqual([]);
+    expect(run.filed.problems).toEqual([]);
     expect(byTitle(storage)['The Lantern Keeper']).toBeUndefined();
     expect(folders(media)).toEqual(['amelie-2001', 'die-hard-1988']);
   });
@@ -1309,9 +1310,9 @@ describe('createImporter — dismiss', () => {
     const noRow = ofKind(run, 'no-row')[0];
     const noFolder = ofKind(run, 'no-folder')[0];
 
-    importer.dismiss(noRow.id);
+    importer.dismiss(noRow.id, run.filed);
 
-    expect(importer.current()?.problems).toEqual([noFolder]);
+    expect(run.filed.problems).toEqual([noFolder]);
   });
 
   it('answers false for a problem already dismissed', async () => {
@@ -1320,18 +1321,19 @@ describe('createImporter — dismiss', () => {
       root,
       `${FIXTURE_ROWS}The Lantern Keeper,2019,Drama\n`
     );
-    const [problem] = (await runToEnd(importer, sheet)).problems;
-    importer.dismiss(problem.id);
+    const run = await runToEnd(importer, sheet);
+    const [problem] = run.problems;
+    importer.dismiss(problem.id, run.filed);
 
-    expect(importer.dismiss(problem.id)).toBe(false);
-    expect(importer.current()?.problems).toEqual([]);
+    expect(importer.dismiss(problem.id, run.filed)).toBe(false);
+    expect(run.filed.problems).toEqual([]);
   });
 
   it('answers false for an id that never was', async () => {
     const { importer, sheet } = sandbox();
-    await runToEnd(importer, sheet);
+    const { filed } = await runToEnd(importer, sheet);
 
-    expect(importer.dismiss('no-such-problem')).toBe(false);
+    expect(importer.dismiss('no-such-problem', filed)).toBe(false);
   });
 
   it('answers false when there is no run', () => {
@@ -1348,10 +1350,10 @@ describe('createImporter — dismiss', () => {
     );
     const before = await runToEnd(importer, sheet);
 
-    importer.dismiss(before.problems[0].id);
+    importer.dismiss(before.problems[0].id, before.filed);
 
     expect(before.problems).toHaveLength(1);
-    expect(importer.current()?.problems).toHaveLength(0);
+    expect(before.filed.problems).toHaveLength(0);
   });
 });
 
@@ -1393,14 +1395,23 @@ function failCopyOnce(
 
 /** A sandbox whose run leaves Die Hard behind as a `failed` problem. */
 async function failedDieHard(): Promise<
-  ReturnType<typeof sandbox> & { problem: ImportProblem; dieHard: string }
+  ReturnType<typeof sandbox> & {
+    problem: ImportProblem;
+    filed: FiledProblems;
+    dieHard: string;
+  }
 > {
   const box = sandbox({
     media: failCopyOnce('poster.jpg', 'EBUSY: resource busy or locked'),
   });
   const run = await runToEnd(box.importer, box.sheet);
   const [problem] = ofKind(run, 'failed');
-  return { ...box, problem, dieHard: join(box.root, 'Die Hard (1988)') };
+  return {
+    ...box,
+    problem,
+    filed: run.filed,
+    dieHard: join(box.root, 'Die Hard (1988)'),
+  };
 }
 
 /** The fixture's Die Hard, as the form sends it back with every slot found. */
@@ -1436,9 +1447,9 @@ function dieHardForm(dieHard: string): ResolveForm {
 
 describe('createImporter — problem: the detail Resolve prefills from', () => {
   it('answers a failed problem with its row, its folder and every found file', async () => {
-    const { importer, problem, dieHard } = await failedDieHard();
+    const { importer, problem, dieHard, filed } = await failedDieHard();
 
-    const detail = importer.problem(problem.id);
+    const detail = importer.problem(problem.id, filed);
 
     expect(detail).toMatchObject({
       id: problem.id,
@@ -1482,9 +1493,10 @@ describe('createImporter — problem: the detail Resolve prefills from', () => {
       join(dieHard, 'Die.Hard.1988.1080p.mp4'),
       join(dieHard, 'Die.Hard.1988.1080p.mkv')
     );
-    const [problem] = ofKind(await runToEnd(importer, sheet), 'no-video');
+    const run = await runToEnd(importer, sheet);
+    const [problem] = ofKind(run, 'no-video');
 
-    const detail = importer.problem(problem.id);
+    const detail = importer.problem(problem.id, run.filed);
 
     // Two videos is no video: the run will not guess which is the film, and
     // neither does the detail — the maintainer picks. The artwork and the
@@ -1509,9 +1521,10 @@ describe('createImporter — problem: the detail Resolve prefills from', () => {
       media: failCopyOf('poster.jpg', 'EBUSY: resource busy or locked'),
     });
     const dieHard = join(root, 'Die Hard (1988)');
-    const [problem] = ofKind(await runToEnd(importer, sheet), 'failed');
+    const run = await runToEnd(importer, sheet);
+    const [problem] = ofKind(run, 'failed');
 
-    const detail = importer.problem(problem.id);
+    const detail = importer.problem(problem.id, run.filed);
 
     expect(detail?.files.video).toBe(join(dieHard, 'Die.Hard.1988.1080p.mp4'));
     expect(detail?.files.videos).toEqual([
@@ -1526,9 +1539,10 @@ describe('createImporter — problem: the detail Resolve prefills from', () => {
     mkdirSync(more);
     const second = folderUnder(more, 'Die Hard (1988)', ['Die Hard.mp4']);
     storage.addLibraryFolder(more);
-    const [problem] = ofKind(await runToEnd(importer, sheet), 'ambiguous');
+    const run = await runToEnd(importer, sheet);
+    const [problem] = ofKind(run, 'ambiguous');
 
-    const detail = importer.problem(problem.id);
+    const detail = importer.problem(problem.id, run.filed);
 
     expect(detail?.candidates?.map((folder) => folder.path).sort()).toEqual(
       [join(root, 'Die Hard (1988)'), second].sort()
@@ -1543,9 +1557,10 @@ describe('createImporter — problem: the detail Resolve prefills from', () => {
       root,
       `${FIXTURE_ROWS}The Lantern Keeper,2019,Drama\n`
     );
-    const [problem] = ofKind(await runToEnd(importer, sheet), 'no-folder');
+    const run = await runToEnd(importer, sheet);
+    const [problem] = ofKind(run, 'no-folder');
 
-    const detail = importer.problem(problem.id);
+    const detail = importer.problem(problem.id, run.filed);
 
     expect(detail?.row).toMatchObject({
       title: 'The Lantern Keeper',
@@ -1559,16 +1574,16 @@ describe('createImporter — problem: the detail Resolve prefills from', () => {
 
   it('answers null for an id that never was', async () => {
     const { importer, sheet } = sandbox();
-    await runToEnd(importer, sheet);
+    const { filed } = await runToEnd(importer, sheet);
 
-    expect(importer.problem('no-such-problem')).toBeNull();
+    expect(importer.problem('no-such-problem', filed)).toBeNull();
   });
 
   it('answers null for a problem already dismissed', async () => {
-    const { importer, problem } = await failedDieHard();
-    importer.dismiss(problem.id);
+    const { importer, problem, filed } = await failedDieHard();
+    importer.dismiss(problem.id, filed);
 
-    expect(importer.problem(problem.id)).toBeNull();
+    expect(importer.problem(problem.id, filed)).toBeNull();
   });
 
   it('answers null when there is no run', () => {
@@ -1585,9 +1600,10 @@ describe('createImporter — problem: the detail Resolve prefills from', () => {
     it('takes the title off the Folder key', async () => {
       const { importer, root, sheet } = sandbox();
       folderUnder(root, 'Harbor Lights (2019)', ['Harbor.Lights.2019.mp4']);
-      const [problem] = ofKind(await runToEnd(importer, sheet), 'no-row');
+      const run = await runToEnd(importer, sheet);
+      const [problem] = ofKind(run, 'no-row');
 
-      const detail = importer.problem(problem.id);
+      const detail = importer.problem(problem.id, run.filed);
 
       // Story 84: a film the sheet forgot is one title away from imported, and
       // that title is already typed.
@@ -1597,9 +1613,10 @@ describe('createImporter — problem: the detail Resolve prefills from', () => {
     it('keeps the review row naming the folder as it is on disk', async () => {
       const { importer, root, sheet } = sandbox();
       folderUnder(root, 'Harbor Lights (2019)', ['Harbor.Lights.2019.mp4']);
-      const [problem] = ofKind(await runToEnd(importer, sheet), 'no-row');
+      const run = await runToEnd(importer, sheet);
+      const [problem] = ofKind(run, 'no-row');
 
-      const detail = importer.problem(problem.id);
+      const detail = importer.problem(problem.id, run.filed);
 
       expect(problem.title).toBe('Harbor Lights (2019)');
       expect(detail?.title).toBe('Harbor Lights (2019)');
@@ -1614,9 +1631,10 @@ describe('createImporter — problem: the detail Resolve prefills from', () => {
       mkdirSync(join(folder, 'Subtitles'));
       writeFileSync(join(folder, 'Images', 'poster.jpg'), '');
       writeFileSync(join(folder, 'Subtitles', 'Harbor.Lights.2019.en.srt'), '');
-      const [problem] = ofKind(await runToEnd(importer, sheet), 'no-row');
+      const run = await runToEnd(importer, sheet);
+      const [problem] = ofKind(run, 'no-row');
 
-      const detail = importer.problem(problem.id);
+      const detail = importer.problem(problem.id, run.filed);
 
       expect(detail?.row.title).toBe('Harbor Lights');
       expect(detail?.folder).toBe(folder);
@@ -1637,19 +1655,26 @@ describe('createImporter — problem: the detail Resolve prefills from', () => {
     it('keeps the dots of a title as its Folder key spells it', async () => {
       const { importer, root, sheet } = sandbox();
       folderUnder(root, 'Mr. Ironwood (2018)', ['Ironwood.mp4']);
-      const [problem] = ofKind(await runToEnd(importer, sheet), 'no-row');
+      const run = await runToEnd(importer, sheet);
+      const [problem] = ofKind(run, 'no-row');
 
-      expect(importer.problem(problem.id)?.row.title).toBe('Mr. Ironwood');
+      expect(importer.problem(problem.id, run.filed)?.row.title).toBe(
+        'Mr. Ironwood'
+      );
     });
   });
 });
 
 describe('createImporter — resolve: Save & continue', () => {
   it('links the found video, copies its art and tracks, and adds the movie', async () => {
-    const { storage, importer, media, problem, dieHard } =
+    const { storage, importer, media, problem, dieHard, filed } =
       await failedDieHard();
 
-    const movie = await importer.resolve(problem.id, dieHardForm(dieHard));
+    const movie = await importer.resolve(
+      problem.id,
+      dieHardForm(dieHard),
+      filed
+    );
 
     expect(movie.title).toBe('Die Hard');
     expect(movie.videoPath).toBe('Die Hard (1988)/Die.Hard.1988.1080p.mp4');
@@ -1667,20 +1692,25 @@ describe('createImporter — resolve: Save & continue', () => {
   });
 
   it('writes the form’s fields onto the row, not the sheet’s', async () => {
-    const { storage, importer, problem, dieHard } = await failedDieHard();
+    const { storage, importer, problem, dieHard, filed } =
+      await failedDieHard();
 
-    await importer.resolve(problem.id, {
-      ...dieHardForm(dieHard),
-      title: 'Die Hard (restored)',
-      year: null,
-      director: null,
-      synopsis: null,
-      rating: null,
-      cast: [],
-      genres: ['Action'],
-      poster: null,
-      subtitles: [],
-    });
+    await importer.resolve(
+      problem.id,
+      {
+        ...dieHardForm(dieHard),
+        title: 'Die Hard (restored)',
+        year: null,
+        director: null,
+        synopsis: null,
+        rating: null,
+        cast: [],
+        genres: ['Action'],
+        poster: null,
+        subtitles: [],
+      },
+      filed
+    );
 
     // What the maintainer left the form saying is what is written — the sheet
     // row only prefilled it.
@@ -1698,63 +1728,73 @@ describe('createImporter — resolve: Save & continue', () => {
   });
 
   it('derives the runtime from the copied video', async () => {
-    const { storage, importer, problem, dieHard } = await failedDieHard();
+    const { storage, importer, problem, dieHard, filed } =
+      await failedDieHard();
 
-    await importer.resolve(problem.id, dieHardForm(dieHard));
+    await importer.resolve(problem.id, dieHardForm(dieHard), filed);
 
     expect(byTitle(storage)['Die Hard'].runtimeMinutes).toBe(132);
   });
 
   it('dismisses the problem once the movie is added', async () => {
-    const { importer, problem, dieHard } = await failedDieHard();
+    const { importer, problem, dieHard, filed } = await failedDieHard();
 
-    await importer.resolve(problem.id, dieHardForm(dieHard));
+    await importer.resolve(problem.id, dieHardForm(dieHard), filed);
 
-    expect(importer.current()?.problems).toEqual([]);
-    expect(importer.problem(problem.id)).toBeNull();
+    expect(filed.problems).toEqual([]);
+    expect(importer.problem(problem.id, filed)).toBeNull();
   });
 
   it('refuses a found path outside the root, before anything is copied', async () => {
-    const { storage, importer, media, problem, dieHard } =
+    const { storage, importer, media, problem, dieHard, filed } =
       await failedDieHard();
     const outside = join(media, '..', 'elsewhere.mp4');
     writeFileSync(outside, 'not the family’s');
 
     await expect(
-      importer.resolve(problem.id, {
-        ...dieHardForm(dieHard),
-        video: { found: outside },
-      })
+      importer.resolve(
+        problem.id,
+        {
+          ...dieHardForm(dieHard),
+          video: { found: outside },
+        },
+        filed
+      )
     ).rejects.toBeInstanceOf(ImportPathError);
 
     // Nothing copied — not the film named outside, and not the poster and
     // tracks named inside beside it — no row, and the problem still there.
     expect(folders(media)).toEqual(['amelie-2001']);
     expect(byTitle(storage)['Die Hard']).toBeUndefined();
-    expect(importer.current()?.problems).toEqual([problem]);
+    expect(filed.problems).toEqual([problem]);
   });
 
   it('refuses a path that climbs out of the root through ..', async () => {
-    const { importer, media, problem, dieHard } = await failedDieHard();
+    const { importer, media, problem, dieHard, filed } = await failedDieHard();
 
     await expect(
-      importer.resolve(problem.id, {
-        ...dieHardForm(dieHard),
-        // Out of the Library folder, and of the sandbox the sheet lies at
-        // the top of: the run's Sheet root (log 68).
-        poster: { found: join(dieHard, '..', '..', '..', 'elsewhere.jpg') },
-      })
+      importer.resolve(
+        problem.id,
+        {
+          ...dieHardForm(dieHard),
+          // Out of the Library folder, and of the sandbox the sheet lies at
+          // the top of: the run's Sheet root (log 68).
+          poster: { found: join(dieHard, '..', '..', '..', 'elsewhere.jpg') },
+        },
+        filed
+      )
     ).rejects.toBeInstanceOf(ImportPathError);
 
     expect(folders(media)).toEqual(['amelie-2001']);
   });
 
   it('rejects for a problem that is not there, adding nothing', async () => {
-    const { storage, importer, problem, dieHard } = await failedDieHard();
-    importer.dismiss(problem.id);
+    const { storage, importer, problem, dieHard, filed } =
+      await failedDieHard();
+    importer.dismiss(problem.id, filed);
 
     await expect(
-      importer.resolve(problem.id, dieHardForm(dieHard))
+      importer.resolve(problem.id, dieHardForm(dieHard), filed)
     ).rejects.toBeInstanceOf(ProblemNotFoundError);
 
     expect(byTitle(storage)['Die Hard']).toBeUndefined();
@@ -1769,24 +1809,28 @@ describe('createImporter — resolve: Save & continue', () => {
   });
 
   it('leaves no folder behind and keeps the problem when the copy fails', async () => {
-    const { importer, media, problem, dieHard } = await failedDieHard();
+    const { importer, media, problem, dieHard, filed } = await failedDieHard();
 
     await expect(
-      importer.resolve(problem.id, {
-        ...dieHardForm(dieHard),
-        poster: { found: join(dieHard, 'no-such-poster.jpg') },
-      })
+      importer.resolve(
+        problem.id,
+        {
+          ...dieHardForm(dieHard),
+          poster: { found: join(dieHard, 'no-such-poster.jpg') },
+        },
+        filed
+      )
     ).rejects.toThrow();
 
     expect(folders(media)).toEqual(['amelie-2001']);
-    expect(importer.current()?.problems).toEqual([problem]);
+    expect(filed.problems).toEqual([problem]);
   });
 
   it('changes nothing under the library root', async () => {
-    const { importer, root, problem, dieHard } = await failedDieHard();
+    const { importer, root, problem, dieHard, filed } = await failedDieHard();
     const before = treeOf(root);
 
-    await importer.resolve(problem.id, dieHardForm(dieHard));
+    await importer.resolve(problem.id, dieHardForm(dieHard), filed);
 
     expect(treeOf(root)).toEqual(before);
   });
@@ -1940,11 +1984,11 @@ describe('createImporter — the awkward titles sit in a problem whole', () => {
     const run = await runToEnd(importer, sheet);
 
     const [quoted, long] = run.problems;
-    expect(importer.problem(quoted.id)).toMatchObject({
+    expect(importer.problem(quoted.id, run.filed)).toMatchObject({
       title: QUOTED,
       row: { title: QUOTED, year: 2020 },
     });
-    expect(importer.problem(long.id)).toMatchObject({
+    expect(importer.problem(long.id, run.filed)).toMatchObject({
       title: LONG_TITLE,
       row: { title: LONG_TITLE, year: 2021 },
     });
@@ -2042,11 +2086,13 @@ describe('createImporter — two matches with the same title and year', () => {
 
     const first = await importer.resolve(
       one.id,
-      resolveForm('蜘蛛巣城', 1957, throne, 'Throne.mp4')
+      resolveForm('蜘蛛巣城', 1957, throne, 'Throne.mp4'),
+      run.filed
     );
     const second = await importer.resolve(
       two.id,
-      resolveForm('どん底', 1957, depths, 'Depths.mp4')
+      resolveForm('どん底', 1957, depths, 'Depths.mp4'),
+      run.filed
     );
 
     expect(first.videoPath).toBe('蜘蛛巣城 (1957)/Throne.mp4');
@@ -2058,7 +2104,7 @@ describe('createImporter — two matches with the same title and year', () => {
       'movie-1957-2',
     ]);
     expect(storage.listMovies({ sort: 'a-z' })).toHaveLength(4);
-    expect(importer.current()?.problems).toEqual([]);
+    expect(run.filed.problems).toEqual([]);
   });
 });
 

@@ -121,11 +121,6 @@ async function openReview(box: Sandbox): Promise<EndedRun> {
   return runToEnd(box.importer, writeRows(join(box.dir, 'sheet.csv'), [HEAT]));
 }
 
-/** The run's Problems as they stand after a press. */
-const runOf = (box: Sandbox): Pick<EndedRun, 'problems'> => ({
-  problems: box.importer.current()?.problems ?? [],
-});
-
 /** The id of the one Problem of this kind and title. */
 function problemId(
   run: Pick<EndedRun, 'problems'>,
@@ -158,7 +153,12 @@ describe('createImporter.importGuessed: a film held since the run read it', () =
       'Ronin (1998)/ronin.mp4',
     ]);
     const run = await openReview(box);
-    return { box, folder, ronin: problemId(run, 'no-row', 'Ronin (1998)') };
+    return {
+      box,
+      folder,
+      filed: run.filed,
+      ronin: problemId(run, 'no-row', 'Ronin (1998)'),
+    };
   }
 
   /** Ronin added by hand, its copied video there. */
@@ -176,21 +176,21 @@ describe('createImporter.importGuessed: a film held since the run read it', () =
   }
 
   it('adds nothing for a film added by hand, and takes its row off', async () => {
-    const { box, ronin } = await unheldInReview();
+    const { box, ronin, filed } = await unheldInReview();
     addRonin(box);
 
-    const outcome = await box.importer.importGuessed(ronin);
+    const outcome = await box.importer.importGuessed(ronin, filed);
 
     expect(outcome).toEqual({ kind: 'imported' });
     expect(titlesOf(box.storage)).toEqual(['Heat', 'Ronin']);
-    expect(problemsOf(runOf(box))).toEqual(['no-row: Aliens (1986)']);
+    expect(problemsOf(filed)).toEqual(['no-row: Aliens (1986)']);
   });
 
   it('links it to the folder and logs it Already in library', async () => {
-    const { box, folder, ronin } = await unheldInReview();
+    const { box, folder, ronin, filed } = await unheldInReview();
     const id = addRonin(box);
 
-    await box.importer.importGuessed(ronin);
+    await box.importer.importGuessed(ronin, filed);
 
     expect(box.storage.titleSource(id)).toMatchObject({
       folderId: folder.id,
@@ -200,7 +200,7 @@ describe('createImporter.importGuessed: a film held since the run read it', () =
   });
 
   it('adds nothing for a film held by its video under another title', async () => {
-    const { box, folder, ronin } = await unheldInReview();
+    const { box, folder, ronin, filed } = await unheldInReview();
     box.storage.addMovie(
       newMovie({
         title: 'The Samurai Job',
@@ -210,11 +210,11 @@ describe('createImporter.importGuessed: a film held since the run read it', () =
       })
     );
 
-    const outcome = await box.importer.importGuessed(ronin);
+    const outcome = await box.importer.importGuessed(ronin, filed);
 
     expect(outcome).toEqual({ kind: 'imported' });
     expect(titlesOf(box.storage)).toEqual(['Heat', 'The Samurai Job']);
-    expect(problemsOf(runOf(box))).toEqual(['no-row: Aliens (1986)']);
+    expect(problemsOf(filed)).toEqual(['no-row: Aliens (1986)']);
   });
 });
 
@@ -248,14 +248,17 @@ describe('createImporter.importGuessed: a held film whose video is missing', () 
     const run = await openReview(box);
     const ronin = problemId(run, 'no-row', 'Ronin (1998)');
     problemId(run, 'missing', 'The Samurai Job');
-    box.importer.takeOutMissing(problemId(run, 'missing', 'Another Film'));
-    return { box, folder, held, ronin };
+    box.importer.takeOutMissing(
+      problemId(run, 'missing', 'Another Film'),
+      run.filed
+    );
+    return { box, folder, filed: run.filed, held, ronin };
   }
 
   it('finds it again in the folder, and adds nothing', async () => {
-    const { box, folder, held, ronin } = await missingInReview();
+    const { box, folder, held, ronin, filed } = await missingInReview();
 
-    const outcome = await box.importer.importGuessed(ronin);
+    const outcome = await box.importer.importGuessed(ronin, filed);
 
     expect(outcome).toEqual({ kind: 'imported' });
     expect(titlesOf(box.storage)).toEqual(['Heat', 'The Samurai Job']);
@@ -271,11 +274,11 @@ describe('createImporter.importGuessed: a held film whose video is missing', () 
   });
 
   it('takes its missing row off with the no-row one', async () => {
-    const { box, ronin } = await missingInReview();
+    const { box, ronin, filed } = await missingInReview();
 
-    await box.importer.importGuessed(ronin);
+    await box.importer.importGuessed(ronin, filed);
 
-    expect(problemsOf(runOf(box))).toEqual([]);
+    expect(problemsOf(filed)).toEqual([]);
   });
 });
 
@@ -287,7 +290,7 @@ describe('createImporter.importGuessed: two presses at once', () => {
       'Ronin (1998)/ronin.mp4',
     ]);
     layFolder(box, 'More Movies', ['Ronin (1998)/ronin.mp4']);
-    const { problems } = await runToEnd(
+    const { problems, filed } = await runToEnd(
       box.importer,
       writeRows(join(box.dir, 'sheet.csv'), [HEAT])
     );
@@ -297,11 +300,11 @@ describe('createImporter.importGuessed: two presses at once', () => {
     ]);
 
     const outcomes = await Promise.all(
-      problems.map((problem) => box.importer.importGuessed(problem.id))
+      problems.map((problem) => box.importer.importGuessed(problem.id, filed))
     );
 
     expect(outcomes).toEqual([{ kind: 'imported' }, { kind: 'imported' }]);
     expect(titlesOf(box.storage)).toEqual(['Heat', 'Ronin']);
-    expect(problemsOf(runOf(box))).toEqual([]);
+    expect(problemsOf(filed)).toEqual([]);
   });
 });

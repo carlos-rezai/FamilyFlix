@@ -294,13 +294,17 @@ describe('createImporter.resolve — a Resolve stores its film’s quality', () 
       backdrop: null,
       subtitles: [],
     };
-    return { ...box, problem, form };
+    return { ...box, problem, filed: run.filed, form };
   }
 
   it('a Resolve stores the found video’s rung', async () => {
     const box = await twoVideoDieHard();
 
-    const movie = await box.importer.resolve(box.problem.id, box.form);
+    const movie = await box.importer.resolve(
+      box.problem.id,
+      box.form,
+      box.filed
+    );
 
     expect(movie.videoQuality).toBe('1080p');
     expect(storedQuality(box.db, movie.id)).toBe('1080p');
@@ -310,7 +314,7 @@ describe('createImporter.resolve — a Resolve stores its film’s quality', () 
     const box = await twoVideoDieHard();
     box.component?.probes.clear();
 
-    await box.importer.resolve(box.problem.id, box.form);
+    await box.importer.resolve(box.problem.id, box.form, box.filed);
 
     expect(box.component?.probes.get('Die.Hard.1988.1080p.mp4')).toBe(1);
   });
@@ -318,7 +322,11 @@ describe('createImporter.resolve — a Resolve stores its film’s quality', () 
   it('a Resolve nothing could probe adds the film with a NULL quality', async () => {
     const box = await twoVideoDieHard('throws');
 
-    const movie = await box.importer.resolve(box.problem.id, box.form);
+    const movie = await box.importer.resolve(
+      box.problem.id,
+      box.form,
+      box.filed
+    );
 
     expect(movie.videoQuality).toBeNull();
     expect(storedQuality(box.db, movie.id)).toBeNull();

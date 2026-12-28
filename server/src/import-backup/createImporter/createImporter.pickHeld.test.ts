@@ -121,11 +121,6 @@ async function openReview(box: Sandbox, rows: string[]): Promise<EndedRun> {
   return runToEnd(box.importer, writeRows(join(box.dir, 'sheet.csv'), rows));
 }
 
-/** The run's Problems as they stand after a press. */
-const runOf = (box: Sandbox): Pick<EndedRun, 'problems'> => ({
-  problems: box.importer.current()?.problems ?? [],
-});
-
 /** The id of the one Problem of this kind and title. */
 function problemId(
   run: Pick<EndedRun, 'problems'>,
@@ -167,6 +162,7 @@ async function ambiguousInReview(videos: string[] = ['ronin.mp4']) {
     box,
     second,
     folder: join(second.path, 'Ronin (1998)'),
+    filed: run.filed,
     ronin: problemId(run, 'ambiguous', 'Ronin'),
   };
 }
@@ -195,21 +191,21 @@ const BESIDE = ['no-folder: Alien', 'no-folder: Big'];
 
 describe('createImporter.pick: a film held since the run read it', () => {
   it('adds nothing for a film added by hand, and takes its row off', async () => {
-    const { box, folder, ronin } = await ambiguousInReview();
+    const { box, folder, ronin, filed } = await ambiguousInReview();
     addRonin(box);
 
-    const outcome = await box.importer.pick(ronin, folder);
+    const outcome = await box.importer.pick(ronin, folder, filed);
 
     expect(outcome).toEqual({ kind: 'imported' });
     expect(titlesOf(box.storage)).toEqual(['Ronin']);
-    expect(problemsOf(runOf(box))).toEqual(BESIDE);
+    expect(problemsOf(filed)).toEqual(BESIDE);
   });
 
   it('links it to the picked folder and logs it Already in library', async () => {
-    const { box, second, folder, ronin } = await ambiguousInReview();
+    const { box, second, folder, ronin, filed } = await ambiguousInReview();
     const id = addRonin(box);
 
-    await box.importer.pick(ronin, folder);
+    await box.importer.pick(ronin, folder, filed);
 
     expect(box.storage.titleSource(id)).toMatchObject({
       folderId: second.id,
@@ -219,38 +215,38 @@ describe('createImporter.pick: a film held since the run read it', () => {
   });
 
   it('links it to a folder of several videos, asking for no film', async () => {
-    const { box, second, folder, ronin } = await ambiguousInReview([
+    const { box, second, folder, ronin, filed } = await ambiguousInReview([
       'ronin.mp4',
       'making of.mp4',
     ]);
     const id = addRonin(box);
 
-    const outcome = await box.importer.pick(ronin, folder);
+    const outcome = await box.importer.pick(ronin, folder, filed);
 
     expect(outcome).toEqual({ kind: 'imported' });
     expect(box.storage.titleSource(id)?.folderId).toBe(second.id);
-    expect(problemsOf(runOf(box))).toEqual(BESIDE);
+    expect(problemsOf(filed)).toEqual(BESIDE);
   });
 });
 
 describe('createImporter.pick: a held film and its Sheet row', () => {
   it('fills what the film leaves empty, on its Updated line', async () => {
-    const { box, folder, ronin } = await ambiguousInReview();
+    const { box, folder, ronin, filed } = await ambiguousInReview();
     const id = addRonin(box, { genres: [] });
 
-    const outcome = await box.importer.pick(ronin, folder);
+    const outcome = await box.importer.pick(ronin, folder, filed);
 
     expect(outcome).toEqual({ kind: 'imported' });
     expect(genresOf(box, id)).toEqual(['Drama']);
   });
 
   it('redraws the row as differs, in its place, where the two disagree', async () => {
-    const { box, folder, ronin } = await ambiguousInReview();
+    const { box, folder, ronin, filed } = await ambiguousInReview();
     const id = addRonin(box, { genres: ['Comedy'] });
 
-    const outcome = await box.importer.pick(ronin, folder);
+    const outcome = await box.importer.pick(ronin, folder, filed);
 
-    const run = runOf(box);
+    const run = filed;
     expect(problemsOf(run)).toEqual([
       BESIDE[0],
       'differs: Ronin (1998)',
@@ -261,18 +257,19 @@ describe('createImporter.pick: a held film and its Sheet row', () => {
   });
 
   it('takes the sheet’s side of that row on Apply choices', async () => {
-    const { box, folder, ronin } = await ambiguousInReview();
+    const { box, folder, ronin, filed } = await ambiguousInReview();
     const id = addRonin(box, { genres: ['Comedy'] });
-    await box.importer.pick(ronin, folder);
+    await box.importer.pick(ronin, folder, filed);
 
     const applied = box.importer.apply(
-      problemId(runOf(box), 'differs', 'Ronin (1998)'),
-      { genres: 'sheet' }
+      problemId(filed, 'differs', 'Ronin (1998)'),
+      { genres: 'sheet' },
+      filed
     );
 
     expect(applied).toBe(true);
     expect(genresOf(box, id)).toEqual(['Drama']);
-    expect(problemsOf(runOf(box))).toEqual(BESIDE);
+    expect(problemsOf(filed)).toEqual(BESIDE);
   });
 });
 
@@ -298,7 +295,8 @@ describe('createImporter.pick: a held film whose video is missing', () => {
 
     await box.importer.pick(
       problemId(run, 'ambiguous', 'Ronin'),
-      join(second.path, 'Ronin (1998)')
+      join(second.path, 'Ronin (1998)'),
+      run.filed
     );
 
     expect(titlesOf(box.storage)).toEqual(['The Samurai Job']);
@@ -308,7 +306,7 @@ describe('createImporter.pick: a held film whose video is missing', () => {
       videoFolderId: second.id,
     });
     expect(
-      runOf(box).problems.filter((problem) => problem.kind === 'missing')
+      run.filed.problems.filter((problem) => problem.kind === 'missing')
     ).toEqual([]);
   });
 });
@@ -322,15 +320,19 @@ describe('createImporter.pick: a press beside an Import as', () => {
     const run = await openReview(box, [roninRow(cut)]);
 
     const outcomes = await Promise.all([
-      box.importer.importGuessed(problemId(run, 'no-row', 'Ronin (1998)')),
+      box.importer.importGuessed(
+        problemId(run, 'no-row', 'Ronin (1998)'),
+        run.filed
+      ),
       box.importer.pick(
         problemId(run, 'ambiguous', 'Ronin'),
-        join(second.path, cut)
+        join(second.path, cut),
+        run.filed
       ),
     ]);
 
     expect(outcomes).toEqual([{ kind: 'imported' }, { kind: 'imported' }]);
     expect(titlesOf(box.storage)).toEqual(['Ronin']);
-    expect(problemsOf(runOf(box))).toEqual([]);
+    expect(problemsOf(run.filed)).toEqual([]);
   });
 });

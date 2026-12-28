@@ -220,7 +220,9 @@ describe('createImporter.start: an upload into an unscanned folder holding a Lib
     const [differs] = differsOf(run);
     expect(differs).toBeDefined();
 
-    expect(box.importer.apply(differs.id, { rating: 'mine' })).toBe(true);
+    expect(box.importer.apply(differs.id, { rating: 'mine' }, run.filed)).toBe(
+      true
+    );
     await finish(box);
 
     expect(heat(box.storage)).toMatchObject({ rating: 9, isFavorite: true });
@@ -243,7 +245,7 @@ describe('createImporter.start: an upload into an unscanned folder holding a Lib
     const box = sandbox();
     const run = await heatRepro(box);
     for (const problem of differsOf(run)) {
-      box.importer.apply(problem.id, { rating: 'mine' });
+      box.importer.apply(problem.id, { rating: 'mine' }, run.filed);
     }
 
     await finish(box);

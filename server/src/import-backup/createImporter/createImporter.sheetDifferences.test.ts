@@ -254,12 +254,17 @@ describe('createImporter.start — a held series whose row differs', () => {
 describe('createImporter.apply — Apply choices', () => {
   it('writes only the fields chosen sheet, and answers true', async () => {
     const box = await filmDiffers();
-    const [problem] = differsOf(await runToReview(box.importer, box.sheet));
+    const run = await runToReview(box.importer, box.sheet);
+    const [problem] = differsOf(run);
 
-    const applied = await box.importer.apply(problem.id, {
-      director: 'sheet',
-      rating: 'mine',
-    });
+    const applied = await box.importer.apply(
+      problem.id,
+      {
+        director: 'sheet',
+        rating: 'mine',
+      },
+      run.filed
+    );
 
     expect(applied).toBe(true);
     expect(box.storage.getMovie(box.id)).toMatchObject({
@@ -271,12 +276,17 @@ describe('createImporter.apply — Apply choices', () => {
 
   it('writes a series’ rating when it is chosen sheet, and keeps its creator', async () => {
     const box = await seriesDiffers();
-    const [problem] = differsOf(await runToReview(box.importer, box.sheet));
+    const run = await runToReview(box.importer, box.sheet);
+    const [problem] = differsOf(run);
 
-    const applied = await box.importer.apply(problem.id, {
-      director: 'mine',
-      rating: 'sheet',
-    });
+    const applied = await box.importer.apply(
+      problem.id,
+      {
+        director: 'mine',
+        rating: 'sheet',
+      },
+      run.filed
+    );
 
     expect(applied).toBe(true);
     expect(box.storage.getSeriesDetail(box.id)?.series).toMatchObject({
@@ -288,9 +298,10 @@ describe('createImporter.apply — Apply choices', () => {
 
   it('writes a series’ creator when it is chosen sheet', async () => {
     const box = await seriesDiffers();
-    const [problem] = differsOf(await runToReview(box.importer, box.sheet));
+    const run = await runToReview(box.importer, box.sheet);
+    const [problem] = differsOf(run);
 
-    await box.importer.apply(problem.id, { director: 'sheet' });
+    await box.importer.apply(problem.id, { director: 'sheet' }, run.filed);
 
     expect(box.storage.getSeriesDetail(box.id)?.series).toMatchObject({
       creator: 'Mara Quinn',
@@ -310,9 +321,10 @@ describe('createImporter.apply — Apply choices', () => {
       box.sheet,
       text.replace('Harbor & Vine,2021,', 'Harbor & Vine,2021-,')
     );
-    const [problem] = differsOf(await runToReview(box.importer, box.sheet));
+    const run = await runToReview(box.importer, box.sheet);
+    const [problem] = differsOf(run);
 
-    await box.importer.apply(problem.id, { year: 'sheet' });
+    await box.importer.apply(problem.id, { year: 'sheet' }, run.filed);
 
     expect(box.storage.getSeriesDetail(box.id)?.series).toMatchObject({
       year: 2021,
@@ -331,9 +343,10 @@ describe('createImporter.apply — Apply choices', () => {
         '" Bruce Willis , , Alan Rickman "'
       )
     );
-    const [problem] = differsOf(await runToReview(box.importer, box.sheet));
+    const run = await runToReview(box.importer, box.sheet);
+    const [problem] = differsOf(run);
 
-    await box.importer.apply(problem.id, { cast: 'sheet' });
+    await box.importer.apply(problem.id, { cast: 'sheet' }, run.filed);
 
     expect(box.storage.getMovie(box.id)?.cast).toEqual([
       'Bruce Willis',
@@ -344,25 +357,29 @@ describe('createImporter.apply — Apply choices', () => {
 
   it('takes the Problem off the run', async () => {
     const box = await filmDiffers();
-    const [problem] = differsOf(await runToReview(box.importer, box.sheet));
+    const run = await runToReview(box.importer, box.sheet);
+    const [problem] = differsOf(run);
 
-    await box.importer.apply(problem.id, { director: 'sheet' });
+    await box.importer.apply(problem.id, { director: 'sheet' }, run.filed);
 
-    expect(
-      box.importer.current()?.problems.map((each) => each.id)
-    ).not.toContain(problem.id);
-    expect(box.importer.problem(problem.id)).toBeNull();
+    expect(run.filed.problems.map((each) => each.id)).not.toContain(problem.id);
+    expect(box.importer.problem(problem.id, run.filed)).toBeNull();
     await box.importer.cancel();
   });
 
   it('writes nothing for choices that keep every field', async () => {
     const box = await filmDiffers();
-    const [problem] = differsOf(await runToReview(box.importer, box.sheet));
+    const run = await runToReview(box.importer, box.sheet);
+    const [problem] = differsOf(run);
 
-    await box.importer.apply(problem.id, {
-      director: 'mine',
-      rating: 'mine',
-    });
+    await box.importer.apply(
+      problem.id,
+      {
+        director: 'mine',
+        rating: 'mine',
+      },
+      run.filed
+    );
 
     expect(box.storage.getMovie(box.id)).toMatchObject({
       director: 'Renny Harlin',
@@ -373,30 +390,33 @@ describe('createImporter.apply — Apply choices', () => {
 
   it('answers false for an id that is not there, and writes nothing', async () => {
     const box = await filmDiffers();
-    await runToReview(box.importer, box.sheet);
+    const { filed } = await runToReview(box.importer, box.sheet);
 
-    const applied = await box.importer.apply('no-such-problem', {
-      director: 'sheet',
-    });
+    const applied = await box.importer.apply(
+      'no-such-problem',
+      {
+        director: 'sheet',
+      },
+      filed
+    );
 
     expect(applied).toBe(false);
     expect(box.storage.getMovie(box.id)).toMatchObject({
       director: 'Renny Harlin',
     });
-    expect(
-      differsOf({ problems: box.importer.current()?.problems ?? [] })
-    ).toHaveLength(1);
+    expect(differsOf(filed)).toHaveLength(1);
     await box.importer.cancel();
   });
 
   it('answers false a second time, once the Problem is gone', async () => {
     const box = await filmDiffers();
-    const [problem] = differsOf(await runToReview(box.importer, box.sheet));
-    await box.importer.apply(problem.id, { director: 'sheet' });
+    const run = await runToReview(box.importer, box.sheet);
+    const [problem] = differsOf(run);
+    await box.importer.apply(problem.id, { director: 'sheet' }, run.filed);
 
-    expect(await box.importer.apply(problem.id, { rating: 'sheet' })).toBe(
-      false
-    );
+    expect(
+      await box.importer.apply(problem.id, { rating: 'sheet' }, run.filed)
+    ).toBe(false);
     expect(box.storage.getMovie(box.id)).toMatchObject({ rating: 5 });
     await box.importer.cancel();
   });
@@ -411,9 +431,10 @@ describe('createImporter.apply — Apply choices', () => {
 describe('createImporter — Keep all mine', () => {
   it('is a dismiss, and writes nothing', async () => {
     const box = await filmDiffers();
-    const [problem] = differsOf(await runToReview(box.importer, box.sheet));
+    const run = await runToReview(box.importer, box.sheet);
+    const [problem] = differsOf(run);
 
-    expect(box.importer.dismiss(problem.id)).toBe(true);
+    expect(box.importer.dismiss(problem.id, run.filed)).toBe(true);
 
     expect(box.storage.getMovie(box.id)).toMatchObject({
       director: 'Renny Harlin',
@@ -424,8 +445,9 @@ describe('createImporter — Keep all mine', () => {
 
   it('raises the kept difference again on a second run over the same sheet', async () => {
     const box = await filmDiffers();
-    const [kept] = differsOf(await runToReview(box.importer, box.sheet));
-    box.importer.dismiss(kept.id);
+    const run = await runToReview(box.importer, box.sheet);
+    const [kept] = differsOf(run);
+    box.importer.dismiss(kept.id, run.filed);
     await box.importer.cancel();
 
     const again = differsOf(await runOnce(box.importer, box.sheet));
@@ -439,8 +461,13 @@ describe('createImporter — Keep all mine', () => {
 
   it('raises a field kept by Apply choices again on a second run', async () => {
     const box = await filmDiffers();
-    const [problem] = differsOf(await runToReview(box.importer, box.sheet));
-    await box.importer.apply(problem.id, { director: 'sheet', rating: 'mine' });
+    const run = await runToReview(box.importer, box.sheet);
+    const [problem] = differsOf(run);
+    await box.importer.apply(
+      problem.id,
+      { director: 'sheet', rating: 'mine' },
+      run.filed
+    );
     await box.importer.cancel();
 
     const again = differsOf(await runOnce(box.importer, box.sheet));

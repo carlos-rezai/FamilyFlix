@@ -33,6 +33,7 @@ import {
   createImporter,
   ImportPathError,
   type Importer,
+  type FiledProblems,
 } from './createImporter';
 import {
   createSqliteStorage,
@@ -111,17 +112,17 @@ function sandbox(kind: 'films' | 'shows'): Sandbox {
   };
 }
 
-/** The sheet run, left in review, and the one Problem of a kind. */
+/** The one Problem of a kind the sheet run ends with, and all it filed. */
 async function inReview(
   box: Sandbox,
   kind: ProblemKind
-): Promise<ImportProblem> {
+): Promise<{ problem: ImportProblem; filed: FiledProblems }> {
   const run = await runToEnd(box.importer, box.sheet);
   const problem = run.problems.find((each) => each.kind === kind);
   if (problem === undefined) {
     throw new Error(`no ${kind} Problem: ${JSON.stringify(run.problems)}`);
   }
-  return problem;
+  return { problem, filed: run.filed };
 }
 
 function movieTitled(storage: LibraryStorage, title: string): Movie {
@@ -174,15 +175,19 @@ async function ambiguousDieHard() {
   mkdirSync(second, { recursive: true });
   copyFileSync(join(box.folder.path, DIE_HARD), join(second, 'Die Hard.mp4'));
   const moreFolder = box.storage.addLibraryFolder(more);
-  const problem = await inReview(box, 'ambiguous');
-  return { ...box, problem, second, moreFolder };
+  const { problem, filed } = await inReview(box, 'ambiguous');
+  return { ...box, problem, filed, second, moreFolder };
 }
 
 describe('createImporter.pick — the Folder picker', () => {
   it('adds the picked folder’s film linked where it lies', async () => {
     const box = await ambiguousDieHard();
 
-    const outcome = await box.importer.pick(box.problem.id, box.second);
+    const outcome = await box.importer.pick(
+      box.problem.id,
+      box.second,
+      box.filed
+    );
 
     expect(outcome).toEqual({ kind: 'imported' });
     expect(movieTitled(box.storage, 'Die Hard')).toMatchObject({
@@ -199,7 +204,9 @@ describe('createImporter.pick — the Folder picker', () => {
     const box = await ambiguousDieHard();
     rmSync(box.second, { recursive: true });
 
-    expect(await box.importer.pick(box.problem.id, box.second)).toEqual({
+    expect(
+      await box.importer.pick(box.problem.id, box.second, box.filed)
+    ).toEqual({
       kind: 'refused',
       error: 'The video in that folder can’t be found any more.',
     });
@@ -207,7 +214,7 @@ describe('createImporter.pick — the Folder picker', () => {
     expect(
       box.storage.listMovies({ sort: 'a-z' }).map((movie) => movie.title)
     ).not.toContain('Die Hard');
-    expect(box.importer.current()?.problems).toContainEqual(box.problem);
+    expect(box.filed.problems).toContainEqual(box.problem);
   });
 });
 
@@ -219,15 +226,15 @@ const IRONWOOD = 'Ironwood (2018)';
 async function noRowIronwood() {
   const box = sandbox('films');
   placeVideo(box, DIE_HARD, `${IRONWOOD}/${IRONWOOD}.mp4`);
-  const problem = await inReview(box, 'no-row');
-  return { ...box, problem };
+  const { problem, filed } = await inReview(box, 'no-row');
+  return { ...box, problem, filed };
 }
 
 describe('createImporter.importGuessed — Import as', () => {
   it('adds the guessed title linked where it lies', async () => {
     const box = await noRowIronwood();
 
-    const outcome = await box.importer.importGuessed(box.problem.id);
+    const outcome = await box.importer.importGuessed(box.problem.id, box.filed);
 
     expect(outcome).toEqual({ kind: 'imported' });
     const movie = movieTitled(box.storage, 'Ironwood');
@@ -245,7 +252,7 @@ describe('createImporter.importGuessed — Import as', () => {
 async function twoVideoDieHard() {
   const box = sandbox('films');
   placeVideo(box, DIE_HARD, 'Die Hard (1988)/Die.Hard.1988.1080p.mkv');
-  const problem = await inReview(box, 'no-video');
+  const { problem, filed } = await inReview(box, 'no-video');
   const dieHard = join(box.folder.path, 'Die Hard (1988)');
   const form = {
     title: 'Die Hard',
@@ -267,7 +274,7 @@ async function twoVideoDieHard() {
       },
     ],
   };
-  return { ...box, problem, form };
+  return { ...box, problem, filed, form };
 }
 
 /** A track the route already stored from bytes, as its Stored path. */
@@ -287,7 +294,11 @@ describe('createImporter.resolve — a film Resolve’s Found file', () => {
   it('links the found video, and still copies the poster and subtitles', async () => {
     const box = await twoVideoDieHard();
 
-    const movie = await box.importer.resolve(box.problem.id, box.form);
+    const movie = await box.importer.resolve(
+      box.problem.id,
+      box.form,
+      box.filed
+    );
 
     expect(movie).toMatchObject({
       videoFolderId: box.folder.id,
@@ -315,7 +326,7 @@ async function unplacedTidewater() {
     'Tidewater (2018)/Season 01/Tidewater.S01E01.Low.Water.mp4',
     STRAY
   );
-  const problem = await inReview(box, 'unplaced');
+  const { problem, filed } = await inReview(box, 'unplaced');
   const form = {
     title: 'Tidewater',
     cast: [],
@@ -332,7 +343,7 @@ async function unplacedTidewater() {
       },
     ],
   };
-  return { ...box, problem, form };
+  return { ...box, problem, filed, form };
 }
 
 const third = (episodes: Episode[]): Episode => {
@@ -347,7 +358,7 @@ describe('createImporter.resolveSeries — a Series Resolve’s Found files', ()
   it('links each found episode where it lies', async () => {
     const box = await unplacedTidewater();
 
-    await box.importer.resolveSeries(box.problem.id, box.form);
+    await box.importer.resolveSeries(box.problem.id, box.form, box.filed);
 
     const episode = third(tidewaterEpisodes(box.storage));
     expect(episode).toMatchObject({
@@ -361,7 +372,7 @@ describe('createImporter.resolveSeries — a Series Resolve’s Found files', ()
     const box = await unplacedTidewater();
     const held = tidewaterEpisodes(box.storage);
 
-    await box.importer.resolveSeries(box.problem.id, box.form);
+    await box.importer.resolveSeries(box.problem.id, box.form, box.filed);
 
     expect(tidewaterEpisodes(box.storage).slice(0, 2)).toEqual(held);
   });
@@ -389,7 +400,8 @@ async function unplacedNewShow() {
     'Tidewater (2018)/Season 01/Tidewater.S01E01.Low.Water.mp4',
     `${NEW_SHOW}/Bonus One.en.srt`
   );
-  const problem = (await runToEnd(box.importer, box.sheet)).problems.find(
+  const { problems, filed } = await runToEnd(box.importer, box.sheet);
+  const problem = problems.find(
     (each) => each.kind === 'unplaced' && each.seriesId === undefined
   );
   if (problem === undefined) {
@@ -418,14 +430,18 @@ async function unplacedNewShow() {
       },
     ],
   };
-  return { ...box, problem, form };
+  return { ...box, problem, filed, form };
 }
 
 describe('createImporter — a Resolve in a Link run records its Media folder', () => {
   it('a film Resolve records the folder its poster was copied into', async () => {
     const box = await twoVideoDieHard();
 
-    const movie = await box.importer.resolve(box.problem.id, box.form);
+    const movie = await box.importer.resolve(
+      box.problem.id,
+      box.form,
+      box.filed
+    );
 
     const folder = (movie.posterPath ?? '').split('/')[0];
     expect(folder).not.toBe('');
@@ -435,7 +451,11 @@ describe('createImporter — a Resolve in a Link run records its Media folder', 
   it('a Series Resolve adding a show with no poster records the Series folder its subtitles went into', async () => {
     const box = await unplacedNewShow();
 
-    const series = await box.importer.resolveSeries(box.problem.id, box.form);
+    const series = await box.importer.resolveSeries(
+      box.problem.id,
+      box.form,
+      box.filed
+    );
 
     const [episode] = box.storage.listEpisodes(series.id);
     expect(episode.videoFolderId).toBe(box.folder.id);
@@ -456,18 +476,22 @@ describe('createImporter — a Resolve over picked bytes finds the title’s fol
     );
     const [first] = box.form.episodes;
 
-    const series = await box.importer.resolveSeries(box.problem.id, {
-      ...box.form,
-      episodes: [
-        {
-          ...first,
-          subtitles: [
-            { file: { stored }, language: 'English' },
-            ...first.subtitles,
-          ],
-        },
-      ],
-    });
+    const series = await box.importer.resolveSeries(
+      box.problem.id,
+      {
+        ...box.form,
+        episodes: [
+          {
+            ...first,
+            subtitles: [
+              { file: { stored }, language: 'English' },
+              ...first.subtitles,
+            ],
+          },
+        ],
+      },
+      box.filed
+    );
 
     const [episode] = box.storage.listEpisodes(series.id);
     expect(episode.subtitles[0].path).toBe(stored);
@@ -498,10 +522,14 @@ describe('createImporter — a Resolve takes a Backdrop', () => {
       'backdrop.jpg'
     );
 
-    const movie = await box.importer.resolve(box.problem.id, {
-      ...box.form,
-      backdrop: { found },
-    });
+    const movie = await box.importer.resolve(
+      box.problem.id,
+      {
+        ...box.form,
+        backdrop: { found },
+      },
+      box.filed
+    );
 
     const folder = box.storage.mediaFolderOf('movie', movie.id);
     expect(movie.backdropPath).toBe(`${folder}/backdrop.jpg`);
@@ -519,10 +547,14 @@ describe('createImporter — a Resolve takes a Backdrop', () => {
       )
     );
 
-    const movie = await box.importer.resolve(box.problem.id, {
-      ...box.form,
-      backdrop: { stored },
-    });
+    const movie = await box.importer.resolve(
+      box.problem.id,
+      {
+        ...box.form,
+        backdrop: { stored },
+      },
+      box.filed
+    );
 
     expect(movie.backdropPath).toBe(stored);
   });
@@ -545,10 +577,14 @@ describe('createImporter — a Resolve takes a Backdrop', () => {
       found
     );
 
-    const series = await box.importer.resolveSeries(box.problem.id, {
-      ...box.form,
-      backdrop: { found },
-    });
+    const series = await box.importer.resolveSeries(
+      box.problem.id,
+      {
+        ...box.form,
+        backdrop: { found },
+      },
+      box.filed
+    );
 
     const folder = box.storage.mediaFolderOf('series', series.id);
     expect(series.backdropPath).toBe(`${folder}/fanart.jpg`);
@@ -563,10 +599,14 @@ describe('createImporter — a Resolve takes a Backdrop', () => {
     const before = readdirSync(box.media).sort();
 
     await expect(
-      box.importer.resolve(box.problem.id, {
-        ...box.form,
-        backdrop: { found: join(box.media, '..', '..', 'elsewhere.jpg') },
-      })
+      box.importer.resolve(
+        box.problem.id,
+        {
+          ...box.form,
+          backdrop: { found: join(box.media, '..', '..', 'elsewhere.jpg') },
+        },
+        box.filed
+      )
     ).rejects.toBeInstanceOf(ImportPathError);
 
     expect(readdirSync(box.media).sort()).toEqual(before);

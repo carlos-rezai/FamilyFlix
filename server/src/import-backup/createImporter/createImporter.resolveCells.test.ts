@@ -21,6 +21,7 @@ import {
   ImportPathError,
   type Importer,
   type ResolveForm,
+  type FiledProblems,
 } from './createImporter';
 import { createSqliteStorage, type LibraryStorage } from '../../library';
 import { createMedia } from '../../media/createMedia/createMedia';
@@ -92,7 +93,9 @@ function sandbox(): Sandbox {
 }
 
 /** Heat's `no-folder` Problem, once the run over the sheet reached review. */
-async function noFolder(box: Sandbox): Promise<ImportProblem> {
+async function noFolder(
+  box: Sandbox
+): Promise<{ problem: ImportProblem; filed: FiledProblems }> {
   const sheet = join(box.sheets, 'my-library.csv');
   put(sheet, SHEET);
   const run = await runToEnd(box.importer, sheet);
@@ -100,7 +103,7 @@ async function noFolder(box: Sandbox): Promise<ImportProblem> {
   if (problem === undefined) {
     throw new Error(`no no-folder Problem: ${JSON.stringify(run.problems)}`);
   }
-  return problem;
+  return { problem, filed: run.filed };
 }
 
 /** The art the sheet's cells name, laid beside the sheet. */
@@ -141,34 +144,36 @@ describe('createImporter: a no-folder row’s Problem detail', () => {
   it('offers the poster its Poster cell names under the Sheet root', async () => {
     const box = sandbox();
     const { poster } = layArt(box);
-    const problem = await noFolder(box);
+    const { problem, filed } = await noFolder(box);
 
-    expect(box.importer.problem(problem.id)?.files.poster).toBe(poster);
+    expect(box.importer.problem(problem.id, filed)?.files.poster).toBe(poster);
   });
 
   it('offers the backdrop its Backdrop cell names under the Sheet root', async () => {
     const box = sandbox();
     const { backdrop } = layArt(box);
-    const problem = await noFolder(box);
+    const { problem, filed } = await noFolder(box);
 
-    expect(box.importer.problem(problem.id)?.files.backdrop).toBe(backdrop);
+    expect(box.importer.problem(problem.id, filed)?.files.backdrop).toBe(
+      backdrop
+    );
   });
 
   it('offers each track its Subtitles cells name, in the language its name reads', async () => {
     const box = sandbox();
     const { track } = layArt(box);
-    const problem = await noFolder(box);
+    const { problem, filed } = await noFolder(box);
 
-    expect(box.importer.problem(problem.id)?.files.subtitles).toEqual([
+    expect(box.importer.problem(problem.id, filed)?.files.subtitles).toEqual([
       { path: track, language: 'English' },
     ]);
   });
 
   it('offers nothing a cell names that is not there', async () => {
     const box = sandbox();
-    const problem = await noFolder(box);
+    const { problem, filed } = await noFolder(box);
 
-    const files = box.importer.problem(problem.id)?.files;
+    const files = box.importer.problem(problem.id, filed)?.files;
     expect(files?.poster).toBeUndefined();
     expect(files?.backdrop).toBeUndefined();
     expect(files?.subtitles).toEqual([]);
@@ -179,7 +184,7 @@ describe('createImporter: a no-folder row’s Resolve', () => {
   it('saves the poster and track found under the Sheet root', async () => {
     const box = sandbox();
     const art = layArt(box);
-    const problem = await noFolder(box);
+    const { problem, filed } = await noFolder(box);
 
     const movie = await box.importer.resolve(
       problem.id,
@@ -187,7 +192,8 @@ describe('createImporter: a no-folder row’s Resolve', () => {
         poster: { found: art.poster },
         backdrop: { found: art.backdrop },
         subtitles: [{ file: { found: art.track }, language: 'English' }],
-      })
+      }),
+      filed
     );
 
     expect(movie.posterPath).not.toBeNull();
@@ -203,11 +209,12 @@ describe('createImporter: a no-folder row’s Resolve', () => {
   it('only reads the Sheet root', async () => {
     const box = sandbox();
     const art = layArt(box);
-    const problem = await noFolder(box);
+    const { problem, filed } = await noFolder(box);
 
     await box.importer.resolve(
       problem.id,
-      resolveForm(box.video, { poster: { found: art.poster } })
+      resolveForm(box.video, { poster: { found: art.poster } }),
+      filed
     );
 
     expect(existsSync(art.poster)).toBe(true);
@@ -217,10 +224,10 @@ describe('createImporter: a no-folder row’s Resolve', () => {
     const box = sandbox();
     const stray = join(box.sheets, HEAT, 'heat.mp4');
     put(stray, 'video bytes');
-    const problem = await noFolder(box);
+    const { problem, filed } = await noFolder(box);
 
     await expect(
-      box.importer.resolve(problem.id, resolveForm(stray))
+      box.importer.resolve(problem.id, resolveForm(stray), filed)
     ).rejects.toBeInstanceOf(ImportPathError);
   });
 });

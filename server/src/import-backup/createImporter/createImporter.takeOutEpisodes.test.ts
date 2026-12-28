@@ -32,7 +32,11 @@ import {
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { createImporter, type Importer } from './createImporter';
+import {
+  createImporter,
+  type Importer,
+  type FiledProblems,
+} from './createImporter';
 import {
   createSqliteStorage,
   type LibraryStorage,
@@ -179,8 +183,8 @@ const deleteHarbor = (box: Sandbox, ...tags: string[]) => {
   }
 };
 
-const problemIds = (importer: Importer): string[] =>
-  (importer.current()?.problems ?? []).map((problem) => problem.id);
+const problemIds = (filed: FiledProblems): string[] =>
+  filed.problems.map((problem) => problem.id);
 
 describe('createImporter: a missing show’s Take out wording', () => {
   it('reads Take out 1 episode for one gone episode', async () => {
@@ -222,11 +226,12 @@ describe('createImporter: takeOutMissing on a show with some episodes gone', () 
     await scanOnce(box);
     const id = heldSeriesId(box, 'Tidewater');
     deleteTidewater(box, 'S01E02', 'S01E04');
-    const problem = missingNamed(await scanOnce(box), 'Tidewater');
+    const run = await scanOnce(box);
+    const problem = missingNamed(run, 'Tidewater');
 
-    expect(box.importer.takeOutMissing(problem.id)).toBe(true);
+    expect(box.importer.takeOutMissing(problem.id, run.filed)).toBe(true);
 
-    expect(problemIds(box.importer)).not.toContain(problem.id);
+    expect(problemIds(run.filed)).not.toContain(problem.id);
     expect(tagsOf(box, id)).toEqual(['S01E01', 'S01E03']);
     expect(heldSeriesId(box, 'Harbor & Vine')).toEqual(expect.any(String));
   });
@@ -242,9 +247,10 @@ describe('createImporter: takeOutMissing on a show with some episodes gone', () 
       box.storage.getSeriesDetail(id)?.seasons[0]?.posterPath ?? null;
     expect(seasonPoster).not.toBeNull();
     deleteTidewater(box, 'S01E02');
-    const problem = missingNamed(await scanOnce(box), 'Tidewater');
+    const run = await scanOnce(box);
+    const problem = missingNamed(run, 'Tidewater');
 
-    expect(box.importer.takeOutMissing(problem.id)).toBe(true);
+    expect(box.importer.takeOutMissing(problem.id, run.filed)).toBe(true);
 
     expect(tagsOf(box, id)).toEqual(['S01E01', 'S01E03', 'S01E04']);
     expect(episodeOf(box, id, 'S01E01').watched).toBe(true);
@@ -280,9 +286,10 @@ describe('createImporter: takeOutMissing on a show with some episodes gone', () 
       expect(existsSync(join(box.media, path))).toBe(true);
     }
     deleteTidewater(box, 'S01E01');
-    const problem = missingNamed(await scanOnce(box), 'Tidewater');
+    const run = await scanOnce(box);
+    const problem = missingNamed(run, 'Tidewater');
 
-    box.importer.takeOutMissing(problem.id);
+    box.importer.takeOutMissing(problem.id, run.filed);
 
     expect(tagsOf(box, id)).toEqual(['S01E02', 'S01E03', 'S01E04']);
     for (const path of managed) {
@@ -298,11 +305,12 @@ describe('createImporter: takeOutMissing on a show with some episodes gone', () 
     const aside = join(box.dir, 'S01E03.mp4');
     renameSync(video, aside);
     deleteTidewater(box, 'S01E02');
-    const problem = missingNamed(await scanOnce(box), 'Tidewater');
+    const run = await scanOnce(box);
+    const problem = missingNamed(run, 'Tidewater');
     expect(problem.takeOut).toBe('Take out 2 episodes');
 
     renameSync(aside, video);
-    expect(box.importer.takeOutMissing(problem.id)).toBe(true);
+    expect(box.importer.takeOutMissing(problem.id, run.filed)).toBe(true);
 
     expect(tagsOf(box, id)).toEqual(['S01E01', 'S01E03', 'S01E04']);
   });
@@ -314,8 +322,9 @@ describe('createImporter: takeOutMissing on a show with some episodes gone', () 
     const video = tidewaterVideo(box, 'S01E02');
     const aside = join(box.dir, 'S01E02.mp4');
     renameSync(video, aside);
-    const problem = missingNamed(await scanOnce(box), 'Tidewater');
-    expect(box.importer.takeOutMissing(problem.id)).toBe(true);
+    const run = await scanOnce(box);
+    const problem = missingNamed(run, 'Tidewater');
+    expect(box.importer.takeOutMissing(problem.id, run.filed)).toBe(true);
     expect(box.storage.leftOut(box.shows.id).size).toBe(0);
     expect(tagsOf(box, id)).toEqual(['S01E01', 'S01E03', 'S01E04']);
 
@@ -341,11 +350,12 @@ describe('createImporter: takeOutMissing on a show with every episode gone', () 
     expect(folder).not.toBeNull();
     expect(existsSync(join(box.media, folder ?? ''))).toBe(true);
     deleteHarbor(box, 'S01E01', 'S01E02');
-    const problem = missingNamed(await scanOnce(box), 'Harbor & Vine');
+    const run = await scanOnce(box);
+    const problem = missingNamed(run, 'Harbor & Vine');
 
-    expect(box.importer.takeOutMissing(problem.id)).toBe(true);
+    expect(box.importer.takeOutMissing(problem.id, run.filed)).toBe(true);
 
-    expect(problemIds(box.importer)).not.toContain(problem.id);
+    expect(problemIds(run.filed)).not.toContain(problem.id);
     expect(box.storage.getSeriesDetail(id)).toBeNull();
     expect(
       box.storage.getSeriesHome().series.map((series) => series.title)
@@ -365,8 +375,9 @@ describe('createImporter: takeOutMissing on a show with every episode gone', () 
         join(aside, file.replace('Season 01/', ''))
       );
     }
-    const problem = missingNamed(await scanOnce(box), 'Harbor & Vine');
-    expect(box.importer.takeOutMissing(problem.id)).toBe(true);
+    const run = await scanOnce(box);
+    const problem = missingNamed(run, 'Harbor & Vine');
+    expect(box.importer.takeOutMissing(problem.id, run.filed)).toBe(true);
     expect(box.storage.leftOut(box.shows.id).size).toBe(0);
 
     for (const file of Object.values(HARBOR_FILES)) {
@@ -388,12 +399,13 @@ describe('createImporter: takeOutMissing on a show with every episode gone', () 
     await scanOnce(box);
     const id = heldSeriesId(box, 'Tidewater');
     deleteTidewater(box, 'S01E02');
-    const problem = missingNamed(await scanOnce(box), 'Tidewater');
+    const run = await scanOnce(box);
+    const problem = missingNamed(run, 'Tidewater');
     box.storage.deleteSeries(id);
 
-    expect(box.importer.takeOutMissing(problem.id)).toBe(true);
+    expect(box.importer.takeOutMissing(problem.id, run.filed)).toBe(true);
 
-    expect(problemIds(box.importer)).not.toContain(problem.id);
+    expect(problemIds(run.filed)).not.toContain(problem.id);
     expect(heldSeriesId(box, 'Harbor & Vine')).toEqual(expect.any(String));
   });
 });
@@ -429,10 +441,11 @@ describe('createImporter: takeOutMissing on a copied show', () => {
     const box = sandbox();
     const { id, copies, art } = copiedTidewater(box, 'S01E01', 'S01E02');
     deleteTidewater(box, 'S01E01', 'S01E02', 'S01E03', 'S01E04');
-    const problem = missingNamed(await scanOnce(box), 'Tidewater');
+    const run = await scanOnce(box);
+    const problem = missingNamed(run, 'Tidewater');
     expect(problem.takeOut).toBe('Take out of library');
 
-    expect(box.importer.takeOutMissing(problem.id)).toBe(true);
+    expect(box.importer.takeOutMissing(problem.id, run.filed)).toBe(true);
 
     expect(box.storage.getSeriesDetail(id)).toBeNull();
     expect(copies.map((copy) => existsSync(copy))).toEqual([true, true]);
@@ -449,10 +462,11 @@ describe('createImporter: takeOutMissing on a copied show', () => {
       videoFolderId: box.shows.id,
     });
     deleteTidewater(box, 'S01E01', 'S01E02', 'S01E04');
-    const problem = missingNamed(await scanOnce(box), 'Tidewater');
+    const run = await scanOnce(box);
+    const problem = missingNamed(run, 'Tidewater');
     expect(problem.takeOut).toBe('Take out 2 episodes');
 
-    expect(box.importer.takeOutMissing(problem.id)).toBe(true);
+    expect(box.importer.takeOutMissing(problem.id, run.filed)).toBe(true);
 
     expect(tagsOf(box, id)).toEqual(['S01E03']);
     expect(copies.map((copy) => existsSync(copy))).toEqual([true, true]);

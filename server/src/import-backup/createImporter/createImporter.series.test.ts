@@ -632,8 +632,9 @@ describe('createImporter — unplaced episodes', () => {
   it('lists every unplaced video on the Problem detail, as absolute paths in name order', async () => {
     const { importer, root, sheet } = looseSandbox(WITH_STRAYS);
 
-    const [problem] = unplacedOf(await runToEnd(importer, sheet));
-    const detail = importer.problem(problem.id);
+    const run = await runToEnd(importer, sheet);
+    const [problem] = unplacedOf(run);
+    const detail = importer.problem(problem.id, run.filed);
 
     expect(detail?.files.videos).toEqual(
       STRAYS.map((video) => join(root, SEASON_01, video))
@@ -679,18 +680,19 @@ describe('createImporter — unplaced episodes', () => {
 
     expect(run.problems.map((problem) => problem.kind)).toEqual(['unplaced']);
     expect(run.problems[0].title).toBe('Lighthouse Keepers');
-    expect(importer.problem(run.problems[0].id)?.files.videos).toEqual([
-      join(root, SHOW, 'Season 01', 'Bonus Feature.mp4'),
-    ]);
+    expect(
+      importer.problem(run.problems[0].id, run.filed)?.files.videos
+    ).toEqual([join(root, SHOW, 'Season 01', 'Bonus Feature.mp4')]);
   });
 
   it('lets Skip dismiss the show’s unplaced Problem', async () => {
     const { importer, sheet } = looseSandbox(WITH_STRAYS);
 
-    const [first] = unplacedOf(await runToEnd(importer, sheet));
+    const run = await runToEnd(importer, sheet);
+    const [first] = unplacedOf(run);
 
-    expect(importer.dismiss(first.id)).toBe(true);
-    expect(importer.current()?.problems).toEqual([]);
+    expect(importer.dismiss(first.id, run.filed)).toBe(true);
+    expect(run.filed.problems).toEqual([]);
   });
 
   it('creates no series for a show whose every video is unplaced, files one Problem naming none, and lists both videos', async () => {
@@ -709,7 +711,9 @@ describe('createImporter — unplaced episodes', () => {
       }),
     ]);
     expect(run.problems[0].seriesId).toBeUndefined();
-    expect(importer.problem(run.problems[0].id)?.files.videos).toEqual([
+    expect(
+      importer.problem(run.problems[0].id, run.filed)?.files.videos
+    ).toEqual([
       join(root, SHOW, 'Season 01', 'Bonus One.mp4'),
       join(root, SHOW, 'Season 01', 'Bonus Two.mp4'),
     ]);

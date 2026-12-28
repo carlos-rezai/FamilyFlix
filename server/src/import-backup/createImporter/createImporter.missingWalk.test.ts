@@ -150,7 +150,7 @@ describe('createImporter: Log 66’s walk over the dev library', () => {
     expect(kindsAndTitles(listed)).toEqual(['missing Die Hard']);
     const dieHard = problemNamed(listed, 'missing', 'Die Hard');
     expect(dieHard.takeOut).toBe('Take out of library');
-    expect(box.importer.takeOutMissing(dieHard.id)).toBe(true);
+    expect(box.importer.takeOutMissing(dieHard.id, listed.filed)).toBe(true);
     expect(filmTitles(box)).toEqual(['Amelie']);
 
     copyFileSync(kept, join(box.library.path, DIE_HARD_VIDEO));
@@ -172,7 +172,7 @@ describe('createImporter: Log 66’s walk over the dev library', () => {
     expect(tidewater.reason).toBe('S01E02 is no longer on disk.');
     expect(tidewater.takeOut).toBe('Take out 1 episode');
 
-    expect(box.importer.takeOutMissing(tidewater.id)).toBe(true);
+    expect(box.importer.takeOutMissing(tidewater.id, listed.filed)).toBe(true);
 
     expect(tidewaterTags(box)).toEqual(['S01E01']);
     expect(showTitles(box)).toEqual(['Harbor & Vine', 'Tidewater']);

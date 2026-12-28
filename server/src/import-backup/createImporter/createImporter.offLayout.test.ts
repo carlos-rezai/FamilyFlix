@@ -188,10 +188,8 @@ describe('createImporter: an Off-layout folder is a Problem', () => {
     const [heat] = offLayoutOf(first);
     expect(heat?.title).toBe('Heat');
 
-    expect(box.importer.dismiss(heat?.id ?? '')).toBe(true);
-    expect(
-      offLayoutOf({ problems: box.importer.current()?.problems ?? [] })
-    ).toEqual([]);
+    expect(box.importer.dismiss(heat?.id ?? '', first.filed)).toBe(true);
+    expect(offLayoutOf(first.filed)).toEqual([]);
 
     const next = await scanOnce(box);
 

@@ -101,7 +101,7 @@ async function inReview(
   const box = sandbox(name, seam);
   before?.(box);
   const run = await runToEnd(box.importer, box.sheet);
-  return { ...box, run, problem: noRowOf(run) };
+  return { ...box, run, filed: run.filed, problem: noRowOf(run) };
 }
 
 /** What a Folder scan names the same folder, in a sandbox of its own. */
@@ -188,10 +188,10 @@ describe('createImporter — a yearless folder’s guess', () => {
 
 describe('createImporter.importGuessed — the folder imported', () => {
   it('imports the folder under its guess and answers imported', async () => {
-    const { importer, storage, problem } = await inReview();
+    const { importer, storage, problem, filed } = await inReview();
     expect(unnamedMovies(storage)).toEqual([]);
 
-    const imported = await importer.importGuessed(problem.id);
+    const imported = await importer.importGuessed(problem.id, filed);
 
     expect(imported).toEqual({ kind: 'imported' });
     const movies = unnamedMovies(storage);
@@ -201,10 +201,10 @@ describe('createImporter.importGuessed — the folder imported', () => {
   });
 
   it('imports it exactly as a Folder scan would name it', async () => {
-    const { importer, storage, problem } = await inReview();
+    const { importer, storage, problem, filed } = await inReview();
     const scanned = await scannedAs(IRONWOOD);
 
-    await importer.importGuessed(problem.id);
+    await importer.importGuessed(problem.id, filed);
 
     expect(unnamedMovies(storage)[0]).toMatchObject({
       title: scanned.title,
@@ -214,11 +214,11 @@ describe('createImporter.importGuessed — the folder imported', () => {
   });
 
   it('takes the Problem off the snapshot, and leaves the rest', async () => {
-    const { importer, problem, run } = await inReview();
+    const { importer, problem, run, filed } = await inReview();
 
-    await importer.importGuessed(problem.id);
+    await importer.importGuessed(problem.id, filed);
 
-    const after = importer.current()?.problems ?? [];
+    const after = filed.problems;
     expect(after.map((each) => each.id)).toEqual(
       run.problems
         .filter((each) => each.id !== problem.id)
@@ -227,10 +227,10 @@ describe('createImporter.importGuessed — the folder imported', () => {
   });
 
   it('copies the folder into a Movie folder of its own', async () => {
-    const { importer, media, problem } = await inReview();
+    const { importer, media, problem, filed } = await inReview();
     const before = readdirSync(media);
 
-    await importer.importGuessed(problem.id);
+    await importer.importGuessed(problem.id, filed);
 
     expect(readdirSync(media)).toHaveLength(before.length + 1);
     expect(readdirSync(media)).toContain('ironwood-2018');
@@ -239,14 +239,14 @@ describe('createImporter.importGuessed — the folder imported', () => {
 
 describe('createImporter.importGuessed — the row redrawn', () => {
   it('redraws a folder of two videos as its no-video Problem, in the row’s place', async () => {
-    const { importer, storage, problem, run } = await inReview(
+    const { importer, storage, problem, run, filed } = await inReview(
       IRONWOOD,
       undefined,
       ({ unnamed }) => writeFileSync(join(unnamed, 'Ironwood.Extras.mp4'), '')
     );
     const at = run.problems.findIndex((each) => each.id === problem.id);
 
-    const outcome = await importer.importGuessed(problem.id);
+    const outcome = await importer.importGuessed(problem.id, filed);
 
     expect(outcome).toMatchObject({
       kind: 'redrawn',
@@ -256,14 +256,14 @@ describe('createImporter.importGuessed — the row redrawn', () => {
         reason: 'Two videos. Pick the film.',
       },
     });
-    const after = importer.current()?.problems ?? [];
+    const after = filed.problems;
     expect(after).toHaveLength(run.problems.length);
     expect(outcome).toEqual({ kind: 'redrawn', problem: after[at] });
     expect(unnamedMovies(storage)).toEqual([]);
   });
 
   it('redraws a copy that fails as its failed Problem, in the row’s place', async () => {
-    const { importer, storage, media, problem, run } = await inReview(
+    const { importer, storage, media, problem, run, filed } = await inReview(
       IRONWOOD,
       (real) => ({
         ...real,
@@ -285,7 +285,7 @@ describe('createImporter.importGuessed — the row redrawn', () => {
     const at = run.problems.findIndex((each) => each.id === problem.id);
     const before = readdirSync(media);
 
-    const outcome = await importer.importGuessed(problem.id);
+    const outcome = await importer.importGuessed(problem.id, filed);
 
     expect(outcome).toMatchObject({
       kind: 'redrawn',
@@ -295,7 +295,7 @@ describe('createImporter.importGuessed — the row redrawn', () => {
         reason: "Couldn't copy the video file: EBUSY: resource busy or locked.",
       },
     });
-    const after = importer.current()?.problems ?? [];
+    const after = filed.problems;
     expect(after).toHaveLength(run.problems.length);
     expect(outcome).toEqual({ kind: 'redrawn', problem: after[at] });
     expect(unnamedMovies(storage)).toEqual([]);
@@ -305,7 +305,7 @@ describe('createImporter.importGuessed — the row redrawn', () => {
 
 describe('createImporter.importGuessed — a folder unlisted since the run', () => {
   it('refuses it in a sentence, keeps the row and imports nothing', async () => {
-    const { storage, importer, problem } = await inReview();
+    const { storage, importer, problem, filed } = await inReview();
     // A folder a linked title plays from can't be removed.
     for (const { id } of storage.listMovies({ sort: 'a-z' })) {
       storage.deleteMovie(id);
@@ -314,31 +314,31 @@ describe('createImporter.importGuessed — a folder unlisted since the run', () 
       storage.removeLibraryFolder(folder.id);
     }
 
-    expect(await importer.importGuessed(problem.id)).toEqual({
+    expect(await importer.importGuessed(problem.id, filed)).toEqual({
       kind: 'refused',
       error: 'That folder is no longer under a Library folder.',
     });
 
     expect(storage.listMovies({ sort: 'a-z' })).toEqual([]);
-    expect(importer.current()?.problems).toContainEqual(problem);
+    expect(filed.problems).toContainEqual(problem);
   });
 });
 
 describe('createImporter.importGuessed — a row not there', () => {
   it('answers not-found for an id that is not there, and imports nothing', async () => {
-    const { importer, storage } = await inReview();
+    const { importer, storage, filed } = await inReview();
 
-    expect(await importer.importGuessed('no-such-problem')).toEqual({
+    expect(await importer.importGuessed('no-such-problem', filed)).toEqual({
       kind: 'not-found',
     });
     expect(unnamedMovies(storage)).toEqual([]);
   });
 
   it('answers not-found a second time, once the Problem is gone', async () => {
-    const { importer, storage, problem } = await inReview();
-    await importer.importGuessed(problem.id);
+    const { importer, storage, problem, filed } = await inReview();
+    await importer.importGuessed(problem.id, filed);
 
-    expect(await importer.importGuessed(problem.id)).toEqual({
+    expect(await importer.importGuessed(problem.id, filed)).toEqual({
       kind: 'not-found',
     });
     expect(unnamedMovies(storage)).toHaveLength(1);

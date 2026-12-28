@@ -186,8 +186,9 @@ describe('createImporter — a show’s failed copies are one failed row', () =>
       [E04]: NO_SPACE,
     });
 
-    const [problem] = failedOf(await runToEnd(importer, sheet));
-    const detail = importer.problem(problem.id);
+    const run = await runToEnd(importer, sheet);
+    const [problem] = failedOf(run);
+    const detail = importer.problem(problem.id, run.filed);
 
     expect(detail?.files.videos).toEqual(
       [E01, E03, E04].map((video) => join(root, SHOW, 'Season 01', video))
@@ -236,10 +237,11 @@ describe('createImporter — a show’s failed copies are one failed row', () =>
       [E03]: NO_SPACE,
     });
 
-    const [problem] = failedOf(await runToEnd(importer, sheet));
+    const run = await runToEnd(importer, sheet);
+    const [problem] = failedOf(run);
 
-    expect(importer.dismiss(problem.id)).toBe(true);
-    expect(importer.current()?.problems).toEqual([]);
+    expect(importer.dismiss(problem.id, run.filed)).toBe(true);
+    expect(run.filed.problems).toEqual([]);
   });
 
   it('leaves a film’s failed row as it was, beside the show’s', async () => {
@@ -318,7 +320,7 @@ describe('createImporter — at most one Problem per kind per source', () => {
   function filedTwice(importer: Importer, run: EndedRun): string[] {
     const seen = new Map<string, number>();
     for (const problem of run.problems) {
-      const detail = importer.problem(problem.id);
+      const detail = importer.problem(problem.id, run.filed);
       const source =
         detail?.folder ?? `row:${detail?.row.title ?? problem.title}`;
       const key = `${problem.kind} · ${source}`;

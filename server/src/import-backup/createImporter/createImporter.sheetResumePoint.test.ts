@@ -308,7 +308,7 @@ describe('createImporter.resolve: a film added from a Problem with a row', () =>
       subtitles: [],
     };
 
-    const movie = await box.importer.resolve(problem.id, form);
+    const movie = await box.importer.resolve(problem.id, form, run.filed);
 
     expect(watchOf(movie)).toEqual(RESUME_POINT);
   });

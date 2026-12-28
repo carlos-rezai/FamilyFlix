@@ -33,7 +33,11 @@ import {
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { createImporter, type Importer } from './createImporter';
+import {
+  createImporter,
+  type Importer,
+  type FiledProblems,
+} from './createImporter';
 import { openDatabase, type SqliteDatabase } from '../../db';
 import {
   createSqliteStorage,
@@ -296,7 +300,9 @@ describe('createImporter: the Missing check over a copied film', () => {
       copyFileSync(copy, file);
     }
 
-    expect(box.importer.takeOutMissing(missingOf(run)[0].id)).toBe(true);
+    expect(box.importer.takeOutMissing(missingOf(run)[0].id, run.filed)).toBe(
+      true
+    );
 
     expect(box.storage.getMovie(id)).toBeNull();
     expect(existsSync(copy)).toBe(true);
@@ -329,7 +335,7 @@ describe('createImporter: the Missing check across runs', () => {
     const [missing] = missingOf(first);
     expect(missing?.title).toBe('Die Hard');
 
-    expect(box.importer.dismiss(missing?.id ?? '')).toBe(true);
+    expect(box.importer.dismiss(missing?.id ?? '', first.filed)).toBe(true);
     expect(box.storage.getMovie(id)).not.toBeNull();
 
     const next = await scanOnce(box);
@@ -372,11 +378,11 @@ async function missingDieHard(box: Sandbox) {
   if (problem === undefined) {
     throw new Error(`no missing Problem: ${JSON.stringify(run.problems)}`);
   }
-  return { id, problem };
+  return { id, problem, filed: run.filed };
 }
 
-const problemIds = (importer: Importer): string[] =>
-  (importer.current()?.problems ?? []).map((problem) => problem.id);
+const problemIds = (filed: FiledProblems): string[] =>
+  filed.problems.map((problem) => problem.id);
 
 describe('createImporter: the Missing check over a folder left with its art', () => {
   // Issue #639's walk: Die Hard's video deleted leaves its Title folder
@@ -421,11 +427,14 @@ describe('createImporter: takeOutMissing on a missing film', () => {
       box.storage.getHome().continueWatching.map((movie) => movie.id)
     ).toContain(id);
     deleteVideo(box.films, DIE_HARD, DIE_HARD_FILE);
-    const [problem] = missingOf(await scanOnce(box));
+    const run = await scanOnce(box);
+    const [problem] = missingOf(run);
 
-    expect(box.importer.takeOutMissing(problem?.id ?? '')).toBe(true);
+    expect(box.importer.takeOutMissing(problem?.id ?? '', run.filed)).toBe(
+      true
+    );
 
-    expect(problemIds(box.importer)).not.toContain(problem?.id);
+    expect(problemIds(run.filed)).not.toContain(problem?.id);
     expect(box.storage.getMovie(id)).toBeNull();
     expect(
       box.storage.listMovies({ sort: 'a-z' }).map((movie) => movie.title)
@@ -446,9 +455,10 @@ describe('createImporter: takeOutMissing on a missing film', () => {
     expect(folder).not.toBeNull();
     expect(existsSync(join(box.media, folder ?? ''))).toBe(true);
     deleteVideo(box.films, DIE_HARD, DIE_HARD_FILE);
-    const [problem] = missingOf(await scanOnce(box));
+    const run = await scanOnce(box);
+    const [problem] = missingOf(run);
 
-    box.importer.takeOutMissing(problem?.id ?? '');
+    box.importer.takeOutMissing(problem?.id ?? '', run.filed);
 
     expect(existsSync(join(box.media, folder ?? ''))).toBe(false);
     const titleFolder = join(box.films.path, DIE_HARD);
@@ -465,8 +475,11 @@ describe('createImporter: takeOutMissing on a missing film', () => {
     const video = join(box.films.path, DIE_HARD, DIE_HARD_FILE);
     const aside = join(box.dir, DIE_HARD_FILE);
     renameSync(video, aside);
-    const [problem] = missingOf(await scanOnce(box));
-    expect(box.importer.takeOutMissing(problem?.id ?? '')).toBe(true);
+    const run = await scanOnce(box);
+    const [problem] = missingOf(run);
+    expect(box.importer.takeOutMissing(problem?.id ?? '', run.filed)).toBe(
+      true
+    );
     expect(box.storage.leftOut(box.films.id).size).toBe(0);
 
     renameSync(aside, video);
@@ -480,41 +493,41 @@ describe('createImporter: takeOutMissing on a missing film', () => {
 
   it('leaves the rest of the library held', async () => {
     const box = sandbox();
-    const { problem } = await missingDieHard(box);
+    const { problem, filed } = await missingDieHard(box);
     const amelie = heldId(box, 'Amelie');
 
-    box.importer.takeOutMissing(problem.id);
+    box.importer.takeOutMissing(problem.id, filed);
 
     expect(box.storage.getMovie(amelie)).not.toBeNull();
   });
 
   it('answers true and only takes the Problem off for a film already deleted elsewhere', async () => {
     const box = sandbox();
-    const { id, problem } = await missingDieHard(box);
+    const { id, problem, filed } = await missingDieHard(box);
     box.storage.deleteMovie(id);
 
-    expect(box.importer.takeOutMissing(problem.id)).toBe(true);
+    expect(box.importer.takeOutMissing(problem.id, filed)).toBe(true);
 
-    expect(problemIds(box.importer)).not.toContain(problem.id);
+    expect(problemIds(filed)).not.toContain(problem.id);
     expect(heldId(box, 'Amelie')).toEqual(expect.any(String));
   });
 
   it('answers false for an id that is not there, taking nothing out', async () => {
     const box = sandbox();
-    const { id, problem } = await missingDieHard(box);
+    const { id, problem, filed } = await missingDieHard(box);
 
-    expect(box.importer.takeOutMissing('no-such-problem')).toBe(false);
+    expect(box.importer.takeOutMissing('no-such-problem', filed)).toBe(false);
 
     expect(box.storage.getMovie(id)).not.toBeNull();
-    expect(problemIds(box.importer)).toContain(problem.id);
+    expect(problemIds(filed)).toContain(problem.id);
   });
 
   it('answers false for the same id a second time', async () => {
     const box = sandbox();
-    const { problem } = await missingDieHard(box);
-    box.importer.takeOutMissing(problem.id);
+    const { problem, filed } = await missingDieHard(box);
+    box.importer.takeOutMissing(problem.id, filed);
 
-    expect(box.importer.takeOutMissing(problem.id)).toBe(false);
+    expect(box.importer.takeOutMissing(problem.id, filed)).toBe(false);
   });
 
   it('answers false for a Problem that is not missing, taking nothing out', async () => {
@@ -534,9 +547,9 @@ describe('createImporter: takeOutMissing on a missing film', () => {
     const other = run.problems.find((problem) => problem.kind === 'no-video');
     expect(other).toBeDefined();
 
-    expect(box.importer.takeOutMissing(other?.id ?? '')).toBe(false);
+    expect(box.importer.takeOutMissing(other?.id ?? '', run.filed)).toBe(false);
 
-    expect(problemIds(box.importer)).toContain(other?.id);
+    expect(problemIds(run.filed)).toContain(other?.id);
     expect(box.storage.listMovies({ sort: 'a-z' })).toHaveLength(2);
   });
 
