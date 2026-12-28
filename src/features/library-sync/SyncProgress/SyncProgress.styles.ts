@@ -2,11 +2,8 @@ import styled, { type DefaultTheme } from 'styled-components';
 
 import type { StepState } from '../syncView/syncView';
 
-const DONE_TINT = 'rgba(138, 154, 107, 0.16)';
-const DONE_LINE = 'rgba(138, 154, 107, 0.3)';
-
 /** The running card. */
-export const RunningCard = styled.div`
+export const Card = styled.div`
   padding: ${({ theme }) => theme.layout.cardPadLarge};
   background: ${({ theme }) => theme.colors.surface};
   border: 1px solid ${({ theme }) => theme.colors.borderSoft};
@@ -73,7 +70,7 @@ export const StepJoin = styled.span`
   background: ${({ theme }) => theme.colors.border};
 `;
 
-export const RunningHeadline = styled.div`
+export const Headline = styled.div`
   margin-bottom: 4px;
   font-family: ${({ theme }) => theme.fonts.serif};
   font-size: 24px;
@@ -119,7 +116,7 @@ export const Elapsed = styled.div`
 `;
 
 /** The quiet line in the running card, that details will be skipped. */
-export const RunningNote = styled.div`
+export const Note = styled.div`
   margin-top: 16px;
   font-family: ${({ theme }) => theme.fonts.sans};
   font-size: 13px;
@@ -135,94 +132,4 @@ export const LeaveRow = styled.div`
   font-family: ${({ theme }) => theme.fonts.sans};
   font-size: 13px;
   color: ${({ theme }) => theme.colors.textFaint};
-`;
-
-/** Why a _Cancel_ or a start was refused, under its button. */
-export const Refusal = styled.p`
-  margin: 8px 0 0;
-  font-family: ${({ theme }) => theme.fonts.sans};
-  font-size: 13px;
-  color: ${({ theme }) => theme.colors.danger};
-`;
-
-/** The cancelled card. */
-export const CancelledCard = styled.div`
-  padding: ${({ theme }) => theme.layout.cardPadResult};
-  background: ${({ theme }) => theme.colors.surface};
-  border: 1px solid ${({ theme }) => theme.colors.borderSoft};
-  border-radius: ${({ theme }) => theme.radius.md};
-`;
-
-export const CancelledHeadline = styled.div`
-  margin-bottom: 6px;
-  font-family: ${({ theme }) => theme.fonts.serif};
-  font-size: 26px;
-  font-weight: 600;
-  color: ${({ theme }) => theme.colors.text};
-`;
-
-export const CancelledLine = styled.div`
-  max-width: 520px;
-  font-family: ${({ theme }) => theme.fonts.sans};
-  font-size: 15px;
-  line-height: 1.5;
-  color: ${({ theme }) => theme.colors.textDim};
-`;
-
-export const CancelledActions = styled.div`
-  display: flex;
-  gap: 12px;
-  margin-top: 20px;
-`;
-
-/** The done card: the tick beside what the run came to. */
-export const DoneCard = styled.div`
-  display: flex;
-  align-items: center;
-  gap: 22px;
-  padding: ${({ theme }) => theme.layout.cardPadResult};
-  background: ${({ theme }) => theme.colors.surface};
-  border: 1px solid ${({ theme }) => theme.colors.borderSoft};
-  border-radius: ${({ theme }) => theme.radius.md};
-`;
-
-export const Tick = styled.div`
-  flex: 0 0 auto;
-  display: grid;
-  place-items: center;
-  width: 56px;
-  height: 56px;
-  background: ${DONE_TINT};
-  border: 1px solid ${DONE_LINE};
-  border-radius: 50%;
-  color: ${({ theme }) => theme.colors.watched};
-`;
-
-export const DoneWords = styled.div`
-  flex: 1;
-  min-width: 0;
-`;
-
-export const DoneHeadline = styled.div`
-  font-family: ${({ theme }) => theme.fonts.serif};
-  font-size: 28px;
-  font-weight: 600;
-  color: ${({ theme }) => theme.colors.text};
-`;
-
-export const DoneLine = styled.div`
-  margin-top: 4px;
-  font-family: ${({ theme }) => theme.fonts.sans};
-  font-size: 14px;
-  color: ${({ theme }) => theme.colors.textFaint};
-`;
-
-/** Where the **Quiet note** stands, under the done card. */
-export const NoteSlot = styled.div`
-  margin-top: 14px;
-  padding: 0 4px;
-`;
-
-export const ActionsSlot = styled.div`
-  margin-top: 24px;
 `;
