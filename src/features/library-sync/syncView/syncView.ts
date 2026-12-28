@@ -5,10 +5,13 @@ import type {
   LibraryFolder,
   SyncSource,
 } from '@/types';
-import { formatElapsed, spellCount } from '@/utils';
-import { isLiveSync } from '@/utils/isLiveSync/isLiveSync';
-import { spellWhen } from '@/utils/spellWhen/spellWhen';
-import { syncHeadline } from '@/utils/syncHeadline/syncHeadline';
+import {
+  formatElapsed,
+  isLiveSync,
+  spellCount,
+  spellWhen,
+  syncHeadline,
+} from '@/utils';
 
 const MS_PER_SECOND = 1000;
 

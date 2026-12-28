@@ -2,9 +2,7 @@ import { useNavigate } from 'react-router-dom';
 
 import { useSync } from '@/App/useSync/useSync';
 import type { LibraryFolderView } from '@/types';
-import { syncPath, syncState } from '@/utils';
-import { isLiveSync } from '@/utils/isLiveSync/isLiveSync';
-import { attentionLabel } from '@/utils/syncHeadline/syncHeadline';
+import { attentionLabel, isLiveSync, syncPath, syncState } from '@/utils';
 import { statusLine } from '../syncView/syncView';
 import { Attention, Line } from './SyncStatus.styles';
 

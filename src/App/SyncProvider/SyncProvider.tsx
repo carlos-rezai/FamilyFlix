@@ -18,12 +18,13 @@ import {
 import { useSnackbar } from '@/App/useSnackbar/useSnackbar';
 import { SyncContext, type SyncState } from '@/App/useSync/useSync';
 import type { CurrentSync, StartSync } from '@/types';
-import { syncPath, syncState } from '@/utils';
-import { isLiveSync } from '@/utils/isLiveSync/isLiveSync';
 import {
   attentionLabel,
+  isLiveSync,
   syncHeadline,
-} from '@/utils/syncHeadline/syncHeadline';
+  syncPath,
+  syncState,
+} from '@/utils';
 
 /** How often the **Current sync** is read while it is live. */
 const POLL_INTERVAL_MS = 500;

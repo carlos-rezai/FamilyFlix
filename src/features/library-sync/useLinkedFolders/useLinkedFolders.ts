@@ -4,7 +4,7 @@ import { useSync } from '@/App/useSync/useSync';
 import { useDelayedBusy } from '@/hooks/useDelayedBusy/useDelayedBusy';
 import { useDelayedBusyByKey } from '@/hooks/useDelayedBusyByKey/useDelayedBusyByKey';
 import type { BusyPhase, LibraryFolderView } from '@/types';
-import { isLiveSync } from '@/utils/isLiveSync/isLiveSync';
+import { isLiveSync } from '@/utils';
 import {
   addLibraryFolder,
   bringBackLeftOut,

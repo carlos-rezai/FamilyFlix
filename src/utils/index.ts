@@ -94,6 +94,9 @@ export { allTitlesLabel } from './allTitlesLabel/allTitlesLabel';
 export { genreChain } from './genreChain/genreChain';
 export { nextEpisodeOf } from './nextEpisodeOf/nextEpisodeOf';
 export { spellCount } from './spellCount/spellCount';
+export { spellWhen } from './spellWhen/spellWhen';
+export { isLiveSync } from './isLiveSync/isLiveSync';
+export { attentionLabel, syncHeadline } from './syncHeadline/syncHeadline';
 export {
   altersWatchState,
   deriveStatus,
