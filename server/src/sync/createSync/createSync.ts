@@ -36,6 +36,7 @@ import type {
   TitleReference,
 } from '@/types';
 import { isLiveSync } from '@/utils/isLiveSync/isLiveSync';
+import { isMatchKind } from '@/utils/isMatchKind/isMatchKind';
 
 /** What a live run is to the reader: a **Library sync** or a sheet's import. */
 export type LiveRun = 'sync' | 'import';
@@ -215,7 +216,7 @@ function matchProblem(
 
 /** The title a `several` or a `none` is about; `null` for any other kind. */
 function matchedTitle(problem: SyncProblem): TitleReference | null {
-  if (problem.kind !== 'several' && problem.kind !== 'none') {
+  if (!isMatchKind(problem.kind)) {
     return null;
   }
   if (problem.seriesId !== undefined) {

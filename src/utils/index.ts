@@ -23,6 +23,7 @@ export { toScalarPercent } from './toScalarPercent/toScalarPercent';
 export { toRuntimeLabel } from './toRuntimeLabel/toRuntimeLabel';
 export { toRuntimeSeconds } from './toRuntimeSeconds/toRuntimeSeconds';
 export { isMovieSort } from './isMovieSort/isMovieSort';
+export { isMatchKind } from './isMatchKind/isMatchKind';
 export { isLibraryTab } from './isLibraryTab/isLibraryTab';
 export { isRowView } from './isRowView/isRowView';
 export {

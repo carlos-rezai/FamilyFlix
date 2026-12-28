@@ -3,6 +3,7 @@ import type {
   ProblemSource,
 } from '../../import-backup/createImporter/createImporter';
 import type { CurrentSync, SyncProblem } from '@/types';
+import { isMatchKind } from '@/utils/isMatchKind/isMatchKind';
 
 /** The **Last sync**: the run, and what the importer needs to settle it. */
 export interface KeptSync {
@@ -122,9 +123,7 @@ export function readLastSync(text: string): KeptSync | null {
       sources,
       differing,
       // TMDB's are the sync's own: the importer never filed them.
-      problems: run.problems.filter(
-        ({ kind }) => kind !== 'several' && kind !== 'none'
-      ),
+      problems: run.problems.filter(({ kind }) => !isMatchKind(kind)),
     },
   };
 }

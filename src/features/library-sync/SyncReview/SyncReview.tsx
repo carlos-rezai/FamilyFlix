@@ -12,7 +12,7 @@ import {
   type SyncProblem,
   type SyncSource,
 } from '@/types';
-import { kindFilter, spellCount } from '@/utils';
+import { isMatchKind, kindFilter, spellCount } from '@/utils';
 import { NoteAction } from '../SyncRun/SyncRun.styles';
 import { PROBLEM_KIND_LABELS, reviewGroups } from '../reviewView/reviewView';
 import { doneView, offersKey } from '../syncView/syncView';
@@ -44,10 +44,6 @@ import {
   Tiles,
 } from './SyncReview.styles';
 
-/** Whether a **Problem** is settled by a TMDB match, not in the folders. */
-const onTmdb = ({ kind }: SyncProblem): boolean =>
-  kind === 'several' || kind === 'none';
-
 /** One section of the list, and which Problems it holds. */
 interface Section {
   title: string;
@@ -61,12 +57,12 @@ const SECTIONS: Record<SyncSource, Section[]> = {
     {
       title: 'In your folders',
       hint: 'Fix these in your folders, then sync again. Or skip them for now.',
-      holds: (problem) => !onTmdb(problem),
+      holds: ({ kind }) => !isMatchKind(kind),
     },
     {
       title: 'Matches on TMDB',
       hint: 'Pick the right match. A title you skip stays in your library without details.',
-      holds: onTmdb,
+      holds: ({ kind }) => isMatchKind(kind),
     },
   ],
   sheet: [
