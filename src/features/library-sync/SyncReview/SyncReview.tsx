@@ -5,9 +5,9 @@ import {
   PROBLEM_KIND_LABELS,
   reviewGroups,
 } from '@/features/import-backup/importView/importView';
-import { ProblemRow } from '@/features/import-backup/ProblemRow/ProblemRow';
-import { DOT_TONE } from '@/features/import-backup/ProblemRow/ProblemRow.styles';
-import { StatTile } from '@/features/import-backup/StatTile/StatTile';
+import { ProblemRow } from '../ProblemRow/ProblemRow';
+import { DOT_TONE } from '../ProblemRow/ProblemRow.styles';
+import { StatTile } from '../StatTile/StatTile';
 import { Button } from '@/primitives';
 import {
   PROBLEM_KINDS,
