@@ -332,10 +332,10 @@ export interface Importer {
    * {@link ImportStartError} for a sheet that does not exist, cannot be read,
    * is neither `.xlsx` nor `.csv` or has no title column, and on `folders`
    * when none is listed — before any run exists; with {@link ImportBusyError}
-   * while a run is scanning or importing — a run in review is let go. A
+   * while a run is scanning or importing — a run in review is let go. Its
    * `watch` is told how it goes, as {@link scan}'s is.
    */
-  start(sheetPath: string, watch?: SheetWatch): Promise<ImportRun>;
+  start(sheetPath: string, watch: SheetWatch): Promise<ImportRun>;
   /** The **Current run**'s snapshot, or `null` when there is none. */
   current(): ImportRun | null;
   /**
@@ -445,10 +445,10 @@ export interface Importer {
    * folders**, in the order given, and answer its first snapshot. No sheet:
    * each film is named off its folder, each show off its Show folder. A folder
    * that cannot be reached is skipped. Rejects with {@link ImportBusyError}
-   * while a run is scanning or importing — a run in review is let go. A
+   * while a run is scanning or importing — a run in review is let go. Its
    * `watch` is told how it goes, until its one `ended`.
    */
-  scan(folders: StoredLibraryFolder[], watch?: ScanWatch): Promise<ImportRun>;
+  scan(folders: StoredLibraryFolder[], watch: ScanWatch): Promise<ImportRun>;
 }
 
 /** What each slot of a Resolve takes of a **Found file**, by its name. */
@@ -1147,15 +1147,15 @@ export function createImporter({
    */
   const heldSheets = new Set<string>();
   /**
-   * Hold a Library folder's sheet until the run closes, so its sheet catches
-   * up then, not in review.
+   * Hold a Library folder's sheet until the run is over, so it catches up
+   * then, whole.
    */
   const holdSheet = (folderId: string): void => {
     heldSheets.add(folderId);
     librarySheet.hold(folderId);
   };
   /**
-   * The watched run that is over but still holds sheets, and the unsettled
+   * The run that is over but still holds sheets, and the unsettled
    * `differs` of each folder it holds, by id.
    */
   let holding: {
@@ -1220,7 +1220,7 @@ export function createImporter({
     librarySheet.release(folderId);
   };
   /**
-   * A watched run is over: every folder is let go but those with a `differs`,
+   * The run is over: every folder is let go but those with a `differs`,
    * since the sheet's side of one would be lost with the rewrite.
    */
   const holdDiffering = (filed: FiledProblems): void => {
@@ -1287,7 +1287,7 @@ export function createImporter({
   /** The cancel of the presses in hand: they outlive the run they are on. */
   let stopPresses: AbortController = new AbortController();
   let running: Promise<void> = Promise.resolve();
-  /** Who the **Current run** tells how it goes: a **Library sync**, or none. */
+  /** Who the **Current run** tells how it goes, until it is over. */
   let watching: ScanWatch | null = null;
   /** The same one, when the run reads a sheet. */
   let watchingSheet: SheetWatch | null = null;
@@ -2330,11 +2330,10 @@ export function createImporter({
    * {@link importTitles}, then the **Missing check** over the folders it
    * `read`. `earlier` are the titles a sheet run already imported from its
    * folders' own sheets. A cancel stops it where it is, and the run never
-   * reaches review. Reaching review records every folder the walk `read` that its last
-   * title did not, one whose sheet raised a `differs`; a watched run leaves
-   * that to its watcher ({@link ScanEnd.recordDiffering}). A watched run then
-   * lets go of every sheet but those of a `differs`; any other holds them
-   * until it closes.
+   * reaches its end. Its end records every folder the walk `read` that its
+   * last title did not, but one whose own sheet raised a `differs`: that is
+   * its watcher's to do ({@link ScanEnd.recordDiffering}). The run then lets
+   * go of every sheet but those of a `differs`.
    */
   const importPlaced = async (
     current: ImportRun,
@@ -2359,14 +2358,15 @@ export function createImporter({
     }
 
     await checkMissing(current, missing, read, signal);
-    if (signal.aborted) {
+    const watch = watching;
+    // Cancelled: its watcher has been told, and is let go.
+    if (signal.aborted || watch === null) {
       return;
     }
     current.currentItem = '';
-    const watch = watching;
     const differing: { id: string; hash: string | undefined }[] = [];
     for (const { id } of read.filter((folder) => !recorded.has(folder.id))) {
-      if (watch !== null && stillDiffers(current, id)) {
+      if (stillDiffers(current, id)) {
         differing.push({ id, hash: readSheetHashes.get(id) });
       } else {
         recordFolder(id);
@@ -2375,9 +2375,6 @@ export function createImporter({
     current.phase = 'review';
     watching = null;
     watchingSheet = null;
-    if (watch === null) {
-      return;
-    }
     const filed = filedOf(current);
     holdDiffering(filed);
     watch.ended({
@@ -3929,9 +3926,9 @@ export function createImporter({
       }
       const current = await claimRun();
       filedOf(current).sheetRoot = sheetRootOf(sheetPath);
-      watching = watch ?? null;
-      watchingSheet = watch ?? null;
-      watchingSheet?.opened(sheet.rows.length);
+      watching = watch;
+      watchingSheet = watch;
+      watch.opened(sheet.rows.length);
 
       // Not awaited: the run goes on in the background, and `current` answers
       // where it has got to. Nothing in `execute` throws past its own catches.
@@ -3943,7 +3940,7 @@ export function createImporter({
     scan: async (folders, watch) => {
       const current = await claimRun();
 
-      watching = watch ?? null;
+      watching = watch;
       watchingSheet = null;
 
       // Not awaited, as a sheet run's is not.
