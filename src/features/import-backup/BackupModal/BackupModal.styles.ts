@@ -1,7 +1,24 @@
 import styled from 'styled-components';
 
-/** _Save to_'s row and a refused field's line: the path furniture. */
-export { PathRow, Refusal } from '../pathField.styles';
+/** _Save to_'s row: the field taking the width, its button beside it. */
+export const PathRow = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  & > :first-child {
+    flex: 1;
+    min-width: 0px;
+  }
+`;
+
+/** Why a field was refused, a 13px `danger` line under it. */
+export const Refusal = styled.p`
+  margin: 8px 0 0;
+  font-family: ${({ theme }) => theme.fonts.sans};
+  font-size: 13px;
+  color: ${({ theme }) => theme.colors.danger};
+`;
 
 /**
  * A section's heading (_Format_, _Save to_, _Folder name_, _What to back up_,

@@ -1,11 +1,5 @@
 import styled, { css } from 'styled-components';
 
-import {
-  AddNote,
-  AddRow,
-  FieldLabel as FolderFieldLabel,
-} from '../LinkedFolders/LinkedFolders.styles';
-
 /** That a folder comes first, and the way to add one. */
 export const FolderFirst = styled.div`
   display: flex;
@@ -36,13 +30,6 @@ export const FolderFirstLine = styled.div`
   font-size: 13px;
   color: ${({ theme }) => theme.colors.textFaint};
 `;
-
-export const FieldLabel = styled(FolderFieldLabel)`
-  margin-top: 0;
-`;
-
-/** The path's row and the line under it are the **Linked folders** card's. */
-export { AddNote as SheetNote, AddRow as SheetRow };
 
 /**
  * _Start import_'s own row, dimmed while there is no folder to read. The

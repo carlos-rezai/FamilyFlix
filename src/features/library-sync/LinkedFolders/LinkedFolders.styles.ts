@@ -1,6 +1,7 @@
 import styled from 'styled-components';
 
 import { controlStates } from '@/styles/interactionStates/interactionStates';
+import { PathLabel } from '../pathField.styles';
 
 export const Card = styled.section`
   padding: 20px;
@@ -64,27 +65,6 @@ export const Rows = styled.div`
   gap: 8px;
 `;
 
-export const FieldLabel = styled.label`
-  display: block;
-  margin: 20px 0 8px;
-  font-family: ${({ theme }) => theme.fonts.sans};
-  font-size: 13px;
-  font-weight: 600;
-  color: ${({ theme }) => theme.colors.textDim};
-`;
-
-export const AddRow = styled.div`
-  display: flex;
-  align-items: center;
-  gap: 10px;
-`;
-
-/** What an add does, or why the last one was refused. */
-export const AddNote = styled.div<{ $refused: boolean }>`
-  min-height: 18px;
-  margin-top: 8px;
-  font-family: ${({ theme }) => theme.fonts.sans};
-  font-size: 13px;
-  color: ${({ theme, $refused }) =>
-    $refused ? theme.colors.danger : theme.colors.textFaint};
+export const FieldLabel = styled(PathLabel)`
+  margin-top: 20px;
 `;

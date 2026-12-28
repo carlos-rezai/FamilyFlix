@@ -5,20 +5,20 @@ import { PageHeader } from '@/components';
 import { useGoBack } from '@/hooks/useGoBack/useGoBack';
 import { Button, SheetIcon, TextField } from '@/primitives';
 import { addFolderPath } from '@/utils';
+import {
+  PATH_FIELD_HEIGHT,
+  PathLabel,
+  PathNote,
+  PathRow,
+} from '../pathField.styles';
 import { useImportSetup } from '../useImportSetup/useImportSetup';
 import {
-  FieldLabel,
   FolderFirst,
   FolderFirstLine,
   FolderFirstTitle,
   FolderFirstWords,
-  SheetNote,
-  SheetRow,
   StartRow,
 } from './ImportSetup.styles';
-
-/** The path field's height, the buttons' beside it. */
-const FIELD_HEIGHT = 50;
 
 /**
  * An **Import from spreadsheet**'s setup, from `feat.ImportFlow.dc.html`: the
@@ -57,8 +57,8 @@ export function ImportSetup() {
         </FolderFirst>
       ) : null}
 
-      <FieldLabel htmlFor={`${id}-sheet`}>Spreadsheet</FieldLabel>
-      <SheetRow>
+      <PathLabel htmlFor={`${id}-sheet`}>Spreadsheet</PathLabel>
+      <PathRow>
         <TextField
           id={`${id}-sheet`}
           aria-label="Spreadsheet"
@@ -66,7 +66,7 @@ export function ImportSetup() {
           value={sheet}
           placeholder="C:\Movies\library.xlsx"
           icon={<SheetIcon size={20} />}
-          height={FIELD_HEIGHT}
+          height={PATH_FIELD_HEIGHT}
           rounded={false}
           mono
           invalid={refusal !== null}
@@ -80,14 +80,14 @@ export function ImportSetup() {
             onClick={() => void chooseFile()}
           />
         )}
-      </SheetRow>
-      <SheetNote
+      </PathRow>
+      <PathNote
         id={`${id}-note`}
         role={refusal === null ? undefined : 'alert'}
         $refused={refusal !== null}
       >
         {refusal ?? 'An .xlsx or .csv file with one row for each title.'}
-      </SheetNote>
+      </PathNote>
 
       <StartRow $inert={noFolders}>
         <Button

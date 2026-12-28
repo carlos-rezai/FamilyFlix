@@ -5,10 +5,9 @@ import { folderBridge } from '@/api/folderBridge/folderBridge';
 import { Button, TextField } from '@/primitives';
 import { ArrangeFoldersDialog } from '../ArrangeFoldersDialog/ArrangeFoldersDialog';
 import { FolderRow } from '../FolderRow/FolderRow';
+import { PATH_FIELD_HEIGHT, PathNote, PathRow } from '../pathField.styles';
 import type { LinkedFoldersState } from '../useLinkedFolders/useLinkedFolders';
 import {
-  AddNote,
-  AddRow,
   ArrangeButton,
   Card,
   Empty,
@@ -17,9 +16,6 @@ import {
   Rows,
   Title,
 } from './LinkedFolders.styles';
-
-/** The path field's height, the buttons' beside it. */
-const FIELD_HEIGHT = 50;
 
 /**
  * The **Linked folders** card, from `feat.LibrarySettings.dc.html`: a row each,
@@ -98,7 +94,7 @@ export function LinkedFolders({
       )}
 
       <FieldLabel htmlFor={`${id}-field`}>Add a folder</FieldLabel>
-      <AddRow>
+      <PathRow>
         <TextField
           ref={field}
           id={`${id}-field`}
@@ -106,7 +102,7 @@ export function LinkedFolders({
           describedBy={`${id}-note`}
           value={typed}
           placeholder="D:\Movies"
-          height={FIELD_HEIGHT}
+          height={PATH_FIELD_HEIGHT}
           rounded={false}
           mono
           sunken
@@ -132,14 +128,14 @@ export function LinkedFolders({
           busy={adding}
           onClick={() => void submit()}
         />
-      </AddRow>
-      <AddNote
+      </PathRow>
+      <PathNote
         id={`${id}-note`}
         role={refusal === null ? undefined : 'alert'}
         $refused={refusal !== null}
       >
         {refusal ?? 'Adding a folder starts a sync.'}
-      </AddNote>
+      </PathNote>
 
       <ArrangeFoldersDialog
         open={arranging}
