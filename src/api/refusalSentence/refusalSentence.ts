@@ -3,7 +3,7 @@
  * `{ error: string }`, or `null` for a body that is not one, so the caller can
  * treat it as any other failure. Never rejects. Four features read a refusal
  * this way, so it lives here: the deletes, the settings' reset and Component
- * routes, the import-backup folder add, and a playlist's name in use.
+ * routes, the linked folders and a sync's presses, and a playlist's name in use.
  */
 export async function refusalSentence(
   response: Response

@@ -95,7 +95,7 @@ describe('fetchBackupSummary', () => {
  * the feature's one-caller wire behind _Back up library_ now that the
  * server writes the backup: `POST /api/backup` with a `StartBackup`, the
  * `201`'s **BackupResult** handed back as `written`, a `400`'s sentence as
- * `refused` (`addLibraryFolder`'s precedent), and anything else a rejection.
+ * `refused`, and anything else a rejection.
  */
 describe('startBackup', () => {
   const REQUEST: StartBackup = {

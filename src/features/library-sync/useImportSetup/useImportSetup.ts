@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
-import { fetchLibraryFolders } from '@/api/fetchLibraryFolders/fetchLibraryFolders';
 import { folderBridge } from '@/api/folderBridge/folderBridge';
 import { useSync } from '@/App/useSync/useSync';
 import { useDelayedBusy } from '@/hooks/useDelayedBusy/useDelayedBusy';
 import type { BusyPhase } from '@/types';
+import { fetchLibraryFolders } from '../api/api';
 
 export interface ImportSetupState {
   /** The spreadsheet's path, as typed or picked. */

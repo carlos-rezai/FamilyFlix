@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { addLibraryFolder } from '@/api/addLibraryFolder/addLibraryFolder';
-import { bringBackLeftOut } from '@/api/bringBackLeftOut/bringBackLeftOut';
-import { fetchLibraryFolders } from '@/api/fetchLibraryFolders/fetchLibraryFolders';
-import { removeLibraryFolder } from '@/api/removeLibraryFolder/removeLibraryFolder';
 import { useSync } from '@/App/useSync/useSync';
 import { useDelayedBusy } from '@/hooks/useDelayedBusy/useDelayedBusy';
 import { useDelayedBusyByKey } from '@/hooks/useDelayedBusyByKey/useDelayedBusyByKey';
 import type { BusyPhase, LibraryFolderView } from '@/types';
 import { isLiveSync } from '@/utils/isLiveSync/isLiveSync';
+import {
+  addLibraryFolder,
+  bringBackLeftOut,
+  fetchLibraryFolders,
+  removeLibraryFolder,
+} from '../api/api';
 
 /** A refused _Remove_ or _Bring back_, by the folder it was about. */
 interface RowRefusal {
