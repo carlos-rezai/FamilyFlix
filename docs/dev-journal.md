@@ -11,6 +11,74 @@ Newest entry first.
 
 ---
 
+## 2026-12-28: Library sync, the refactor (issue 932)
+
+Plan 94's thirty commits, in seven groups. **Step 76 is done.** The suite went from
+**15756 tests in 1173 files to 15772 in 1178** (one skipped in each), `tsc -b --force`
+is clean, `npm run lint` has no error and `npm run e2e` passes. No route, body, setting,
+dependency, migration or stored shape changed. The only visible changes are the words of
+group 1.
+
+### What each group changed
+
+| Group                      | Commits  | What it did                                                                                                                                                                                                                                                      |
+| -------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. The words               | 1 to 5   | _Last synced_ reads as log 94 settled it, from one `spellWhen`. _Not synced yet_ is the one wording for a folder no run has read, and the Reset dialog says _syncing_ and _Your backups_.                                                                        |
+| 2. The review comes home   | 6 to 8   | The review's units, its view (`reviewView`) and the folders' calls live in `features/library-sync/`, which imports nothing of another feature.                                                                                                                   |
+| 3. One home for each thing | 9 to 12  | `isMatchKind`, `syncPath` with `parseSyncState`, and `addFolderPath` are utils, and the barrel lists all of them.                                                                                                                                                |
+| 4. One face per unit       | 13 to 16 | `SyncProgress`, `SyncCancelled`, `SyncDone`, `ReviewSection`, `QuietNote` and `EndActions` came out of `SyncRun` and `SyncReview`.                                                                                                                               |
+| 5. One way to run          | 17 to 24 | Every importer suite waits through `runToEnd`, as the sync does. `watch` is required on a start and `filed` on a press; a run that ends is let go at once, and `running()` took `current()`'s place. `ImportRun`, `ImportPhase` and the run's counters are gone. |
+| 6. The routes and types    | 25 to 27 | `importBody` is `syncProblemBody`, every `/api/sync` route stands in one place, and `LogLine` is an Enrichment type.                                                                                                                                             |
+| 7. Comments and documents  | 28 to 30 | What still spoke of screens and phases that went.                                                                                                                                                                                                                |
+
+`createImporter.ts` went from 4285 lines to 4159.
+
+### Every claim retired with the unwatched run
+
+One claim differed between the two ways to run: a **New folder**'s sheet stayed unwritten
+while its run was in review. A sync lets it go as the run ends, and holds only a folder
+that differs. The rest read a counter, a stamp or a review the sync never asks for.
+
+- **Retired, as nothing in the app does it:** that sheet claim (`sheetCatchUp`); a start
+  over a run in review, and a cancel of one; the **Problems** listed before the first
+  copy; the snapshot's shape (`linkOnly`) and an episode's label as the current item;
+  _reaches review_ where the run ending is the proof (`frameFill`, `layoutFill`,
+  `unscannedSheet`, the main suite); and a press with no run, on seven presses, each with
+  its "not there" claim beside it.
+- **Already held by `createSync`'s suites:** the run a start answers, the same run read
+  back, none before the first, and none after a restart.
+- **Moved onto the watch, as the sync relies on it:** what is counted and settled
+  (`tallies`, `series`); what is read and placed, how many titles there are before the
+  first copy, and a cancel, in the main suite; and the stamps (`marksScanned`), measured
+  from before the run.
+
+### Kept
+
+- `LibrarySection` keeps its name beside its five siblings, where log 94 Q27 has
+  `LibrarySettings`; the spec now says so.
+- `features/import-backup/` for the Backup alone, and `createImporter`'s and
+  `routes/index.ts`' size: each is a round of its own.
+- The plan's other _Considered and kept_ items, as it gives them.
+
+### What a later session should know
+
+- **`runToEnd` is how a suite runs the importer.** It hands back `filed`, which a press
+  needs, and does at a run's end what `createSync` does and nothing more.
+- **`filed` is shared, not copied**: a press changes it in place, and `last_sync` is
+  written from it. `ended`'s `problems` is the copy.
+- **A `differs` outlives its run.** The importer still holds that folder's **Library
+  sheet** until the last one is settled, or the next start.
+- `ffmpegComponent.spawn`, `LibraryTree.memory`, `LibraryTree.find`, the `App` suite and
+  `SeasonEpisodes` each failed once or more under the whole suite's load and passed alone.
+
+### Left open, for the maintainer
+
+The list under the walk's entry stands, but for the Reset dialog's words, done here. Each
+of the others changes what is drawn or done, so each wants a decision against the
+prototype first.
+
+---
+
 ## 2026-12-27: Library sync, the build and the walk (issues 911 to 931)
 
 Nineteen slices, from the prototype to this walk. **The build of the initiative is
