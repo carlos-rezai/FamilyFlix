@@ -86,7 +86,8 @@ import {
 } from '../../test-support/libraryFixture/libraryFixture';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
 import { unfittedArt } from '../../test-support/unfittedArt/unfittedArt';
-import { ENRICH_FIELDS, type CurrentSync, type ImportRun } from '@/types';
+import { runToEnd } from '../../test-support/runToEnd/runToEnd';
+import { ENRICH_FIELDS, type CurrentSync } from '@/types';
 
 /** The one folder whose read fails; `null` for none. */
 const failing = vi.hoisted(() => ({ dir: null as string | null }));
@@ -227,20 +228,6 @@ async function syncOnce(sync: Sync): Promise<CurrentSync> {
   await started(sync);
   const seen = await untilFinished(sync);
   return seen[seen.length - 1];
-}
-
-async function untilImportReview(importer: Importer): Promise<ImportRun> {
-  const deadline = Date.now() + 10_000;
-  for (;;) {
-    const run = importer.current();
-    if (run?.phase === 'review') {
-      return run;
-    }
-    if (Date.now() > deadline) {
-      throw new Error('the scan never reached review');
-    }
-    await nextLook();
-  }
 }
 
 const titlesOf = (storage: LibraryStorage) =>
@@ -517,7 +504,7 @@ describe('createSync: one run at a time', () => {
     const hold = heldCopy('poster.png');
     const box = sandbox(hold.seam);
     const folder = listFilms(box);
-    await box.importer.scan([folder]);
+    const ended = runToEnd(box.importer, [folder]);
     await hold.reached;
 
     expect(await box.sync.start({ source: 'folders' })).toEqual({
@@ -526,18 +513,9 @@ describe('createSync: one run at a time', () => {
     expect(box.sync.current()).toBeNull();
 
     hold.release();
-    await untilImportReview(box.importer);
+    await ended;
     expect(box.sync.current()).toBeNull();
     expect(box.sync.last()).toBeNull();
-  });
-
-  it('starts over a scan of the importer’s own waiting in review', async () => {
-    const box = sandbox();
-    const folder = listFilms(box);
-    await box.importer.scan([folder]);
-    await untilImportReview(box.importer);
-
-    expect((await syncOnce(box.sync)).added).toBe(0);
   });
 });
 

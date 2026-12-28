@@ -68,6 +68,7 @@ import {
 } from '../../test-support/libraryFixture/libraryFixture';
 import { sandboxRoot } from '../../test-support/sandboxRoot/sandboxRoot';
 import { unfittedArt } from '../../test-support/unfittedArt/unfittedArt';
+import { runToEnd } from '../../test-support/runToEnd/runToEnd';
 import type { CurrentSync, SyncProblem } from '@/types';
 
 // Registered after the helpers' own hooks, so it runs first: Windows will not
@@ -618,10 +619,7 @@ describe('createSync: the presses on a Last sync the importer never ran', () => 
     [
       'an old scan took the importer',
       async ({ importer, storage }) => {
-        await importer.scan(storage.libraryFolders());
-        await vi.waitFor(() =>
-          expect(importer.current()?.phase).toBe('review')
-        );
+        await runToEnd(importer, storage.libraryFolders());
       },
     ],
   ])('settles every one once %s', async (_name, replace) => {

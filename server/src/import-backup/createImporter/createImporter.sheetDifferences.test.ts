@@ -420,12 +420,6 @@ describe('createImporter.apply — Apply choices', () => {
     expect(box.storage.getMovie(box.id)).toMatchObject({ rating: 5 });
     await box.importer.cancel();
   });
-
-  it('answers false when there is no run', async () => {
-    const box = sandbox();
-
-    expect(await box.importer.apply('p1', { director: 'sheet' })).toBe(false);
-  });
 });
 
 describe('createImporter — Keep all mine', () => {
@@ -479,22 +473,22 @@ describe('createImporter — Keep all mine', () => {
   });
 });
 
-describe('createImporter — matched counts only new imports', () => {
+describe('createImporter — what a run added is only its new imports', () => {
   it('counts every title on the first run', async () => {
     const box = sandbox();
 
-    await runToEnd(box.importer, box.sheet);
+    const run = await runToEnd(box.importer, box.sheet);
 
-    expect(box.importer.current()?.matched).toBe(4);
+    expect(run.added).toHaveLength(4);
   });
 
   it('counts none on a second run over the same sheet, films and shows alike', async () => {
     const box = sandbox();
     await runOnce(box.importer, box.sheet);
 
-    await runToEnd(box.importer, box.sheet);
+    const run = await runToEnd(box.importer, box.sheet);
 
-    expect(box.importer.current()?.matched).toBe(0);
+    expect(run.added).toEqual([]);
   });
 
   it('counts none for a held title raised as a difference', async () => {
@@ -502,7 +496,7 @@ describe('createImporter — matched counts only new imports', () => {
 
     const run = await runToEnd(box.importer, box.sheet);
 
-    expect(box.importer.current()?.matched).toBe(0);
+    expect(run.added).toEqual([]);
     expect(differsOf(run)).toHaveLength(1);
   });
 });

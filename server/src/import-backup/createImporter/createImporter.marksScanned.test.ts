@@ -39,7 +39,6 @@ import { idleFrameFill } from '../../test-support/idleFrameFill/idleFrameFill';
 import { idleLayoutFill } from '../../test-support/idleLayoutFill/idleLayoutFill';
 import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrarySheet';
 import { runToEnd } from '../../test-support/runToEnd/runToEnd';
-import type { ImportRun } from '@/types';
 
 /** The one root whose read fails mid-walk; `null` for none. */
 const failing = vi.hoisted(() => ({ root: null as string | null }));
@@ -135,12 +134,12 @@ function markOf(
 /** An ISO stamp no earlier than the run's start and no later than `now`. */
 function expectStampedDuring(
   stamp: string | null,
-  run: ImportRun | null,
+  since: string,
   now: string
 ): void {
   expect(stamp).not.toBeNull();
   expect(new Date(stamp ?? '').toISOString()).toBe(stamp);
-  expect((stamp ?? '') >= (run?.startedAt ?? '~')).toBe(true);
+  expect((stamp ?? '') >= since).toBe(true);
   expect((stamp ?? '') <= now).toBe(true);
 }
 
@@ -150,15 +149,15 @@ describe('createImporter: a run marks what it read', () => {
     const films = box.storage.addLibraryFolder(box.films);
     const shows = box.storage.addLibraryFolder(box.shows);
 
+    const since = new Date().toISOString();
     await runToEnd(box.importer, [films]);
-    const run = box.importer.current();
     const now = new Date().toISOString();
 
-    expectStampedDuring(markOf(box.storage, films), run, now);
+    expectStampedDuring(markOf(box.storage, films), since, now);
     expect(markOf(box.storage, shows)).toBeNull();
   });
 
-  it('has marked them before the run in review is let go by the next start', async () => {
+  it('keeps a folder’s mark through the next run over another', async () => {
     const box = sandbox();
     const films = box.storage.addLibraryFolder(box.films);
     const shows = box.storage.addLibraryFolder(box.shows);
@@ -177,12 +176,12 @@ describe('createImporter: a run marks what it read', () => {
     const films = box.storage.addLibraryFolder(box.films);
     const shows = box.storage.addLibraryFolder(box.shows);
 
+    const since = new Date().toISOString();
     await runToEnd(box.importer, box.sheet);
-    const run = box.importer.current();
     const now = new Date().toISOString();
 
-    expectStampedDuring(markOf(box.storage, films), run, now);
-    expectStampedDuring(markOf(box.storage, shows), run, now);
+    expectStampedDuring(markOf(box.storage, films), since, now);
+    expectStampedDuring(markOf(box.storage, shows), since, now);
   });
 
   it('leaves an Unreachable folder a Folder scan skipped new, and marks the rest', async () => {
@@ -229,8 +228,11 @@ describe('createImporter: a run marks what it read', () => {
     const films = box.storage.addLibraryFolder(box.films);
     const shows = box.storage.addLibraryFolder(box.shows);
 
-    await box.importer.scan([films]);
-    await box.importer.cancel();
+    await expect(
+      runToEnd(box.importer, [films], {
+        watch: { counted: () => void box.importer.cancel() },
+      })
+    ).rejects.toThrow('The run was cancelled.');
     expect(marks(box.storage)).toEqual({
       [films.path]: null,
       [shows.path]: null,

@@ -281,15 +281,17 @@ describe('createImporter.scan — a cancelled run', () => {
     // Under Link the first copy of Amélie's is her poster, not her video.
     const hold = heldCopy('poster.png');
     const box = sandbox({ media: hold.seam });
-    await box.importer.scan([box.folder]);
+    const ended = expect(runToEnd(box.importer, [box.folder])).rejects.toThrow(
+      'The run was cancelled.'
+    );
     await hold.reached;
     expect(existsSync(join(box.media, 'amelie-2001'))).toBe(true);
 
     const cancelled = box.importer.cancel();
     hold.release();
     await cancelled;
+    await ended;
 
-    expect(box.importer.current()).toBeNull();
     expect(byTitle(box.storage)['Amelie']).toBeUndefined();
     expect(existsSync(join(box.media, 'amelie-2001'))).toBe(false);
   });

@@ -259,13 +259,6 @@ describe('createImporter.start: an upload into an unscanned folder holding a Lib
     await heatRepro(box);
     expect(heat(box.storage).director).toBe(DIRECTOR);
   });
-
-  it('logs one complete line and reaches review once', async () => {
-    const box = sandbox();
-
-    await heatRepro(box);
-    expect(box.importer.current()?.phase).toBe('review');
-  });
 });
 
 describe('createImporter.start: an upload the change leaves as it was', () => {

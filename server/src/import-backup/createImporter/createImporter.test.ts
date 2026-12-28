@@ -6,9 +6,8 @@
 // real `Media` over a sandbox managed directory, and the absent **Playback
 // component** — run over the fixture: a two-film sheet and a folder tree copied
 // under a sandbox **Library root**. What is asserted is what the run leaves
-// behind: rows in the library, files under the managed directory, the snapshot
-// `current()` answers along the way, and a source tree with not one byte
-// changed.
+// behind: rows in the library, files under the managed directory, what its
+// watcher is told along the way, and a source tree with not one byte changed.
 //
 // The fixture is real and checked in beside this file, because it is also what
 // fills a dev library once the seed goes: `library.xlsx` / `library.csv` are the
@@ -95,7 +94,7 @@ import { idleLibrarySheet } from '../../test-support/idleLibrarySheet/idleLibrar
 import { linkedRoot } from '../../test-support/linkedRoot/linkedRoot';
 import { runToEnd, type EndedRun } from '../../test-support/runToEnd/runToEnd';
 import type { LibraryStorage } from '../../library';
-import type { ImportProblem, ImportRun, Movie, ProblemKind } from '@/types';
+import type { ImportProblem, Movie, ProblemKind } from '@/types';
 
 /**
  * A fresh library, a managed media directory and a copy of the fixture tree
@@ -332,114 +331,77 @@ describe('createImporter — a genre the pool does not know', () => {
   });
 });
 
-describe('createImporter — the snapshot', () => {
-  it('answers the run from start, with its problems empty', async () => {
+describe('createImporter — what a run tells its watcher', () => {
+  it('is told two titles are to be added, then of each as it is', async () => {
     const { importer, sheet } = sandbox();
+    const adding = vi.fn();
+    const titleAdded = vi.fn();
 
-    const run = await importer.start(sheet);
-    // An ISO stamp, as every date in the app is.
-    expect(new Date(run.startedAt).toISOString()).toBe(run.startedAt);
-    // Otherwise the run outlives the test and imports into a closed database.
-    await vi.waitFor(() => expect(importer.current()?.phase).toBe('review'));
-  });
-
-  it('holds the same run under current() while it runs and once it is in review', async () => {
-    const { importer, sheet } = sandbox();
-
-    const started = await importer.start(sheet);
-    const during = importer.current();
-    await vi.waitFor(() => expect(importer.current()?.phase).toBe('review'));
-
-    expect(during?.id).toBe(started.id);
-    expect(importer.current()?.id).toBe(started.id);
-  });
-
-  it('counts the run out: two folders found, two matched, two of two done', async () => {
-    const { importer, sheet } = sandbox();
-
-    await runToEnd(importer, sheet);
-
-    expect(importer.current()).toMatchObject({
-      phase: 'review',
-      found: 2,
-      matched: 2,
-      total: 2,
-      done: 2,
-      problems: [],
+    const run = await runToEnd(importer, sheet, {
+      watch: { adding, titleAdded },
     });
+
+    expect(adding.mock.calls).toEqual([[2]]);
+    expect(titleAdded).toHaveBeenCalledTimes(2);
+    expect(run.added).toHaveLength(2);
+    expect(run.problems).toEqual([]);
   });
 
-  it('names the folder being scanned under currentItem', async () => {
-    // The walk is asynchronous, one `readdir` at a time, so a poll between
-    // its turns sees the folder it is on. A hundred more folders make the
-    // scan long enough to be seen at all.
+  it('is told each folder being scanned', async () => {
     const { importer, root, sheet } = sandbox();
-    aHundredFolders(root);
     const seen = new Set<string>();
+    let placing = false;
 
-    const ended = runToEnd(importer, sheet);
-    await vi.waitFor(() => expect(importer.current()).not.toBeNull());
-    for (;;) {
-      const run = importer.current();
-      if (run === null || run.phase !== 'scanning') {
-        break;
-      }
-      if (run.currentItem !== '') {
-        seen.add(run.currentItem);
-      }
-      await new Promise((resolve) => setImmediate(resolve));
-    }
-    await ended;
+    await runToEnd(importer, sheet, {
+      watch: {
+        reading: (_folder, path) => {
+          if (!placing) {
+            seen.add(path);
+          }
+        },
+        adding: () => {
+          placing = true;
+        },
+      },
+    });
 
-    expect(seen.size).toBeGreaterThan(0);
-    for (const item of seen) {
-      // A **Source folder** under the root — never a title off the sheet.
-      expect(item.startsWith(root)).toBe(true);
-      expect(statSync(item).isDirectory()).toBe(true);
-    }
+    // The Library folder and its Source folders, never a title off the sheet.
+    expect([...seen].sort()).toEqual(
+      [root, join(root, 'Amelie (2001)'), join(root, 'Die Hard (1988)')].sort()
+    );
   });
 
-  it('names the title being imported under currentItem', async () => {
-    // Held on Amélie's video, mid-copy: what the running step shows under the
-    // bar while importing is the film's title, not the folder it comes from.
+  it('is told the title being imported', async () => {
+    // Held on Amélie's poster, mid-copy: the film's title, not its folder's.
     const hold = heldCopy('poster.png');
     const { importer, sheet } = sandbox({ media: hold.seam });
-    const ended = runToEnd(importer, sheet);
+    const title = vi.fn();
+    const ended = runToEnd(importer, sheet, { watch: { title } });
     await hold.reached;
 
-    expect(importer.current()?.currentItem).toBe('Amélie');
+    expect(title).toHaveBeenLastCalledWith('Amélie');
 
     hold.release();
     await ended;
   });
 
-  it('answers null before any run has started', () => {
-    const { importer } = sandbox();
-
-    expect(importer.current()).toBeNull();
-  });
-
-  it('completes the scan before the first copy starts', async () => {
-    const seen: (ImportRun | null)[] = [];
-    let importer: Importer | null = null;
-    const box = sandbox({
+  it('is told how many titles there are before the first copy starts', async () => {
+    const told: string[] = [];
+    const { importer, sheet } = sandbox({
       media: (real) => ({
         ...real,
         copyIn: (...args) => {
-          seen.push(importer?.current() ?? null);
+          told.push('copy');
           return real.copyIn(...args);
         },
       }),
     });
-    importer = box.importer;
 
-    await runToEnd(importer, box.sheet);
+    await runToEnd(importer, sheet, {
+      watch: { adding: (titles) => told.push(`adding ${titles}`) },
+    });
 
-    // By the first byte copied, every folder under the root has been found and
-    // every row matched: the phase is importing, and `found` and `total` are
-    // already the numbers review will show.
-    expect(seen.length).toBeGreaterThan(0);
-    expect(seen[0]).toMatchObject({ phase: 'importing', found: 2, total: 2 });
+    expect(told.slice(0, 2)).toEqual(['adding 2', 'copy']);
   });
 });
 
@@ -448,9 +410,8 @@ describe('createImporter — refusing to start', () => {
     const { importer, root } = sandbox();
 
     await expect(
-      importer.start(join(root, '..', 'missing.xlsx'))
+      runToEnd(importer, join(root, '..', 'missing.xlsx'))
     ).rejects.toBeInstanceOf(ImportStartError);
-    expect(importer.current()).toBeNull();
   });
 
   it('refuses a sheet that cannot be read', async () => {
@@ -459,7 +420,7 @@ describe('createImporter — refusing to start', () => {
     const sheet = join(root, '..', 'folder.xlsx');
     mkdirSync(sheet);
 
-    await expect(importer.start(sheet)).rejects.toBeInstanceOf(
+    await expect(runToEnd(importer, sheet)).rejects.toBeInstanceOf(
       ImportStartError
     );
   });
@@ -469,7 +430,7 @@ describe('createImporter — refusing to start', () => {
     const sheet = join(root, '..', 'library.txt');
     writeFileSync(sheet, 'Title,Year\nDie Hard,1988\n');
 
-    await expect(importer.start(sheet)).rejects.toBeInstanceOf(
+    await expect(runToEnd(importer, sheet)).rejects.toBeInstanceOf(
       ImportStartError
     );
   });
@@ -479,7 +440,7 @@ describe('createImporter — refusing to start', () => {
     const sheet = join(root, '..', 'no-title.csv');
     writeFileSync(sheet, 'Year,Genre\n1988,Action\n');
 
-    await expect(importer.start(sheet)).rejects.toBeInstanceOf(
+    await expect(runToEnd(importer, sheet)).rejects.toBeInstanceOf(
       ImportStartError
     );
   });
@@ -488,7 +449,7 @@ describe('createImporter — refusing to start', () => {
     const { importer, root } = sandbox();
 
     await expect(
-      importer.start(join(root, '..', 'missing.xlsx'))
+      runToEnd(importer, join(root, '..', 'missing.xlsx'))
     ).rejects.toMatchObject({
       message: expect.stringMatching(/\S/),
     });
@@ -500,45 +461,18 @@ describe('createImporter — refusing to start', () => {
 
     const ended = runToEnd(importer, sheet);
     await hold.reached;
-    const first = importer.current();
 
-    await expect(importer.start(sheet)).rejects.toBeInstanceOf(ImportBusyError);
-    expect(importer.current()?.id).toBe(first?.id);
+    await expect(runToEnd(importer, sheet)).rejects.toBeInstanceOf(
+      ImportBusyError
+    );
     hold.release();
-    await ended;
+    expect((await ended).added).toHaveLength(2);
   });
 });
 
-/**
- * A run in review has nothing left to copy or roll back, and only _Finish_
- * lets it go from the screen — so a run left in review by Back, or by leaving
- * for the Sync card in Settings, would otherwise stay the **Current run** until
- * the app restarts, and every later start would be refused onto its stale
- * review. The next start lets it go, as _Finish_ would have.
- */
-describe('createImporter — a start over a run in review', () => {
-  it('lets the run in review go and starts the new one', async () => {
-    const { importer, sheet } = sandbox();
-    await runToEnd(importer, sheet);
-    const first = importer.current();
-
-    await runToEnd(importer, sheet);
-
-    expect(importer.current()?.id).not.toBe(first?.id);
-  });
-
-  it('keeps the run in review when the new start is refused', async () => {
-    const { importer, root, sheet } = sandbox();
-    await runToEnd(importer, sheet);
-    const first = importer.current();
-
-    await expect(
-      importer.start(join(root, '..', 'missing.xlsx'))
-    ).rejects.toBeInstanceOf(ImportStartError);
-
-    expect(importer.current()?.id).toBe(first?.id);
-  });
-});
+/** A run to be cancelled: settled once its watcher is told that it was. */
+const untilCancelled = (importer: Importer, sheet: string): Promise<void> =>
+  expect(runToEnd(importer, sheet)).rejects.toThrow('The run was cancelled.');
 
 /**
  * Cancel, mid-copy: the run is held on Amélie's video — Die Hard already
@@ -548,33 +482,33 @@ describe('createImporter — a start over a run in review', () => {
  * directory holds no half-folder for her.
  *
  * `cancel` resolves once the in-flight copy has been dealt with and its
- * folder is gone; `current` answers `null` from then on. The gate is released
+ * folder is gone, and the run's watcher has been told so. The gate is released
  * after the call and before the await, so the test holds whether the importer
  * aborts the copy or waits it out before rolling back.
  */
 describe('createImporter — cancel', () => {
-  it('discards the run: current answers null afterwards', async () => {
+  it('discards the run, telling its watcher', async () => {
     const hold = heldCopy('poster.png');
     const { importer, sheet } = sandbox({ media: hold.seam });
-    await importer.start(sheet);
+    const ended = untilCancelled(importer, sheet);
     await hold.reached;
 
     const cancelled = importer.cancel();
     hold.release();
     await cancelled;
-
-    expect(importer.current()).toBeNull();
+    await ended;
   });
 
   it('keeps every movie added before the cancel', async () => {
     const hold = heldCopy('poster.jpg');
     const { storage, importer, sheet } = sandbox({ media: hold.seam });
-    await importer.start(sheet);
+    const ended = untilCancelled(importer, sheet);
     await hold.reached;
 
     const cancelled = importer.cancel();
     hold.release();
     await cancelled;
+    await ended;
 
     expect(Object.keys(byTitle(storage))).toEqual(['Amélie']);
     expect(byTitle(storage)['Amélie'].videoPath).toBe(
@@ -587,7 +521,7 @@ describe('createImporter — cancel', () => {
     const { storage, importer, media, sheet } = sandbox({
       media: hold.seam,
     });
-    await importer.start(sheet);
+    const ended = untilCancelled(importer, sheet);
     await hold.reached;
     // The folder is reserved before the first byte is copied into it.
     expect(folders(media)).toEqual(['amelie-2001', 'die-hard-1988']);
@@ -595,6 +529,7 @@ describe('createImporter — cancel', () => {
     const cancelled = importer.cancel();
     hold.release();
     await cancelled;
+    await ended;
 
     expect(folders(media)).toEqual(['amelie-2001']);
     expect(byTitle(storage)['Die Hard']).toBeUndefined();
@@ -607,44 +542,33 @@ describe('createImporter — cancel', () => {
     const { storage, importer, media, sheet } = sandbox({
       media: hold.seam,
     });
-    await importer.start(sheet);
+    const ended = untilCancelled(importer, sheet);
     await hold.reached;
 
     const cancelled = importer.cancel();
     hold.release();
     await cancelled;
+    await ended;
     // Room for a run that wrongly went on to reach Die Hard.
     await new Promise((resolve) => setTimeout(resolve, 200));
 
     expect(Object.keys(byTitle(storage))).toEqual([]);
     expect(folders(media)).toEqual([]);
-    expect(importer.current()).toBeNull();
   });
 
   it('changes nothing under the library root', async () => {
     const hold = heldCopy('poster.png');
     const { importer, root, sheet } = sandbox({ media: hold.seam });
     const before = treeOf(root);
-    await importer.start(sheet);
+    const ended = untilCancelled(importer, sheet);
     await hold.reached;
 
     const cancelled = importer.cancel();
     hold.release();
     await cancelled;
+    await ended;
 
     expect(treeOf(root)).toEqual(before);
-  });
-
-  it('discards a run that is already in review, so a new one can start', async () => {
-    const { importer, sheet } = sandbox();
-    await runToEnd(importer, sheet);
-    const first = importer.current();
-
-    await importer.cancel();
-
-    expect(importer.current()).toBeNull();
-    await runToEnd(importer, sheet);
-    expect(importer.current()?.id).not.toBe(first?.id);
   });
 });
 
@@ -660,21 +584,15 @@ describe('createImporter — a row already in the library', () => {
     await runToEnd(importer, sheet);
     await importer.cancel();
 
-    await runToEnd(importer, sheet);
+    const run = await runToEnd(importer, sheet);
 
     expect(Object.keys(byTitle(storage)).sort()).toEqual([
       'Amélie',
       'Die Hard',
     ]);
-    // Skipped rows are counted as neither: nothing to import, nothing to fix.
-    expect(importer.current()).toMatchObject({
-      phase: 'review',
-      found: 2,
-      matched: 0,
-      total: 0,
-      done: 0,
-      problems: [],
-    });
+    // Skipped rows are neither: nothing to import, nothing to fix.
+    expect(run.added).toEqual([]);
+    expect(run.problems).toEqual([]);
   });
 
   it('leaves the managed directory as the first run left it', async () => {
@@ -707,7 +625,7 @@ describe('createImporter — a row already in the library', () => {
       videoPath: 'elsewhere/amelie-1995.mp4',
     });
 
-    await runToEnd(importer, sheet);
+    const run = await runToEnd(importer, sheet);
 
     const films = storage
       .listMovies({ sort: 'a-z' })
@@ -718,12 +636,8 @@ describe('createImporter — a row already in the library', () => {
       ['Amélie', 2001],
       ['Die.Hard', 1988],
     ]);
-    expect(importer.current()).toMatchObject({
-      matched: 1,
-      total: 1,
-      done: 1,
-      problems: [],
-    });
+    expect(run.added).toHaveLength(1);
+    expect(run.problems).toEqual([]);
   });
 
   it('reads the library once per run, not once per row', async () => {
@@ -825,15 +739,6 @@ function lanternKeeper(
   return { sheet, folder };
 }
 
-/** A hundred more **Source folders** the sheet does not name, for the cap. */
-function aHundredFolders(root: string): void {
-  for (let n = 1; n <= 100; n += 1) {
-    const name = `Film ${String(n).padStart(3, '0')}`;
-    mkdirSync(join(root, name));
-    writeFileSync(join(root, name, `${name}.mp4`), '');
-  }
-}
-
 /**
  * What the run skips: a row with no title, a genre name the **Genre pool**
  * does not know. Neither is a **Problem**.
@@ -884,7 +789,6 @@ describe('createImporter — a folder the scanner cannot read', () => {
 
     await runToEnd(importer, sheet);
 
-    expect(importer.current()?.phase).toBe('review');
     expect(Object.keys(byTitle(storage)).sort()).toEqual([
       'Amélie',
       'Die Hard',
@@ -923,9 +827,9 @@ describe('createImporter — a match with no subtitle, and one with no poster', 
     const { importer, root } = sandbox();
     const { sheet } = lanternKeeper(root, { poster: false, subtitle: false });
 
-    await runToEnd(importer, sheet);
+    const run = await runToEnd(importer, sheet);
 
-    expect(importer.current()).toMatchObject({ matched: 3, total: 3, done: 3 });
+    expect(run.added).toHaveLength(3);
   });
 });
 
@@ -1102,30 +1006,6 @@ describe('createImporter — the matcher’s verdicts become problems', () => {
       expect(id).not.toBe('');
     }
   });
-
-  it('has every match-time problem on the snapshot by the time the bar turns determinate', async () => {
-    const hold = heldCopy('poster.jpg');
-    const { importer, root } = sandbox({ media: hold.seam });
-    folderUnder(root, 'Ironwood (2018)', ['Ironwood.mp4']);
-    const sheet = sheetOf(
-      root,
-      `${FIXTURE_ROWS}The Lantern Keeper,2019,Drama\n`
-    );
-
-    const ended = runToEnd(importer, sheet);
-    await hold.reached;
-    const during = importer.current();
-    hold.release();
-    await ended;
-
-    // Held on the first byte of the first copy: the scan is over, the total
-    // is known, and both problems are already there to be counted.
-    expect(during).toMatchObject({ phase: 'importing', total: 2 });
-    expect(during?.problems.map((problem) => problem.kind).sort()).toEqual([
-      'no-folder',
-      'no-row',
-    ]);
-  });
 });
 
 /**
@@ -1194,16 +1074,6 @@ describe('createImporter — a copy that fails partway', () => {
     expect(folders(media)).toEqual(['amelie-2001']);
     expect(Object.keys(byTitle(storage))).toEqual(['Amélie']);
   });
-
-  it('counts the failure in the complete line and still reaches review', async () => {
-    const { importer, sheet } = sandbox({
-      media: failCopyOf('poster.jpg', 'EBUSY: resource busy or locked'),
-    });
-
-    await runToEnd(importer, sheet);
-
-    expect(importer.current()?.phase).toBe('review');
-  });
 });
 
 /**
@@ -1225,7 +1095,7 @@ describe('createImporter — a genre-less row', () => {
     const amelie = byTitle(storage)['Amélie'];
     expect(amelie).toBeDefined();
     expect(amelie.genres).toEqual([]);
-    expect(importer.current()).toMatchObject({ matched: 2, total: 2, done: 2 });
+    expect(run.added).toHaveLength(2);
     expect(run.problems).toEqual([
       {
         id: expect.any(String),
@@ -1334,12 +1204,6 @@ describe('createImporter — dismiss', () => {
     const { filed } = await runToEnd(importer, sheet);
 
     expect(importer.dismiss('no-such-problem', filed)).toBe(false);
-  });
-
-  it('answers false when there is no run', () => {
-    const { importer } = sandbox();
-
-    expect(importer.dismiss('p1')).toBe(false);
   });
 
   it('leaves the snapshot a copy: a dismissed problem is gone from the next read, not from the last', async () => {
@@ -1586,12 +1450,6 @@ describe('createImporter — problem: the detail Resolve prefills from', () => {
     expect(importer.problem(problem.id, filed)).toBeNull();
   });
 
-  it('answers null when there is no run', () => {
-    const { importer } = sandbox();
-
-    expect(importer.problem('p1')).toBeNull();
-  });
-
   // A `no-row` **Problem** is a folder the sheet forgot: there is no **Sheet
   // row** to prefill from, so the detail offers the title its **Folder key**
   // spells, beside the folder's own **Found files**. The snapshot's row keeps
@@ -1798,14 +1656,6 @@ describe('createImporter — resolve: Save & continue', () => {
     ).rejects.toBeInstanceOf(ProblemNotFoundError);
 
     expect(byTitle(storage)['Die Hard']).toBeUndefined();
-  });
-
-  it('rejects when there is no run', async () => {
-    const { importer, root } = sandbox();
-
-    await expect(
-      importer.resolve('p1', dieHardForm(join(root, 'Die Hard (1988)')))
-    ).rejects.toBeInstanceOf(ProblemNotFoundError);
   });
 
   it('leaves no folder behind and keeps the problem when the copy fails', async () => {
@@ -2043,7 +1893,7 @@ describe('createImporter — two matches with the same title and year', () => {
     const run = await runToEnd(importer, sheet);
 
     expect(run.problems).toEqual([]);
-    expect(importer.current()?.done).toBe(4);
+    expect(run.added).toHaveLength(4);
     const movies = byTitle(storage);
     expect(movies['蜘蛛巣城'].videoPath).toBe('蜘蛛巣城 (1957)/Throne.mp4');
     expect(movies['どん底'].videoPath).toBe('どん底 (1957)/Depths.mp4');
@@ -2222,9 +2072,9 @@ describe('createImporter — the importer restarting mid-run', () => {
     const { storage, importer, media, root, sheet } = sandbox({
       media: hold.seam,
     });
-    await importer.start(sheet);
+    // Left held for good, as a process that ended mid-copy leaves it.
+    runToEnd(importer, sheet).catch(() => undefined);
     await hold.reached;
-    expect(importer.current()?.phase).toBe('importing');
 
     const restarted = createImporter({
       storage,
@@ -2237,16 +2087,9 @@ describe('createImporter — the importer restarting mid-run', () => {
     return { storage, media, root, sheet, restarted };
   }
 
-  it('has no run', async () => {
-    const { restarted } = await interrupted();
-
-    expect(restarted.current()).toBeNull();
-  });
-
   it('has every movie the interrupted run added, its poster still under media', async () => {
-    const { storage, media, restarted } = await interrupted();
+    const { storage, media } = await interrupted();
 
-    expect(restarted.current()).toBeNull();
     const amelie = byTitle(storage)['Amélie'];
     expect(amelie).toMatchObject({
       title: 'Amélie',

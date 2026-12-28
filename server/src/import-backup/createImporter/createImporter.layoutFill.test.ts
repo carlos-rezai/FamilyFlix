@@ -278,7 +278,6 @@ describe('createImporter.scan: a folder the Layout fill can’t write', () => {
 
     const run = await scanOnce(box);
     expect(readFileSync(images, 'utf8')).toBe('not a folder');
-    expect(box.importer.current()?.phase).toBe('review');
     expect(
       box.storage.listMovies({ sort: 'a-z' }).map((movie) => movie.title)
     ).toContain('Die Hard');

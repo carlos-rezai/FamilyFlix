@@ -14,7 +14,7 @@
 
 import { copyFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createImporter, type Importer } from './createImporter';
 import {
@@ -172,7 +172,7 @@ describe('createImporter.scan: a rescan over a held show', () => {
   });
 });
 
-describe('createImporter.scan: run.found counts the folders walked', () => {
+describe('createImporter.scan: the watch counts the videos', () => {
   /**
    * A film at the root, a film on a `Drama/` shelf (left out of the layout,
    * so not walked), a show of two Season folders and a film whose one video
@@ -194,11 +194,21 @@ describe('createImporter.scan: run.found counts the folders walked', () => {
     return box;
   }
 
-  it('counts every Title and Season folder, left-out videos still in', async () => {
+  it('counts every video in the layout, a left-out one still in, and settles each', async () => {
     const box = shelvedLibrary();
 
-    await runToEnd(box.importer, [box.folder]);
+    const counted = vi.fn();
+    let settled = 0;
+    await runToEnd(box.importer, [box.folder], {
+      watch: {
+        counted,
+        settled: (videos) => {
+          settled += videos;
+        },
+      },
+    });
 
-    expect(box.importer.current()?.found).toBe(5);
+    expect(counted.mock.calls).toEqual([[6]]);
+    expect(settled).toBe(6);
   });
 });

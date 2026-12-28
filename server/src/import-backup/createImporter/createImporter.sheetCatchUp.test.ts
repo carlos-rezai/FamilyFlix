@@ -3,11 +3,10 @@
 // 59, Rebuild whole, Phase 12 (issue #559): the sheet catches up, and a New
 // folder's sheet is safe.
 //
-// A run that reaches review touches every **Library folder** its walk read,
+// A run that ends touches every **Library folder** its walk read,
 // not only those whose sheet it held, so a sheet a hard kill left behind (or
-// lost) catches up at the next scan. A **New folder**'s sheet is not written
-// while the run is in review; the run that marks it scanned writes it on
-// close. An **Unreachable** folder is skipped, and caught up by the scan that
+// lost) catches up at the next scan. The run that marks a **New folder**
+// scanned writes its sheet too. An **Unreachable** folder is skipped, and caught up by the scan that
 // finds it reachable.
 //
 // The runs are real: the importer's fixture library copied into a sandboxed
@@ -24,7 +23,7 @@ import {
   rmSync,
 } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import { createImporter, type Importer } from './createImporter';
 import {
@@ -141,19 +140,7 @@ describe('createImporter.scan: a run reaching review touches every folder its wa
 });
 
 describe('createImporter.scan: a New folder', () => {
-  it('has no sheet written while the run that walks it is in review', async () => {
-    const box = sandbox();
-
-    await box.importer.scan([box.folder]);
-    await vi.waitFor(() =>
-      expect(box.importer.current()?.phase).toBe('review')
-    );
-    await box.writer.flush();
-
-    expect(existsSync(sheetPath(box))).toBe(false);
-  });
-
-  it('has its sheet written whole when the run that marked it scanned closes', async () => {
+  it('has its sheet written whole once the run that marked it scanned is over', async () => {
     const box = sandbox();
 
     await scannedAndClosed(box);

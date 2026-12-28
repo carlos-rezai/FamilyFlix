@@ -343,10 +343,4 @@ describe('createImporter.importGuessed — a row not there', () => {
     });
     expect(unnamedMovies(storage)).toHaveLength(1);
   });
-
-  it('answers not-found when there is no run', async () => {
-    const { importer } = sandbox();
-
-    expect(await importer.importGuessed('p1')).toEqual({ kind: 'not-found' });
-  });
 });

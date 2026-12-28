@@ -22,8 +22,7 @@
 //   reserved from the title and first year, under `season-NN/`, each with its
 //   runtime derived from the copied bytes;
 // - the film beside it imports exactly as before, and the show is not a movie;
-// - each episode is one item on the bar, reading `Show · SnnEnn` as the
-//   current item and in its `success` line.
+// - each episode is one video to the run's watcher.
 //
 // The root is built here rather than taken from the checked-in fixture, so the
 // counts below do not move when the fixture does. The episode videos are
@@ -282,43 +281,46 @@ function addSubtitle(root: string, season: string, tag: string): void {
   );
 }
 
-describe('createImporter — each episode is one item on the bar', () => {
-  it('counts the film and every episode: four of four done', async () => {
+/** A watch keeping what it is told: how many videos, and how many settled. */
+function countedAndSettled() {
+  const tally = {
+    counted: 0,
+    settled: 0,
+    watch: {
+      counted: (videos: number) => {
+        tally.counted = videos;
+      },
+      settled: (videos: number) => {
+        tally.settled += videos;
+      },
+    },
+  };
+  return tally;
+}
+
+describe('createImporter — the watch counts each episode as one video', () => {
+  it('counts the film and every episode, and settles all four', async () => {
     const { importer, sheet } = sandbox();
 
-    await runToEnd(importer, sheet);
+    const tally = countedAndSettled();
 
-    expect(importer.current()).toMatchObject({
-      total: 4,
-      done: 4,
-      problems: [],
-    });
+    const run = await runToEnd(importer, sheet, { watch: tally.watch });
+
+    expect([tally.counted, tally.settled]).toEqual([4, 4]);
+    expect(run.problems).toEqual([]);
   });
 
-  it('names the episode being copied as Series · SnnEnn under currentItem', async () => {
-    const hold = heldCopy('S01E02.srt');
-    const { importer, root, sheet } = sandbox({ media: hold.seam });
-    addSubtitle(root, 'Season 01', 'S01E02');
-    const ended = runToEnd(importer, sheet);
-    await reachedOrFinished(hold.reached, ended);
-
-    expect(importer.current()?.currentItem).toBe('Lighthouse Keepers · S01E02');
-
-    hold.release();
-    await ended;
-  });
-
-  it('has advanced the bar past the earlier episodes by the time the last one copies', async () => {
+  it('has settled the earlier episodes by the time the last one copies', async () => {
     const hold = heldCopy('S02E01.srt');
     const { importer, root, sheet } = sandbox({ media: hold.seam });
     addSubtitle(root, 'Season 02', 'S02E01');
-    const ended = runToEnd(importer, sheet);
+    const tally = countedAndSettled();
+    const ended = runToEnd(importer, sheet, { watch: tally.watch });
     await reachedOrFinished(hold.reached, ended);
 
-    const run = importer.current();
-    expect(run?.total).toBe(4);
-    expect(run?.done).toBeGreaterThanOrEqual(2);
-    expect(run?.done).toBeLessThan(4);
+    expect(tally.counted).toBe(4);
+    expect(tally.settled).toBeGreaterThanOrEqual(2);
+    expect(tally.settled).toBeLessThan(4);
 
     hold.release();
     await ended;
@@ -915,18 +917,15 @@ describe('createImporter — a show already in the library', () => {
     ]);
   });
 
-  it('counts only the new episode on the bar', async () => {
+  it('adds no title for a new episode, and files nothing', async () => {
     const { importer, sheet, grow } = rerunSandbox(SEASON_ONE);
     await runOnce(importer, sheet);
 
     grow(SEASON_TWO);
-    await runToEnd(importer, sheet);
+    const run = await runToEnd(importer, sheet);
 
-    expect(importer.current()).toMatchObject({
-      total: 1,
-      done: 1,
-      problems: [],
-    });
+    expect(run.added).toEqual([]);
+    expect(run.problems).toEqual([]);
   });
 
   it('leaves the held metadata as it was, whatever the row now says', async () => {
@@ -1001,18 +1000,15 @@ describe('createImporter — a show already in the library', () => {
       const episodes = series.map((held) => episodesOf(storage, held));
       const tree = treeOf(media);
 
-      await runToEnd(importer, sheet);
+      const run = await runToEnd(importer, sheet);
 
       expect(allSeries(storage).map((held) => held.id)).toEqual(
         series.map((held) => held.id)
       );
       expect(series.map((held) => episodesOf(storage, held))).toEqual(episodes);
       expect(treeOf(media)).toEqual(tree);
-      expect(importer.current()).toMatchObject({
-        total: 0,
-        done: 0,
-        problems: [],
-      });
+      expect(run.added).toEqual([]);
+      expect(run.problems).toEqual([]);
     }
   );
 });
@@ -1167,7 +1163,7 @@ describe('createImporter — the Source file', () => {
     });
     const tree = treeOf(media);
 
-    await runToEnd(importer, sheet);
+    const run = await runToEnd(importer, sheet);
 
     expect(
       episodesOf(storage, series).map((episode) => [
@@ -1180,10 +1176,7 @@ describe('createImporter — the Source file', () => {
       [pilot.id, 1, 3],
     ]);
     expect(treeOf(media)).toEqual(tree);
-    expect(importer.current()).toMatchObject({
-      total: 0,
-      done: 0,
-      problems: [],
-    });
+    expect(run.added).toEqual([]);
+    expect(run.problems).toEqual([]);
   });
 });

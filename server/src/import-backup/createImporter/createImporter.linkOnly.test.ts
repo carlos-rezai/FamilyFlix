@@ -89,17 +89,6 @@ describe.each(RUNS)('createImporter: %s', (_name, run) => {
     expect(kept.map((path) => extname(path))).not.toContain('.mp4');
     expect(kept.map((path) => extname(path))).not.toContain('.mkv');
   });
-
-  it('answers a snapshot with no Import mode, hand-off or Activity log', async () => {
-    const box = sandbox();
-
-    await run(box);
-
-    const snapshot = box.importer.current();
-    expect(snapshot).not.toHaveProperty('mode');
-    expect(snapshot).not.toHaveProperty('enrich');
-    expect(snapshot).not.toHaveProperty('log');
-  });
 });
 
 describe('createImporter: a scan’s episodes', () => {

@@ -220,28 +220,27 @@ describe('createImporter.start — an unreachable folder', () => {
     expect(movieTitles(box.storage)).toEqual(['Amélie', 'Die Hard']);
   });
 
-  it('still reaches review when no folder could be reached', async () => {
+  it('still ends when no folder could be reached', async () => {
     const box = sandbox();
     box.storage.addLibraryFolder(box.gone);
 
-    await runToEnd(box.importer, box.sheet);
+    const run = await runToEnd(box.importer, box.sheet);
 
-    expect(box.importer.current()?.phase).toBe('review');
+    expect(run.foldersRead).toBe(0);
     expect(movieTitles(box.storage)).toEqual([]);
   });
 });
 
 describe('createImporter.start — no folder listed', () => {
-  it('is refused in one sentence, before any run exists', async () => {
+  it('is refused in one sentence', async () => {
     const box = sandbox();
 
-    const refusal = box.importer.start(box.sheet);
+    const refusal = runToEnd(box.importer, box.sheet);
 
     await expect(refusal).rejects.toBeInstanceOf(ImportStartError);
     await expect(refusal).rejects.toMatchObject({
       message: 'Add a library folder first.',
     });
-    expect(box.importer.current()).toBeNull();
   });
 
   it('still refuses a sheet that does not exist ', async () => {
@@ -249,7 +248,7 @@ describe('createImporter.start — no folder listed', () => {
     listBoth(box);
 
     await expect(
-      box.importer.start(join(box.films, '..', 'missing.csv'))
+      runToEnd(box.importer, join(box.films, '..', 'missing.csv'))
     ).rejects.toBeInstanceOf(ImportStartError);
   });
 });
@@ -265,10 +264,10 @@ describe('createImporter.start — Already in library', () => {
       )
       .run();
 
-    await runToEnd(box.importer, box.sheet);
+    const run = await runToEnd(box.importer, box.sheet);
 
     expect(movieTitles(box.storage)).toEqual(['A Christmas Siege', 'Amélie']);
-    expect(box.importer.current()).toMatchObject({ total: 0, done: 0 });
+    expect(run.added).toEqual([]);
   });
 
   it('knows a held show by its Source folder first, whatever its title now says', async () => {
@@ -320,13 +319,10 @@ describe('createImporter.start — Already in library', () => {
     listBoth(box);
     await runOnce(box.importer, box.sheet);
 
-    await runToEnd(box.importer, box.sheet);
+    const run = await runToEnd(box.importer, box.sheet);
 
-    expect(box.importer.current()).toMatchObject({
-      total: 0,
-      done: 0,
-      problems: [],
-    });
+    expect(run.added).toEqual([]);
+    expect(run.problems).toEqual([]);
     expect(movieTitles(box.storage)).toEqual(['Amélie', 'Die Hard']);
     expect(seriesTitles(box.storage)).toEqual(['Harbor & Vine', 'Tidewater']);
   });

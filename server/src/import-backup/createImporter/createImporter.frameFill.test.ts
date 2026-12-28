@@ -170,13 +170,12 @@ describe('createImporter.scan: starts the Frame fill for each show', () => {
     }
   });
 
-  it('reaches review without waiting for the fill, and the Frame stills land after', async () => {
+  it('ends without waiting for the fill, and the Frame stills land after', async () => {
     const box = sandbox();
 
     await scanOnce(box);
 
-    // In review while the first take is still held behind the door.
-    expect(box.importer.current()?.phase).toBe('review');
+    // Over while the first take is still held behind the door.
     await vi.waitFor(() => expect(box.frame).toHaveBeenCalledTimes(1));
     const harbor = seriesTitled(box.storage, 'Harbor & Vine');
     expect(stillSources(box.storage, harbor.id)).toEqual([

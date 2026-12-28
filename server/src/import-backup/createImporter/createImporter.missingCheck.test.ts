@@ -317,9 +317,12 @@ describe('createImporter: the Missing check across runs', () => {
     await scanOnce(box);
     deleteVideo(box.films, DIE_HARD, DIE_HARD_FILE);
 
-    await box.importer.scan([box.films]);
-    await box.importer.cancel();
-    expect(box.importer.current()).toBeNull();
+    // Cancelled with its folder walked, and nothing listed yet.
+    await expect(
+      runToEnd(box.importer, [box.films], {
+        watch: { counted: () => void box.importer.cancel() },
+      })
+    ).rejects.toThrow('The run was cancelled.');
 
     const run = await scanOnce(box);
 
@@ -551,11 +554,5 @@ describe('createImporter: takeOutMissing on a missing film', () => {
 
     expect(problemIds(run.filed)).toContain(other?.id);
     expect(box.storage.listMovies({ sort: 'a-z' })).toHaveLength(2);
-  });
-
-  it('answers false when there is no run', () => {
-    const box = sandbox();
-
-    expect(box.importer.takeOutMissing('p1')).toBe(false);
   });
 });

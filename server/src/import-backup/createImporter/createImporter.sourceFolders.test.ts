@@ -256,7 +256,7 @@ describe('createImporter — a re-run backfills a library imported before', () =
       const before = libraryRows(db);
       const tree = treeOf(media);
 
-      await runToEnd(importer, sheet);
+      const run = await runToEnd(importer, sheet);
 
       expect(sourceFolders(db, table)).toEqual(recorded);
       expect(Object.values(recorded).every((folder) => folder !== null)).toBe(
@@ -280,11 +280,8 @@ describe('createImporter — a re-run backfills a library imported before', () =
         );
       expect(strip(libraryRows(db))).toEqual(strip(before));
       expect(treeOf(media)).toEqual(tree);
-      expect(importer.current()).toMatchObject({
-        total: 0,
-        done: 0,
-        problems: [],
-      });
+      expect(run.added).toEqual([]);
+      expect(run.problems).toEqual([]);
     }
   );
 });

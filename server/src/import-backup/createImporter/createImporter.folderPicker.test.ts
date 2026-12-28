@@ -308,12 +308,4 @@ describe('createImporter.pick — what it refuses', () => {
       kind: 'not-found',
     });
   });
-
-  it('answers not-found when there is no run', async () => {
-    const { importer, fixtureFolder } = sandbox();
-
-    expect(await importer.pick('p1', fixtureFolder)).toEqual({
-      kind: 'not-found',
-    });
-  });
 });

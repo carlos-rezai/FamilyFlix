@@ -210,10 +210,9 @@ describe('createImporter.scan: a Foreign sheet', () => {
       }
     });
 
-    await here.importer.scan([folder]);
-    await expect
-      .poll(() => cancelled !== undefined, { timeout: 10_000 })
-      .toBe(true);
+    await expect(runToEnd(here.importer, [folder])).rejects.toThrow(
+      'The run was cancelled.'
+    );
     await cancelled;
     await here.writer.flush();
 
